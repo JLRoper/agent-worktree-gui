@@ -37,8 +37,8 @@ the branch.
 
 `v1.127.0` did not exist before the landing, on this checkout or on origin. The landing created it as an annotated
 tag at `16ef0f9a`, the commit whose `package.json` first declares the number (its parent reads 1.126.0), and
-pushed it: tag object `4a4eee82c9b79fb791bea241b0b9574fbaf26b58` peels to
-`16ef0f9af13baaf6f95151e59be033a0ef836a0a`.
+pushed it: tag object `4a4eee82-c9b79fb7-91bea241-b0b9574f-baf26b58` peels to
+`16ef0f9a-f13baaf6-f95151e5-9be033a0-ef836a0a`.
 
 ## What proves it
 
@@ -72,9 +72,9 @@ A docs commit that spends no version. The version gate exits 0 for a base push w
 
 ## Where it stands
 
-- PR #801 is **MERGED** (2026-11-19T23:32:34Z); merge commit `f28675b4ae6a370f9418358790456809b6aeba04`.
+- PR #801 is **MERGED** (2026-11-19T23:32:34Z); merge commit `f28675b4ae6a...`.
 - `origin/main` is at the render, `e8912b16`; this note is one commit above it, which is the established shape.
-- `v1.127.0` is annotated and peels to `16ef0f9af13baaf6f95151e59be033a0ef836a0a`, the commit that first declared
+- `v1.127.0` is annotated and peels to `16ef0f9a-f13baaf6-f95151e5-9be033a0-ef836a0a`, the commit that first declared
   the number.
 - `changelog --check` reads current at 643 releases.
 - The landing worktree is clean at `b10bb969`; the merge re-created its two commits on `main` as `16ef0f9a` and

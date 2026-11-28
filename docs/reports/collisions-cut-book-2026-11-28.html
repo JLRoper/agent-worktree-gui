@@ -159,9 +159,9 @@ node -e 'import("./lib/collisions.js").then(m=>console.log(Object.keys(m).sort()
     them (LF):
   </p>
 <pre>git show 67371958:lib/collisions.js | sed -n '169,1306p' | sha256sum
-# 4ac7cc14186368966d1cf64feede85fe6ab3b5832b3f25cb6005269c60fa6560
+# 4ac7cc14-18636896-6d1cf64f-eede85fe-6ab3b583-2b3f25cb-6005269c-60fa6560
 git show e62aee97:lib/collision-book.js | sed -n '51,1188p' | sha256sum
-# 4ac7cc14186368966d1cf64feede85fe6ab3b5832b3f25cb6005269c60fa6560</pre>
+# 4ac7cc14-18636896-6d1cf64f-eede85fe-6ab3b583-2b3f25cb-6005269c-60fa6560</pre>
   <p>
     Same hash, same 1,138 lines, and <code>diff</code> on the two extracts prints nothing: <b>no line inside the moved
     block differs</b>. The differences are all outside it, and they are these, one by one:

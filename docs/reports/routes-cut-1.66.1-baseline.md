@@ -6,7 +6,7 @@ of the two-run verification. Run two reads this as the "before" side of its own 
 ## The checkout
 
 - Primary checkout, the panel's own directory, branch `main`.
-- Main tip `49982c19337c29fe68a21e5a413f7ea2d98ede64` (short `49982c1`), `package.json` version
+- Main tip `49982c19-337c29fe-68a21e5a-413f7ea2-d98ede64` (short `49982c1`), `package.json` version
   `1.66.1`. `main...origin/main` with nothing ahead or behind.
 - No tracked changes. Six untracked artifacts are the reader's own and were left alone: `.kilo/`,
   `CODE_REVIEW.md`, `config.7330.json`, `docs/architecture.html`,
@@ -36,7 +36,7 @@ of the two-run verification. Run two reads this as the "before" side of its own 
 - Pid after: 109544, booted 16:31:25, which is 25 seconds after `package.json` was written at
   16:31:00.932, so it booted after the pull rather than before it.
 - Restart entry `5c98ccf2`, target `panel`, state `done` at `2026-11-08T21:31:32.621Z`; its proof
-  run `run_2558091fa483402194606df81e915475` answered `PANEL-RESTART-OK` in 1674 ms.
+  run `run_2558091f-a4834021-94606df8-1e915475` answered `PANEL-RESTART-OK` in 1674 ms.
 - That restart was asked for by the operator's own turn ("pull agent-worktree-gui from remote main
   to local, then restart thes service"), not by this run.
 

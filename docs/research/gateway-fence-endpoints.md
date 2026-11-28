@@ -7,8 +7,8 @@ The account of what these rows mean, and the two reproductions that drive the pa
 [`assistant-session-fence.md`](assistant-session-fence.md). The receipt's `profile_id` is elided to
 `<hermes profile>`; every other field in every row is as returned.
 
-Throwaway probe session only: `probe-fence-30894de6-c`, run `run_3ea61cf919c545ef84aa70d80ac5bae8`,
-admission `a1209a5fc2e246d5a456d0718d011ffd`, generation 1. It was seeded by the predecessor run
+Throwaway probe session only: `probe-fence-30894de6-c`, run `run_3ea61cf9-19c545ef-84aa70d8-0ac5bae8`,
+admission `a1209a5f-c2e246d5-a456d071-8d011ffd`, generation 1. It was seeded by the predecessor run
 with `POST /v1/runs` and left `unknown`. No `panel-assistant-*` row was read or written, and the
 gateway was not restarted.
 
@@ -16,15 +16,15 @@ gateway was not restarted.
 
 | # | method | path | status | body |
 |---|--------|------|--------|------|
-| 1 | GET | `/v1/runs/run_3ea61cf919c545ef84aa70d80ac5bae8` | 200 | `{"object":"hermes.run","pending_controls":[],"run_id":"run_3ea61…c5bae8","status":"unknown","session_id":"probe-fence-30894de6-c","admission_id":"a1209a5f…011ffd","execution_generation":1,"output":"","usage":{}}` |
+| 1 | GET | `/v1/runs/run_3ea61cf9-19c545ef-84aa70d8-0ac5bae8` | 200 | `{"object":"hermes.run","pending_controls":[],"run_id":"run_3ea61…c5bae8","status":"unknown","session_id":"probe-fence-30894de6-c","admission_id":"a1209a5f…011ffd","execution_generation":1,"output":"","usage":{}}` |
 | 2 | POST | `/v1/runs/{id}/resolve-unknown` body `{"admission_id":"a1209a5f…011ffd"}` (no generation) | 400 | `{"error":{"message":"invalid_params","type":"invalid_request_error","param":null,"code":"invalid_params"}}` |
 | 3 | POST | `/v1/runs/{id}/resolve-unknown` body `{"admission_id":"a1209a5f…011ffd","execution_generation":1,"extra":true}` | 400 | same `invalid_params` envelope |
 | 4 | POST | `/v1/runs/{id}/resolve-unknown` body `{"admission_id":"a1209a5f…011ffd","execution_generation":2}` | 409 | `{"error":{"message":"stale_generation","type":"invalid_request_error","param":null,"code":"stale_generation"}}` |
 | 5 | POST | `/v1/runs/{id}/resolve-unknown` body `{"admission_id":"deadbeef","execution_generation":1}` | 409 | `{"error":{"message":"not_found","type":"invalid_request_error","param":null,"code":"not_found"}}` |
-| 6 | POST | `/v1/runs/run_0000000000000000000000000000/resolve-unknown` (valid body) | 404 | `{"error":{"message":"Run not found: run_0000000000000000000000000000","type":"invalid_request_error","param":null,"code":"run_not_found"}}` |
+| 6 | POST | `/v1/runs/run_00000000-00000000-00000000-0000/resolve-unknown` (valid body) | 404 | `{"error":{"message":"Run not found: run_00000000-00000000-00000000-0000","type":"invalid_request_error","param":null,"code":"run_not_found"}}` |
 | 7 | POST | `/v1/runs/{id}/stop` | 409 | see below — the fence body |
-| 8 | POST | `/v1/runs` `{"input":"…","session_id":"probe-fence-30894de6-c","max_turns":1}` | 202 | `{"run_id":"run_51ea12dfa92c4f339a8fc4b9af0e9e23","status":"started","replayed":false}` — then the run fails server-side |
-| 9 | GET | `/v1/runs/run_51ea12dfa92c4f339a8fc4b9af0e9e23` (3 s after #8) | 200 | `{"object":"hermes.run","model":"hermes-agent","created_at":1793840551.6869333,"pending_controls":[],"run_id":"run_51ea…e9e23","status":"queued","session_id":"probe-fence-30894de6-c","admission_id":"a8c41642…1ec534","execution_generation":null,"output":"","usage":{}}` |
+| 8 | POST | `/v1/runs` `{"input":"…","session_id":"probe-fence-30894de6-c","max_turns":1}` | 202 | `{"run_id":"run_51ea12df-a92c4f33-9a8fc4b9-af0e9e23","status":"started","replayed":false}` — then the run fails server-side |
+| 9 | GET | `/v1/runs/run_51ea12df-a92c4f33-9a8fc4b9-af0e9e23` (3 s after #8) | 200 | `{"object":"hermes.run","model":"hermes-agent","created_at":1793840551.6869333,"pending_controls":[],"run_id":"run_51ea…e9e23","status":"queued","session_id":"probe-fence-30894de6-c","admission_id":"a8c41642…1ec534","execution_generation":null,"output":"","usage":{}}` |
 | 10 | POST | `/api/sessions/probe-fence-30894de6-c/chat` `{"input":"…"}` | 500 | `500 Internal Server Error` / `Server got itself in trouble` — aiohttp's bare page, no JSON envelope |
 | 11 | POST | `/v1/runs/{id}/resolve-unknown` body `{"admission_id":"a1209a5f…011ffd","execution_generation":1}` | 200 | `{"run_id":"run_3ea6…c5bae8","admission_id":"a1209a5f…011ffd","ref":{"profile_id":"<hermes profile>","session_id":"probe-fence-30894de6-c"},"sequence":5887,"status":"terminal","outcome":"interrupted","authority_epoch":19,"execution_generation":1}` |
 | 12 | POST | the same body again | 200 | the identical receipt — an exact retry replays, it does not 409 |
@@ -78,23 +78,23 @@ One call, and it is the same endpoint — `POST /v1/runs/{run_id}/resolve-unknow
 body (row #11):
 
 ```json
-{"admission_id": "a1209a5fc2e246d5a456d0718d011ffd", "execution_generation": 1}
+{"admission_id": "a1209a5f-c2e246d5-a456d071-8d011ffd", "execution_generation": 1}
 ```
 
 It answered **200** with a receipt rather than a projection:
 
 ```json
-{"run_id": "run_3ea61cf919c545ef84aa70d80ac5bae8", "admission_id": "a1209a5fc2e246d5a456d0718d011ffd", "ref": {"profile_id": "<hermes profile>", "session_id": "probe-fence-30894de6-c"}, "sequence": 5887, "status": "terminal", "outcome": "interrupted", "authority_epoch": 19, "execution_generation": 1}
+{"run_id": "run_3ea61cf9-19c545ef-84aa70d8-0ac5bae8", "admission_id": "a1209a5f-c2e246d5-a456d071-8d011ffd", "ref": {"profile_id": "<hermes profile>", "session_id": "probe-fence-30894de6-c"}, "sequence": 5887, "status": "terminal", "outcome": "interrupted", "authority_epoch": 19, "execution_generation": 1}
 ```
 
 and in `state.db` the unknown row left `unknown` for `terminal`/`interrupted`:
 
 | admission_id | before | after | generation |
 |---|---|---|---|
-| `a1209a5fc2e246d5a456d0718d011ffd` | unknown | terminal / interrupted | 1 |
-| `a8c416424994486ba4dd72a5ad1ec534` (the run #8 admitted behind the fence) | queued | terminal / completed | 2 |
-| `8d46b519e3234e728d0804700735886e` (the admission `/api/sessions/{sid}/chat` made before its 500) | queued | terminal / completed | 3 |
-| `db1b5a590fa043399682554718cee905` (the fresh turn, #16) | — | terminal / completed | 4 |
+| `a1209a5f-c2e246d5-a456d071-8d011ffd` | unknown | terminal / interrupted | 1 |
+| `a8c41642-4994486b-a4dd72a5-ad1ec534` (the run #8 admitted behind the fence) | queued | terminal / completed | 2 |
+| `8d46b519-e3234e72-8d080470-0735886e` (the admission `/api/sessions/{sid}/chat` made before its 500) | queued | terminal / completed | 3 |
+| `db1b5a59-0fa04339-96825547-18cee905` (the fresh turn, #16) | — | terminal / completed | 4 |
 
 So the resolve does two distinct things:
 

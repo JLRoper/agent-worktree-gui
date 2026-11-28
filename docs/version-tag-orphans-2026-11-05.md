@@ -68,7 +68,7 @@ the fourth finding, and it is the case that answers the question with a live reb
 
 ```
 $ gh pr view 445 --json number,state,mergedAt,mergeCommit
-{"mergeCommit":{"oid":"f7e8d1ffc5216107694e247e6c164667e568fc5f"},"mergedAt":"2026-11-05T22:55:59Z",
+{"mergeCommit":{"oid":"f7e8d1ff-c5216107-694e247e-6c164667-e568fc5f"},"mergedAt":"2026-11-05T22:55:59Z",
  "number":445,"state":"MERGED","title":"feat: two four-way push controls, per project and per remote repository"}
 ```
 
@@ -89,10 +89,10 @@ one, so the tag had to be moved, and it was:
 
 ```
 $ git cat-file -p v1.28.0 | head -4
-object 600fbc4640cb39c477301df5914acbe79ec5c5c3
+object 600fbc46-40cb39c4-77301df5-914acbe7-9ec5c5c3
 type commit
 tag v1.28.0
-tagger Jake Roper <jacob.roper@sefl.com> 1793919400 -0500
+tagger Jake Roper <jacob.roper at sefl.com> 1793919400 -0500
 ```
 
 `1793919400 -0500` is `2026-11-05T22:56:40Z`, 41 s after the merge — `node tools/version.mjs tag --ref origin/main

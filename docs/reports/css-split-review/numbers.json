@@ -19,10 +19,10 @@
     "keyframeSteps": 0,
     "selectors": 16,
     "decls": 52,
-    "bytesShare": 0.008764054318273743,
-    "ruleShare": 0.004246978111728194,
-    "selectorShare": 0.004873591227535791,
-    "declShare": 0.004854822145457941,
+    "bytesShare": 0.008764,
+    "ruleShare": 0.004247,
+    "selectorShare": 0.004874,
+    "declShare": 0.004855,
     "avgDeclsPerRule": 4
    },
    {
@@ -34,11 +34,11 @@
     "keyframeSteps": 5,
     "selectors": 72,
     "decls": 251,
-    "bytesShare": 0.026667609818207542,
-    "ruleShare": 0.020581509310682783,
-    "selectorShare": 0.02193116052391106,
-    "declShare": 0.023433853048268137,
-    "avgDeclsPerRule": 3.984126984126984
+    "bytesShare": 0.026668,
+    "ruleShare": 0.020582,
+    "selectorShare": 0.021931,
+    "declShare": 0.023434,
+    "avgDeclsPerRule": 3.984127
    },
    {
     "sheet": "settings.css",
@@ -49,11 +49,11 @@
     "keyframeSteps": 0,
     "selectors": 293,
     "decls": 1003,
-    "bytesShare": 0.0792047781508063,
-    "ruleShare": 0.09180006533812479,
-    "selectorShare": 0.08924763935424916,
-    "declShare": 0.09364205022873681,
-    "avgDeclsPerRule": 3.5693950177935942
+    "bytesShare": 0.079205,
+    "ruleShare": 0.0918,
+    "selectorShare": 0.089248,
+    "declShare": 0.093642,
+    "avgDeclsPerRule": 3.569395
    },
    {
     "sheet": "board.css",
@@ -64,11 +64,11 @@
     "keyframeSteps": 0,
     "selectors": 206,
     "decls": 639,
-    "bytesShare": 0.05514353134074433,
-    "ruleShare": 0.06468474354786018,
-    "selectorShare": 0.06274748705452331,
-    "declShare": 0.05965829521053123,
-    "avgDeclsPerRule": 3.227272727272727
+    "bytesShare": 0.055144,
+    "ruleShare": 0.064685,
+    "selectorShare": 0.062747,
+    "declShare": 0.059658,
+    "avgDeclsPerRule": 3.227273
    },
    {
     "sheet": "jobs.css",
@@ -79,11 +79,11 @@
     "keyframeSteps": 3,
     "selectors": 93,
     "decls": 282,
-    "bytesShare": 0.02881509332665872,
-    "ruleShare": 0.02711532179026462,
-    "selectorShare": 0.02832774901005178,
-    "declShare": 0.026328073942675754,
-    "avgDeclsPerRule": 3.397590361445783
+    "bytesShare": 0.028815,
+    "ruleShare": 0.027115,
+    "selectorShare": 0.028328,
+    "declShare": 0.026328,
+    "avgDeclsPerRule": 3.39759
    },
    {
     "sheet": "console.css",
@@ -94,11 +94,11 @@
     "keyframeSteps": 4,
     "selectors": 285,
     "decls": 806,
-    "bytesShare": 0.10704951364214291,
-    "ruleShare": 0.08657301535445933,
-    "selectorShare": 0.08681084374048127,
-    "declShare": 0.07524974325459807,
-    "avgDeclsPerRule": 3.0415094339622644
+    "bytesShare": 0.10705,
+    "ruleShare": 0.086573,
+    "selectorShare": 0.086811,
+    "declShare": 0.07525,
+    "avgDeclsPerRule": 3.041509
    },
    {
     "sheet": "turns.css",
@@ -109,10 +109,10 @@
     "keyframeSteps": 0,
     "selectors": 65,
     "decls": 209,
-    "bytesShare": 0.017279624480586495,
-    "ruleShare": 0.020908199934661875,
-    "selectorShare": 0.01979896436186415,
-    "declShare": 0.019512650546167493,
+    "bytesShare": 0.01728,
+    "ruleShare": 0.020908,
+    "selectorShare": 0.019799,
+    "declShare": 0.019513,
     "avgDeclsPerRule": 3.265625
    },
    {
@@ -124,11 +124,11 @@
     "keyframeSteps": 0,
     "selectors": 197,
     "decls": 653,
-    "bytesShare": 0.05639139337943894,
-    "ruleShare": 0.059131002940215616,
-    "selectorShare": 0.06000609198903442,
-    "declShare": 0.060965362711231444,
-    "avgDeclsPerRule": 3.6077348066298343
+    "bytesShare": 0.056391,
+    "ruleShare": 0.059131,
+    "selectorShare": 0.060006,
+    "declShare": 0.060965,
+    "avgDeclsPerRule": 3.607735
    },
    {
     "sheet": "overlays.css",
@@ -139,11 +139,11 @@
     "keyframeSteps": 0,
     "selectors": 301,
     "decls": 1104,
-    "bytesShare": 0.09145667941735,
-    "ruleShare": 0.09408689970597844,
-    "selectorShare": 0.09168443496801706,
-    "declShare": 0.10307160862664551,
-    "avgDeclsPerRule": 3.8333333333333335
+    "bytesShare": 0.091457,
+    "ruleShare": 0.094087,
+    "selectorShare": 0.091684,
+    "declShare": 0.103072,
+    "avgDeclsPerRule": 3.833333
    },
    {
     "sheet": "rowstrips.css",
@@ -154,11 +154,11 @@
     "keyframeSteps": 0,
     "selectors": 151,
     "decls": 390,
-    "bytesShare": 0.03814685232241998,
-    "ruleShare": 0.04344985298921921,
-    "selectorShare": 0.045994517209869024,
-    "declShare": 0.03641116609093455,
-    "avgDeclsPerRule": 2.9323308270676693
+    "bytesShare": 0.038147,
+    "ruleShare": 0.04345,
+    "selectorShare": 0.045995,
+    "declShare": 0.036411,
+    "avgDeclsPerRule": 2.932331
    },
    {
     "sheet": "boardchips.css",
@@ -169,11 +169,11 @@
     "keyframeSteps": 0,
     "selectors": 113,
     "decls": 356,
-    "bytesShare": 0.032168722555650474,
-    "ruleShare": 0.035609278013721005,
-    "selectorShare": 0.03441973804447152,
-    "declShare": 0.033236859303519745,
-    "avgDeclsPerRule": 3.2660550458715596
+    "bytesShare": 0.032169,
+    "ruleShare": 0.035609,
+    "selectorShare": 0.03442,
+    "declShare": 0.033237,
+    "avgDeclsPerRule": 3.266055
    },
    {
     "sheet": "assistant.css",
@@ -184,11 +184,11 @@
     "keyframeSteps": 0,
     "selectors": 102,
     "decls": 371,
-    "bytesShare": 0.03648726836107469,
-    "ruleShare": 0.03201568114995099,
-    "selectorShare": 0.031069144075540664,
-    "declShare": 0.034637288768555693,
-    "avgDeclsPerRule": 3.7857142857142856
+    "bytesShare": 0.036487,
+    "ruleShare": 0.032016,
+    "selectorShare": 0.031069,
+    "declShare": 0.034637,
+    "avgDeclsPerRule": 3.785714
    },
    {
     "sheet": "feedback.css",
@@ -199,11 +199,11 @@
     "keyframeSteps": 10,
     "selectors": 235,
     "decls": 774,
-    "bytesShare": 0.05618462554163198,
-    "ruleShare": 0.07383208101927474,
-    "selectorShare": 0.07158087115443192,
-    "declShare": 0.07226216039585473,
-    "avgDeclsPerRule": 3.424778761061947
+    "bytesShare": 0.056185,
+    "ruleShare": 0.073832,
+    "selectorShare": 0.071581,
+    "declShare": 0.072262,
+    "avgDeclsPerRule": 3.424779
    },
    {
     "sheet": "assistant-panes.css",
@@ -214,11 +214,11 @@
     "keyframeSteps": 0,
     "selectors": 133,
     "decls": 415,
-    "bytesShare": 0.03248431557125057,
-    "ruleShare": 0.041163018621365566,
-    "selectorShare": 0.04051172707889126,
-    "declShare": 0.0387452151993278,
-    "avgDeclsPerRule": 3.2936507936507935
+    "bytesShare": 0.032484,
+    "ruleShare": 0.041163,
+    "selectorShare": 0.040512,
+    "declShare": 0.038745,
+    "avgDeclsPerRule": 3.293651
    },
    {
     "sheet": "initiatives.css",
@@ -229,11 +229,11 @@
     "keyframeSteps": 3,
     "selectors": 441,
     "decls": 1556,
-    "bytesShare": 0.15876686563536674,
-    "ruleShare": 0.13263639333551128,
-    "selectorShare": 0.13432835820895522,
-    "declShare": 0.1452712165063953,
-    "avgDeclsPerRule": 3.832512315270936
+    "bytesShare": 0.158767,
+    "ruleShare": 0.132636,
+    "selectorShare": 0.134328,
+    "declShare": 0.145271,
+    "avgDeclsPerRule": 3.832512
    },
    {
     "sheet": "panes.css",
@@ -244,11 +244,11 @@
     "keyframeSteps": 0,
     "selectors": 126,
     "decls": 368,
-    "bytesShare": 0.030135505483882084,
-    "ruleShare": 0.039202874877491016,
-    "selectorShare": 0.03837953091684435,
-    "declShare": 0.0343572028755485,
-    "avgDeclsPerRule": 3.066666666666667
+    "bytesShare": 0.030136,
+    "ruleShare": 0.039203,
+    "selectorShare": 0.03838,
+    "declShare": 0.034357,
+    "avgDeclsPerRule": 3.066667
    },
    {
     "sheet": "queue.css",
@@ -259,11 +259,11 @@
     "keyframeSteps": 0,
     "selectors": 83,
     "decls": 255,
-    "bytesShare": 0.02344094329664111,
-    "ruleShare": 0.024828487422410978,
-    "selectorShare": 0.025281754492841913,
-    "declShare": 0.023807300905611055,
-    "avgDeclsPerRule": 3.3552631578947367
+    "bytesShare": 0.023441,
+    "ruleShare": 0.024828,
+    "selectorShare": 0.025282,
+    "declShare": 0.023807,
+    "avgDeclsPerRule": 3.355263
    },
    {
     "sheet": "pipeline.css",
@@ -274,11 +274,11 @@
     "keyframeSteps": 4,
     "selectors": 287,
     "decls": 964,
-    "bytesShare": 0.09524379560455107,
-    "ruleShare": 0.08591963410650115,
-    "selectorShare": 0.08742004264392324,
-    "declShare": 0.09000093361964336,
-    "avgDeclsPerRule": 3.665399239543726
+    "bytesShare": 0.095244,
+    "ruleShare": 0.08592,
+    "selectorShare": 0.08742,
+    "declShare": 0.090001,
+    "avgDeclsPerRule": 3.665399
    },
    {
     "sheet": "late.css",
@@ -289,11 +289,11 @@
     "keyframeSteps": 0,
     "selectors": 84,
     "decls": 263,
-    "bytesShare": 0.02616882775332234,
-    "ruleShare": 0.02221496243057824,
-    "selectorShare": 0.0255863539445629,
-    "declShare": 0.02455419662029689,
-    "avgDeclsPerRule": 3.8676470588235294
+    "bytesShare": 0.026169,
+    "ruleShare": 0.022215,
+    "selectorShare": 0.025586,
+    "declShare": 0.024554,
+    "avgDeclsPerRule": 3.867647
    }
   ]
  },
