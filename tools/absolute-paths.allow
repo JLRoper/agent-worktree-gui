@@ -282,6 +282,7 @@ docs/reports/landing-cut-2026-11-28.html | 2 | record: the page names the scratc
 docs/reports/lane-every-claimed-file-2026-11-28.html | 1 | record: the page's own elided sample shows the shape of a checkout path, and main carries that page as it was written
 docs/reports/module-surface-seams-2026-11-28.html | 1 | record: the surface report names the worktree its map was measured in, and main carries that page as it was written
 docs/reports/module-surface-seams.json | 1 | record: the same measurement's JSON records the root it was taken in, which is what makes every row in it re-readable
+docs/reports/row-570-three-gaps-2026-11-28.html | 1 | record: the page's re-run block names the worktree its commands ran in, and main carries that page as it was written
 docs/reports/row-631-staged-reversal-audit-2026-11-28.html | 1 | record: the row-631 audit names the turnover worktree it inspected, and main carries that page as it was written
 docs/reports/wave-lane-counts/lane-counts.json | 2 | record: the lane counts name the two checkouts they were taken in, and main carries that file as it was measured
 docs/reports/wave-views-cut-2026-11-28.html | 1 | record: the page's sample path shows the shape of a reader's checkout, and main carries that page as it was written

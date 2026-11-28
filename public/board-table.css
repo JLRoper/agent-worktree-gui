@@ -1799,6 +1799,11 @@ button.kind-mark.kind-implementation:focus-visible { outline: 2px solid #6cb6ff;
 /* An upgraded R or I draws T, not its old letter with a tick: the cell says what the tree behaves as, and the lifted
    green is what still separates it from a turnover tree the cut itself recorded. */
 .kind-mark.is-lifted { color: #8fe3b0; border-color: #2b4a37; background: #14211a; }
+/* UNKNOWN IS AN ANSWER, NOT A BLANK (row 570). A tree the cut book cannot classify draws a grey `?` chip whose
+   tooltip says why: no kind recorded, and the branch is not one of the project's turnover branches. It is deliberately
+   quieter than every real kind - the reader can see at a glance that this cell is an absence, not a third letter - and
+   it never borrows research's amber or implementation's steel, because either would read as a classified tree. */
+.kind-mark.kind-unknown { color: #9aa7b5; border-color: #333b45; background: #14181d; }
 /* In the legend the same letters are a decoder, not a cell's mark: they keep their ink and lose the cell's margins. */
 .legend .kind-mark { margin-right: 3px; margin-left: 3px; vertical-align: 0; }
 /* By CLASS, not by position: the chart draws between ten and twelve cells per row (the owner column comes and goes by

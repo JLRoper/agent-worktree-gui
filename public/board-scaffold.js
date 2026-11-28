@@ -603,10 +603,11 @@ function turnoverFor(name) {
 }
 
 // EVERY BRANCH THE PROJECT NAMES, with the key each one serves. The record is `turnoverBranches` (lib/project-turnover.js
-// `turnoverBranchesOf`, merged onto the project by lib/projects.js), and the old single key `turnoverBranch` is read as
-// one more entry, so a config written before the list existed still draws and still lists. THE CHIP READ ONLY THE
-// SINGULAR until row 650: a project with one branch and a project with eight looked the same, and a save wrote the one
-// name the field held, so the other seven were dropped by pressing save. The list is the chip's source now.
+// `turnoverBranchesOf`, merged onto the project by lib/projects.js), and the page reads THAT list and nothing else: the
+// old single key is read once, at the config-file boundary, and comes to the page already normalized as one entry. THE
+// CHIP READ ONLY THE SINGULAR until row 650: a project with one branch and a project with eight looked the same, and a
+// save wrote the one name the field held, so the other seven were dropped by pressing save. The list is the chip's
+// source now, and the singular fallback this function used to carry was removed with the wire mirror it read (row 570).
 function turnoverEntries(name) {
   const p = state.projects.get(name);
   const out = [];
@@ -619,7 +620,6 @@ function turnoverEntries(name) {
     out.push({ branch, key });
   };
   for (const entry of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) add(entry);
-  add(p?.turnoverBranch);
   return out;
 }
 
@@ -869,9 +869,8 @@ async function toggleTurnoverBar(name) {
     if (Array.isArray(out.kinds) && out.kinds.length) state.turnoverKinds = out.kinds.map(String);
     if (out.kindLabels && typeof out.kindLabels === "object") state.turnoverKindLabels = { ...out.kindLabels };
     const p = state.projects.get(name);
-    if (p) p.turnoverBranch = String(out.turnoverBranch || "");
-    // The LIST is the record the bar draws: every branch with the key it serves. The singular is the first entry, a
-    // legacy mirror the answer still carries, and drawing only that was the defect this row removes.
+    // The LIST is the record the bar draws: every branch with the key it serves. The singular is still answered as a
+    // wire mirror for old callers, but the page no longer copies it onto the projection - one source, one list.
     if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
     if (p && out.baseRefKind) p.baseRefKind = String(out.baseRefKind);
     if (p && out.turnoverPolicy) p.turnoverPolicy = String(out.turnoverPolicy);
@@ -946,7 +945,6 @@ async function saveProjectTurnover(name) {
       repaintBar(name, "turnover");
       return true;
     }
-    if (p) p.turnoverBranch = String(out.turnoverBranch || "");
     if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
     if (p && out.baseRefKind) p.baseRefKind = String(out.baseRefKind);
     state.turnoverBar = { project: name, busy: false, error: false, line: out.note || turnoverLine(name) };
@@ -1017,8 +1015,8 @@ async function saveProjectTurnoverPolicy(name, value) {
     const answered = String(out.turnoverPolicy || "").trim().toLowerCase();
     if (p && answered) p.turnoverPolicy = answered;
     // The answer's branch list is the project's branch list: a policy save leaves it alone, and drawing the answer's
-    // copy proves the page reads what the file holds rather than assuming nothing moved.
-    if (p && out.turnoverBranch !== undefined) p.turnoverBranch = String(out.turnoverBranch || "");
+    // copy proves the page reads what the file holds rather than assuming nothing moved. The singular mirror the answer
+    // also carries is for old callers; the page reads the list.
     if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
     state.turnoverBar = { project: name, busy: false, error: false, line: turnoverPolicyLine(name) };
     repaintBar(name, "turnover");

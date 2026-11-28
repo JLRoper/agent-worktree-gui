@@ -139,7 +139,7 @@ import { artefactPaths, collectWaveEvidence, prByNumber } from "./lib/wave-evide
 import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
-import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchFrom, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
+import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
 import { allowTurnoverAsk, permissionStateOf } from "./lib/turnover-ask.js";
@@ -2056,28 +2056,30 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   const project = (registry.projects || []).find((p) => p.name === name) || null;
   if (!project) return { status: 404, error: `unknown project: ${name || "(none)"} - a turnover branch belongs to a project on this board` };
   // The branches, checked BEFORE anything is written: `undefined` leaves them exactly as they are, an array replaces
-  // the list, and a string is the old one-entry save.
+  // the list, and a string is the old one-entry request. A string is NORMALIZED to a one-entry list here and never
+  // reaches the config row: `turnoverBranch` is a request alias now, and `turnoverBranches` is the only stored shape
+  // (routes/project-turnover.js says the same on the wire).
   let entries;
   if (value === undefined) entries = undefined;
   else if (Array.isArray(value)) {
     const checked = validateTurnoverBranches(value);
-    if (checked.error) return { status: 400, error: checked.error, turnoverBranch: turnoverBranchFrom(project.turnoverBranch) };
+    if (checked.error) return { status: 400, error: checked.error, turnoverBranch: turnoverBranchOf(project) };
     entries = checked.entries;
   } else {
     const checked = validateTurnoverBranch(value);
-    if (checked.error) return { status: 400, error: checked.error, turnoverBranch: turnoverBranchFrom(project.turnoverBranch) };
+    if (checked.error) return { status: 400, error: checked.error, turnoverBranch: turnoverBranchOf(project) };
     entries = checked.branch ? [{ branch: checked.branch }] : [];
   }
   if (policy !== undefined) {
     const asked = String(policy ?? "").trim().toLowerCase();
     if (!TURNOVER_POLICIES.includes(asked)) {
-      return { status: 400, error: `turnoverPolicy must be one of ${TURNOVER_POLICIES.join(", ")}`, turnoverBranch: turnoverBranchFrom(project.turnoverBranch) };
+      return { status: 400, error: `turnoverPolicy must be one of ${TURNOVER_POLICIES.join(", ")}`, turnoverBranch: turnoverBranchOf(project) };
     }
   }
   // The KIND is checked before anything is written, and a typo is refused rather than read as `checkout`: the kind
   // decides where the next cut starts, so storing a guess would move a tree nobody asked to move.
   const kindChecked = validateBaseRefKind(baseRefKind);
-  if (kindChecked.error) return { status: 400, error: kindChecked.error, turnoverBranch: turnoverBranchFrom(project.turnoverBranch), baseRefKind: baseRefKindOf(project) };
+  if (kindChecked.error) return { status: 400, error: kindChecked.error, turnoverBranch: turnoverBranchOf(project), baseRefKind: baseRefKindOf(project) };
   // A save that names a branch but no kind keeps the kind this project already had: editing the name must not
   // silently reset a "local turnover branch" selection.
   const askedKind = kindChecked.kind === null ? (baseRefKind === undefined ? baseRefKindOf(project) : undefined) : kindChecked.kind;
@@ -2085,16 +2087,16 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   if (!Array.isArray(raw.projects)) raw.projects = [];
   const at = raw.projects.findIndex((p) => p && p.name === name);
   const existing = at >= 0 ? raw.projects[at] : null;
-  // A string save keeps writing the OLD single field, and a list save writes `turnoverBranches`: the file keeps the
-  // shape its caller asked for, and the two never both stand.
-  const rowBranch = value === undefined ? undefined : Array.isArray(value) ? entries : String(value);
-  const entry = projectTurnoverRow(existing, name, rowBranch, askedKind, { policy });
+  // The LIST is what every save writes, whichever shape the request used. `projectTurnoverRow` deletes the old single
+  // key on an array write, so a row an older build stored with `turnoverBranch` loses it the first time it is saved
+  // here - the file never carries two answers to one question.
+  const entry = projectTurnoverRow(existing, name, entries, askedKind, { policy });
   if (at >= 0) raw.projects[at] = entry;
   else raw.projects.push(entry);
   try {
     await writeConfigAtomic(`${JSON.stringify(raw, null, 2)}\n`);
   } catch (e) {
-    return { status: 500, error: `could not write the turnover branch: ${String((e && e.message) || e)}`, turnoverBranch: turnoverBranchFrom(project.turnoverBranch) };
+    return { status: 500, error: `could not write the turnover branch: ${String((e && e.message) || e)}`, turnoverBranch: turnoverBranchOf(project) };
   }
   if (!Array.isArray(config.projects)) config.projects = [];
   let live = config.projects.find((p) => p && p.name === name) || null;
@@ -2102,14 +2104,12 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
     live = { name };
     config.projects.push(live);
   }
-  // The live config mirrors the row exactly: absence is the empty value, and the two shapes never both stand.
-  if ("turnoverBranches" in entry) {
-    live.turnoverBranches = entry.turnoverBranches;
+  // The live config mirrors the row exactly: absence is the empty value, and the stored shape is the list alone. The
+  // old singular is DELETED even when this save only changed the policy, because the file row no longer carries one.
+  if (entries !== undefined) {
+    if (Array.isArray(entry.turnoverBranches)) live.turnoverBranches = entry.turnoverBranches;
+    else delete live.turnoverBranches;
     delete live.turnoverBranch;
-  } else if (entries !== undefined) {
-    delete live.turnoverBranches;
-    if (entry.turnoverBranch) live.turnoverBranch = entry.turnoverBranch;
-    else delete live.turnoverBranch;
   }
   if (policy !== undefined) {
     if (entry.turnoverPolicy) live.turnoverPolicy = entry.turnoverPolicy;
@@ -2122,6 +2122,9 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   const chosenPolicy = turnoverPolicyOf(entry);
   const kind = baseRefKindOf({ turnoverBranch: branch, baseRefKind: entry.baseRefKind });
   project.turnoverBranches = branches;
+  // The board record's `turnoverBranch` is the FIRST-ENTRY MIRROR, derived here and in lib/projects.js, not a second
+  // stored fact: the wire answer and the snapshot's older readers (tools/verify-turnover-policy.mjs, scripts written
+  // before the list) read it. It cannot disagree with the list because every writer recomputes it from the list.
   project.turnoverBranch = branch;
   project.turnoverPolicy = chosenPolicy;
   project.baseRefKind = kind;

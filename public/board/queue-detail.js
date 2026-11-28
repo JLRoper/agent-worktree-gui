@@ -296,8 +296,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     if (t.detail) fold.push(`<span class="as-task-detail" title="the detail written when the task was filed">${esc(t.detail)}</span>`);
     // The waiting-on sentence, on its own line, in the row's voice: amber for a stop, red for a refusal. It is a
     // fact, not a description, so it stays printed — with the whole sentence in title= because the line is one line.
+    //
+    // A STALE ROW CARRIES ITS REPAIR (row 570). Stale is derived, so no repaint can clear it, and the generic Queue
+    // glyph does not say it repairs anything; the one press that does the job is drawn here, beside the sentence that
+    // explains why it is needed. The title is the server's own `does` when the row carries one, so the button and the
+    // digest describe the same write. It stops the click: the body under it is the console opener.
     const note = t.stale
-      ? `<div class="as-task-note" title="${esc(`STALE — ${t.staleWhy || "its thread has no live run"}`)}">STALE — ${esc(t.staleWhy || "its thread has no live run")}</div>`
+      ? `<div class="as-task-note is-stale" title="${esc(`STALE - ${t.staleWhy || "its thread has no live run"}`)}">STALE - ${esc(t.staleWhy || "its thread has no live run")}<button type="button" class="as-qrepair" data-as-qact="requeue" data-as-qid="${esc(String(t.id))}" data-as-qown="${esc(id)}" title="${esc(t.staleRepair?.does || "clears the dead run and its STALE label, marks this row queued and starts nothing - press Start or SPAWN it when you want it to run again")}">${esc(t.staleRepair?.label || "Requeue")}</button></div>`
       : t.conflict
         ? `<div class="as-task-note is-bad" title="${esc(`SKIPPED — ${t.skipped || "files in use by a running task"}`)}">SKIPPED — ${esc(t.skipped || "files in use by a running task")}</div>`
         : t.laneAllowed

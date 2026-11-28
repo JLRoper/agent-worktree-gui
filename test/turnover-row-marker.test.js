@@ -40,11 +40,11 @@ const SAY = "the turnover branch for this project - assistants may cut child wor
 
 // The row template, with the twelve cells' own builders stubbed: this file is about the name cell and the marker, not
 // about the PR, verdict, life or owner cells those builders draw.
-function harness({ turnoverBranch = TURNOVER } = {}) {
+function harness({ turnoverBranches = [{ branch: TURNOVER, key: null }] } = {}) {
   const ctx = {
     state: {
       expanded: new Set(),
-      projects: new Map([["demo", { name: "demo", turnoverBranch }]]),
+      projects: new Map([["demo", { name: "demo", turnoverBranches }]]),
       rows: new Map(),
       foldedParents: new Set(),
     },
@@ -87,7 +87,8 @@ function harness({ turnoverBranch = TURNOVER } = {}) {
   return {
     rowHtml,
     setTurnover: (value) => {
-      ctx.state.projects.get("demo").turnoverBranch = value;
+      const p = ctx.state.projects.get("demo");
+      p.turnoverBranches = value ? [{ branch: value, key: null }] : [];
     },
   };
 }
