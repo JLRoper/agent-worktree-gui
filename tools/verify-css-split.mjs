@@ -572,7 +572,7 @@ const gi = (cwd, args, extraEnv = {}) =>
 
 // Exported for tools/css-split-review.mjs, which measures the split's RESULT against the same fixture
 // the split's proof used: the same board, console, queue, assistant, initiatives and settings panes.
-export function seedFixture(home) {
+export function seedFixture(home, { turnStates = false } = {}) {
   rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   const repos = path.join(home, "repos");
   mkdirSync(repos, { recursive: true });
@@ -741,8 +741,89 @@ export function seedFixture(home) {
     job("tk1001", "wtgui-board-table-cut", "Cut the board table out of the one sheet", treePath("board-table-cut"), lines),
     job("tk1002", "panel-assistant", "Name the surfaces a follow-up row would touch", treePath("queue-card-skin"), lines.map((l, k) => ({ ...l, lid: k + 1 }))),
   ];
+  let turnClock = null;
+  if (turnStates) {
+    // THE STATES THE BOARD FIXTURE NEVER DRAWS, for the rows that move their rules: a turn parked on an approval,
+    // a turn parked on a clarify question, a reply held behind a live turn, and a thread past one page of turns.
+    // Both parks are dated from the clock below, which the harness freezes the page at, so a countdown reads the
+    // same on every run; their deadlines are an hour ahead of it, which also keeps the panel's own sweep from
+    // expiring either park for the length of the run.
+    // ONE clock for every value the page draws an age or a countdown from, and the harness freezes the page at
+    // it: a deadline measured from a second `Date.now()` drifts by a few hundred ms per run, which is enough to
+    // move a countdown's text by a pixel and change a digest between two otherwise identical boots.
+    const clock = Date.now();
+    turnClock = clock;
+    const stateLines = lines.map((l, i) => ({ ...l, at: clock - (600 - i) * 1_000 }));
+    const openAt = new Date(clock - 90_000).toISOString();
+    const deadline = clock + 60 * 60 * 1000;
+    // tk1001 is the parked approval. A run id is carried because `approvalAnswerable` needs one to keep the
+    // buttons; the gateway at 127.0.0.1:9 cannot answer the reconcile's read, and a failed read leaves the
+    // choices alone rather than withdrawing the card.
+    jobs[0] = {
+      ...jobs[0],
+      status: "waiting",
+      endedAt: null,
+      runId: "run_fixture_approval",
+      startedAt: new Date(clock - 11 * 60_000).toISOString(),
+      lines: stateLines,
+      approval: {
+        requestId: "req-fixture-approval",
+        command: "git push --force origin wtgui/board-table-cut",
+        choices: ["once", "session", "always", "deny"],
+        timeoutSeconds: 3600,
+        at: openAt,
+        deadline,
+      },
+    };
+    // Six turns on that thread: the pager is drawn from more than one page of turns, not from one.
+    for (let k = 2; k <= 6; k += 1) {
+      jobs.push({
+        ...job(`tk10${k}`, "wtgui-board-table-cut", `Turn ${k} of the same thread`, treePath("board-table-cut"), stateLines.map((l, i) => ({ ...l, lid: i + 1 }))),
+        startedAt: new Date(clock - (30 + k) * 60_000).toISOString(),
+        endedAt: new Date(clock - (29 + k) * 60_000).toISOString(),
+      });
+    }
+    // The held replies the board's ghost rows draw: records on the panel, not page memory. The first is waiting
+    // behind the live turn (and carries a retry clock an hour out, so the panel's two-second drain leaves it
+    // alone); the second is one the panel could not start, which is the parked shape with Retry and the x.
+    writeFileSync(
+      path.join(state, "held-replies.json"),
+      `${JSON.stringify({
+        version: 1,
+        seq: 2,
+        replies: [
+          { id: "held-fixture-1", seq: 1, thread: "wtgui-board-table-cut", text: "Hold this until the approval is answered.", attachments: [{ path: path.join(repos, "alpha-board", "README.md"), name: "README.md", type: "text/markdown", bytes: 10 }], at: clock - 45_000, state: "held", jobId: null, why: null, sentAt: null, attempts: 1, lastError: "the gateway was busy", nextTryAt: Date.now() + 60 * 60 * 1000 },
+          { id: "held-fixture-2", seq: 2, thread: "wtgui-board-table-cut", text: "This one the panel could not start.", attachments: [], at: clock - 120_000, state: "parked", jobId: null, why: "the thread was released before the turn could start", sentAt: null },
+        ],
+      }, null, 1)}\n`,
+      "utf8",
+    );
+    // A second card parked on a clarify question: choices, a shape line, a typed answer row and one link.
+    jobs.push({
+      ...job("tk2001", "wtgui-console-scroll-pin", "Ask before the next step", treePath("console-scroll-pin"), stateLines),
+      status: "waiting",
+      endedAt: null,
+      runId: "run_fixture_question",
+      startedAt: new Date(clock - 6 * 60_000).toISOString(),
+      question: {
+        key: "clarify:tk2001:req-fixture-question",
+        requestId: "req-fixture-question",
+        question: "Which cut should the next row take: the console head, or the queue card?",
+        choices: ["The console head (Recommended)", "The queue card", "Neither - stop and write the report"],
+        shape: null,
+        askedAt: openAt,
+        deadline,
+        timeoutSeconds: 3600,
+        multiSelect: false,
+        links: [{ label: "the review", target: "https://example.test/css-split-review", kind: "url" }],
+        reasks: 1,
+      },
+    });
+  }
   writeFileSync(path.join(state, "jobs.json"), `${JSON.stringify({ savedAt: at(0), jobs }, null, 1)}\n`, "utf8");
-  return { home, repos };
+  // `clock` is the instant the turn-state records above were dated from; a harness that draws their countdowns
+  // freezes the page at it so the same record renders the same second on every run.
+  return { home, repos, clock: turnClock };
 }
 
 // The measure runs in the page. Every element under the pane root gets its border box; every text run gets the client
