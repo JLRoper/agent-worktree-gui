@@ -19,16 +19,19 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { sliceRegion } from "../tools/panel-testkit.mjs";
 import { readStyleSheets } from "./style-sheets.js";
+import { deliverBlock, deliverSource } from "./deliver-source.js";
 
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 // The list's own code moved to public/deliverables.js in step 3 of docs/reports/module-map-2026-11-07.html's
-// order of work; the page's wiring for it stayed in public/app.js.
-const list = readFileSync(new URL("../public/deliverables.js", import.meta.url), "utf8");
+// order of work; the page's wiring for it stayed in public/app.js. Row 643 then moved the badge, the rows, the
+// keydown and the openers on to public/board/deliver-rows.js, so an assertion reads the surface as the page loads
+// it - the entry point's region plus the rows file - rather than the file a function happened to live in.
+const list = deliverSource;
 const cssRaw = readStyleSheets();
 // The stylesheet's comments argue the rules; a keyword in prose is not a rule.
 const css = cssRaw.replace(/\/\*[\s\S]*?\*\//g, "");
-const block = () => sliceRegion(list, "deliverables");
+const block = () => deliverBlock();
 // The page's wiring for the list stayed in public/app.js (step 3); it has its own region there.
 const wiring = () => sliceRegion(app, "deliverables wiring");
 
