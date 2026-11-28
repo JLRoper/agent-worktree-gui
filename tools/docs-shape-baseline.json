@@ -1,0 +1,348 @@
+{
+  "version": 1,
+  "note": "Hits this tree keeps, one entry per hit, each with the reason it stays. tools/docs-shape-scan.mjs --check reports a baselined hit as justified and fails only on a hit that has no entry here. Add an entry only when the hit cannot be scrubbed without changing what the file says: a vendored bundle, a render whose hash is asserted, a path. tools/docs-shape-scrub.mjs drops the entries it clears and the scanner reports an entry whose line no longer holds its shape as stale.",
+  "entries": [
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 490,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 490,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 493,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 493,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 493,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 493,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 493,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 810,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 810,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 931,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 936,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 936,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1087,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1087,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1090,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1090,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1220,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1220,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1220,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1220,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1327,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1327,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1613,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1619,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1619,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1625,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1625,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1676,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1676,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1797,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1960,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 1960,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2179,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2179,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2315,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2315,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2317,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2317,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2320,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2320,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2377,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2377,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2382,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2382,
+      "shape": "digits",
+      "reason": "a numeric literal in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2476,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2476,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2563,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2563,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2593,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/pipelines/viz/pipelines-0.68.3.html",
+      "line": 2593,
+      "shape": "credential",
+      "reason": "a lexical token in the minified bundle of the pipeline viz render; the page asserts that bundle's sha256, so a byte change fails its own check, and the key names a parser token, not a credential"
+    },
+    {
+      "path": "docs/research/demos/vendor/cytoscape.min.js",
+      "line": 23,
+      "shape": "digits",
+      "reason": "a numeric literal in the vendored cytoscape bundle, byte-identical to the upstream release"
+    },
+    {
+      "path": "docs/research/demos/vendor/cytoscape.min.js",
+      "line": 29,
+      "shape": "digits",
+      "reason": "a numeric literal in the vendored cytoscape bundle, byte-identical to the upstream release"
+    },
+    {
+      "path": "docs/research/demos/vendor/dagre.min.js",
+      "line": 1883,
+      "shape": "digits",
+      "reason": "a numeric literal in the vendored dagre bundle, byte-identical to the upstream release"
+    },
+    {
+      "path": "docs/research/demos/vendor/dagre.min.js",
+      "line": 2856,
+      "shape": "digits",
+      "reason": "a numeric literal in the vendored dagre bundle, byte-identical to the upstream release"
+    },
+    {
+      "path": "docs/research/demos/vendor/dagre.min.js",
+      "line": 3580,
+      "shape": "digits",
+      "reason": "a numeric literal in the vendored dagre bundle, byte-identical to the upstream release"
+    },
+    {
+      "path": "docs/research/demos/vendor/dagre.min.js",
+      "line": 3599,
+      "shape": "digits",
+      "reason": "a numeric literal in the vendored dagre bundle, byte-identical to the upstream release"
+    },
+    {
+      "path": "docs/research/demos/vendor/dagre.min.js",
+      "line": 3625,
+      "shape": "digits",
+      "reason": "a numeric literal in the vendored dagre bundle, byte-identical to the upstream release"
+    }
+  ]
+}
