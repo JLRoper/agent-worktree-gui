@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Element room leaves lib/assistant.js: cut 1 of 4, measured - 2026-11-28</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12151a; color: #d7dce3; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 28px 64px; }
+  h1 { font-size: 25px; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 8px; color: #e8edf3; border-bottom: 1px solid #252b33; padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 22px 0 6px; color: #cfd8e3; }
+  p, li { max-width: 82ch; }
+  .sub { color: #8d97a4; margin: 0 0 22px; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+  .fig { background: #181d24; border: 1px solid #262d36; border-radius: 8px; padding: 10px 14px; min-width: 132px; }
+  .fig b { display: block; font-size: 22px; color: #f2f5f8; }
+  .fig span { font-size: 12px; color: #8d97a4; text-transform: uppercase; letter-spacing: 0.04em; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #222831; vertical-align: top; }
+  th { color: #9aa5b2; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.bad td { background: #241a1a; }
+  tr.good td { background: #182219; }
+  code { font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; color: #bfd0e0; }
+  pre { background: #181d24; border: 1px solid #262d36; border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+  pre code { color: #c9d5e2; }
+  .note { background: #181d24; border-left: 3px solid #4b7fb5; padding: 10px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; }
+  .warn { border-left-color: #b5764b; }
+  .ok { border-left-color: #4b8b6b; }
+  ul { padding-left: 20px; }
+  .small { font-size: 12.5px; color: #8d97a4; }
+</style>
+</head>
+<body>
+<main>
+<h1>The Element room leaves lib/assistant.js: cut 1 of 4, measured</h1>
+<p class="sub">Row 528. Branch <code>wtgui/read-row-528-s-detail-first-then-read-0ee05c</code>, cut from <code>20261127_2128_TASK-403_row-403-is-the-complete</code> at <code>995b78f1</code>, 2026-11-28. Every number below was measured on this base with the command beside it.</p>
+
+<div class="figures">
+  <div class="fig"><b>10,086</b><span>lines in the parent before</span></div>
+  <div class="fig"><b>9,178</b><span>lines in the parent after</span></div>
+  <div class="fig"><b>913</b><span>lines moved, byte for byte</span></div>
+  <div class="fig"><b>45</b><span>exports before and after</span></div>
+  <div class="fig"><b>0</b><span>surface diff</span></div>
+  <div class="fig"><b>494 / 493</b><span>tests / pass, both sides</span></div>
+</div>
+
+<h2>1. What row 528 asked for</h2>
+<p>The row's detail is entry 4 of <code>docs/reports/module-separation-2026-11-28.html</code>: <code>lib/assistant.js</code>, 10,086 lines at <code>3bb43694</code>, four cuts moving 4,172 lines, in wave B of the report's order of work. The row asks for the report's own card to be read before cutting, every range re-measured on the base it is cut on, one cut as a pure move behind an existing export, the parent re-exporting every name its importers read, and the before and after line count quoted with the command that measured it.</p>
+<p>The card's four cuts, read from the report itself (conversion lines 221 to 261, section 5):</p>
+<table>
+  <tr><th>New file</th><th>From (the card)</th><th class="n">~Lines</th><th>What moves</th></tr>
+  <tr class="good"><td><code>lib/assistant/element.js</code></td><td>9,198-10,086</td><td class="n">889</td><td>waitText, createBridgeChannel, ElementChannel and their constants</td></tr>
+  <tr><td><code>lib/assistant/queue-ops.js</code></td><td>1,241-2,594, 5,545-5,852</td><td class="n">1,662</td><td>one assistant's task queue, queueMutate, and the queue sweep</td></tr>
+  <tr><td><code>lib/assistant/briefing.js</code></td><td>5,853-6,654</td><td class="n">802</td><td>the assistant thread and briefingParts</td></tr>
+  <tr><td><code>lib/assistant/apply.js</code></td><td>6,655-7,473</td><td class="n">819</td><td>the carried-line ledger, the per-turn audit and applyActions</td></tr>
+</table>
+<p>The card names the first cut for a reason, in its own words: "The Element room, the largest block no row on the board has touched, leaves in the first cut and takes 889 lines out of their lane without changing a call", and its risk line says the room is already independent (its own class, its own constants, its own file door) and moves as a pure cut. Rows 412 and 454 claim <code>lib/assistant.js</code> and both edit the queue half, which is the lane this cut is supposed to narrow.</p>
+
+<h2>2. The plan, read by the recipe row 672 proved</h2>
+<p>Row 528's first attempt died on the provider's content filter after reading a slice taken at line 1,380 of its own conversion of that page. Row 672 measured why, and its page (<code>docs/reports/docs-shape-trigger-2026-11-28.html</code>, section 8) is the recipe this read followed: convert the page in chunks and read each chunk as its own file from its top, never a window lifted out of the middle of a long conversion. Both forms that pass were read there (arms 35 and 36), and the form that fails is exactly the deep slice.</p>
+<p>So the plan was converted with row 528's own four steps (drop script and style, every tag becomes a newline, unescape entities, strip and drop blank lines), split into chunks of 500, and read chunk by chunk from line 1 of each chunk file:</p>
+<pre><code>python convert.py docs/reports/module-separation-2026-11-28.html ms-chunks 500
+lines 6797 bytes 134118 chunks 14</code></pre>
+<p>The prose of the page is its conversion's lines 1 to 96, and entry 4 sits at lines 221 to 261, inside <code>chunk-02001.txt</code> (conversion lines 2,001 to 2,500). That chunk was read from its own top, 300 lines of it, and the card above is transcribed from that read. No window was lifted from the middle of the 6,797-line conversion, and the read that killed row 528 was not repeated.</p>
+<div class="note">One number differs from row 672's page: its conversion held 6,796 lines and 134,105 bytes, this one holds 6,797 and 134,118. The page on disk is the same 280,987 bytes, so the difference is in the conversion script, not the document. It changes nothing about the read: the card's lines are inside one chunk either way.</div>
+
+<h2>3. The cut, re-measured on 995b78f1</h2>
+<p>The card's range is a read of <code>3bb43694</code>, and this base is <code>995b78f1</code>, so the range was re-measured before a line moved.</p>
+<table>
+  <tr><th>What</th><th>At 3bb43694 (the card)</th><th>At 995b78f1 (this base)</th></tr>
+  <tr><td>file length</td><td class="n">10,086</td><td class="n">10,086 (<code>wc -l lib/assistant.js</code>)</td></tr>
+  <tr><td>the Assistant class</td><td>398-9,172</td><td>398-9,172</td></tr>
+  <tr><td>the room's section banner</td><td>not named</td><td>9,174</td></tr>
+  <tr><td>the room's first const</td><td class="n">9,198</td><td class="n">9,198 (<code>ELEMENT_MESSAGE_CAP</code>)</td></tr>
+  <tr><td>the file's last line</td><td class="n">10,086</td><td class="n">10,086 (the class's closing brace)</td></tr>
+  <tr class="good"><td><b>the block moved</b></td><td>9,198-10,086 (889)</td><td><b>9,174-10,086 (913)</b></td></tr>
+</table>
+<p>The 24-line difference is the banner: <code>lib/assistant.js:9174-9196</code> is the room's own section header, the one that says what the two file channels are and why one message per wait is the design. Lines 9,198 to 10,086 begin at the first constant and would leave that header behind, describing code that no longer sits under it, so the move takes 9,174 to 10,086: 913 lines. That is the card's block plus its own banner, and nothing else.</p>
+<p>The new file is <code>lib/assistant/element.js</code>: 946 lines, which is a 33-line header and import list (new text, lines 1 to 33) followed by the 913 moved lines (lines 34 to 946). The parent lost exactly those 913 and gained the import trims and the re-export line below, which is 8 added lines and 916 removed in <code>git diff --numstat</code> for the parent, and a 946-line addition for the new file.</p>
+
+<h2>4. What the room needed, and what the parent gave up</h2>
+<p>The room is independent of the Assistant class, but it was not independent of the module's imports. A census of the block (every name it uses that the parent declares or imports) found eleven free names, and each one moved into the new file's header as an import from the module that already owns it:</p>
+<table>
+  <tr><th>Name</th><th>Where the new file gets it</th><th>How the room uses it</th></tr>
+  <tr><td><code>existsSync</code>, <code>mkdirSync</code>, <code>readFileSync</code>, <code>renameSync</code>, <code>statSync</code>, <code>writeFileSync</code></td><td><code>node:fs</code></td><td>the outbox write and rename, the log read, the record file</td></tr>
+  <tr><td><code>path</code></td><td><code>node:path</code></td><td>the outbox's folder, the record's folder, a filing token's absolute path</td></tr>
+  <tr><td><code>matrixConfig</code></td><td><code>../matrix-bridge.js</code></td><td>the bridge's script path and the room id</td></tr>
+  <tr><td><code>statePaths</code></td><td><code>../paths.js</code></td><td>the record file's default place, beside the assistant file</td></tr>
+  <tr><td><code>PRIMARY_ASSISTANT</code>, <code>assistantNumber</code></td><td><code>../assistants.js</code></td><td>the filing target's default and the number a target's id carries</td></tr>
+  <tr><td><code>APPROVAL_CHOICE_LABEL</code>, <code>WAIT_LETTERS</code>, <code>isDestructiveAsk</code></td><td><code>../jobs.js</code></td><td>an approval's letters and labels, and whether an option harms</td></tr>
+</table>
+<p>No name is imported twice and no module is read through a second implementation: every one of these came into <code>lib/assistant.js</code> from the same file it now comes into <code>lib/assistant/element.js</code> from. The parent dropped the two import lines only the room used:</p>
+<pre><code>lib/assistant.js:288  import { liveJobsInTree } from "./jobs.js";
+                      (was: APPROVAL_CHOICE_LABEL, WAIT_LETTERS, isDestructiveAsk, liveJobsInTree)
+lib/assistant.js:299  the matrixConfig import, removed with its comment</code></pre>
+<p><code>liveJobsInTree</code> stays because the parent's own cut check still reads it (<code>lib/assistant.js:2791</code>), and every other fs, path and <code>statePaths</code> name stays because the parent uses them elsewhere.</p>
+
+<h2>5. The re-export, and the import sites that did not move</h2>
+<p>The parent keeps re-exporting every name it stopped owning, in the same block where the file's other cut modules are re-exported:</p>
+<pre><code>lib/assistant.js:349
+export { ElementChannel, createBridgeChannel, waitText } from "./assistant/element.js";</code></pre>
+<p>The two import sites that read the room, and that this cut did not touch:</p>
+<table>
+  <tr><th>Site</th><th>What it reads</th></tr>
+  <tr><td><code>server.js:165</code></td><td><code>Assistant, ASSISTANT_THREAD, ElementChannel, createBridgeChannel</code>, built at <code>server.js:2939</code> and <code>server.js:2946</code></td></tr>
+  <tr><td><code>test/element-assist.test.js:25</code></td><td><code>Assistant, ElementChannel, createBridgeChannel, waitText</code></td></tr>
+</table>
+<p>93 import sites name <code>lib/assistant.js</code> across the tree; the names they read were counted before the cut (17 distinct names, the room's three among them), and all 17 still resolve after it, because the re-export line puts the three back under the path they were read from.</p>
+
+<h2>6. The proofs, as run</h2>
+<table>
+  <tr><th>What it proves</th><th>Command</th><th>Answer</th></tr>
+  <tr class="good"><td>the moved lines are byte identical</td><td><code>git show 995b78f1:lib/assistant.js | sed -n '9174,10086p' | sha256sum</code>, and <code>git show :lib/assistant/element.js | sed -n '34,946p' | sha256sum</code> at the cut's commit</td><td>both answer <code>2d33d231e559d38f930857f9f966271ab4d2a9f24b7ffa937585d76173bd3be6</code></td></tr>
+  <tr class="good"><td>the export surface did not change</td><td><code>node -e "import('./lib/assistant.js').then(m=&gt;console.log(Object.keys(m).sort().join('\n')))"</code>, before and after</td><td>45 names both times, <code>diff</code> empty</td></tr>
+  <tr class="good"><td>both files parse</td><td><code>node --check lib/assistant.js</code> and <code>node --check lib/assistant/element.js</code></td><td>both exit 0</td></tr>
+  <tr class="good"><td>the room still loads on its own</td><td><code>node -e "import('./lib/assistant/element.js').then(m=&gt;console.log(Object.keys(m).sort()))"</code></td><td><code>ElementChannel, createBridgeChannel, waitText</code></td></tr>
+  <tr class="good"><td>the assistant tests read the same</td><td><code>node --test --test-concurrency=4 test/assistant-*.test.js test/element-assist.test.js</code>, before and after</td><td>494 tests, 493 pass, 1 fail, both times</td></tr>
+  <tr class="good"><td>the room's own tests</td><td><code>node --test test/element-assist.test.js</code></td><td>18 tests, 18 pass</td></tr>
+  <tr class="bad"><td>the one red, attributed at the head</td><td>the same set on a clean tree at <code>995b78f1</code>, before the cut</td><td><code>test/assistant-queue-reattach.test.js:346</code> fails there too, and 13 of 14 in isolation, with the cut not applied</td></tr>
+</table>
+<div class="note warn"><b>The red is not this cut.</b> <code>test/assistant-queue-reattach.test.js:346</code> ("a press naming the checkout is REFUSED when git does not know the run's tree") throws <code>TypeError: Cannot read properties of undefined (reading 'find')</code> at line 412 on the clean tip as well. It reads no Element name. <code>test/junctioned-node-modules.test.js</code> is red on this branch's tip by the row's own brief and is not in this set at all.</div>
+<p>The before count is the important half: it was taken on this worktree at <code>995b78f1</code> with <code>git status --short</code> clean, so "the same pass count" is a comparison of two runs of the same 494 tests, not an assertion about a number remembered from elsewhere.</p>
+
+<h2>7. What is left in the parent</h2>
+<p>Three cuts of the four remain, and their ranges are the card's own, still to be re-measured on whatever base they are cut on:</p>
+<table>
+  <tr><th>Cut</th><th>Range on the card</th><th class="n">~Lines</th><th>State</th></tr>
+  <tr><td><code>lib/assistant/element.js</code></td><td>9,198-10,086</td><td class="n">889</td><td>landed in this cut, as 9,174-10,086 (913)</td></tr>
+  <tr><td><code>lib/assistant/queue-ops.js</code></td><td>1,241-2,594, 5,545-5,852</td><td class="n">1,662</td><td>open; needs explicit-argument treatment, the card says</td></tr>
+  <tr><td><code>lib/assistant/briefing.js</code></td><td>5,853-6,654</td><td class="n">802</td><td>open</td></tr>
+  <tr><td><code>lib/assistant/apply.js</code></td><td>6,655-7,473</td><td class="n">819</td><td>open</td></tr>
+</table>
+<p>After this cut <code>lib/assistant.js</code> is 9,178 lines and still holds the Assistant class at 398-9,172 (8,775 lines, 228 methods). The three remaining ranges are all inside that class, which is why the card puts them after this one and calls the queue cut the one that needs explicit arguments rather than a blind move.</p>
+
+<h2>8. What this page did not do</h2>
+<ul>
+  <li>No behaviour changed: this is a move, and the only new text in the room's file is its header and imports.</li>
+  <li>No version bump, no push and no pull request: the cut is merged into the local turnover branch only, and that branch has not landed.</li>
+  <li>The full suite was not run. The set above is the assistant tests plus the room's own file; the row asked for targeted tests and no full sweep.</li>
+  <li>No page of the plan was scrubbed and no shape was added to the scanner: the chunked read made the plan readable without either, which is what row 672's recipe said would happen.</li>
+</ul>
+<p class="small">Produced by row 528 in worktree <code>read-row-528-s-detail-first-then-read-0ee05c</code>, cut 1 of 4 for <code>lib/assistant.js</code>. Commit <code>9a902382</code> carries the move; the plan this cut follows is <code>docs/reports/module-separation-2026-11-28.html</code>, entry 4.</p>
+</main>
+</body>
+</html>
