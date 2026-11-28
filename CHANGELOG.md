@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.197.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.197.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-789 releases from v0.1.0 (2026-10-20) to v1.197.3 (2026-11-28), 2825 commits between the tags. Every release is anchored by an
+790 releases from v0.1.0 (2026-10-20) to v1.197.5 (2026-11-28), 2827 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.197.5 — 2026-11-28 · 2 commits
+
+[`9e1d8f1`](https://github.com/JLRoper/agent-worktree-gui/commit/9e1d8f1de62e7f72e034dbb504a439d6d7addcba) · [compare v1.197.3...v1.197.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.3...v1.197.5)
+
+### Fixed
+
+- fix: land-pr refuses a CONFLICTING or DIRTY PR by name, and squashes when GitHub will not rebase (#958) ([`9e1d8f1`](https://github.com/JLRoper/agent-worktree-gui/commit/9e1d8f1de62e7f72e034dbb504a439d6d7addcba))
+
+### Docs & tests
+
+- docs: render the changelog - 789 releases ([`6d7d726`](https://github.com/JLRoper/agent-worktree-gui/commit/6d7d7269b71615725869c416735036b44fbeafda))
 
 ## v1.197.3 — 2026-11-28 · 2 commits
 
