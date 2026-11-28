@@ -272,3 +272,6 @@ test/json-chunks.test.js | 1 | record: the snapshot landing's fixture builds a b
 docs/reports/queue-open-cards-2026-11-28.html | 1 | record: the row-443 report's own re-run block quotes the worktree its commands ran in, and this roll-up carries that page rather than rewriting its record
 docs/reports/row-404-version-tag-repair-2026-11-28.html | 1 | record: the row-404 report's foot names the worktree it measured in, as it was, and this roll-up carries that page rather than rewriting its record
 docs/reports/wave-lane-options/measurements.json | 3 | record: the five drawings' measurements name the checkout, the scratch WAG_HOME and the report they were taken in, so every number in the page can be re-read
+docs/reports/deliver-rows-cut-2026-11-28.html | 1 | record: the row-643 page quotes the scratch directory its hash comparison ran in, and the page is a record of that run
+docs/reports/turnover-parents-and-the-chip-2026-11-28.html | 1 | record: the row-650 page names the proof tree the cut actually created, which is the evidence it was written for
+public/board/deliver-rows.js | 1 | sample: the empty list's hint shows the reader the DELIVER line's shape, and C:/path/to/report.html is a placeholder in that sentence, not a folder
