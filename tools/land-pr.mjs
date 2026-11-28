@@ -14,12 +14,20 @@
 //                                        primary checkout to the merged tip, run tools/land.mjs there, and confirm
 //                                        `tools/changelog.mjs --check` reads current
 //   node tools/land-pr.mjs --check       judge only: read the PR and the primary checkout, say whether the command
-//                                        would merge, and where the checkout stands. Writes and merges nothing.
+//                                        would merge, and where the checkout stands. Reads GitHub's own mergeable and
+//                                        mergeStateStatus and refuses CONFLICTING, DIRTY and UNKNOWN by name. Writes
+//                                        and merges nothing.
 //
 // The refusals all happen BEFORE the merge, which is the property that makes this safe to run: a primary checkout
-// on another branch, a checkout carrying tracked changes, a checkout with commits the base does not have, or a PR
-// that targets another base are all judged first. The one thing worse than a stale changelog is a merge that
-// cannot be followed by its render, because then nobody owns the render.
+// on another branch, a checkout carrying tracked changes, a checkout with commits the base does not have, a PR
+// that targets another base, or a PR GitHub itself reads as CONFLICTING or DIRTY are all judged first. The one
+// thing worse than a stale changelog is a merge that cannot be followed by its render, because then nobody owns
+// the render.
+//
+// A rebase merge GitHub will not perform - a turnover branch that merged the base into itself carries merge
+// commits, and GitHub refuses to rebase those - falls back to `--squash --admin`, and the merged tree is proved
+// against the branch tip before the landing is called finished. A squash collapses commits, so only the TREE
+// proves nothing was dropped.
 //
 // The render itself stays in tools/land.mjs - the incremental path, the one-file commit, the docs-only push and
 // the proof are already there, and a second implementation would drift from it. This tool's own output is the
@@ -57,6 +65,17 @@ function gitOk(root, args) {
   }
 }
 
+// Whether a rev resolves here. A PR head that this clone does not carry is not an error: the tree proof then uses
+// the tip of the tree the landing runs in.
+function gitHas(root, rev) {
+  try {
+    git(root, ["cat-file", "-e", rev]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // ---------- the pure half: what is this landing ----------
 
 export function parseArgs(argv) {
@@ -77,18 +96,47 @@ export function parseArgs(argv) {
   return opt;
 }
 
-// The PR as gh reports it, reduced to the three facts the landing judges. `merged` is the only state this command
-// acts on; a CLOSED PR is a refusal, because landing a closed one is somebody else's PR and somebody else's branch.
+// GitHub's own answer about whether it can merge, reduced to the two fields the plan and `--check`'s verdict both
+// read. `mergeable` is MERGEABLE, CONFLICTING or UNKNOWN; `mergeStateStatus` adds DIRTY for a branch carrying
+// conflicts, plus BLOCKED (branch protection, which --admin is for) and BEHIND (a base that moved, which a merge
+// handles). An absent field reads UNKNOWN, the honest default: GitHub computes mergeability lazily after a push.
+export function mergeRead(pr) {
+  return {
+    mergeable: String((pr && pr.mergeable) || "UNKNOWN").toUpperCase(),
+    mergeStateStatus: String((pr && pr.mergeStateStatus) || "UNKNOWN").toUpperCase(),
+  };
+}
+
+// The refusal GitHub's own answer earns, or null when nothing in it forbids the merge. CONFLICTING and DIRTY are
+// the two that mean GitHub cannot merge this at all, and each is named by the field it was read from. UNKNOWN is
+// neither a no nor a yes - after a push GitHub has not computed it yet - so it is refused AS UNKNOWN rather than
+// borrowing either answer.
+export function mergeRefusal(pr) {
+  const read = mergeRead(pr);
+  if (read.mergeable === "CONFLICTING") return { field: "mergeable", value: "CONFLICTING", unknown: false };
+  if (read.mergeStateStatus === "DIRTY") return { field: "mergeStateStatus", value: "DIRTY", unknown: false };
+  if (read.mergeable === "UNKNOWN") return { field: "mergeable", value: "UNKNOWN", unknown: true };
+  if (read.mergeStateStatus === "UNKNOWN") return { field: "mergeStateStatus", value: "UNKNOWN", unknown: true };
+  return null;
+}
+
+// The PR as gh reports it, reduced to the facts the landing judges. `merged` is the only state this command acts
+// on; a CLOSED PR is a refusal, because landing a closed one is somebody else's PR and somebody else's branch.
+// `mergeable` and `mergeStateStatus` are GitHub's answer, read here so the plan can refuse before any merge is
+// attempted; `headCommit` is the PR's head sha, which the tree proof prefers when this clone carries it.
 export function readPullRequest(json) {
   const view = typeof json === "string" ? JSON.parse(json) : json || {};
+  const state = String(view.state || "").toUpperCase();
   return {
     number: view.number ?? null,
     url: view.url || null,
-    state: String(view.state || "").toUpperCase(),
-    merged: String(view.state || "").toUpperCase() === "MERGED",
+    state,
+    merged: state === "MERGED",
     mergeCommit: view.mergeCommit && view.mergeCommit.oid ? String(view.mergeCommit.oid) : null,
     base: view.baseRefName || null,
     head: view.headRefName || null,
+    headCommit: view.headRefOid ? String(view.headRefOid) : null,
+    ...mergeRead(view),
   };
 }
 
@@ -105,6 +153,29 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
   }
   if (pr.base && pr.base !== base) {
     return { action: "refuse", why: `PR #${pr.number} targets ${pr.base}, not ${base} - this command lands ${base} and renders its changelog` };
+  }
+  // GitHub's own answer, refused by name BEFORE anything is merged. A branch GitHub cannot rebase (a turnover
+  // branch carrying merge commits) and a branch GitHub reads as conflicting both used to surface only after the
+  // command had decided to proceed, which is how PR #956 cost a run. A MERGED PR is exempt: GitHub stops computing
+  // mergeability once a PR is merged, and there is no merge left to gate.
+  if (!pr.merged) {
+    const blocked = mergeRefusal(pr);
+    if (blocked && blocked.unknown) {
+      const read = mergeRead(pr);
+      return {
+        action: "refuse",
+        why: `GitHub has not finished computing whether PR #${pr.number} can merge (mergeable ${read.mergeable}, mergeStateStatus ${read.mergeStateStatus}) - that is not a no and not a yes, so this command will not guess; re-read it in a moment`,
+      };
+    }
+    if (blocked) {
+      return {
+        action: "refuse",
+        why:
+          blocked.value === "CONFLICTING"
+            ? `PR #${pr.number} is CONFLICTING against ${base} (mergeable CONFLICTING) - GitHub cannot merge it until the branch is rebased onto ${base}; rebase, force-push and run this again`
+            : `PR #${pr.number} is DIRTY against ${base} (mergeStateStatus DIRTY) - GitHub reads the branch as carrying conflicts; rebase it onto ${base}, force-push and run this again`,
+      };
+    }
   }
   if (primaryBranch !== base) {
     return {
@@ -128,11 +199,61 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
   if (pr.merged) {
     return { action: "skip-merge", why: `PR #${pr.number} is already MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""} - only the fast-forward and the render are left` };
   }
-  return { action: "merge", why: `PR #${pr.number} would be merged with --rebase --admin, the primary checkout fast-forwarded ${behind || 0} commit${behind === 1 ? "" : "s"}, and the changelog rendered at the merged tip` };
+  const { mergeable, mergeStateStatus } = mergeRead(pr);
+  return {
+    action: "merge",
+    why: `PR #${pr.number} would be merged with --rebase --admin (mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}), the primary checkout fast-forwarded ${behind || 0} commit${behind === 1 ? "" : "s"}, and the changelog rendered at the merged tip`,
+  };
 }
 
-// "changelog: CHANGELOG.md is current — 445 releases" - the count the landing reports, read from the line both
-// tools print rather than counted a second way that could disagree with them.
+const short = (oid) => String(oid || "").slice(0, 7);
+
+// A rebase or a squash re-creates the branch's content on a NEW commit, so the tree is the only thing that survives
+// the merge - and comparing trees is what proves the landing carried the branch whole. A merged tree equal to the
+// branch tip's is byte identity. When the base moved after the branch was cut, the merged tree is instead the tree
+// of a merge between that base and the tip, which is what GitHub's own merge produces; that still proves every
+// branch change is present. Anything else is content the landing dropped or changed, and must not be reported.
+export function verifyMergedTree({ mergedTree, tipTree, expectedTree, tipCommit, mergedCommit, base }) {
+  if (!mergedTree) {
+    return { ok: false, identical: false, why: `the merged commit ${short(mergedCommit)} carries no readable tree, so this landing cannot be proved` };
+  }
+  if (tipTree && mergedTree === tipTree) {
+    return {
+      ok: true,
+      identical: true,
+      why: `the merged tree ${short(mergedTree)} is byte-identical to the branch tip ${short(tipCommit)}`,
+    };
+  }
+  if (expectedTree && mergedTree === expectedTree) {
+    return {
+      ok: true,
+      identical: false,
+      why: `the merged tree ${short(mergedTree)} is the merge of ${base} and the branch tip ${short(tipCommit)}, so every branch change is present (${base} moved after the branch was cut)`,
+    };
+  }
+  return {
+    ok: false,
+    identical: false,
+    why:
+      `the merged tree ${short(mergedTree)} is neither the branch tip ${short(tipCommit)}` +
+      (expectedTree ? ` nor the merge of ${base} and it (${short(expectedTree)})` : "") +
+      ` - the landing dropped or changed content, so it cannot be reported as finished`,
+  };
+}
+
+// A rebase merge GitHub refuses because of what the branch carries. A turnover branch that merged the base into
+// itself has merge commits, and GitHub will not rebase those - PR #956 hit exactly that, and the merge step could
+// not run at all. Only this refusal licenses the squash fallback; any other error is reported as it always was.
+export function rebaseRefused(text) {
+  const said = String(text || "");
+  if (!said) return false;
+  if (/can'?t be rebased|cannot be rebased|has merge commits|contains merge commits|with merge commits/i.test(said)) return true;
+  if (/rebase/i.test(said) && /not allowed|disabled|not permitted|does not allow|refus/i.test(said)) return true;
+  return false;
+}
+
+// `changelog: CHANGELOG.md is current` followed by the release count (the separator is DASHED, kept out of this
+// source): the count the landing reports, read from the line both tools print rather than counted a second way.
 export function releaseCount(text) {
   const m = String(text || "").match(new RegExp(`${DASHED} (\\d+) releases`));
   return m ? Number(m[1]) : null;
@@ -160,7 +281,8 @@ const USAGE = [
   "  release's tag onto the commit the merge produced, render CHANGELOG.md at the merged tip through",
   "  tools/land.mjs's incremental path, and confirm the check.",
   "  <pr>        the pull request number or URL; omit it for the pull request of the current branch",
-  "  --check     judge only: read the PR and the primary checkout, say what would happen, touch nothing",
+  "  --check     judge only: read the PR, GitHub's mergeable/mergeStateStatus and the primary checkout, say what",
+  "              would happen, touch nothing",
   "  --base      the base branch this landing lands (default main)",
 ];
 
@@ -170,7 +292,13 @@ function ghRunner(opt) {
 }
 
 function ghView(gh, pr) {
-  const args = ["pr", "view", ...(pr ? [String(pr)] : []), "--json", "number,url,state,mergeCommit,baseRefName,headRefName"];
+  const args = [
+    "pr",
+    "view",
+    ...(pr ? [String(pr)] : []),
+    "--json",
+    "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus",
+  ];
   return readPullRequest(gh(args));
 }
 
@@ -231,6 +359,22 @@ function main(argv) {
   }
 
   const primaryBranch = gitOk(primary, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  // The tree proof's comparanda, read BEFORE anything moves: the PR's head sha when this clone carries it, its
+  // remote-tracking ref when the branch was fetched rather than checked out, and the tip of the tree the landing
+  // runs in only when that tree IS the PR's head. A landing run from the primary checkout would otherwise read the
+  // fast-forwarded tip as "the branch" and prove nothing. Null means the head is not here at all, which a re-run for
+  // an already-merged PR has to say rather than fail.
+  const branchName = gitOk(root, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  const headRef = pr.head ? `refs/remotes/${remote}/${pr.head}` : null;
+  const tipCommit =
+    pr.headCommit && gitHas(root, `${pr.headCommit}^{commit}`)
+      ? pr.headCommit
+      : headRef && gitHas(root, `${headRef}^{commit}`)
+        ? git(root, ["rev-parse", headRef])
+        : branchName && pr.head && branchName === pr.head
+          ? git(root, ["rev-parse", "HEAD"])
+          : null;
+  const tipTree = tipCommit ? gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]) : null;
   const { count: tracked, lines: dirtyLines } = trackedChanges(primary);
   const remoteKnown = Boolean(gitOk(primary, ["rev-parse", "--verify", "--quiet", baseRef]));
   const ahead = remoteKnown ? Number(git(primary, ["rev-list", "--count", `${baseRef}..HEAD`]) || 0) : 0;
@@ -239,7 +383,10 @@ function main(argv) {
   const plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines });
 
   if (opt.check) {
-    console.log(`land-pr: PR #${pr.number} reads ${pr.state || "unknown"}${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""}`);
+    const read = mergeRead(pr);
+    console.log(
+      `land-pr: PR #${pr.number} reads ${pr.state || "unknown"}${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""}, mergeable ${read.mergeable}, mergeStateStatus ${read.mergeStateStatus}`,
+    );
     console.log(`land-pr: primary checkout ${primary} is on ${primaryBranch || "a detached HEAD"}, ${ahead} ahead and ${behind} behind ${baseRef}`);
     console.log(`land-pr: ${plan.action === "refuse" ? "refused" : "would proceed"} - ${plan.why}`);
     return plan.action === "refuse" ? 1 : 0;
@@ -250,13 +397,42 @@ function main(argv) {
     return 1;
   }
 
+  let mergedVia = null;
   if (plan.action === "merge") {
     try {
       gh(["pr", "merge", String(pr.number), "--rebase", "--admin"]);
+      mergedVia = "rebase";
     } catch (e) {
-      console.error(`land-pr: the merge was refused - ${String((e.stderr || e.message || "").trim().split("\n").slice(-2).join(" ") || "unknown error")}`);
-      console.error("land-pr: nothing was fast-forwarded and nothing was rendered; the tip is unchanged and the render is still owed.");
-      return 1;
+      const said = String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error");
+      if (!rebaseRefused(said)) {
+        console.error(`land-pr: the merge was refused - ${said}`);
+        console.error("land-pr: nothing was fast-forwarded and nothing was rendered; the tip is unchanged and the render is still owed.");
+        return 1;
+      }
+      console.log(`land-pr: GitHub refused the rebase merge - ${said}`);
+      // A merge that took anyway (a racing landing, or an error after the merge) reads MERGED here, and a squash
+      // would then be refused as already merged. Ask before falling back.
+      let now = null;
+      try {
+        now = ghView(gh, String(pr.number));
+      } catch {
+        now = null;
+      }
+      if (now && now.merged) {
+        mergedVia = "rebase";
+      } else {
+        console.log(
+          "land-pr: falling back to --squash --admin - GitHub squashes the branch into one commit, and the merged tree is proved against the branch tip below",
+        );
+        try {
+          gh(["pr", "merge", String(pr.number), "--squash", "--admin"]);
+          mergedVia = "squash";
+        } catch (e2) {
+          console.error(`land-pr: the squash merge was refused too - ${String((e2.stderr || e2.message || "").trim().split("\n").slice(-2).join(" ") || "unknown error")}`);
+          console.error("land-pr: nothing was fast-forwarded and nothing was rendered; the tip is unchanged and the render is still owed.");
+          return 1;
+        }
+      }
     }
     try {
       pr = ghView(gh, String(pr.number));
@@ -271,12 +447,48 @@ function main(argv) {
   }
 
   const mergeCommit = pr.mergeCommit || null;
-  console.log(`land-pr: PR #${pr.number} is MERGED${mergeCommit ? ` - merge commit ${mergeCommit.slice(0, 7)}` : ""}`);
+  console.log(`land-pr: PR #${pr.number} is MERGED${mergeCommit ? ` - merge commit ${mergeCommit.slice(0, 7)}` : ""}${mergedVia === "squash" ? " via squash" : ""}`);
 
-  // The fast-forward. Fetching again is what makes it a move to the MERGED tip: the merge the line above reports
-  // produced the commit this fetch now sees.
+  // The fetch that makes the fast-forward a move to the MERGED tip: the merge the line above reports produced the
+  // commit this fetch now sees. It happens before the tree proof, which needs the merged commit locally.
   try {
     git(primary, ["fetch", "--prune", remote, base]);
+  } catch (e) {
+    console.error(`land-pr: the fetch of the merged tip failed - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
+    console.error("land-pr: the merge HAS happened; the render is owed. Resolve the fetch, then run npm run land there.");
+    return 1;
+  }
+
+  // The proof that the merge carried the branch whole, made BEFORE the primary checkout moves. A rebase or a squash
+  // re-creates the branch's content on a new commit, so tree equality is the only surviving evidence: the merged
+  // tree is compared with the branch tip's, and with the tree of a merge between the base and that tip.
+  const mergedTree = mergeCommit ? gitOk(primary, ["rev-parse", `${mergeCommit}^{tree}`]) : null;
+  if (!tipCommit) {
+    // A re-run for a PR merged by an earlier run has no branch commit to compare (a squash does not bring one, and
+    // the head branch may be gone). Say that plainly: the tag and the render are still owed. A FRESH merge with no
+    // tip is a landing nothing can vouch for, and is refused.
+    if (plan.action === "merge") {
+      console.error(`land-pr: the branch tip is not in this clone, so this landing cannot be proved - the PR reads MERGED at ${short(mergeCommit)}, but nothing was fast-forwarded or rendered`);
+      return 1;
+    }
+    console.error(
+      `land-pr: the PR head ${pr.headCommit ? short(pr.headCommit) : "(gh reported no sha)"} is not in this clone, so the merged tree cannot be proved against the branch tip - PR #${pr.number} reads MERGED at ${short(mergeCommit)}; the tag and the render still run`,
+    );
+  } else {
+    const firstParent = mergeCommit ? gitOk(primary, ["rev-parse", `${mergeCommit}^1`]) : null;
+    const expectedTree = firstParent ? gitOk(primary, ["merge-tree", "--write-tree", firstParent, tipCommit]) : null;
+    const proof = verifyMergedTree({ mergedTree, tipTree, expectedTree, tipCommit, mergedCommit: mergeCommit, base: baseRef });
+    if (!proof.ok) {
+      console.error(`land-pr: ${proof.why}`);
+      const differs = (gitOk(primary, ["diff", "--name-status", tipCommit, mergeCommit]) || "").split("\n").filter(Boolean).slice(0, 5);
+      for (const line of differs) console.error(`  differs: ${line}`);
+      console.error("land-pr: the merge HAS happened, but the landing did not carry the branch whole - nothing was fast-forwarded or rendered; inspect the merge before reporting it");
+      return 1;
+    }
+    console.log(`land-pr: ${proof.why}`);
+  }
+
+  try {
     const before = git(primary, ["rev-parse", "HEAD"]);
     git(primary, ["merge", "--ff-only", baseRef]);
     const after = git(primary, ["rev-parse", "HEAD"]);
@@ -294,7 +506,7 @@ function main(argv) {
   }
 
   // The anchor. A rebase merge re-creates the branch's bump commit, so the tag `version.mjs apply` put on the
-  // branch names a sha main does not have — and `verify-version-tags` reads it as wrong-commit on origin the moment
+  // branch names a sha main does not have - and `verify-version-tags` reads it as wrong-commit on origin the moment
   // the landing is called finished, which is how v1.66.6 was left on e0a2875 while main carried d11bb9bf. Moving it
   // here, before the render, is what makes the move part of the landing: the release is anchored where the gate
   // reads it even if the render that follows fails, and tools/land.mjs runs the same step when a landing is done
@@ -348,7 +560,7 @@ function main(argv) {
   }
 
   console.log(
-    `land-pr: done - PR #${pr.number} landed${mergeCommit ? ` at ${mergeCommit.slice(0, 7)}` : ""}, ` +
+    `land-pr: done - PR #${pr.number} landed${mergeCommit ? ` at ${mergeCommit.slice(0, 7)}` : ""}${mergedVia === "squash" ? " via squash" : ""}, ` +
       `changelog --check reads current${count === null ? "" : ` - ${count} releases`}` +
       (tag.version && tag.commit ? `, tag v${tag.version} at ${String(tag.commit).slice(0, 7)}` : ""),
   );
