@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.197.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.197.6 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-790 releases from v0.1.0 (2026-10-20) to v1.197.5 (2026-11-28), 2827 commits between the tags. Every release is anchored by an
+791 releases from v0.1.0 (2026-10-20) to v1.197.6 (2026-11-28), 2830 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.197.6 — 2026-11-28 · 3 commits
+
+[`5b86676`](https://github.com/JLRoper/agent-worktree-gui/commit/5b8667673a1daf4426501b35fb05b2952222ea50) · [compare v1.197.5...v1.197.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.5...v1.197.6)
+
+### Fixed
+
+- fix: four one-line reds - the alerts slice, the broadcast binding, the v1.1.0 anchor, the queue-agents wiring ([`89b6e93`](https://github.com/JLRoper/agent-worktree-gui/commit/89b6e9304c2e8dfef4bbe67aa554253281a49439))
+
+### Docs & tests
+
+- docs: render the changelog - 790 releases ([`7d27e82`](https://github.com/JLRoper/agent-worktree-gui/commit/7d27e8291e15d3be043e2fe22af3a68998369444))
+
+### Other
+
+- chore: 1.197.6 - the version this landing carries ([`5b86676`](https://github.com/JLRoper/agent-worktree-gui/commit/5b8667673a1daf4426501b35fb05b2952222ea50))
 
 ## v1.197.5 — 2026-11-28 · 2 commits
 
