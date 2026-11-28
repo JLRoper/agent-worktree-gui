@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 643: the rows leave public/deliverables.js</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5c6771; --line:#d8dee4; --bg:#fbfcfd; --code:#f2f4f6; --ok:#1f7a4d; --no:#a12d2d; --warn:#8a5a10; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:-0.2px; }
+  h2 { font-size:18px; margin:34px 0 10px; padding-top:12px; border-top:1px solid var(--line); }
+  p, li { max-width: 82ch; }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size:12.5px; }
+  code { background:var(--code); padding:1px 4px; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; }
+  table { border-collapse: collapse; width:100%; margin:10px 0 6px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; padding:6px 9px; border-bottom:1px solid var(--line); }
+  th { font-weight:600; }
+  td.n { white-space:nowrap; font-family:Consolas, monospace; font-size:12.5px; }
+  .ok { color:var(--ok); font-weight:600; }
+  .no { color:var(--no); font-weight:600; }
+  .warn { color:var(--warn); }
+  .kv { display:grid; grid-template-columns: 190px 1fr; gap:2px 14px; font-size:13.5px; margin:12px 0; }
+  .kv dt { color:var(--dim); }
+  .kv dd { margin:0; font-family:Consolas, monospace; font-size:12.5px; word-break:break-word; }
+  footer { margin-top:40px; color:var(--dim); font-size:12.5px; border-top:1px solid var(--line); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 643: the rows leave public/deliverables.js</h1>
+<p class="sub">agent-worktree-gui, branch <code>wtgui/read-row-643-s-detail-first-d6521e</code>, cut from the turnover branch <code>20261127_2134_TASK-405_row-405-is-the-complete</code> at <code>36556530</code>. The badge, the rows, the keydown and the openers move verbatim to a new <code>public/board/deliver-rows.js</code>; the entry point keeps the state, the popover and the records. Cut commit <code>ef35ad10</code>, merged locally as <code>8350f02e</code>, not pushed. All line numbers are on this branch unless a base blob is named.</p>
+
+<dl class="kv">
+  <dt>queue row</dt><dd>#643 - split public/deliverables.js: deliver-rows.js, the second and last cut of that file</dd>
+  <dt>the card</dt><dd>docs/reports/module-separation-2026-11-28.html, the card for public/deliverables.js</dd>
+  <dt>the base</dt><dd>36556530, the turnover branch's tip when this branch was cut. It moved to 27acdbc3 before the merge (four cuts, row 650 among them) and nothing overlapped: public/app.js, public/board-scaffold.js, the turnover route and its test were the other side's files.</dd>
+  <dt>the cut</dt><dd>ef35ad10 - public/deliverables.js 869 lines / 45,952 bytes (blob) -> 294 lines + public/board/deliver-rows.js 664 lines / 33,609 bytes; 7 files, 777 insertions, 661 deletions</dd>
+  <dt>the moved block</dt><dd>600 lines, 28,205 bytes (git blob, LF), sha256 44ad5a75e0697582432f31c5476ccc6514da0b477d3a20952a186705a5a78fa6</dd>
+  <dt>the checkout</dt><dd>the same 600 lines are 28,805 bytes with CRLF and hash to 9310a0f2a3ae1045e3ef04766ed7ffcc36c8f8b2ade7ca0a5c48c28588d84947</dd>
+  <dt>the merge</dt><dd>8350f02e - parents 27acdbc3 and ef35ad10, made in the turnover branch's own worktree, local only</dd>
+  <dt>push / PR / version</dt><dd>none. The work rolls up into the turnover branch locally, the reader decides when that lands, and nothing bumps the version.</dd>
+</dl>
+
+<h2>1. What moved, and what stayed</h2>
+<p>The card proposes two cuts of <code>public/deliverables.js</code>. Cut 1 (row 521) took the popup's place, its size and its two gestures to <code>public/board/deliver-frame.js</code>. This cut takes everything the file still held from the badge on: the badge and the seen watermark, the popover's open and close, the poll, the list read and its paint, the keydown, and the openers.</p>
+<p>Moved, verbatim, into <code>public/board/deliver-rows.js</code>:</p>
+<table>
+  <tr><th>what</th><th>names (new file line of each declaration)</th></tr>
+  <tr><td>the badge</td><td class="n">deliverUnseenCount :70, paintDeliverBadge :75, deliverMarkSeen :111</td></tr>
+  <tr><td>the popover's doors</td><td class="n">openDeliverPop :149, closeDeliverPop :169, toggleDeliverPop :179</td></tr>
+  <tr><td>the poll</td><td class="n">DELIVER_POLL_MS :184, deliverPollTick :185, deliverHookStream :194</td></tr>
+  <tr><td>the list</td><td class="n">deliverList :205, deliverFetch :209, paintDeliverRows :247, deliverRowHtml :325, deliverLinkLabel :369, deliverDayLabel :380, deliverMarkActive :393, paintDeliverAges :414</td></tr>
+  <tr><td>the keydown</td><td class="n">deliverKeydown :422</td></tr>
+  <tr><td>the openers</td><td class="n">deliverOpenTarget :459, deliverOpenOnServer :487, deliverTargetName :525, deliverAgeText :532, deliverViaText :540, sayDeliverOpened :553, sayDeliverWhy :562, clearDeliverWhy :570, deliverOpenAgent :581, deliverOpenWorktree :642</td></tr>
+</table>
+<p>What stayed in <code>public/deliverables.js</code>: the header, <code>DELIVER_DEFAULT_CAP</code> at :88 and the <code>deliver</code> state object at :89 (the page's own list state, read by both cuts by bare name), the popover built once (<code>deliverPopEl</code>, <code>deliverKindChipsHtml</code>, <code>deliverTabStops</code>, <code>toggleDeliverKind</code>, <code>paintDeliverKinds</code>), and the two records at :250 and :270 that name every moved declaration and say where it went. The record at :270 is the one this cut adds; it lists all 28 names.</p>
+<p>Not one body was rewritten and not one call site was touched. The seam is clean because every moved name is a page global read at call time, exactly as it was inside the one file: the entry point's <code>deliverPopEl</code> hands its listeners <code>deliverGestureMove</code> (frame) and <code>deliverKeydown</code> (rows), and the rows file reads <code>deliver</code>, <code>DELIVER_DEFAULT_CAP</code> and the frame's <code>deliverRestore</code> and <code>deliverPosition</code> back by bare name.</p>
+
+<h2>2. The moved block, hashed</h2>
+<p>The block was not described, it was measured: the base blob was split on its own line ends, lines 269 to 868 taken as one byte string, and looked for in the committed new file.</p>
+<pre>base blob   36556530:public/deliverables.js lines 269-868, 600 lines
+sha256      44ad5a75e0697582432f31c5476ccc6514da0b477d3a20952a186705a5a78fa6
+first line  // THE BADGE. Rows ABOVE the persisted watermark ... (base :269 = new :65)
+last line   }                            (the end of deliverOpenWorktree, base :868 = new :664)
+
+new blob    ef35ad10:public/board/deliver-rows.js lines 65-664
+sha256      44ad5a75e0697582432f31c5476ccc6514da0b477d3a20952a186705a5a78fa6
+in the merged tree  8350f02e:public/board/deliver-rows.js lines 65-664, the same hash</pre>
+<p>The checkout on this machine is CRLF; the same 600 lines hash to <code>9310a0f2a3ae1045e3ef04766ed7ffcc36c8f8b2ade7ca0a5c48c28588d84947</code> there. Both were taken, and the move is identical in both. The new file is 64 lines of header, then the block at :65, and the block's last line is the file's last line: nothing was appended to it.</p>
+
+<h2>3. The surface, before and after</h2>
+<p>These are classic scripts, so there is no ESM namespace to import: the honest equivalent of a dynamic-import dump is to load the page the way the browser does and read back the object the entry point is re-exported on. That was done twice, each on a throwaway panel booted from its own root and driven in headless Chromium: once from a <code>git archive</code> of the base <code>36556530</code>, once from the merged turnover tree at <code>8350f02e</code>.</p>
+<pre>window.WMApp.deliverables, read off the live page
+base 36556530   48 keys
+merged 8350f02e 48 keys
+same order      yes, element for element
+typeof diff     empty
+page errors     none on either side
+
+["deliver","DELIVER_DEFAULT_CAP","deliverGeo","DELIVER_POLL_MS","deliverPopEl","openDeliverPop",
+ "closeDeliverPop","toggleDeliverPop","deliverKindChipsHtml","deliverTabStops","toggleDeliverKind",
+ "paintDeliverKinds","deliverZoom","deliverSpace","clampDeliverRect","paintDeliverRect",
+ "clearDeliverRect","deliverStoredRect","deliverRemember","deliverForget","deliverStoredFits",
+ "deliverRestore","deliverPosition","deliverGestureStart","deliverGestureMove","deliverGestureEnd",
+ "deliverList","deliverFetch","paintDeliverRows","deliverRowHtml","deliverLinkLabel","deliverDayLabel",
+ "deliverMarkActive","paintDeliverAges","deliverKeydown","deliverUnseenCount","paintDeliverBadge",
+ "deliverMarkSeen","deliverOpenTarget","deliverOpenOnServer","deliverTargetName","sayDeliverOpened",
+ "sayDeliverWhy","clearDeliverWhy","deliverOpenAgent","deliverOpenWorktree","deliverPollTick",
+ "deliverHookStream"]</pre>
+<p>A missing or misordered script tag fails that read rather than quietly producing <code>undefined</code>: <code>public/app.js:59-72</code> builds that object at load, and a name that no script declares throws a ReferenceError and a page error. None was seen on either side.</p>
+<p>The static half agrees. The scan reads top-level declarations (function, const, let, var, class) from the base blob and from the two committed files:</p>
+<table>
+  <tr><th>measure</th><th>base 36556530</th><th>after the cut</th></tr>
+  <tr><td>declarations in public/deliverables.js</td><td class="n">35</td><td class="n">7</td></tr>
+  <tr><td>declarations in public/board/deliver-rows.js</td><td class="n">-</td><td class="n">28</td></tr>
+  <tr><td>missing from the split</td><td class="n">[]</td><td class="n">[]</td></tr>
+  <tr><td>added by the split</td><td class="n">[]</td><td class="n">[]</td></tr>
+  <tr><td>kind of each shared name</td><td class="n">-</td><td class="n">identical</td></tr>
+  <tr><td>the frame's 23 names, unchanged</td><td class="n">23</td><td class="n">23</td></tr>
+  <tr><td>page-wide declarations</td><td class="n">58</td><td class="n">58</td></tr>
+</table>
+<p>The seven that stay are <code>DELIVER_DEFAULT_CAP</code>, <code>deliver</code>, <code>deliverKindChipsHtml</code>, <code>deliverPopEl</code>, <code>deliverTabStops</code>, <code>paintDeliverKinds</code> and <code>toggleDeliverKind</code>. The 28 that leave are the table in section 1. <code>window.WMApp.deliverables</code> names 48, and every one of them is still declared in one of the three files: nothing on the published surface resolves to nothing.</p>
+
+<h2>4. The load order</h2>
+<p><code>public/index.html:1602</code> loads <code>/board/deliver-rows.js</code> after <code>/deliverables.js</code> and before <code>/app.js</code>: the entry point declares the state the rows write, then the rows declare the names the entry point calls, then app.js builds the re-export and runs the wiring. The frame is one tag earlier at :1589. Nothing in the new file reads another file at load (a <code>const</code> literal and function declarations), so the order cannot land in a temporal dead zone, and the live dump above is what proves the order binds.</p>
+
+<h2>5. The syntax check</h2>
+<pre>node --check public/board/deliver-rows.js  -> clean
+node --check public/deliverables.js        -> clean
+node --check test/deliver-source.js        -> clean</pre>
+
+<h2>6. The deliver gates, before, after, and at the merged head</h2>
+<p>All three gates were run three times: against this tree at the base (before the cut), against the cut commit's tree, and in the turnover worktree at the merge commit. Each boots a throwaway panel of that root and drives it in headless Chromium. The counts are identical at all three ends, and so are the four reds.</p>
+<table>
+  <tr><th>gate</th><th>before, 36556530</th><th>after, ef35ad10</th><th>merged, 8350f02e</th><th>reds</th></tr>
+  <tr><td>verify:deliverables-ui</td><td class="n">123 / 125</td><td class="n">123 / 125</td><td class="n">123 / 125</td><td>2, the same two</td></tr>
+  <tr><td>verify:deliverables-stable</td><td class="n">13 / 15</td><td class="n">13 / 15</td><td class="n">13 / 15</td><td>2, the same two</td></tr>
+  <tr><td>verify:deliverables-stale</td><td class="n">12 / 12</td><td class="n">12 / 12</td><td class="n">12 / 12</td><td>0</td></tr>
+</table>
+<p>The four reds, quoted and attributed to the turnover, not to this cut:</p>
+<pre>stable gate, the header label the turnover renamed:
+FAIL ...so the button's own text is exactly DELIVERABLES - got "Deliverables" want "DELIVERABLES"
+FAIL ...so the control reads DELIVERABLES, never DELIVERABLES0 - got "Deliverables" want "DELIVERABLES"
+Those two checks still want the pre-rename word. Commit 78a21818 made the button the Title Case label with its
+leading glyph, and test/deliverables-ui.test.js already asserts the new one.
+
+ui gate, the reuse line the turnover's own one-window rule produces:
+FAIL a 200 handler says which browser took the file - already open in msedge.exe - the registered default
+     browser (MSEdgeHTM) - not opened again, this click started nothing (1s ago)
+FAIL ...and claims no window, because the panel cannot see one - (the same sentence)
+The gate opens the same file a second time and expects the opened-with-browser line; the route answers a reuse
+and the row draws the reuse sentence. The reuse branch landed at 2ac4401d, in the turnover head, so all three
+runs fail the same two checks for the same reason. The row code that draws both lines is untouched here.</pre>
+
+<h2>7. The focused tests</h2>
+<p>No full suite. The four deliver test files answer the same 58 tests at all three points: the base tree, the cut commit, and the merged head.</p>
+<pre>node --test test/deliverables-ui.test.js test/deliverables.test.js \
+          test/deliverables-brief.test.js test/deliver-kinds.test.js
+tests 58 | pass 58 | fail 0 | cancelled 0 | skipped 0   (base, cut, merged)
+
+node --test test/build-http.test.js      tests 4 | pass 4   (it serves every script the shell names,
+                                                             so the new tag is covered there)</pre>
+<p>Three of those tests read the list's code as text, so a cut that moved the code would have moved it out from under them. They now read it the way the page loads it, through a new test helper: <code>test/deliver-source.js</code> exports <code>deliverSource</code> (entry point then rows file) and <code>deliverBlock()</code> (the entry point's own region plus the rows file). <code>test/deliverables-ui.test.js:30,34</code>, <code>test/deliverables.test.js:526,596</code> and <code>test/deliver-kinds.test.js:116,134</code> use it. That is a change to the proof harness, not to the page: not one assertion was weakened, and the same 58 tests pass before and after.</p>
+
+<h2>8. Where it lands</h2>
+<p>Merged into <code>20261127_2134_TASK-405_row-405-is-the-complete</code> locally, by a <code>--no-ff</code> merge made in that branch's own worktree: merge commit <code>8350f02e</code>, on top of its then-head <code>27acdbc3</code>. The base this branch was cut from, <code>36556530</code>, had moved four commits further, including row 650's chip and parent-record work; those four touched <code>public/app.js</code>, <code>public/board-scaffold.js</code>, <code>routes/project-turnover.js</code>, <code>server.js</code> and their tests, none of them a file this branch changed, so the merge was clean.</p>
+<p>Not pushed, and no pull request: the turnover has not landed, and the reader decides when it does. No version bump. Every file this row changed is under <code>public/</code>, <code>test/</code> and <code>docs/reports/</code>.</p>
+
+<h2>9. Reproduce</h2>
+<pre># the moved block, from the two committed blobs
+git show 36556530:public/deliverables.js | sed -n '269,868p' | sha256sum
+git show 8350f02e:public/board/deliver-rows.js | sed -n '65,664p' | sha256sum
+
+# the surface, off a real page: a throwaway panel per root, headless Chromium,
+# Object.keys(window.WMApp.deliverables) + typeof each + page errors
+node &lt;scratch&gt;/probe-surface.mjs &lt;root&gt; &lt;label&gt;
+
+# the gates, before and after
+node tools/verify-deliverables-ui.mjs
+node tools/verify-deliverables-stable.mjs
+node tools/verify-deliverables-stale.mjs
+
+# the focused tests
+node --test test/deliverables-ui.test.js test/deliverables.test.js test/deliverables-brief.test.js test/deliver-kinds.test.js</pre>
+
+<footer>Row 643. Cut commit ef35ad10, merge 8350f02e. The base archive, the two page dumps and the probes are kept under C:/Users/roper/AppData/Local/Temp/wag/3702d48f and are not part of this tree.</footer>
+</main>
+</body>
+</html>
