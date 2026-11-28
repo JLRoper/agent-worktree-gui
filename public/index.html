@@ -1308,6 +1308,12 @@
        out of the next script, which reads them back off window.wtCommandSummaryGit. It has to be evaluated BEFORE
        core/command-summary.js, because the entry point destructures that object the moment it runs. -->
   <script src="/core/command-summary-git.js"></script>
+  <!-- The non-git half of the same reading (cut 2, row 524): every program that is not git, and the effects a
+       reader is deciding about (deletes, history rewrites, pushes, PROD, a live port, a write outside the repo).
+       Moved verbatim out of the next script, which reads the step reader, the effect tables and the two line
+       helpers back off window.wtCommandSummaryPrograms. It also has to be evaluated BEFORE core/command-summary.js,
+       and it reads countOf and pathsOf off the git object above, so it sits between the two. -->
+  <script src="/core/command-summary-programs.js"></script>
   <!-- The permission card's plain reading of the command: split on &&, ; and |, one short sentence per step, and
        the effects a reader is actually deciding about (deletes, history rewrites, pushes, PROD, a live port, a
        write outside the repo). NO model call and no lookup: a reading of the string, on the page, at paint time.

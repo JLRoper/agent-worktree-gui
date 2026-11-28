@@ -31,8 +31,9 @@ const opt = (name, dflt = null) => {
 const root = path.resolve(opt("--root", REPO));
 const jsonPath = opt("--json", "");
 
-// The page's load order, and the two files the cut split: the git reading publishes first, the entry point second.
-const SCRIPTS = ["public/core/command-summary-git.js", "public/core/command-summary.js"];
+// The page's load order, and the three files the two cuts split: the git reading publishes first, the program
+// reading second, the entry point last.
+const SCRIPTS = ["public/core/command-summary-git.js", "public/core/command-summary-programs.js", "public/core/command-summary.js"];
 const SURFACE = ["MAX_CONSEQUENTIAL", "html", "splitSteps", "summarize"];
 
 // A git command is the subject of the cut; the last three also exercise what stayed behind (a pipe inside a
