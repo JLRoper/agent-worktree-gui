@@ -79,7 +79,7 @@ Two changes in `public/app.js`, both about a console that no remembered place co
   reset to 0 exactly like one that left it, so there is no "move the node and keep the position" to be had. The read
   has to happen while the old detail is still on screen, and the write has to happen in the same task.
 
-Same instrument, same layout, on this branch (served `public/app.js` sha256 `5e208065bd4860ec99e2fe4b5a2827ee85549497543dbcb5377b718c52e52d00`,
+Same instrument, same layout, on this branch (served `public/app.js` sha256 `5e208065-bd4860ec-99e2fe4b-5a2827ee-85549497-543dbcb5-377b718c-52e52d00`,
 static build `e2ce9800b088`):
 
 ```
@@ -129,7 +129,7 @@ a scratch dir, `API_SERVER_KEY` empty, port 7383 - never the reader's 7331):
 | | base `93a7357` | this branch |
 | --- | --- | --- |
 | `public/app.js` | 942,953 B | 945,772 B |
-| sha256 | `0b4d9075b8382241755dd76263bd90934812de7807371b8eb189bd559635a54f` | `5e208065bd4860ec99e2fe4b5a2827ee85549497543dbcb5377b718c52e52d00` |
+| sha256 | `0b4d9075-b8382241-755dd762-63bd9093-4812de78-07371b8e-b189bd55-9635a54f` | `5e208065-bd4860ec-99e2fe4b-5a2827ee-85549497-543dbcb5-377b718c-52e52d00` |
 | static build | `f33f5bfd7704` | `e2ce9800b088` |
 | `/api/health`, `/` | 200, 65,626 B | 200, 65,626 B |
 | served `/app.js` = `public/app.js` | yes, byte-identical | yes, byte-identical |

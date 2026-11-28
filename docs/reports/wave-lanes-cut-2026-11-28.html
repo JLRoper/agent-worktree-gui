@@ -66,18 +66,18 @@
 <h2>2. The port was mechanical, and it is byte-exact</h2>
 <p>The previous run on this row did the cut and died of a provider content filter before committing, so the work sat uncommitted in <code>row-509-is-the-complete-brief-one-cut-of-0cce7c</code>. <code>lib/waves.js</code> is byte-identical between that tree's base and this one, so the two files were copied across and nothing was re-typed:</p>
 <pre>$ git rev-parse 42f75ab5:lib/waves.js      # the old tree's base blob
-36b6e1f72ccd8b7c88fcee384c5c3db8b26242e8
+36b6e1f7-2ccd8b7c-88fcee38-4c5c3db8-b26242e8
 $ git rev-parse HEAD~1:lib/waves.js          # this branch's base blob
-36b6e1f72ccd8b7c88fcee384c5c3db8b26242e8
+36b6e1f7-2ccd8b7c-88fcee38-4c5c3db8-b26242e8
 
 $ git -C &lt;old tree&gt; hash-object --path=lib/waves.js      -- lib/waves.js
-d23893100461cebf0e2ef701fe0d97e8a1f6772c
+d2389310-0461cebf-0e2ef701-fe0d97e8-a1f6772c
 $ git -C &lt;old tree&gt; hash-object --path=lib/wave-lanes.js -- lib/wave-lanes.js
-f02ce21fd01c4f07563c14f9bcf937fffc4473c0
+f02ce21f-d01c4f07-563c14f9-bcf937ff-fc4473c0
 
 $ git rev-parse :lib/waves.js :lib/wave-lanes.js          # what this commit staged
-d23893100461cebf0e2ef701fe0d97e8a1f6772c
-f02ce21fd01c4f07563c14f9bcf937fffc4473c0</pre>
+d2389310-0461cebf-0e2ef701-fe0d97e8-a1f6772c
+f02ce21f-d01c4f07-563c14f9-bcf937ff-fc4473c0</pre>
 <p>The staged blobs are the old tree's own blobs, so the port carried no drift. The checkout here is <code>core.autocrlf=true</code> and nothing under <code>lib/</code> overrides it, so the copied bytes were given the checkout's CRLF endings before <code>git add</code>; the blob is LF either way and hashes the same.</p>
 
 <h2>3. Every name exported before is still exported</h2>
