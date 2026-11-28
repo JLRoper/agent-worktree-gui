@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The assistant thread and briefing leave lib/assistant.js: cut 3 of 4, measured - 2026-11-28</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12151a; color: #d7dce3; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 28px 64px; }
+  h1 { font-size: 25px; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 8px; color: #e8edf3; border-bottom: 1px solid #252b33; padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 22px 0 6px; color: #cfd8e3; }
+  p, li { max-width: 82ch; }
+  .sub { color: #8d97a4; margin: 0 0 22px; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+  .fig { background: #181d24; border: 1px solid #262d36; border-radius: 8px; padding: 10px 14px; min-width: 132px; }
+  .fig b { display: block; font-size: 22px; color: #f2f5f8; }
+  .fig span { font-size: 12px; color: #8d97a4; text-transform: uppercase; letter-spacing: 0.04em; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #222831; vertical-align: top; }
+  th { color: #9aa5b2; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.bad td { background: #241a1a; }
+  tr.good td { background: #182219; }
+  code { font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; color: #bfd0e0; }
+  pre { background: #181d24; border: 1px solid #262d36; border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+  pre code { color: #c9d5e2; }
+  .note { background: #181d24; border-left: 3px solid #4b7fb5; padding: 10px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; }
+  .warn { border-left-color: #b5764b; }
+  .ok { border-left-color: #4b8b6b; }
+  ul { padding-left: 20px; }
+  .small { font-size: 12.5px; color: #8d97a4; }
+</style>
+</head>
+<body>
+<main>
+<h1>The assistant thread and briefing leave lib/assistant.js: cut 3 of 4, measured</h1>
+<p class="sub">Row 528. Branch <code>wtgui/read-row-528-s-detail-cut-1-s-page-e9c0ac</code>, cut from <code>20261127_2128_TASK-403_row-403-is-the-complete</code> at <code>c00658a5</code>, 2026-11-28. Every number below was measured on this base with the command beside it.</p>
+
+<div class="figures">
+  <div class="fig"><b>9,178</b><span>lines in the parent before</span></div>
+  <div class="fig"><b>8,363</b><span>lines in the parent after</span></div>
+  <div class="fig"><b>820</b><span>lines moved, byte for byte</span></div>
+  <div class="fig"><b>45</b><span>exports before and after</span></div>
+  <div class="fig"><b>0</b><span>surface diff</span></div>
+  <div class="fig"><b>494 / 493</b><span>tests / pass, after</span></div>
+</div>
+
+<h2>1. What row 528 asked for</h2>
+<p>The row's detail is entry 4 of <code>docs/reports/module-separation-2026-11-28.html</code>: <code>lib/assistant.js</code>, 10,086 lines at <code>3bb43694</code>, four cuts moving 4,172 lines, in wave B of the report's order of work. The card's four cuts, read from the report itself (conversion lines 221 to 261, section 5):</p>
+<table>
+  <tr><th>Cut</th><th>New file</th><th>From (the card, at 3bb43694)</th><th class="n">~Lines</th><th>What moves</th></tr>
+  <tr><td>1</td><td><code>lib/assistant/element.js</code></td><td>9,198-10,086</td><td class="n">889</td><td>waitText, createBridgeChannel, ElementChannel and their constants</td></tr>
+  <tr><td>2</td><td><code>lib/assistant/queue-ops.js</code></td><td>1,241-2,594, 5,545-5,852</td><td class="n">1,662</td><td>one assistant's task queue, queueMutate, and the queue sweep</td></tr>
+  <tr class="good"><td>3</td><td><code>lib/assistant/briefing.js</code></td><td>5,853-6,654</td><td class="n">802</td><td>the assistant thread and briefingParts - this cut</td></tr>
+  <tr><td>4</td><td><code>lib/assistant/apply.js</code></td><td>6,655-7,473</td><td class="n">819</td><td>the carried-line ledger, the per-turn audit and applyActions</td></tr>
+</table>
+<p>"Cut 3" is the third row of the card's own list, which is how the neighbouring rows number their cuts: row 529 took the second and third listed cuts of <code>public/board-scaffold.js</code>. Cut 1 landed as <code>9a902382</code> and is measured by <code>0dbffe23</code>; this page does not repeat it.</p>
+
+<h2>2. What cut 1 left, and what this cut does not touch</h2>
+<p>Cut 1 took the Element room out of <code>lib/assistant.js</code>: <b>lines 9,174-10,086, 913 lines</b> (the card's 9,198-10,086 block plus its 24-line section banner), into <code>lib/assistant/element.js</code>. The parent stood at <b>9,178 lines</b> after it, with the Assistant class at 398-9,172. That span is gone and is not re-cut here.</p>
+<p>Of the three remaining cuts, this one takes the third listed: the section between the <code>the assistant thread</code> banner and the <code>the carried-line ledger</code> banner. Cuts 2 (queue-ops) and 4 (apply) are untouched.</p>
+
+<h2>3. The cut, re-measured on c00658a5</h2>
+<p>The card's range is a read of <code>3bb43694</code>, and this base is <code>c00658a5</code>, so the range was re-measured before a line moved.</p>
+<table>
+  <tr><th>What</th><th>At 3bb43694 (the card)</th><th>At c00658a5 (this base)</th></tr>
+  <tr><td>file length</td><td class="n">10,086</td><td class="n">9,178 (<code>wc -l lib/assistant.js</code>)</td></tr>
+  <tr><td>the section's banner</td><td>inside 5,853-6,654</td><td class="n">5,858 (<code>the assistant thread</code>)</td></tr>
+  <tr class="good"><td><b>the block moved</b></td><td><b>5,853-6,654 (802)</b></td><td><b>5,858-6,659 (802)</b></td></tr>
+  <tr><td>the next section's banner</td><td class="n">not named</td><td class="n">6,660 (<code>the carried-line ledger</code>)</td></tr>
+  <tr><td><code>queueDirectiveLines</code></td><td>not named</td><td class="n">383-400 (18 lines, with its comment)</td></tr>
+</table>
+<p>The two spans are the same length: 802 lines. The five-line offset is header growth above the section since <code>3bb43694</code>, not a wider cut, and every method the card's phrase names is inside it. The section's methods, in file order:</p>
+<pre><code>assistantLive, nameFor, digestPathFor, loadDigestTails, buildBoardTail, appendBoardTail,
+boardForTurn, digest, readTurn, digestTail, digestItems, digestItem, digestHead,
+digestNotices, briefingParts, systemBriefing, turnBriefing, clipTurnBriefing, preamble,
+promptBudget, ensureCwd, say, wake, flushWake, observe</code></pre>
+<p>One module-level helper moved with them: <code>queueDirectiveLines</code> (<code>lib/assistant.js:388</code> before the cut). It is the standing "drive your own queue" directive that <code>briefingParts</code> renders, it has no other reader in the parent, and leaving it behind would have made the new file import the parent back. Its 18 lines moved byte for byte too, and the parent keeps the one blank line that separated it from the divider.</p>
+
+<h2>4. How the move stays pure: a class, not a rewrite</h2>
+<p>Every line in the span is a method of the Assistant class, and almost every one reads <code>this</code>. The card's own risk line says the briefing reads Assistant fields and would need the explicit-argument treatment it prescribes for the job store. Written as free functions, 802 lines would have to be rewritten, and the proof this row asks for - moved lines byte-identical - would be impossible.</p>
+<p>So the section moves as a class: <code>lib/assistant/briefing.js</code> exports <code>AssistantBriefing</code>, and the parent declares <code>export class Assistant extends AssistantBriefing</code>. <code>this</code> is the same instance, every method resolves exactly as before, and not one moved line is edited. The parent's whole diff is six net lines:</p>
+<pre><code>lib/assistant.js:385  // The assistant thread and its briefing moved to ./assistant/briefing.js ...
+lib/assistant.js:387  import { AssistantBriefing } from "./assistant/briefing.js";
+lib/assistant.js:389  export class Assistant extends AssistantBriefing {
+lib/assistant.js:391      super();</code></pre>
+<p>The price is stated plainly, because it is the card's risk line and not a solved problem: the split is a FILE boundary, not an interface. A future edit to the briefing still reads the same Assistant fields through <code>this</code>, so the cut narrows the lane (two rows no longer open one 9,178-line file) without making the briefing independently testable. Cuts 2 and 4 can still take the explicit-argument treatment the card asks for; they are not this cut.</p>
+<div class="note"><b>What the parent keeps.</b> <code>Assistant</code> is the only name any importer reads from <code>lib/assistant.js</code> for this section, and it still does. No name was re-exported because no new name is read through the parent: the new file's one export is the base class, and it is read only by <code>lib/assistant.js</code>.</div>
+
+<h2>5. The proofs, as run</h2>
+<table>
+  <tr><th>What it proves</th><th>Command</th><th>Answer</th></tr>
+  <tr class="good"><td>the export surface did not change</td><td><code>node -e "import('./lib/assistant.js').then(m=&gt;console.log(Object.keys(m).sort().join('\n')))"</code>, before and after</td><td>45 names both times, <code>diff</code> empty</td></tr>
+  <tr class="good"><td>the 802 moved lines are byte identical</td><td><code>git show HEAD:lib/assistant.js | sed -n '5858,6659p' | sha256sum</code> against <code>sed -n '78,879p' lib/assistant/briefing.js | sha256sum</code></td><td>both <code>a09f1a3be740a2e4989b3bcada58ad2b46950697297e91d5ed7926526f49445a</code></td></tr>
+  <tr class="good"><td>the helper moved byte identical</td><td><code>git show HEAD:lib/assistant.js | sed -n '383,400p' | sha256sum</code> against the same 18 lines in the new file</td><td>both <code>d404931bdb3cb11a776649eff0e8e0eb4293e6cff63ac3163cf25de2995e4421</code></td></tr>
+  <tr class="good"><td>both files parse</td><td><code>node --check lib/assistant.js</code> and <code>node --check lib/assistant/briefing.js</code></td><td>both exit 0</td></tr>
+  <tr class="good"><td>the two files can be imported in either order</td><td>import <code>./lib/assistant/briefing.js</code> first, then the parent; then the reverse, in fresh processes</td><td>both clean, 45 names from the parent both times</td></tr>
+  <tr class="good"><td>the module graph has no cycle</td><td><code>grep 'from "\.\./assistant\.js"' lib/assistant/*.js</code></td><td>no match: nothing under <code>lib/assistant/</code> imports the parent back</td></tr>
+  <tr class="good"><td>the assistant set reads the same</td><td><code>node --test --test-concurrency=4 test/assistant-*.test.js test/element-assist.test.js</code>, before and after</td><td>after: 494 tests, 493 pass, 1 fail; before: 494, 492 pass, 2 fail</td></tr>
+  <tr class="bad"><td>the red, attributed at the head</td><td>the same set on a clean tree at <code>c00658a5</code>, before the cut</td><td><code>test/assistant-queue-reattach.test.js:346</code> fails there too, on <code>TypeError: Cannot read properties of undefined (reading 'find')</code> at line 412; the cut touches no queue code</td></tr>
+  <tr><td>the other baseline red</td><td>same run, clean tree</td><td><code>test/assistant-message-attachments.test.js:194</code>, <code>EPERM</code> removing a temp dir on Windows; it passed in the after run, so it is environmental and not attributed to this cut</td></tr>
+  <tr><td>a red outside the assistant set, pre-existing</td><td><code>node --test test/paths.test.js</code></td><td>fails naming <code>pipelineBundleSeedFile</code> at <code>lib/pipeline-bundle-import.js:321</code>, a file this cut does not touch; the scanner reads that file with or without this cut</td></tr>
+  <tr><td>the focused set for the changed file</td><td><code>npm run test:module lib/assistant.js</code>, 120 test files</td><td>1,110 results observed before the runner hung on <code>test/worktree-assistant.test.js</code> and was cancelled at 15 minutes; see the two rows below for its reds</td></tr>
+  <tr><td>one of its reds, in isolation</td><td><code>node --test test/queue-sweep.test.js</code></td><td>14 tests, 14 pass: the single red it showed under the module runner is concurrency, not this cut</td></tr>
+  <tr><td>its other three reds, at the head</td><td>the same file run from a clean <code>git archive HEAD</code> export in the scratch dir</td><td>the same three fail, and the file hangs there too (200 s timeout), so neither the reds nor the hang is this cut</td></tr>
+</table>
+<div class="note warn"><b>The known reds at this tip</b> are <code>test/junctioned-node-modules.test.js</code> (not in the assistant set) and <code>test/assistant-queue-reattach.test.js:346</code> (in it, and red at the head with no cut applied). The after run has no red other than the second of those.</div>
+
+<h2>6. The one test that had to follow the line</h2>
+<p><code>test/assistant-notes-cap.test.js:58</code> reads <code>lib/assistant.js</code> as source text and pins <code>clip(notes, 1200)</code> to <code>NOTES_CAP</code>, so that the store cap and what a turn reads cannot drift apart. The line now lives in <code>lib/assistant/briefing.js</code>, so the pin reads that file and additionally asserts the shell no longer carries a second copy of the line:</p>
+<pre><code>const briefing = readFileSync(here("../lib/assistant/briefing.js"), "utf8");
+assert.ok(briefing.includes(`clip(notes, ${NOTES_CAP})`), "preamble() clips the pad at exactly this number");
+assert.ok(!source.includes(`clip(notes, ${NOTES_CAP})`), "and the shell carries no second copy of that line");</code></pre>
+<p>That is the only test edited. It fails on the moved tree without the edit (the file it reads no longer has the line) and passes with it, which is the pin doing its job rather than being relaxed.</p>
+
+<h2>7. What is left in the parent</h2>
+<p><code>lib/assistant.js</code> is <b>8,363 lines</b>, with <code>export class Assistant extends AssistantBriefing</code> at 389 and the class's closing brace at 8,362. Two cuts remain, and their ranges are the card's own, still to be re-measured on whatever base they are cut on:</p>
+<table>
+  <tr><th>Cut</th><th>Range on the card</th><th class="n">~Lines</th><th>State</th></tr>
+  <tr><td><code>lib/assistant/queue-ops.js</code></td><td>1,241-2,594, 5,545-5,852</td><td class="n">1,662</td><td>open; the card asks for explicit-argument treatment</td></tr>
+  <tr><td><code>lib/assistant/apply.js</code></td><td>6,655-7,473</td><td class="n">819</td><td>open; its banner now sits at <code>lib/assistant.js:5845</code> and <code>applyActions</code> at 5,936</td></tr>
+</table>
+<p>Both remaining ranges sit inside the Assistant class and are now stated on a base the card was not measured on. Whichever cut takes one must find its section banners again, as this cut did, rather than trust the card's line numbers.</p>
+
+<h2>8. What this page did not do</h2>
+<ul>
+  <li>No behaviour changed: this is a move. The only new text is the new file's header and imports, and the parent's import, <code>extends</code> clause and <code>super()</code> call.</li>
+  <li>No version bump, no push and no pull request: the cut is merged into the local turnover branch only, and that branch has not landed.</li>
+  <li>The full suite was not run. The set above is the assistant tests plus the room's own file, 494 tests before and after, and the focused module set for the changed file was run and cancelled at 15 minutes when it hung on a file that hangs on the clean tree as well.</li>
+  <li>Cut 1's Element room was not re-cut and cut 2's queue-ops and cut 4's apply were not touched.</li>
+</ul>
+<p class="small">Produced by row 528 in worktree <code>read-row-528-s-detail-cut-1-s-page-e9c0ac</code>, cut 3 of 4 for <code>lib/assistant.js</code>. The plan this cut follows is <code>docs/reports/module-separation-2026-11-28.html</code>, entry 4; cut 1's measurement is <code>docs/reports/assistant-element-cut-2026-11-28.html</code>.</p>
+</main>
+</body>
+</html>
