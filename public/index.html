@@ -1437,6 +1437,11 @@
        Ctrl+Backspace / Ctrl+Delete word delete), cut out of paste-chips.js at row 517. Loaded BEFORE
        paste-chips.js, because that file's export object is built at load and re-exports nine of these names. -->
   <script src="/board/chip-edit.js"></script>
+  <!-- What a paste does and the module's own events: pasteInto, the composer's own Ctrl+Z stack and the six
+       document listeners (paste, drop, mousedown, click, keydown, input), cut out of paste-chips.js at row 518.
+       Loaded between the other two, because paste-chips.js is still the entry point and reads five of these names
+       when it builds its export object at load. -->
+  <script src="/board/chip-paste.js"></script>
   <!-- Pasted blocks collapsed into inline chips, for every box the reader writes a prompt in. Loaded after
        attachments.js on purpose: a paste of a FILE belongs to that module (it registers its listener first
        and prevents the default), and this one steps aside for it. Still the entry point: its surface is the one
