@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 520: the reader's order leaves lib/initiatives.js, and its eighteen names stay put</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5c6771; --line:#d8dee4; --bg:#fbfcfd; --code:#f2f4f6; --ok:#1f7a4d; --no:#a12d2d; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1020px; margin: 0 auto; }
+  h1 { font-size:24px; margin:0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:0.06em; }
+  p { margin:8px 0; }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  .facts { display:grid; grid-template-columns: 190px 1fr; gap:4px 14px; margin:14px 0 0; font-size:14px; }
+  .facts dt { color:var(--dim); }
+  .facts dd { margin:0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; background:var(--code); padding:1px 5px; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:12px 14px; overflow:auto;
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; line-height:1.5; margin:10px 0; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12.5px; text-transform:uppercase; letter-spacing:0.05em; }
+  td.n { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; white-space:nowrap; }
+  .ok { color:var(--ok); font-weight:600; }
+  .no { color:var(--no); font-weight:600; }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:4px 0; }
+  .small { font-size:13px; color:var(--dim); }
+  .names { columns:2; column-gap:26px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; margin:10px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 520: the reader's order leaves lib/initiatives.js</h1>
+<p class="sub">agent-worktree-gui 1.197.1, branch <code>wtgui/read-row-520-s-detail-first-386c3e</code>, cut from the turnover branch <code>20261127_2134_TASK-405_row-405-is-the-complete</code> at <code>f8c0b8f8</code>. <code>reorder</code>, <code>archive</code> and <code>restore</code> move verbatim to a new <code>lib/initiative-order.js</code>, and <code>lib/initiatives.js</code> inherits them through one more prototype layer. All line numbers are on this branch unless a base blob is named.</p>
+
+<dl class="facts">
+  <dt>queue row</dt><dd>#520 - the module-separation plan's entry 20 (Wave A, rank 20)</dd>
+  <dt>the plan's card</dt><dd>docs/reports/module-separation-2026-11-28.html at <code>2ffacfef</code>, entry 20: <code>lib/initiative-order.js</code> from lines 1,012-1,109 of a 1,109-line file, 98 lines, "the reader's order"</dd>
+  <dt>the base</dt><dd><code>f8c0b8f8</code>, the turnover branch's tip when this branch was cut. The merge landed on <code>d0af3572</code>, which is row 518's merge and touches no initiatives file.</dd>
+  <dt>the cut</dt><dd><code>2ef7c7cc</code> - <code>lib/initiatives.js</code> (1,085 lines) -&gt; <code>lib/initiatives.js</code> (995) + <code>lib/initiative-order.js</code> (127); the entry point's diff is 16 insertions and 106 deletions</dd>
+  <dt>the moved block</dt><dd>base blob 987-1084, 98 lines, byte-identical (sha256 <code>702342463eb2342226b917455d8c07fd5bea94c2d26e0b3334c2a63715deb46f</code> on both sides)</dd>
+  <dt>the exports</dt><dd>18 before, 18 after, 0 missing, 0 added; the four modules that import the entry point answer the same namespaces (5, 3, 1, 7)</dd>
+  <dt>node --check</dt><dd>clean on both files, at the cut and at the merged tree</dd>
+  <dt>the focused set</dt><dd>15 files, 192 tests, 189 pass, 3 fail at the head, after the cut and at the merged tree - the same three, all in <code>test/initiative-tier-route.test.js</code></dd>
+  <dt>the order tests</dt><dd><code>test/initiatives-order-archive.test.js</code> 6 of 6, the test file that pins the three moved methods</dd>
+  <dt>the merge</dt><dd><code>e356caea</code> - parents <code>d0af3572</code> and <code>2ef7c7cc</code>, local only</dd>
+  <dt>push / PR / version</dt><dd>none - the work rolls up into the turnover branch locally, the reader decides when it lands, and nothing bumps the version</dd>
+</dl>
+
+<h2>1. What moved, and what stayed</h2>
+<p>The row is one cut of the module-separation plan. Entry 20 gives <code>lib/initiatives.js</code> two new files for two rows: <code>lib/initiative-tag-ops.js</code> and <code>lib/initiative-order.js</code>. Row 519 took the tag half (it landed as <code>carriersOfTag</code> and <code>dropTag</code> in <code>lib/initiative-tag-ops.js</code>), and this row takes the order half.</p>
+<p>What moved, verbatim, into <code>lib/initiative-order.js</code>:</p>
+<ul>
+  <li><code>lib/initiative-order.js:34</code> <code>reorder</code> - the move of one active initiative to a 1-based position, with the whole sequence renumbered in one write and the moved record stamped with <code>orderAt</code>/<code>orderBy</code>;</li>
+  <li><code>lib/initiative-order.js:87</code> <code>archive</code> - put the record away, leaving its number exactly as it is;</li>
+  <li><code>lib/initiative-order.js:109</code> <code>restore</code> - bring it back at the number it went away with.</li>
+</ul>
+<p>What stayed in <code>lib/initiatives.js</code>: the store class and its constructor (<code>:371</code>), the document read and write (<code>load</code>, <code>save</code>, <code>refuse</code>, <code>statusOf</code>), the two lists the tab draws (<code>sortedInitiatives</code> at <code>:510</code>, <code>initiativeList</code> at <code>:525</code>, <code>archivedList</code> at <code>:531</code>), every writer that changes the words (<code>create</code> at <code>:676</code>, <code>update</code> at <code>:734</code>, the note log at <code>:791</code>), the tree move (<code>move</code> at <code>:948</code>), the pure pickers at the top of the file, and the caps and the path normaliser the routes import.</p>
+<p>The seam is that the bill of materials is empty: the three methods read nothing but <code>this</code> (the document, the save, the refusal, the log, the file and the clock the constructor owns) and one module-level name, <code>nowIso</code>. That is why not one line of the moved text had to be rewritten, and why the two lists stayed put: the order module reads <code>this.initiativeList()</code> and <code>this.sortedInitiatives()</code> through the instance, from the entry point's prototype.</p>
+<h3>Why archive and restore move with reorder</h3>
+<p>The card's "what moves" line is the reader's order, and the three methods share one rule, which the code states in its own comments. Archive leaves the number alone on purpose: "The number is untouched on purpose: it is the position the card returns to." Restore puts the record back "at the number it went away with - the place it held in the list the reader had." A reorder renumbers every slot 1..n with the archived records back at theirs. One number, written by three methods, is one block; splitting archive away from restore would leave the numbering rule in two files that can disagree.</p>
+<h3>Why nowIso moved too</h3>
+<p><code>nowIso</code> is the one module-level name the three methods read. It moved to <code>lib/initiative-order.js:26</code> and <code>lib/initiatives.js:99</code> imports it back, because the alternative - exporting it from the entry point and importing it into the new module - is an import cycle between the two files. The direction stays one-way: <code>lib/initiative-order.js</code> imports nothing from <code>lib/initiatives.js</code>. It is a pure one-line helper and every writer in the entry point still reads the same definition.</p>
+
+<h2>2. The range: the card's numbers, re-measured</h2>
+<p>The card was written against the 1,109-line blob at <code>2ffacfef</code>, where it gives this cut as lines 1,012-1,109 (98 lines). Row 519's tag cut removed 24 net lines above this block, so on this base the file is 1,085 lines and the same block sits at 987-1084. It is still 98 lines, and it is still the order banner through the end of <code>restore</code>.</p>
+<table>
+  <tr><th>line (base 2ffacfef)</th><th>line (this base)</th><th>what is there</th><th>why it decides the boundary</th></tr>
+  <tr><td class="n">before 1,012</td><td class="n">986</td><td>blank, after the tree move's closing brace</td><td>not moved; the class still closes with one blank line above its brace</td></tr>
+  <tr><td class="n">1,012-1,109</td><td class="n">987-1084</td><td>the reader's order banner, <code>reorder</code>, the archived banner, <code>archive</code> and <code>restore</code></td><td>moved, 98 lines, byte-identical</td></tr>
+  <tr><td class="n">1,109</td><td class="n">1,085</td><td><code>}</code>, the class's closing brace</td><td>stays: the store is still a class in the entry point, and a class cannot close in another file</td></tr>
+</table>
+<p>Row 519 had the opposite dispute and settled it the other way: its card gave 765-1,011 (247 lines), but its own "what moves" sentence named two methods, so the cut was those 41 lines and the report said so. This card's sentence names a section rather than a method list, so the 98-line range is what the sentence describes, and the count re-measures to 98 on this base as well. The one difference from the card is the class's closing brace, which the card's range includes only because the block ran to the end of the file on the older blob.</p>
+
+<h2>3. The prototype layer, and the surface</h2>
+<p><code>lib/initiative-order.js:28</code> declares <code>InitiativeOrder</code>, and <code>lib/initiatives.js:371</code> is now <code>export class Initiatives extends InitiativeOrder</code>. The tag base is still in the chain: <code>InitiativeOrder extends InitiativeTagOps</code>, so the chain is <code>Initiatives</code> -&gt; <code>InitiativeOrder</code> -&gt; <code>InitiativeTagOps</code>. A class has one <code>extends</code> clause, so the two prototype layers are chained instead of composed; no method in the order module reads a tag, and the comment at <code>lib/initiative-order.js:19</code> says so.</p>
+<p>The consequence a caller could notice is the same one row 519 left: <code>reorder</code>, <code>archive</code> and <code>restore</code> are own properties of <code>InitiativeOrder.prototype</code>, not of <code>Initiatives.prototype</code>, so an own-property read of the entry point's prototype no longer lists them. Every read through an instance resolves through the chain, which is how the routes and the tests read them.</p>
+<h3>The empty surface diff</h3>
+<p>The check imports five modules before and after the cut, sorts each namespace's keys and compares the lists. Nothing was exported from the new module into the entry point: <code>InitiativeOrder</code> and <code>nowIso</code> are imported, not re-exported.</p>
+<table>
+  <tr><th>module</th><th>before</th><th>after</th><th>added</th><th>missing</th></tr>
+  <tr><td><code>lib/initiatives.js</code></td><td class="n">18</td><td class="n">18</td><td class="n">0</td><td class="n">0</td></tr>
+  <tr><td><code>routes/initiatives.js</code></td><td class="n">5</td><td class="n">5</td><td class="n">0</td><td class="n">0</td></tr>
+  <tr><td><code>routes/initiatives-read.js</code></td><td class="n">3</td><td class="n">3</td><td class="n">0</td><td class="n">0</td></tr>
+  <tr><td><code>routes/initiatives-write.js</code></td><td class="n">1</td><td class="n">1</td><td class="n">0</td><td class="n">0</td></tr>
+  <tr><td><code>routes/waves.js</code></td><td class="n">7</td><td class="n">7</td><td class="n">0</td><td class="n">0</td></tr>
+</table>
+<p class="small">The entry point's 18 names, unchanged: DESCRIPTION_MAX, HISTORY_MAX, INITIATIVES_VERSION, Initiatives, NOTES_MAX, NOTE_HOSTS, NOTE_LABEL_MAX, NOTE_TEXT_MAX, NOTE_URL_MAX, TITLE_MAX, TREES_MAX, displayTreePath, newInitiativeId, newNoteId, normTreePath, noteHostOf, noteUrlKey, noteUrlOf.</p>
+
+<h2>4. The proofs</h2>
+<h3>The moved lines, hashed</h3>
+<pre>git show 2ef7c7cc^:lib/initiatives.js | sed -n '987,1084p' &gt; base-block
+git show 2ef7c7cc:lib/initiative-order.js | sed -n '29,126p' &gt; new-block
+cmp base-block new-block        # identical
+sha256sum base-block new-block  # 702342463eb2342226b917455d8c07fd5bea94c2d26e0b3334c2a63715deb46f both sides</pre>
+<p>Both sides are the committed blobs, so the comparison is over what the repository stores, not over a working tree with its own line endings. The block's first line is the order banner and its last line is the closing brace of <code>restore</code>.</p>
+<h3>node --check</h3>
+<pre>node --check lib/initiative-order.js &amp;&amp; node --check lib/initiatives.js
+# both clean, at 2ef7c7cc and again in the merged tree</pre>
+<h3>The focused set, and the three reds</h3>
+<p>The set is the 15 files <code>npm run test:module lib/initiatives.js</code> selects (the tests that name the file plus the two that reach it through <code>routes/waves.js</code>): 192 tests, 189 pass, 3 fail, at all three points - the untouched head <code>f8c0b8f8</code>, the cut <code>2ef7c7cc</code>, and the merged tree <code>e356caea</code>. The same three fail every time, and all three are in <code>test/initiative-tier-route.test.js</code>:</p>
+<table>
+  <tr><th>test</th><th>at</th><th>what it asserts</th></tr>
+  <tr><td>the settings route stores a level, refuses one it does not know, and the next request obeys</td><td class="n">:91</td><td>the settings tier round trip</td></tr>
+  <tr><td>at ask-me-only-to-remove, the same attach is free and the detach asks - and the answer is recorded</td><td class="n">:134</td><td>which write asks, per tier</td></tr>
+  <tr><td>at ask-me-for-everything, a create asks and its answer creates - and an edit asks too</td><td class="n">:183</td><td>the ask that holds a create and an edit</td></tr>
+</table>
+<p>None of the three reads an order method, and they fail on the tree as it stood before the cut, so the red is the head's and not this cut's. The cut's own cover is <code>test/initiatives-order-archive.test.js</code>, 6 of 6: the list before any move, a record with no order, the clamp and the refusals, archive's number and restore's place, the unreadable store, and a new initiative landing on a numbered list. Those six passed at every point.</p>
+<div class="note">Why the red was not fixed here: it is a settings-tier route test failing on the untouched turnover head, outside this row's two files. Fixing it would be a second change in the same merge, and the row's brief is one pure move. It is named here so the next reader does not attribute it to the cut.</div>
+
+<h2>5. What the cut leaves for the next one</h2>
+<p><code>lib/initiatives.js</code> is 995 lines: the store, the two lists, the pickers, the writers, the note log and the tree move. The plan's entry 20 is now cut down to its own "left behind" sentence - the store and the writers - and nothing in <code>lib/initiative-order.js</code> reaches into a writer, so a later cut of the writers does not have to touch the order module.</p>
+<p>Two things a later cut must keep: <code>archive</code> and <code>restore</code> stay beside <code>reorder</code>, because the three share the numbering rule (see section 1), and <code>nowIso</code> stays in the order module until a shared helper exists, because moving it back would make the two files import each other.</p>
+
+<h2>6. Reproduce</h2>
+<pre>git log --oneline -1 2ef7c7cc                   # the cut
+git log --oneline -1 --merges e356caea          # the merge, parents d0af3572 and 2ef7c7cc
+git show --stat e356caea                       # 2 files changed, 143 insertions, 106 deletions
+node --check lib/initiative-order.js &amp;&amp; node --check lib/initiatives.js
+npm run test:module lib/initiatives.js -- --list  # the 15 files
+node --test --test-concurrency=4 test/branch-link.test.js test/initiative-fold.test.js test/initiative-history.test.js test/initiative-tags-fold.test.js test/initiative-tags-route.test.js test/initiative-tags-store.test.js test/initiative-tasks.test.js test/initiative-tier-route.test.js test/initiatives-notes.test.js test/initiatives-order-archive.test.js test/initiatives-route.test.js test/initiatives-store.test.js test/waves-write.test.js test/wave-evidence.test.js test/wave-file-exists.test.js</pre>
+<p class="small">Report written after the merge, from the merged tree. The page is committed on the row's branch and lands in a second, docs-only local merge.</p>
+</main>
+</body>
+</html>

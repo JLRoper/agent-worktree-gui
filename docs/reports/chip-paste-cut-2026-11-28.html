@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 518: the paste side cut out of public/board/paste-chips.js, and the proof that no name left the surface</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5c6771; --line:#d8dee4; --bg:#fbfcfd; --code:#f2f4f6; --ok:#1f7a4d; --no:#a12d2d; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1020px; margin: 0 auto; }
+  h1 { font-size:24px; margin:0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:0.06em; }
+  p { margin:8px 0; }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  .facts { display:grid; grid-template-columns: 190px 1fr; gap:4px 14px; margin:14px 0 0; font-size:14px; }
+  .facts dt { color:var(--dim); }
+  .facts dd { margin:0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; background:var(--code); padding:1px 5px; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:12px 14px; overflow:auto;
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; line-height:1.5; margin:10px 0; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12.5px; text-transform:uppercase; letter-spacing:0.05em; }
+  td.n { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; white-space:nowrap; }
+  .ok { color:var(--ok); font-weight:600; }
+  .no { color:var(--no); font-weight:600; }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:4px 0; }
+  .small { font-size:13px; color:var(--dim); }
+  .names { columns:3; column-gap:26px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; margin:10px 0; }
+  .methods { columns:2; column-gap:26px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; margin:10px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 518: the paste side cut out of public/board/paste-chips.js, and the proof that no name left the surface</h1>
+<p class="sub">agent-worktree-gui, branch <code>wtgui/read-row-518-s-detail-first-0b559a</code>, the cut committed on <code>763fa313</code>, cut from the turnover's <code>fed7cfd2</code> (version 1.197.1). The landing merge into <code>20261127_2134_TASK-405_row-405-is-the-complete</code> is that commit's child on that branch, taken locally with nothing pushed; its sha is reported on the row. All line numbers are on <code>763fa313</code>.</p>
+
+<dl class="facts">
+  <dt>queue row</dt><dd>#518, the last cut of public/board/paste-chips.js (row 517 was the first)</dd>
+  <dt>the commit</dt><dd>763fa313, one commit on the tree's branch, clean before landing</dd>
+  <dt>the cut</dt><dd>public/board/paste-chips.js (916 lines at fed7cfd2) to paste-chips.js (565) + chip-paste.js (399)</dd>
+  <dt>the moved block</dt><dd>base lines 518 to 872, 355 lines, sha256 9ebf49bbb060c38fddce8d381451fbfa3cea0d53c29f567fdf77afc39d2a0b47</dd>
+  <dt>the re-export</dt><dd>paste-chips.js:528 publishes window.WMApp.board.pasteChips; :547 and :561 to :564 read five names off chip-paste.js:393</dd>
+  <dt>exports</dt><dd class="ok">36 before, 36 after, same order, 0 missing, 0 added</dd>
+  <dt>the paste module's own surface</dt><dd>5 names, every one of them re-exported</dd>
+  <dt>node --check</dt><dd class="ok">clean on all three files</dd>
+  <dt>the chip tests</dt><dd>22 tests, 22 pass, 0 fail at fed7cfd2 before the cut and 22 pass, 0 fail on 763fa313</dd>
+  <dt>version</dt><dd>1.197.1, unchanged: no bump in this row</dd>
+  <dt>push / PR</dt><dd>none. The merge is local; the turnover is not on the remote.</dd>
+</dl>
+
+<h2>1. What moved, and what stayed</h2>
+<p>The row cut the paste side out of <code>public/board/paste-chips.js</code>: <code>pasteInto</code>, the composer's own undo stack, and the six document listeners that drive them. The entry point stayed the entry point: the 300-character / 5-line threshold, the model, <code>readBox</code> and its writers, the box model, the chip drafts and the caret are still there, and the new file reads them by bare name at call time exactly as it did inside the one closure. <code>public/board/chip-edit.js</code> was untouched, so the nine chip names row 517 moved are still re-exported off <code>window.WMApp.board.chipEdit</code>.</p>
+<p>The five names that moved are on the new file's own surface, <code>public/board/chip-paste.js:393</code>, and <code>public/board/paste-chips.js</code> reads each back at <code>:547</code> and <code>:561</code> to <code>:564</code>:</p>
+<div class="methods">
+  pasteInto<br>
+  composerUndo<br>
+  composerRedo<br>
+  composerActionDepth<br>
+  clearComposerActions<br>
+</div>
+<p>The other thirty-one names on the surface never left <code>paste-chips.js</code> and are literal property values there, not re-exports. Twenty-two of them are the entry point's own; the other nine are the chip module's, read off <code>chipEdit</code> since row 517:</p>
+<div class="names">
+  readBox<br>
+  writeBox<br>
+  writeBoxModel<br>
+  serializeBox<br>
+  restoreBoxDraft<br>
+  restorePersistedBox<br>
+  restoreChipBoxes<br>
+  transferBoxModel<br>
+  rememberBoxModel<br>
+  clearBoxDraft<br>
+  forgetReplyDraft<br>
+  chipBoxOf<br>
+  boxKeyOf<br>
+  caretOffset<br>
+  setCaretOffset<br>
+  caretAtEnd<br>
+  loadPasteChipState<br>
+  modelText<br>
+  chipText<br>
+  shouldChip<br>
+  pasteText<br>
+  saveChipDrafts<br>
+  insertTextAt<br>
+  insertNewlineAt<br>
+  makeChip<br>
+  chipEl<br>
+  removeChipEl<br>
+  toggleChip<br>
+  foldChip<br>
+  openChips<br>
+  chipBesideCaret<br>
+</div>
+<p>The moved block carries fifteen functions, three bindings and six listeners, and every one of them is in <code>chip-paste.js</code> only:</p>
+<table>
+<tr><th>what moved</th><th>in chip-paste.js</th></tr>
+<tr><td class="n">pasteInto</td><td class="n">:36</td></tr>
+<tr><td class="n">COMPOSER_ACTION_MAX, composerPast, composerFuture</td><td class="n">:79 to :81</td></tr>
+<tr><td class="n">composerKeyOf, composerSameModel, composerPush, composerAttachmentPaths</td><td class="n">:86 to :109</td></tr>
+<tr><td class="n">recordComposerPasteChip, recordComposerPasteText, recordComposerAttachment</td><td class="n">:111 to :165</td></tr>
+<tr><td class="n">composerEntryLive, composerTake, composerPutAttachments</td><td class="n">:167 to :195</td></tr>
+<tr><td class="n">composerUndo, composerRedo, clearComposerActions, composerActionDepth</td><td class="n">:197 to :258</td></tr>
+<tr><td class="n">the paste, drop, mousedown, click, keydown and input listeners</td><td class="n">:260 to :386</td></tr>
+</table>
+
+<h2>2. The surface is the same thirty-six names, in the same order</h2>
+<p>These are classic scripts, so there is no ESM namespace to import: the honest equivalent of the dynamic-import dump is to evaluate the page's own script tags in order in a <code>vm</code> context (a <code>window</code>, a listener registrar, sessionStorage and the panel's <code>state</code> are the only stubs load touches) and read back <code>Object.keys(window.WMApp.board.pasteChips)</code>. That is what the two dumps below are, one from the base blobs and one from this commit's blobs. The comparison is a diff over the two key lists and it is empty.</p>
+<pre>before  chip-edit.js + paste-chips.js                  36 names
+after   chip-edit.js + chip-paste.js + paste-chips.js  36 names
+diff    []      same order, element for element</pre>
+<div class="names">
+  readBox<br>
+  writeBox<br>
+  writeBoxModel<br>
+  serializeBox<br>
+  restoreBoxDraft<br>
+  restorePersistedBox<br>
+  restoreChipBoxes<br>
+  transferBoxModel<br>
+  rememberBoxModel<br>
+  clearBoxDraft<br>
+  forgetReplyDraft<br>
+  chipBoxOf<br>
+  boxKeyOf<br>
+  caretOffset<br>
+  setCaretOffset<br>
+  caretAtEnd<br>
+  insertTextAt<br>
+  insertNewlineAt<br>
+  pasteInto<br>
+  makeChip<br>
+  chipEl<br>
+  removeChipEl<br>
+  toggleChip<br>
+  foldChip<br>
+  openChips<br>
+  chipBesideCaret<br>
+  loadPasteChipState<br>
+  modelText<br>
+  chipText<br>
+  shouldChip<br>
+  pasteText<br>
+  saveChipDrafts<br>
+  composerUndo<br>
+  composerRedo<br>
+  composerActionDepth<br>
+  clearComposerActions<br>
+</div>
+<p>The dump also proves the load order resolves: the entry point's object is built at load and its five re-exported properties are read off <code>window.WMApp.board.chipPaste</code>, which only exists because <code>chip-paste.js</code> ran first. A missing or misordered tag fails that evaluation, it does not quietly produce <code>undefined</code>.</p>
+
+<h2>3. The moved block, hashed</h2>
+<p>The block was not described, it was measured. The base blob was split on its own line ends and lines 518 to 872 taken as one byte string, then looked for in both new blobs:</p>
+<pre>moved block      base lines 518 to 872, 355 lines
+sha256           9ebf49bbb060c38fddce8d381451fbfa3cea0d53c29f567fdf77afc39d2a0b47
+first line       // ---- what a paste does ---...
+last line        });      (the end of the input listener)
+in chip-paste.js 1 occurrence
+in paste-chips.js 0 occurrences</pre>
+<p>Nothing in the block was retyped, reindented or renamed, which is what makes the five re-exports safe. The same bytes are lines 796 to 1150 of the 1,192-line blob this file was at before row 517's cut, so the block reads the same in either numbering.</p>
+<p>The hash above is over the LF bytes git stores, which is what <code>git show 763fa313:public/board/chip-paste.js</code> gives a reader. The checkout on this machine is CRLF like every other source file here, and the same 355 lines hash to <code>de78d0f37033a504bd9f8db1c18581137cd1c118a613e267911cc974eb6e2ae1</code> there; both were taken, and the move is identical in both.</p>
+<div class="note">The row's range read "lines 797 to 1192" when it was scanned, and that is the whole tail of the 1,192-line file. This cut takes 796 to 1150 of it, because 1151 to 1192 is the publish object: the entry point's own surface, which is where the five lost names are re-exported. It stayed and was edited in place, exactly as row 517 left it when it re-exported the nine chip names. Everything the two section headers the row names - "what a paste does" and "the module's own events" - cover did move.</div>
+
+<h2>4. What only the source can say</h2>
+<table>
+<tr><th>check</th><th>answer</th></tr>
+<tr><td><code>node --check public/board/paste-chips.js</code></td><td class="ok">clean</td></tr>
+<tr><td><code>node --check public/board/chip-paste.js</code></td><td class="ok">clean</td></tr>
+<tr><td><code>node --check public/board/chip-edit.js</code></td><td class="ok">clean (untouched)</td></tr>
+<tr><td>script order in public/index.html</td><td class="n">chip-edit.js:1439, chip-paste.js:1444, paste-chips.js:1449, app.js:1732</td></tr>
+<tr><td>chipPaste keys re-exported</td><td class="n">5 of 5</td></tr>
+<tr><td>chipEdit keys re-exported</td><td class="n">9 of 9, unchanged by this row</td></tr>
+<tr><td>line endings</td><td class="n">CRLF in the checkout, LF in the blob, before and after, checked with file on all three</td></tr>
+</table>
+<p>The order is the one order that works, and both directions are load-bearing. <code>chip-paste.js</code> has to be before <code>paste-chips.js</code>, because the entry point's surface reads its five names when it is built. It has to be after <code>chip-edit.js</code>, because its listeners call <code>removeChipEl</code>, <code>toggleChip</code>, <code>foldChip</code>, <code>openChips</code> and <code>chipBesideCaret</code> by name at press time. <code>public/index.html</code> carries a comment on each tag saying so.</p>
+
+<h2>5. The chip tests, at the same count</h2>
+<pre>node --test test/paste-chip-undo.test.js test/paste-chip-word-delete.test.js
+tests 22   pass 22   fail 0   cancelled 0   skipped 0</pre>
+<p>The same two files answered 22 pass, 0 fail at the turnover head <code>fed7cfd2</code> before the cut, so the cut neither fixed nor broke a unit test, and there is no red to attribute. They are the two gates the cut touches: <code>test/paste-chip-undo.test.js</code> and <code>test/paste-chip-word-delete.test.js</code>. Each page now loads the three scripts in the page's order - <code>paste-chip-undo.test.js:77</code> to <code>:79</code>, <code>paste-chip-word-delete.test.js:57</code> to <code>:59</code> - because the undo stack they press keys against lives in the new file.</p>
+<p><code>test/build-version.test.js</code> was run with them, since the shell gained a script tag (<code>lib/build-version.js</code> derives the hashed bundle from those tags): 9 more tests, all passing, 31 in the one run.</p>
+<p><code>tools/verify-paste-chips.mjs</code> was kept true to the page: its source check now reads the three files as the page loads them, and its script-order check names the three steps. It was syntax-checked, not run, because it boots a sandbox panel and a headless Chromium and this row is a pure move with no browser behaviour to re-measure.</p>
+
+<h2>6. What did not move, and why that is the point</h2>
+<p>The brief is that the box model and the chip drafts stay shared bindings in the entry point. They do, and they are not copied anywhere: <code>readBox</code>, <code>writeBox</code>, <code>writeBoxModel</code>, <code>boxKeyOf</code>, <code>serializeBox</code>, <code>cleanModel</code>, <code>saveChipDrafts</code>, <code>saveChipDraftsSoon</code> and the caret helpers are declared once, in <code>public/board/paste-chips.js</code>. <code>chip-paste.js</code> calls them as classic-script globals, which is the same mechanism <code>board/attachments.js</code> already used to hand the composer stack its record of a file chip (<code>recordComposerAttachment</code>, read by name at <code>public/board/attachments.js:145</code>).</p>
+<p>One consequence worth stating plainly: the listeners moved, so a paste in any prompt box is now handled by <code>chip-paste.js</code> while the box's text is still read by <code>paste-chips.js</code>. That is the split the row asked for, and it is why the two names are load-ordered rather than merged.</p>
+
+<h2>7. Files changed, and the landing</h2>
+<table>
+<tr><th>file</th><th>change</th></tr>
+<tr><td class="n">public/board/chip-paste.js</td><td>new, 399 lines: 30 of header, 355 moved, 12 of publish object</td></tr>
+<tr><td class="n">public/board/paste-chips.js</td><td>916 to 565 lines: the block out, the header rewritten, five re-exports in the surface</td></tr>
+<tr><td class="n">public/index.html</td><td>the chip-paste.js tag and its comment, 5 lines</td></tr>
+<tr><td class="n">test/paste-chip-undo.test.js</td><td>loads the new script between the other two; 3 lines of comment</td></tr>
+<tr><td class="n">test/paste-chip-word-delete.test.js</td><td>the same</td></tr>
+<tr><td class="n">tools/verify-paste-chips.mjs</td><td>reads three files as the page loads them, checks the three-step order</td></tr>
+</table>
+<p>One commit, <code>763fa313</code>, six files, 446 insertions and 384 deletions. No test was deleted, no assertion changed, no version bumped, and nothing outside the chip module was touched.</p>
+<p class="small">The moved bytes contain one em dash, in an existing comment about Escape at <code>chip-paste.js:321</code>. It was left exactly as it was because the move is byte-identical; nothing written for this row uses one.</p>
+</main>
+</body>
+</html>

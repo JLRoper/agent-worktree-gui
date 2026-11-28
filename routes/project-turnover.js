@@ -28,6 +28,12 @@
 // THE OLD SINGLE KEY IS READ AS ONE ENTRY. `turnoverBranch` is accepted on the wire and in the file, and answered as
 // a one-entry list; `turnoverBranches` is the list that replaces it. Reading is forgiving, writing is strict
 // (lib/project-turnover.js owns both rules).
+//
+// THE SINGULAR IS A LEGACY MIRROR, never the record. A save that sends `turnoverBranches` writes the list and no
+// `turnoverBranch` at all; only a save that sends the single string writes the old key, because that caller IS the old
+// shape. The read answers both (`turnoverBranches` the record, `turnoverBranch` its first entry) so a caller written
+// before the list existed keeps working - and `legacy` on a save answer says which of the two shapes the write used,
+// so a caller can tell a mirror from a record instead of guessing.
 import {
   BASE_REF_KINDS,
   DEFAULT_TURNOVER_POLICY,
@@ -248,8 +254,11 @@ export function createProjectTurnoverRoutes({ getConfig, registry, setProjectTur
         ok: true,
         asked: false,
         project,
-        turnoverBranch: out.turnoverBranch,
+        // The record first. `turnoverBranch` is the legacy mirror (the first entry) and `legacy` says the request wrote
+        // that old shape - a list save answers the list and leaves the singular as the mirror it is.
         turnoverBranches: out.turnoverBranches,
+        turnoverBranch: out.turnoverBranch,
+        legacy: hasSingle && !hasList,
         turnoverPolicy: out.turnoverPolicy,
         baseRefKind: out.baseRefKind,
         maxChars: TURNOVER_MAX_CHARS,

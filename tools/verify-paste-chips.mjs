@@ -858,10 +858,12 @@ async function browserPhase(pw) {
 // ---- what can only be read off the source ---------------------------------------------------------
 function sourceChecks() {
   const app = readFileSync(path.join(ROOT, "public", "app.js"), "utf8");
-  // The chip module is two classic scripts since row 517: board/chip-edit.js carries the atom's construction
-  // and its editing, board/paste-chips.js the paste policy and the surface. Read as the page loads them.
+  // The chip module is three classic scripts since rows 517 and 518: board/chip-edit.js carries the atom's
+  // construction and its editing, board/chip-paste.js the paste acts and the module's own events, and
+  // board/paste-chips.js the box model, the drafts, the caret and the surface. Read as the page loads them.
   const mod = [
     readFileSync(path.join(ROOT, "public", "board", "chip-edit.js"), "utf8"),
+    readFileSync(path.join(ROOT, "public", "board", "chip-paste.js"), "utf8"),
     readFileSync(path.join(ROOT, "public", "board", "paste-chips.js"), "utf8"),
   ].join("\n");
   const appLines = app.split(/\r?\n/);
@@ -894,9 +896,10 @@ function sourceChecks() {
   ok(
     "inspected: the chip module is loaded before app.js",
     html.indexOf("/board/chip-edit.js") > 0 &&
-      html.indexOf("/board/chip-edit.js") < html.indexOf("/board/paste-chips.js") &&
+      html.indexOf("/board/chip-edit.js") < html.indexOf("/board/chip-paste.js") &&
+      html.indexOf("/board/chip-paste.js") < html.indexOf("/board/paste-chips.js") &&
       html.indexOf("/board/paste-chips.js") < html.indexOf("/app.js"),
-    "script order: chip-edit.js, paste-chips.js, app.js",
+    "script order: chip-edit.js, chip-paste.js, paste-chips.js, app.js",
   );
 }
 

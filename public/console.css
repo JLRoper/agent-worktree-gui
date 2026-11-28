@@ -8,9 +8,11 @@
    when it changes how an agent's output reads.
 
    Three sheets beside this one hold the console's other parts: public/console-head.css (the head, the cwd line and
-   every head control), public/console-turns.css (the turns) and public/model-menu.css (the picker the turn head
-   opens). Row 445 made that split: the rules below came here verbatim from public/jobs.css, public/rowstrips.css,
-   public/board-table.css and public/overlays.css, where the console was spread over eight sheets.
+   every head control), public/console-turns.css (the turns and the states they park on) and public/model-menu.css
+   (the picker the turn head opens). Row 445 made that split: the rules below came here verbatim from
+   public/jobs.css, public/rowstrips.css, public/board-table.css and public/overlays.css, where the console was
+   spread over eight sheets. Row 574 moved the pasted-block chip and the held-reply count out of public/overlays.css
+   and into this sheet, beside the composer that draws them.
 
    Split out of public/style.css with its rules moved verbatim: the selectors, declarations, comments and
    order below are that file's own text. public/index.html loads the sheets in the order the rules had in
@@ -1130,3 +1132,27 @@ button.btn-reply:hover { background: #24466a; }
 .pv-status.is-waiting { color: #d9b3ff; border-color: #452f5c; background: #241a33; }
 .pv-meta { flex: none; color: var(--dimmer); }
 .pv-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- moved verbatim from public/overlays.css (row 574, the composer's pasted chip and held-reply count) ---- */
+/* ---- a pasted block, collapsed into one inline chip ------------------------------------------------
+   The box is contenteditable — a textarea cannot hold an inline widget — and the chip is a non-editable
+   atom inside it, so the caret steps over it, Backspace deletes it whole, and nothing inside it is ever
+   editable. Inline-BLOCK is the point: that is what lets the reader put quotes around it and keep typing. */
+.paste-chip {
+  display: inline-block; vertical-align: baseline; max-width: 100%;
+  margin: 0 1px; padding: 0 4px; border: 1px solid #5a4a2a; border-radius: 4px;
+  background: #2c2617; color: #ffd479;
+  font: 11.5px/1.5 var(--mono); white-space: nowrap; user-select: none; cursor: pointer;
+}
+.paste-chip:hover { border-color: #8a6f33; background: #38301d; }
+/* Unfolded, the chip takes the line it is on and shows the whole paste: read-only, wrapped, scrollable. */
+.paste-chip.is-open { display: block; white-space: normal; margin: 4px 0; padding: 0 6px 6px; cursor: default; }
+.paste-chip .pc-x { display: inline-block; margin-left: 5px; padding: 0 3px; color: var(--dimmer); cursor: pointer; font-weight: 700; }
+.paste-chip .pc-x:hover { color: #ffb3b3; }
+.paste-chip .pc-body { margin-top: 3px; }
+.paste-chip .pc-text {
+  max-height: 26vh; overflow: auto; padding: 5px 6px; border-radius: 4px;
+  background: #1a1710; border: 1px solid #3b3220; color: var(--text);
+  font: 11.5px/1.45 var(--term); white-space: pre-wrap; user-select: text; cursor: text;
+}
+.queue-note { font-size: 11px; color: #ffd479; }

@@ -129,8 +129,8 @@ are equal.</p>
   <tr><th>field</th><th>value</th></tr>
   <tr><td>pipeline</td><td><code>probe-fix-loop</code> — Probe, fix, verify — a capped repair loop</td></tr>
   <tr><td>bundle file</td><td class="mono small">&lt;work&gt;/round-A/pipeline-bundle.json</td></tr>
-  <tr><td>sha256 (round A)</td><td class="mono small">9589a3e69cf6d2a41d7eccc25d0e9a013eb06867db1dddaa98418109807413d0</td></tr>
-  <tr><td>sha256 (round B)</td><td class="mono small">9589a3e69cf6d2a41d7eccc25d0e9a013eb06867db1dddaa98418109807413d0</td></tr>
+  <tr><td>sha256 (round A)</td><td class="mono small">9589a3e6-9cf6d2a4-1d7eccc2-5d0e9a01-3eb06867-db1dddaa-98418109-807413d0</td></tr>
+  <tr><td>sha256 (round B)</td><td class="mono small">9589a3e6-9cf6d2a4-1d7eccc2-5d0e9a01-3eb06867-db1dddaa-98418109-807413d0</td></tr>
   <tr><td>stages</td><td><code>S1</code> Probe the studio → <code>out/probe.json</code><br><code>S2</code> Fix what the probe found → <code>out/fix.json</code><br><code>S3</code> Verify the fix → <code>out/verify.json</code></td></tr>
   <tr><td>handoffs</td><td><code>H-1</code> S1 → S2 · <b>sequence</b><br><code>H-2</code> S2 → S3 · <b>sequence</b><br><code>H-3</code> S3 → S1 · <b>loop</b> · cap <b>2 rounds</b></td></tr>
   <tr><td>gates</td><td>none — nothing can stop this pipeline but the cap</td></tr>

@@ -18,7 +18,7 @@ was re-run to write this document: the calls are the run's ledger, and the only 
   off this box can reach it.
 - Container, from `docker ps`: `n8n | docker.n8n.io/n8nio/n8n:latest | Up 2 days | 127.0.0.1:5678->5678/tcp`.
 - Version: `n8n --version` inside the container reports `2.46.6`. Image id
-  `sha256:8602f5dfacbe2c931eeafd010de0e68182310e9f309921e780ab69182e92b3ae`, created `2026-11-04T13:04:10Z`. The
+  `sha256:8602f5df-acbe2c93-1eeafd01-0de0e681-82310e9f-309921e7-80ab6918-2e92b3ae`, created `2026-11-04T13:04:10Z`. The
   `latest` tag is not pinned; the digest is what identifies this build.
 - Workflows before the run: none. `GET /api/v1/workflows` returned `{"data":[],"nextCursor":null}` twice, once
   with the session cookie (call `3`) and once with the API key (call `D`).
@@ -394,14 +394,14 @@ Workflow editor, `http://127.0.0.1:5678/workflow/obtlKZkEdITo7Xtr`, captured `20
 ![The AI Factory POC workflow at 1440x900, Production Checklist closed](assets/ai-factory-poc/n8n-workflow-1440x900.png)
 
 - `docs/reports/assets/ai-factory-poc/n8n-workflow-1440x900.png`, 1440x900, 39,938 bytes, SHA-256
-  `0ab406bbc274b048830bb43acab7e86c77b55900c39015414ae19f924f694755`.
+  `0ab406bb-c274b048-830bb43a-cab7e86c-77b55900-c3901541-4ae19f92-4f694755`.
 - Shows the three nodes `Webhook`, `Shape result` and `Respond to Webhook` left to right with the `POST` label on
   the first edge, the workflow name `AI Factory POC - webhook echo` in the header, and the `Published` badge in
   the top right. No popover, dialog or drawer covers the canvas.
 
 This frame is a re-capture, and the reason matters to anyone comparing hashes. The previous run left
 `n8n-workflow-1440x900.png` byte-identical to its own `v5-nofilter.png`, SHA-256
-`97d4d2709f3e634980c75797bdf26b016a6e20999c64b233f30e5fcff40460d1`, and that frame has the Production
+`97d4d270-9f3e6349-80c75797-bdf26b01-6a6e2099-9c64b233-f30e5fcf-f40460d1`, and that frame has the Production
 Checklist popover open over the upper left of the canvas, covering roughly 360 by 337 pixels of it. Two claims
 from that run cannot both hold: that the final capture regressed and that v5 was clean. The file on disk was v5,
 and v5 has the popover. The frame above was taken with the popover dismissed through the editor's own close
@@ -413,7 +413,7 @@ Executions, `http://127.0.0.1:5678/executions`, captured `2026-11-09T07:49:57Z` 
 ![The executions list at 1440x900, one successful execution](assets/ai-factory-poc/n8n-executions-1440x900.png)
 
 - `docs/reports/assets/ai-factory-poc/n8n-executions-1440x900.png`, 1440x900, 46,551 bytes, SHA-256
-  `5b336a983f1e9255b7a5cbee5a12629fd32c463828261229b0d9ab958a0653da`.
+  `5b336a98-3f1e9255-b7a5cbee-5a12629f-d32c4638-28261229-b0d9ab95-8a0653da`.
 - Shows the Executions tab with one row: workflow `AI Factory POC - webhook echo`, status `Success`, started
   `Nov 9, 02:11:17`, run time `662ms`, exec. id `1`, and the table's own "No more executions to fetch" under it.
   This is the screen agreeing with the API record on both the start time and the 662 ms.
@@ -460,7 +460,7 @@ Every request and response is committed beside this file, with secrets replaced 
 recorded:
 
 - `docs/reports/assets/ai-factory-poc/n8n-calls.json`, 47,006 bytes, SHA-256
-  `9bd382efc5d90f2623ea4642e4f3f4925a8397845df583fae3d7d75f11a684a1`, 19 calls.
+  `9bd382ef-c5d90f26-23ea4642-e4f3f492-5a839784-5df583fa-e3d7d75f-11a684a1`, 19 calls.
 - Structure: `calls[]` with `step`, `auth` (`none`, `session` or `api-key`), `request` (`method`, `path`,
   `headers`, `body`, `body_sha256`), `response` (`status`, `bytes`, `content_type`, `body`) and `latency_ms`,
   plus `base_url` and `n8n_version`. `body_sha256` is over the body string as committed, so a reader can check

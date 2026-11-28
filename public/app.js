@@ -192,7 +192,9 @@ window.WMApp.scaffold = {
   hermesTitle, sigChips, paintRowChips, livenessLines, agentBadgeHtml, repaintAgentState,
   headTitle, chipsHtml, hostChipHtml, hostPanelHtml, repaintHostPanel, proposeHostMapping, saveHostMapping,
   RULES_FALLBACK_CAPS, rulesCaps, rulesFor, rulesBarOpen, rulesChipSig, rulesChipHtml, refreshRulesChip,
-  TURNOVER_FALLBACK_MAX, turnoverMaxChars, turnoverFor, turnoverBarOpen, turnoverChipSig, turnoverChipHtml,
+  TURNOVER_FALLBACK_MAX, turnoverMaxChars, turnoverFor, turnoverEntries, turnoverListing, turnoverEntrySay,
+  turnoverEntryRowHtml, addTurnoverRow, dropTurnoverRow, turnoverRowsTyped,
+  turnoverBarOpen, turnoverChipSig, turnoverChipHtml,
   refreshTurnoverChip, turnoverLine, turnoverBarHtml, toggleTurnoverBar, closeTurnoverBar, saveProjectTurnover,
   turnoverKinds, turnoverKindLabel, turnoverKindShort, turnoverKindSentence, turnoverPolicySentence,
   turnoverPolicies, turnoverPolicyFor, turnoverPolicyLabel, turnoverPolicyLine, saveProjectTurnoverPolicy,
@@ -6321,6 +6323,22 @@ document.addEventListener("click", async (e) => {
     e.stopPropagation();
     e.preventDefault();
     void saveProjectTurnover(rtSave.dataset.turnoverSave);
+    return;
+  }
+  // The bar's two list gestures, DOM only: nothing is written until save, so a press here cannot create a branch the
+  // reader did not ask for.
+  const rtAdd = e.target.closest("[data-turnover-add]");
+  if (rtAdd) {
+    e.stopPropagation();
+    e.preventDefault();
+    addTurnoverRow(rtAdd.dataset.turnoverAdd);
+    return;
+  }
+  const rtDrop = e.target.closest("[data-turnover-drop]");
+  if (rtDrop) {
+    e.stopPropagation();
+    e.preventDefault();
+    dropTurnoverRow(rtDrop.dataset.turnoverDrop, rtDrop.dataset.turnoverIndex);
     return;
   }
   const rtClose = e.target.closest("[data-turnover-close]");

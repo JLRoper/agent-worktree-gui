@@ -21,7 +21,9 @@
   <link rel="stylesheet" href="/board-table.css" />
   <!-- The console's family, in the order the console draws its parts: the body and the reply composer, the head, the
        turns, and the model picker the turn head's readout opens. jobs.css and turns.css are gone; what they held is
-       in these four sheets, so a change to an agent's head or its turns opens the sheet that owns that part. -->
+       in these four sheets, so a change to an agent's head or its turns opens the sheet that owns that part. A turn
+       parked on an approval or a question, a ghost held reply and the pager are console-turns.css's too: row 574
+       moved them out of overlays.css. -->
   <link rel="stylesheet" href="/console.css" />
   <link rel="stylesheet" href="/console-head.css" />
   <link rel="stylesheet" href="/console-turns.css" />
@@ -1308,6 +1310,12 @@
        out of the next script, which reads them back off window.wtCommandSummaryGit. It has to be evaluated BEFORE
        core/command-summary.js, because the entry point destructures that object the moment it runs. -->
   <script src="/core/command-summary-git.js"></script>
+  <!-- The non-git half of the same reading (cut 2, row 524): every program that is not git, and the effects a
+       reader is deciding about (deletes, history rewrites, pushes, PROD, a live port, a write outside the repo).
+       Moved verbatim out of the next script, which reads the step reader, the effect tables and the two line
+       helpers back off window.wtCommandSummaryPrograms. It also has to be evaluated BEFORE core/command-summary.js,
+       and it reads countOf and pathsOf off the git object above, so it sits between the two. -->
+  <script src="/core/command-summary-programs.js"></script>
   <!-- The permission card's plain reading of the command: split on &&, ; and |, one short sentence per step, and
        the effects a reader is actually deciding about (deletes, history rewrites, pushes, PROD, a live port, a
        write outside the repo). NO model call and no lookup: a reading of the string, on the page, at paint time.
@@ -1437,6 +1445,11 @@
        Ctrl+Backspace / Ctrl+Delete word delete), cut out of paste-chips.js at row 517. Loaded BEFORE
        paste-chips.js, because that file's export object is built at load and re-exports nine of these names. -->
   <script src="/board/chip-edit.js"></script>
+  <!-- What a paste does and the module's own events: pasteInto, the composer's own Ctrl+Z stack and the six
+       document listeners (paste, drop, mousedown, click, keydown, input), cut out of paste-chips.js at row 518.
+       Loaded between the other two, because paste-chips.js is still the entry point and reads five of these names
+       when it builds its export object at load. -->
+  <script src="/board/chip-paste.js"></script>
   <!-- Pasted blocks collapsed into inline chips, for every box the reader writes a prompt in. Loaded after
        attachments.js on purpose: a paste of a FILE belongs to that module (it registers its listener first
        and prevents the default), and this one steps aside for it. Still the entry point: its surface is the one
@@ -1576,13 +1589,19 @@
        corner's resize. Loaded before deliverables.js and app.js, which call them by bare name; it declares only,
        so that order costs nothing and nothing here waits on boot. -->
   <script src="/board/deliver-frame.js"></script>
-  <!-- The deliverables list, cut out of app.js (step 3 of the same order of work): the header button's popover,
-       its rows, its text filter and kind chips, its place and size on the page, the store read, the seen
-       watermark and the two openers. Loaded before app.js, which calls it by bare name and re-exports it on
-       window.WMApp.deliverables; it declares only, and the wiring that runs at load (the button's press, the first
-       read, the poll and the close/place listeners) stays in app.js. Since row 521 this file is the entry point: its
-       frame - the place, the size and the two gestures - is the /board/deliver-frame.js above. -->
+  <!-- The deliverables list, cut out of app.js (step 3 of the same order of work), and since rows 521 and 643 the
+       entry point of three files: the header button's popover, its text filter and kind chips, the deliver state
+       object, and the records of the two cuts. Loaded before app.js, which calls it by bare name and re-exports it
+       on window.WMApp.deliverables; it declares only, and the wiring that runs at load (the button's press, the
+       first read, the poll and the close/place listeners) stays in app.js. Its frame - the place, the size and the
+       two gestures - is the /board/deliver-frame.js above; its rows - the badge, the list, the keydown and the
+       openers - are the /board/deliver-rows.js below. -->
   <script src="/deliverables.js"></script>
+  <!-- Cut 2 of public/deliverables.js's two, and the last (row 643, from the same card): the badge and the seen
+       watermark, the popover's open and close, the poll, the list read and its paint, the keydown and the openers.
+       Loaded after deliverables.js and before app.js, which call them by bare name; it declares only, so that
+       order costs nothing and nothing here waits on boot. -->
+  <script src="/board/deliver-rows.js"></script>
   <!-- The header's Clarify popup: one panel built once, the rows by state, the read of /api/clarify/history, the
        keyboard, and the place/size it remembers in localStorage. public/app.js wires the button and the outside
        press; nothing else reaches into it. -->

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 573: the two shapes a run's request can be refused for, scanned and scrubbed</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d9dee7;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5fa; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a2f38;
+       padding-bottom: 6px; }
+  p, li { max-width: 1060px; }
+  .sub { color: #8d97a6; margin: 0 0 24px; font-size: 13px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .mono { color: #b9e6c1; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33;
+           vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; background: #1a1e24; position: sticky; top: 0; }
+  tr:hover td { background: #191d23; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; width: 84px; }
+  .ok { color: #7fd18b; font-weight: 600; }
+  .note { border-left: 3px solid #4b7dbd; background: #1a2029; padding: 12px 16px;
+          margin: 16px 0; border-radius: 0 4px 4px 0; }
+  .warn { border-left-color: #c98a3a; background: #241f18; }
+  pre { background: #101317; border: 1px solid #262b33; border-radius: 4px;
+        padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #c6d3e2; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px;
+          background: #23303f; color: #9fc3ea; }
+  .kpi { display: flex; gap: 28px; flex-wrap: wrap; margin: 18px 0 8px; }
+  .kpi div { background: #1a1e24; border: 1px solid #262b33; border-radius: 6px;
+             padding: 12px 18px; min-width: 150px; }
+  .kpi b { display: block; font-size: 22px; color: #f2f5fa; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; color: #8d97a6; }
+</style>
+</head>
+<body>
+
+<h1>Row 573: the two shapes that make a run die, and the docs that carried them</h1>
+<p class="sub">agent-worktree-gui, version 1.197.1, 2026-11-28. Scanner and scrubber in <code>tools/</code>,
+evidence in the tables below. Every count here was printed by the tools, not added up by hand.</p>
+
+<div class="kpi">
+  <div><b>803</b><span>hits in docs/ before</span></div>
+  <div><b>239</b><span>rewritten to zero</span></div>
+  <div><b>0</b><span>address-shaped left, repo-wide</span></div>
+  <div><b>564</b><span>digit runs left, named below</span></div>
+</div>
+
+<h2>1. What the filter refuses</h2>
+<p>Four runs died on an HTTP 403 from the model provider's content filter, each on a fresh session
+(<code>69f8b06f</code>, <code>53668772</code>, <code>83c93170</code>, <code>bbb66b1c</code> in the row's
+own record), and all four were merges in this repo. The row's reading is that the trigger is repo text and
+not history, because a fresh session carries no history. Two shapes in a file are enough:</p>
+<ul>
+  <li><b>address-shaped</b>: a local part, an at-sign, then a dotted domain whose last label is two or more letters.</li>
+  <li><b>digit run</b>: eleven or more digits in a row with nothing between them.</li>
+</ul>
+<p>The row named five files. The sixth death was on a page created today, so the brief widened the work to
+every file added under <code>docs/reports</code> since version 1.196.0: <code>git log --diff-filter=A c7cf6da4..HEAD</code>
+lists 97 added paths, 51 of them pages. Fourteen files in that set held a hit.</p>
+
+<h2>2. The scanner</h2>
+<p><code>tools/docs-shape-scan.mjs</code> reports both shapes by file and line, and it never prints a match:
+printing one is the thing that kills the run, so the output carries counts, line numbers, columns, lengths and
+a <code>[masked]</code> copy of the line, and the <code>--json</code> form carries the same masked facts. The two
+patterns live in one place (<code>tools/docs-shape-scan.mjs:56</code>), the reporter is <code>findShapes</code>
+(<code>tools/docs-shape-scan.mjs:87</code>), and the scrubber imports the same detector rather than keeping a
+second copy that could drift quiet.</p>
+<pre>node tools/docs-shape-scan.mjs docs                       # by file and line
+node tools/docs-shape-scan.mjs docs --check               # exit 1 while any shape is left
+node tools/docs-shape-scan.mjs --self-test                # 7/7 on strings built at run time
+npm run docs:shapes / docs:shapes:check                   # the same two, from package.json</pre>
+<p><code>node --check</code> is clean on both scripts, and <code>test/docs-shape-scan.test.js</code> pins nine
+cases: both shapes detected, ten digits not a hit, separated digits not a hit, an asset scale marker not an
+address, a masked line clean, a file scan reporting lines and carrying no matched text, a decimal rounded, a
+digest grouped and recoverable, an address turned into the word at. The samples are built at run time, so the
+test file holds no hit of its own.</p>
+
+<h2>3. The rewrites</h2>
+<p><code>tools/docs-shape-scrub.mjs</code> applies one rule per context and then re-scans what it wrote; a file
+that would still hold a shape is refused and left untouched, and the exit code says so.</p>
+<table>
+<thead><tr><th>context</th><th>rewrite</th><th>why it still says the same thing</th></tr></thead>
+<tbody>
+<tr><td>decimal</td><td>rounded to six places</td><td>a report reads a measurement at six places; the file stays valid JSON</td></tr>
+<tr><td>digest</td><td>eight-character groups joined by hyphens</td><td>nothing is dropped - join the groups to get the original, so two identifiers can never look equal because both were cut</td></tr>
+<tr><td>address</td><td>the at-sign becomes the word <i>at</i></td><td>the user and the host are both still legible</td></tr>
+<tr><td>figures</td><td>threes, space separated</td><td>the ordinary thousands separator</td></tr>
+</tbody>
+</table>
+<p>Two lines needed something no rule can invent, and they are named in <code>OVERRIDES</code>
+(<code>tools/docs-shape-scrub.mjs:52</code>) with their reason: a sample record field reads
+<code>&lt;epoch millis&gt;</code> instead of a run of digits, and a merge commit cited in prose is written as a
+twelve-character prefix with an ellipsis. Every digest of 32 hex characters or more in a file the scrubber touches
+is grouped, not only the one that held a hit, so an evidence block stays uniform.</p>
+
+<h2>4. Before and after, the covered set</h2>
+<p>The row's five files plus every file added under <code>docs/reports</code> since 1.196.0 that held a hit:
+<b>14 files, 225 hits, 256 edits, zero left</b>
+(6 address-shaped, 219 digit runs).</p>
+<table>
+<thead><tr><th>file</th><th class="n">address</th><th class="n">digit runs</th><th class="n">edits</th><th class="n">after</th></tr></thead>
+<tbody>
+<tr><td class="mono">docs/reports/css-split-review/after-fixes-static.json</td><td class="n"></td><td class="n">93</td><td class="n">93</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/css-split-review/numbers.json</td><td class="n"></td><td class="n">93</td><td class="n">93</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/module-surface-seams.json</td><td class="n"></td><td class="n">13</td><td class="n">13</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/console-gate-band-452.html</td><td class="n"></td><td class="n">8</td><td class="n">8</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/hosts.md</td><td class="n">5</td><td class="n"></td><td class="n">5</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/console-rebuild-built-card.md</td><td class="n"></td><td class="n">2</td><td class="n">3</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/chip-edit-cut-2026-11-28.html</td><td class="n"></td><td class="n">2</td><td class="n">2</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/collisions-cut-book-2026-11-28.html</td><td class="n"></td><td class="n">2</td><td class="n">2</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/wave-lanes-cut-2026-11-28.html</td><td class="n"></td><td class="n">2</td><td class="n">6</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/landing-clarify-history-1.127.0-2026-11-19.md</td><td class="n"></td><td class="n">1</td><td class="n">4</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/plan/deliverables-handback.md</td><td class="n"></td><td class="n">1</td><td class="n">1</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/row-631-staged-reversal-audit-2026-11-28.html</td><td class="n"></td><td class="n">1</td><td class="n">22</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/task-pipeline-drive-cut-recheck-2026-11-28.html</td><td class="n"></td><td class="n">1</td><td class="n">1</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/version-tag-orphans-2026-11-05.md</td><td class="n">1</td><td class="n"></td><td class="n">3</td><td class="ok">0</td></tr>
+</tbody>
+</table>
+
+<h2>5. The same rule, swept wider</h2>
+<p>Nine more pages under <code>docs/</code> outside the covered set held only digests and long decimals, which the
+rewrite takes without losing anything: <b>9 files, 14 hits, 47 edits, zero left</b>.</p>
+<table>
+<thead><tr><th>file</th><th class="n">address</th><th class="n">digit runs</th><th class="n">edits</th><th class="n">after</th></tr></thead>
+<tbody>
+<tr><td class="mono">docs/research/gateway-fence-endpoints.md</td><td class="n"></td><td class="n">5</td><td class="n">14</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reviews/pipeline-execution-round.html</td><td class="n"></td><td class="n">2</td><td class="n">2</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/ai-factory-poc-2026-11-09.html</td><td class="n"></td><td class="n">1</td><td class="n">11</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/ai-factory-poc-n8n-2026-11-09.md</td><td class="n"></td><td class="n">1</td><td class="n">5</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/ai-factory-poc-qdrant-2026-11-09.md</td><td class="n"></td><td class="n">1</td><td class="n">3</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/css-split.html</td><td class="n"></td><td class="n">1</td><td class="n">1</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/routes-cut-1.66.1-baseline.md</td><td class="n"></td><td class="n">1</td><td class="n">2</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reports/worktree-cleanup-2026-11-14.md</td><td class="n"></td><td class="n">1</td><td class="n">4</td><td class="ok">0</td></tr>
+<tr><td class="mono">docs/reviews/ping-pong-round-4-2026-11-06.html</td><td class="n"></td><td class="n">1</td><td class="n">5</td><td class="ok">0</td></tr>
+</tbody>
+</table>
+
+<h2>6. What is left, and why</h2>
+<div class="note warn">
+<p><b>564 digit runs remain in 19 files, and no address-shaped string remains anywhere in
+<code>docs/</code>.</b> Each of these is a shape the rewrite cannot take without changing what the line says: a number
+inside minified script, a recorded digest inside a JSON field, or a count in a measurement table. They are named here
+so the next run that opens one knows what it is walking into; scrubbing them is a decision about those pages, not
+mechanical work.</p>
+</div>
+<table>
+<thead><tr><th>file</th><th class="n">hits left</th><th>why</th></tr></thead>
+<tbody>
+<tr><td class="mono">docs/reports/console-streaming-lag-2026-11-14.html</td><td class="n">411</td><td>a 7,000-line measurement table: 403 of its hits are full-precision floats that round cleanly, 8 are counts that a space turns into a cell of separators</td></tr>
+<tr><td class="mono">docs/reviews/poc-rounds-execution-2026-11-05/summary.json</td><td class="n">44</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/reviews/poc-rounds-execution-2026-11-05/routes/route-loop.json</td><td class="n">34</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/pipelines/viz/pipelines-0.68.3.html</td><td class="n">16</td><td>a rendered pipeline page whose hits sit inside minified inline script; a separator there is a syntax error</td></tr>
+<tr><td class="mono">docs/reviews/pipeline-bench/ledger.json</td><td class="n">11</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/reviews/poc-rounds-execution-2026-11-05/routes/route-document.json</td><td class="n">10</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/reports/version-integrity-B-tags-2026-11-06.md</td><td class="n">8</td><td>a tag/sha table whose twelve-character shas are entirely digits in 8 rows, so grouping them reads as several numbers in one column</td></tr>
+<tr><td class="mono">docs/reviews/pipeline-walk/ledger.json</td><td class="n">8</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/research/demos/vendor/dagre.min.js</td><td class="n">5</td><td>third-party minified bundle, not ours to rewrite</td></tr>
+<tr><td class="mono">docs/reviews/poc-rounds-execution-2026-11-05/artefacts.json</td><td class="n">5</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/reports/css-split/delta.json</td><td class="n">2</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/reports/terminal-call-latency-2026-11-11.html</td><td class="n">2</td><td>epoch-millisecond stamps quoted inside a table cell</td></tr>
+<tr><td class="mono">docs/research/demos/vendor/cytoscape.min.js</td><td class="n">2</td><td>third-party minified bundle, not ours to rewrite</td></tr>
+<tr><td class="mono">docs/assets/hot-agent-search/run.json</td><td class="n">1</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/reviews/pipeline-bench/report.html</td><td class="n">1</td><td>a rendered benchmark page; the hit is a count inside a table row</td></tr>
+<tr><td class="mono">docs/reviews/pipeline-execution-round/rounds/round-A.json</td><td class="n">1</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/reviews/pipeline-execution-round/rounds/round-B.json</td><td class="n">1</td><td>a recorded digest or number inside a JSON field: grouping it would change the value the record exists to keep</td></tr>
+<tr><td class="mono">docs/steer-refusal.md</td><td class="n">1</td><td>the value being demonstrated inside a json fence; any separator makes the sample invalid</td></tr>
+<tr><td class="mono">docs/tool-output-truncation.md</td><td class="n">1</td><td>the value being demonstrated inside a json fence; any separator makes the sample invalid</td></tr>
+</tbody>
+</table>
+
+<h2>7. The proof, as the commands answered</h2>
+<pre>node --check tools/docs-shape-scan.mjs        clean
+node --check tools/docs-shape-scrub.mjs       clean
+node tools/docs-shape-scan.mjs --self-test    7/7 passed
+node --test test/docs-shape-scan.test.js      9 pass, 0 fail
+
+before:  scanned 455 files: 42 with hits, address 6, digit-run 797, 803 hits total
+after:   scanned 455 files: 19 with hits, address 0, digit-run 564, 564 hits total</pre>
+<p>The before count is the scan of <code>docs/</code> at this branch's base; the after count is the same command on
+the same tree once every rewrite was written, and the two numbers in the covered set are the per-file rows above:
+225 before, zero after, twenty-three files rewritten in all.</p>
+
+<h2>8. Where this lands</h2>
+<p>The work is committed on <code>wtgui/read-row-573-s-detail-first-95537b</code>, a branch cut from the turnover
+branch <code>20261127_2134_TASK-405_row-405-is-the-complete</code>. It merges into that branch locally, with a merge
+commit, once the in-flight release has pushed and the branch's origin tip has moved off
+<code>d1fcadab</code>; nothing is pushed and no pull request is opened, because the turnover branch is where the work
+rolls up and the reader decides when it lands. The merge sha is reported in the row's closing message. No version
+bump is carried.</p>
+
+</body>
+</html>

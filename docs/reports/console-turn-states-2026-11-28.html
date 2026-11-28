@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The console's turn states - row 574</title>
+<style>
+  :root { --bg: #0d1117; --panel: #151b24; --line: #26303d; --ink: #e6edf3; --dim: #9aa7b4; --dimmer: #6b7684;
+          --green: #3fb950; --red: #f85149; --amber: #d29922; --violet: #a371f7; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 22px 60px; background: var(--bg); color: var(--ink);
+         font: 14px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 25px; letter-spacing: -.01em; }
+  h2 { margin: 34px 0 10px; font-size: 17px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { margin: 18px 0 6px; font-size: 14px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+  p, li { color: #cfd8e3; }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  code { background: #1c222c; padding: 1px 5px; border-radius: 4px; color: #c9d6e4; }
+  .sub { color: var(--dim); font-size: 13px; }
+  .verdict { margin: 16px 0 6px; padding: 14px 16px; background: var(--panel);
+             border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 8px; }
+  .verdict b { color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+  .warn { color: var(--amber); }
+  .note { background: #161d27; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
+  .note h4 { margin: 0 0 4px; font-size: 13px; color: #fff; }
+  figure { margin: 14px 0 8px; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--dimmer); font-size: 12px; margin-top: 5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  ul.tight { margin: 6px 0; padding-left: 20px; }
+  ul.tight li { margin: 3px 0; }
+  .kv { display: grid; grid-template-columns: 210px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The console's turn states live with the console</h1>
+<p class="sub">Row 574. Tree <code>read-row-574-s-detail-first-5bb61c</code>, cut from
+<code>20261127_2134_TASK-405_row-405-is-the-complete</code> at <code>fed7cfd2</code> (the turnover has moved since:
+its tip was <code>f8c0b8f8</code> when this row started, and it was re-read before the merge). Every number below was
+measured in this tree on 2026-11-28; the command that produces each one is in section 10.</p>
+
+<div class="verdict">
+<b>What changed.</b> Five states a turn raises were still styled by <code>public/overlays.css</code> after row 445 gave
+the console its own sheets, because the board fixture never drew them: the approval card, the clarify question card,
+the ghost held replies, the paste chip and the turn pager. They are the console's: 186 rule blocks left
+<code>public/overlays.css</code>, which goes from 255 rules to 69. The four turn states (178 rules) are
+<code>public/console-turns.css</code>&rsquo;s, beside the turns that draw them; the paste chip and the held-reply count
+(8 rules) are <code>public/console.css</code>&rsquo;s, beside the composer that draws them.
+<br /><br />
+<b>What moved.</b> Approval card 53 rules, question card 84, the two off-page copies 5, ghost held replies 31, pager 5
+&rarr; <code>console-turns.css</code> (35 &rarr; 213). Paste chip 7, the held-reply count 1 &rarr;
+<code>console.css</code> (369 &rarr; 377). Every one of the 186 is the block&rsquo;s own text, in its old order, appended at
+the end of the sheet that now owns it.
+<br /><br />
+<b>What proves it.</b> The rule set is identical, not merely similar: 3,435 rule blocks before and 3,435 after, keyed
+by at-rule context, selector and declarations, with 0 missing and 0 extra. The cross-sheet cascade is identical: the
+same one (selector, property) pair, the same winning sheet and the same value, and the move created no new pair. And in
+a real browser, with one document and the two sheet sets swapped under it, all 3,107 elements and 101 pseudo boxes
+compute the same style at 1160 px and at 420 px, and the three captures of each width are byte-identical.
+<br /><br />
+<b>Where it landed.</b> Merged into <code>20261127_2134_TASK-405_row-405-is-the-complete</code> by the merge of
+<code>wtgui/read-row-574-s-detail-first-5bb61c</code> (the run&rsquo;s closing message names the merge commit and the
+diff). The branch is not pushed and no pull request was opened, as the brief asked.
+</div>
+
+<h2>1. The brief, checked against the tree before anything moved</h2>
+
+<p>Row 445&rsquo;s report, <code>docs/reports/console-sub-sheets-2026-11-28.html</code>, section 8, said what stayed
+behind: &ldquo;its turn-approval card (~35 rules), its question card (~30), the ghost turns a held reply draws (~25),
+the held-reply list and the turn pager (~15) are the console&rsquo;s by surface and still live in the popover sheet&rdquo;.
+Those were estimates of what a browser counts against a live DOM, and that fixture never drew the states. The number this
+row measured is rule blocks in the sheet, counted by the split gate&rsquo;s own parser: the same surface, counted as text.</p>
+
+<table>
+<tr><th>state</th><th class="num">rule blocks in overlays.css</th><th>where it went</th></tr>
+<tr><td>the approval card, its summary, its trace and its off-page copy</td><td class="num">53</td><td>console-turns.css</td></tr>
+<tr><td>the question card, its tint variables, the swatches and the Settings sample</td><td class="num">84</td><td>console-turns.css</td></tr>
+<tr><td>the two off-page heads (question and approval)</td><td class="num">5</td><td>console-turns.css</td></tr>
+<tr><td>the ghost held replies, queued and parked</td><td class="num">31</td><td>console-turns.css</td></tr>
+<tr><td>the turn pager</td><td class="num">5</td><td>console-turns.css</td></tr>
+<tr><td>the paste chip</td><td class="num">7</td><td>console.css</td></tr>
+<tr><td>the held-reply count on the composer</td><td class="num">1</td><td>console.css</td></tr>
+<tr><td><b>total</b></td><td class="num"><b>186</b></td><td>178 + 8</td></tr>
+</table>
+
+<p>The brief named three console sheets: <code>console.css</code>, <code>console-turns.css</code> and
+<code>model-menu.css</code>. Two of them took rules; <code>model-menu.css</code> takes none, and that is the placement
+decision, not an omission. <code>model-menu.css</code> is the picker the turn head&rsquo;s readout opens
+(<code>public/model-menu.css:1</code>); none of the five states is a picker, and putting an approval card&rsquo;s rules there
+would make a lane open the picker&rsquo;s file to change a turn&rsquo;s card - the opposite of what the split is for. The
+sub-surface rule decides: a turn&rsquo;s card, its held rows and its pager are turns; a pasted chip and its count are the
+composer.</p>
+
+<p>Row 446 (late.css dissolved) is landed, so the collision that held this row back is clear; no other live sheet carries
+these selectors. <code>public/overlays.css</code> keeps the deliverables popover (<code>public/overlays.css:21</code>), the
+out-links and task refs (<code>:220</code>, <code>:225</code>) and the cut dialog (<code>:238</code>).</p>
+
+<h2>2. What moved, per sheet</h2>
+
+<table>
+<tr><th>sheet</th><th class="num">rules before</th><th class="num">rules after</th><th class="num">change</th><th>what it holds now</th></tr>
+<tr><td>public/overlays.css</td><td class="num">255</td><td class="num">69</td><td class="num">-186</td><td>deliverables, out-links, task refs, the cut dialog</td></tr>
+<tr><td>public/console-turns.css</td><td class="num">35</td><td class="num">213</td><td class="num">+178</td><td>the turns, and the states they park on</td></tr>
+<tr><td>public/console.css</td><td class="num">369</td><td class="num">377</td><td class="num">+8</td><td>the frame, the body, the composer with its chip and count</td></tr>
+<tr><td>every other sheet</td><td class="num">2,776</td><td class="num">2,776</td><td class="num">0</td><td>unchanged</td></tr>
+<tr><td><b>total</b></td><td class="num"><b>3,435</b></td><td class="num"><b>3,435</b></td><td class="num"><b>0</b></td><td>20 sheets the page links</td></tr>
+</table>
+
+<p>The sheet list did not change: 18 sheets in the split&rsquo;s pin (the 17 the cut produced plus <code>chart.css</code>),
+plus the two <code>core/</code> cards the page shares with other pages. Nothing was added, deleted or renamed, so the two
+places that keep a sheet list were updated for what each sheet now holds, not for a new name:
+<code>tools/css-split-review.mjs:87</code> (<code>console-turns.css</code> now names the approval and question cards, the
+ghost turns and the pager) and <code>:89</code> (<code>overlays.css</code> is deliverables, out-links and the cut dialog),
+and the same map in <code>tools/module-surface-map.mjs:48-52</code>. <code>npm run review:css-split -- --static</code>
+answers &ldquo;every one the cut produced has a surface&rdquo;.</p>
+
+<h3>Method</h3>
+<p>A brace-aware scan of <code>public/overlays.css</code> produced 255 units, one per rule block and one per at-rule,
+each unit starting at the end of the previous one so the comments between two rules travel with the rule they explain.
+Eight selector ranges were chosen by sub-surface (the two off-page heads travel with their cards, the tint swatches with
+the question, the Settings sample with the card it previews). Each unit was cut as its own text range and appended,
+verbatim, to the end of its destination: 186 segments, each one&rsquo;s whitespace-normalized text hashed before the cut and
+found in the target after it, <b>186 segments, 0 missing</b>. No rule was retyped, no <code>@import</code> introduced and
+no sheet concatenated. The appended rules stand at the end of a sheet that loads BEFORE <code>overlays.css</code>, so they
+keep their order among themselves and stay after everything the destination already held.</p>
+
+<h2>3. The rule set is identical, rule block for block</h2>
+
+<p>Every sheet the page links was parsed with the same parser <code>tools/verify-css-split.mjs</code> uses, each rule keyed
+as <code>at-rule context | selector | declarations</code>, and the multisets compared against the commit this tree was cut
+from. Text, not CSSOM: a browser drops and re-adds rules across a sheet swap, and this claim is about the files.</p>
+
+<table>
+<tr><th>measure</th><th class="num">base fed7cfd2</th><th class="num">this tree</th><th>verdict</th></tr>
+<tr><td>sheets in index.html</td><td class="num">20</td><td class="num">20</td><td class="ok">same list, same order</td></tr>
+<tr><td>rule blocks</td><td class="num">3,435</td><td class="num">3,435</td><td class="ok">equal</td></tr>
+<tr><td>rules missing from this tree</td><td class="num">-</td><td class="num">0</td><td class="ok">none</td></tr>
+<tr><td>rules this tree adds</td><td class="num">-</td><td class="num">0</td><td class="ok">none</td></tr>
+</table>
+
+<table>
+<tr><th>sheet</th><th class="num">before</th><th class="num">after</th><th>sheet</th><th class="num">before</th><th class="num">after</th></tr>
+<tr><td>base.css</td><td class="num">13</td><td class="num">13</td><td>console.css</td><td class="num">369</td><td class="num">377</td></tr>
+<tr><td>chrome.css</td><td class="num">72</td><td class="num">72</td><td>console-head.css</td><td class="num">65</td><td class="num">65</td></tr>
+<tr><td>settings.css</td><td class="num">300</td><td class="num">300</td><td>console-turns.css</td><td class="num">35</td><td class="num">213</td></tr>
+<tr><td>board-table.css</td><td class="num">814</td><td class="num">814</td><td>model-menu.css</td><td class="num">29</td><td class="num">29</td></tr>
+<tr><td>overlays.css</td><td class="num">255</td><td class="num">69</td><td>utilities.css</td><td class="num">8</td><td class="num">8</td></tr>
+<tr><td>assistant.css</td><td class="num">111</td><td class="num">111</td><td>panes.css</td><td class="num">120</td><td class="num">120</td></tr>
+<tr><td>feedback.css</td><td class="num">226</td><td class="num">226</td><td>queue.css</td><td class="num">76</td><td class="num">76</td></tr>
+<tr><td>assistant-panes.css</td><td class="num">126</td><td class="num">126</td><td>pipeline.css</td><td class="num">263</td><td class="num">263</td></tr>
+<tr><td>initiatives.css</td><td class="num">439</td><td class="num">439</td><td>chart.css</td><td class="num">47</td><td class="num">47</td></tr>
+<tr><td>core/pipeline-card.css</td><td class="num">51</td><td class="num">51</td><td>core/task-card.css</td><td class="num">16</td><td class="num">16</td></tr>
+</table>
+
+<p>The pin that reads the sheets today was re-measured in the move&rsquo;s commit: 18 sheets, 3,368 rules, 17 split sheets
+holding 3,321 (<code>tools/css-split-pin.txt</code>). A cross-sheet move changes which sheet a rule is in, so the pin is
+the file this row had to re-write; <code>test/css-split-pin.test.js</code> passes on this tree and still fails by name on a
+deleted rule or a renamed sheet. It is red on the turnover&rsquo;s tip for a later landing&rsquo;s rules, not this row&rsquo;s - section 7
+names that.</p>
+
+<h2>4. The cascade: one pair, unchanged, and no new pair</h2>
+
+<p>Moving a rule between sheets changes what it beats. Every (selector, property) pair that two or more sheets declare was
+listed before and after, ranked by <code>!important</code>, then load order, then the rule&rsquo;s position in its sheet, and
+the winner taken last:</p>
+
+<table>
+<tr><th>selector</th><th>property</th><th>sheets</th><th>winner before</th><th>winner after</th></tr>
+<tr><td class="mono">.jl-think .think-dot</td><td class="mono">animation</td><td>console.css, pipeline.css</td><td class="mono">pipeline.css none</td><td class="mono">pipeline.css none</td></tr>
+</table>
+
+<p>1 cross-sheet pair, 0 changed winners. The one console sheet in the list, <code>console.css</code>, did not move the rule
+it holds there (<code>public/console.css:498</code>); the reduced-motion rule that beats it is
+<code>public/pipeline.css:541</code> and did not move either. The browser proof in section 5 is the measure that settles
+the rest: a same-specificity conflict between two different selectors would not appear in this table, and it would appear
+there.</p>
+
+<p>One declaration block became cross-sheet: <code>display:flex;flex-direction:column;gap:6px;</code> is now written under
+one selector in <code>console-turns.css</code> and another in <code>overlays.css</code>. That is a repeated declaration, not a
+repeated rule - the review tool still reports 0 whole rules written twice - and it is the shape the split already carries
+167 times.</p>
+
+<h2>5. The browser proof: the states are drawn, then one document measures two sheet sets</h2>
+
+<p>Two boots of the fixture do not render the same document - the board keeps adding and dropping chips, and a live clock
+repaints every second - so a second boot cannot prove anything about a stylesheet. The new harness,
+<code>tools/verify-console-turn-sheet.mjs</code>, does what row 444&rsquo;s did: it boots the page ONCE from this tree, seeds a
+fixture that draws the states, freezes the document, loads the pre-move sheets as a second disabled set, and measures
+A, B, A on the same elements.</p>
+
+<h3>The fixture that draws the states</h3>
+<p><code>seedFixture(home, { turnStates: true })</code> (<code>tools/verify-css-split.mjs:744</code>) opens what the board
+fixture never drew: a turn parked on an approval with a command summary and four allowed choices, a turn parked on a
+clarify question with three choices, a re-ask count and one link, a thread with six turns so the pager draws, a held reply
+behind the live turn (with one attachment) and a parked one, and both dated from one instant the harness freezes the page
+at. The paste chip is a gesture, not state: the harness drives a seven-line paste through the page&rsquo;s own paste path and
+unfolds the chip before freezing. The run refuses unless every state is drawn - measured in the run the captures came
+from:</p>
+
+<div class="kv">
+<div>fixture states</div><div>approval 1 (summary 1, 4 buttons); question 2 (one card, one Settings sample; 5 choices, 1 link); ghost turns 2 (1 parked, 1 attachment chip); pager 1 (2 buttons, count); turns 7; paste chip 1 (open, 7 lines)</div>
+<div>document</div><div>3,107 elements, 101 pseudo boxes, frozen (four element-count samples agree; the stream is closed and every interval cleared)</div>
+<div>animations</div><div>every CSS animation paused at its first frame before each reading, or a running pulse dot&rsquo;s opacity and box would move between two readings</div>
+<div>focus</div><div>the reply box is blurred and the selection cleared before measuring: a caret blinks on the engine&rsquo;s clock, not a CSS animation</div>
+</div>
+
+<h3>A/B/A, one boot, two widths</h3>
+<table>
+<tr><th>width</th><th class="num">elements</th><th class="num">pseudo boxes</th><th>digest: old sheets</th><th>digest: old again</th><th>digest: this tree</th><th>verdict</th></tr>
+<tr><td>1160 px</td><td class="num">3,107</td><td class="num">101</td><td class="mono">68a2134b102f2034</td><td class="mono">68a2134b102f2034</td><td class="mono">68a2134b102f2034</td><td class="ok">identical</td></tr>
+<tr><td>420 px</td><td class="num">3,107</td><td class="num">101</td><td class="mono">71e83d3664e757c1</td><td class="mono">71e83d3664e757c1</td><td class="mono">71e83d3664e757c1</td><td class="ok">identical</td></tr>
+</table>
+
+<p>Element by element and pseudo box by pseudo box, every border box and every computed property is equal, and the two
+digests repeated across two boots. The captures agree with the hashes: the three files at each width are byte-identical,
+<code>cmp</code> prints nothing.</p>
+
+<div class="two">
+<figure>
+  <img src="console-turn-sheet/before-1160.png" alt="1160 px with the pre-move sheets" />
+  <figcaption>1160 px, the pre-move 20 sheets: 111,908 bytes, sha256 729d61ed11f72497. The card shows the approval card, the parked ghost row and the pager.</figcaption>
+</figure>
+<figure>
+  <img src="console-turn-sheet/after-1160.png" alt="1160 px with this tree's sheets" />
+  <figcaption>1160 px, this tree&rsquo;s 20 sheets: the same 111,908 bytes, the same sha. The side-by-side pair is the A/B claim; the third file (again) hashes equal to both.</figcaption>
+</figure>
+</div>
+
+<div class="two">
+<figure>
+  <img src="console-turn-sheet/before-420.png" alt="420 px with the pre-move sheets" />
+  <figcaption>420 px, the pre-move sheets: 44,944 bytes, sha256 61793698ccc51b1b.</figcaption>
+</figure>
+<figure>
+  <img src="console-turn-sheet/after-420.png" alt="420 px with this tree's sheets" />
+  <figcaption>420 px, this tree&rsquo;s sheets: the same 44,944 bytes, the same sha; the again file hashes equal to both.</figcaption>
+</figure>
+</div>
+
+<h3>The moved states, cropped from this tree&rsquo;s rendering</h3>
+<p>These five crops are element captures from the 1160 px page with this tree&rsquo;s sheets, taken after the readings. They
+are what the digest above is about, at the size the states are actually drawn:</p>
+
+<figure>
+  <img src="console-turn-sheet/state-approval.png" alt="the approval card" />
+  <figcaption>The approval card: the head, the command summary with its flags, the command, the four choices and the timer. 24,835 bytes.</figcaption>
+</figure>
+<figure>
+  <img src="console-turn-sheet/state-question.png" alt="the question card" />
+  <figcaption>The question card: the head, the re-ask line, the question, the Links section, three choices with the recommended badge, the typed answer row and the countdown. 37,111 bytes.</figcaption>
+</figure>
+<figure>
+  <img src="console-turn-sheet/state-ghost-turns.png" alt="the ghost held replies" />
+  <figcaption>The held replies: the parked row with Retry and the x, the queued row with its age and cancel, and the attachment chip. 17,126 bytes.</figcaption>
+</figure>
+<figure>
+  <img src="console-turn-sheet/state-pager.png" alt="the turn pager" />
+  <figcaption>The pager in the card head: two arrows and &ldquo;2-6 / 6&rdquo;. 967 bytes.</figcaption>
+</figure>
+<figure>
+  <img src="console-turn-sheet/state-paste-chip.png" alt="the paste chip, unfolded" />
+  <figcaption>The paste chip, unfolded: the label with its line count, the close control and the seven pasted lines. 10,487 bytes.</figcaption>
+</figure>
+
+<div class="note">
+<h4>What the digests do not settle between two boots</h4>
+<p>A re-run reseeds the fixture, and the panel&rsquo;s own snapshot carries text the server rendered against its real clock
+(&ldquo;1d ago&rdquo;, &ldquo;fetched - ago&rdquo;). That text can cross a minute between two boots and move a pixel, so the PNG differ
+across boots while the computed styles do not; the crops of the five states, which carry no server time, hash equal on
+every run. The claim this page makes is the A/B/A one: one boot, one document, two sheet sets, identical digests and
+byte-identical captures inside that run. The digests themselves repeated across two boots.</p>
+</div>
+
+<h2>6. The sheets and their links</h2>
+
+<p>The page links the same 20 sheets at the same lines; nothing moved in the head. The console family still stands
+<code>console.css</code>, <code>console-head.css</code>, <code>console-turns.css</code>, <code>model-menu.css</code>,
+<code>overlays.css</code> (<code>public/index.html:27-31</code>), and the comment above them now says that a turn parked on
+an approval or a question, a ghost held reply and the pager are <code>console-turns.css</code>&rsquo;s too
+(<code>public/index.html:25-26</code>).</p>
+
+<p>Inside <code>console-turns.css</code> the moved rules begin at the marker on
+<code>public/console-turns.css:94</code>: the approval card at <code>:97</code>, the question&rsquo;s tint variables at
+<code>:175</code> and the card at <code>:221</code>, the ghost rows at <code>:346</code> and the pager at <code>:392</code>.
+In <code>console.css</code> the marker is at <code>:1136</code>, the chip at <code>:1141</code> and the held-reply count at
+<code>:1158</code>. The rules keep their own text and their order; no <code>@media</code> block straddled a destination, so
+no wrapper was split.</p>
+
+<h2>7. What is still red, and what this row did not prove</h2>
+
+<ul class="tight">
+<li><b>The sequence gate is green on this tree and red on the merged turnover, for another landing&rsquo;s rules.</b>
+<code>npm run verify:css-split -- --stream</code> exits 0 here and reads 3,368 rules in 18 sheets; 3,061 in the pre-split
+file; 0 lost, 21 moved to chart.css, 0 edited (1 accepted), 225 borrowed at the split, 56 added since. On the merged
+turnover it exits 1: the pin half reads 1 lost and 8 added, the origin half 1 edited (not the accepted one). Those are
+<code>d28db70f</code>&rsquo;s board-table rules - <code>public/board-table.css</code> is byte-identical on both sides of the merge -
+and not anything this row moved. Row 445&rsquo;s report quoted this gate red for its own base; here it is green for the move
+and red for a later landing that did not re-pin. The gate does not claim rule ORDER any more, and says so on its own
+line.</li>
+<li><b>Rules the fixture still does not draw, covered by the multiset only.</b> <code>.queue-list</code>,
+<code>.queue-item</code> and <code>.queue-text</code> (no producer writes those classes today); the relative-link and
+relnote rows (<code>.tq-link.is-relative</code>, <code>.tq-link-relative</code>, <code>.tq-relnote</code>: the fixture&rsquo;s
+link is absolute); the held-reply editor (<code>.ghost-turn.editing</code>, <code>.ghost-edit*</code>: opening it is a
+gesture); and the closed records (<code>.turn-question-done.is-closed</code>, <code>.turn-approval-done.is-trace</code>).
+Their rules are byte-identical in the multiset; their computed style is not measured here, and that is the next fixture
+rather than a claim of this one.</li>
+<li><b>The full suite was not run.</b> The brief asks for targeted runs. The sheet-reading set is section 10.</li>
+<li><b>The turnover&rsquo;s pin is red for another landing&rsquo;s sheet, before and after this merge.</b> <code>d28db70f</code>
+(&ldquo;the chip reads and writes the keyed list&rdquo;) changed <code>public/board-table.css</code> after this tree was cut - the
+turnover-form list, one row per branch - and did not re-pin. Measured at the turnover&rsquo;s tip before this merge, its own
+<code>tools/css-split-pin.txt</code> reads 1 lost and 8 added, and the merged tree reads the same: those are
+<code>d28db70f</code>&rsquo;s rules, not this row&rsquo;s, and its re-pin belongs to that row. This row re-pinned its own three sheets
+and touched no rule outside them. The <code>reports-are-tracked</code> and <code>absolute-paths</code> gates are named in
+section 10 with their readings.</li>
+<li><b>No version bump.</b> <code>package.json</code> stays at 1.197.1, as the brief asked.</li>
+</ul>
+
+<h2>8. The console sheets, in one paragraph</h2>
+<p><code>public/console.css</code> is the console&rsquo;s frame and body - the card and its last-child border, the session block,
+the subagent rows, the running pulse and stuck-turn chip, the output box and its grip, the markdown prose, the raw and
+focus views, the tool-call groups, the thought rows, the diff and code blocks, the command card, the stats readout, the
+warning line, the reply composer with its pasted-block chip and held-reply count, and the container query that reshapes
+them in a narrow card. <code>public/console-head.css</code> is its head and every control on it.
+<code>public/console-turns.css</code> is its turns: the rail, the head and chevron, the inline prompt, the peek and compact
+forms, the origin chips, the live clock, the head&rsquo;s model and context readout, and the states a turn parks on - the
+approval card, the clarify question, the ghost rows a held reply draws, and the pager. <code>public/model-menu.css</code> is
+the picker that readout opens. The four console sheets now hold 684 of the page&rsquo;s 3,435 rule blocks (377 + 65 + 213 + 29),
+and every one of the 186 moved computes exactly what it computed in <code>overlays.css</code>.</p>
+
+<h2>9. What the suite answered</h2>
+
+<p>The tests that read the page&rsquo;s sheets are the ones a sheet move can break, so all of them were run: 63 test files
+that import <code>test/style-sheets.js</code>, name a <code>.css</code> file or read the split&rsquo;s tools,
+<b>751 tests, 751 pass, 0 fail</b>, in 20.9 s. The full suite was not run; the brief asked for targeted runs and the
+focused set is what a stylesheet move can fail. Two gates outside that set are named as they read, not as green:
+<code>test/reports-are-tracked.test.js</code> passes (the page and its eleven images are in the index);
+<code>test/absolute-paths.test.js</code> refuses 12 files that arrived with this tree&rsquo;s base and names no file this row
+added. And <code>test/gateway-permissions.test.js</code> fails on a <code>config.json</code> this worktree does not have,
+which is the same pre-existing failure row 445&rsquo;s report recorded.</p>
+
+<h2>10. Reproduce every number</h2>
+
+<ul class="tight">
+<li><b>The move&rsquo;s inventory:</b> <code>node tools/css-split-review.mjs --static</code> - sections INVENTORY, DUPLICATION,
+CATCH-ALL and CASCADE.</li>
+<li><b>The rule multiset, base against tree:</b> the split gate&rsquo;s own <code>parseRules</code> over
+<code>git show fed7cfd2:public/*.css</code> and the working tree, keyed <code>ctx|selector|declarations</code>. 0 missing,
+0 extra, 3,435 both sides.</li>
+<li><b>The cascade:</b> <code>node tools/css-split-review.mjs --static</code>, section CASCADE, plus the same (selector,
+property) ranking over the base&rsquo;s sheets: 1 pair, 0 changed winners.</li>
+<li><b>The browser proof:</b> <code>npm run verify:console-turn-sheet -- --old fed7cfd2</code> - exits 0 and prints PASS at
+both widths; writes the six captures and the five state crops into <code>docs/reports/console-turn-sheet/</code>.</li>
+<li><b>The captures:</b> <code>sha256sum docs/reports/console-turn-sheet/*.png</code> - before, after and again hash equal at
+each width; the five state crops carry their own hashes.</li>
+<li><b>The pin:</b> <code>node tools/verify-css-split.mjs --pin</code> re-measures <code>tools/css-split-pin.txt</code>
+(18 sheets, 3,368 rules); <code>node --test test/css-split-pin.test.js</code> passes.</li>
+<li><b>The gates:</b> <code>npm run verify:css-split -- --stream</code> exits 0 on this tree (the merged turnover&rsquo;s red is
+section 7); the base reading used the same tree with <code>fed7cfd2</code>&rsquo;s sheets, index and pin in place, and printed the
+same numbers.</li>
+<li><b>The suite:</b> <code>node --test --test-concurrency=4</code> over the 63 files the sheet-reading set names: 751 pass.</li>
+<li><b>The report gates:</b> <code>node --test test/reports-are-tracked.test.js</code> passes; <code>node tools/absolute-paths.mjs</code>
+names the 12 base files it refuses and none of this row&rsquo;s. <code>node --test test/css-split-pin.test.js</code> reads the
+pin and its two canaries.</li>
+</ul>
+
+<p class="sub">The page has no script, no fetch and no build step; it opens from disk. The captures beside it are the ones
+the harness wrote, copied unchanged.</p>
+
+</main>
+</body>
+</html>

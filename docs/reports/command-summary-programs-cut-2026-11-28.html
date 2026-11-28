@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 524: the non-git programs and the effects leave public/core/command-summary.js</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5c6771; --line:#d8dee4; --bg:#fbfcfd; --code:#f2f4f6; --ok:#1f7a4d; --no:#a12d2d; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1020px; margin: 0 auto; }
+  h1 { font-size:24px; margin:0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:0.06em; }
+  p { margin:8px 0; }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  .facts { display:grid; grid-template-columns: 190px 1fr; gap:4px 14px; margin:14px 0 0; font-size:14px; }
+  .facts dt { color:var(--dim); }
+  .facts dd { margin:0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; background:var(--code); padding:1px 5px; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:12px 14px; overflow:auto;
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; line-height:1.5; margin:10px 0; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12.5px; text-transform:uppercase; letter-spacing:0.05em; }
+  td.n { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; white-space:nowrap; }
+  .ok { color:var(--ok); font-weight:600; }
+  .no { color:var(--no); font-weight:600; }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:4px 0; }
+  .small { font-size:13px; color:var(--dim); }
+  .names { columns:2; column-gap:26px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; margin:10px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 524: the non-git programs and the effects leave public/core/command-summary.js</h1>
+<p class="sub">agent-worktree-gui 1.197.1, branch <code>wtgui/read-row-524-s-detail-first-00bb20</code>, cut from the turnover branch <code>20261127_2134_TASK-405_row-405-is-the-complete</code> at <code>f6d210da</code>. Every program that is not git, and the effects the approval card draws, move verbatim to a new <code>public/core/command-summary-programs.js</code>; the entry point keeps publishing the one object it always published. All line numbers are on this branch unless a base blob is named.</p>
+
+<dl class="facts">
+  <dt>queue row</dt><dd>#524 - <code>split public/core/command-summary.js: command-summary-programs.js</code>, Wave A, rank 22</dd>
+  <dt>the plan's card</dt><dd>row #524: <code>public/core/command-summary-programs.js</code> from lines 632-870 of the pre-cut file, "programs outside git and the effects", pure move, the module still publishing one object (<code>root.wtCommandSummary</code>)</dd>
+  <dt>the base</dt><dd><code>f6d210da</code>, the turnover branch's tip when this branch was cut. It was still the tip when the merge ran, so no rebase was needed.</dd>
+  <dt>the cut</dt><dd><code>9d614f96</code> - <code>public/core/command-summary.js</code> (838 lines, 35093 bytes) -&gt; <code>public/core/command-summary.js</code> (606 lines, 25502 bytes) + <code>public/core/command-summary-programs.js</code> (279 lines, 12675 bytes); 311 insertions, 253 deletions across 5 files</dd>
+  <dt>the moved block</dt><dd>base blob 412-647 (236 lines) plus base blob 58, 64-67, 69 (6 lines) = 242 lines, byte-identical, sha256 <code>b03596f54d7f1af0d4ebd1d160c6c436476a26b0ad641a65f91aa0049f26e219</code> on both sides</dd>
+  <dt>the published surface</dt><dd>4 names before, 4 after, same kinds: <code>MAX_CONSEQUENTIAL:number html:function splitSteps:function summarize:function</code>; 49 commands through <code>summarize</code>, <code>html</code> and <code>splitSteps</code> project to the same 70430 bytes (sha256 <code>007743ebd1ecaa5dc2445866ddf11a81a3f957e7a4d4dda798f7a09298f41465</code>), dynamic-import diff empty</dd>
+  <dt>the drawn block</dt><dd><code>tools/verify-command-summary-git.mjs</code> against a HEAD archive and against this tree: 7 commands, same projection sha256 <code>11a1467fef3a9cd887053209f52bf1c9d3ee233bf57ea83850a48175fec601d5</code>, diff empty, PASS on both sides</dd>
+  <dt>node --check</dt><dd>clean on both files, at the cut and again in the merged tree</dd>
+  <dt>the tests</dt><dd><code>test/approval-command-summary.test.js</code> 21 of 21 at the head, at the cut and at the merged tree; with <code>test/build-http.test.js</code> (which serves every script the shell names) 25 of 25. No red at the head and none after.</dd>
+  <dt>the merge</dt><dd><code>98d0bcdf</code> - parents <code>f6d210da</code> and <code>9d614f96</code>, local only</dd>
+  <dt>push / PR / version</dt><dd>none - the work rolls up into the turnover branch locally, the reader decides when it lands, and nothing bumps the version</dd>
+</dl>
+
+<h2>1. What moved, and what stayed</h2>
+<p>The row is the second cut of <code>public/core/command-summary.js</code>. Cut 1 (row 523) took the git half; this cut takes everything the card shows for a program that is not git, plus the effect reading that judges those steps.</p>
+<p>What moved, verbatim, into <code>public/core/command-summary-programs.js</code>:</p>
+<ul>
+  <li><code>command-summary-programs.js:39</code> <code>READS</code> and <code>:46</code> <code>HTTP_READS</code> - the program tables the default branch of the step reader tests against;</li>
+  <li><code>command-summary-programs.js:49</code> <code>hostOf</code> - the host a URL or a bare host token names;</li>
+  <li><code>command-summary-programs.js:54</code> <code>nonGitStep</code> - the step reader itself: rm, mv, cp, mkdir, touch, chmod, chown, ln, sed, grep, find, curl, wget, ssh, scp, rsync, kubectl, docker, npm, node, python, psql, systemctl, kill, cd, and the honest default for a program it does not know;</li>
+  <li><code>command-summary-programs.js:213</code> <code>KIND_TEXT</code>, <code>:221</code> <code>KIND_ORDER</code>, <code>:222</code> <code>DANGER</code>, <code>:227</code> <code>CONSEQUENTIAL</code>, <code>:228</code> <code>NETWORK</code>, <code>:229</code> <code>NETWORK_GIT</code>, <code>:230</code> <code>PACKAGE_MANAGERS</code>, <code>:234</code> <code>INSTALL_VERB</code> - the effect vocabulary and what earns a row of its own;</li>
+  <li><code>command-summary-programs.js:236</code> <code>portOf</code>, <code>:246</code> <code>stepPortOf</code>, <code>:256</code> <code>prodToken</code>, <code>:261</code> <code>normalizePath</code>, <code>:265</code> <code>outsideRepo</code> - the five readers the summary still calls to name a live port, a PROD target and a write outside the tree.</li>
+</ul>
+<p>What stayed in <code>public/core/command-summary.js</code>: the splitter and its quote, substitution and parenthesis handling (<code>splitSteps</code> at <code>:112</code>), the tokenizer and the step assembly, the two wrappers that fold an assignment or a redirect into the step it belongs to, the summary (<code>summarize</code> at <code>:415</code>) and the block (<code>html</code> at <code>:564</code>), which still owns the chip, the four-row cap and the one folded line. The file is 606 lines, down from 838.</p>
+<p>The seam is that every moved name is a pure function of its arguments and its tables: no moved line reads <code>MAX_CONSEQUENTIAL</code>, <code>lead</code>, <code>steps</code>, <code>kinds</code> or any other name the summary owns, and no moved line writes anything. That is why not one line of the moved text had to be rewritten, and why the summary could keep its own body untouched while sixteen names moved out from under it.</p>
+
+<h2>2. The range: the card's numbers, re-measured</h2>
+<p>The card names lines 632-870 of <code>public/core/command-summary.js</code> as it stood at <code>2ffacfef</code> (1058 lines), where "programs outside git" starts at 632 and "the effects" at 806. Cut 1 (row 523) then removed 220 lines above this block, so on this base the same text sits at 412-648 and the file is 838 lines. It is still 236 lines of content, and it is still the programs banner through the closing brace of <code>outsideRepo</code>.</p>
+<table>
+  <tr><th>line (base 2ffacfef)</th><th>line (this base f6d210da)</th><th>what is there</th><th>why it decides the boundary</th></tr>
+  <tr><td class="n">before 632</td><td class="n">411</td><td>blank, after the git read-back</td><td>not moved; the entry point still opens the block with one blank line</td></tr>
+  <tr><td class="n">632-805</td><td class="n">412-585</td><td>the "programs outside git" banner through <code>nonGitStep</code>'s closing brace</td><td>moved, byte-identical</td></tr>
+  <tr><td class="n">806-869</td><td class="n">586-647</td><td>the "effects" banner through <code>outsideRepo</code>'s closing brace</td><td>moved, byte-identical</td></tr>
+  <tr><td class="n">870</td><td class="n">648</td><td>blank, before "the summary"</td><td>moved with the block; the new file has the same blank line before its publish statement</td></tr>
+  <tr><td class="n">871</td><td class="n">649</td><td>"the summary" banner and <code>summarize</code></td><td>stays: the summary is the entry point, and it reads the moved names back</td></tr>
+</table>
+
+<h3>The six lines above the range</h3>
+<p><code>SUBJECT_MAX</code> (base 58), <code>clip</code> (base 64-67) and <code>isDevNull</code> (base 69) sit above the card's number and travelled with the block, the same rule cut 1 used for <code>pathsOf</code> and <code>countOf</code>. Both halves read them: <code>nonGitStep</code> clips a subject (<code>command-summary-programs.js:93</code>, <code>:180</code>, <code>:208</code>), <code>outsideRepo</code> drops <code>/dev/null</code> through <code>isDevNull</code> (<code>:268</code>), and the parent still clips its lead line (<code>command-summary.js:424</code>, <code>:431</code>) and still reads <code>isDevNull</code> for a redirect's target (<code>:277</code>, <code>:283</code>). A helper read on both sides of a seam cannot stay on one side of it, so the six lines moved into the new file and the entry point reads <code>clip</code> and <code>isDevNull</code> back off the programs object. That is the cut's one deviation from the card, and it is named in the file's header, the commit and here.</p>
+<p>The alternative considered and rejected: leave the three declarations in the entry point and copy them into the new file. It would have kept the entry's diff to one destructure, and it would have put two copies of the ellipsis rule and the /dev/null rule in two files that can drift apart, in an area whose whole point is that the card's prose is exact. Cut 1 had already set the rule the other way, and a reader comparing the two cuts should not find the rule applied differently.</p>
+
+<h2>3. The seam: one object out, four names in</h2>
+<p>A classic script's import statement is the page global, so the cut is a load order and two destructures. <code>public/index.html</code> now reads, in order, <code>/core/command-summary-git.js</code> (<code>:1310</code>), <code>/core/command-summary-programs.js</code> (<code>:1316</code>) and <code>/core/command-summary.js</code> (<code>:1323</code>). The programs module is between the two because it reads <code>countOf</code> and <code>pathsOf</code> off <code>wtCommandSummaryGit</code> at load (<code>command-summary-programs.js:27</code>), and the entry point destructures the programs object at load (<code>command-summary.js:409-412</code>).</p>
+<p>The new module publishes exactly one object, <code>root.wtCommandSummaryPrograms</code> (<code>command-summary-programs.js:275</code>), with sixteen names:</p>
+<div class="names">CONSEQUENTIAL<br>DANGER<br>INSTALL_VERB<br>KIND_ORDER<br>KIND_TEXT<br>NETWORK<br>NETWORK_GIT<br>PACKAGE_MANAGERS<br>clip<br>isDevNull<br>nonGitStep<br>normalizePath<br>outsideRepo<br>portOf<br>prodToken<br>stepPortOf</div>
+<p>The entry point publishes exactly one object, <code>root.wtCommandSummary</code> (<code>command-summary.js:602</code>), with exactly the four names it published before: <code>MAX_CONSEQUENTIAL</code>, <code>html</code>, <code>splitSteps</code>, <code>summarize</code>. Nothing in the programs module re-publishes any of those, and nothing that calls the entry point can tell the difference, which is the row's own acceptance test: the module still publishes the one object <code>root.wtCommandSummary</code>.</p>
+<p>The names the summary reads back are used at the same call sites as before, unchanged: <code>KIND_TEXT</code> at <code>:442</code>, <code>outsideRepo</code> at <code>:454</code>, <code>:474</code> and <code>:494</code>, <code>nonGitStep</code> at <code>:461</code>, <code>CONSEQUENTIAL</code> at <code>:470</code>, <code>portOf</code> and <code>stepPortOf</code> at <code>:502</code> and <code>:529</code>, <code>prodToken</code> at <code>:504</code>, <code>:506</code> and <code>:523</code>, <code>NETWORK</code> and <code>NETWORK_GIT</code> at <code>:508</code>, <code>PACKAGE_MANAGERS</code> and <code>INSTALL_VERB</code> at <code>:510</code>, <code>KIND_ORDER</code> at <code>:541</code>, <code>DANGER</code> at <code>:559</code>, <code>normalizePath</code> at <code>:560</code>.</p>
+<div class="note">The child module is not a second copy of the entry point: it has no branch, no chip, no row cap, no escape and no HTML. It describes one step and it names the effects; the summary decides what to draw. That is the same division cut 1 left between <code>gitStep</code> and the summary.</div>
+
+<h2>4. The proofs</h2>
+<h3>The moved lines, hashed</h3>
+<pre>{ git show f6d210da:public/core/command-summary.js | sed -n '412,647p'
+  git show f6d210da:public/core/command-summary.js | sed -n '58p;64,67p;69p'; } |
+  tr -d '\r' &gt; base-moved
+{ sed -n '38,273p' public/core/command-summary-programs.js
+  sed -n '29p;31,34p;36p' public/core/command-summary-programs.js; } |
+  tr -d '\r' &gt; new-moved
+wc -l base-moved new-moved           # 242 and 242
+cmp base-moved new-moved             # identical
+sha256sum base-moved new-moved
+# b03596f54d7f1af0d4ebd1d160c6c436476a26b0ad641a65f91aa0049f26e219 both sides</pre>
+<p>The child's slices are the same lines at their new addresses: 38-273 is the programs banner through <code>outsideRepo</code>'s brace, and 29, 31-34, 36 are the three travelled declarations. The comparison strips CR so the digest is over line content, and it is taken from committed blobs on the base side, so no working-tree line ending can make the claim for it.</p>
+<h3>The published surface, dynamically imported twice</h3>
+<p>One harness loads each side in the page's own order with dynamic <code>import()</code> (the git file, the programs file, the entry point) into its own node process, then projects the published object: its keys and their kinds, plus 49 commands through <code>summarize</code>, <code>html</code> and <code>splitSteps</code>. The commands are chosen to reach every moved branch: all the non-git programs the reader knows, an unknown one, a delete, a history rewrite, a push, a PROD target, a live port, a write outside the tree and one inside it, a redirect-only line, <code>sudo</code>, a leading title, a first-line comment, a shebang, a substitution, a backtick span, a pipe in quotes and the blob comparison pair.</p>
+<table>
+  <tr><th>side</th><th>files loaded</th><th>surface</th><th>projection bytes</th><th>sha256</th></tr>
+  <tr><td>before (<code>f6d210da</code>)</td><td class="n">git, entry</td><td class="n">4 names</td><td class="n">70430</td><td class="n">007743eb...</td></tr>
+  <tr><td>after (<code>9d614f96</code>)</td><td class="n">git, programs, entry</td><td class="n">4 names</td><td class="n">70430</td><td class="n">007743eb...</td></tr>
+</table>
+<p><code>diff before.json after.json</code> is empty (0 bytes). The surface line is identical on both sides: <code>MAX_CONSEQUENTIAL:number html:function splitSteps:function summarize:function</code>, <code>MAX_CONSEQUENTIAL=4</code>, <code>html/1 splitSteps/1 summarize/1</code>.</p>
+<h3>The drawn block, rendered in Chromium</h3>
+<p>A name-and-hash proof does not paint anything, and this cut moves the code that decides what the card says. <code>tools/verify-command-summary-git.mjs</code> loads the page's scripts in order into Chromium, draws seven commands and projects the block's text. Run against a <code>git archive</code> of <code>f6d210da</code> and against this tree it prints the same seven lines both times and the same projection digest, <code>11a1467fef3a9cd887053209f52bf1c9d3ee233bf57ea83850a48175fec601d5</code>; the two <code>--json</code> files diff empty. The verifier's <code>SCRIPTS</code> list grew the new file, which is the only change it needed.</p>
+<h3>node --check</h3>
+<pre>node --check public/core/command-summary-programs.js
+node --check public/core/command-summary.js
+# both clean, at the cut and again in the merged tree 98d0bcdf</pre>
+<h3>The tests</h3>
+<p><code>test/approval-command-summary.test.js</code> is the only file in <code>test/</code> that names the summary (a grep for <code>command-summary</code> and <code>wtCommandSummary</code> over <code>test/</code> returns it alone), so the row's "the command-summary and approval-command-summary tests" resolve to this one file in this repo. It is 21 of 21 at the untouched head <code>f6d210da</code>, 21 of 21 at the cut <code>9d614f96</code>, and 21 of 21 at the merged tree <code>98d0bcdf</code>. There is no red to attribute: nothing in this area fails at the head.</p>
+<p>The file's two changes are repairs to the load order, assertions unchanged: the imports follow the page (git, programs, entry), and the source the purity assertions read is now the three files concatenated in that order, so "nothing here calls a model, the network or the clock" still covers the whole reading and not just what stayed behind. With <code>test/build-http.test.js</code>, which walks every <code>script src</code> the shell names and serves it, the two files are 25 of 25.</p>
+<p class="small">The repo-wide docs scan (<code>npm run docs:shapes:check docs</code>) is red at the head and here: 38 files, 1128 digit-run hits, none of them in this page. This page adds no hit.</p>
+
+<h2>5. What the cut leaves for the next one</h2>
+<p><code>public/core/command-summary.js</code> is 606 lines: the constants, the splitter, the tokenizer, the wrappers, the summary and the block. The area is now three files with one published object, and neither child knows about the other: the programs module reads the git module's two helpers and nothing else, and the entry point is the only file that publishes anything a caller uses.</p>
+<p>Two things a later cut must keep. First, <code>clip</code> and <code>isDevNull</code> live in the programs module until a shared helpers module exists; moving them back into the entry point would make the programs module read a global the entry publishes, which is a load-order cycle. Second, the programs module is loaded between the git module and the entry point in <code>public/index.html</code>, <code>test/approval-command-summary.test.js</code> and <code>tools/verify-command-summary-git.mjs</code>: all three lists are the same order, and a fourth script added to this area has to join all three.</p>
+
+<h2>6. Reproduce</h2>
+<pre>git log --oneline -1 9d614f96                   # the cut
+git log --oneline -1 --merges 98d0bcdf          # the merge, parents f6d210da and 9d614f96
+git show --stat 9d614f96                        # 5 files, 311 insertions, 253 deletions
+node --check public/core/command-summary.js &amp;&amp; node --check public/core/command-summary-programs.js
+node --test test/approval-command-summary.test.js         # 21 of 21
+node --test test/approval-command-summary.test.js test/build-http.test.js   # 25 of 25
+node tools/verify-command-summary-git.mjs --json after.json
+node tools/verify-command-summary-git.mjs --root &lt;archive-of-f6d210da&gt; --json before.json
+diff before.json after.json                     # empty</pre>
+<p class="small">Report written after the merge, from the merged tree. The page is committed on the row's branch and lands in a second, docs-only local merge.</p>
+</main>
+</body>
+</html>
