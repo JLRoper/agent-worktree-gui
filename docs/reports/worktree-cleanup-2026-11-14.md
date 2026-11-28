@@ -1,6 +1,6 @@
 # Worktree sweep, 2026-11-14 - every tree, every unlanded commit, every dirty path
 
-Base: `origin/main` `ee91431e61ccfdb307933995406b033bdca1c318`, read at the cut of
+Base: `origin/main` `ee91431e-61ccfdb3-07933995-406b033b-dca1c318`, read at the cut of
 `wtgui/sweep-the-worktrees-judge-land-what-4a707d`. Twelve registered worktrees beside the primary checkout (the
 project root, one level above `.worktrees/`), two empty directories under `.worktrees/` with no git entry at all, and no
 live run in any of the twelve (`GET /api/jobs`, 89 jobs, four `running`, all four in other projects or in this run's
@@ -39,7 +39,7 @@ measurement; the main commit named beside each one is the landing that carries i
 
 ### `wtgui/aggregate-remainder-2026-11-13` (`dbd627a4`, 9 ahead) - SUPERSEDED
 
-PR #742 MERGED with `headRefOid` `dbd627a44daa5b3a3728313206be92f2cbde7f8a`, the tree's own tip, and its merge commit
+PR #742 MERGED with `headRefOid` `dbd627a4-4daa5b3a-37283132-06be92f2-cbde7f8a`, the tree's own tip, and its merge commit
 is `e1f8edb8`. Nine of nine commits read `-` (patch-present). Each has a main commit that says the same thing:
 
 | branch commit | main commit that carries it |
@@ -65,13 +65,13 @@ and after. Main carries the two other reports in that family (`worktree-board-cl
 
 ### `wtgui/quiet-the-boot-stalls-2026-11-13` (`bdeff6de`, 2 ahead) - SUPERSEDED
 
-PR #747 MERGED with `headRefOid` `bdeff6dec459a56118ea35a3d65209753bf89bf5` and merge commit `b2371013`. Both commits
+PR #747 MERGED with `headRefOid` `bdeff6de-c459a561-18ea35a3-d6520975-3bf89bf5` and merge commit `b2371013`. Both commits
 read `-`: `bdeff6de` chore: 1.96.2 -> `b2371013`, and `a7cb0779` fix: yield to the loop while a pass boards a project's
 trees -> `88e7a599` with the same subject. `lib/scheduler.js` on main carries the yield.
 
 ### `wtgui/two-changes-to-the-clarify-card-one-pr-33f806` (`1cd6d5b1`, 5 ahead) - SUPERSEDED
 
-PR #704 MERGED with `headRefOid` `1cd6d5b147be9a39a108ae8a583ae2d25b1f8f78` and merge commit `29615610`. Five of five
+PR #704 MERGED with `headRefOid` `1cd6d5b1-47be9a39-a108ae8a-583ae2d2-5b1f8f78` and merge commit `29615610`. Five of five
 commits read `-`:
 
 | branch commit | main commit that carries it |

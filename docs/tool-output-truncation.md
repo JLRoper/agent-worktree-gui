@@ -4,7 +4,7 @@ A worker's card shows a tool result as a header plus a couple of lines. That is 
 text — it is text that never arrived. This note is the measurement: which layer sets the limit, the two
 env-only knobs that raise it, the numbers, and the seam the console work has to know about.
 
-Measured on this box, 2026-10-26, gateway `0.22.2` (`code_sha 5f5c9e92f5ab1219a2bb8049b41fff1aed183f6a`),
+Measured on this box, 2026-10-26, gateway `0.22.2` (`code_sha 5f5c9e92-f5ab1219-a2bb8049-b41fff1a-ed183f6a`),
 against a 400-line / 43,892-byte file read with one `read_file`.
 
 ## The boundary the panel actually reads: the Runs API's `tool.completed.preview`
@@ -136,13 +136,13 @@ One `read_file` of a 400-line / 43,892-byte file, through both paths:
 The raw `tool_result` event on the CLI path, trimmed to what proves it (`output` cut from 5,003 chars):
 
 ```json
-{"type":"tool_result","name":"read_file","output":"{\"content\": \"1|0001  line 1 of the tool-output cap probe: 01   <<<CUT>>>   lmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ\\n45|0045  line 45 of the tool-outp...","duration_ms":2144,"is_error":false,"timestamp":1792995516578}
+{"type":"tool_result","name":"read_file","output":"{\"content\": \"1|0001  line 1 of the tool-output cap probe: 01   <<<CUT>>>   lmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ\\n45|0045  line 45 of the tool-outp...","duration_ms":2144,"is_error":false,"timestamp":1 792 995 516 578}
 ```
 
-The raw SSE event the panel reads, `preview` cut from 500 chars (`run_0f13d3536e834a2a9c9343d2b74e8c5c`):
+The raw SSE event the panel reads, `preview` cut from 500 chars (`run_0f13d353-6e834a2a-9c9343d2-b74e8c5c`):
 
 ```json
-{"event":"tool.completed","run_id":"run_0f13d3536e834a2a9c9343d2b74e8c5c","timestamp":1792995527.2415652,"tool":"read_file","duration":1.889,"error":false,"preview":"{\"content\": \"1|0001  line 1 of the tool-output cap probe: 01   <<<CUT>>>   stuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ\\n5|0005  line 5 of the tool-output cap pr...","seq":1}
+{"event":"tool.completed","run_id":"run_0f13d353-6e834a2a-9c9343d2-b74e8c5c","timestamp":1792995527.2415652,"tool":"read_file","duration":1.889,"error":false,"preview":"{\"content\": \"1|0001  line 1 of the tool-output cap probe: 01   <<<CUT>>>   stuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ\\n5|0005  line 5 of the tool-output cap pr...","seq":1}
 ```
 
 Note the difference the two caps make on the same file: 5 lines survive on the panel's path, 45 on the

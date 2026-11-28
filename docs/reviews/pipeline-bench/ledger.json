@@ -73,7 +73,7 @@
      "job": "job-1",
      "thread": "bench-handoff-1",
      "artifact": "bench/draft.md",
-     "sha256": "569fa8560f937e8ca7e8e270960a1e1c6744d7170404a9c83b16b48f7ac88679"
+     "sha256": "569fa856-0f937e8c-a7e8e270-960a1e1c-6744d717-0404a9c8-3b16b48f-7ac88679"
     },
     {
      "step": 3,
@@ -85,7 +85,7 @@
      "job": "job-2",
      "thread": "bench-handoff-2",
      "artifact": "bench/staged.md",
-     "sha256": "f99aff81e61fc56080c96b8a91ebfab19af9ff68a53031d5abe5417e7b75c991"
+     "sha256": "f99aff81-e61fc560-80c96b8a-91ebfab1-9af9ff68-a53031d5-abe5417e-7b75c991"
     }
    ],
    "stageRuns": [
@@ -100,7 +100,7 @@
      "artifact": {
       "path": "bench/draft.md",
       "present": true,
-      "sha256": "569fa8560f937e8ca7e8e270960a1e1c6744d7170404a9c83b16b48f7ac88679",
+      "sha256": "569fa856-0f937e8c-a7e8e270-960a1e1c-6744d717-0404a9c8-3b16b48f-7ac88679",
       "unchanged": false
      },
      "decision": {
@@ -120,7 +120,7 @@
      "artifact": {
       "path": "bench/staged.md",
       "present": true,
-      "sha256": "f99aff81e61fc56080c96b8a91ebfab19af9ff68a53031d5abe5417e7b75c991",
+      "sha256": "f99aff81-e61fc560-80c96b8a-91ebfab1-9af9ff68-a53031d5-abe5417e-7b75c991",
       "unchanged": false
      },
      "decision": {
@@ -390,7 +390,7 @@
      "job": "job-1",
      "thread": "bench-gate-accept-1",
      "artifact": "bench/draft.md",
-     "sha256": "0f3f6d531da65c3f1f6a1fa549c0373fd7bfe9cf91cd28664cd0b5c16e3ecd93"
+     "sha256": "0f3f6d53-1da65c3f-1f6a1fa5-49c0373f-d7bfe9cf-91cd2866-4cd0b5c1-6e3ecd93"
     },
     {
      "step": 3,
@@ -402,7 +402,7 @@
      "job": "job-2",
      "thread": "bench-gate-accept-2",
      "artifact": "bench/review.md",
-     "sha256": "ffd2d20f9196e31f5e8a8eec02aa30317732872501e1f68733f401e7a65baea2"
+     "sha256": "ffd2d20f-9196e31f-5e8a8eec-02aa3031-77328725-01e1f687-33f401e7-a65baea2"
     },
     {
      "step": 5,
@@ -414,7 +414,7 @@
      "job": "job-3",
      "thread": "bench-gate-accept-3",
      "artifact": "bench/published.md",
-     "sha256": "b0c4d1f27cdb2b797b70b8319c849e74326333616f0983ee673b5876713379ad"
+     "sha256": "b0c4d1f2-7cdb2b79-7b70b831-9c849e74-32633361-6f0983ee-673b5876-713379ad"
     }
    ],
    "stageRuns": [
@@ -429,7 +429,7 @@
      "artifact": {
       "path": "bench/draft.md",
       "present": true,
-      "sha256": "0f3f6d531da65c3f1f6a1fa549c0373fd7bfe9cf91cd28664cd0b5c16e3ecd93",
+      "sha256": "0f3f6d53-1da65c3f-1f6a1fa5-49c0373f-d7bfe9cf-91cd2866-4cd0b5c1-6e3ecd93",
       "unchanged": false
      },
      "decision": {
@@ -449,7 +449,7 @@
      "artifact": {
       "path": "bench/review.md",
       "present": true,
-      "sha256": "ffd2d20f9196e31f5e8a8eec02aa30317732872501e1f68733f401e7a65baea2",
+      "sha256": "ffd2d20f-9196e31f-5e8a8eec-02aa3031-77328725-01e1f687-33f401e7-a65baea2",
       "unchanged": false
      },
      "decision": {
@@ -469,7 +469,7 @@
      "artifact": {
       "path": "bench/published.md",
       "present": true,
-      "sha256": "b0c4d1f27cdb2b797b70b8319c849e74326333616f0983ee673b5876713379ad",
+      "sha256": "b0c4d1f2-7cdb2b79-7b70b831-9c849e74-32633361-6f0983ee-673b5876-713379ad",
       "unchanged": false
      },
      "decision": {
@@ -835,7 +835,7 @@
      "job": "job-1",
      "thread": "bench-gate-reject-1",
      "artifact": "bench/draft.md",
-     "sha256": "0f3f6d531da65c3f1f6a1fa549c0373fd7bfe9cf91cd28664cd0b5c16e3ecd93"
+     "sha256": "0f3f6d53-1da65c3f-1f6a1fa5-49c0373f-d7bfe9cf-91cd2866-4cd0b5c1-6e3ecd93"
     },
     {
      "step": 3,
@@ -847,7 +847,7 @@
      "job": "job-2",
      "thread": "bench-gate-reject-2",
      "artifact": "bench/review.md",
-     "sha256": "ffd2d20f9196e31f5e8a8eec02aa30317732872501e1f68733f401e7a65baea2"
+     "sha256": "ffd2d20f-9196e31f-5e8a8eec-02aa3031-77328725-01e1f687-33f401e7-a65baea2"
     },
     {
      "step": 5,
@@ -859,7 +859,7 @@
      "job": "job-3",
      "thread": "bench-gate-reject-3",
      "artifact": "bench/draft.md",
-     "sha256": "da492ad635a694eac6ef85a77e5399e4ca8068ca986378b698dbfdbd9531f423"
+     "sha256": "da492ad6-35a694ea-c6ef85a7-7e5399e4-ca8068ca-986378b6-98dbfdbd-9531f423"
     },
     {
      "step": 6,
@@ -871,7 +871,7 @@
      "job": "job-4",
      "thread": "bench-gate-reject-4",
      "artifact": "bench/review.md",
-     "sha256": "4cfe1bfd8e5480287e5006ff44876074061666ee43b6b3fde5deb0c650d7e7bc"
+     "sha256": "4cfe1bfd-8e548028-7e5006ff-44876074-061666ee-43b6b3fd-e5deb0c6-50d7e7bc"
     },
     {
      "step": 8,
@@ -883,7 +883,7 @@
      "job": "job-5",
      "thread": "bench-gate-reject-5",
      "artifact": "bench/published.md",
-     "sha256": "190200318413dbdc9c434db288b0d3f299e51bb0a5a41f7c9e1992f2c0900eb3"
+     "sha256": "19020031-8413dbdc-9c434db2-88b0d3f2-99e51bb0-a5a41f7c-9e1992f2-c0900eb3"
     }
    ],
    "stageRuns": [
@@ -898,7 +898,7 @@
      "artifact": {
       "path": "bench/draft.md",
       "present": true,
-      "sha256": "0f3f6d531da65c3f1f6a1fa549c0373fd7bfe9cf91cd28664cd0b5c16e3ecd93",
+      "sha256": "0f3f6d53-1da65c3f-1f6a1fa5-49c0373f-d7bfe9cf-91cd2866-4cd0b5c1-6e3ecd93",
       "unchanged": false
      },
      "decision": {
@@ -918,7 +918,7 @@
      "artifact": {
       "path": "bench/review.md",
       "present": true,
-      "sha256": "ffd2d20f9196e31f5e8a8eec02aa30317732872501e1f68733f401e7a65baea2",
+      "sha256": "ffd2d20f-9196e31f-5e8a8eec-02aa3031-77328725-01e1f687-33f401e7-a65baea2",
       "unchanged": false
      },
      "decision": {
@@ -938,7 +938,7 @@
      "artifact": {
       "path": "bench/draft.md",
       "present": true,
-      "sha256": "da492ad635a694eac6ef85a77e5399e4ca8068ca986378b698dbfdbd9531f423",
+      "sha256": "da492ad6-35a694ea-c6ef85a7-7e5399e4-ca8068ca-986378b6-98dbfdbd-9531f423",
       "unchanged": false
      },
      "decision": {
@@ -958,7 +958,7 @@
      "artifact": {
       "path": "bench/review.md",
       "present": true,
-      "sha256": "4cfe1bfd8e5480287e5006ff44876074061666ee43b6b3fde5deb0c650d7e7bc",
+      "sha256": "4cfe1bfd-8e548028-7e5006ff-44876074-061666ee-43b6b3fd-e5deb0c6-50d7e7bc",
       "unchanged": false
      },
      "decision": {
@@ -978,7 +978,7 @@
      "artifact": {
       "path": "bench/published.md",
       "present": true,
-      "sha256": "190200318413dbdc9c434db288b0d3f299e51bb0a5a41f7c9e1992f2c0900eb3",
+      "sha256": "19020031-8413dbdc-9c434db2-88b0d3f2-99e51bb0-a5a41f7c-9e1992f2-c0900eb3",
       "unchanged": false
      },
      "decision": {
@@ -1290,7 +1290,7 @@
     {
      "ok": true,
      "what": "row #1 (bench-gate) staged bench-gate/publish#1",
-     "detail": "job-5 · bench-gate-reject-5 · bench/published.md · 190200318413…"
+     "detail": "job-5 · bench-gate-reject-5 · bench/published.md · 190 200 318 413…"
     },
     {
      "ok": true,
@@ -1457,7 +1457,7 @@
      "job": "job-1",
      "thread": "bench-queue-behind-live-1",
      "artifact": "bench/a.md",
-     "sha256": "eddc988bbe62dfe777c631eacb6389575b209cb61ee9ef6e2db7303d4bc3213b"
+     "sha256": "eddc988b-be62dfe7-77c631ea-cb638957-5b209cb6-1ee9ef6e-2db7303d-4bc3213b"
     },
     {
      "step": 7,
@@ -1469,7 +1469,7 @@
      "job": "job-2",
      "thread": "bench-queue-behind-live-2",
      "artifact": "bench/b.md",
-     "sha256": "bbbe2c545ba4df59f206c04574e8a65d088d7df24461eabbc83ad9118c2815b0"
+     "sha256": "bbbe2c54-5ba4df59-f206c045-74e8a65d-088d7df2-4461eabb-c83ad911-8c2815b0"
     }
    ],
    "stageRuns": [
@@ -1484,7 +1484,7 @@
      "artifact": {
       "path": "bench/a.md",
       "present": true,
-      "sha256": "eddc988bbe62dfe777c631eacb6389575b209cb61ee9ef6e2db7303d4bc3213b",
+      "sha256": "eddc988b-be62dfe7-77c631ea-cb638957-5b209cb6-1ee9ef6e-2db7303d-4bc3213b",
       "unchanged": false
      },
      "decision": {
@@ -1504,7 +1504,7 @@
      "artifact": {
       "path": "bench/b.md",
       "present": true,
-      "sha256": "bbbe2c545ba4df59f206c04574e8a65d088d7df24461eabbc83ad9118c2815b0",
+      "sha256": "bbbe2c54-5ba4df59-f206c045-74e8a65d-088d7df2-4461eabb-c83ad911-8c2815b0",
       "unchanged": false
      },
      "decision": {
@@ -1842,7 +1842,7 @@
      "job": "job-1",
      "thread": "bench-ping-pong-1",
      "artifact": "bench/ping.md",
-     "sha256": "d289e3cc54e74ca66fdcffbfff66e0a50434fd403f58c1af68b1a5758213b59b"
+     "sha256": "d289e3cc-54e74ca6-6fdcffbf-ff66e0a5-0434fd40-3f58c1af-68b1a575-8213b59b"
     },
     {
      "step": 3,
@@ -1854,7 +1854,7 @@
      "job": "job-2",
      "thread": "bench-ping-pong-2",
      "artifact": "bench/pong.md",
-     "sha256": "582d6d4d388f971a361ec6f65735860e813206b0bd7128fedc7ae050d09a046e"
+     "sha256": "582d6d4d-388f971a-361ec6f6-5735860e-813206b0-bd7128fe-dc7ae050-d09a046e"
     },
     {
      "step": 4,
@@ -1866,7 +1866,7 @@
      "job": "job-3",
      "thread": "bench-ping-pong-3",
      "artifact": "bench/ping.md",
-     "sha256": "5402a1ce0ee89fb178c2681200de3993402c27e6ed04a9e1332929c73c4ab281"
+     "sha256": "5402a1ce-0ee89fb1-78c26812-00de3993-402c27e6-ed04a9e1-332929c7-3c4ab281"
     },
     {
      "step": 5,
@@ -1878,7 +1878,7 @@
      "job": "job-4",
      "thread": "bench-ping-pong-4",
      "artifact": "bench/pong.md",
-     "sha256": "43fdc48a8b968f515a5f13aa6f7f0b214bcccd8c1a3608e727b00282b11cbdd6"
+     "sha256": "43fdc48a-8b968f51-5a5f13aa-6f7f0b21-4bcccd8c-1a3608e7-27b00282-b11cbdd6"
     },
     {
      "step": 6,
@@ -1890,7 +1890,7 @@
      "job": "job-5",
      "thread": "bench-ping-pong-5",
      "artifact": "bench/ping.md",
-     "sha256": "010c1e78a8e90000eece31228dacce6160cf59bf4a79a0b73cfce82238d378ef"
+     "sha256": "010c1e78-a8e90000-eece3122-8dacce61-60cf59bf-4a79a0b7-3cfce822-38d378ef"
     }
    ],
    "stageRuns": [
@@ -1905,7 +1905,7 @@
      "artifact": {
       "path": "bench/ping.md",
       "present": true,
-      "sha256": "d289e3cc54e74ca66fdcffbfff66e0a50434fd403f58c1af68b1a5758213b59b",
+      "sha256": "d289e3cc-54e74ca6-6fdcffbf-ff66e0a5-0434fd40-3f58c1af-68b1a575-8213b59b",
       "unchanged": false
      },
      "decision": {
@@ -1925,7 +1925,7 @@
      "artifact": {
       "path": "bench/pong.md",
       "present": true,
-      "sha256": "582d6d4d388f971a361ec6f65735860e813206b0bd7128fedc7ae050d09a046e",
+      "sha256": "582d6d4d-388f971a-361ec6f6-5735860e-813206b0-bd7128fe-dc7ae050-d09a046e",
       "unchanged": false
      },
      "decision": {
@@ -1945,7 +1945,7 @@
      "artifact": {
       "path": "bench/ping.md",
       "present": true,
-      "sha256": "5402a1ce0ee89fb178c2681200de3993402c27e6ed04a9e1332929c73c4ab281",
+      "sha256": "5402a1ce-0ee89fb1-78c26812-00de3993-402c27e6-ed04a9e1-332929c7-3c4ab281",
       "unchanged": false
      },
      "decision": {
@@ -1965,7 +1965,7 @@
      "artifact": {
       "path": "bench/pong.md",
       "present": true,
-      "sha256": "43fdc48a8b968f515a5f13aa6f7f0b214bcccd8c1a3608e727b00282b11cbdd6",
+      "sha256": "43fdc48a-8b968f51-5a5f13aa-6f7f0b21-4bcccd8c-1a3608e7-27b00282-b11cbdd6",
       "unchanged": false
      },
      "decision": {
@@ -1985,7 +1985,7 @@
      "artifact": {
       "path": "bench/ping.md",
       "present": true,
-      "sha256": "010c1e78a8e90000eece31228dacce6160cf59bf4a79a0b73cfce82238d378ef",
+      "sha256": "010c1e78-a8e90000-eece3122-8dacce61-60cf59bf-4a79a0b7-3cfce822-38d378ef",
       "unchanged": false
      },
      "decision": {

@@ -367,7 +367,7 @@ fails). Three edits, exactly as the state-file rule requires:
       "turn": 1,
       "agent": "phase-1-of-a-build-resea-5db421",
       "bytes": 18234,
-      "mtimeMs": 1762201211902,
+      "mtimeMs": <epoch millis>,
       "missingAt": null
     }
   ]

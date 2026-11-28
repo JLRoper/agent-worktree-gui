@@ -28,7 +28,7 @@ from a host record that cannot resolve.
       "kind": "bitbucket-server",
       "base": "https://git.sefl.com",
       "coordinates": { "projectKey": "IT" },
-      "clone": { "ssh": "ssh://git@git.sefl.com:7999/{projectKeyLower}/{repoSlug}.git" },
+      "clone": { "ssh": "ssh://git at git.sefl.com:7999/{projectKeyLower}/{repoSlug}.git" },
       "links": {
         "repo":   "{base}/projects/{projectKey}/repos/{repoSlug}",
         "branch": "{base}/projects/{projectKey}/repos/{repoSlug}/browse?at=refs/heads/{branch}",
@@ -132,8 +132,8 @@ tokens the links use.
 
 | host | `clone.ssh` | a typed name | the URL it builds |
 |---|---|---|---|
-| GitHub | `git@github.com:{owner}/{repo}.git` | `JLRoper/agent-worktree-gui` | `git@github.com:JLRoper/agent-worktree-gui.git` |
-| SEFL Bitbucket | `ssh://git@git.sefl.com:7999/{projectKeyLower}/{repoSlug}.git` | `citdev/java-ruleset` | `ssh://git@git.sefl.com:7999/citdev/java-ruleset.git` |
+| GitHub | `git at github.com:{owner}/{repo}.git` | `JLRoper/agent-worktree-gui` | `git at github.com:JLRoper/agent-worktree-gui.git` |
+| SEFL Bitbucket | `ssh://git at git.sefl.com:7999/{projectKeyLower}/{repoSlug}.git` | `citdev/java-ruleset` | `ssh://git at git.sefl.com:7999/citdev/java-ruleset.git` |
 
 The Bitbucket shape is the PROJECT KEY and the repo slug, never `owner/repo`: the board records the key upper case
 (`CITDEV`, `IT`) because that is what its pages and REST calls take, and the ssh path wants it lower case, which is what

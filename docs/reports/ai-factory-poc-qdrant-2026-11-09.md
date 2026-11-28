@@ -9,7 +9,7 @@ that the embedding gap is stated plainly rather than papered over with a model t
 ## Target and before state
 
 - Endpoint: `http://127.0.0.1:6333`, reachable over loopback with no authentication.
-- Version, from `GET /`: `{"title":"qdrant - vector search engine","version":"1.12.4","commit":"5b578c4f34188f0474f901e49d4726213596433d"}`.
+- Version, from `GET /`: `{"title":"qdrant - vector search engine","version":"1.12.4","commit":"5b578c4f-34188f04-74f901e4-9d472621-3596433d"}`.
 - Container, from `docker ps`: `qdrant | qdrant/qdrant:v1.12.4 | Up 2 days | 127.0.0.1:6333-6334->6333-6334/tcp`. The row's claim that the instance has been up two days is confirmed by the container's own status, not assumed.
 - Existing collection, listed before anything was created: `engineering_standards`, 12 points, 512 dimensions, Cosine. It was read once in the before listing and once in the after listing, and never written to. No existing collection was modified or deleted.
 - POC collection: `poc_panel_docs`. The name says what it is, and it was removed at the end of the run (see Cleanup).
@@ -187,7 +187,7 @@ Shape of the exact body (56 entries in `points`; the first is shown in full, the
 }
 ```
 
-Body size: 35454 bytes; SHA-256 of the exact body: `0b5115e21f289a2bb3bf0fc78c341e585b8dc5da25532c3985117da7482e51b7`.
+Body size: 35454 bytes; SHA-256 of the exact body: `0b5115e2-1f289a2b-b3bf0fc7-8c341e58-5b8dc5da-25532c39-85117da7-482e51b7`.
 
 Response, HTTP 200:
 
@@ -495,7 +495,7 @@ Measured latency: **2.2 ms** client side (fetch start to last body byte read); Q
 
 The exact request and response for every call, including all 56 vectors in the upsert body and the full 64-float query vector, is committed beside this file:
 
-- `docs/reports/assets/ai-factory-poc/qdrant-calls.json`, compact JSON, 50532 bytes, SHA-256 `7d735ac4d8cf8d4e6a92d0a44627d53f10b203bb2e1ca79a47ab9cb0b5604221`.
+- `docs/reports/assets/ai-factory-poc/qdrant-calls.json`, compact JSON, 50532 bytes, SHA-256 `7d735ac4-d8cf8d4e-6a92d0a4-4627d53f-10b203bb-2e1ca79a-47ab9cb0-b5604221`.
 - Structure: `calls[]` with `step`, `request` (`method`, `path`, `body`, `body_sha256`), `response` (`status`, `body`, `bytes`) and `latency_ms`; plus `corpus[]` with each point's `id`, `source`, `offset`, `length` and `chunk`.
 
 To repeat on a fresh instance: create the collection with the body in call `2-create-collection`, re-chunk the five files with the rule above, embed each chunk with the six steps in "Where the vectors come from", and replay the bodies in call order. Point ids are 1 to 56 in corpus order, so `5-read-point` and the search hits are stable.
