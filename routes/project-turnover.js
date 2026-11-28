@@ -25,15 +25,16 @@
 // second question, and a save that adds two branches is still one question with one answer. The ask is written into
 // the durable permissions history by lib/remote-writes.js, so the header's Permissions button counts it.
 //
-// THE OLD SINGLE KEY IS READ AS ONE ENTRY. `turnoverBranch` is accepted on the wire and in the file, and answered as
-// a one-entry list; `turnoverBranches` is the list that replaces it. Reading is forgiving, writing is strict
-// (lib/project-turnover.js owns both rules).
+// THE OLD SINGLE KEY IS A REQUEST ALIAS, NEVER A STORED SHAPE. `turnoverBranch` is still accepted on the wire - a
+// script or a curl written before the list existed keeps working - but this route now converts it to a one-entry list
+// and runs the LIST write, so config.json never grows the old key from a save. `turnoverBranches` is the record.
+// Reading is forgiving, writing is strict (lib/project-turnover.js owns both rules): an old config that still carries
+// the singular is read as one entry, but this route does not create one.
 //
-// THE SINGULAR IS A LEGACY MIRROR, never the record. A save that sends `turnoverBranches` writes the list and no
-// `turnoverBranch` at all; only a save that sends the single string writes the old key, because that caller IS the old
-// shape. The read answers both (`turnoverBranches` the record, `turnoverBranch` its first entry) so a caller written
-// before the list existed keeps working - and `legacy` on a save answer says which of the two shapes the write used,
-// so a caller can tell a mirror from a record instead of guessing.
+// THE READ ANSWERS BOTH (`turnoverBranches` the record, `turnoverBranch` its first entry) so a caller written before
+// the list existed keeps working, and `legacy` on a save answer still says the caller used the old request shape - it
+// now describes the REQUEST, not the write. The wire mirror is derived from the stored list on every answer, so it
+// cannot disagree with the record.
 import {
   BASE_REF_KINDS,
   DEFAULT_TURNOVER_POLICY,
@@ -206,10 +207,11 @@ export function createProjectTurnoverRoutes({ getConfig, registry, setProjectTur
         }
       }
       // The save as its own function: the answer's resume and the direct path run the SAME write. The OLD single key
-      // keeps writing the old single field (one name, one key) so a caller that never heard of the list sees the same
-      // file it always did; the list is what writes `turnoverBranches`.
+      // is normalized to a one-entry list HERE (above) and never reaches the writer as a string, so the file gets the
+      // list whether the caller sent the old shape or the new one; a caller that never heard of the list still sees
+      // the same answer it always did, with `legacy: true` saying which request shape it used.
       const apply = async () =>
-        setProjectTurnover(project, hasSingle && !hasList ? String(payload.turnoverBranch ?? "") : entries, {
+        setProjectTurnover(project, entries, {
           by: "the turnover bar",
           baseRefKind: payload.baseRefKind,
           policy,

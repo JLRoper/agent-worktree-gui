@@ -375,5 +375,17 @@ test("8. the Kind column names the container, the local kinds, and what an upgra
     /merges into its turnover branch/,
     "the implementation tooltip says where the work goes",
   );
-  assert.equal(kindMarkHtml({ branchKind: "", project: "demo", path: "/w/x" }), "", "a tree with no record draws nothing");
+  // NO BLANK CELL (row 570): a tree with no recorded kind says unknown and why, and never invents a letter.
+  const unknown = kindMarkHtml({ branchKind: "", project: "demo", path: "/w/x", branch: "wtgui/old-tree-abc123" });
+  assert.match(unknown, /class="kind-mark kind-unknown"/, "an unclassified tree draws the unknown chip");
+  assert.match(unknown, />\?</, "the mark is a question mark, the column's word for it");
+  assert.match(unknown, /aria-label="kind unknown"/, "and a screen reader is told the word");
+  assert.match(unknown, /no kind for it, or the tree was cut before kinds were recorded/, "the reason names the missing record");
+  assert.match(unknown, /wtgui\/old-tree-abc123 is not one of the project's turnover branches/, "and the second fact that makes it unknown");
+  assert.match(unknown, /cannot say research or implementation without inventing one/, "the chart refuses to guess between R and I");
+  assert.doesNotMatch(unknown, /kind-research|kind-implementation|data-kind-lift/, "an unknown tree is not a classified one");
+  const branchless = kindMarkHtml({ branchKind: "", project: "demo", path: "/w/y", branch: "" });
+  assert.match(branchless, /kind-unknown/, "a row with no branch is still answered, not blank");
+  assert.match(branchless, /carries no branch and no kind record/, "with the reason its case earns");
+  assert.notEqual(kindMarkHtml({ branchKind: "bogus", project: "demo", path: "/w/z", branch: "x" }), "", "an unknown kind string is unknown, not blank");
 });

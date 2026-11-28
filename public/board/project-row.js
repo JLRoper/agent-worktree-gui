@@ -63,8 +63,8 @@ const turnoverRowPath = (branch) => `${TURNOVER_ROW_PREFIX}${String(branch || ""
 const isTurnoverRowPath = (p) => String(p || "").startsWith(TURNOVER_ROW_PREFIX);
 
 // Every turnover branch the project names, lowercased -> its own spelling. The list is `project.turnoverBranches`
-// (lib/project-turnover.js `turnoverBranchesOf`, merged onto the record by lib/projects.js), and the old single key
-// `turnoverBranch` is read as one entry, so a record written before the list existed still draws its container.
+// (lib/project-turnover.js `turnoverBranchesOf`, merged onto the record by lib/projects.js); the old single key is read
+// once, at the config-file boundary, and arrives here as one entry of that list. The page does not read the singular.
 function turnoverBranchNames(project) {
   const p = state.projects?.get?.(project);
   const out = new Map();
@@ -73,7 +73,6 @@ function turnoverBranchNames(project) {
     if (name && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), name);
   };
   for (const entry of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) add(entry);
-  add(p?.turnoverBranch);
   return out;
 }
 
@@ -737,13 +736,28 @@ function rowHtml(row, forceOwner = false) {
 // pressing one opens the inline confirm (public/app.js `showKindConfirm`) that lifts the local-only kind through POST
 // /api/worktree/kind-lift. The lift does NOT rewrite the record, but the cell names what the tree BEHAVES AS: an
 // upgraded R or I reads T, and its tooltip says the kind it was - "was an implementation tree, upgraded by the reader;
-// it behaves as a turnover tree". A tree with no record draws nothing at all, and the cell stays empty.
+// it behaves as a turnover tree".
+//
+// NO CELL IS EVER BLANK (row 570). A tree with no recorded kind used to draw nothing at all, and a blank cell is an
+// answer nobody gave: it reads as "there is nothing to say here" when the truth is "this row does not know". The cell
+// now says unknown with the two facts that make it unknown - no kind in branch-parents.json, and a branch that is not
+// one of the project's turnover branches (server.js `applyTreeKind` already stamps `turnover` for those, so an
+// unclassified row is neither) - and it never invents R or I: the chart cannot tell a research tree from an
+// implementation one without the cut's record, and a guess here would decide a push the reader never made.
 const KIND_MARK = { turnover: "T", research: "R", implementation: "I" };
 
 function kindMarkHtml(row) {
   const kind = String(row?.branchKind || "").toLowerCase();
   const mark = KIND_MARK[kind];
-  if (!mark) return "";
+  if (!mark) {
+    // The sentence is built here, not in a helper, because this file's test harness evaluates THIS function alone;
+    // a second top-level function would be a name it cannot resolve.
+    const branch = String(row?.branch || "").trim();
+    const says = branch
+      ? `kind unknown - the cut recorded no kind for this tree (branch-parents.json has no kind for it, or the tree was cut before kinds were recorded), and ${branch} is not one of the project's turnover branches; the chart cannot say research or implementation without inventing one`
+      : "kind unknown - this row carries no branch and no kind record, so the chart cannot say whether it is a turnover, research or implementation tree; the cell does not guess";
+    return `<span class="kind-mark kind-unknown" role="img" aria-label="kind unknown" title="${esc(says)}">?</span>`;
+  }
   const label = String(row.branchKindLabel || (kind === "research" ? "research tree" : kind === "implementation" ? "implementation tree" : "turnover tree"));
   const parent = String(row.branchKindParent || "").trim() || (kind === "turnover" ? "the project's base" : "the project's main parent");
   if (kind === "turnover") {

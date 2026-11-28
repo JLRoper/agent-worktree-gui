@@ -110,6 +110,12 @@
 .as-qpane .as-task-pipeline .as-qflow { margin-left: 0; padding: 0 5px; font-size: 9px; line-height: 1.6; border-radius: 999px; }
 .as-qpane .as-task-pipe { font-size: 9px; line-height: 1.6; padding: 0 6px; }
 .as-qpane .as-task-note { margin: 1px 0 0 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A STALE ROW'S NOTE CARRIES ITS REPAIR (row 570): the Requeue press sits beside the sentence, so this one note wraps
+   and lets the control paint instead of clipping it. Every other note keeps the one-line ellipsis rule above. */
+.as-qpane .as-task-note.is-stale { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; white-space: normal; overflow: visible; }
+.as-qrepair { flex: 0 0 auto; font: 600 9.5px/1.5 var(--mono); padding: 0 5px; border: 1px solid #5a4a1c; border-radius: 3px; background: #221a0c; color: #ffca7a; cursor: pointer; }
+.as-qrepair:hover { color: #ffe2ae; border-color: #a5762a; background: #2f2410; }
+.as-qrepair:focus-visible { outline: 2px solid #ffb454; outline-offset: 1px; }
 /* The presses sit BESIDE the head, not in a fifth band: six 22 px targets on one line, the destructive one separated
    by a gap rather than a rule. */
 .as-qpane .as-task-actions { flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 3px; margin: 0; padding: 0; border: 0; font-variant-emoji: text; }

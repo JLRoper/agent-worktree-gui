@@ -49,7 +49,9 @@ function flatten(snapshot) {
   const out = [];
   for (const project of snapshot.projects || []) {
     const turnovers = new Set(
-      [...(project.turnoverBranches || []).map((e) => (e && e.branch) || e), project.turnoverBranch || ""]
+      // The LIST is the record the snapshot carries; its first entry is the project's primary branch, so the old
+      // singular mirror is not read here (row 570).
+      [...(project.turnoverBranches || []).map((e) => (e && e.branch) || e)]
         .map((b) => String(b ?? "").trim().toLowerCase())
         .filter(Boolean),
     );

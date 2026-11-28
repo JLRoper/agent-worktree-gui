@@ -265,11 +265,17 @@ function harness({ body = {}, token = null, method = "POST", query = "" } = {}) 
     setProjectTurnover: async (name, value) => {
       calls.push({ name, value });
       if (name === "nope") return { status: 404, error: "unknown project: nope" };
-      const checked = validateTurnoverBranch(value);
+      // The writer now takes the LIST for both request shapes; a string is still accepted here so the harness can
+      // show the route normalizing it before the call.
+      const checked = Array.isArray(value) ? validateTurnoverBranches(value) : validateTurnoverBranch(value);
       if (checked.error) return { status: 400, error: checked.error };
+      const entries = Array.isArray(value) ? checked.entries : checked.branch ? [{ branch: checked.branch }] : [];
       const rec = registry.projects.find((p) => p.name === name);
-      if (rec) rec.turnoverBranch = checked.branch;
-      return { ok: true, project: name, turnoverBranch: checked.branch };
+      if (rec) {
+        rec.turnoverBranches = entries;
+        delete rec.turnoverBranch;
+      }
+      return { ok: true, project: name, turnoverBranch: entries[0]?.branch || "", turnoverBranches: entries };
     },
     sendJson: (res, status, payload) => sent.push({ status, payload }),
     readBody: async () => body,
@@ -303,14 +309,17 @@ test("the route answers the shapes a caller can send, and its read carries the c
     assert.equal(h.sent[0].status, 404);
     assert.match(h.sent[0].payload.error, /unknown project/);
   }
-  // A save: the name goes up, and the answer is what the writer stored.
+  // A save: the name goes up, and the answer is what the writer stored. The OLD single-name request is normalized to
+  // the one-entry list before the writer sees it (row 570): the wire still accepts it, the stored shape is the list.
   {
     const h = harness({ body: { project: "beta", turnoverBranch: " refs/heads/feature/roll-up " } });
     await h.routes(h.req, {}, TURNOVER_PATH, new URL(`http://x${TURNOVER_PATH}`));
     assert.equal(h.sent[0].status, 200);
     assert.equal(h.sent[0].payload.turnoverBranch, "feature/roll-up");
+    assert.deepEqual(h.sent[0].payload.turnoverBranches, [{ branch: "feature/roll-up" }], "the answer carries the list the writer stored");
+    assert.equal(h.sent[0].payload.legacy, true, "legacy names the REQUEST shape, not a stored key");
     assert.match(h.sent[0].payload.note, /beta: turnover branch feature\/roll-up/);
-    assert.deepEqual(h.calls, [{ name: "beta", value: " refs/heads/feature/roll-up " }]);
+    assert.deepEqual(h.calls, [{ name: "beta", value: [{ branch: "feature/roll-up" }] }], "the writer receives the LIST, never the string");
   }
   // Clearing is a save, not a refusal.
   {
@@ -318,6 +327,7 @@ test("the route answers the shapes a caller can send, and its read carries the c
     await h.routes(h.req, {}, TURNOVER_PATH, new URL(`http://x${TURNOVER_PATH}`));
     assert.equal(h.sent[0].status, 200);
     assert.equal(h.sent[0].payload.turnoverBranch, "");
+    assert.deepEqual(h.calls, [{ name: "alpha", value: [] }], "clearing is the empty list");
     assert.match(h.sent[0].payload.note, /alpha: no turnover branch/);
   }
   // The refusals: a missing project, a missing value, a landing branch, an unknown project, a bad method, a bad token.
@@ -600,7 +610,8 @@ test("a save lands in config.json, reads back out of the route, and rides the ne
     const cfgPath = path.join(dir, "config.json");
     let file = JSON.parse(await readFile(cfgPath, "utf8"));
     let beta = file.projects.find((p) => p.name === "beta");
-    assert.equal(beta.turnoverBranch, "feature/roll-up");
+    assert.deepEqual(beta.turnoverBranches, ["feature/roll-up"], "a single-name request stores the one-entry LIST");
+    assert.equal(Object.hasOwn(beta, "turnoverBranch"), false, "and never the old singular (row 570)");
     assert.equal(beta.path, paths.beta, "the row keeps the path it already had");
     assert.deepEqual(file.projects.find((p) => p.name === "alpha").turnoverBranch, "feature/turnover", "a sibling's branch is untouched");
 
@@ -625,7 +636,8 @@ test("a save lands in config.json, reads back out of the route, and rides the ne
     assert.equal(answered.status, 200, "one grant answers the one branch creation");
     file = JSON.parse(await readFile(cfgPath, "utf8"));
     const gamma = file.projects.find((p) => p.name === "gamma");
-    assert.equal(gamma.turnoverBranch, "feature/roll-up");
+    assert.deepEqual(gamma.turnoverBranches, ["feature/roll-up"], "the answered card wrote the list");
+    assert.equal(Object.hasOwn(gamma, "turnoverBranch"), false, "and no singular");
     assert.equal(Object.hasOwn(gamma, "path"), false, "the row invents no path");
     const historyAfter = await (await fetch(`${panel.base}/api/permissions/history?limit=1`)).json();
     assert.equal(historyAfter.outstanding, 0, "the answered card stops counting");
@@ -644,7 +656,7 @@ test("a save lands in config.json, reads back out of the route, and rides the ne
     assert.equal(landing.status, 400);
     assert.match(landing.json.error, /landing branch, not a turnover branch/);
     file = JSON.parse(await readFile(cfgPath, "utf8"));
-    assert.equal(file.projects.find((p) => p.name === "beta").turnoverBranch, "feature/roll-up");
+    assert.deepEqual(file.projects.find((p) => p.name === "beta").turnoverBranches, ["feature/roll-up"], "the refused save left the stored list untouched");
 
     const unknown = await postTurnover("nope", "feature/x");
     assert.equal(unknown.status, 404);

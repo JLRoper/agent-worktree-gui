@@ -9145,6 +9145,20 @@
       }
       return;
     }
+    if (action === "requeue") {
+      // THE REPAIR A STALE ROW OFFERS (row 570). The press is drawn inside the card's body, which is the console
+      // opener, so it stops here: a repair that also opened a console (and a run the reader did not ask for) would be
+      // two actions on one press. The route judges the row against the store and refuses a row not running or a live
+      // one, so this handler does not have to decide - it shows the route's own sentence when it refuses.
+      e.stopPropagation();
+      t.disabled = true;
+      try {
+        await queueAct(own, "requeue", { id: Number(t.dataset.asQid) });
+      } finally {
+        t.disabled = false;
+      }
+      return;
+    }
     if (["queued", "running", "parked", "done"].includes(action)) {
       t.disabled = true;
       try {
