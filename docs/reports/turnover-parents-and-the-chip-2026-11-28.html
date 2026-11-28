@@ -167,13 +167,14 @@ cut book  tag:073a8f  { "parent": "20261127_2134_TASK-405_row-405-is-the-complet
 <table>
   <tr><th>run</th><th>result</th></tr>
   <tr><td class="k">node --check public/board-scaffold.js public/app.js lib/project-turnover.js routes/project-turnover.js server.js</td><td class="ok">pass, five files</td></tr>
-  <tr><td class="k">node tools/verify-turnover-branches.mjs</td><td class="ok">24 checks, all pass, exit 0</td></tr>
-  <tr><td class="k">the focused set (25 files named by lib/project-turnover.js, routes/project-turnover.js and public/board-scaffold.js)</td><td>TEST_RESULTS</td></tr>
+  <tr><td class="k">node tools/verify-turnover-branches.mjs</td><td class="ok">23 checks, all pass, exit 0</td></tr>
+  <tr><td class="k">the focused set (25 files named by lib/project-turnover.js, routes/project-turnover.js and public/board-scaffold.js)</td><td><span class="ok">279 tests, 276 pass, 3 fail</span> - and the same 3 fail at the base <code>e356caea</code>, checked by exporting it with <code>git archive</code> and running the same file there. All three are in test/worktree-assistant.test.js and are about assistant role labels and the owner setter, which this row does not touch: <code>the setter stores an id, answers with the updated row, and survives a restart</code>; <code>an unknown assistant id is refused and the stored owner does not move</code>; <code>the label is the role's, read at read time</code>.</td></tr>
+  <tr><td class="k">node --test test/reports-are-tracked.test.js</td><td class="ok">4 tests, all pass - the report page is force-added past the local <code>docs/reports/*.html</code> exclude, which that test names</td></tr>
 </table>
 <p class="small">The full suite was not run: this branch carries the turnover's 350+ commits above origin/main, and <code>test:changed</code> resolves to 420 files against it - the brief's rule is a targeted set, and past 20 minutes it is cancelled.</p>
 
 <h2>6. Where this lands</h2>
-<p>Merged locally into <code>20261127_2134_TASK-405_row-405-is-the-complete</code> at the tip re-read immediately before the merge; LANDING_RESULT. <code>origin</code> was not written: <code>origin/20261127_2134_TASK-405_row-405-is-the-complete</code> and <code>origin/main</code> still read the shas they read before, and <code>git ls-remote --heads origin</code> carries no <code>wtgui/read-row-650-...</code> branch. No pull request, no version bump.</p>
+<p>Merged locally into <code>20261127_2134_TASK-405_row-405-is-the-complete</code> at <code>365565303e3787b0096ea6b2dff194f6655051a9</code>, the tip re-read immediately before the merge (it had moved twice during the run: <code>e356caea</code> when this tree was cut, <code>98d0bcdf</code> and then <code>36556530</code> as other rows merged into it). The merge commit is MERGE_SHA, with this branch's tip <code>CHILD_SHA</code> as its second parent and <code>36556530</code> as its first. <code>origin</code> was not written: <code>origin/20261127_2134_TASK-405_row-405-is-the-complete</code> and <code>origin/main</code> still read the shas they read before, and <code>git ls-remote --heads origin</code> carries no <code>wtgui/read-row-650-...</code> branch. No pull request, no version bump.</p>
 
 <h2>7. Still open</h2>
 <ul>
