@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.197.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.197.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-788 releases from v0.1.0 (2026-10-20) to v1.197.2 (2026-11-28), 2823 commits between the tags. Every release is anchored by an
+789 releases from v0.1.0 (2026-10-20) to v1.197.3 (2026-11-28), 2825 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.197.3 — 2026-11-28 · 2 commits
+
+[`f44d411`](https://github.com/JLRoper/agent-worktree-gui/commit/f44d411e5f359aad9b68a8c3c55961be463a5147) · [compare v1.197.2...v1.197.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.2...v1.197.3)
+
+### Docs & tests
+
+- docs: render the changelog - 788 releases ([`fc90153`](https://github.com/JLRoper/agent-worktree-gui/commit/fc901531712a1389862751422ce83069789fcd5d))
+
+### Other
+
+- The 405 turnover at 1.197.3: today's cuts, main merged in, and the keyed turnover list (#956) ([`f44d411`](https://github.com/JLRoper/agent-worktree-gui/commit/f44d411e5f359aad9b68a8c3c55961be463a5147))
 
 ## v1.197.2 — 2026-11-28 · 4 commits
 
