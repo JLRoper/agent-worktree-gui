@@ -347,6 +347,15 @@ const ACCEPTED_EDITS = [
     now: "max-width:320px;font-size:10px;",
     by: "1.193.0, PR #946 - the queue card's agent line",
   },
+  {
+    // Row 650 turned the turnover form into a column: one row per branch, each with the key it serves and the
+    // press that drops it. The row wrappers are new rules and this one line gained the wrap that lets them sit
+    // beside each other, so the split's own rule stream reads it as an edit rather than as a lost rule.
+    sel: ".turnover-form .turnover-body",
+    was: "display:flex;align-items:center;gap:6px;min-width:0;",
+    now: "display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;",
+    by: "1.197.3 - row 650's keyed turnover form",
+  },
 ];
 
 function halfStream() {

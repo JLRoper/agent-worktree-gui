@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 18, rules 3368, split sheets 17, split rules 3321
+# sheets 18, rules 3375, split sheets 17, split rules 3328
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1019,11 +1019,18 @@
 |.todo-line|display:block;min-width:0;overflow-wrap:anywhere;
 |.todo-proposal|flex:none;font-size:10px;line-height:1.5;padding:0 6px;border-radius:999px;border:1px solid #5a4a22;background:#221d10;color:#e0b341;
 |.turnover-form .host-line|max-width:none;min-width:0;
-|.turnover-form .turnover-body|display:flex;align-items:center;gap:6px;min-width:0;
+|.turnover-form .turnover-body|display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;
+|.turnover-form .turnover-drop:hover|color:var(--text);border-color:#5a3030;
+|.turnover-form .turnover-drop|flex:0 0 auto;padding:1px 7px;border-radius:9px;border:1px solid var(--line);background:#20242c;color:var(--dimmer);cursor:pointer;
+|.turnover-form .turnover-empty|padding:1px 0;
 |.turnover-form .turnover-hint|white-space:normal;
 |.turnover-form .turnover-input|flex:1 1 auto;min-width:160px;max-width:420px;
+|.turnover-form .turnover-key|flex:0 1 240px;min-width:140px;
 |.turnover-form .turnover-kind,.turnover-form .turnover-policy|display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+|.turnover-form .turnover-list|display:flex;flex-direction:column;gap:4px;min-width:0;
 |.turnover-form .turnover-policy .turnover-select|max-width:480px;
+|.turnover-form .turnover-row .turnover-input|flex:1 1 auto;
+|.turnover-form .turnover-row|display:flex;align-items:center;gap:6px;min-width:0;
 |.turnover-form .turnover-select|max-width:260px;
 |.turnover-form|flex-direction:column;align-items:stretch;gap:6px;
 |a.pr-link:focus-visible|outline:1px solid currentColor;outline-offset:1px;border-radius:2px;
