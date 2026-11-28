@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Worktree sweep: 23 dead trees removed, 120 kept, no live tree touched</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 28px 56px; background: #101418; color: #d7dee6;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1080px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 10px; color: #f2f6fa; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f2f6fa; border-bottom: 1px solid #263140; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: #e6eef6; }
+  p { margin: 10px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1a222b; border: 1px solid #263140; border-radius: 4px; padding: 1px 5px; color: #cfe3f5; }
+  pre { background: #0b1015; border: 1px solid #263140; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; color: #cfe3f5; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 12.8px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #263140; vertical-align: top; }
+  th { color: #93a7bb; font-weight: 600; position: sticky; top: 0; background: #101418; }
+  .prov { color: #93a7bb; font-size: 13px; margin: 0 0 4px; }
+  .answer { border-left: 3px solid #4a90c2; padding: 6px 0 6px 14px; margin: 18px 0; color: #eaf2f9; }
+  .ok { color: #6fca86; }
+  .bad { color: #e08b8b; }
+  .num { font-variant-numeric: tabular-nums; }
+  .note { color: #a9bacb; font-size: 13.5px; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+  .scroll { max-height: 620px; overflow-y: auto; border: 1px solid #1d2732; border-radius: 6px; }
+</style>
+</head>
+<body>
+
+<h1>Worktree sweep: 23 dead trees removed, 120 kept, no live tree touched</h1>
+<p class="prov">Measured 2026-11-28 15:51 to 15:59 local (20:51 to 20:59 UTC) from the primary checkout of this repo
+on <code>main</code> at <code>7d27e829</code>,
+version 1.197.5. Commands were run in the primary checkout and in each tree; the sweep report itself
+was written in <code>wtgui/read-row-680-s-detail-first-9e24f6</code>.</p>
+
+<p class="answer"><strong>A tree went only when all four conditions held at the same moment: zero commits
+between its parent and its HEAD, an empty <code>git status --porcelain</code>, a HEAD reachable from that
+parent, and no live run naming it.</strong> 23 of 143 trees passed and were removed; their 21 branches whose
+commits were all in the parent were deleted, and 2 branches were kept because origin carries them. The 120
+kept trees are listed below with the single reason each failed.</p>
+
+<h2>The guard: live trees, written down before anything was judged</h2>
+<p>Read from <code>http://127.0.0.1:7331/api/jobs</code> at 15:51 and again at 15:57, immediately before the
+first removal. Three jobs were <code>running</code>; 159 were done, failed or cancelled. Every tree path named
+by a live job, its own tree included, was excluded from judgement:</p>
+<table>
+<tr><th>job</th><th>branch</th><th>tree</th></tr>
+<tr><td><code>f002e7a5</code></td><td><code>wtgui/read-row-528-s-detail-then-cut-1-s-page-78529d</code></td><td><code>.worktrees/read-row-528-s-detail-then-cut-1-s-page-78529d</code></td></tr>
+<tr><td><code>364444eb</code></td><td><code>wtgui/read-row-676-s-detail-first-then-rows-0cdf13</code></td><td><code>.worktrees/read-row-676-s-detail-first-then-rows-0cdf13</code></td></tr>
+<tr><td><code>9fffc765</code></td><td><code>wtgui/read-row-680-s-detail-first-9e24f6</code></td><td><code>.worktrees/read-row-680-s-detail-first-9e24f6</code></td></tr>
+</table>
+<p class="note">Row #528's job cut two more trees while the sweep ran (<code>read-row-528-s-detail-then-cut-1-s-page-78529d</code>
+and <code>read-row-528-s-detail-cut-1-s-page-e9c0ac</code>), which is why the after count is 122 and not 120.
+The tree that job left behind, <code>wtgui/read-row-528-s-detail-first-then-read-0ee05c</code>, was clean and
+0 commits ahead of its parent when its run ended, so it passed all four conditions at the moment of judging -
+it was kept anyway, because the row that owned it was still running and had just cut its successor at the same
+commit <code>0dbffe23</code>. A tree released by a live row four minutes earlier is not provably dead.</p>
+
+<h2>Method and parent source</h2>
+<ul>
+<li>Parent resolved from <code>.wag/state/branch-parents.json</code> (the board's state file, in the user's home) first, matched by tree path,
+then by branch: <strong>125</strong> trees. No record, so fallback to the merge-base with <code>main</code>:
+<strong>17</strong> trees. No parent resolvable: <strong>1</strong> (the primary checkout).</li>
+<li>One record names the parent as <code>origin/main</code>; that was resolved to
+<code>refs/remotes/origin/main</code> and the tree judged against it (5 commits ahead, kept).</li>
+<li><code>git rev-list --count &lt;parent&gt;..HEAD</code> and <code>git merge-base --is-ancestor HEAD &lt;parent&gt;</code>
+per tree; <code>git status --porcelain</code> read in <strong>every</strong> one of the 143 trees before any
+removal, not just the candidates.</li>
+<li>Removal used <code>git worktree remove</code> with no <code>--force</code>; a refusal would have kept the tree.
+None refused. Each tree was re-verified inside the removal loop (status, count, reachability, live set) so a
+tree that changed between judging and removal would have been kept.</li>
+<li>Branch deletion needed, in addition: commits all in the parent (implied by count 0 plus reachability),
+not checked out in any remaining worktree, and no <code>refs/remotes/origin/&lt;branch&gt;</code>.</li>
+</ul>
+
+<h2>Counts</h2>
+<table>
+<tr><th>measure</th><th>before</th><th>after</th><th>note</th></tr>
+<tr><td>worktrees registered</td><td class="num">143</td><td class="num">122</td><td>23 removed, 2 cut by a live row during the sweep</td></tr>
+<tr><td>local branches</td><td class="num">261</td><td class="num">242</td><td>21 deleted, 2 created by the same row</td></tr>
+<tr><td>trees removed</td><td class="num">-</td><td class="num">23</td><td>each verified clean, 0 ahead, reachable, not live</td></tr>
+<tr><td>branches deleted</td><td class="num">-</td><td class="num">21</td><td>2 branches kept: origin carries them</td></tr>
+<tr><td>trees kept</td><td class="num">-</td><td class="num">120</td><td>reason per tree below</td></tr>
+</table>
+<p class="note"><code>git fsck --connectivity-only</code> after the sweep reports no missing object, only dangling
+blobs, trees and tags, which is normal for a repo that rewrites branches. The primary checkout is still on
+<code>main</code> at <code>7d27e829</code> with a clean status, and all three live trees are on disk.</p>
+
+<h2>Deleted: 23 trees, judged against the parent shown</h2>
+<p class="note">Every one read <code>0</code> from <code>rev-list --count &lt;parent&gt;..HEAD</code>, was reachable from that
+parent, had an empty status, and was named by no live job. <code>record</code> means branch-parents.json,
+<code>merge-base</code> means no record existed and the parent is <code>main</code> from the merge-base fallback.</p>
+<div class="scroll">
+<table>
+<tr><th>branch</th><th>parent</th><th>source</th><th>HEAD</th><th>ahead</th><th>branch</th></tr>
+<tr><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td><code>main</code></td><td>record</td><td><code>6d7d7269</code></td><td class="ok">0</td><td>kept: origin carries it</td></tr>
+<tr><td><code>wtgui/an-ask-at-the-cut-must-hold-the-row-not-697515</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td><code>8296f2fc</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/an-ask-at-the-cut-must-hold-the-row-not-697515 (was 8296f2fc).</td></tr>
+<tr><td><code>wtgui/build-the-initiative-tag-concept-the-b9343a</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td><code>42bf9eee</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/build-the-initiative-tag-concept-the-b9343a (was 42bf9eee).</td></tr>
+<tr><td><code>wtgui/fresh-tree-from-agent-worktree-gui-main-8b0057</code></td><td><code>main</code></td><td>record</td><td><code>91ff4dbf</code></td><td class="ok">0</td><td>kept: origin carries it</td></tr>
+<tr><td><code>wtgui/land-the-turnover-branch-20261127-1422-8feef4</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td><code>f9ab2921</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/land-the-turnover-branch-20261127-1422-8feef4 (was f9ab2921).</td></tr>
+<tr><td><code>wtgui/make-the-worktree-chart-s-legend-74f805</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td><code>463b9d0d</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/make-the-worktree-chart-s-legend-74f805 (was 463b9d0d).</td></tr>
+<tr><td><code>wtgui/pad-clip-an-appended-note-journal-the-ac7db4</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td><code>3128389a</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/pad-clip-an-appended-note-journal-the-ac7db4 (was 3128389a).</td></tr>
+<tr><td><code>wtgui/read-row-528-s-detail-first-then-the-9ba869</code></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>record</td><td><code>df528575</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-528-s-detail-first-then-the-9ba869 (was df528575).</td></tr>
+<tr><td><code>wtgui/read-row-529-s-detail-and-cut-1-s-report-1faeb7</code></td><td><code>20261128_1208_HON5PN-5_module-separation-public</code></td><td>record</td><td><code>7ddca110</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-529-s-detail-and-cut-1-s-report-1faeb7 (was 7ddca110).</td></tr>
+<tr><td><code>wtgui/read-row-529-s-detail-cut-1-s-report-and-42e415</code></td><td><code>20261128_1208_HON5PN-5_module-separation-public</code></td><td>record</td><td><code>8b6f9ea1</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-529-s-detail-cut-1-s-report-and-42e415 (was 8b6f9ea1).</td></tr>
+<tr><td><code>wtgui/read-row-529-s-detail-first-then-the-020920</code></td><td><code>20261128_1208_HON5PN-5_module-separation-public</code></td><td>record</td><td><code>560ea5c4</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-529-s-detail-first-then-the-020920 (was 560ea5c4).</td></tr>
+<tr><td><code>wtgui/read-row-536-s-detail-and-cut-1-s-own-7fe317</code></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>record</td><td><code>92464979</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-536-s-detail-and-cut-1-s-own-7fe317 (was 92464979).</td></tr>
+<tr><td><code>wtgui/read-row-536-s-detail-first-then-the-785055</code></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>record</td><td><code>90c6aee3</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-536-s-detail-first-then-the-785055 (was 90c6aee3).</td></tr>
+<tr><td><code>wtgui/read-row-551-s-detail-first-then-row-662-ab91a4</code></td><td><code>20261128_1452_TASK-551_read-row-551-s-detail-fi</code></td><td>record</td><td><code>336793b7</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-551-s-detail-first-then-row-662-ab91a4 (was 336793b7).</td></tr>
+<tr><td><code>wtgui/read-row-657-s-detail-first-including-9e4e10</code></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>record</td><td><code>2d126ca8</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-657-s-detail-first-including-9e4e10 (was 2d126ca8).</td></tr>
+<tr><td><code>wtgui/read-row-664-s-detail-first-30d4dc</code></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>record</td><td><code>9ec5d6db</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-664-s-detail-first-30d4dc (was 9ec5d6db).</td></tr>
+<tr><td><code>wtgui/read-row-672-s-detail-first-a61370</code></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>record</td><td><code>8a4f962c</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/read-row-672-s-detail-first-a61370 (was 8a4f962c).</td></tr>
+<tr><td><code>wtgui/row-403-is-the-complete-brief-the-4d26ec</code></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>record</td><td><code>2ffacfef</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/row-403-is-the-complete-brief-the-4d26ec (was 2ffacfef).</td></tr>
+<tr><td><code>wtgui/row-404-is-the-complete-brief-now-with-a-898a55</code></td><td><code>main</code></td><td>merge-base</td><td><code>bcb27eda</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/row-404-is-the-complete-brief-now-with-a-898a55 (was bcb27eda).</td></tr>
+<tr><td><code>wtgui/speed-up-panel-reads</code></td><td><code>main</code></td><td>merge-base</td><td><code>623f3864</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/speed-up-panel-reads (was 623f3864).</td></tr>
+<tr><td><code>wtgui/the-initiatives-tab-fold-the-project-6de23b</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td><code>f9ab2921</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/the-initiatives-tab-fold-the-project-6de23b (was f9ab2921).</td></tr>
+<tr><td><code>wtgui/transcript-search-the-results-popover-d1ab23</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td><code>5a133cab</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/transcript-search-the-results-popover-d1ab23 (was 5a133cab).</td></tr>
+<tr><td><code>wtgui/turnover-chip-bar-put-the-project-s-657750</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td><code>63ca119a</code></td><td class="ok">0</td><td>deleted: Deleted branch wtgui/turnover-chip-bar-put-the-project-s-657750 (was 63ca119a).</td></tr>
+</table>
+</div>
+
+<h2>Kept: 120 trees, with the failing reason</h2>
+<p class="note">"ahead" is <code>rev-list --count &lt;parent&gt;..HEAD</code> against the recorded parent, which is the
+number the rule uses. "ahead main" is <code>rev-list --count main..HEAD</code>, the same tree's distance from
+<code>main</code>, so the two can be read against each other. "dirty" is the line count of
+<code>git status --porcelain</code>.</p>
+<div class="scroll">
+<table>
+<tr><th>branch</th><th>parent</th><th>source</th><th>ahead</th><th>ahead main</th><th>dirty</th><th>reason kept</th></tr>
+<tr><td><code>main</code></td><td><code>-</code></td><td>none</td><td class="ok"></td><td>0</td><td>0</td><td class="bad">primary checkout on main (never removable); rev-list count unresolved</td></tr>
+<tr><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td><code>main</code></td><td>record</td><td class="bad">48</td><td>48</td><td>0</td><td class="bad">48 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td><code>main</code></td><td>record</td><td class="bad">19</td><td>19</td><td>0</td><td class="bad">19 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>20261128_1452_TASK-551_read-row-551-s-detail-fi</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/add-tools-measure-console-resize-release-aee5ab</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/approvals-are-not-showing-up-in-the-a30f8d</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/build-the-collisions-button-for-the-303886</code></td><td><code>main</code></td><td>record</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/build-the-permissions-header-button-here-cff1fc</code></td><td><code>origin/main</code></td><td>record</td><td class="ok"></td><td>5</td><td>0</td><td class="bad">parent branch origin/main is missing locally; rev-list count unresolved</td></tr>
+<tr><td><code>wtgui/build-the-three-tree-kinds-and-the-f44376</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/close-the-four-latent-console-corner-f38d1b</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/console-jitter-deep-dive-diagnose-do-not-1b5c8b</code></td><td><code>main</code></td><td>record</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/continue-the-console-corner-s-second-7e5da4</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/cut-the-cold-load-freeze</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/fix-console-corner-second-defect-351a8b</code></td><td><code>main</code></td><td>merge-base</td><td class="ok">0</td><td>0</td><td>2</td><td class="bad">2 uncommitted/untracked entries</td></tr>
+<tr><td><code>wtgui/fix-folded-thought-row-flicker-while-4e2781</code></td><td><code>main</code></td><td>record</td><td class="ok">0</td><td>0</td><td>6</td><td class="bad">6 uncommitted/untracked entries</td></tr>
+<tr><td><code>wtgui/fix-heap-oom</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/fix-the-console-corner-s-release-bounce-c559c1</code></td><td><code>main</code></td><td>record</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/implement-row-402-landing-brief-492ab8</code></td><td><code>main</code></td><td>record</td><td class="ok">0</td><td>0</td><td>40</td><td class="bad">40 uncommitted/untracked entries</td></tr>
+<tr><td><code>wtgui/initiatives-the-branch-name-links-to-its-67f4d5</code></td><td><code>main</code></td><td>record</td><td class="bad">4</td><td>4</td><td>1</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main; 1 uncommitted/untracked entry</td></tr>
+<tr><td><code>wtgui/maintenance-boot-lazy</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/maintenance-sessions</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/maintenance-sessions-batch</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/make-a-stuck-turn-reapable-in-the-panel-21fcf1</code></td><td><code>main</code></td><td>record</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/make-the-kind-column-name-what-a-tree-87bc8d</code></td><td><code>main</code></td><td>record</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/page-timing-survives-a-reload</code></td><td><code>main</code></td><td>merge-base</td><td class="ok">0</td><td>0</td><td>2381</td><td class="bad">2381 uncommitted/untracked entries</td></tr>
+<tr><td><code>wtgui/panel-load-batch</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/perf-log-opt-in</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/queue-card-every-agent-on-its-own-line-71b771</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td class="bad">28</td><td>3</td><td>0</td><td class="bad">28 commit(s) not in 20261127_1422_TASK-371_build-the-initiative-tag; HEAD not reachable from 20261127_1422_TASK-371_build-the-initiative-tag</td></tr>
+<tr><td><code>wtgui/re-issue-of-354-third-cut-ae2952</code></td><td><code>main</code></td><td>record</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-295-first-it-carries-the-614492</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-296-first-it-carries-the-868811</code></td><td><code>main</code></td><td>record</td><td class="bad">5</td><td>5</td><td>0</td><td class="bad">5 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-297-first-it-carries-both-578ee7</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-300-first-b97581</code></td><td><code>main</code></td><td>record</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-301-first-123014</code></td><td><code>main</code></td><td>record</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-310-first-bb5aa4</code></td><td><code>main</code></td><td>record</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-311-first-88efbf</code></td><td><code>main</code></td><td>record</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-314-first-8ab138</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-315-first-c03227</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-316-first-then-read-both-d1f9bc</code></td><td><code>main</code></td><td>record</td><td class="bad">8</td><td>8</td><td>0</td><td class="bad">8 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-319-first-92cdd3</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-323-first-its-detail-now-e16365</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-327-first-and-read-lib-2d47da</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-queue-row-332-first-74fa36</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-row-518-s-detail-first-0b559a</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">316</td><td>316</td><td>0</td><td class="bad">316 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-520-s-detail-first-386c3e</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">321</td><td>321</td><td>0</td><td class="bad">321 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-524-s-detail-first-00bb20</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">328</td><td>328</td><td>0</td><td class="bad">328 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-528-s-detail-first-then-read-0ee05c</code></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>record</td><td class="ok">0</td><td>17</td><td>0</td><td class="bad">live run names this tree</td></tr>
+<tr><td><code>wtgui/read-row-547-s-detail-first-6334f7</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">307</td><td>307</td><td>0</td><td class="bad">307 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-573-s-detail-first-95537b</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">317</td><td>317</td><td>0</td><td class="bad">317 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-574-s-detail-first-5bb61c</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">316</td><td>316</td><td>0</td><td class="bad">316 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-643-s-detail-first-d6521e</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">332</td><td>332</td><td>0</td><td class="bad">332 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-650-s-detail-first-including-7d0f2f</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">326</td><td>326</td><td>0</td><td class="bad">326 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-660-s-detail-first-b21cb5</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">346</td><td>346</td><td>0</td><td class="bad">346 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/read-row-662-s-detail-first-c12b64</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/read-row-676-s-detail-first-then-rows-0cdf13</code></td><td><code>main</code></td><td>record</td><td class="ok">0</td><td>0</td><td>0</td><td class="bad">live run names this tree</td></tr>
+<tr><td><code>wtgui/read-row-680-s-detail-first-9e24f6</code></td><td><code>main</code></td><td>record</td><td class="ok">0</td><td>0</td><td>0</td><td class="bad">live run names this tree</td></tr>
+<tr><td><code>wtgui/refine-the-three-kind-model-that-pr-931-f05863</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/remove-the-human-button-from-the-f302c9</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/report-only-row-nothing-lands-no-public-c7afbf</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">27</td><td>27</td><td>0</td><td class="bad">27 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</code></td><td><code>main</code></td><td>merge-base</td><td class="ok">0</td><td>0</td><td>1</td><td class="bad">1 uncommitted/untracked entry</td></tr>
+<tr><td><code>wtgui/row-400-is-the-complete-brief-a-settled-9f2e0e</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/row-401-is-the-research-brief-you-asked-90a37b</code></td><td><code>main</code></td><td>record</td><td class="bad">5</td><td>5</td><td>0</td><td class="bad">5 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/row-402-is-the-complete-brief-a-landing-af33fa</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">58</td><td>58</td><td>0</td><td class="bad">58 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-402-s-first-run-was-killed-at-its-2h-0a2a6b</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">25</td><td>25</td><td>0</td><td class="bad">25 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-404-is-re-scoped-and-its-lane-is-641bbc</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">25</td><td>25</td><td>0</td><td class="bad">25 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-405-is-the-complete-brief-review-the-dc1b96</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">4</td><td>4</td><td>0</td><td class="bad">4 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-406-is-the-complete-brief-turnover-b57906</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">125</td><td>125</td><td>0</td><td class="bad">125 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-411-is-the-complete-brief-the-turn-8c3221</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">7</td><td>7</td><td>0</td><td class="bad">7 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-412-is-the-complete-brief-a-watchdog-dfe6da</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">10</td><td>10</td><td>0</td><td class="bad">10 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-412-is-the-complete-brief-watchdog-ef231a</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">179</td><td>179</td><td>0</td><td class="bad">179 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-416-is-the-complete-brief-the-808d2d</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">147</td><td>147</td><td>0</td><td class="bad">147 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-419-is-the-complete-brief-a-refused-ef7aa9</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">157</td><td>157</td><td>0</td><td class="bad">157 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-438-is-the-complete-brief-27-tools-597381</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">26</td><td>26</td><td>0</td><td class="bad">26 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-443-is-the-complete-brief-the-queue-131c33</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">25</td><td>25</td><td>0</td><td class="bad">25 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-444-is-the-complete-brief-the-board-9e1458</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">255</td><td>255</td><td>0</td><td class="bad">255 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-445-is-the-complete-brief-break-the-ffbf80</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">114</td><td>114</td><td>0</td><td class="bad">114 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-446-is-the-complete-brief-dissolve-f10ff3</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">120</td><td>120</td><td>0</td><td class="bad">120 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-452-is-the-complete-brief-two-3603fa</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">155</td><td>155</td><td>0</td><td class="bad">155 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-470-is-the-complete-brief-verify-7776fa</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">171</td><td>171</td><td>0</td><td class="bad">171 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-489-is-the-complete-brief-three-8d950d</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">64</td><td>64</td><td>0</td><td class="bad">64 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-491-is-the-complete-brief-implement-8844bc</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">111</td><td>111</td><td>0</td><td class="bad">111 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-497-is-the-complete-brief-every-011b0e</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">117</td><td>117</td><td>0</td><td class="bad">117 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-507-is-one-cut-of-the-module-13f27f</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">180</td><td>180</td><td>0</td><td class="bad">180 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-507-is-the-complete-brief-one-cut-of-9757ed</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">66</td><td>66</td><td>0</td><td class="bad">66 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-508-is-the-second-cut-of-lib-fa1eaa</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">198</td><td>198</td><td>0</td><td class="bad">198 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-509-is-the-complete-brief-one-cut-of-0cce7c</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">104</td><td>104</td><td>2</td><td class="bad">104 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete; 2 uncommitted/untracked entries</td></tr>
+<tr><td><code>wtgui/row-509-is-the-complete-brief-one-cut-of-51673d</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">118</td><td>118</td><td>0</td><td class="bad">118 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-510-is-one-cut-of-the-module-944684</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">157</td><td>157</td><td>0</td><td class="bad">157 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-512-is-the-second-cut-of-lib-restart-9cdf37</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">243</td><td>243</td><td>0</td><td class="bad">243 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-513-is-one-cut-of-the-module-32d2d0</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">238</td><td>238</td><td>0</td><td class="bad">238 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-514-is-the-second-cut-of-lib-2aca2b</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">239</td><td>239</td><td>0</td><td class="bad">239 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-514-is-the-second-cut-of-lib-61ae03</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">246</td><td>246</td><td>0</td><td class="bad">246 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-515-is-one-cut-of-the-module-5a9f60</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">239</td><td>239</td><td>2</td><td class="bad">239 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete; 2 uncommitted/untracked entries</td></tr>
+<tr><td><code>wtgui/row-516-is-the-second-cut-of-routes-2afe1d</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">243</td><td>243</td><td>0</td><td class="bad">243 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-516-is-the-second-cut-of-routes-8f3391</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">243</td><td>243</td><td>0</td><td class="bad">243 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-521-is-the-first-cut-of-public-b5bc56</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">274</td><td>274</td><td>0</td><td class="bad">274 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-523-is-the-first-cut-of-public-core-79e439</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">274</td><td>274</td><td>0</td><td class="bad">274 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-525-is-the-complete-brief-split-62ca65</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">146</td><td>146</td><td>0</td><td class="bad">146 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-525-is-the-complete-brief-split-e5d42c</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">73</td><td>73</td><td>0</td><td class="bad">73 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-530-is-one-cut-of-the-module-6bca0b</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">174</td><td>174</td><td>0</td><td class="bad">174 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-532-is-one-cut-of-the-module-6d404d</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">157</td><td>157</td><td>0</td><td class="bad">157 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-533-is-one-cut-of-the-module-59290b</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">212</td><td>212</td><td>0</td><td class="bad">212 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-538-is-one-cut-of-the-module-13f5d5</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">159</td><td>159</td><td>0</td><td class="bad">159 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-539-is-one-cut-of-the-module-b5e8a7</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">280</td><td>280</td><td>0</td><td class="bad">280 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-569-is-the-complete-brief-npm-test-4d29a0</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">124</td><td>124</td><td>0</td><td class="bad">124 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-572-is-the-complete-brief-verify-css-9a1965</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">280</td><td>280</td><td>0</td><td class="bad">280 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-578-is-the-complete-brief-get-api-6662da</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">129</td><td>129</td><td>0</td><td class="bad">129 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-587-is-the-complete-brief-test-2ff6b4</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">152</td><td>152</td><td>0</td><td class="bad">152 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-591-is-the-complete-brief-the-stall-5004a9</code></td><td><code>20261127_2134_TASK-405_row-405-is-the-complete</code></td><td>record</td><td class="bad">233</td><td>233</td><td>0</td><td class="bad">233 commit(s) not in 20261127_2134_TASK-405_row-405-is-the-complete; HEAD not reachable from 20261127_2134_TASK-405_row-405-is-the-complete</td></tr>
+<tr><td><code>wtgui/row-677-detail-is-in-the-queue-file-f1cbe5</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>3</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main; 3 uncommitted/untracked entries</td></tr>
+<tr><td><code>wtgui/settings-maintenance-api</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/settings-maintenance-batch</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">5</td><td>5</td><td>0</td><td class="bad">5 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/settings-maintenance-panel</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/simplify-auto-allowed-review-card-layout-8483b1</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">3</td><td>3</td><td>0</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/split-public-style-css-into-per-surface-b626df</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td class="bad">8</td><td>1</td><td>0</td><td class="bad">8 commit(s) not in 20261127_1422_TASK-371_build-the-initiative-tag; HEAD not reachable from 20261127_1422_TASK-371_build-the-initiative-tag</td></tr>
+<tr><td><code>wtgui/the-host-chip-on-a-newly-cloned-project-516a69</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/the-turnover-chip-row-states-a-falsehood-040d1d</code></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>record</td><td class="ok">0</td><td>42</td><td>14</td><td class="bad">14 uncommitted/untracked entries</td></tr>
+<tr><td><code>wtgui/trim-the-boot-scan</code></td><td><code>main</code></td><td>merge-base</td><td class="bad">1</td><td>1</td><td>0</td><td class="bad">1 commit(s) not in main; HEAD not reachable from main</td></tr>
+<tr><td><code>wtgui/two-fixes-to-the-collision-card-in-this-6093c5</code></td><td><code>main</code></td><td>record</td><td class="bad">3</td><td>3</td><td>1</td><td class="bad">3 commit(s) not in main; HEAD not reachable from main; 1 uncommitted/untracked entry</td></tr>
+<tr><td><code>wtgui/unblock-worktree-creation-in-c-638385</code></td><td><code>main</code></td><td>record</td><td class="bad">2</td><td>2</td><td>0</td><td class="bad">2 commit(s) not in main; HEAD not reachable from main</td></tr>
+</table>
+</div>
+
+<h2>What the kept list says</h2>
+<ul>
+<li><strong>112 of the 120 kept trees hold commits that are not in <code>main</code>.</strong> They are the
+unlanded work, not clutter. The sweep removed only trees whose tip its own parent already contained.</li>
+<li><strong>11 kept trees are dirty</strong>, the largest with 2381 status entries
+(<code>wtgui/page-timing-survives-a-reload</code>, which is also the one worktree marked
+<code>locked initializing</code>; it looks like a checkout mid-restore, with every tracked file staged as deleted).</li>
+<li><strong>57 kept trees name the turnover branch <code>20261127_2134_TASK-405_row-405-is-the-complete</code> as parent.</strong>
+That branch has landed in <code>main</code> and is an ancestor of it, so a count against it also counts main's newer
+commits: the 300-plus numbers in that block are that arithmetic, not 300 commits of their own. Their real distance
+from main is in the "ahead main" column, and it is small. The record is the stale side here, and judging against it
+is the conservative direction: it keeps trees, it never removes one.</li>
+<li><strong>The three TASK turnover trees were treated like any other.</strong> <code>TASK-405</code> qualified (landed in main,
+clean, on origin) so its tree was removed and its branch kept. <code>TASK-371</code> (48 commits not in main) and
+<code>TASK-403</code> (19 commits not in main
+when judged, 22 by 16:02 because the live #528 row is merging into it, and 19 of those commits are not on
+origin) both failed the count and are kept. Deleting
+<code>TASK-403</code>'s tree would have been the one way this sweep could destroy work that exists nowhere else.</li>
+<li><strong>No branch that origin carries was touched</strong>, and no branch checked out in a surviving worktree was deleted.</li>
+<li><strong>The parent record file is append-only and mostly stale.</strong> <code>branch-parents.json</code> holds 500 records;
+after this sweep 300 name a tree that no longer exists and 339 a branch that is gone - of which 23 trees and 21
+branches are this run's. The other <strong>277 tree records and 318 branch records were already dead before it started</strong>.
+It is panel state, so this sweep did not edit it, but a later reader of that file should not treat a record as proof
+that a tree exists.</li>
+</ul>
+
+<h2>Commands, for reproduction</h2>
+<pre>git worktree list --porcelain
+git rev-list --count &lt;parent&gt;..&lt;HEAD&gt;
+git merge-base --is-ancestor &lt;HEAD&gt; &lt;parent&gt;
+git status --porcelain            # inside each tree
+git worktree remove &lt;tree&gt;        # no --force
+git branch -D &lt;branch&gt;            # only after the checks above</pre>
+
+<p class="note">The working data for this page (all 143 rows, statuses, results) is in
+the run's own scratch folder: <code>decision.json</code>,
+<code>statuses.json</code>, <code>removal-results.json</code>.</p>
+
+</body>
+</html>
