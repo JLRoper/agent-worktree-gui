@@ -8,7 +8,7 @@
   "pipeline": {
     "id": "probe-fix-loop",
     "file": "<work>/round-A/pipeline-bundle.json",
-    "sha256": "9589a3e69cf6d2a41d7eccc25d0e9a013eb06867db1dddaa98418109807413d0",
+    "sha256": "9589a3e6-9cf6d2a4-1d7eccc2-5d0e9a01-3eb06867-db1dddaa-98418109-807413d0",
     "document": {
       "id": "probe-fix-loop",
       "title": "Probe, fix, verify — a capped repair loop",
@@ -194,7 +194,7 @@
         "id": "probe",
         "path": "out/probe.json",
         "present": true,
-        "sha256": "511dd08d7c66df2a2258ab28a468c66c67deedfce9a05a154f8397731392e9ae"
+        "sha256": "511dd08d-7c66df2a-2258ab28-a468c66c-67deedfc-e9a05a15-4f839773-1392e9ae"
       },
       "decision": {
         "code": null,
@@ -222,7 +222,7 @@
         "id": "fix",
         "path": "out/fix.json",
         "present": true,
-        "sha256": "671d30422a98b02470ac0368035e6a498fbc166d20c7102df92d80c65ac80d22"
+        "sha256": "671d3042-2a98b024-70ac0368-035e6a49-8fbc166d-20c7102d-f92d80c6-5ac80d22"
       },
       "decision": {
         "code": null,
@@ -250,7 +250,7 @@
         "id": "verify",
         "path": "out/verify.json",
         "present": true,
-        "sha256": "82281e4bada04e6825ad6069339bdc2f96db59e766661a2c35f0b3c158ef4f01"
+        "sha256": "82281e4b-ada04e68-25ad6069-339bdc2f-96db59e7-66661a2c-35f0b3c1-58ef4f01"
       },
       "decision": {
         "code": null,
@@ -278,7 +278,7 @@
         "id": "probe",
         "path": "out/probe.json",
         "present": true,
-        "sha256": "b62ba1ff0b897ef09cc4528920157d6702825558ae74345de1e41f8563599b40"
+        "sha256": "b62ba1ff-0b897ef0-9cc45289-20157d67-02825558-ae74345d-e1e41f85-63599b40"
       },
       "decision": {
         "code": null,
@@ -306,7 +306,7 @@
         "id": "fix",
         "path": "out/fix.json",
         "present": true,
-        "sha256": "4cc1a76bc15014c5331dab7289b3a3838c5ab6f04fe67422d0b3bcf10016e7e6"
+        "sha256": "4cc1a76b-c15014c5-331dab72-89b3a383-8c5ab6f0-4fe67422-d0b3bcf1-0016e7e6"
       },
       "decision": {
         "code": null,
@@ -334,7 +334,7 @@
         "id": "verify",
         "path": "out/verify.json",
         "present": true,
-        "sha256": "38db2871d1598d01252c5d30d5841264a5227a2e25555178bf31fc3ba2a972bd"
+        "sha256": "38db2871-d1598d01-252c5d30-d5841264-a5227a2e-25555178-bf31fc3b-a2a972bd"
       },
       "decision": {
         "code": null,
@@ -362,7 +362,7 @@
         "id": "probe",
         "path": "out/probe.json",
         "present": true,
-        "sha256": "b243e59a7446d3edf8c1dd27044f4a57097626b5f1fcb4a9703ad8f347d81f12"
+        "sha256": "b243e59a-7446d3ed-f8c1dd27-044f4a57-097626b5-f1fcb4a9-703ad8f3-47d81f12"
       },
       "decision": {
         "code": null,
@@ -390,7 +390,7 @@
         "id": "fix",
         "path": "out/fix.json",
         "present": true,
-        "sha256": "26e920e868ba87d96928f77116aa50e1f28103e328bf13c57a6d751463e6d205"
+        "sha256": "26e920e8-68ba87d9-6928f771-16aa50e1-f28103e3-28bf13c5-7a6d7514-63e6d205"
       },
       "decision": {
         "code": null,
@@ -418,7 +418,7 @@
         "id": "verify",
         "path": "out/verify.json",
         "present": true,
-        "sha256": "715720c237078061e01bcdac0c54c490c095d2e73078f017a7864d9a3a37e923"
+        "sha256": "715720c2-37078061-e01bcdac-0c54c490-c095d2e7-3078f017-a7864d9a-3a37e923"
       },
       "decision": {
         "code": "pipeline-cap",
@@ -439,7 +439,7 @@
       "ms": 3928,
       "stdout": [
         "{\"ok\":true,\"stage\":\"probe\",\"visit\":1,\"pass\":4,\"fail\":[\"L4\",\"L5\"]}",
-        "{\"artifact\":\"probe.json\",\"sha256\":\"511dd08d7c66df2a2258ab28a468c66c67deedfce9a05a154f8397731392e9ae\",\"bytes\":2287}"
+        "{\"artifact\":\"probe.json\",\"sha256\":\"511dd08d-7c66df2a-2258ab28-a468c66c-67deedfc-e9a05a15-4f839773-1392e9ae\",\"bytes\":2287}"
       ],
       "stderr": ""
     },
@@ -453,7 +453,7 @@
       "ms": 1643,
       "stdout": [
         "{\"ok\":true,\"stage\":\"fix\",\"visit\":1,\"applied\":6,\"skipped\":0}",
-        "{\"artifact\":\"fix.json\",\"sha256\":\"671d30422a98b02470ac0368035e6a498fbc166d20c7102df92d80c65ac80d22\",\"bytes\":1123}"
+        "{\"artifact\":\"fix.json\",\"sha256\":\"671d3042-2a98b024-70ac0368-035e6a49-8fbc166d-20c7102d-f92d80c6-5ac80d22\",\"bytes\":1123}"
       ],
       "stderr": ""
     },
@@ -467,7 +467,7 @@
       "ms": 3517,
       "stdout": [
         "{\"ok\":true,\"stage\":\"verify\",\"visit\":1,\"fixed\":[\"L4\",\"L5\"],\"still_open\":[],\"regressions\":[]}",
-        "{\"artifact\":\"verify.json\",\"sha256\":\"82281e4bada04e6825ad6069339bdc2f96db59e766661a2c35f0b3c158ef4f01\",\"bytes\":1530}"
+        "{\"artifact\":\"verify.json\",\"sha256\":\"82281e4b-ada04e68-25ad6069-339bdc2f-96db59e7-66661a2c-35f0b3c1-58ef4f01\",\"bytes\":1530}"
       ],
       "stderr": ""
     },
@@ -481,7 +481,7 @@
       "ms": 3213,
       "stdout": [
         "{\"ok\":true,\"stage\":\"probe\",\"visit\":2,\"pass\":6,\"fail\":[]}",
-        "{\"artifact\":\"probe.json\",\"sha256\":\"b62ba1ff0b897ef09cc4528920157d6702825558ae74345de1e41f8563599b40\",\"bytes\":1943}"
+        "{\"artifact\":\"probe.json\",\"sha256\":\"b62ba1ff-0b897ef0-9cc45289-20157d67-02825558-ae74345d-e1e41f85-63599b40\",\"bytes\":1943}"
       ],
       "stderr": ""
     },
@@ -495,7 +495,7 @@
       "ms": 2103,
       "stdout": [
         "{\"ok\":true,\"stage\":\"fix\",\"visit\":2,\"applied\":0,\"skipped\":0}",
-        "{\"artifact\":\"fix.json\",\"sha256\":\"4cc1a76bc15014c5331dab7289b3a3838c5ab6f04fe67422d0b3bcf10016e7e6\",\"bytes\":424}"
+        "{\"artifact\":\"fix.json\",\"sha256\":\"4cc1a76b-c15014c5-331dab72-89b3a383-8c5ab6f0-4fe67422-d0b3bcf1-0016e7e6\",\"bytes\":424}"
       ],
       "stderr": ""
     },
@@ -509,7 +509,7 @@
       "ms": 4398,
       "stdout": [
         "{\"ok\":true,\"stage\":\"verify\",\"visit\":2,\"fixed\":[],\"still_open\":[],\"regressions\":[]}",
-        "{\"artifact\":\"verify.json\",\"sha256\":\"38db2871d1598d01252c5d30d5841264a5227a2e25555178bf31fc3ba2a972bd\",\"bytes\":1432}"
+        "{\"artifact\":\"verify.json\",\"sha256\":\"38db2871-d1598d01-252c5d30-d5841264-a5227a2e-25555178-bf31fc3b-a2a972bd\",\"bytes\":1432}"
       ],
       "stderr": ""
     },
@@ -523,7 +523,7 @@
       "ms": 3385,
       "stdout": [
         "{\"ok\":true,\"stage\":\"probe\",\"visit\":3,\"pass\":6,\"fail\":[]}",
-        "{\"artifact\":\"probe.json\",\"sha256\":\"b243e59a7446d3edf8c1dd27044f4a57097626b5f1fcb4a9703ad8f347d81f12\",\"bytes\":1943}"
+        "{\"artifact\":\"probe.json\",\"sha256\":\"b243e59a-7446d3ed-f8c1dd27-044f4a57-097626b5-f1fcb4a9-703ad8f3-47d81f12\",\"bytes\":1943}"
       ],
       "stderr": ""
     },
@@ -537,7 +537,7 @@
       "ms": 1578,
       "stdout": [
         "{\"ok\":true,\"stage\":\"fix\",\"visit\":3,\"applied\":0,\"skipped\":0}",
-        "{\"artifact\":\"fix.json\",\"sha256\":\"26e920e868ba87d96928f77116aa50e1f28103e328bf13c57a6d751463e6d205\",\"bytes\":424}"
+        "{\"artifact\":\"fix.json\",\"sha256\":\"26e920e8-68ba87d9-6928f771-16aa50e1-f28103e3-28bf13c5-7a6d7514-63e6d205\",\"bytes\":424}"
       ],
       "stderr": ""
     },
@@ -551,7 +551,7 @@
       "ms": 4098,
       "stdout": [
         "{\"ok\":true,\"stage\":\"verify\",\"visit\":3,\"fixed\":[],\"still_open\":[],\"regressions\":[]}",
-        "{\"artifact\":\"verify.json\",\"sha256\":\"715720c237078061e01bcdac0c54c490c095d2e73078f017a7864d9a3a37e923\",\"bytes\":1432}"
+        "{\"artifact\":\"verify.json\",\"sha256\":\"715720c2-37078061-e01bcdac-0c54c490-c095d2e7-3078f017-a7864d9a-3a37e923\",\"bytes\":1432}"
       ],
       "stderr": ""
     }

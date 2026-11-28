@@ -33,7 +33,7 @@
 <thead><tr><th>Phase</th><th>What ran</th><th class="n">In-call ms</th><th>Result</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Guard: <code>pwd</code>, <code>git rev-parse --abbrev-ref HEAD</code>, <code>git rev-parse --short HEAD</code></td><td class="n">n/a</td><td>/c/ProjectDevelopment/agent-worktree-gui, <code>main</code>, <code>ce87716a</code> - correct checkout</td></tr>
-<tr><td>1</td><td>Bare <code>echo</code> with epoch-ms stamps either side</td><td class="n">115</td><td>start 1794442673069, end 1794442673184; a trailing stamp 85 ms later - the whole call window is ~200 ms</td></tr>
+<tr><td>1</td><td>Bare <code>echo</code> with epoch-ms stamps either side</td><td class="n">115</td><td>start 1 794 442 673 069, end 1 794 442 673 184; a trailing stamp 85 ms later - the whole call window is ~200 ms</td></tr>
 <tr><td>2</td><td><code>bash -lc true</code></td><td class="n">1616</td><td>Exit 0. Login-shell startup alone, no payload</td></tr>
 <tr><td>3</td><td><code>kubectl get pods -A --request-timeout=45s</code></td><td class="n">1774</td><td>No current-context; three failed discovery retries, then NotFound</td></tr>
 <tr><td>4</td><td><code>kubectl --kubeconfig ~/.kube/config-sefl-dev.yaml get pods</code></td><td class="n">629</td><td>Fails: <code>lookup cscvk3smgmt.prog.sefl.com: no such host</code></td></tr>

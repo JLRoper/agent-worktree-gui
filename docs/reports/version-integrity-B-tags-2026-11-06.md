@@ -12,7 +12,7 @@
 Lane B of the version-integrity sweep. **Read-only**: no tag was created, moved, retargeted or deleted, and
 nothing was pushed. Every command below is a read; the only network call is `git fetch --no-tags origin main`.
 
-- measured ref: `origin/main` = `cf5bf582a1eff4125333bf56e80e8a464f67009d` — `package.json` **`1.34.0`** at 337 versions
+- measured ref: `origin/main` = `cf5bf582-a1eff412-5333bf56-e80e8a46-4f67009d` — `package.json` **`1.34.0`** at 337 versions
 - this landing branch's HEAD: `603617b`, cut from an older main
 - **snapshot instant: 2026-11-06T03:25:57Z** — every count in this document is that instant, because the tag set moved under
   the run (§0)
@@ -71,11 +71,11 @@ its own target (0 self-contradicting).
 ## 2. The one published anchor that points off main: `v1.32.1`
 
 ```
-tag object  b3ebd9e0297f010f4f7e9556e39b9112de8d93f2   (live; what origin publishes)
-  -> commit 39d2e523af3055ec456fde90f1a8029e12d2df16   chore: 1.32.1 — the version this landing carries
+tag object  b3ebd9e0-297f010f-4f7e9556-e39b9112-de8d93f2   (live; what origin publishes)
+  -> commit 39d2e523-af3055ec-456fde90-f1a8029e-12d2df16   chore: 1.32.1 — the version this landing carries
                                                        NOT an ancestor of origin/main
 main's anchor for the same number:
-  -> commit 946578704c0cae579ba25eed91ca74bb50164be6   chore: 1.32.1 — the version this landing carries
+  -> commit 94657870-4c0cae57-9ba25eed-91ca74bb-50164be6   chore: 1.32.1 — the version this landing carries
                                                        parent 603617b; origin/main's first declaration
 ```
 
@@ -89,8 +89,8 @@ there.
 
 | object | names | tagger date |
 |---|---|---|
-| `b3ebd9e0297f010f4f7e9556e39b9112de8d93f2` | `39d2e523` (off main) | 2026-11-06T01:35:16Z |
-| `0a0077b5bb6ae592a589245d0593df612d3e6ab6` | `94657870` (main's commit) | 2026-11-06T01:38:28Z |
+| `b3ebd9e0-297f010f-4f7e9556-e39b9112-de8d93f2` | `39d2e523` (off main) | 2026-11-06T01:35:16Z |
+| `0a0077b5-bb6ae592-a589245d-0593df61-2d3e6ab6` | `94657870` (main's commit) | 2026-11-06T01:38:28Z |
 
 The correct object is the **later** one. The loose ref file `.git/refs/tags/v1.32.1` was written at 20:44:03.046
 local (01:44:03Z) — the same second as `.git/refs/tags/v1.30.4` and `v1.31.0`, i.e. three tag refs rewritten in
@@ -123,15 +123,15 @@ and the tag itself removed.
 
 | tag | tag object | target | published | reachable from | verdict |
 |---|---|---|---|---|---|
-| `v1.8.3` | `b496c9ab07db` | `ea16b282d35cb8f9bcd80c7a7f1872cf061c8ea8` | no | nothing (tag only) | dead number |
-| `v1.23.1` | `d52641175bb8` | `988d8494f5a6f173ae2e6303ab26581775c8849d` | no | nothing (tag only) | dead number |
-| `v1.27.2` | `d6173e111bbd` | `6411577947e8d9c50f53d197a3607de010113e03` | no | nothing (tag only) | dead number |
-| `v1.32.3` | `c47afa1f7238` | `ea15bb1de2cba3740f01929f8ca3951766576c58` | no | `wtgui/make-optym-integration-m-b580a2` (tip) | live-lane anchor |
-| `v1.32.5` | `4b18f1baddf2` | `c777f5d6e15df6ac6de23999970bffcb43f569f8` | yes | `wtgui/deep-dive-why-some-assis-e8cb2e` (tip) | live-lane anchor |
-| `v1.32.7` | `10b5bc8c54c6` | `68e6a5e5c90ba1bb0876af509151a9d52bd85e8b` | yes | `wtgui/a-repair-turn-must-not-c-aa2953` (tip) | live-lane anchor |
-| `v1.33.0` | `8acc2855f7a0` | `e52a88c0873cdecdeb8abbc820f37dbad33729a1` | no | nothing (tag only) | dead number |
-| `v1.33.2` | `e26c6d1585d1` | `2cb4ddc13e6d593eb30655ae159594a4aba40951` | yes | `wtgui/let-each-assistant-be-re-b279a4` (tip) | live-lane anchor |
-| `v1.35.0` | `4b174d302f6f` | `f74f61f647867021528d41cbe9bbb7aef40408c9` | no | `wtgui/hold-a-pipeline-row-on-i-04c7d1` (tip) | live-lane anchor |
+| `v1.8.3` | `b496c9ab07db` | `ea16b282-d35cb8f9-bcd80c7a-7f1872cf-061c8ea8` | no | nothing (tag only) | dead number |
+| `v1.23.1` | `d52641175bb8` | `988d8494-f5a6f173-ae2e6303-ab265817-75c8849d` | no | nothing (tag only) | dead number |
+| `v1.27.2` | `d6173e111bbd` | `64115779-47e8d9c5-0f53d197-a3607de0-10113e03` | no | nothing (tag only) | dead number |
+| `v1.32.3` | `c47afa1f7238` | `ea15bb1d-e2cba374-0f01929f-8ca39517-66576c58` | no | `wtgui/make-optym-integration-m-b580a2` (tip) | live-lane anchor |
+| `v1.32.5` | `4b18f1baddf2` | `c777f5d6-e15df6ac-6de23999-970bffcb-43f569f8` | yes | `wtgui/deep-dive-why-some-assis-e8cb2e` (tip) | live-lane anchor |
+| `v1.32.7` | `10b5bc8c54c6` | `68e6a5e5-c90ba1bb-0876af50-9151a9d5-2bd85e8b` | yes | `wtgui/a-repair-turn-must-not-c-aa2953` (tip) | live-lane anchor |
+| `v1.33.0` | `8acc2855f7a0` | `e52a88c0-873cdecd-eb8abbc8-20f37dba-d33729a1` | no | nothing (tag only) | dead number |
+| `v1.33.2` | `e26c6d1585d1` | `2cb4ddc1-3e6d593e-b30655ae-159594a4-aba40951` | yes | `wtgui/let-each-assistant-be-re-b279a4` (tip) | live-lane anchor |
+| `v1.35.0` | `4b174d302f6f` | `f74f61f6-47867021-528d41cb-e9bbb7ae-f40408c9` | no | `wtgui/hold-a-pipeline-row-on-i-04c7d1` (tip) | live-lane anchor |
 
 **Published but held: `v1.32.5`, `v1.32.7`, `v1.33.2`.** Pushed to `origin` while the commit it names is not on main — the case the brief asks about directly. A published tag naming a number main does not carry is harmless only while the lane is unlanded: every clone now carries it, so the post-merge re-anchor becomes a force-push of a ref somebody else may already have fetched, and a clone that never re-fetches keeps the branch sha.
 
@@ -192,9 +192,9 @@ The brief named four tags to check; measurement disagrees with three.
 | brief said | measured | what the sha actually is |
 |---|---|---|
 | remote `v1.32.1` peels to `39d2e523`, not on main | **true** | §2; the tag object is `b3ebd9e0`, the commit `39d2e523` |
-| `v1.30.4` on `83463d4` | **false** | `v1.30.4` peels to `3db5e284b2c39385bb05e6675f92b5f9f39f08b3`, on main, correct. `83463d4afc` was the tip of `wtgui/make-optym-integration-m-b580a2` at the first read (PR #454 merged, `git cherry` printed `-`) — an untagged twin of the same bump. That branch was then rebased and bumped onward, leaving `83463d4` unreachable. Either way it was a branch commit, never a tag target |
-| `v1.31.0` on `0af857bd` | **false** | `v1.31.0` peels to `15c10407750d56987d7533f602cbb8c2ad62d502`, on main, correct. `0af857bd3f` is a commit **no ref contains** (dangling after a rewrite) that carries a `1.31.0` bump and no tag |
-| orphans `v1.8.3`/`v1.23.1`/`v1.27.1`/`v1.28.0` | **two of four wrong** | `v1.8.3` and `v1.23.1` are dead numbers (§3). `v1.27.1` (`f67ce5c7` → `dfae827e8a`) and `v1.28.0` (`54d1d260` → `600fbc4640`) are both on main, tagged at their own bump commits, no finding. The third dead number is **`v1.27.2`** (`6411577947e8d9c50f53d197a3607de010113e03`), not `v1.27.1` |
+| `v1.30.4` on `83463d4` | **false** | `v1.30.4` peels to `3db5e284-b2c39385-bb05e667-5f92b5f9-f39f08b3`, on main, correct. `83463d4afc` was the tip of `wtgui/make-optym-integration-m-b580a2` at the first read (PR #454 merged, `git cherry` printed `-`) — an untagged twin of the same bump. That branch was then rebased and bumped onward, leaving `83463d4` unreachable. Either way it was a branch commit, never a tag target |
+| `v1.31.0` on `0af857bd` | **false** | `v1.31.0` peels to `15c10407-750d5698-7d7533f6-02cbb8c2-ad62d502`, on main, correct. `0af857bd3f` is a commit **no ref contains** (dangling after a rewrite) that carries a `1.31.0` bump and no tag |
+| orphans `v1.8.3`/`v1.23.1`/`v1.27.1`/`v1.28.0` | **two of four wrong** | `v1.8.3` and `v1.23.1` are dead numbers (§3). `v1.27.1` (`f67ce5c7` → `dfae827e8a`) and `v1.28.0` (`54d1d260` → `600fbc4640`) are both on main, tagged at their own bump commits, no finding. The third dead number is **`v1.27.2`** (`64115779-47e8d9c5-0f53d197-a3607de0-10113e03`), not `v1.27.1` |
 
 `git cat-file -t` on every sha above returns `commit`. The two "mystery" shas are real commits with the expected
 subjects, which is how a branch tip and a dangling twin get mistaken for tag targets — the same confusion, in
@@ -263,7 +263,7 @@ Two things the gate does **not** treat as missing, both present here:
 ```
 $ node tools/verify-version-tags.mjs --ref cf5bf582a1ef   # the snapshot commit
 version-tags: 337 version bumps in package.json's history (v0.1.0 .. v1.34.0), 336 tagged and annotated at the commit that first declared them
-  9 tags name a version cf5bf582a1eff4125333bf56e80e8a464f67009d does not carry yet, each at a commit whose package.json declares it (held on a branch): v1.23.1@988d8494, v1.27.2@64115779, v1.32.3@ea15bb1d, v1.32.5@c777f5d6, v1.32.7@68e6a5e5, v1.33.0@e52a88c0, and 3 more
+  9 tags name a version cf5bf582-a1eff412-5333bf56-e80e8a46-4f67009d does not carry yet, each at a commit whose package.json declares it (held on a branch): v1.23.1@988d8494, v1.27.2@64115779, v1.32.3@ea15bb1d, v1.32.5@c777f5d6, v1.32.7@68e6a5e5, v1.33.0@e52a88c0, and 3 more
   wrong-commit v1.32.1 points at 39d2e523af, but 1.32.1 first appeared at 946578704c
 
 FAIL — 1 finding across 337 version bumps
@@ -470,7 +470,7 @@ v0.36.0    c6544c96ea0d d1aa72a21f7c yes   yes ok
 v0.36.1    3ecc610cf4bb 7090c01c405f yes   yes ok
 v0.37.0    1a9ada8cbbf1 84ca277c051c yes   yes ok
 v0.37.1    6af2315feec4 d48e23076c3c yes   yes ok
-v0.38.0    450984849512 244224713da4 yes   yes ok
+v0.38.0    450 984 849 512 244224713da4 yes   yes ok
 v0.38.1    c574723b2f17 81fd8053f791 yes   yes ok
 v0.39.0    37f7b1584842 9689b51e55d1 yes   yes ok
 v0.39.1    74a7cfffdbea 4194b3f851fd yes   yes ok
@@ -520,7 +520,7 @@ v0.53.1    0d5504f4c6c4 23bdd104e7b8 yes   yes ok
 v0.53.2    444e43fed992 622940f1ff17 yes   yes ok
 v0.53.3    f3c63bb0a848 28bad77b9cf4 yes   yes ok
 v0.53.4    1970a39122bd 71e188fcc736 yes   yes ok
-v0.54.0    16474125474f 2a0a96ff2084 yes   yes ok
+v0.54.0    16 474 125 474f 2a0a96ff2084 yes   yes ok
 v0.55.0    50185f2bb9b3 75a89f466496 yes   yes ok
 v0.56.0    3faf28738b28 c503b74de302 yes   yes ok
 v0.56.1    e2bc65f64ce8 f94e286dfc19 yes   yes ok
@@ -536,8 +536,8 @@ v0.58.2    1bd2628d580e 18b6a4f9696c yes   yes ok
 v0.58.3    cc6df942bc3b 697881f042dc yes   yes ok
 v0.59.0    f4ac84861bc4 df3b95dbd611 yes   yes ok
 v0.60.0    96160469f01b 7a9959afa876 yes   yes ok
-v0.60.1    f1d4565ea7d8 67659448166b yes   yes ok
-v0.61.0    15790eb9b4ac 208979415263 yes   yes ok
+v0.60.1    f1d4565ea7d8 67 659 448 166b yes   yes ok
+v0.61.0    15790eb9b4ac 208 979 415 263 yes   yes ok
 v0.62.0    ecbe47408677 8aee64a53848 yes   yes ok
 v0.62.1    ee7035f443a3 4294879ee752 yes   yes ok
 v0.62.2    dc204bf35825 69d10e3c53ff yes   yes ok
@@ -591,13 +591,13 @@ v0.73.6    eddf8393244f e97291f71221 yes   yes ok
 v0.73.7    f2d2d22fb892 26c3b1407c0f yes   yes ok
 v0.73.8    26fe5d558516 d86ca819ebdc yes   yes ok
 v0.73.9    84e2e797f299 f75164c0e8e6 yes   yes ok
-v0.74.0    99731730933d 88703ca22989 yes   yes ok
+v0.74.0    99 731 730 933d 88703ca22989 yes   yes ok
 v0.75.0    d21b14164be5 dd11c9f9aa2d yes   yes ok
 v0.76.0    b4ad5e141642 eeec9febce07 yes   yes ok
 v0.77.0    5b2e83eb8fcb ab2db8c4a102 yes   yes ok
 v0.77.1    1b7c8e3faeab c652f51efed9 yes   yes ok
 v0.77.2    f80ed6a481bd 4ba624e47192 yes   yes ok
-v0.78.0    26906645439e e544b436c379 yes   yes ok
+v0.78.0    26 906 645 439e e544b436c379 yes   yes ok
 v0.78.1    4073370e1b1b fd36130900d1 yes   yes ok
 v0.78.2    20aad43b5cbf 7836d7107d5b yes   yes ok
 v0.79.0    88a51561a8d7 2700cc4de418 yes   yes ok
@@ -729,7 +729,7 @@ v1.28.0    54d1d26060e8 600fbc4640cb yes   yes ok
 v1.28.1    203a47dd83b2 72feecdd3d05 yes   yes ok
 v1.28.2    ce8f7855cd17 942f86df8a05 yes   yes ok
 v1.28.3    b81fa8e48105 caebf19467a7 yes   yes ok
-v1.29.0    bfee55065e52 915564611155 yes   yes ok
+v1.29.0    bfee55065e52 915 564 611 155 yes   yes ok
 v1.30.0    0190588539ce 1bb76d62a1d6 yes   yes ok
 v1.30.2    246c6cdd8a45 c1bba49a65d9 yes   yes ok
 v1.30.3    c711ee87a039 811799c671ee yes   yes ok

@@ -30,7 +30,7 @@ Two claims in the brief did not survive measurement, and the correction is the s
 ```json
 {"id": "755d3a97", "thread": "panel-assistant-2", "assistant": true, "reply": true, "turn": 9,
  "status": "running", "startedAt": "2026-11-03T03:48:47.776Z", "endedAt": null,
- "runId": "run_6780fbfbc16e4c539aa38287c1f5e6b9", "lastSeq": 5, "sessionId": "panel-assistant-2"}
+ "runId": "run_6780fbfb-c16e4c53-9aa38287-c1f5e6b9", "lastSeq": 5, "sessionId": "panel-assistant-2"}
 ```
 
 Every word of that is true of the persisted row, and two of the brief's inferences from it are not. `live` is not a
@@ -41,7 +41,7 @@ this row:
 
 ```json
 "live": {"events": 10, "seq": 9, "stream": "open", "streaming": false, "tool": null,
-         "lastEventAt": 1793678817500}
+         "lastEventAt": 1 793 678 817 500}
 ```
 
 The stream was open and the run was live. What the card did **not show** was an `approval` box, which is the block the

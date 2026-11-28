@@ -4,7 +4,7 @@
     "route": "document",
     "source": {
       "yaml": "<factory>\\docs\\pipeline\\language\\examples\\starters\\poc-breaking-rounds.yaml",
-      "sha256": "bfeaba29b06f84c30e03cd49a7c2ef7c8faadef5d4ead6173b7ec6b1f7ff3951",
+      "sha256": "bfeaba29-b06f84c3-0e03cd49-a7c2ef7c-8faadef5-d4ead617-3b7ec6b1-f7ff3951",
       "lines": 3075,
       "bytes": 131640
     },
@@ -75,7 +75,7 @@
         "job": "job-document-01",
         "status": "done",
         "via": null,
-        "commit": "170a7f3a2af8059d7feb38943b89503864af540a",
+        "commit": "170a7f3a-2af8059d-7feb3894-3b895038-64af540a",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -86,9 +86,9 @@
           "id": "episode-brief",
           "path": "out/{{run_id}}/episode-brief.json",
           "present": true,
-          "sha256": "ef067aea182d8527d542a130b78bf698cd0ff01eccfec5bb9363764436322131",
+          "sha256": "ef067aea-182d8527-d542a130-b78bf698-cd0ff01e-ccfec5bb-93637644-36322131",
           "bytes": null,
-          "commit": "170a7f3a2af8059d7feb38943b89503864af540a",
+          "commit": "170a7f3a-2af8059d-7feb3894-3b895038-64af540a",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -104,7 +104,7 @@
           "fact": {
             "kind": "run-status",
             "status": "done",
-            "detail": "{\"ok\":true,\"stage\":\"S180\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/episode-brief.json\",\"sha256\":\"ef067aea182d8527d542a130b78bf698cd0ff01eccfec5bb9363764436322131\",\"bytes\":160,\"commit\":\"170a7f3a2af8059d7feb38943b89503864af540a\"}",
+            "detail": "{\"ok\":true,\"stage\":\"S180\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/episode-brief.json\",\"sha256\":\"ef067aea-182d8527-d542a130-b78bf698-cd0ff01e-ccfec5bb-93637644-36322131\",\"bytes\":160,\"commit\":\"170a7f3a-2af8059d-7feb3894-3b895038-64af540a\"}",
             "stage": "S180",
             "pipeline": "poc-breaking-rounds",
             "thread": "document-01"
@@ -121,7 +121,7 @@
         "job": "job-document-02",
         "status": "done",
         "via": null,
-        "commit": "7df8a986b28c939bdd0092c42bebf36c893b1ce9",
+        "commit": "7df8a986-b28c939b-dd0092c4-2bebf36c-893b1ce9",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -132,9 +132,9 @@
           "id": "site-ranking",
           "path": "out/{{run_id}}/site-ranking.json",
           "present": true,
-          "sha256": "8d91b8f81c86be42af07374aed0bf8f223a9f125ffd2f9fa83c0fd2b3e0e7820",
+          "sha256": "8d91b8f8-1c86be42-af07374a-ed0bf8f2-23a9f125-ffd2f9fa-83c0fd2b-3e0e7820",
           "bytes": null,
-          "commit": "7df8a986b28c939bdd0092c42bebf36c893b1ce9",
+          "commit": "7df8a986-b28c939b-dd0092c4-2bebf36c-893b1ce9",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -145,10 +145,10 @@
             "artifact": "episode-brief",
             "path": "out/{{run_id}}/episode-brief.json",
             "present": true,
-            "sha256": "ef067aea182d8527d542a130b78bf698cd0ff01eccfec5bb9363764436322131",
+            "sha256": "ef067aea-182d8527-d542a130-b78bf698-cd0ff01e-ccfec5bb-93637644-36322131",
             "edge": "H-180-181",
             "via": "handoff",
-            "commit": "170a7f3a2af8059d7feb38943b89503864af540a"
+            "commit": "170a7f3a-2af8059d-7feb3894-3b895038-64af540a"
           }
         ],
         "inputsDropped": 0,
@@ -177,7 +177,7 @@
         "job": "job-document-03",
         "status": "done",
         "via": null,
-        "commit": "7a5caeaa4266ef074028fdaeed102d32fbd2f4c4",
+        "commit": "7a5caeaa-4266ef07-4028fdae-ed102d32-fbd2f4c4",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -188,9 +188,9 @@
           "id": "round-brief",
           "path": "out/{{run_id}}/r{{round}}/round-brief.json",
           "present": true,
-          "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+          "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
           "bytes": null,
-          "commit": "7a5caeaa4266ef074028fdaeed102d32fbd2f4c4",
+          "commit": "7a5caeaa-4266ef07-4028fdae-ed102d32-fbd2f4c4",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -201,10 +201,10 @@
             "artifact": "site-ranking",
             "path": "out/{{run_id}}/site-ranking.json",
             "present": true,
-            "sha256": "8d91b8f81c86be42af07374aed0bf8f223a9f125ffd2f9fa83c0fd2b3e0e7820",
+            "sha256": "8d91b8f8-1c86be42-af07374a-ed0bf8f2-23a9f125-ffd2f9fa-83c0fd2b-3e0e7820",
             "edge": "H-181-191",
             "via": "handoff",
-            "commit": "7df8a986b28c939bdd0092c42bebf36c893b1ce9"
+            "commit": "7df8a986-b28c939b-dd0092c4-2bebf36c-893b1ce9"
           }
         ],
         "inputsDropped": 0,
@@ -216,7 +216,7 @@
           "fact": {
             "kind": "run-status",
             "status": "done",
-            "detail": "{\"ok\":true,\"stage\":\"S191\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/round-brief.json\",\"sha256\":\"ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981\",\"bytes\":160,\"commit\":\"7a5caeaa4266ef074028fdaeed102d32fbd2f4c4\"}",
+            "detail": "{\"ok\":true,\"stage\":\"S191\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/round-brief.json\",\"sha256\":\"ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981\",\"bytes\":160,\"commit\":\"7a5caeaa-4266ef07-4028fdae-ed102d32-fbd2f4c4\"}",
             "stage": "S191",
             "pipeline": "poc-breaking-rounds",
             "thread": "document-03"
@@ -233,7 +233,7 @@
         "job": "job-document-04",
         "status": "done",
         "via": null,
-        "commit": "73bc6cb56b371ca38ad562adc0fd297bd7e318a2",
+        "commit": "73bc6cb5-6b371ca3-8ad562ad-c0fd297b-d7e318a2",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -244,9 +244,9 @@
           "id": "q1-records",
           "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
           "present": true,
-          "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+          "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
           "bytes": null,
-          "commit": "73bc6cb56b371ca38ad562adc0fd297bd7e318a2",
+          "commit": "73bc6cb5-6b371ca3-8ad562ad-c0fd297b-d7e318a2",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -257,10 +257,10 @@
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": "H-191-192",
             "via": "handoff",
-            "commit": "7a5caeaa4266ef074028fdaeed102d32fbd2f4c4"
+            "commit": "7a5caeaa-4266ef07-4028fdae-ed102d32-fbd2f4c4"
           }
         ],
         "inputsDropped": 0,
@@ -272,7 +272,7 @@
           "fact": {
             "kind": "run-status",
             "status": "done",
-            "detail": "{\"ok\":true,\"stage\":\"S192\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/Q1/records.jsonl\",\"sha256\":\"0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158\",\"bytes\":160,\"commit\":\"73bc6cb56b371ca38ad562adc0fd297bd7e318a2\"}",
+            "detail": "{\"ok\":true,\"stage\":\"S192\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/Q1/records.jsonl\",\"sha256\":\"0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158\",\"bytes\":160,\"commit\":\"73bc6cb5-6b371ca3-8ad562ad-c0fd297b-d7e318a2\"}",
             "stage": "S192",
             "pipeline": "poc-breaking-rounds",
             "thread": "document-04"
@@ -289,7 +289,7 @@
         "job": "job-document-05",
         "status": "done",
         "via": null,
-        "commit": "23cc45c4451585646800dd859cdcd60d5655da23",
+        "commit": "23cc45c4-45158564-6800dd85-9cdcd60d-5655da23",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -300,9 +300,9 @@
           "id": "combined-artefact",
           "path": "out/{{run_id}}/r{{round}}/combined.json",
           "present": true,
-          "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+          "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
           "bytes": null,
-          "commit": "23cc45c4451585646800dd859cdcd60d5655da23",
+          "commit": "23cc45c4-45158564-6800dd85-9cdcd60d-5655da23",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -313,10 +313,10 @@
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": "H-192-198",
             "via": "handoff",
-            "commit": "73bc6cb56b371ca38ad562adc0fd297bd7e318a2"
+            "commit": "73bc6cb5-6b371ca3-8ad562ad-c0fd297b-d7e318a2"
           }
         ],
         "inputsDropped": 0,
@@ -328,7 +328,7 @@
           "fact": {
             "kind": "run-status",
             "status": "done",
-            "detail": "{\"ok\":true,\"stage\":\"S198\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/combined.json\",\"sha256\":\"bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd\",\"bytes\":160,\"commit\":\"23cc45c4451585646800dd859cdcd60d5655da23\"}",
+            "detail": "{\"ok\":true,\"stage\":\"S198\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/combined.json\",\"sha256\":\"bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd\",\"bytes\":160,\"commit\":\"23cc45c4-45158564-6800dd85-9cdcd60d-5655da23\"}",
             "stage": "S198",
             "pipeline": "poc-breaking-rounds",
             "thread": "document-05"
@@ -345,7 +345,7 @@
         "job": "job-document-06",
         "status": "done",
         "via": null,
-        "commit": "7dabdefcfc6c46acc86e622a44a84e5a10fea7aa",
+        "commit": "7dabdefc-fc6c46ac-c86e622a-44a84e5a-10fea7aa",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -356,9 +356,9 @@
           "id": "critique-record",
           "path": "out/{{run_id}}/r{{round}}/critique.json",
           "present": true,
-          "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+          "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
           "bytes": null,
-          "commit": "7dabdefcfc6c46acc86e622a44a84e5a10fea7aa",
+          "commit": "7dabdefc-fc6c46ac-c86e622a-44a84e5a-10fea7aa",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -369,10 +369,10 @@
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": "H-198-199",
             "via": "handoff",
-            "commit": "23cc45c4451585646800dd859cdcd60d5655da23"
+            "commit": "23cc45c4-45158564-6800dd85-9cdcd60d-5655da23"
           }
         ],
         "inputsDropped": 0,
@@ -384,7 +384,7 @@
           "fact": {
             "kind": "run-status",
             "status": "done",
-            "detail": "{\"ok\":true,\"stage\":\"S199\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/critique.json\",\"sha256\":\"560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6\",\"bytes\":160,\"commit\":\"7dabdefcfc6c46acc86e622a44a84e5a10fea7aa\"}",
+            "detail": "{\"ok\":true,\"stage\":\"S199\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/critique.json\",\"sha256\":\"560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6\",\"bytes\":160,\"commit\":\"7dabdefc-fc6c46ac-c86e622a-44a84e5a-10fea7aa\"}",
             "stage": "S199",
             "pipeline": "poc-breaking-rounds",
             "thread": "document-06"
@@ -401,7 +401,7 @@
         "job": "job-document-07",
         "status": "done",
         "via": null,
-        "commit": "76a2a0e5ac130e3db74ba4ee640843a2aa88582d",
+        "commit": "76a2a0e5-ac130e3d-b74ba4ee-640843a2-aa88582d",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -412,9 +412,9 @@
           "id": "verdict",
           "path": "out/{{run_id}}/r{{round}}/verdict.json",
           "present": true,
-          "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+          "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
           "bytes": null,
-          "commit": "76a2a0e5ac130e3db74ba4ee640843a2aa88582d",
+          "commit": "76a2a0e5-ac130e3d-b74ba4ee-640843a2-aa88582d",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -425,10 +425,10 @@
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": "H-199-200",
             "via": "handoff",
-            "commit": "7dabdefcfc6c46acc86e622a44a84e5a10fea7aa"
+            "commit": "7dabdefc-fc6c46ac-c86e622a-44a84e5a-10fea7aa"
           }
         ],
         "inputsDropped": 0,
@@ -457,7 +457,7 @@
         "job": "job-document-08",
         "status": "done",
         "via": null,
-        "commit": "4a144979962bdd648b8a2fed8bc0abebc9d853d2",
+        "commit": "4a144979-962bdd64-8b8a2fed-8bc0abeb-c9d853d2",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -468,9 +468,9 @@
           "id": "authored-decisions",
           "path": "out/{{run_id}}/r{{round}}/authored-decisions.json",
           "present": true,
-          "sha256": "3d2e56f8a2c4f09ea5b0de714eaf78c8275a065ff3d8b1e111eed5cb1ce9f6d0",
+          "sha256": "3d2e56f8-a2c4f09e-a5b0de71-4eaf78c8-275a065f-f3d8b1e1-11eed5cb-1ce9f6d0",
           "bytes": null,
-          "commit": "4a144979962bdd648b8a2fed8bc0abebc9d853d2",
+          "commit": "4a144979-962bdd64-8b8a2fed-8bc0abeb-c9d853d2",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -481,10 +481,10 @@
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": "H-200-201",
             "via": "handoff",
-            "commit": "76a2a0e5ac130e3db74ba4ee640843a2aa88582d"
+            "commit": "76a2a0e5-ac130e3d-b74ba4ee-640843a2-aa88582d"
           }
         ],
         "inputsDropped": 0,
@@ -496,7 +496,7 @@
           "fact": {
             "kind": "run-status",
             "status": "done",
-            "detail": "{\"ok\":true,\"stage\":\"S201\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/authored-decisions.json\",\"sha256\":\"3d2e56f8a2c4f09ea5b0de714eaf78c8275a065ff3d8b1e111eed5cb1ce9f6d0\",\"bytes\":160,\"commit\":\"4a144979962bdd648b8a2fed8bc0abebc9d853d2\"}",
+            "detail": "{\"ok\":true,\"stage\":\"S201\",\"visit\":1,\"round\":1,\"artifact\":\"out/run-1/r1/authored-decisions.json\",\"sha256\":\"3d2e56f8-a2c4f09e-a5b0de71-4eaf78c8-275a065f-f3d8b1e1-11eed5cb-1ce9f6d0\",\"bytes\":160,\"commit\":\"4a144979-962bdd64-8b8a2fed-8bc0abeb-c9d853d2\"}",
             "stage": "S201",
             "pipeline": "poc-breaking-rounds",
             "thread": "document-08"
@@ -513,7 +513,7 @@
         "job": "job-document-09",
         "status": "done",
         "via": null,
-        "commit": "327a3ae8956d4037008b29eb9279a0892aab9371",
+        "commit": "327a3ae8-956d4037-008b29eb-9279a089-2aab9371",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -524,9 +524,9 @@
           "id": "score-record",
           "path": "out/{{run_id}}/r{{round}}/score.json",
           "present": true,
-          "sha256": "1f300ee11150fed109217d82c671777b90e1884c046f38e7dfa5affcdc6b5286",
+          "sha256": "1f300ee1-1150fed1-09217d82-c671777b-90e1884c-046f38e7-dfa5affc-dc6b5286",
           "bytes": null,
-          "commit": "327a3ae8956d4037008b29eb9279a0892aab9371",
+          "commit": "327a3ae8-956d4037-008b29eb-9279a089-2aab9371",
           "blob": null,
           "blobSha256": null,
           "unchanged": false,
@@ -537,10 +537,10 @@
             "artifact": "authored-decisions",
             "path": "out/{{run_id}}/r{{round}}/authored-decisions.json",
             "present": true,
-            "sha256": "3d2e56f8a2c4f09ea5b0de714eaf78c8275a065ff3d8b1e111eed5cb1ce9f6d0",
+            "sha256": "3d2e56f8-a2c4f09e-a5b0de71-4eaf78c8-275a065f-f3d8b1e1-11eed5cb-1ce9f6d0",
             "edge": "H-201-202",
             "via": "handoff",
-            "commit": "4a144979962bdd648b8a2fed8bc0abebc9d853d2"
+            "commit": "4a144979-962bdd64-8b8a2fed-8bc0abeb-c9d853d2"
           }
         ],
         "inputsDropped": 0,
@@ -569,7 +569,7 @@
         "job": "job-document-10",
         "status": null,
         "via": null,
-        "commit": "d51d8e9f5099b49e2ee934a11184df58584ab7f1",
+        "commit": "d51d8e9f-5099b49e-2ee934a1-1184df58-584ab7f1",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-795d6f",
           "branch": "wtgui/you-write-one-brief-from-795d6f",
@@ -582,10 +582,10 @@
             "artifact": "score-record",
             "path": "out/{{run_id}}/r{{round}}/score.json",
             "present": true,
-            "sha256": "1f300ee11150fed109217d82c671777b90e1884c046f38e7dfa5affcdc6b5286",
+            "sha256": "1f300ee1-1150fed1-09217d82-c671777b-90e1884c-046f38e7-dfa5affc-dc6b5286",
             "edge": "H-202-203",
             "via": "handoff",
-            "commit": "327a3ae8956d4037008b29eb9279a0892aab9371"
+            "commit": "327a3ae8-956d4037-008b29eb-9279a089-2aab9371"
           }
         ],
         "inputsDropped": 0,
@@ -673,7 +673,7 @@
         "path": "ledger/gates/G50-run-1.json",
         "at": "2026-11-05T22:50:43.063Z",
         "step": 4,
-        "sha256": "99058cc570c7fad1a21236deb45b4ffac13099ab842eac4a1fdf77c4d09c0b8a",
+        "sha256": "99058cc5-70c7fad1-a21236de-b45b4ffa-c13099ab-842eac4a-1fdf77c4-d09c0b8a",
         "round": 1
       },
       {
@@ -681,7 +681,7 @@
         "path": "ledger/gates/G51-run-1-r1.json",
         "at": "2026-11-05T22:51:11.528Z",
         "step": 10,
-        "sha256": "e8036c4cf5ee6e26a93db1fabaf45732f6d4846ce581aaaf0b4abe3641c3334d",
+        "sha256": "e8036c4c-f5ee6e26-a93db1fa-baf45732-f6d4846c-e581aaaf-0b4abe36-41c3334d",
         "round": 1
       },
       {
@@ -689,7 +689,7 @@
         "path": "ledger/gates/G52-run-1-r1.json",
         "at": "2026-11-05T22:51:31.519Z",
         "step": 13,
-        "sha256": "f9ac96c27ee9cca2625d1dee6afc5367824bccd41ee37c91ace1a9fc20adec57",
+        "sha256": "f9ac96c2-7ee9cca2-625d1dee-6afc5367-824bccd4-1ee37c91-ace1a9fc-20adec57",
         "round": 1
       }
     ],
@@ -977,7 +977,7 @@
     "route": "loop",
     "source": {
       "yaml": "<factory>\\docs\\pipeline\\language\\examples\\starters\\poc-breaking-rounds.yaml",
-      "sha256": "bfeaba29b06f84c30e03cd49a7c2ef7c8faadef5d4ead6173b7ec6b1f7ff3951",
+      "sha256": "bfeaba29-b06f84c3-0e03cd49-a7c2ef7c-8faadef5-d4ead617-3b7ec6b1-f7ff3951",
       "lines": 3075,
       "bytes": 131640
     },
@@ -1041,7 +1041,7 @@
         "job": "job-loop-09",
         "status": "done",
         "via": null,
-        "commit": "2a88552afc2345192c1f4da5254ddc48aa7672e5",
+        "commit": "2a88552a-fc234519-2c1f4da5-254ddc48-aa7672e5",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1052,9 +1052,9 @@
           "id": "q1-records",
           "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
           "present": true,
-          "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+          "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
           "bytes": null,
-          "commit": "2a88552afc2345192c1f4da5254ddc48aa7672e5",
+          "commit": "2a88552a-fc234519-2c1f4da5-254ddc48-aa7672e5",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1065,19 +1065,19 @@
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": "H-191-192",
             "via": "handoff",
-            "commit": "1484acbd013f12da3e1803d01b8ca21ca00542de"
+            "commit": "1484acbd-013f12da-3e1803d0-1b8ca21c-a00542de"
           },
           {
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": null,
             "via": "earlier",
-            "commit": "2d686895432cbed6a7ee49c065f7b3f733fc1b8b"
+            "commit": "2d686895-432cbed6-a7ee49c0-65f7b3f7-33fc1b8b"
           }
         ],
         "inputsDropped": 0,
@@ -1091,8 +1091,8 @@
             "id": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-            "commit": "2a88552afc2345192c1f4da5254ddc48aa7672e5",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+            "commit": "2a88552a-fc234519-2c1f4da5-254ddc48-aa7672e5",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S192",
@@ -1110,7 +1110,7 @@
         "job": "job-loop-10",
         "status": "done",
         "via": null,
-        "commit": "b60382266f1769d4474b3ea4d0dab3817964bbd2",
+        "commit": "b6038226-6f1769d4-474b3ea4-d0dab381-7964bbd2",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1121,9 +1121,9 @@
           "id": "combined-artefact",
           "path": "out/{{run_id}}/r{{round}}/combined.json",
           "present": true,
-          "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+          "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
           "bytes": null,
-          "commit": "b60382266f1769d4474b3ea4d0dab3817964bbd2",
+          "commit": "b6038226-6f1769d4-474b3ea4-d0dab381-7964bbd2",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1134,19 +1134,19 @@
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": "H-192-198",
             "via": "handoff",
-            "commit": "2a88552afc2345192c1f4da5254ddc48aa7672e5"
+            "commit": "2a88552a-fc234519-2c1f4da5-254ddc48-aa7672e5"
           },
           {
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": null,
             "via": "earlier",
-            "commit": "077f5a86cda0e4a7a3a260f4bd35e6f5c7e34e15"
+            "commit": "077f5a86-cda0e4a7-a3a260f4-bd35e6f5-c7e34e15"
           }
         ],
         "inputsDropped": 0,
@@ -1160,8 +1160,8 @@
             "id": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-            "commit": "b60382266f1769d4474b3ea4d0dab3817964bbd2",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+            "commit": "b6038226-6f1769d4-474b3ea4-d0dab381-7964bbd2",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S198",
@@ -1179,7 +1179,7 @@
         "job": "job-loop-11",
         "status": "done",
         "via": null,
-        "commit": "aa23f7085f8e528a33bc366bd594a547726897cc",
+        "commit": "aa23f708-5f8e528a-33bc366b-d594a547-726897cc",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1190,9 +1190,9 @@
           "id": "critique-record",
           "path": "out/{{run_id}}/r{{round}}/critique.json",
           "present": true,
-          "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+          "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
           "bytes": null,
-          "commit": "aa23f7085f8e528a33bc366bd594a547726897cc",
+          "commit": "aa23f708-5f8e528a-33bc366b-d594a547-726897cc",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1203,19 +1203,19 @@
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": "H-198-199",
             "via": "handoff",
-            "commit": "b60382266f1769d4474b3ea4d0dab3817964bbd2"
+            "commit": "b6038226-6f1769d4-474b3ea4-d0dab381-7964bbd2"
           },
           {
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": null,
             "via": "earlier",
-            "commit": "c1ceb0e780b8be091d8b6ad2a5f6ff9f238f7652"
+            "commit": "c1ceb0e7-80b8be09-1d8b6ad2-a5f6ff9f-238f7652"
           }
         ],
         "inputsDropped": 0,
@@ -1229,8 +1229,8 @@
             "id": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-            "commit": "aa23f7085f8e528a33bc366bd594a547726897cc",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+            "commit": "aa23f708-5f8e528a-33bc366b-d594a547-726897cc",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S199",
@@ -1248,7 +1248,7 @@
         "job": "job-loop-12",
         "status": "done",
         "via": null,
-        "commit": "0fea0ac63b72fb1be140070f7d04752663515522",
+        "commit": "0fea0ac6-3b72fb1b-e140070f-7d047526-63515522",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1259,9 +1259,9 @@
           "id": "verdict",
           "path": "out/{{run_id}}/r{{round}}/verdict.json",
           "present": true,
-          "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+          "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
           "bytes": null,
-          "commit": "0fea0ac63b72fb1be140070f7d04752663515522",
+          "commit": "0fea0ac6-3b72fb1b-e140070f-7d047526-63515522",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1272,19 +1272,19 @@
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": "H-199-200",
             "via": "handoff",
-            "commit": "aa23f7085f8e528a33bc366bd594a547726897cc"
+            "commit": "aa23f708-5f8e528a-33bc366b-d594a547-726897cc"
           },
           {
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": null,
             "via": "earlier",
-            "commit": "fe8531704eec4cd1ebbbc68dc1894339220ff984"
+            "commit": "fe853170-4eec4cd1-ebbbc68d-c1894339-220ff984"
           }
         ],
         "inputsDropped": 0,
@@ -1298,8 +1298,8 @@
             "id": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-            "commit": "0fea0ac63b72fb1be140070f7d04752663515522",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+            "commit": "0fea0ac6-3b72fb1b-e140070f-7d047526-63515522",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S200",
@@ -1317,7 +1317,7 @@
         "job": "job-loop-13",
         "status": "done",
         "via": null,
-        "commit": "f3eecf5de196b6399efe4284e3a0c3bdffb7bb1e",
+        "commit": "f3eecf5d-e196b639-9efe4284-e3a0c3bd-ffb7bb1e",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1328,9 +1328,9 @@
           "id": "round-brief",
           "path": "out/{{run_id}}/r{{round}}/round-brief.json",
           "present": true,
-          "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+          "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
           "bytes": null,
-          "commit": "f3eecf5de196b6399efe4284e3a0c3bdffb7bb1e",
+          "commit": "f3eecf5d-e196b639-9efe4284-e3a0c3bd-ffb7bb1e",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1341,19 +1341,19 @@
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": "H-200-191",
             "via": "handoff",
-            "commit": "0fea0ac63b72fb1be140070f7d04752663515522"
+            "commit": "0fea0ac6-3b72fb1b-e140070f-7d047526-63515522"
           },
           {
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": null,
             "via": "earlier",
-            "commit": "1484acbd013f12da3e1803d01b8ca21ca00542de"
+            "commit": "1484acbd-013f12da-3e1803d0-1b8ca21c-a00542de"
           }
         ],
         "inputsDropped": 0,
@@ -1367,8 +1367,8 @@
             "id": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-            "commit": "f3eecf5de196b6399efe4284e3a0c3bdffb7bb1e",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+            "commit": "f3eecf5d-e196b639-9efe4284-e3a0c3bd-ffb7bb1e",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S191",
@@ -1386,7 +1386,7 @@
         "job": "job-loop-14",
         "status": "done",
         "via": null,
-        "commit": "2a88c63a4fa6d3b9ede8d4ffb54ade58c90e0cf1",
+        "commit": "2a88c63a-4fa6d3b9-ede8d4ff-b54ade58-c90e0cf1",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1397,9 +1397,9 @@
           "id": "q1-records",
           "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
           "present": true,
-          "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+          "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
           "bytes": null,
-          "commit": "2a88c63a4fa6d3b9ede8d4ffb54ade58c90e0cf1",
+          "commit": "2a88c63a-4fa6d3b9-ede8d4ff-b54ade58-c90e0cf1",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1410,19 +1410,19 @@
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": "H-191-192",
             "via": "handoff",
-            "commit": "f3eecf5de196b6399efe4284e3a0c3bdffb7bb1e"
+            "commit": "f3eecf5d-e196b639-9efe4284-e3a0c3bd-ffb7bb1e"
           },
           {
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": null,
             "via": "earlier",
-            "commit": "2a88552afc2345192c1f4da5254ddc48aa7672e5"
+            "commit": "2a88552a-fc234519-2c1f4da5-254ddc48-aa7672e5"
           }
         ],
         "inputsDropped": 0,
@@ -1436,8 +1436,8 @@
             "id": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-            "commit": "2a88c63a4fa6d3b9ede8d4ffb54ade58c90e0cf1",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+            "commit": "2a88c63a-4fa6d3b9-ede8d4ff-b54ade58-c90e0cf1",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S192",
@@ -1455,7 +1455,7 @@
         "job": "job-loop-15",
         "status": "done",
         "via": null,
-        "commit": "b5d48222044c462fb67794f24f52f8f7ab3b7caa",
+        "commit": "b5d48222-044c462f-b67794f2-4f52f8f7-ab3b7caa",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1466,9 +1466,9 @@
           "id": "combined-artefact",
           "path": "out/{{run_id}}/r{{round}}/combined.json",
           "present": true,
-          "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+          "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
           "bytes": null,
-          "commit": "b5d48222044c462fb67794f24f52f8f7ab3b7caa",
+          "commit": "b5d48222-044c462f-b67794f2-4f52f8f7-ab3b7caa",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1479,19 +1479,19 @@
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": "H-192-198",
             "via": "handoff",
-            "commit": "2a88c63a4fa6d3b9ede8d4ffb54ade58c90e0cf1"
+            "commit": "2a88c63a-4fa6d3b9-ede8d4ff-b54ade58-c90e0cf1"
           },
           {
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": null,
             "via": "earlier",
-            "commit": "b60382266f1769d4474b3ea4d0dab3817964bbd2"
+            "commit": "b6038226-6f1769d4-474b3ea4-d0dab381-7964bbd2"
           }
         ],
         "inputsDropped": 0,
@@ -1505,8 +1505,8 @@
             "id": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-            "commit": "b5d48222044c462fb67794f24f52f8f7ab3b7caa",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+            "commit": "b5d48222-044c462f-b67794f2-4f52f8f7-ab3b7caa",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S198",
@@ -1524,7 +1524,7 @@
         "job": "job-loop-16",
         "status": "done",
         "via": null,
-        "commit": "7a3c86703e4c2c2ce7718ad92f9c6058a59f027a",
+        "commit": "7a3c8670-3e4c2c2c-e7718ad9-2f9c6058-a59f027a",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1535,9 +1535,9 @@
           "id": "critique-record",
           "path": "out/{{run_id}}/r{{round}}/critique.json",
           "present": true,
-          "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+          "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
           "bytes": null,
-          "commit": "7a3c86703e4c2c2ce7718ad92f9c6058a59f027a",
+          "commit": "7a3c8670-3e4c2c2c-e7718ad9-2f9c6058-a59f027a",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1548,19 +1548,19 @@
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": "H-198-199",
             "via": "handoff",
-            "commit": "b5d48222044c462fb67794f24f52f8f7ab3b7caa"
+            "commit": "b5d48222-044c462f-b67794f2-4f52f8f7-ab3b7caa"
           },
           {
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": null,
             "via": "earlier",
-            "commit": "aa23f7085f8e528a33bc366bd594a547726897cc"
+            "commit": "aa23f708-5f8e528a-33bc366b-d594a547-726897cc"
           }
         ],
         "inputsDropped": 0,
@@ -1574,8 +1574,8 @@
             "id": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-            "commit": "7a3c86703e4c2c2ce7718ad92f9c6058a59f027a",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+            "commit": "7a3c8670-3e4c2c2c-e7718ad9-2f9c6058-a59f027a",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S199",
@@ -1593,7 +1593,7 @@
         "job": "job-loop-17",
         "status": "done",
         "via": null,
-        "commit": "4af884b5ce68f7299d0655e5e6ce5001fe6fa5c7",
+        "commit": "4af884b5-ce68f729-9d0655e5-e6ce5001-fe6fa5c7",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1604,9 +1604,9 @@
           "id": "verdict",
           "path": "out/{{run_id}}/r{{round}}/verdict.json",
           "present": true,
-          "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+          "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
           "bytes": null,
-          "commit": "4af884b5ce68f7299d0655e5e6ce5001fe6fa5c7",
+          "commit": "4af884b5-ce68f729-9d0655e5-e6ce5001-fe6fa5c7",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1617,19 +1617,19 @@
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": "H-199-200",
             "via": "handoff",
-            "commit": "7a3c86703e4c2c2ce7718ad92f9c6058a59f027a"
+            "commit": "7a3c8670-3e4c2c2c-e7718ad9-2f9c6058-a59f027a"
           },
           {
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": null,
             "via": "earlier",
-            "commit": "0fea0ac63b72fb1be140070f7d04752663515522"
+            "commit": "0fea0ac6-3b72fb1b-e140070f-7d047526-63515522"
           }
         ],
         "inputsDropped": 0,
@@ -1643,8 +1643,8 @@
             "id": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-            "commit": "4af884b5ce68f7299d0655e5e6ce5001fe6fa5c7",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+            "commit": "4af884b5-ce68f729-9d0655e5-e6ce5001-fe6fa5c7",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S200",
@@ -1662,7 +1662,7 @@
         "job": "job-loop-18",
         "status": "done",
         "via": null,
-        "commit": "bae68c630f3abdfea2d1193214d514430991b7ef",
+        "commit": "bae68c63-0f3abdfe-a2d11932-14d51443-0991b7ef",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1673,9 +1673,9 @@
           "id": "round-brief",
           "path": "out/{{run_id}}/r{{round}}/round-brief.json",
           "present": true,
-          "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+          "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
           "bytes": null,
-          "commit": "bae68c630f3abdfea2d1193214d514430991b7ef",
+          "commit": "bae68c63-0f3abdfe-a2d11932-14d51443-0991b7ef",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1686,19 +1686,19 @@
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": "H-200-191",
             "via": "handoff",
-            "commit": "4af884b5ce68f7299d0655e5e6ce5001fe6fa5c7"
+            "commit": "4af884b5-ce68f729-9d0655e5-e6ce5001-fe6fa5c7"
           },
           {
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": null,
             "via": "earlier",
-            "commit": "f3eecf5de196b6399efe4284e3a0c3bdffb7bb1e"
+            "commit": "f3eecf5d-e196b639-9efe4284-e3a0c3bd-ffb7bb1e"
           }
         ],
         "inputsDropped": 0,
@@ -1712,8 +1712,8 @@
             "id": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-            "commit": "bae68c630f3abdfea2d1193214d514430991b7ef",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+            "commit": "bae68c63-0f3abdfe-a2d11932-14d51443-0991b7ef",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S191",
@@ -1731,7 +1731,7 @@
         "job": "job-loop-19",
         "status": "done",
         "via": null,
-        "commit": "bf08871288f29bf83f595bf5e36d5e8654917f4a",
+        "commit": "bf088712-88f29bf8-3f595bf5-e36d5e86-54917f4a",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1742,9 +1742,9 @@
           "id": "q1-records",
           "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
           "present": true,
-          "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+          "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
           "bytes": null,
-          "commit": "bf08871288f29bf83f595bf5e36d5e8654917f4a",
+          "commit": "bf088712-88f29bf8-3f595bf5-e36d5e86-54917f4a",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1755,19 +1755,19 @@
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": "H-191-192",
             "via": "handoff",
-            "commit": "bae68c630f3abdfea2d1193214d514430991b7ef"
+            "commit": "bae68c63-0f3abdfe-a2d11932-14d51443-0991b7ef"
           },
           {
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": null,
             "via": "earlier",
-            "commit": "2a88c63a4fa6d3b9ede8d4ffb54ade58c90e0cf1"
+            "commit": "2a88c63a-4fa6d3b9-ede8d4ff-b54ade58-c90e0cf1"
           }
         ],
         "inputsDropped": 0,
@@ -1781,8 +1781,8 @@
             "id": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-            "commit": "bf08871288f29bf83f595bf5e36d5e8654917f4a",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+            "commit": "bf088712-88f29bf8-3f595bf5-e36d5e86-54917f4a",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S192",
@@ -1800,7 +1800,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "e0beee772748588f16c1cd0518057e0f410e8f59",
+        "commit": "e0beee77-2748588f-16c1cd05-18057e0f-410e8f59",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1811,9 +1811,9 @@
           "id": "combined-artefact",
           "path": "out/{{run_id}}/r{{round}}/combined.json",
           "present": true,
-          "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+          "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
           "bytes": null,
-          "commit": "e0beee772748588f16c1cd0518057e0f410e8f59",
+          "commit": "e0beee77-2748588f-16c1cd05-18057e0f-410e8f59",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1824,19 +1824,19 @@
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": "H-192-198",
             "via": "handoff",
-            "commit": "bf08871288f29bf83f595bf5e36d5e8654917f4a"
+            "commit": "bf088712-88f29bf8-3f595bf5-e36d5e86-54917f4a"
           },
           {
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": null,
             "via": "earlier",
-            "commit": "b5d48222044c462fb67794f24f52f8f7ab3b7caa"
+            "commit": "b5d48222-044c462f-b67794f2-4f52f8f7-ab3b7caa"
           }
         ],
         "inputsDropped": 0,
@@ -1850,8 +1850,8 @@
             "id": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-            "commit": "e0beee772748588f16c1cd0518057e0f410e8f59",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+            "commit": "e0beee77-2748588f-16c1cd05-18057e0f-410e8f59",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S198",
@@ -1869,7 +1869,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "ca968b62506d3fd0b31ce0bfa024138cc4120a7e",
+        "commit": "ca968b62-506d3fd0-b31ce0bf-a024138c-c4120a7e",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1880,9 +1880,9 @@
           "id": "critique-record",
           "path": "out/{{run_id}}/r{{round}}/critique.json",
           "present": true,
-          "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+          "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
           "bytes": null,
-          "commit": "ca968b62506d3fd0b31ce0bfa024138cc4120a7e",
+          "commit": "ca968b62-506d3fd0-b31ce0bf-a024138c-c4120a7e",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1893,19 +1893,19 @@
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": "H-198-199",
             "via": "handoff",
-            "commit": "e0beee772748588f16c1cd0518057e0f410e8f59"
+            "commit": "e0beee77-2748588f-16c1cd05-18057e0f-410e8f59"
           },
           {
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": null,
             "via": "earlier",
-            "commit": "7a3c86703e4c2c2ce7718ad92f9c6058a59f027a"
+            "commit": "7a3c8670-3e4c2c2c-e7718ad9-2f9c6058-a59f027a"
           }
         ],
         "inputsDropped": 0,
@@ -1919,8 +1919,8 @@
             "id": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-            "commit": "ca968b62506d3fd0b31ce0bfa024138cc4120a7e",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+            "commit": "ca968b62-506d3fd0-b31ce0bf-a024138c-c4120a7e",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S199",
@@ -1938,7 +1938,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "9f6c711845b84abda4a1ef9b301d0381ebcd3073",
+        "commit": "9f6c7118-45b84abd-a4a1ef9b-301d0381-ebcd3073",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -1949,9 +1949,9 @@
           "id": "verdict",
           "path": "out/{{run_id}}/r{{round}}/verdict.json",
           "present": true,
-          "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+          "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
           "bytes": null,
-          "commit": "9f6c711845b84abda4a1ef9b301d0381ebcd3073",
+          "commit": "9f6c7118-45b84abd-a4a1ef9b-301d0381-ebcd3073",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -1962,19 +1962,19 @@
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": "H-199-200",
             "via": "handoff",
-            "commit": "ca968b62506d3fd0b31ce0bfa024138cc4120a7e"
+            "commit": "ca968b62-506d3fd0-b31ce0bf-a024138c-c4120a7e"
           },
           {
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": null,
             "via": "earlier",
-            "commit": "4af884b5ce68f7299d0655e5e6ce5001fe6fa5c7"
+            "commit": "4af884b5-ce68f729-9d0655e5-e6ce5001-fe6fa5c7"
           }
         ],
         "inputsDropped": 0,
@@ -2002,7 +2002,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "9f6c711845b84abda4a1ef9b301d0381ebcd3073",
+        "commit": "9f6c7118-45b84abd-a4a1ef9b-301d0381-ebcd3073",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2013,9 +2013,9 @@
           "id": "verdict",
           "path": "out/{{run_id}}/r{{round}}/verdict.json",
           "present": true,
-          "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+          "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
           "bytes": null,
-          "commit": "9f6c711845b84abda4a1ef9b301d0381ebcd3073",
+          "commit": "9f6c7118-45b84abd-a4a1ef9b-301d0381-ebcd3073",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2026,19 +2026,19 @@
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": "H-199-200",
             "via": "handoff",
-            "commit": "ca968b62506d3fd0b31ce0bfa024138cc4120a7e"
+            "commit": "ca968b62-506d3fd0-b31ce0bf-a024138c-c4120a7e"
           },
           {
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": null,
             "via": "earlier",
-            "commit": "4af884b5ce68f7299d0655e5e6ce5001fe6fa5c7"
+            "commit": "4af884b5-ce68f729-9d0655e5-e6ce5001-fe6fa5c7"
           }
         ],
         "inputsDropped": 0,
@@ -2052,8 +2052,8 @@
             "id": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-            "commit": "9f6c711845b84abda4a1ef9b301d0381ebcd3073",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+            "commit": "9f6c7118-45b84abd-a4a1ef9b-301d0381-ebcd3073",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S200",
@@ -2071,7 +2071,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "a4528ca98c79497f330df32ac3ebca2d25105d72",
+        "commit": "a4528ca9-8c79497f-330df32a-c3ebca2d-25105d72",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2082,9 +2082,9 @@
           "id": "round-brief",
           "path": "out/{{run_id}}/r{{round}}/round-brief.json",
           "present": true,
-          "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+          "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
           "bytes": null,
-          "commit": "a4528ca98c79497f330df32ac3ebca2d25105d72",
+          "commit": "a4528ca9-8c79497f-330df32a-c3ebca2d-25105d72",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2095,19 +2095,19 @@
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": "H-200-191",
             "via": "handoff",
-            "commit": "9f6c711845b84abda4a1ef9b301d0381ebcd3073"
+            "commit": "9f6c7118-45b84abd-a4a1ef9b-301d0381-ebcd3073"
           },
           {
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": null,
             "via": "earlier",
-            "commit": "bae68c630f3abdfea2d1193214d514430991b7ef"
+            "commit": "bae68c63-0f3abdfe-a2d11932-14d51443-0991b7ef"
           }
         ],
         "inputsDropped": 0,
@@ -2121,8 +2121,8 @@
             "id": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-            "commit": "a4528ca98c79497f330df32ac3ebca2d25105d72",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+            "commit": "a4528ca9-8c79497f-330df32a-c3ebca2d-25105d72",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S191",
@@ -2140,7 +2140,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "e68d6d709261471b971af0a69e680e03e50e6ca2",
+        "commit": "e68d6d70-9261471b-971af0a6-9e680e03-e50e6ca2",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2151,9 +2151,9 @@
           "id": "q1-records",
           "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
           "present": true,
-          "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+          "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
           "bytes": null,
-          "commit": "e68d6d709261471b971af0a69e680e03e50e6ca2",
+          "commit": "e68d6d70-9261471b-971af0a6-9e680e03-e50e6ca2",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2164,19 +2164,19 @@
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": "H-191-192",
             "via": "handoff",
-            "commit": "a4528ca98c79497f330df32ac3ebca2d25105d72"
+            "commit": "a4528ca9-8c79497f-330df32a-c3ebca2d-25105d72"
           },
           {
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": null,
             "via": "earlier",
-            "commit": "bf08871288f29bf83f595bf5e36d5e8654917f4a"
+            "commit": "bf088712-88f29bf8-3f595bf5-e36d5e86-54917f4a"
           }
         ],
         "inputsDropped": 0,
@@ -2190,8 +2190,8 @@
             "id": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-            "commit": "e68d6d709261471b971af0a69e680e03e50e6ca2",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+            "commit": "e68d6d70-9261471b-971af0a6-9e680e03-e50e6ca2",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S192",
@@ -2209,7 +2209,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "8e1e9a2d671a089d09e42baeda7f2bdf40431b67",
+        "commit": "8e1e9a2d-671a089d-09e42bae-da7f2bdf-40431b67",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2220,9 +2220,9 @@
           "id": "combined-artefact",
           "path": "out/{{run_id}}/r{{round}}/combined.json",
           "present": true,
-          "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+          "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
           "bytes": null,
-          "commit": "8e1e9a2d671a089d09e42baeda7f2bdf40431b67",
+          "commit": "8e1e9a2d-671a089d-09e42bae-da7f2bdf-40431b67",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2233,19 +2233,19 @@
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": "H-192-198",
             "via": "handoff",
-            "commit": "e68d6d709261471b971af0a69e680e03e50e6ca2"
+            "commit": "e68d6d70-9261471b-971af0a6-9e680e03-e50e6ca2"
           },
           {
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": null,
             "via": "earlier",
-            "commit": "e0beee772748588f16c1cd0518057e0f410e8f59"
+            "commit": "e0beee77-2748588f-16c1cd05-18057e0f-410e8f59"
           }
         ],
         "inputsDropped": 0,
@@ -2259,8 +2259,8 @@
             "id": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-            "commit": "8e1e9a2d671a089d09e42baeda7f2bdf40431b67",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+            "commit": "8e1e9a2d-671a089d-09e42bae-da7f2bdf-40431b67",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S198",
@@ -2278,7 +2278,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "1a7439f593a0ddfc938d1a6291db6db860276533",
+        "commit": "1a7439f5-93a0ddfc-938d1a62-91db6db8-60276533",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2289,9 +2289,9 @@
           "id": "critique-record",
           "path": "out/{{run_id}}/r{{round}}/critique.json",
           "present": true,
-          "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+          "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
           "bytes": null,
-          "commit": "1a7439f593a0ddfc938d1a6291db6db860276533",
+          "commit": "1a7439f5-93a0ddfc-938d1a62-91db6db8-60276533",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2302,19 +2302,19 @@
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": "H-198-199",
             "via": "handoff",
-            "commit": "8e1e9a2d671a089d09e42baeda7f2bdf40431b67"
+            "commit": "8e1e9a2d-671a089d-09e42bae-da7f2bdf-40431b67"
           },
           {
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": null,
             "via": "earlier",
-            "commit": "ca968b62506d3fd0b31ce0bfa024138cc4120a7e"
+            "commit": "ca968b62-506d3fd0-b31ce0bf-a024138c-c4120a7e"
           }
         ],
         "inputsDropped": 0,
@@ -2328,8 +2328,8 @@
             "id": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-            "commit": "1a7439f593a0ddfc938d1a6291db6db860276533",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+            "commit": "1a7439f5-93a0ddfc-938d1a62-91db6db8-60276533",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S199",
@@ -2347,7 +2347,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "acb2f3fe1943fdcd24ccb0ead4bae3f4dc540786",
+        "commit": "acb2f3fe-1943fdcd-24ccb0ea-d4bae3f4-dc540786",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2358,9 +2358,9 @@
           "id": "verdict",
           "path": "out/{{run_id}}/r{{round}}/verdict.json",
           "present": true,
-          "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+          "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
           "bytes": null,
-          "commit": "acb2f3fe1943fdcd24ccb0ead4bae3f4dc540786",
+          "commit": "acb2f3fe-1943fdcd-24ccb0ea-d4bae3f4-dc540786",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2371,19 +2371,19 @@
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": "H-199-200",
             "via": "handoff",
-            "commit": "1a7439f593a0ddfc938d1a6291db6db860276533"
+            "commit": "1a7439f5-93a0ddfc-938d1a62-91db6db8-60276533"
           },
           {
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": null,
             "via": "earlier",
-            "commit": "9f6c711845b84abda4a1ef9b301d0381ebcd3073"
+            "commit": "9f6c7118-45b84abd-a4a1ef9b-301d0381-ebcd3073"
           }
         ],
         "inputsDropped": 0,
@@ -2397,8 +2397,8 @@
             "id": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-            "commit": "acb2f3fe1943fdcd24ccb0ead4bae3f4dc540786",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+            "commit": "acb2f3fe-1943fdcd-24ccb0ea-d4bae3f4-dc540786",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S200",
@@ -2416,7 +2416,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "76df9c5ef473a2e7dc13f5dac4ead02a0c9115bf",
+        "commit": "76df9c5e-f473a2e7-dc13f5da-c4ead02a-0c9115bf",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2427,9 +2427,9 @@
           "id": "round-brief",
           "path": "out/{{run_id}}/r{{round}}/round-brief.json",
           "present": true,
-          "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+          "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
           "bytes": null,
-          "commit": "76df9c5ef473a2e7dc13f5dac4ead02a0c9115bf",
+          "commit": "76df9c5e-f473a2e7-dc13f5da-c4ead02a-0c9115bf",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2440,19 +2440,19 @@
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": "H-200-191",
             "via": "handoff",
-            "commit": "acb2f3fe1943fdcd24ccb0ead4bae3f4dc540786"
+            "commit": "acb2f3fe-1943fdcd-24ccb0ea-d4bae3f4-dc540786"
           },
           {
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": null,
             "via": "earlier",
-            "commit": "a4528ca98c79497f330df32ac3ebca2d25105d72"
+            "commit": "a4528ca9-8c79497f-330df32a-c3ebca2d-25105d72"
           }
         ],
         "inputsDropped": 0,
@@ -2466,8 +2466,8 @@
             "id": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-            "commit": "76df9c5ef473a2e7dc13f5dac4ead02a0c9115bf",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+            "commit": "76df9c5e-f473a2e7-dc13f5da-c4ead02a-0c9115bf",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S191",
@@ -2485,7 +2485,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "c95f2d199dbc9706d2cbfd65d37f119111afb5f1",
+        "commit": "c95f2d19-9dbc9706-d2cbfd65-d37f1191-11afb5f1",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2496,9 +2496,9 @@
           "id": "q1-records",
           "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
           "present": true,
-          "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+          "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
           "bytes": null,
-          "commit": "c95f2d199dbc9706d2cbfd65d37f119111afb5f1",
+          "commit": "c95f2d19-9dbc9706-d2cbfd65-d37f1191-11afb5f1",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2509,19 +2509,19 @@
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": "H-191-192",
             "via": "handoff",
-            "commit": "76df9c5ef473a2e7dc13f5dac4ead02a0c9115bf"
+            "commit": "76df9c5e-f473a2e7-dc13f5da-c4ead02a-0c9115bf"
           },
           {
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": null,
             "via": "earlier",
-            "commit": "e68d6d709261471b971af0a69e680e03e50e6ca2"
+            "commit": "e68d6d70-9261471b-971af0a6-9e680e03-e50e6ca2"
           }
         ],
         "inputsDropped": 0,
@@ -2535,8 +2535,8 @@
             "id": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-            "commit": "c95f2d199dbc9706d2cbfd65d37f119111afb5f1",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+            "commit": "c95f2d19-9dbc9706-d2cbfd65-d37f1191-11afb5f1",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S192",
@@ -2554,7 +2554,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "2a8fab2ace8ddbed450995ae227d3e931243ae4f",
+        "commit": "2a8fab2a-ce8ddbed-450995ae-227d3e93-1243ae4f",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2565,9 +2565,9 @@
           "id": "combined-artefact",
           "path": "out/{{run_id}}/r{{round}}/combined.json",
           "present": true,
-          "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+          "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
           "bytes": null,
-          "commit": "2a8fab2ace8ddbed450995ae227d3e931243ae4f",
+          "commit": "2a8fab2a-ce8ddbed-450995ae-227d3e93-1243ae4f",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2578,19 +2578,19 @@
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": "H-192-198",
             "via": "handoff",
-            "commit": "c95f2d199dbc9706d2cbfd65d37f119111afb5f1"
+            "commit": "c95f2d19-9dbc9706-d2cbfd65-d37f1191-11afb5f1"
           },
           {
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": null,
             "via": "earlier",
-            "commit": "8e1e9a2d671a089d09e42baeda7f2bdf40431b67"
+            "commit": "8e1e9a2d-671a089d-09e42bae-da7f2bdf-40431b67"
           }
         ],
         "inputsDropped": 0,
@@ -2604,8 +2604,8 @@
             "id": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-            "commit": "2a8fab2ace8ddbed450995ae227d3e931243ae4f",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+            "commit": "2a8fab2a-ce8ddbed-450995ae-227d3e93-1243ae4f",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S198",
@@ -2623,7 +2623,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "800d1b53fe9e745bc23d3a7af350bf7e07348a4e",
+        "commit": "800d1b53-fe9e745b-c23d3a7a-f350bf7e-07348a4e",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2634,9 +2634,9 @@
           "id": "critique-record",
           "path": "out/{{run_id}}/r{{round}}/critique.json",
           "present": true,
-          "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+          "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
           "bytes": null,
-          "commit": "800d1b53fe9e745bc23d3a7af350bf7e07348a4e",
+          "commit": "800d1b53-fe9e745b-c23d3a7a-f350bf7e-07348a4e",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2647,19 +2647,19 @@
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": "H-198-199",
             "via": "handoff",
-            "commit": "2a8fab2ace8ddbed450995ae227d3e931243ae4f"
+            "commit": "2a8fab2a-ce8ddbed-450995ae-227d3e93-1243ae4f"
           },
           {
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": null,
             "via": "earlier",
-            "commit": "1a7439f593a0ddfc938d1a6291db6db860276533"
+            "commit": "1a7439f5-93a0ddfc-938d1a62-91db6db8-60276533"
           }
         ],
         "inputsDropped": 0,
@@ -2673,8 +2673,8 @@
             "id": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-            "commit": "800d1b53fe9e745bc23d3a7af350bf7e07348a4e",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+            "commit": "800d1b53-fe9e745b-c23d3a7a-f350bf7e-07348a4e",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S199",
@@ -2692,7 +2692,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "d369f00f6d5b0da768228122bdd8488b651776e3",
+        "commit": "d369f00f-6d5b0da7-68228122-bdd8488b-651776e3",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2703,9 +2703,9 @@
           "id": "verdict",
           "path": "out/{{run_id}}/r{{round}}/verdict.json",
           "present": true,
-          "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+          "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
           "bytes": null,
-          "commit": "d369f00f6d5b0da768228122bdd8488b651776e3",
+          "commit": "d369f00f-6d5b0da7-68228122-bdd8488b-651776e3",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2716,19 +2716,19 @@
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": "H-199-200",
             "via": "handoff",
-            "commit": "800d1b53fe9e745bc23d3a7af350bf7e07348a4e"
+            "commit": "800d1b53-fe9e745b-c23d3a7a-f350bf7e-07348a4e"
           },
           {
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": null,
             "via": "earlier",
-            "commit": "acb2f3fe1943fdcd24ccb0ead4bae3f4dc540786"
+            "commit": "acb2f3fe-1943fdcd-24ccb0ea-d4bae3f4-dc540786"
           }
         ],
         "inputsDropped": 0,
@@ -2742,8 +2742,8 @@
             "id": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-            "commit": "d369f00f6d5b0da768228122bdd8488b651776e3",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+            "commit": "d369f00f-6d5b0da7-68228122-bdd8488b-651776e3",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S200",
@@ -2761,7 +2761,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "905c5dcc0cd9345ecf723a6391cf05cdadf8fa4c",
+        "commit": "905c5dcc-0cd9345e-cf723a63-91cf05cd-adf8fa4c",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2772,9 +2772,9 @@
           "id": "round-brief",
           "path": "out/{{run_id}}/r{{round}}/round-brief.json",
           "present": true,
-          "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+          "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
           "bytes": null,
-          "commit": "905c5dcc0cd9345ecf723a6391cf05cdadf8fa4c",
+          "commit": "905c5dcc-0cd9345e-cf723a63-91cf05cd-adf8fa4c",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2785,19 +2785,19 @@
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": "H-200-191",
             "via": "handoff",
-            "commit": "d369f00f6d5b0da768228122bdd8488b651776e3"
+            "commit": "d369f00f-6d5b0da7-68228122-bdd8488b-651776e3"
           },
           {
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": null,
             "via": "earlier",
-            "commit": "76df9c5ef473a2e7dc13f5dac4ead02a0c9115bf"
+            "commit": "76df9c5e-f473a2e7-dc13f5da-c4ead02a-0c9115bf"
           }
         ],
         "inputsDropped": 0,
@@ -2811,8 +2811,8 @@
             "id": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-            "commit": "905c5dcc0cd9345ecf723a6391cf05cdadf8fa4c",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+            "commit": "905c5dcc-0cd9345e-cf723a63-91cf05cd-adf8fa4c",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S191",
@@ -2830,7 +2830,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "a18fe73a73f88a52ecd3a26b88c6c4202d10c2ec",
+        "commit": "a18fe73a-73f88a52-ecd3a26b-88c6c420-2d10c2ec",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2841,9 +2841,9 @@
           "id": "q1-records",
           "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
           "present": true,
-          "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+          "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
           "bytes": null,
-          "commit": "a18fe73a73f88a52ecd3a26b88c6c4202d10c2ec",
+          "commit": "a18fe73a-73f88a52-ecd3a26b-88c6c420-2d10c2ec",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2854,19 +2854,19 @@
             "artifact": "round-brief",
             "path": "out/{{run_id}}/r{{round}}/round-brief.json",
             "present": true,
-            "sha256": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+            "sha256": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
             "edge": "H-191-192",
             "via": "handoff",
-            "commit": "905c5dcc0cd9345ecf723a6391cf05cdadf8fa4c"
+            "commit": "905c5dcc-0cd9345e-cf723a63-91cf05cd-adf8fa4c"
           },
           {
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": null,
             "via": "earlier",
-            "commit": "c95f2d199dbc9706d2cbfd65d37f119111afb5f1"
+            "commit": "c95f2d19-9dbc9706-d2cbfd65-d37f1191-11afb5f1"
           }
         ],
         "inputsDropped": 0,
@@ -2880,8 +2880,8 @@
             "id": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-            "commit": "a18fe73a73f88a52ecd3a26b88c6c4202d10c2ec",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+            "commit": "a18fe73a-73f88a52-ecd3a26b-88c6c420-2d10c2ec",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S192",
@@ -2899,7 +2899,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "60dbecec9dce0556e27cc2315cfa76bfec534b9c",
+        "commit": "60dbecec-9dce0556-e27cc231-5cfa76bf-ec534b9c",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2910,9 +2910,9 @@
           "id": "combined-artefact",
           "path": "out/{{run_id}}/r{{round}}/combined.json",
           "present": true,
-          "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+          "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
           "bytes": null,
-          "commit": "60dbecec9dce0556e27cc2315cfa76bfec534b9c",
+          "commit": "60dbecec-9dce0556-e27cc231-5cfa76bf-ec534b9c",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2923,19 +2923,19 @@
             "artifact": "q1-records",
             "path": "out/{{run_id}}/r{{round}}/Q1/records.jsonl",
             "present": true,
-            "sha256": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+            "sha256": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
             "edge": "H-192-198",
             "via": "handoff",
-            "commit": "a18fe73a73f88a52ecd3a26b88c6c4202d10c2ec"
+            "commit": "a18fe73a-73f88a52-ecd3a26b-88c6c420-2d10c2ec"
           },
           {
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": null,
             "via": "earlier",
-            "commit": "2a8fab2ace8ddbed450995ae227d3e931243ae4f"
+            "commit": "2a8fab2a-ce8ddbed-450995ae-227d3e93-1243ae4f"
           }
         ],
         "inputsDropped": 0,
@@ -2949,8 +2949,8 @@
             "id": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-            "commit": "60dbecec9dce0556e27cc2315cfa76bfec534b9c",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+            "commit": "60dbecec-9dce0556-e27cc231-5cfa76bf-ec534b9c",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S198",
@@ -2968,7 +2968,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "c61fb3b27d2b5a56b7f6a10be9dd964bdd04248d",
+        "commit": "c61fb3b2-7d2b5a56-b7f6a10b-e9dd964b-dd04248d",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -2979,9 +2979,9 @@
           "id": "critique-record",
           "path": "out/{{run_id}}/r{{round}}/critique.json",
           "present": true,
-          "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+          "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
           "bytes": null,
-          "commit": "c61fb3b27d2b5a56b7f6a10be9dd964bdd04248d",
+          "commit": "c61fb3b2-7d2b5a56-b7f6a10b-e9dd964b-dd04248d",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -2992,19 +2992,19 @@
             "artifact": "combined-artefact",
             "path": "out/{{run_id}}/r{{round}}/combined.json",
             "present": true,
-            "sha256": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+            "sha256": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
             "edge": "H-198-199",
             "via": "handoff",
-            "commit": "60dbecec9dce0556e27cc2315cfa76bfec534b9c"
+            "commit": "60dbecec-9dce0556-e27cc231-5cfa76bf-ec534b9c"
           },
           {
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": null,
             "via": "earlier",
-            "commit": "800d1b53fe9e745bc23d3a7af350bf7e07348a4e"
+            "commit": "800d1b53-fe9e745b-c23d3a7a-f350bf7e-07348a4e"
           }
         ],
         "inputsDropped": 0,
@@ -3018,8 +3018,8 @@
             "id": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-            "commit": "c61fb3b27d2b5a56b7f6a10be9dd964bdd04248d",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+            "commit": "c61fb3b2-7d2b5a56-b7f6a10b-e9dd964b-dd04248d",
             "uncommitted": true,
             "unchanged": true,
             "stage": "S199",
@@ -3037,7 +3037,7 @@
         "job": "job-loop-20",
         "status": "done",
         "via": null,
-        "commit": "a17e1a69b533c4f91bc8b7856ff937b53a0dbcd1",
+        "commit": "a17e1a69-b533c4f9-1bc8b785-6ff937b5-3a0dbcd1",
         "tree": {
           "path": "<repo>/.worktrees/you-write-one-brief-from-ea1976",
           "branch": "wtgui/you-write-one-brief-from-ea1976",
@@ -3048,9 +3048,9 @@
           "id": "verdict",
           "path": "out/{{run_id}}/r{{round}}/verdict.json",
           "present": true,
-          "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+          "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
           "bytes": null,
-          "commit": "a17e1a69b533c4f91bc8b7856ff937b53a0dbcd1",
+          "commit": "a17e1a69-b533c4f9-1bc8b785-6ff937b5-3a0dbcd1",
           "blob": null,
           "blobSha256": null,
           "unchanged": true,
@@ -3061,19 +3061,19 @@
             "artifact": "critique-record",
             "path": "out/{{run_id}}/r{{round}}/critique.json",
             "present": true,
-            "sha256": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+            "sha256": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
             "edge": "H-199-200",
             "via": "handoff",
-            "commit": "c61fb3b27d2b5a56b7f6a10be9dd964bdd04248d"
+            "commit": "c61fb3b2-7d2b5a56-b7f6a10b-e9dd964b-dd04248d"
           },
           {
             "artifact": "verdict",
             "path": "out/{{run_id}}/r{{round}}/verdict.json",
             "present": true,
-            "sha256": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+            "sha256": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
             "edge": null,
             "via": "earlier",
-            "commit": "d369f00f6d5b0da768228122bdd8488b651776e3"
+            "commit": "d369f00f-6d5b0da7-68228122-bdd8488b-651776e3"
           }
         ],
         "inputsDropped": 0,
@@ -3205,7 +3205,7 @@
         "path": "ledger/gates/G50-run-1.json",
         "at": "2026-11-05T22:56:14.272Z",
         "step": 4,
-        "sha256": "99058cc570c7fad1a21236deb45b4ffac13099ab842eac4a1fdf77c4d09c0b8a",
+        "sha256": "99058cc5-70c7fad1-a21236de-b45b4ffa-c13099ab-842eac4a-1fdf77c4-d09c0b8a",
         "round": 1
       },
       {
@@ -3213,7 +3213,7 @@
         "path": "ledger/gates/G51-run-1-r1.json",
         "at": "2026-11-05T22:56:53.287Z",
         "step": 10,
-        "sha256": "e8036c4cf5ee6e26a93db1fabaf45732f6d4846ce581aaaf0b4abe3641c3334d",
+        "sha256": "e8036c4c-f5ee6e26-a93db1fa-baf45732-f6d4846c-e581aaaf-0b4abe36-41c3334d",
         "round": 1
       }
     ],
@@ -3246,8 +3246,8 @@
         "from": 2,
         "to": 3,
         "same_sha256": true,
-        "before": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-        "after": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+        "before": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+        "after": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
         "same_blob": false
       },
       {
@@ -3255,8 +3255,8 @@
         "from": 3,
         "to": 4,
         "same_sha256": true,
-        "before": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-        "after": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+        "before": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+        "after": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
         "same_blob": false
       },
       {
@@ -3264,8 +3264,8 @@
         "from": 4,
         "to": 5,
         "same_sha256": true,
-        "before": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-        "after": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+        "before": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+        "after": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
         "same_blob": false
       },
       {
@@ -3273,8 +3273,8 @@
         "from": 5,
         "to": 6,
         "same_sha256": true,
-        "before": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-        "after": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+        "before": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+        "after": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
         "same_blob": false
       },
       {
@@ -3282,8 +3282,8 @@
         "from": 6,
         "to": 7,
         "same_sha256": true,
-        "before": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
-        "after": "0b4379f5dfbfca94c9d5391b940d7305599bb8ab3c512f96dd64efdd990cb158",
+        "before": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
+        "after": "0b4379f5-dfbfca94-c9d5391b-940d7305-599bb8ab-3c512f96-dd64efdd-990cb158",
         "same_blob": false
       },
       {
@@ -3291,8 +3291,8 @@
         "from": 2,
         "to": 3,
         "same_sha256": true,
-        "before": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-        "after": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+        "before": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+        "after": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
         "same_blob": false
       },
       {
@@ -3300,8 +3300,8 @@
         "from": 3,
         "to": 4,
         "same_sha256": true,
-        "before": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-        "after": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+        "before": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+        "after": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
         "same_blob": false
       },
       {
@@ -3309,8 +3309,8 @@
         "from": 4,
         "to": 5,
         "same_sha256": true,
-        "before": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-        "after": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+        "before": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+        "after": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
         "same_blob": false
       },
       {
@@ -3318,8 +3318,8 @@
         "from": 5,
         "to": 6,
         "same_sha256": true,
-        "before": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-        "after": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+        "before": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+        "after": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
         "same_blob": false
       },
       {
@@ -3327,8 +3327,8 @@
         "from": 6,
         "to": 7,
         "same_sha256": true,
-        "before": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
-        "after": "bbf1d733c17c722c39142fdd778db0127ec6e46ee246292e7afc3046843134bd",
+        "before": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
+        "after": "bbf1d733-c17c722c-39142fdd-778db012-7ec6e46e-e246292e-7afc3046-843134bd",
         "same_blob": false
       },
       {
@@ -3336,8 +3336,8 @@
         "from": 2,
         "to": 3,
         "same_sha256": true,
-        "before": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-        "after": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+        "before": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+        "after": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
         "same_blob": false
       },
       {
@@ -3345,8 +3345,8 @@
         "from": 3,
         "to": 4,
         "same_sha256": true,
-        "before": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-        "after": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+        "before": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+        "after": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
         "same_blob": false
       },
       {
@@ -3354,8 +3354,8 @@
         "from": 4,
         "to": 5,
         "same_sha256": true,
-        "before": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-        "after": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+        "before": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+        "after": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
         "same_blob": false
       },
       {
@@ -3363,8 +3363,8 @@
         "from": 5,
         "to": 6,
         "same_sha256": true,
-        "before": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-        "after": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+        "before": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+        "after": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
         "same_blob": false
       },
       {
@@ -3372,8 +3372,8 @@
         "from": 6,
         "to": 7,
         "same_sha256": true,
-        "before": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
-        "after": "560a0954aa65334bddb4facf6141d2a77fbcd90089357d807f67354d70488db6",
+        "before": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
+        "after": "560a0954-aa65334b-ddb4facf-6141d2a7-7fbcd900-89357d80-7f67354d-70488db6",
         "same_blob": false
       },
       {
@@ -3381,8 +3381,8 @@
         "from": 2,
         "to": 3,
         "same_sha256": true,
-        "before": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-        "after": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+        "before": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+        "after": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
         "same_blob": false
       },
       {
@@ -3390,8 +3390,8 @@
         "from": 3,
         "to": 4,
         "same_sha256": true,
-        "before": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-        "after": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+        "before": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+        "after": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
         "same_blob": false
       },
       {
@@ -3399,8 +3399,8 @@
         "from": 4,
         "to": 4,
         "same_sha256": true,
-        "before": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-        "after": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+        "before": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+        "after": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
         "same_blob": false
       },
       {
@@ -3408,8 +3408,8 @@
         "from": 4,
         "to": 5,
         "same_sha256": true,
-        "before": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-        "after": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+        "before": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+        "after": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
         "same_blob": false
       },
       {
@@ -3417,8 +3417,8 @@
         "from": 5,
         "to": 6,
         "same_sha256": true,
-        "before": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-        "after": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+        "before": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+        "after": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
         "same_blob": false
       },
       {
@@ -3426,8 +3426,8 @@
         "from": 6,
         "to": 7,
         "same_sha256": true,
-        "before": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
-        "after": "5e27900bae7107122ac6a60136f0f653113842f9a87797ae8f34187d1bdd7130",
+        "before": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
+        "after": "5e27900b-ae710712-2ac6a601-36f0f653-113842f9-a87797ae-8f34187d-1bdd7130",
         "same_blob": false
       },
       {
@@ -3435,8 +3435,8 @@
         "from": 3,
         "to": 4,
         "same_sha256": true,
-        "before": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-        "after": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+        "before": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+        "after": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
         "same_blob": false
       },
       {
@@ -3444,8 +3444,8 @@
         "from": 4,
         "to": 5,
         "same_sha256": true,
-        "before": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-        "after": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+        "before": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+        "after": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
         "same_blob": false
       },
       {
@@ -3453,8 +3453,8 @@
         "from": 5,
         "to": 6,
         "same_sha256": true,
-        "before": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-        "after": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+        "before": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+        "after": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
         "same_blob": false
       },
       {
@@ -3462,8 +3462,8 @@
         "from": 6,
         "to": 7,
         "same_sha256": true,
-        "before": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
-        "after": "ea429fd4477e6efd1d8a883ad6806bb95041c4b5a4f7369d26ebf16912117981",
+        "before": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
+        "after": "ea429fd4-477e6efd-1d8a883a-d6806bb9-5041c4b5-a4f7369d-26ebf169-12117981",
         "same_blob": false
       }
     ],
