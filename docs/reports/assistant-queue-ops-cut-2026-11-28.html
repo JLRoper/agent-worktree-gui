@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The task queue, queueMutate and the queue sweep leave lib/assistant.js: cut 2 of 4, measured - 2026-11-28</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12151a; color: #d7dce3; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 28px 64px; }
+  h1 { font-size: 25px; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 8px; color: #e8edf3; border-bottom: 1px solid #252b33; padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 22px 0 6px; color: #cfd8e3; }
+  p, li { max-width: 82ch; }
+  .sub { color: #8d97a4; margin: 0 0 22px; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+  .fig { background: #181d24; border: 1px solid #262d36; border-radius: 8px; padding: 10px 14px; min-width: 132px; }
+  .fig b { display: block; font-size: 22px; color: #f2f5f8; }
+  .fig span { font-size: 12px; color: #8d97a4; text-transform: uppercase; letter-spacing: 0.04em; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #222831; vertical-align: top; }
+  th { color: #9aa5b2; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.bad td { background: #241a1a; }
+  tr.good td { background: #182219; }
+  code { font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; color: #bfd0e0; }
+  pre { background: #181d24; border: 1px solid #262d36; border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+  pre code { color: #c9d5e2; }
+  .note { background: #181d24; border-left: 3px solid #4b7fb5; padding: 10px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; }
+  .warn { border-left-color: #b5764b; }
+  .ok { border-left-color: #4b8b6b; }
+  ul { padding-left: 20px; }
+  .small { font-size: 12.5px; color: #8d97a4; }
+</style>
+</head>
+<body>
+<main>
+<h1>The task queue, queueMutate and the queue sweep leave lib/assistant.js: cut 2 of 4, measured</h1>
+<p class="sub">Row 528. Branch <code>wtgui/read-row-528-s-detail-and-then-the-3d3a8c</code>, cut from <code>20261127_2128_TASK-403_row-403-is-the-complete</code> at <code>f9477880</code>, 2026-11-28. Every number below was measured on this base with the command beside it.</p>
+
+<div class="figures">
+  <div class="fig"><b>1,662</b><span>lines moved</span></div>
+  <div class="fig"><b>28</b><span>methods</span></div>
+  <div class="fig"><b>45</b><span>exports, before and after</span></div>
+  <div class="fig"><b>494</b><span>assistant tests, both sides</span></div>
+  <div class="fig"><b>1</b><span>red, identical at the head</span></div>
+</div>
+
+<h2>1. The cut this run was given</h2>
+<p>The module-separation report gives <code>lib/assistant.js</code> four cuts. The brief asks for the card's <b>second</b> cut by what it moves, the one no run had taken, and it asks not to take the fourth and not to re-cut what the first and third already own.</p>
+<table>
+  <tr><th>Cut</th><th>New file</th><th>Card ranges (at 3bb43694)</th><th>Lines</th><th>State on this base</th></tr>
+  <tr><td>1</td><td><code>lib/assistant/element.js</code></td><td>9,198-10,086</td><td class="n">889</td><td>already done: merged at <code>c00658a5</code></td></tr>
+  <tr class="good"><td>2</td><td><code>lib/assistant/queue-ops.js</code></td><td>1,241-2,594, 5,545-5,852</td><td class="n">1,662</td><td><b>this run, commit <code>bc35ed09</code></b></td></tr>
+  <tr><td>3</td><td><code>lib/assistant/briefing.js</code></td><td>5,853-6,654</td><td class="n">802</td><td>already done: <code>e18f5fdc</code>, merged at <code>f9477880</code></td></tr>
+  <tr><td>4</td><td><code>lib/assistant/apply.js</code></td><td>6,655-7,473</td><td class="n">819</td><td>open, not taken here</td></tr>
+</table>
+
+<h3>The two spans already gone, and not re-cut here</h3>
+<ul>
+  <li><b>Cut 1, the Element room</b>: <code>lib/assistant/element.js</code> took the card's 9,198-10,086 (889 lines), <code>waitText</code>, <code>createBridgeChannel</code>, <code>ElementChannel</code> and their constants. It is on this base at <code>f9477880</code> (merged at <code>c00658a5</code>), and nothing in it was touched by this run.</li>
+  <li><b>Cut 3, the assistant thread and briefing</b>: <code>lib/assistant/briefing.js</code> took the card's 5,853-6,654 (802 lines), <code>briefingParts</code> and the thread. It is on this base at <code>f9477880</code> (<code>e18f5fdc</code>), and nothing in it was touched by this run.</li>
+</ul>
+<p>Those two ranges are the reasons this cut's second range sits where it does: the queue sweep's section now ends where the carried-line ledger's banner begins, and the briefing's banner no longer sits between the queue and the carried-line ledger.</p>
+
+<h2>2. The ranges, re-measured on this base</h2>
+<p>The card's numbers are a read of <code>3bb43694</code> and the row detail warns not to trust them line for line. Measured on <code>f9477880</code>, the two sections are the same blocks eight lines higher.</p>
+<table>
+  <tr><th>What</th><th>Card (3bb43694)</th><th>This base (f9477880)</th></tr>
+  <tr><td>the queue section's banner</td><td>inside 1,241-2,594</td><td>1,233 (<code>one assistant's task queue</code>)</td></tr>
+  <tr><td>the queue section's last line</td><td>2,594</td><td>2,586 (<code>queueMutate</code>'s closing brace)</td></tr>
+  <tr><td>the queue section</td><td>1,354 lines</td><td>1,354 lines</td></tr>
+  <tr><td>the queue sweep's banner</td><td>inside 5,545-5,852</td><td>5,537 (<code>the queue sweep</code>)</td></tr>
+  <tr><td>the queue sweep's last line</td><td>5,852 (the blank after checkExit)</td><td>5,843 (<code>checkExit</code>'s closing brace), blank at 5,844</td></tr>
+  <tr><td>the queue sweep</td><td>308 lines</td><td>307 lines</td></tr>
+  <tr><td>moved into the new file</td><td>1,662 lines</td><td>1,354 + one blank seam + 307 = 1,662 lines</td></tr>
+</table>
+<p>The eight lines are growth above the queue section on the card's commit, not a narrower cut: every line from the queue banner to <code>queueMutate</code>'s brace, and from the sweep banner to <code>checkExit</code>'s brace, was taken. The one blank line between the two blocks in the new file is the separator the parent had after <code>queueMutate</code>, carried once at the seam.</p>
+
+<div class="note warn">
+<p><b>What the card's summary leaves out, said plainly.</b> The card describes this cut as "one assistant's task queue, queueMutate, and the queue sweep", but its first range is contiguous from line 1,241 to 2,594, and between the sweep's pass and <code>queueMutate</code> sit ten pipeline-stage methods (<code>readPipelinePin</code>, <code>advancePipelineTree</code>, <code>pipelineRowIn</code>, <code>treeFactsOf</code>, <code>cutPipelineTree</code>, <code>handOffFromTree</code>, <code>aggregatePipelineStage</code>, <code>assemblePipelineRound</code>, <code>discardAssemblyTree</code>, <code>releasePipelinePark</code>). They act on a queue row's <code>pipelineRun</code>, they are inside the span the card names, and the card's 1,662 lines only adds up with them in. So they moved with the cut rather than being split out, and the next cut starts at <code>spawnTaskRefusal</code>, outside this cut.</p>
+</div>
+
+<h2>3. What moved, byte for byte</h2>
+<table>
+  <tr><th>Group</th><th>Methods</th></tr>
+  <tr><td>the queue, from its banner</td><td><code>queuePathOf</code>, <code>roundNames</code>, <code>writeQueue</code>, <code>queueContext</code>, <code>queueView</code>, <code>queueBriefing</code>, <code>crossQueueBriefing</code>, <code>queueDigestForTurn</code>, <code>queueDigestDue</code>, <code>sweepQueues</code>, <code>sweepQueuesPass</code></td></tr>
+  <tr><td>the pipeline stages of a queue row</td><td><code>readPipelinePin</code>, <code>advancePipelineTree</code>, <code>pipelineRowIn</code>, <code>treeFactsOf</code>, <code>cutPipelineTree</code>, <code>handOffFromTree</code>, <code>aggregatePipelineStage</code>, <code>assemblePipelineRound</code>, <code>discardAssemblyTree</code>, <code>releasePipelinePark</code></td></tr>
+  <tr><td>queueMutate</td><td><code>queueMutate</code></td></tr>
+  <tr><td>the queue sweep, from its banner</td><td><code>queueRowForJob</code>, <code>openQueueRows</code>, <code>fireQueueSweep</code>, <code>checkQueueIdle</code>, <code>checkCadence</code>, <code>checkExit</code></td></tr>
+  <tr><td>the two module-level names the sections read</td><td><code>const SETTLE_MEASURE_MS = 30_000;</code> and <code>isObject</code> with the comment it carried at line 373</td></tr>
+</table>
+<p>The two consts moved because a duplicate definition would be the drift the plan exists to remove. <code>lib/assistant.js</code> imports them back from <code>./assistant/queue-ops.js</code>, so each still has exactly one definition, and the parent still reads them where it did (<code>SETTLE_MEASURE_MS</code> at its settle notice, <code>isObject</code> in the task-row helpers).</p>
+
+<h2>4. How the move stays pure</h2>
+<p>Every moved method reads <code>this</code>. Written as free functions they would have to be rewritten, so the two sections are a class in the new file and the parent's <code>Assistant</code> extends it, exactly as the briefing cut did:</p>
+<pre><code>lib/assistant/queue-ops.js:  export class AssistantQueueOps extends AssistantBriefing {
+lib/assistant.js:386:        export class Assistant extends AssistantQueueOps {</code></pre>
+<p>The chain is <code>Assistant</code> -&gt; <code>AssistantQueueOps</code> -&gt; <code>AssistantBriefing</code>, so the briefing methods still resolve on the instance, the queue methods keep the same <code>this</code>, and no moved line is edited. <code>lib/assistant.js</code> keeps the only name its importers read (<code>Assistant</code>) and gains the import of this class plus the <code>extends</code> clause. Its diff is <b>12 insertions and 1,678 deletions across 5 hunks</b>, and its length goes from 8,363 to 6,697 lines.</p>
+<div class="note warn">
+<p><b>One trap the move had to watch.</b> The queue section defines a method called <code>queuePathOf</code>, and <code>lib/assistant.js</code> also imports a function of that name from <code>./assistant/queue.js</code>, which the method body calls bare. A method name is not a lexical binding, so the import is still needed in the new file; the first build of <code>queue-ops.js</code> omitted it and a smoke instantiation failed at once with <code>queuePathOf is not defined</code>. One line in the import block fixed it, and the smoke now passes (row 7 of the proof table). Any future cut of a method that shares a name with an imported helper has the same trap.</p>
+</div>
+
+<h2>5. Proof</h2>
+<table>
+  <tr><th>What it proves</th><th>Command</th><th>Answer</th></tr>
+  <tr class="good"><td>the export surface did not change</td><td><code>git archive HEAD lib public package.json | tar -x -C $SCRATCH/before</code>, then <code>node -e "import('file:///.../before/lib/assistant.js').then(m =&gt; console.log(Object.keys(m).sort().join('\n')))"</code> for the base and for the tree, then <code>diff</code> the two lists</td><td>45 names both times, diff empty, both lists sha256 <code>77346cf54f7cdec4029890b51fb533dfed7adcdb6209ed3bc5d2aa87a32abe38</code></td></tr>
+  <tr class="good"><td>the queue section moved byte for byte</td><td><code>git show f9477880:lib/assistant.js | sed -n '1233,2586p' | sha256sum</code> against <code>git show bc35ed09:lib/assistant/queue-ops.js | sed -n '93,1446p' | sha256sum</code></td><td>both <code>d1852294f2521dc252bc28141cd4d3c338cd46d2af3be297b12076f7e384a174</code>, 1,354 lines</td></tr>
+  <tr class="good"><td>the queue sweep moved byte for byte</td><td><code>git show f9477880:lib/assistant.js | sed -n '5537,5843p' | sha256sum</code> against <code>git show bc35ed09:lib/assistant/queue-ops.js | sed -n '1448,1754p' | sha256sum</code></td><td>both <code>94701f88983d2b0374d0545775fba6209d94b6e23daa445bf2e02f0968afbb01</code>, 307 lines</td></tr>
+  <tr class="good"><td>the two consts moved byte for byte</td><td><code>git show f9477880:lib/assistant.js | sed -n '370p;373,375p' | sha256sum</code> against <code>git show bc35ed09:lib/assistant/queue-ops.js | sed -n '84p;86,88p' | sha256sum</code></td><td>both <code>84efcda336817664ede4f456c80d6d361c388093e0794afa34c9431e6d53df4b</code></td></tr>
+  <tr class="good"><td>both files parse</td><td><code>node --check lib/assistant.js</code> and <code>node --check lib/assistant/queue-ops.js</code>, plus the committed blob</td><td>all exit 0</td></tr>
+  <tr class="good"><td>the two files import in either order</td><td><code>node -e "import('./lib/assistant/queue-ops.js').then(() =&gt; import('./lib/assistant.js'))"</code> and the reverse, in fresh processes</td><td>both clean, 45 names from the parent both times</td></tr>
+  <tr class="good"><td>the module graph has no cycle</td><td><code>grep -rn 'from "\.\./assistant\.js"\|from "\./assistant\.js"' lib/assistant/*.js</code></td><td>no match: nothing under <code>lib/assistant/</code> imports the parent back</td></tr>
+  <tr class="good"><td>the class chain holds at run time</td><td><code>new Assistant({config: {}, jobs: {}})</code> and then <code>instanceof AssistantBriefing</code>, <code>typeof queueView</code>, <code>typeof checkExit</code>, <code>typeof queueMutate</code>, <code>typeof briefingParts</code></td><td>true, function, function, function, function</td></tr>
+  <tr class="good"><td>the assistant set reads the same</td><td><code>node --test --test-concurrency=4 test/assistant-*.test.js test/element-assist.test.js</code>, on a <code>git archive HEAD</code> export and on the tree</td><td>before: 494 tests, 493 pass, 1 fail; after: 494 tests, 493 pass, 1 fail</td></tr>
+  <tr class="good"><td>the queue and pipeline set reads the same</td><td><code>node --test --test-concurrency=4 test/queue-*.test.js test/task-*.test.js test/pipeline-*.test.js test/pipelines.test.js</code>, both sides</td><td>before: 522 tests, 521 pass, 1 fail; after: 522 tests, 521 pass, 1 fail</td></tr>
+  <tr class="good"><td>no moved method is left in the parent</td><td><code>grep -cE '^  (async )?(queuePathOf|queueView|queueMutate|sweepQueues|checkExit|cutPipelineTree)\(' lib/assistant.js</code></td><td>0 in the parent, 6 in the new file</td></tr>
+</table>
+
+<h3>The reds, attributed at the head</h3>
+<table>
+  <tr><th>Red</th><th>Reading on this tree after the cut</th><th>Reading on an archive of f9477880, before it</th></tr>
+  <tr class="bad"><td><code>test/assistant-queue-reattach.test.js:346</code>, <code>TypeError: Cannot read properties of undefined (reading 'find')</code> at line 412</td><td>494 / 493 pass / 1 fail, the same case and the same stack</td><td>494 / 493 pass / 1 fail, the same case and the same stack</td></tr>
+  <tr class="bad"><td><code>test/junctioned-node-modules.test.js:130</code>, "the tree it was asked to remove is gone"</td><td>6 tests, 5 pass, 1 fail</td><td>6 tests, 5 pass, 1 fail</td></tr>
+  <tr class="bad"><td><code>test/queue-state-hold-route.test.js:60</code>, "the refusal names every kind a hold may be", found in the queue and pipeline set</td><td>522 / 521 pass / 1 fail</td><td>522 / 521 pass / 1 fail, the same assertion</td></tr>
+</table>
+<p>All three are the head's, not this cut's: each fails identically on a <code>git archive HEAD</code> export of the commit this branch was cut from. The two the brief named are the first two; the third turned up in the queue and pipeline set and is reported here rather than left out.</p>
+
+<h2>6. Where the four cuts stand after this run</h2>
+<table>
+  <tr><th>Cut</th><th>New file</th><th>Lines</th><th>State</th></tr>
+  <tr><td>1</td><td><code>lib/assistant/element.js</code></td><td class="n">889 card, 913 landed</td><td>done, <code>c00658a5</code></td></tr>
+  <tr><td>2</td><td><code>lib/assistant/queue-ops.js</code></td><td class="n">1,662</td><td>done by this run, <code>bc35ed09</code></td></tr>
+  <tr><td>3</td><td><code>lib/assistant/briefing.js</code></td><td class="n">802</td><td>done, <code>e18f5fdc</code></td></tr>
+  <tr><td>4</td><td><code>lib/assistant/apply.js</code></td><td class="n">819</td><td>open: the carried-line ledger, the per-turn audit and <code>applyActions</code>, whose banner now sits at <code>lib/assistant.js:4179</code></td></tr>
+</table>
+<p><code>lib/assistant.js</code> is 6,697 lines after this cut, from 8,363: cuts 1, 2 and 3 have taken 3,353 lines of the card's 4,172, so the fourth cut's 819 lines would leave about 5,878 before the new files' headers are counted.</p>
+
+<h2>7. Landing</h2>
+<p>The cut is commit <code>bc35ed09</code> on <code>wtgui/read-row-528-s-detail-and-then-the-3d3a8c</code>, and this page is the commit after it. The base moved while this run worked: <code>20261127_2128_TASK-403_row-403-is-the-complete</code> stood at <code>f9477880</code> when the branch was cut and at <code>937380f9</code> when this landed, having appended <code>e79ebb3b</code> and its merge, the credential-literal and long-base64 survey that scrubbed 20 fixture values. That landing touched test files and <code>docs/reports/docs-shape-survey-2026-11-28.html</code>, none of this cut's three files, so the merge is clean and needs no resolution. Both commits are merged locally into the base at <code>937380f9</code> with <code>--no-ff</code>, with no push, no PR and no version bump: the base has not landed, so a remote ref of it would be a branch on the shared remote nobody asked for. The merge commit is reported in the run's closing message, and the base is left where it is for the reader to land.</p>
+<p class="small">Measured on <code>f9477880</code> and committed as <code>bc35ed09</code>; page at <code>docs/reports/assistant-queue-ops-cut-2026-11-28.html</code>. Commands that read a range write it to a file first and read it in slices of 200 lines or fewer, and the plan page was read only through row 672's chunked recipe: the card is a converted-text slice, never a deep slice of the 281,000-character page.</p>
+</main>
+</body>
+</html>
