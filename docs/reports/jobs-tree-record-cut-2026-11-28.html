@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 644 - the tree record out of lib/jobs.js (J3 of four)</title>
+<style>
+  :root { --ink:#1c2024; --dim:#5b656e; --line:#d8dde2; --bg:#fbfcfd; --code:#f2f4f6; --ok:#146b3a; --bad:#a12a2a; --accent:#245a8d; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:36px 28px 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.2px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; }
+  p, li { margin: 8px 0; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+        overflow-x: auto; font-size: 12.5px; line-height: 1.5; margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 6px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { background: #eef1f4; font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .note { border-left: 3px solid var(--accent); background: #f3f7fb; padding: 10px 14px; margin: 14px 0; }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; font-size: 14px; margin: 12px 0 4px; }
+  .facts dt { color: var(--dim); }
+  .facts dd { margin: 0; }
+  .hash { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+  footer { margin-top: 42px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 644: the tree record out of lib/jobs.js</h1>
+<p class="sub">One cut of the four row 527 left behind: <code>measureTree</code>, <code>sweepArtifacts</code> and <code>repointPath</code> move to <code>lib/jobs/tree-record.js</code>, behind the existing <code>Jobs</code> export.</p>
+
+<dl class="facts">
+  <dt>Project</dt><dd>agent-worktree-gui</dd>
+  <dt>Branch</dt><dd><code>wtgui/read-row-644-s-detail-first-5cbaf8</code></dd>
+  <dt>Base</dt><dd><code>20261127_2128_TASK-403_row-403-is-the-complete</code> at <code>70e76e9b</code> (re-read before the merge)</dd>
+  <dt>Cut commit</dt><dd><code>d8f4cd00</code></dd>
+  <dt>Landing</dt><dd>merged locally into the 403 turnover; nothing pushed, no PR, no version bump</dd>
+</dl>
+
+<h2>1. Which cut, and why it was this one</h2>
+<p>Row 527 took the 429 backpressure policy out of <code>lib/jobs.js</code> and named four cuts left, each needing its own run. This run takes exactly one of them: <strong>J3, artifacts and worktree</strong>. Three methods move verbatim into a new class, <code>JobsTreeRecord</code>, and <code>lib/jobs.js</code> extends it - the shape <code>lib/initiatives.js</code> already uses for <code>lib/initiative-order.js</code> - so no caller changes, no method signature changes and no <code>this.</code> is rewritten.</p>
+<p>The choice was made on measurement, not on feel. On this base the four candidates are:</p>
+
+<table>
+  <thead><tr><th>Cut</th><th>What it holds</th><th class="num">Lines</th><th>Why it is not this run</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>J1 postRun</td>
+      <td>the POST and its 429 absorption inside <code>create()</code></td>
+      <td class="num">739</td>
+      <td><code>create()</code> (<code>lib/jobs.js:3779</code> after this cut) derives 40 <code>this.</code> fields before the POST; row 527's own page says the extraction needs a context object designed and reviewed first.</td>
+    </tr>
+    <tr>
+      <td>J2 persistence</td>
+      <td><code>load</code>, <code>schedulePersist</code>, <code>revive</code>, <code>KEEP_JOBS</code>, the migrations</td>
+      <td class="num">233</td>
+      <td>Smaller than J3 on paper, and not movable as a pure move. <code>load()</code> assigns the module-level <code>lineSeq</code> binding (<code>70e76e9b:lib/jobs.js:1500</code>) that <code>push()</code> (<code>:2158</code>) and <code>revive()</code> (<code>:7586</code>) also write. An ESM import cannot be assigned, so moving it needs an accessor object - a rewrite, not a move.</td>
+    </tr>
+    <tr>
+      <td><strong>J3 artifacts and worktree</strong></td>
+      <td><code>measureTree</code>, <code>sweepArtifacts</code>, <code>repointPath</code></td>
+      <td class="num">303 + 20</td>
+      <td><span class="ok">taken</span></td>
+    </tr>
+    <tr>
+      <td>J4 steering and stopping</td>
+      <td><code>approve</code>, <code>steer</code>, <code>answerQuestion</code>, <code>controlContext</code></td>
+      <td class="num">356</td>
+      <td>Bigger, and it reads seven bindings destructured from <code>globalThis.wtSteerable</code> (<code>70e76e9b:lib/jobs.js:191-199</code>) plus <code>TERMINAL_RUN</code>, <code>waitsOf</code> and <code>endedRunWord</code>, so a move has to decide which module owns that destructuring first.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>J3 is the smallest of the four that can move without touching a single line of its own logic. Everything its methods read is either <code>this</code> or an import already on the line it was lifted from: <code>cleanPath</code> and <code>linesOf</code> (<code>lib/jobs/console-lines.js</code>), <code>scopeForJob</code> and <code>panelChildren</code> (<code>lib/child-tree.js</code>), <code>jobTreePath</code> (<code>lib/job-trees.js</code>), <code>proposeClosed</code> and <code>todoCounts</code> (<code>lib/todos.js</code>), <code>existsSync</code>, <code>statSync</code> and <code>path</code>. The one thing that had to travel with it is the artifact rule.</p>
+
+<h2>2. What moved, byte for byte</h2>
+<p>Each block was sliced out of the committed blob by line number and written into the new module without retyping. The hash on the left is the block at <code>70e76e9b</code>; the hash on the right is the same block in <code>lib/jobs/tree-record.js</code> at <code>d8f4cd00</code>.</p>
+
+<table>
+  <thead><tr><th>Block</th><th class="num">Base lines</th><th class="num">Lines</th><th>sha256, before</th><th>sha256, after</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>repointPath</code></td><td class="num">1994-2060</td><td class="num">67</td>
+      <td class="hash">78604daf239d20f39773d8f4542b2b0d8488a817c87a5e121acb8905ab48977e</td>
+      <td class="hash">78604daf239d20f39773d8f4542b2b0d8488a817c87a5e121acb8905ab48977e</td>
+    </tr>
+    <tr>
+      <td><code>sweepArtifacts</code></td><td class="num">2446-2513</td><td class="num">68</td>
+      <td class="hash">6c6bd6fd7e74e8e71ce82e875bdb427d4b4740a985e52ff5aa53bc061b694819</td>
+      <td class="hash">6c6bd6fd7e74e8e71ce82e875bdb427d4b4740a985e52ff5aa53bc061b694819</td>
+    </tr>
+    <tr>
+      <td><code>measureTree</code></td><td class="num">3721-3888</td><td class="num">168</td>
+      <td class="hash">7367c69ae44a1d2eb045e2868c287242ad2edd6fdd88c725a2de08cf8ace1ee0</td>
+      <td class="hash">7367c69ae44a1d2eb045e2868c287242ad2edd6fdd88c725a2de08cf8ace1ee0</td>
+    </tr>
+    <tr>
+      <td><code>ARTIFACT_EXT</code> + <code>isArtifactPath</code></td><td class="num">590-609</td><td class="num">20</td>
+      <td class="hash">88ad0ec7ff421f953e0c2ee76843450a2fb57d7ab09c5029e5042f7133b79461</td>
+      <td class="hash">not identical: two declaration lines gain <code>export</code></td>
+    </tr>
+    <tr>
+      <td>the three method blocks</td><td class="num">-</td><td class="num">303</td>
+      <td class="hash">three separate hashes, quoted above</td>
+      <td class="hash">each identical to its own before-hash</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The method blocks are untouched: their comments, indentation and bodies are the bytes that were committed at <code>70e76e9b</code>. The helper block is the only text that changed, and only on its two declaration lines - <code>const ARTIFACT_EXT</code> and <code>function isArtifactPath</code> each gain <code>export </code> so the parent can import the rule back. The bodies, the extension list and the comment above them are unchanged.</p>
+
+<div class="note">
+  <strong>One definition per shared helper.</strong> <code>isArtifactPath</code> exists once, at <code>lib/jobs/tree-record.js:54</code>. <code>lib/jobs.js</code> imports it at <code>:668</code> for <code>addFileArtifact</code> (<code>:2238</code>), which stays behind. Nothing is re-exported from <code>lib/jobs.js</code>: the helper was never on its public surface, and adding it would have changed the 39 names.
+</div>
+
+<h2>3. How it is wired</h2>
+<p>The three methods are inherited through one heritage clause, not copied onto the prototype and not wrapped:</p>
+<pre>lib/jobs/tree-record.js:61   export class JobsTreeRecord {
+lib/jobs/tree-record.js:74     repointPath(oldPath, newPath, { branch = null, oldBranch = null } = {}) {
+lib/jobs/tree-record.js:139    async sweepArtifacts(j) {
+lib/jobs/tree-record.js:202    async measureTree(j) {
+
+lib/jobs.js:668              import { JobsTreeRecord, isArtifactPath } from "./jobs/tree-record.js";
+lib/jobs.js:944              export class Jobs extends JobsTreeRecord {  constructor(...) {
+lib/jobs.js:945                  super();
+lib/jobs.js:590-592          the artifact comment, replaced by a three-line pointer to the new module</pre>
+<p>The constructor needed one new statement, <code>super();</code>, because a derived class may not touch <code>this</code> before it. That is the only line added inside the class body. Every call site still reads <code>jobs.measureTree(j)</code>, <code>jobs.sweepArtifacts(j)</code> and <code>jobs.repointPath(...)</code>; the methods are reachable through the chain, and <code>Object.create(Jobs.prototype)</code> harnesses in the tests and tools still see them.</p>
+<p>A parent class calling a method its subclass defines is deliberate here: <code>measureTree</code> calls <code>this.harvestRelease</code>, <code>this.harvestDeliverables</code>, <code>this.harvestReview</code>, <code>this.harvestCollisions</code>, <code>this.finalise</code> and <code>this.emit</code>, all of which stay on <code>Jobs</code>. At run time <code>this</code> is a <code>Jobs</code> instance, so those calls land.</p>
+<p>The new module imports nothing from <code>lib/jobs.js</code>. That is not a style preference: a cycle would be <em>eager</em> here rather than inert, because the heritage clause reads <code>JobsTreeRecord</code> while both modules are being evaluated. Importing <code>lib/jobs/tree-record.js</code> first in a fresh process is clean:</p>
+<pre>$ node -e "import('./lib/jobs/tree-record.js').then(m =&gt; console.log(Object.keys(m).sort().join(' ')))"
+ARTIFACT_EXT JobsTreeRecord isArtifactPath</pre>
+
+<h2>4. The export surface</h2>
+<p>Both dumps are a dynamic import of <code>lib/jobs.js</code> and a sorted key list, taken before the move and after it. <code>diff</code> over the two files is empty: 39 names, the same 39.</p>
+<pre>$ node -e "import('./lib/jobs.js').then(m =&gt; console.log(Object.keys(m).sort().join(' ')))" &gt; surface.txt
+$ diff surface-before.txt surface-after.txt &amp;&amp; echo empty
+empty
+
+APPROVAL_CHOICE_LABEL CLARIFY_LINKS_BRIEF COLLISION_BRIEF DELIVER_BRIEF GIT_BRIEF Jobs KEEP_JOBS
+LIVE_JOB_STATUS PAGE_BRIEF RELEASE_BRIEF REPORT_BRIEF RETRY_429_DEFAULTS TERMINAL_BRIEF TESTING_BRIEF
+WAIT_LETTERS WORKTREE_BRIEF apiConfig approvalHistoryKey clarifyText fmtWait hermesHome isDestructiveAsk
+isLiveJobStatus liveJobsInTree makeThreadName normaliseAttachments previewRequest questionBaseFor
+remoteWriteLine retry429DelayMs retry429Settings retryAfterMs runGonePointerLines runRefusal toolGlyph
+treeOfJob waitsOf worktreeBriefFor writeFileQueued</pre>
+
+<h2>5. Proof</h2>
+<table>
+  <thead><tr><th>Check</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td><code>node --check lib/jobs.js</code> (worktree)</td><td class="ok">clean</td></tr>
+    <tr><td><code>node --check lib/jobs/tree-record.js</code> (worktree)</td><td class="ok">clean</td></tr>
+    <tr><td><code>git show HEAD:lib/jobs.js</code> into a file, then <code>node --check</code></td><td class="ok">clean (the committed blob, not just the working copy)</td></tr>
+    <tr><td><code>git show HEAD:lib/jobs/tree-record.js</code> into a file, then <code>node --check</code></td><td class="ok">clean</td></tr>
+    <tr><td>Surface diff, 39 names either side</td><td class="ok">empty</td></tr>
+    <tr><td>Moved method blocks, 303 lines</td><td class="ok">byte-identical, each block to its own hash in section 2</td></tr>
+    <tr><td>Focused gate set, at the head <code>70e76e9b</code></td><td>104 tests, <span class="ok">103 pass</span>, <span class="bad">1 fail</span></td></tr>
+    <tr><td>Focused gate set, after the cut</td><td>104 tests, <span class="ok">103 pass</span>, <span class="bad">1 fail</span> - the same test</td></tr>
+    <tr><td>Tests that drive the moved methods (8 files)</td><td class="ok">107 / 107 pass</td></tr>
+    <tr><td><code>node tools/verify-completion.mjs</code></td><td class="ok">all completion checks passed</td></tr>
+    <tr><td><code>node tools/verify-artifact-scope.mjs</code></td><td class="ok">RESULT: ALL PASS</td></tr>
+  </tbody>
+</table>
+
+<h3>The gate set and the one red, attributed at the head</h3>
+<pre>$ node --test --test-concurrency=4 test/job-*.test.js test/gateway-*.test.js test/spawn-*.test.js
+head   70e76e9b: tests 104, pass 103, fail 1
+after  d8f4cd00: tests 104, pass 103, fail 1
+both: ✖ a settled run reads done on /api/jobs AND /api/state, and the turn head says done
+      test/job-settle-state-agreement.test.js   AssertionError: the primed board read carries the live status</pre>
+<p>That failure is red at the head, before any edit: it was reproduced twice at <code>70e76e9b</code> (7,093 ms and 6,394 ms runs) with the same assertion, <code>actual undefined</code> against <code>expected 'running'</code>. It is not this cut's; the cut does not touch the jobs route, the state fold or the settle write.</p>
+<p>One thing to know about the worktree: <code>config.json</code> is gitignored, so a fresh worktree does not carry one and <code>test/gateway-permissions.test.js</code> dies at import with <code>ENOENT ...\config.json</code>. Without it the same set reads 89 tests, 87 pass, 2 fail at the head. The primary checkout's <code>config.json</code> was copied in for both runs (untracked, ignored, not in any commit), which lets that file actually boot its panels: 16 of 16 pass. The counts above are the ones with it present on both sides.</p>
+
+<h3>What actually ran through the moved code</h3>
+<p><code>tools/verify-completion.mjs</code> builds real temporary git repositories and drives <code>Jobs.measureTree</code> over three of them: a run that committed, a run that left an uncommitted file, and a run whose tree was removed. It passed all of them, which exercises the commit count, the subjects, the dirty and untracked split, the gone-tree branch and the completion notice <code>measureTree</code> writes.</p>
+<p><code>tools/verify-artifact-scope.mjs</code> builds a real scratch repo, writes one old file and one file inside the turn's window, and drives <code>Jobs.sweepArtifacts</code>: the turn's own files are adopted (including one inside a new folder), a file inside the window is adopted, and a fresh turn in a shared root adopts nothing. ALL PASS.</p>
+<p><code>repointPath</code> is driven by <code>test/tree-repoint.test.js</code> in the 107: a path move, a branch-only move that must not stamp <code>renamedFrom</code>, and the <code>treeExists</code> read from disk.</p>
+
+<h2>6. The base this ran on, and what that means for the landing</h2>
+<p>The 403 turnover was cut from main at <code>1933da66</code> (776 releases) and is 30 commits ahead of that fork point; main is 87 commits ahead of it. Row 527's 429 cut - <code>lib/jobs/gateway.js</code>, merge <code>a870ded6</code> - landed on the <strong>405</strong> turnover, and main carries it; <code>20261127_2128_TASK-403_row-403-is-the-complete</code> does not. On this base the 429 policy is still inline at <code>lib/jobs.js:517-580</code>, the file was 7,615 lines rather than the 7,803 row 527 measured, and <code>lib/jobs/gateway.js</code> does not exist.</p>
+<p>This page therefore quotes <code>70e76e9b</code> line numbers for the moved blocks, and post-cut numbers for what remains. When the 403 turnover next takes main in, the two cuts have to survive together: the 429 block and the three methods removed here do not overlap, but that reconciliation is the first place they meet, and <code>lib/jobs.js</code> on main is 7,753 lines with the gateway module in place.</p>
+
+<h2>7. What remains</h2>
+<table>
+  <thead><tr><th>Cut</th><th>Where it is on this branch</th><th>Why it is still open</th></tr></thead>
+  <tbody>
+    <tr><td>J1 postRun</td><td><code>lib/jobs.js:3779</code> (<code>create</code>, 739 lines)</td><td>40 <code>this.</code> fields before the POST; needs a context object designed first.</td></tr>
+    <tr><td>J2 persistence</td><td><code>load</code> <code>:1433</code>, <code>schedulePersist</code> <code>:1500</code>, <code>revive</code> <code>:7211</code></td><td><code>load()</code> writes <code>lineSeq</code>, which <code>push()</code> <code>:2074</code> and <code>revive()</code> also write; a pure move needs an owner for that binding first.</td></tr>
+    <tr><td>J4 steering and stopping</td><td><code>steer</code> <code>:6488</code>, <code>controlContext</code> <code>:6577</code>, <code>approve</code> <code>:6639</code>, <code>answerQuestion</code> <code>:6813</code></td><td>The seven <code>wtSteerable</code> bindings above, plus <code>TERMINAL_RUN</code>, <code>waitsOf</code> and <code>endedRunWord</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2>8. The landing</h2>
+<p>The branch was merged locally into <code>20261127_2128_TASK-403_row-403-is-the-complete</code> with <code>--no-ff</code>, after re-reading that branch's tip at <code>70e76e9b</code>. Nothing was pushed, no pull request was opened and the version was not bumped. The 403 turnover is unlanded; the reader decides when it goes to main.</p>
+<p>The branch carries two commits: <code>d8f4cd00</code> (the cut) and the commit that adds this page.</p>
+
+<footer>
+  Row 644 - agent-worktree-gui - the J3 cut of lib/jobs.js. Evidence gathered in
+  <code>C:/ProjectDevelopment/agent-worktree-gui/.worktrees/read-row-644-s-detail-first-5cbaf8</code> on 2026-11-28.
+</footer>
+
+</main>
+</body>
+</html>
