@@ -23,7 +23,10 @@ as `off-main` - the finding names the tag, its commit and the branch still holdi
 rather than failures, because neither is a claim somebody can settle by landing: a tag no branch holds at all (a
 fossil of a rewritten history; deleting it is a cleanup row's job, not every landing's), and the branch's own
 newest bump, tagged on the commit that declared it (the pre-landing anchor `node tools/version.mjs apply` writes -
-the branch carries it so the gate can read it, and the landing moves it onto the commit `main` carries).
+the branch carries it so the gate can read it, and the landing moves it onto the commit `main` carries). A rebase
+merge re-creates the bump commit, so the tag then names the branch's pre-merge sha; the landing's own render exempts
+exactly the tag its release-tag step is about to move, and a plain render or the gate - which repair nothing -
+still refuses it.
 
 The two honest dispositions for an off-main tag, both named in the finding:
 

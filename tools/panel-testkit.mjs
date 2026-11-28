@@ -451,10 +451,10 @@ export function readSource(relPath) {
   return sourceCache.get(abs);
 }
 
-export function sliceBetween(src, startMarker, endMarker) {
+export function sliceBetween(src, startMarker, endMarker, where = "") {
   const a = src.indexOf(startMarker);
   const b = endMarker ? src.indexOf(endMarker, a + 1) : src.length;
-  if (a < 0 || b < 0) throw new Error(`missing markers ${startMarker} .. ${endMarker || "EOF"}`);
+  if (a < 0 || b < 0) throw new Error(`missing markers ${startMarker} .. ${endMarker || "EOF"}${where ? ` in ${where}` : ""}`);
   return src.slice(a, b);
 }
 

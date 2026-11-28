@@ -144,13 +144,25 @@ export function landPlan({ onBase, base, clean, behind, changed, missing, foreig
 
 // ---------- the render ----------
 
-function renderAt(root, full) {
+function renderAt(root, full, moveTag = null) {
   // Incremental by default: the sections CHANGELOG.md already carries are kept and only the releases above them
   // are rendered, because a render of every tag in this history does not finish inside a foreground command. The
   // landing's own cap (600 s) is the number that made this the default — see tools/changelog.mjs.
-  const rendered = renderRepo({ root, ref: "HEAD", full });
+  const rendered = renderRepo({ root, ref: "HEAD", full, moveTag });
   if (!rendered) throw new Error("package.json's history came back empty — refusing to render a changelog of nothing");
   return rendered;
+}
+
+// The number this tree declares, which is also the tag this landing's release-tag step will move. The render is
+// told about it so a rebase merge's pre-merge anchor is repaired by the step that owns it instead of refusing the
+// render that runs before that step.
+function declaredVersion(root) {
+  try {
+    const v = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
+    return v == null ? null : String(v).trim();
+  } catch {
+    return null;
+  }
 }
 
 function readDisk(root) {
@@ -293,7 +305,10 @@ function main(argv) {
 
   let rendered;
   try {
-    rendered = renderAt(root, opt.full);
+    // The landing names the anchor it owns: its base run moves v<version> after the render, and its --check is the
+    // same landing's gate - it must report the stale file whose repair also moves the tag, not an anchor it cannot
+    // settle. A branch render (--render) names nothing; the tag is at the branch's own declaration there.
+    rendered = renderAt(root, opt.full, mode === "render" ? null : declaredVersion(root));
   } catch (e) {
     console.error(`land: ${e.message}`);
     return 2;
