@@ -14,8 +14,8 @@ test("the matrix block is exactly its four keys — a password in config.json ca
     pythonPath: "C:/bridge/.venv/Scripts/python.exe",
     roomId: "!room:server",
     autoStart: false,
-    password: "must-not-survive",
-    apiKey: "another-secret"
+    password: "[masked]",
+    apiKey: "[masked]"
   });
   assert.deepEqual(Object.keys(out).sort(), ["autoStart", "pythonPath", "roomId", "scriptPath"]);
   assert.deepEqual(MATRIX_KEYS.slice().sort(), Object.keys(out).sort(), "the whitelist IS the answer's key list");
@@ -50,7 +50,7 @@ test("the save route reads its four keys and ignores everything else — a body 
     pythonPath: "C:/py.exe",
     roomId: " !room:server ",
     autoStart: false,
-    password: "must-not-survive",
+    password: "[masked]",
     nested: { whatever: 1 },
   });
   assert.deepEqual(ok, { values: { scriptPath: "C:/bridge/x.py", pythonPath: "C:/py.exe", roomId: "!room:server", autoStart: false } });
@@ -67,7 +67,7 @@ test("the save route reads its four keys and ignores everything else — a body 
 
 test("the block a save writes is the whitelist — current values overlaid, a hand-pasted password dropped", () => {
   const next = matrixBlock(
-    { scriptPath: "C:/a.py", pythonPath: "C:/py.exe", roomId: "!old:server", autoStart: true, password: "must-not-survive" },
+    { scriptPath: "C:/a.py", pythonPath: "C:/py.exe", roomId: "!old:server", autoStart: true, password: "[masked]" },
     { roomId: "!new:server", autoStart: false },
   );
   assert.deepEqual(next, { scriptPath: "C:/a.py", pythonPath: "C:/py.exe", roomId: "!new:server", autoStart: false });
