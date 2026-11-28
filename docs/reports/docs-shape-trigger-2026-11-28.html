@@ -195,6 +195,7 @@ X 759-765</code></pre>
   <tr><td>the page scans zero under the three shapes, before</td><td><code>node tools/docs-shape-scan.mjs docs/reports/module-separation-2026-11-28.html</code></td><td><code>0 hits, nothing to do</code>, 0 address, 0 digit-run, 0 credential</td></tr>
   <tr><td>the tree gate is green at the base this row was cut from</td><td><code>node tools/docs-shape-scan.mjs docs --check --quiet</code></td><td>394 files, 57 justified, 0 new, 0 stale, exit 0</td></tr>
   <tr><td>the conversion is row 528's own</td><td>its tool log against this page's script, re-run</td><td>6,796 lines both times, the window mapped to source line 96</td></tr>
+  <tr><td>every page under docs/reports is in the index, so the tracked-pages gate passes</td><td><code>node --test test/reports-are-tracked.test.js</code></td><td>4 tests, 4 pass at the merge commit</td></tr>
   <tr><td>the page is untouched</td><td><code>git status --short</code> after the commit</td><td>only the new report page is added</td></tr>
 </table>
 
@@ -204,7 +205,7 @@ X 759-765</code></pre>
   <li>The page under test is unchanged. Its 48 spans, 3,034 hyphen pairs and two minified lines are exactly as row 403's landing left them.</li>
   <li>The arms measured a block, not a mechanism. They show which reads survive and which do not; they do not show what inside the request makes the difference, and no sentence here claims to.</li>
   <li>No push, no pull request and no version bump: this work merged into the local turnover branch only, and the branch stays where it was.</li>
-  <li>The full suite was not run. The changed set is one new page under <code>docs/reports/</code> plus this worktree's tooling untouched; the focused set is named in the landing message.</li>
+  <li>The full suite was not run: this change is one new page under <code>docs/reports/</code> and no code. What did run at the merge commit is in section 9 - the docs gate, the scanner's own self-test, and the test that every page under <code>docs/reports/</code> is in the index.</li>
 </ul>
 <p class="small">Produced by row 672 in worktree <code>read-row-672-s-detail-first-a61370</code>, merged into <code>20261127_2128_TASK-403_row-403-is-the-complete</code>. The 39 arms ran in child sessions of this run, each one a fresh request, so a 403 took only that arm.</p>
 </main>
