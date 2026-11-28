@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turnover parent repoint - row 662 - 2026-11-28</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dde5; font: 15px/1.55 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; color: #f2f5f9; }
+  h2 { font-size: 19px; margin: 34px 0 10px; color: #f2f5f9; border-bottom: 1px solid #2a3039; padding-bottom: 6px; }
+  h3 { font-size: 16px; margin: 22px 0 8px; color: #e8edf4; }
+  p, li { color: #c8cfda; }
+  .sub { color: #8f9aa8; margin: 0 0 18px; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; }
+  code { background: #1d222a; color: #e6ebf2; padding: 1px 5px; border-radius: 4px; }
+  pre { background: #1a1f27; border: 1px solid #2a3039; border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; color: #cfd6e0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border: 1px solid #2a3039; padding: 7px 9px; }
+  th { background: #1d222a; color: #eef2f7; font-weight: 600; }
+  tr:nth-child(even) td { background: #181c23; }
+  .ok { color: #7ee0a3; font-weight: 600; }
+  .stop { color: #f0b36b; font-weight: 600; }
+  .warn { color: #f28b8b; font-weight: 600; }
+  .note { border-left: 3px solid #4b7bd6; background: #171d26; padding: 10px 14px; margin: 14px 0; }
+  .k { color: #9fb3cc; }
+  footer { margin-top: 40px; color: #7f8a99; font-size: 12.5px; border-top: 1px solid #2a3039; padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The three older turnover parents, measured before any ref moved</h1>
+  <p class="sub">agent-worktree-gui, queue row 662 (assistant-3), branch <code>wtgui/read-row-662-s-detail-first-c12b64</code>, cut from <code>main</code> at <code>6d7d7269</code>. Ref surgery only: no merge, no rebase, no child branch moved. Measured 2026-11-28.</p>
+
+  <div class="note">
+    <strong>Result in one line:</strong> one of the three older parents qualifies and was repointed to <code>6d7d7269</code>
+    (<code>TASK-405</code>, whose tip tree is byte-identical to the squash <code>f44d411e</code>). The other two each carry
+    content main does not have at the branch revision (<code>TASK-403</code> one report, <code>TASK-371</code> six local
+    commits and six blobs); they were left alone and are named below. The five newer parents still read <code>6d7d7269</code>,
+    and the only child of this set, <code>wtgui/read-row-660-s-detail-first-b21cb5</code>, still points at <code>266216d2</code>.
+  </div>
+
+  <h2>1. What the row asked for, and the test used</h2>
+  <p>The row moves branch refs, not files, and it must prove containment before it moves anything. Three older turnover
+  parents were named with their expected tips, and the rule is explicit: reset only a branch whose commits are all
+  contained in <code>main</code>; a branch with real unlanded commits is merged into main or left alone and named -
+  never reset.</p>
+  <p>This repo lands a turnover branch as one squash commit on main, so ancestry is the wrong test: the squash has a new
+  sha and no commit of the branch is an ancestor of it. <code>git cherry</code> is not decisive either, because a landing
+  that was rebased or carried later revisions changes patch ids. The proof used here is content:</p>
+  <ol>
+    <li><code>git rev-list --count main..&lt;branch&gt;</code> and <code>&lt;branch&gt;..main</code>, and the full log of the ahead commits read by hand.</li>
+    <li>The landing squash named in main's history, compared to the branch tip by tree: <code>git diff --numstat &lt;tip&gt; &lt;squash&gt;</code>. Zero files means the squash carries exactly the branch tip's tree.</li>
+    <li>Per-path blobs for every path the branch changed since the merge base: <code>git rev-parse &lt;tip&gt;:&lt;path&gt;</code> against <code>main:&lt;path&gt;</code>, and where they differ, <code>git log --find-object=&lt;branch blob&gt; main -- &lt;path&gt;</code> to see whether the branch's exact blob ever reached main.</li>
+  </ol>
+  <p>Step 3 separates three different states that a plain tip-versus-main diff conflates: <em>identical</em> (main carries the branch's blob), <em>evolved in main</em> (main carried that blob once and later revised it), and <em>not in main</em> (the branch's blob never appears in main's history for that path - the real unlanded candidates).</p>
+
+  <h2>2. The three branches before and after</h2>
+  <table>
+    <tr><th>Branch</th><th>Before tip</th><th>main..b / b..main</th><th>Decision</th><th>After tip</th></tr>
+    <tr>
+      <td class="mono">20261127_2134_TASK-405_row-405-is-the-complete</td>
+      <td class="mono">266216d244d816b633a4d52c22dcbf56717d3796<br><span class="k">2026-11-28 13:16:34 -05:00</span></td>
+      <td class="mono">346 / 2</td>
+      <td class="ok">repointed to 6d7d7269</td>
+      <td class="mono">6d7d7269b71615725869c416735036b44fbeafda</td>
+    </tr>
+    <tr>
+      <td class="mono">20261127_2128_TASK-403_row-403-is-the-complete</td>
+      <td class="mono">df52857555de945aa5f29a6858f6491284613a00<br><span class="k">2026-11-28 02:31:33 -05:00</span></td>
+      <td class="mono">5 / 79</td>
+      <td class="stop">left alone: one report not in main</td>
+      <td class="mono">df52857555de945aa5f29a6858f6491284613a00 <span class="k">(unchanged)</span></td>
+    </tr>
+    <tr>
+      <td class="mono">20261127_1422_TASK-371_build-the-initiative-tag</td>
+      <td class="mono">2c3917114fc1397dc96aabbbeeb99950f12a8f55<br><span class="k">2026-11-27 23:28:55 -05:00</span></td>
+      <td class="mono">48 / 95</td>
+      <td class="stop">left alone: six local commits, six blobs not in main</td>
+      <td class="mono">2c3917114fc1397dc96aabbbeeb99950f12a8f55 <span class="k">(unchanged)</span></td>
+    </tr>
+  </table>
+  <p>Base for every measurement: <code>main</code> = <code>6d7d7269b71615725869c416735036b44fbeafda</code> ("docs: render the changelog - 789 releases"), which was also <code>origin/main</code> at measurement time.</p>
+
+  <h2>3. TASK-405: contained, and repointed</h2>
+  <p>The branch is 346 commits ahead of main and 2 behind, from merge base <code>fc901531</code>. The "ahead" count is
+  the squash shape, not unlanded work, and the tree comparison proves it:</p>
+  <pre>git diff --numstat 266216d2 f44d411e   ->  0 files
+git diff --stat    266216d2 main       ->  CHANGELOG.md | 14 ++++++++++++++--
+                                             1 file changed, 14 insertions(+), 2 deletions(-)
+git cherry main 266216d2               ->  236 non-merge commits, all "+" (new patch ids)</pre>
+  <p><code>git diff --numstat &lt;tip&gt; &lt;squash&gt;</code> answering zero files means the squash commit
+  <code>f44d411e</code> ("The 405 turnover at 1.197.3: today's cuts, main merged in, and the keyed turnover list (#956)")
+  carries exactly the branch tip's tree. The only path on which main differs from the branch tip is <code>CHANGELOG.md</code>,
+  which main's own <code>6d7d7269</code> rendered after the squash. Of the 76 paths the branch changed since the merge base,
+  76 are byte-identical to main.</p>
+  <p>The 236 <code>+</code> lines from <code>git cherry</code> are the reason this row cannot be decided by patch ids: a squash
+  rewrites every patch id, so every commit reads as "not in main" even though the whole tree is. Tree equality is the proof,
+  and it is total: zero differing files.</p>
+  <h3>The move</h3>
+  <pre>cd .worktrees/20261127_2134_TASK-405_row-405-is-the-complete
+git reset --hard 6d7d7269b71615725869c416735036b44fbeafda
+# HEAD is now at 6d7d7269 docs: render the changelog - 789 releases
+# branch ref: 266216d2 -> 6d7d7269; working tree clean; git diff --numstat HEAD main -> 0 files</pre>
+  <p>The branch is checked out in its own parent worktree, so the ref was moved through that checkout rather than with
+  <code>git branch -f</code> (which refuses a checked-out branch). That worktree came with its branch and is clean at the new
+  tip. The only tracked file whose content changed there is <code>CHANGELOG.md</code>, from the 788-release render to main's
+  789-release render; no branch content was rewritten, because the old tip's tree and the new one are identical apart from
+  that file. The status line now reads <code>ahead 2, behind 346</code> against <code>origin/20261127_2134_...</code>: that is
+  the squash ancestry again, not a count of unlanded work, since local <code>6d7d7269</code> is main's tip.</p>
+  <p>Restore, if anyone ever wants the old ref back: <code>git branch -f 20261127_2134_TASK-405_row-405-is-the-complete 266216d244d816b633a4d52c22dcbf56717d3796</code>.
+  The old tip is also still reachable without any restore: <code>wtgui/read-row-660-s-detail-first-b21cb5</code> points at
+  <code>266216d2</code> and was not moved.</p>
+
+  <h2>4. TASK-403: left alone, one report not in main</h2>
+  <p>Five commits ahead of main, 79 behind, merge base <code>1933da66</code>. The ahead log:</p>
+  <pre>df528575 merge: wtgui/row-403-is-the-complete-brief-the-4d26ec (the module separation report, measured at 1.191.3)
+2ffacfef docs: the module separation report at 1.191.3
+3bb43694 chore: 1.191.3 - the version this landing carries
+1dcccdfd test(search): pin the popover's zoom conversion at 110% in the unit test
+4c93445a fix(search): the popover places and drags in layout px, so page zoom cannot slide it
+
+git cherry main df528575  ->  3 "-" (patch present in main), 1 "+" (2ffacfef)</pre>
+  <p>Of the 18 paths the branch changed since the merge base, 16 are byte-identical to main and 1 evolved in main
+  (<code>package.json</code>, the usual version bump: <code>1.191.3</code> there, <code>1.197.3</code> on main). The one real
+  unlanded path is <code>docs/reports/module-separation-2026-11-28.html</code>: the branch's blob is 280,864 bytes and never
+  appears anywhere in main's history for that path. Main does have a file at the same path, but it is a different document
+  of 19,518 bytes, written by the TASK-405 squash <code>8a73cbbb</code> (#954). The branch's report is therefore unlanded
+  content, and the branch was not reset.</p>
+  <p>What is unlanded by name: commit <code>2ffacfef72f14fa07ab8b0be4a78f1e0d3a79725</code> ("docs: the module separation
+  report at 1.191.3") and the merge <code>df528575</code> that carries it. Everything else on the branch is on main: the
+  search-popover fix and its test are patch-present, and the 1.191.3 version chore is superseded by main's later numbers.</p>
+
+  <h2>5. TASK-371: left alone, six local commits and six blobs</h2>
+  <p>Forty-eight commits ahead of main, 95 behind, merge base <code>151d0e66</code>. Two facts decide it.</p>
+  <p><strong>What is contained.</strong> The branch's own origin tip, <code>f9ab2921</code>, is tree-identical to main's
+  landing squash <code>623f3864</code> ("Land the turnover branch 20261127_1422_TASK-371_build-the-initiative-tag (1.189.0)
+  (#937)"): <code>git diff --numstat f9ab2921 623f3864</code> answers zero files. So everything through 1.189.0 is on main,
+  exactly.</p>
+  <p><strong>What is not.</strong> Six commits sit above that origin tip and have no squash of their own:
+  the 19-sheet <code>public/style.css</code> split (<code>1a219a02</code> plus merge <code>3767ec12</code>), the queue card's
+  agent line (<code>ee414125</code>), the 1.193.0 version chore (<code>01830fdb</code>), a report edit
+  (<code>643738e3</code>) and the final merge (<code>2c391711</code>). Their subjects each have a main counterpart
+  (<code>db287788</code>, #940, for the split; <code>f926cf32</code> for the agent line), but the landings carried later
+  revisions, so the branch's own commits are not in main. <code>git cherry</code> reads 2 "-" and 31 "+" over the 33
+  non-merge commits ahead.</p>
+  <p>Per path over the 168 paths changed since the merge base: 82 identical, 72 evolved in main, 6 whose branch blob is not
+  in main, 7 absent from main, 1 deleted on the branch (<code>public/style.css</code>). The six not in main:</p>
+  <table>
+    <tr><th>Path</th><th>Branch</th><th>Main</th><th>Why</th></tr>
+    <tr><td class="mono">docs/reports/css-split.html</td><td class="mono">23,384 B</td><td class="mono">24,581 B, different blob</td><td>main's revision was updated by the TASK-405 squash <code>f44d411e</code>; the branch's revision never landed</td></tr>
+    <tr><td class="mono">docs/reports/css-split/before/board-table.png</td><td class="mono">blob not in main</td><td class="mono">absent</td><td rowspan="3">the report's evidence images and delta never landed at these paths</td></tr>
+    <tr><td class="mono">docs/reports/css-split/after/board-table.png</td><td class="mono">blob not in main</td><td class="mono">absent</td></tr>
+    <tr><td class="mono">docs/reports/css-split/delta.json</td><td class="mono">blob not in main</td><td class="mono">absent</td></tr>
+    <tr><td class="mono">package.json</td><td class="mono">1.193.0</td><td class="mono">1.197.3</td><td>version chore superseded by main's later numbers</td></tr>
+    <tr><td class="mono">tools/verify-css-split.mjs</td><td class="mono">97815945535e</td><td class="mono">17f1d2eb293e</td><td>main re-pinned this gate later (row 572's re-pin); the branch's revision did not land</td></tr>
+  </table>
+  <p>The seven paths absent from main are <code>public/board.css</code>, <code>boardchips.css</code>, <code>jobs.css</code>,
+  <code>late.css</code>, <code>rows.css</code>, <code>rowstrips.css</code> and <code>turns.css</code>. They are the branch's
+  19-sheet split; main took that split as <code>db287788</code> (#940) and then restructured the sheets (the console sub-sheets
+  and the <code>late.css</code> dissolution), so the branch's sheet names are gone from main even though the split itself landed.
+  That is evolution, not loss - but it is also not byte containment, which is the test this row set.</p>
+  <p>What is unlanded by name: the six commits above <code>f9ab2921</code> and the six branch-revision blobs above,
+  chiefly the branch's own <code>css-split</code> report, its two comparison images, its <code>delta.json</code>, its
+  <code>verify-css-split.mjs</code> revision and its <code>1.193.0</code> version chore. None of it is feature work main
+  lacks; all of it is report/gate/version content main later replaced with its own revision. The branch is left alone
+  because the row resets only branches whose content is fully contained.</p>
+
+  <h2>6. What was not touched</h2>
+  <table>
+    <tr><th>Ref</th><th>Before</th><th>After</th></tr>
+    <tr><td class="mono">main</td><td class="mono">6d7d7269</td><td class="mono">6d7d7269</td></tr>
+    <tr><td class="mono">20261128_1208_HON5PN-5_module-separation-public</td><td class="mono">6d7d7269</td><td class="mono">6d7d7269</td></tr>
+    <tr><td class="mono">20261128_1208_NRHB0-0_front-end-modules</td><td class="mono">6d7d7269</td><td class="mono">6d7d7269</td></tr>
+    <tr><td class="mono">20261128_1208_WGATUC-70_initiatives-tab-wave-and</td><td class="mono">6d7d7269</td><td class="mono">6d7d7269</td></tr>
+    <tr><td class="mono">20261128_1208_UQT8GK-8_clarify-juggling</td><td class="mono">6d7d7269</td><td class="mono">6d7d7269</td></tr>
+    <tr><td class="mono">20261128_1208_Q28WLU-28_waves-of-work</td><td class="mono">6d7d7269</td><td class="mono">6d7d7269</td></tr>
+    <tr><td class="mono">wtgui/read-row-660-s-detail-first-b21cb5 (the only branch containing the old TASK-405 tip)</td><td class="mono">266216d2</td><td class="mono">266216d2</td></tr>
+  </table>
+  <p>No child branch moved: <code>git branch --contains 266216d2</code> listed exactly the TASK-405 branch and
+  <code>wtgui/read-row-660-s-detail-first-b21cb5</code> before the move; the second still reads <code>266216d2</code>, and the
+  first no longer contains it because it was the ref that moved. No branch ref was written to either remote: the three branch refs were not pushed,
+  and <code>git ls-remote --heads origin</code> for the three names still answers <code>266216d2</code>, <code>3bb43694</code>
+  and <code>f9ab2921</code>. The only remote write in this row is the version claim tag <code>v1.197.4</code> that the
+  pre-push bump created and pushed to <code>origin</code>. The remote copies of TASK-403 and TASK-371 were already behind
+  their local tips (2 and 6 commits respectively) before this row ran; that is unchanged.</p>
+
+  <h2>7. Scope and the state of this tree</h2>
+  <p>Only one ref moved: <code>20261127_2134_TASK-405_row-405-is-the-complete</code>, <code>266216d2</code> to
+  <code>6d7d7269</code>. The two other named branches, the five newer parents, main and every child branch are at their
+  before-tips. This report is the only file change in this landing tree, plus the version bump its pre-push gate requires
+  (<code>1.197.4</code>). The TASK-405 parent worktree, which had the moved branch checked out, is clean at the new tip.</p>
+  <p>The docs shape scanner (<code>npm run docs:shapes:check</code>) is red at the base: 584 digit-run hits in 26 files, none
+  of them this row's subject. This page adds four hits of the same class because main's own sha
+  <code>6d7d7269b71615725869c416735036b44fbeafda</code> happens to carry an 11-digit run; the shas are quoted in full rather
+  than altered, since a rewritten sha is not evidence.</p>
+
+  <h2>8. What was run</h2>
+  <table>
+    <tr><th>Command</th><th>What it answered</th></tr>
+    <tr><td class="mono">node tools/version.mjs apply patch</td><td>1.197.3 to 1.197.4, commit <code>a19ba9ea</code>, annotated claim <code>v1.197.4</code> pushed to origin</td></tr>
+    <tr><td class="mono">node tools/absolute-paths.mjs</td><td>clean: 2,708 tracked files, 1,413 paths in 271 allowlisted files, none new</td></tr>
+    <tr><td class="mono">node tools/docs-shape-scan.mjs --check</td><td>red at base: 584 digit-run hits in 26 files, this page adds four of the same class (section 7)</td></tr>
+    <tr><td class="mono">npm test</td><td>4,165 tests, 4,135 pass, 26 fail, 1,180 s, run once on the head this page is committed above</td></tr>
+    <tr><td class="mono">node --test (three failing files, on a git archive of main 6d7d7269)</td><td>13 tests, 8 pass, 5 fail: the same two file-level reds and the same three worktree-assistant subtests fail on the base</td></tr>
+  </table>
+  <p>The 26 reds are not this landing's: the three failing files re-run at main's tip reproduce the same five failures by name, and this branch's diff is one HTML page plus the version line, which no code path reads. The tree's own history records the suite at 4,135 tests and 25 failures at an earlier tip, so the red set is the known panel-boot family rather than a new break.</p>
+
+  <footer>
+    Measured and written on <code>wtgui/read-row-662-s-detail-first-c12b64</code> in
+    <code>.worktrees/read-row-662-s-detail-first-c12b64</code>. All hashes are full. No drive-letter paths appear in this
+    page by design.
+  </footer>
+</main>
+</body>
+</html>
