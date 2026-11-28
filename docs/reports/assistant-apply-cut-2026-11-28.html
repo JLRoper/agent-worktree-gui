@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>lib/assistant.js cut 4 of 4: the carried-line ledger, the per-turn audit and applyActions</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d8dde5;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1080px; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 32px 0 10px; color: #e8edf4; border-bottom: 1px solid #2b3038; padding-bottom: 6px; }
+  p, li { margin: 8px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1d2128; padding: 1px 5px; border-radius: 4px; color: #cfe3ff; }
+  pre { background: #10131a; border: 1px solid #262c36; border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid #262c36; font-size: 14px; }
+  th { color: #aab6c6; font-weight: 600; }
+  td.ok { color: #7ddc9a; }
+  td.num { font-family: Consolas, monospace; white-space: nowrap; }
+  .meta { color: #93a0b2; font-size: 13px; margin: 4px 0 0; }
+  .note { border-left: 3px solid #3d6ea8; background: #171c24; padding: 10px 14px; margin: 14px 0; }
+  .warn { border-left: 3px solid #a8792f; background: #201a12; padding: 10px 14px; margin: 14px 0; }
+</style>
+</head>
+<body>
+
+<h1>lib/assistant.js cut 4 of 4: the carried-line ledger, the per-turn audit and applyActions</h1>
+<p class="meta">Row #528, the module-separation card's entry 4. Branch <code>wtgui/read-row-528-s-detail-first-and-this-is-82552d</code>,
+base <code>70e76e9b</code>, cut commit <code>8f7ebb6a</code>. Nothing was pushed: the target branch has not landed, so it is merged locally.</p>
+
+<h2>What this cut is</h2>
+<p>The card splits <code>lib/assistant.js</code> into four files behind one exported class. Three were already on this base:
+<code>lib/assistant/element.js</code> (the Element room), <code>lib/assistant/queue-ops.js</code> (the task queue,
+<code>queueMutate</code>, the queue sweep and the ten pipeline-stage methods) and <code>lib/assistant/briefing.js</code>
+(the thread and <code>briefingParts</code>). This is the fourth and last: the carried-line ledger, the per-turn command
+audit and <code>applyActions</code>, into <code>lib/assistant/apply.js</code>.</p>
+
+<h2>The range, re-measured</h2>
+<p>The card's numbers are a scanner read of <code>3bb43694</code>, so they were measured again on this base. The card
+row is at <code>docs/reports/module-separation-2026-11-28.html</code> (entry 4).</p>
+<table>
+  <tr><th>Measure</th><th>Lines</th><th>Count</th><th>Where it is</th></tr>
+  <tr><td>The card's range</td><td class="num">6,655-7,473</td><td class="num">819</td><td>ledger banner through <code>applyActions</code>' closing brace</td></tr>
+  <tr><td>Re-measured on <code>70e76e9b</code></td><td class="num">4,179-5,196</td><td class="num">1,018</td><td>ledger banner through <code>replayAudit</code>'s closing brace</td></tr>
+</table>
+<p>The difference is the per-turn audit's own methods: its banner opens on <code>lib/assistant.js:4997</code>, directly
+under <code>applyActions</code>' brace, and the card's row names "the per-turn audit" as part of this cut, so the audit
+moves with it. Every line of the card's span is present and no line outside the section moved. On this base
+<code>lib/assistant.js</code> is 394,254 bytes and 6,697 lines (<code>git cat-file -s HEAD:lib/assistant.js</code>;
+<code>wc -l lib/assistant.js</code>).</p>
+
+<h2>What moved, byte for byte</h2>
+<table>
+  <tr><th>Method</th><th><code>lib/assistant/apply.js</code></th><th>What it is</th></tr>
+  <tr><td><code>carryKeyFor</code></td><td class="num">66</td><td>the turn + kind + index key a line is carried under</td></tr>
+  <tr><td><code>carriedLine</code></td><td class="num">72</td><td>one ledger record, by key</td></tr>
+  <tr><td><code>noteCarriedLine</code></td><td class="num">81</td><td>records the decision and persists it at once</td></tr>
+  <tr><td><code>harvest</code></td><td class="num">114</td><td>one turn, one harvest: the prose read and the parse</td></tr>
+  <tr><td><code>applyActions</code></td><td class="num">149</td><td>every NOTE, INITIATIVE NOTE, WATCH, RULE, CHARTER, RESTART, TODO, SPAWN, QUEUE, MESSAGE and TO</td></tr>
+  <tr><td><code>carry</code></td><td class="num">736</td><td>one action's failure line, so a throw is a refusal and not a loss</td></tr>
+  <tr><td><code>auditMode</code>, <code>findAudit</code>, <code>openAudit</code>, <code>settleAudit</code>, <code>reportCommandGap</code></td><td class="num">896-1027</td><td>the per-turn command audit</td></tr>
+  <tr><td><code>checkCommandAudit</code></td><td class="num">1028</td><td>the sentry pass over turns this process never harvested</td></tr>
+  <tr><td><code>replayAudit</code></td><td class="num">1058</td><td>the <code>enforce</code> arm: replay the unaccounted lines once</td></tr>
+</table>
+
+<h2>The class chain still resolves</h2>
+<pre>Assistant -> AssistantApply -> AssistantQueueOps -> AssistantBriefing</pre>
+<p><code>lib/assistant/apply.js:57</code> declares <code>AssistantApply extends AssistantQueueOps</code>;
+<code>lib/assistant.js</code> imports it and its <code>Assistant</code> extends <code>AssistantApply</code>. Both earlier
+cut classes are untouched, which is why cut 2's <code>queuePathOf</code> trap is not in play here: no method in
+<code>queue-ops.js</code> was moved or re-parented, and the module-level <code>queuePathOf</code> it imports from
+<code>./queue.js</code> is still called from the class method of the same name through the bare lexical binding
+(<code>lib/assistant/queue-ops.js:104</code>). A runtime read of the prototype chain and of each moved name:</p>
+<pre>chain: Assistant -> AssistantApply -> AssistantQueueOps -> AssistantBriefing -> Object
+applyActions function   harvest function   carry function   checkCommandAudit function
+replayAudit function    auditMode function  settleAudit function
+queueMutate function    sweepQueues function  queueView function   briefingParts function   preamble function</pre>
+
+<h2>Proof</h2>
+<table>
+  <tr><th>Claim</th><th>How it was measured</th><th>Answer</th></tr>
+  <tr><td>Export surface unchanged</td><td>both copies imported at runtime, <code>Object.keys(m).sort()</code>, diffed</td><td class="ok">45 names each, diff empty</td></tr>
+  <tr><td>Moved span byte-identical</td><td><code>git show 70e76e9b:lib/assistant.js | sed -n '4179,5196p' | sha256sum</code> vs the same 1,018 lines at <code>lib/assistant/apply.js:58-1075</code> of the committed blob</td><td class="ok">2be0f140518f45304bc9c066d01b8e3702148015aaeb5fdf7d67bb3d272f087b both sides</td></tr>
+  <tr><td>The same span in the working copy</td><td><code>sha256sum</code> of the CRLF bytes on disk, both files</td><td class="ok">372d41c4cff3a537fe47e0b3aa979166b69307ba19cbe7174d93388749bd1491, 61,688 bytes</td></tr>
+  <tr><td><code>node --check</code> clean</td><td>both working files, and both committed blobs written out of <code>git show</code></td><td class="ok">clean on all four</td></tr>
+  <tr><td>Both import orders clean</td><td>two fresh processes: <code>assistant.js</code> then <code>apply.js</code>, and the reverse</td><td class="ok">four imports resolved, no cycle</td></tr>
+  <tr><td>Line counts</td><td><code>git cat-file -s</code> and <code>git show | wc -l</code> on both commits</td><td class="ok">parent 394,254 -> 333,831 bytes, 6,697 -> 5,682 lines; apply.js 64,561 bytes, 1,076 lines</td></tr>
+  <tr><td>Absolute paths</td><td><code>node tools/absolute-paths.mjs</code> on this tree and with <code>--rev 70e76e9b</code></td><td>refuses once on both, at <code>lib/assistant/queue-hold.js:421</code>: pre-existing at the base, neither added nor cleared here. This page names no absolute path.</td></tr>
+</table>
+<div class="note">The parent's kept names are unchanged for importers: <code>export class Assistant</code> is still the one
+name every other file reads, and the 45 exported names include every helper the parent re-exports.</div>
+
+<h2>Tests</h2>
+<p>The assistant set for this file (<code>npm run test:module lib/assistant.js -- --list</code>, 120 test files) was run
+on both sides: the base exported with <code>git archive</code> under scratch, and this tree.</p>
+<table>
+  <tr><th>Run</th><th>Results before it stalled</th><th>Reds</th></tr>
+  <tr><td><code>70e76e9b</code> export</td><td class="num">1,110</td><td class="num">4 red / 1,106 pass</td></tr>
+  <tr><td>This tree, cut applied</td><td class="num">1,110</td><td class="num">5 red / 1,105 pass</td></tr>
+</table>
+<p>Both runs stall at the same point: <code>test/worktree-assistant.test.js</code> stops producing results after 15
+assertions, in both, and was cancelled at 120 s. The run was then taken to the files that matter in a focused set:</p>
+<table>
+  <tr><th>Set</th><th>Result</th><th>Where the reds are</th></tr>
+  <tr><td><code>test:module lib/assistant.js</code>, both sides</td><td>same 1,110 results, same stall file</td><td>see attribution below</td></tr>
+  <tr><td>Focused set, 9 files, this tree: no-thread-log, carry-key, journal-ids, director, messages-owners, event-wakes, queue, queue-reattach, queue-state-hold-route</td><td class="ok">117 tests: 115 pass, 2 fail</td><td><code>test/assistant-queue-reattach.test.js:346</code> and <code>test/queue-state-hold-route.test.js:60</code>, the two known reds this base carries</td></tr>
+  <tr><td>The same 9 files on the <code>70e76e9b</code> export</td><td>117 tests: 114 pass, 3 fail</td><td>the same two, plus one timing red in <code>assistant-director.test.js</code> that passes 16/16 when that file runs alone on the same base (a flake under load, not a difference)</td></tr>
+  <tr><td>Attributed at the head</td><td class="num">4 reds in the base run</td><td><code>test/paths.test.js</code> (the junctioned-node-modules red) and the three tree-owner tests in <code>test/worktree-assistant.test.js</code>, all present on the base with the same code</td></tr>
+</table>
+<div class="warn">The one red this cut introduced was a source gate, and it is fixed in the same commit:
+<code>test/assistant-no-thread-log.test.js</code> pinned the <code>queue-landed</code>, <code>queue-sent</code> and
+<code>message-sent</code> journal lines in <code>lib/assistant.js</code>, and the first two moved with this cut. It now
+reads the parent plus <code>lib/assistant/apply.js</code> (<code>test/assistant-no-thread-log.test.js:17-20</code>), so a
+moved line is not read as a removed one. That file is green in the focused set (3 of 3).</div>
+
+<h2>What did not change</h2>
+<ul>
+  <li>No behaviour: every moved line is byte-identical, the instance is the same object, and each method resolves on the same prototype chain.</li>
+  <li>No version bump: <code>package.json</code> is untouched, as the row asks.</li>
+  <li>No push and no pull request: the target branch has not landed, so this branch is merged into it locally.</li>
+  <li><code>lib/assistant/queue-ops.js</code> and <code>lib/assistant/briefing.js</code> are untouched by this commit.</li>
+</ul>
+
+<h2>The commit</h2>
+<pre>8f7ebb6a Split the carried-line ledger, the per-turn command audit and applyActions out of lib/assistant.js (cut 4 of 4)
+ lib/assistant.js                     | 1031 +-------------------------------
+ lib/assistant/apply.js               | 1076 ++++++++++++++++++++++++++++++++++
+ test/assistant-no-thread-log.test.js |    5 +-
+ 3 files changed, 1088 insertions(+), 1024 deletions(-)</pre>
+
+</body>
+</html>
