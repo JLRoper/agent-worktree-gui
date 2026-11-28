@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { writeClientFrame } from "../lib/sse-write.js";
 
 const source = readFileSync(new URL("../server.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 
@@ -12,7 +13,7 @@ test("broadcast skips event serialization entirely when no client is connected",
   const metrics = { writeErrors: 0 };
   let measurements = 0;
   const timing = { measure: (_name, fn) => { measurements++; return fn(); } };
-  const broadcast = new Function("clients", "streamMetrics", "syncTiming", `${source.slice(start, end + 2)}; return broadcast;`)(clients, metrics, timing);
+  const broadcast = new Function("clients", "streamMetrics", "syncTiming", "writeClientFrame", `${source.slice(start, end + 2)}; return broadcast;`)(clients, metrics, timing, writeClientFrame);
   const cyclic = { type: "row" };
   cyclic.self = cyclic;
   assert.doesNotThrow(() => broadcast(cyclic));
@@ -21,6 +22,7 @@ test("broadcast skips event serialization entirely when no client is connected",
   clients.add({ write: (frame) => frames.push(frame) });
   broadcast({ type: "row", row: { id: "one" } });
   assert.equal(measurements, 1);
+  assert.equal(frames.length, 1, "one frame per connected client");
   assert.match(frames[0], /^event: row\ndata: /);
 });
 

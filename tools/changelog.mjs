@@ -430,7 +430,7 @@ export class OffMainAnchorError extends Error {
 // carries (the note at the top of this file says why), and the seed is always the repository's own CHANGELOG.md —
 // never `--out`: the versions are read from the file the repository carries, and a render written elsewhere must
 // still start where that file reaches.
-export function renderRepo({ root = process.cwd(), ref = "HEAD", mainRef = "main", links = true, full = false } = {}) {
+export function renderRepo({ root = process.cwd(), ref = "HEAD", mainRef = "main", links = true, full = false, moveTag = null } = {}) {
   const history = readReleaseHistory({ root, ref, mainRef });
   if (!history.versions.length) return null;
   const found = resolveGithubRemote(root);
@@ -441,8 +441,23 @@ export function renderRepo({ root = process.cwd(), ref = "HEAD", mainRef = "main
   // WRITES and nothing else: a kept section is the file's own business and the gate's, and a version tag for
   // another branch's unlanded bump is not this render's claim at all (a render of main must not be blocked by a
   // neighbour's draft). That is why this runs after the walk and not as a scan of every tag in the repository.
+  //
+  // THE LANDING OWNS ONE ANCHOR, AND NAMES IT. `moveTag` is the version whose `v<version>` tag the CALLER is about
+  // to move onto the commit this ref carries: tools/land.mjs renders here and then runs tools/release-tag.mjs,
+  // which re-points exactly that tag. A rebase merge re-creates the branch's bump commit, so once main carries it
+  // the tag legitimately names the branch's pre-merge sha while the walk declares the number at the merged one;
+  // refusing it would deadlock the landing, because the step that repairs it runs after this render.
+  //
+  // TWO SHAPES ARE EXEMPT, AND BOTH NAME THE SAME ANCHOR. A tag that names the commit THIS ref's walk says first
+  // declared the number is the branch's own pre-landing anchor (`version.mjs apply` wrote it so the gate can read
+  // it), and a tag named by `moveTag` is the one the landing is about to move. The allowance is the caller's and
+  // never a rule this renderer infers: a plain render of main, and the `--check` gate, carry no `moveTag`, which
+  // is what tells a pre-merge twin, repaired by the landing, apart from a tag force-moved onto a side branch while
+  // main declares the number on a commit of its own - that one is still refused.
+  const here = (r) => Boolean(r.tag && r.sha && r.tag.commit === r.sha);
+  const moved = (r) => Boolean(moveTag && r.tag && r.tag.name === `v${r.version}` && String(moveTag) === String(r.version));
   const refuseUnlanded = (written) => {
-    const off = written.filter((r) => r.tag && r.tag.onMain === false && !r.tag.ownTopAnchor);
+    const off = written.filter((r) => r.tag && r.tag.onMain === false && !here(r) && !moved(r));
     if (!off.length) return;
     throw new OffMainAnchorError(
       off.map((r) => ({ ...r.tag, version: r.version, branches: branchesHolding(root, r.tag.commit) })),
