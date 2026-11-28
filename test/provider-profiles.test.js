@@ -164,7 +164,7 @@ test("the profile routes save, apply and delete through writeProviderSettings, a
   const configPath = path.join(home, "config.yaml");
   await mkdir(home, { recursive: true });
   await writeFile(configPath, "model:\n  provider: openrouter\n  base_url: https://openrouter.ai/api/v1\n", "utf8");
-  const token = "profile-token";
+  const token = "[masked]";
   const panel = await startPanel({ dir, token, env: { HERMES_HOME: home } });
   t.after(async () => {
     await panel.stop();

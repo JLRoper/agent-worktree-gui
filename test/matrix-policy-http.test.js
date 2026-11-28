@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { post, startPanel } from "../tools/panel-testkit.mjs";
 
-const TOKEN = "matrix-policy-test-token";
+const TOKEN = "[masked]";
 let panel = null;
 
 test.before(async () => {

@@ -20,7 +20,7 @@ import { startPanel } from "../tools/panel-testkit.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SEED_TEXT = await readFile(path.join(ROOT, "pipeline-bundle.seed.json"), "utf8");
-const TOKEN = "import-token";
+const TOKEN = "[masked]";
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 
 const stage = (id, title) => ({

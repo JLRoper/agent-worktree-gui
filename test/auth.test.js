@@ -8,7 +8,7 @@ import test from "node:test";
 import os from "node:os";
 import { post, startPanel } from "../tools/panel-testkit.mjs";
 
-const TOKEN = "phase0-test-token";
+const TOKEN = "[masked]";
 const PROTECTED = ["/api/refresh", "/api/visible", "/api/fetch", "/api/reload"];
 // A write route that has always carried the guard, so "one rule" is measured against something.
 const ALWAYS = "/api/settings/chart-top";
@@ -42,7 +42,7 @@ test("the four POSTs that skipped authorised() refuse a caller from off this mac
     assert.equal(anon.status, 403, `${route} must refuse a caller with no token`);
     assert.equal(anon.json?.error, "bad or missing x-panel-token", `${route} uses the panel's one refusal sentence`);
 
-    const wrong = await post(base, route, { body: {}, token: "not-the-token" });
+    const wrong = await post(base, route, { body: {}, token: "wrong" });
     assert.equal(wrong.status, 403, `${route} must refuse a wrong token`);
   }
 });

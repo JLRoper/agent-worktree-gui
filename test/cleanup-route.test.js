@@ -105,7 +105,7 @@ const fixture = makeFixture();
 // One panel for the read shapes and one apply; `token` is set so the 403 case is real rather than theoretical.
 async function panelFor(extra = {}) {
   return startPanel({
-    token: "cleanup-token",
+    token: "[masked]",
     config: { projects: [{ name: "fixture", path: fixture.repo, mainBranch: "main", turnoverBranch: TURNOVER }] },
     // The remover's platform seam: on Windows a real apply also recycles each tree, and a test must not fill the
     // reader's Recycle Bin with scratch repos (lib/worktree-remove.js says so at the seam).

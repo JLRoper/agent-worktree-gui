@@ -55,7 +55,7 @@ test("every getProjects accessor in server.js has the same shape, and it reads t
 });
 
 test("the server-mounted SPAWN pre-flight answers a verdict, not the transport's 500", async (t) => {
-  const token = "spawn-check-wiring-token";
+  const token = "[masked]";
   const panel = await startPanel({ token });
   t.after(() => panel.stop());
   const ask = (query) => fetch(`${panel.base}/api/assistant/spawn-check?${query}`, { headers: { "x-panel-token": token } });

@@ -319,16 +319,16 @@ test("the reader's save over the pad's cap is still refused with the same senten
   );
   assert.equal(assistant.notes.length, NOTES_CAP, "and the pad is untouched");
 
-  const panelProcess = await startPanel({ token: "notes-cap-test" });
+  const panelProcess = await startPanel({ token: "[masked]" });
   t.after(() => panelProcess.stop());
   const over = await post(panelProcess.base, "/api/assistant/notes", {
-    token: "notes-cap-test",
+    token: "[masked]",
     body: { assistantId: PRIMARY_ASSISTANT, text: "x".repeat(NOTES_CAP + 1) },
   });
   assert.equal(over.status, 413, "the route's own status for too big");
   assert.equal(over.json.error, sentence(NOTES_CAP + 1), "with the same sentence");
   const at = await post(panelProcess.base, "/api/assistant/notes", {
-    token: "notes-cap-test",
+    token: "[masked]",
     body: { assistantId: PRIMARY_ASSISTANT, text: "k".repeat(NOTES_CAP) },
   });
   assert.equal(at.status, 200, "a save at the cap still lands");
