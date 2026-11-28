@@ -6453,7 +6453,12 @@ const server = createServer(async (req, res) => {
       const parent = String(q.get("parent") || "").trim();
       const key = turnoverKeyFrom(q.get("key"));
       const project = name ? (registry.projects || []).find((p) => p.name === name) || null : null;
-      const feature = project ? turnoverBranchForKey(project, key) || turnoverBranchOf(project) : "";
+      const listed = project ? turnoverBranchesOf(project) : [];
+      // A project that files one branch per initiative answers ONLY a named key. The first entry is not a fallback: the
+      // cut dialog used to preselect it for every cut, which is how every row's children ended up under one branch.
+      // With one branch, or with a list no key was filed under, the single branch is still the answer.
+      const keyed = listed.length > 1 && listed.some((entry) => entry.key);
+      const feature = project ? turnoverBranchForKey(project, key) || (keyed ? "" : turnoverBranchOf(project)) : "";
       return sendJson(res, 200, {
         ok: true,
         kinds: CHILD_KINDS,
@@ -6462,6 +6467,8 @@ const server = createServer(async (req, res) => {
         parent: parent || null,
         turnoverBranch: feature || null,
         key: key || null,
+        // SAID, not guessed: this project has several keyed branches and the request named none of them.
+        note: keyed && !key ? `${project.name} files one turnover branch per initiative - name the initiative as key=<id> to preselect its parent, or the cut starts where the parent you picked leads` : null,
         parents: parent ? cutParentChoices({ parent, mainBranch: project?.mainBranch || null, turnoverBranch: feature }) : [],
       });
     }

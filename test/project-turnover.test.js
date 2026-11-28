@@ -27,6 +27,7 @@ import {
   planTurnoverCut,
   planTurnoverSave,
   projectTurnoverRow,
+  sameTurnoverKey,
   turnoverBranchFrom,
   turnoverBranchForKey,
   turnoverBranchOf,
@@ -502,6 +503,32 @@ test("the cut's lookup reads the live registry first, then the config row, then 
   // The lookup is built from nothing without complaint: a panel whose registry has not scanned yet still boots.
   assert.equal(turnoverLookup()("alpha"), "");
   assert.equal(turnoverLookup({ registry: { projects: [{ name: "alpha" }] } })("alpha"), "");
+});
+
+// A LIST FILED PER INITIATIVE IS NOT A LIST OF INTERCHANGEABLE PARENTS. The reader's refinement of 2026-11-28: the key
+// is the initiative id, so a cut that names one resolves to THAT branch and a cut that names none says so by getting no
+// turnover branch at all - it must never fall back to the first entry, which is how every row's children ended up under
+// one container. A single entry (or a list no key was filed under) keeps the old answer.
+test("a keyed list answers only a named initiative, and the same initiative answers bare or as `initiative <id>`", () => {
+  const keyed = {
+    name: "panel",
+    turnoverBranches: [
+      { branch: "20261127_2134_TASK-405_the-module-separation", key: "init_mx0hbwc0_eqq4ly" },
+      { branch: "20261128_0930_WAMGUI-1_css-surfaces", key: "init_mwzz1b8q_kghl61" },
+    ],
+  };
+  const lookup = turnoverLookup({ registry: { projects: [keyed] } });
+  assert.equal(lookup("panel"), "", "no key names no parent, even though the list has a first entry");
+  assert.equal(lookup("panel", "init_mwzz1b8q_kghl61"), "20261128_0930_WAMGUI-1_css-surfaces", "the id itself resolves");
+  assert.equal(lookup("panel", "initiative init_mwzz1b8q_kghl61"), "20261128_0930_WAMGUI-1_css-surfaces", "the spelling lib/features/spawn.js uses resolves to the same entry");
+  assert.equal(lookup("panel", "INITIATIVE init_mwzz1b8q_kghl61"), "20261128_0930_WAMGUI-1_css-surfaces", "the key is read case-blind");
+  assert.equal(lookup("panel", "task 650"), "", "a task key is a different feature and never borrows an initiative's branch");
+  // ONE ENTRY is the project's turnover branch in the only sense it has, keyed or not: nothing to choose between.
+  assert.equal(turnoverLookup({ registry: { projects: [{ name: "solo", turnoverBranches: [{ branch: "a/b", key: "init_x" }] }] } })("solo"), "a/b");
+  assert.equal(turnoverLookup({ registry: { projects: [{ name: "legacy", turnoverBranches: ["a/b", "c/d"] }] } })("legacy"), "a/b", "a list with no key anywhere still answers its first entry");
+  assert.equal(sameTurnoverKey("init_x", "initiative init_x"), true);
+  assert.equal(sameTurnoverKey("init_x", "task 650"), false);
+  assert.equal(sameTurnoverKey("", ""), false);
 });
 
 // ---- 5: the round trip through a real panel --------------------------------------------------------------------

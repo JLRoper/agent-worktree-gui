@@ -1524,12 +1524,20 @@ button.btn-turnover.has-turnover { color: #9fd7b4; border-color: #2b4736; }
 button.btn-turnover:hover { color: var(--text); border-color: #3a4250; }
 button.btn-turnover.is-open { color: #9ecbff; border-color: #1c3a56; background: var(--blue-bg); }
 button.btn-turnover:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1px; }
-/* The editor is a column like the rules bar: the branch, the save, the close, then the sentence that says what a tree
-   cut from it is told. One row of controls, because there is exactly one value. */
+/* The editor is a column like the rules bar: one row per branch (the branch, the initiative key it serves, and the ✕
+   that drops it from the save), then the save and the close, then the sentence that says what a tree cut from one of
+   them is told. It used to be ONE field, which is how saving a project with several branches flattened it to one. */
 .turnover-form { flex-direction: column; align-items: stretch; gap: 6px; }
 .turnover-form .host-line { max-width: none; min-width: 0; }
-.turnover-form .turnover-body { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.turnover-form .turnover-body { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .turnover-form .turnover-input { flex: 1 1 auto; min-width: 160px; max-width: 420px; }
+.turnover-form .turnover-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.turnover-form .turnover-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.turnover-form .turnover-row .turnover-input { flex: 1 1 auto; }
+.turnover-form .turnover-key { flex: 0 1 240px; min-width: 140px; }
+.turnover-form .turnover-drop { flex: 0 0 auto; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--line); background: #20242c; color: var(--dimmer); cursor: pointer; }
+.turnover-form .turnover-drop:hover { color: var(--text); border-color: #5a3030; }
+.turnover-form .turnover-empty { padding: 1px 0; }
 /* The kind: three words, and the third one is why this field exists - a branch the panel has to find, so the name
    field beside it is disabled until the reader picks one of the two named kinds again. The policy: the same shape, and
    its words are the read's own labels ("free - add a turnover branch without asking"), so it is given room for the
