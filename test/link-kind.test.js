@@ -55,7 +55,7 @@ const TABLE = [
   ["https://example.test/pull-requests-guidance", "unknown"],
   ["https://jira-notes.example.test/page", "unknown"],
   ["mailto:someone@example.test", "unknown"],
-  ["file:///C:/secrets.txt", "unknown"],
+  ["file:///etc/passwd", "unknown"],
   ["not a url at all", "unknown"],
   ["", "unknown"],
 ];
@@ -67,7 +67,7 @@ test("the classifier answers the table - a pull path, a jira host or /browse/, a
 });
 
 test("a non-http url is unknown here and refused by the store: the classifier is not the guard", () => {
-  for (const url of ["javascript:alert(1)", "file:///C:/x", "ftp://example.test/a"]) assert.equal(linkKind.kindOf(url), "unknown");
+  for (const url of ["javascript:alert(1)", "file:///srv/app/config", "ftp://example.test/a"]) assert.equal(linkKind.kindOf(url), "unknown");
   // The store's own refusal is named in lib/initiatives.js; this file only proves the page cannot pre-fill a kind that
   // would make a bad url look filed.
   const store = readFileSync(new URL("../lib/initiatives.js", import.meta.url), "utf8");

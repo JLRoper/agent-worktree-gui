@@ -91,7 +91,7 @@ test("the kind is required: a missing one and a foreign one are both refused by 
 
 test("a url that is not http(s) is refused by name - file: and javascript: never reach the record", (t) => {
   const { s, init } = seeded(t);
-  for (const url of ["file:///C:/secrets.txt", "javascript:alert(1)", "ftp://example.test/x", "jira.prog.sefl.com/browse/DMR-1"]) {
+  for (const url of ["file:///etc/passwd", "javascript:alert(1)", "ftp://example.test/x", "jira.prog.sefl.com/browse/DMR-1"]) {
     const out = s.addLink({ initiative: init.id, title: "bad", url, kind: "ticket" });
     assert.equal(out.ok, false, url);
     assert.equal(out.cap, "link-url");
@@ -221,7 +221,7 @@ test("a hand-edited file cannot put a broken link on the page: no id or no opena
     { id: "link_a", title: "good", url: JIRA, kind: "ticket", order: 1 },
     { id: "link_b", title: "no url", kind: "ticket", order: 2 },
     { title: "no id", url: PR, kind: "pull request", order: 3 },
-    { id: "link_d", title: "a file", url: "file:///C:/x", kind: "documentation", order: 4 },
+    { id: "link_d", title: "a file", url: "file:///srv/app/config", kind: "documentation", order: 4 },
     { id: "link_e", title: "epic?", url: "https://example.test/e", kind: "epic", order: 5 },
     { id: "link_f", title: "orderless", url: "https://example.test/f", kind: "ticket" },
   ];
