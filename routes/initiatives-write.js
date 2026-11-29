@@ -159,6 +159,103 @@ export function createInitiativeWrites({
       return true;
     }
 
+    // ---- the links section: add, amend, remove, reorder -------------------------------------------------------------
+    // THE INITIATIVE'S OWN LINKS, addressed under its id so an assistant can file one without reading the tab first:
+    //
+    //   POST   /api/initiatives/<id>/links              { title, description?, url, kind, by? }
+    //   PATCH  /api/initiatives/<id>/links/<linkId>     { title?, description?, url?, kind?, by? }
+    //   DELETE /api/initiatives/<id>/links/<linkId>     { by? }
+    //   POST   /api/initiatives/<id>/links/reorder      { ids: [...], by? }   the whole section, once each
+    //
+    // THE KIND IS THE STORE'S GUARD, NOT THE PAGE'S PRE-FILL: a missing kind and a foreign one are refused here (400,
+    // with the store's sentence naming the four), and so is a URL that is not http(s). The three writes never ask the
+    // permission tier - a link is memory on a record the reader already has, the same rule the note log follows - and
+    // every answer carries the whole document the next GET would have answered, so the tab adopts it rather than
+    // re-reading. `reorder` is matched BEFORE the <linkId> form: the tail is a word, not an id.
+    const linkRoute = route.match(/^\/api\/initiatives\/([^/]+)\/links(?:\/([^/]+))?$/);
+    if (linkRoute) {
+      const method = String(req.method || "").toUpperCase();
+      const initiativeId = decodeURIComponent(linkRoute[1] || "");
+      const tail = linkRoute[2] ? decodeURIComponent(linkRoute[2]) : "";
+      const verb = !tail ? "add" : tail === "reorder" ? "reorder" : "item";
+      const allowed = verb === "item" ? ["PATCH", "DELETE"] : ["POST"];
+      if (!allowed.includes(method)) {
+        sendJson(res, 405, { error: `${method} is not allowed on ${route} - links answer POST to add or reorder, PATCH to edit and DELETE to remove` });
+        return true;
+      }
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      let linkBody;
+      try {
+        linkBody = await readBody(req);
+      } catch (err) {
+        sendJson(res, 400, { error: String((err && err.message) || err) });
+        return true;
+      }
+      const linkPayload = linkBody && typeof linkBody === "object" ? linkBody : {};
+      dropView();
+      const refusedLinks = unreadable();
+      if (refusedLinks) {
+        sendJson(res, 409, refusedLinks);
+        return true;
+      }
+      const linkOwner = initiatives.initiativeById(initiativeId);
+      if (!linkOwner) {
+        sendJson(res, 404, { ok: false, error: `no such initiative: ${initiativeId || "(none)"}` });
+        return true;
+      }
+      const linkBy = actorOf(linkPayload);
+      const out =
+        verb === "add"
+          ? initiatives.addLink({
+              initiative: initiativeId,
+              title: linkPayload.title,
+              description: linkPayload.description,
+              url: linkPayload.url,
+              kind: linkPayload.kind,
+              by: linkBy,
+            })
+          : verb === "reorder"
+            ? initiatives.reorderLinks({ initiative: initiativeId, ids: linkPayload.ids, by: linkBy })
+            : method === "DELETE"
+              ? initiatives.deleteLink({ initiative: initiativeId, link: tail, by: linkBy })
+              : initiatives.editLink({
+                  initiative: initiativeId,
+                  link: tail,
+                  title: linkPayload.title,
+                  description: linkPayload.description,
+                  url: linkPayload.url,
+                  kind: linkPayload.kind,
+                  by: linkBy,
+                });
+      if (!out.ok) {
+        sendJson(res, out.notFound ? 404 : 400, out);
+        return true;
+      }
+      const linkChanged = out.changed !== false;
+      if (linkChanged) onChange(`link ${verb === "add" ? "added" : verb === "reorder" ? "reordered" : method === "DELETE" ? "deleted" : "edited"}`);
+      const linkWhat =
+        verb === "add"
+          ? `linked "${String(out.link?.title || "").replace(/\s+/g, " ").slice(0, 80)}" (${out.link?.kind || "unknown"}) on`
+          : verb === "reorder"
+            ? "reordered the links on"
+            : `${method === "DELETE" ? "deleted a link on" : "edited a link on"}`;
+      log(`initiatives: ${linkWhat} "${linkOwner.title}" (${linkOwner.id}) by ${linkBy}${linkChanged ? "" : " - nothing changed"}`);
+      sendJson(res, verb === "add" && linkChanged ? 201 : 200, {
+        ok: true,
+        asked: false,
+        changed: linkChanged,
+        ...(verb === "add" ? { duplicate: Boolean(out.duplicate), link: out.link } : {}),
+        ...(verb === "reorder" ? { links: out.links } : {}),
+        ...(verb === "item" && method === "PATCH" ? { link: out.link, fields: out.fields || [] } : {}),
+        ...(verb === "item" && method === "DELETE" ? { deleted: out.deleted, links: out.initiative?.links || [] } : {}),
+        ...(await rebuildView()),
+      });
+      return true;
+    }
+
     // One read, at the bare path: the whole document the tab draws. Every other route on this prefix is a write.
     if (req.method === "GET") {
       if (route !== INITIATIVES_PATH) {

@@ -1527,6 +1527,125 @@
 #as-initiatives .init-mini.primary:hover { background: #4ad35c; color: #0f1115; }
 #as-initiatives .init-mini.primary[disabled] { opacity: .55; }
 
+/* ---- 7c. THE LINKS SECTION (row 742) ------------------------------------------------------------ */
+/* The section UNDER the note log: an ordered list of references, each with a required kind. It reuses the fold head,
+   the chip and the mini button above rather than inventing a second row grammar - the hairline over the block, the
+   caret, the name, the count on the head are the notes' own. What is new is the row: a grip, the kind chip, the title
+   as the anchor, the position and the two arrows, and the description under them. */
+#as-initiatives .init-linksfold { min-width: 0; margin-top: var(--tab-s4); border-top: 1px solid var(--tab-line); padding-top: var(--tab-s3); }
+#as-initiatives .init-linksfold .init-linkshead {
+  gap: var(--tab-s2);
+  margin: 0 0 var(--tab-s2);
+  padding: 0 var(--tab-s2) 0 0;
+  border-radius: var(--tab-r2);
+}
+#as-initiatives .init-linkshead .init-caret { color: var(--tab-ink-3); }
+#as-initiatives .init-linkshead .init-sechead-name { flex: 0 0 auto; font-weight: 600; font-size: 12px; color: var(--tab-ink); }
+#as-initiatives .init-linkshead .init-links-count { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+#as-initiatives .init-links-note { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--tab-fs-meta); color: var(--tab-ink-3); }
+#as-initiatives .init-linkshead:hover .init-links-note { color: var(--tab-ink-2); }
+#as-initiatives .init-linksfold .init-linksbody[hidden] { display: none; }
+#as-initiatives .init-links { display: flex; flex-direction: column; min-width: 0; }
+#as-initiatives .init-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tab-s1);
+  min-width: 0;
+  padding: var(--tab-s2) var(--tab-s2) var(--tab-s2) var(--tab-s2);
+  border-left: 2px solid var(--tab-line-strong);
+  border-bottom: 1px solid var(--tab-line);
+}
+#as-initiatives .init-link:last-child { border-bottom: 0; }
+#as-initiatives .init-link.is-dragging { opacity: .45; }
+#as-initiatives .init-link.is-dropover { border-left-color: var(--tab-accent); background: var(--tab-raised); }
+#as-initiatives .init-link-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tab-s1) var(--tab-s2); min-width: 0; }
+#as-initiatives .init-link-grip {
+  flex: 0 0 auto;
+  cursor: grab;
+  padding: 0 2px;
+  color: var(--tab-ink-3);
+  font-size: 13px;
+  line-height: 1;
+  user-select: none;
+}
+#as-initiatives .init-link-grip:active { cursor: grabbing; }
+#as-initiatives .init-link-title {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tab-link);
+  font-size: var(--tab-fs-body);
+  font-weight: 600;
+  text-decoration: none;
+}
+#as-initiatives .init-link-title:hover { text-decoration: underline; }
+#as-initiatives .init-link-pos { flex: 0 0 auto; font-family: var(--tab-font-mono); font-size: 10.5px; color: var(--tab-ink-3); }
+#as-initiatives .init-link-arrows { display: inline-flex; flex: 0 0 auto; gap: var(--tab-s1); }
+#as-initiatives .init-link-arrows .init-mini { min-height: 24px; min-width: 24px; padding: 0 var(--tab-s1); font-size: 12px; line-height: 1; }
+#as-initiatives .init-link-desc { margin: 0; font-size: var(--tab-fs-body); line-height: var(--tab-lh-body); color: var(--tab-ink-2); overflow-wrap: anywhere; }
+#as-initiatives .init-link-actions { display: flex; flex-wrap: wrap; gap: var(--tab-s1); }
+#as-initiatives .init-link-actions .init-mini { min-height: 24px; padding: 0 var(--tab-s2); font-size: 11px; }
+#as-initiatives .init-link-del.is-armed { color: #ffd7d2; border-color: var(--tab-bad-line); background: var(--tab-bad-bg); }
+/* THE KIND CHIP, in the four colours the tab already has: a ticket is the ready blue, a pull request the warn amber,
+   a document the violet a turn that wrote something wears, and unknown is the sunken grey that asks to be fixed. */
+#as-initiatives .init-link-chip.is-ticket { color: #9ecbff; background: var(--tab-ready-bg); border-color: var(--tab-ready-line, var(--tab-line)); }
+#as-initiatives .init-link-chip.is-documentation { color: #d7c4ff; background: var(--violet-bg); border-color: var(--tab-line); }
+#as-initiatives .init-link-chip.is-pull-request { color: #ffd7a8; background: var(--tab-warn-bg); border-color: var(--tab-warn-line, var(--tab-line)); }
+#as-initiatives .init-link-chip.is-unknown { color: var(--tab-ink-3); background: var(--tab-sunken); border-style: dashed; }
+/* THE FOUR CHIPS AS ONE CHOICE. The radio is visually hidden but still focusable, so Space and the arrow keys move the
+   selection; the chip beside it shows it, and the focus ring is drawn on the chip (a 2px ring in the link's blue, the
+   tab's own focus rule). An unchecked chip is dimmed rather than gone: the four are always there to choose between. */
+#as-initiatives .init-link-kinds { display: flex; flex-wrap: wrap; gap: var(--tab-s1); min-width: 0; }
+#as-initiatives .init-link-kind { display: inline-flex; align-items: center; cursor: pointer; }
+#as-initiatives .init-link-kind input { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+#as-initiatives .init-link-kind .chip { opacity: .55; border: 1px dashed var(--tab-line); }
+#as-initiatives .init-link-kind:hover .chip { opacity: .8; }
+#as-initiatives .init-link-kind input:checked + .chip { opacity: 1; border-style: solid; border-color: var(--tab-accent); background: var(--tab-raised); color: var(--tab-ink); font-weight: 600; }
+#as-initiatives .init-link-kind input:focus-visible + .chip { outline: 2px solid var(--tab-link); outline-offset: 1px; }
+#as-initiatives .init-link-kind input:disabled + .chip { opacity: .35; cursor: default; }
+#as-initiatives .init-linkadd,
+#as-initiatives .init-linkedit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tab-s2);
+  margin-top: var(--tab-s2);
+  padding: var(--tab-s2);
+  border: 1px solid var(--tab-line);
+  border-radius: var(--tab-r3);
+  background: var(--tab-sunken);
+}
+#as-initiatives .init-linkedit { margin-top: 0; background: transparent; border-color: var(--tab-line-strong); }
+#as-initiatives .init-link-write-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tab-s1) var(--tab-s2); }
+#as-initiatives .init-linkadd .init-linktitle { flex: 2 1 200px; }
+#as-initiatives .init-linkadd .init-linkurl { flex: 3 1 240px; font-family: var(--tab-font-mono); }
+#as-initiatives .init-linkdesc { flex: 1 1 100%; width: 100%; }
+#as-initiatives .init-link-cap { flex: 1 1 100%; }
+#as-initiatives .init-link-status {
+  margin: 0 0 var(--tab-s2);
+  padding: var(--tab-s1) var(--tab-s2);
+  border: 1px solid var(--tab-line);
+  border-left: 2px solid var(--tab-accent);
+  border-radius: var(--tab-r2);
+  background: var(--tab-sunken);
+  color: var(--tab-ink-2);
+  font-size: var(--tab-fs-meta);
+  line-height: 1.5;
+}
+#as-initiatives .init-link-status.is-bad { border-left-color: var(--tab-bad); background: var(--tab-bad-bg); color: #ffb4ac; }
+#as-initiatives .init-links-empty {
+  margin: 0 0 var(--tab-s2);
+  padding: var(--tab-s3);
+  border: 1px dashed var(--tab-line);
+  border-radius: var(--tab-r3);
+  background: var(--tab-sunken);
+  color: var(--tab-ink-3);
+  font-size: var(--tab-fs-body);
+  line-height: 1.55;
+}
+#as-initiatives .init-links-empty b { display: block; margin-bottom: var(--tab-s1); color: var(--tab-ink-2); font-size: 12px; font-weight: 600; }
+
 /* ---- 8. WIDE: the plate splits into its words and its cast, the route runs full width -------------- */
 @container (min-width: 1000px) {
   #as-initiatives .init-card:not(.is-titlecard) {
@@ -1534,7 +1653,7 @@
     /* THE NAME'S ROW IS ABOVE BOTH COLUMNS (row 295, ask 3): `head` spans the pair, and the words and the worktrees
        stay side by side beneath it. */
     grid-template-columns: minmax(0, 66ch) minmax(320px, 1fr);
-    grid-template-areas: "head head" "desc side" "chips side" "waves waves" "notes notes" "assist assist" "hist hist";
+    grid-template-areas: "head head" "desc side" "chips side" "waves waves" "notes notes" "links links" "assist assist" "hist hist";
     column-gap: var(--tab-s5);
     align-items: start;
     justify-content: start;
@@ -1544,6 +1663,7 @@
   #as-initiatives .init-card > .init-chips { grid-area: chips; }
   #as-initiatives .init-card > .init-wavefold { grid-area: waves; padding-top: var(--tab-s4); }
   #as-initiatives .init-card > .init-notesfold { grid-area: notes; }
+  #as-initiatives .init-card > .init-linksfold { grid-area: links; }
   #as-initiatives .init-card > .init-side { grid-area: side; border-left: 1px solid var(--tab-line); padding-left: var(--tab-s5); }
   #as-initiatives .init-card > .init-assistfold { grid-area: assist; }
   #as-initiatives .init-card > .init-histfold { grid-area: hist; }

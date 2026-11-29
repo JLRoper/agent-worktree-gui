@@ -135,6 +135,34 @@ export function initiativesDocument(home) {
         { at: ago(hours(30)), by: "assistant-1", action: "attach", tree: by("menu-sso-state-cookie").path.replace(/\\/g, "/") },
         { at: ago(hours(6)), by: "assistant-1", action: "edit", detail: "named the two-factor check in the description" },
       ],
+      // THE LINKS SECTION (row 742): one of each kind the chips draw, so the folded height, the kind line and the
+      // arrows' disabled ends are all in the picture the gate measures rather than in a fixture that only has one row.
+      links: [
+        {
+          id: "link_fixture_ticket",
+          title: "DMR-39015 the Menu SSO epic",
+          description: "The ticket the migration is filed under: Okta as the identity provider, LDAP retired at the end.",
+          url: "https://jira.prog.sefl.com/browse/DMR-39015",
+          kind: "ticket",
+          order: 1,
+        },
+        {
+          id: "link_fixture_pr",
+          title: "PR #980 - oauth2-multi adopts the state cookie",
+          description: "The pull request that ships the gateway half of the change.",
+          url: "https://github.com/JLRoper/agent-worktree-gui/pull/980",
+          kind: "pull request",
+          order: 2,
+        },
+        {
+          id: "link_fixture_doc",
+          title: "Confluence: the Okta login runbook",
+          description: "How the two-factor login is proved on the dev VIP, and what to check when the callback lands on the other node.",
+          url: "https://confluence.prog.sefl.com/display/MENU/Okta+login",
+          kind: "documentation",
+          order: 3,
+        },
+      ],
     },
     {
       id: "init_release",

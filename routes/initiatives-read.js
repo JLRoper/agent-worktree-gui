@@ -13,7 +13,20 @@
 // write composition still hands it to the move question's sentence (routes/initiatives-write.js), and it was private
 // before this cut, so the parent imports it back and does NOT re-export it - the prefix's five-name surface is
 // unchanged.
-import { DESCRIPTION_MAX, NOTE_LABEL_MAX, NOTE_TEXT_MAX, NOTE_URL_MAX, NOTES_MAX, TITLE_MAX, normTreePath } from "../lib/initiatives.js";
+import {
+  DESCRIPTION_MAX,
+  LINK_DESCRIPTION_MAX,
+  LINK_KINDS,
+  LINK_TITLE_MAX,
+  LINK_URL_MAX,
+  LINKS_MAX,
+  NOTE_LABEL_MAX,
+  NOTE_TEXT_MAX,
+  NOTE_URL_MAX,
+  NOTES_MAX,
+  TITLE_MAX,
+  normTreePath,
+} from "../lib/initiatives.js";
 // The board's tag registry: its store's view, the caps the tab prints and the id a card carries. The read joins the two
 // stores by id here (and only here), so a card never stores a word the registry could have renamed.
 import { TAG_DESCRIPTION_MAX, TAG_IDENT_MAX, TAG_IDENT_MIN, TAG_NAME_MAX, tagsView } from "../lib/initiative-tags.js";
@@ -236,6 +249,10 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
       // written is the one being looked for. A fixture that predates notes draws an empty log rather than failing.
       notes: typeof initiatives.notesFor === "function" ? initiatives.notesFor(init.id) : [],
       noteCount: typeof initiatives.notesFor === "function" ? initiatives.notesFor(init.id).length : 0,
+      // THE LINKS SECTION, first to last (the one list on this card that is not newest-first), and its count so a
+      // folded section still says how much it holds. A fixture that predates links draws an empty section.
+      links: typeof initiatives.linksFor === "function" ? initiatives.linksFor(init.id) : [],
+      linkCount: typeof initiatives.linksFor === "function" ? initiatives.linksFor(init.id).length : 0,
       // THE TAGS, AS IDS. The words are the registry's (`tags` below), never copied onto a card: a rename follows every
       // card because every card holds an id, and a card can never claim a tag the registry does not have.
       tagIds: tagIdsOf(init),
@@ -264,6 +281,8 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
       // The put-away card draws no log - its notes are still on the record and Restore brings them back unchanged -
       // but the count is carried so the tab can say how much memory it is putting away.
       noteCount: typeof initiatives.notesFor === "function" ? initiatives.notesFor(init.id).length : 0,
+      // The links go away with the card, so the archived read carries their count for the same reason.
+      linkCount: typeof initiatives.linksFor === "function" ? initiatives.linksFor(init.id).length : 0,
       // A put-away card keeps its tags: Restore brings back exactly the card that went away, chips and all, and the
       // archived view's tag filter reads these ids.
       tagIds: tagIdsOf(init),
@@ -284,6 +303,13 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
       noteLabel: NOTE_LABEL_MAX,
       noteUrl: NOTE_URL_MAX,
       notes: NOTES_MAX,
+      // THE LINKS SECTION'S CAPS, on the same contract: the form prints them, the store refuses on them, and the kind
+      // vocabulary rides here too so the pane's four chips cannot drift from the door that validates every write.
+      linkTitle: LINK_TITLE_MAX,
+      linkDescription: LINK_DESCRIPTION_MAX,
+      linkUrl: LINK_URL_MAX,
+      links: LINKS_MAX,
+      linkKinds: LINK_KINDS,
       // The tag registry's caps, for the same reason: the create form prints them beside its fields and the store
       // refuses on them, so the two cannot disagree about what an ident or a name may be.
       tagIdentMin: TAG_IDENT_MIN,
