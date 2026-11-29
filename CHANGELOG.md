@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.201.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.201.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-810 releases from v0.1.0 (2026-10-20) to v1.201.4 (2026-11-29), 2899 commits between the tags. Every release is anchored by an
+811 releases from v0.1.0 (2026-10-20) to v1.201.5 (2026-11-29), 2905 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.201.5 — 2026-11-29 · 6 commits
+
+[`5ae3229`](https://github.com/JLRoper/agent-worktree-gui/commit/5ae3229ccf498a55745ba7b7a73120a723ed0d76) · [compare v1.201.4...v1.201.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.4...v1.201.5)
+
+### Docs & tests
+
+- docs: render the changelog - 810 releases ([`aab9a31`](https://github.com/JLRoper/agent-worktree-gui/commit/aab9a3109e04483e3031b17f5aa31e336dc16cbc))
+- docs: PR 977 was landed before this run, and the 11-11 cleanup page is untracked ([`365709b`](https://github.com/JLRoper/agent-worktree-gui/commit/365709b3df15c9e62dacb523e35c418660d1021b))
+- docs: note the version bump this landing carries ([`f04f217`](https://github.com/JLRoper/agent-worktree-gui/commit/f04f2179b29d122e64994cedc2c7e58e6ba253b5))
+- docs: take the machine path out of the report ([`7cba193`](https://github.com/JLRoper/agent-worktree-gui/commit/7cba193a1ea8836daa72709dccac562b85291e58))
+- docs: the report names the version this landing carries ([`41149b1`](https://github.com/JLRoper/agent-worktree-gui/commit/41149b18ea29b23f86957c867f5ce21e7e964fef))
+
+### Other
+
+- chore: 1.201.5 - the version this landing carries ([`5ae3229`](https://github.com/JLRoper/agent-worktree-gui/commit/5ae3229ccf498a55745ba7b7a73120a723ed0d76))
 
 ## v1.201.4 — 2026-11-29 · 4 commits
 
