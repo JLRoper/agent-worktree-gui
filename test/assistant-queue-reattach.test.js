@@ -407,9 +407,18 @@ test("a press naming the checkout is REFUSED when git does not know the run's tr
   assert.match(answer.json.error, /only the checkout that contains it/i, "…and why the checkout is not the answer");
   assert.equal(answer.json.ownerPath, undefined, "nothing was filed");
 
-  // And the card is still on the unattached list rather than on the checkout's row.
-  const state = await fetch(`${panel.base}/api/state`).then((r) => r.json());
-  const card = state.jobs.find((j) => j.thread === thread);
+  // And the card is still on the unattached list rather than on the checkout's row. The read is waited for, not taken
+  // once: /api/state answers the BOARD frame while the boot pass is still walking the fleet (routes/state.js), and that
+  // frame carries no jobs pane at all, so a single read right after a row appears can be shaped like neither answer.
+  const until = Date.now() + 20_000;
+  let card = null;
+  while (Date.now() < until) {
+    const state = await fetch(`${panel.base}/api/state`).then((r) => r.json());
+    card = (state.jobs || []).find((j) => j.thread === thread) || null;
+    if (card) break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  assert.ok(card, "the card is in the snapshot");
   assert.equal(card.ownerPath, null, "the card was not moved anywhere");
   rmSync(husk, { recursive: true, force: true });
 });
