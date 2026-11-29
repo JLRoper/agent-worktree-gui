@@ -516,14 +516,17 @@ function renderJobs() {
   // The assistant's thread is a conversation but not a board agent: it is counted on neither side of
   // "unattached / in worktrees", and it is rendered only inside its floating panel.
   const boardConvs = conversations().filter((c) => !assistantSessionFor(c.thread));
-  const convs = homelessConversations();
+  // The assistant's thread is not a board agent and must not be drawn in #jobs. The layout pass used to find its card
+  // in #jobs and in a row, keep the row copy and warn "dropped a duplicate card" on every load (panel-assistant-3/5).
+  // Both lists the panel draws are filtered; the assistant's card is rendered only inside its floating panel.
+  const convs = homelessConversations().filter((c) => !assistantSessionFor(c.thread));
   // A card whose tree the list has not named YET: no scan has completed in this process, so the page cannot say the
   // agent is unattached - its owner is a path the list has simply not reached (state/treeList.completedAt is the gate;
   // see isHomelessConv). They are drawn in their own group, above the unattached list and counted apart from it,
   // because "waiting for the first scan" and "unattached" are different statements and only the second one is a claim
   // about the work. A cached first paint has these resolved before the reader looks: the tree list arrives with the
   // rows, not after them.
-  const pending = pendingScanConversations();
+  const pending = pendingScanConversations().filter((c) => !assistantSessionFor(c.thread));
   const listed = pending.length ? [...pending, ...convs] : convs;
   const nested = boardConvs.length - convs.length - pending.length;
   for (const id of [...state.collapsedJobs]) if (!conversations().some((c) => c.thread === id)) state.collapsedJobs.delete(id);
