@@ -268,7 +268,7 @@ export function createInitiativesRoutes({
   // store - a wave created, edited, removed, or a file that became unreadable - is exactly the pair of answers this
   // row exists to make impossible. The cost is one blocking fold after a wave change, which is the read that would
   // otherwise have shown a wave the other route says is there.
-  let viewCache = loadViewCache(); // { at, doc, key }
+  let viewCache = loadViewCache(); // { at, doc, key, tier }
   let building = null;
   const VIEW_STALE_MS = 2000;
 
@@ -288,7 +288,15 @@ export function createInitiativesRoutes({
       // no key and the first read after this version rebuilds instead of answering it. It is rewritten with a key at
       // the end of that build, so the restart's fast answer is lost only once.
       if (raw && raw.doc && Array.isArray(raw.doc.initiatives)) {
-        return { at: Number(raw.at) || 0, doc: raw.doc, key: typeof raw.key === "string" ? raw.key : null };
+        // A document written before the tier was in the key is loaded with no tier and rebuilds on the first read,
+        // the same way a document written before the wave key existed does: a memo that cannot say which level it
+        // was folded under is not an answer to a read under a different one.
+        return {
+          at: Number(raw.at) || 0,
+          doc: raw.doc,
+          key: typeof raw.key === "string" ? raw.key : null,
+          tier: typeof raw.tier === "string" ? raw.tier : null,
+        };
       }
     } catch {
       /* a corrupt cache is no cache */
@@ -309,12 +317,17 @@ export function createInitiativesRoutes({
   // ONE BUILD, TAKEN AGAINST ONE KEY. The document is folded live and kept only when the wave store (and the member
   // rows in the key) did not move while it was being folded: a document that cannot say which store it was built from
   // is not cached, so the next read rebuilds rather than answering a lane nobody can vouch for.
+  // A DOCUMENT IS ANSWERED ONLY UNDER THE LEVEL IT WAS FOLDED AT. The tier decides what a change asks, and the tab
+  // draws the level from this document (`tier.id`): a memo folded at `all` served after the reader moved the select
+  // to `own` is a Settings row that says one thing and a card that asks another. The tier is read on every request
+  // (the route's own rule), so it is part of the key the memo is answered against, not a field captured at boot.
   function rebuildView(key = waveStoreKey()) {
+    const tier = tierOf();
     if (building) return building;
     building = (async () => {
       try {
         const doc = await view();
-        viewCache = waveStoreKey() === key ? { at: Date.now(), doc, key } : null;
+        viewCache = waveStoreKey() === key && tierOf() === tier ? { at: Date.now(), doc, key, tier } : null;
         if (viewCache) saveViewCache(viewCache);
         return doc;
       } finally {
@@ -337,7 +350,8 @@ export function createInitiativesRoutes({
     // contradict - the difference is a wave that exists and a tab that says it does not, or a store that is unreadable
     // and a tab that says it is fine.
     const key = waveStoreKey();
-    if (viewCache && viewCache.key !== key) viewCache = null;
+    const tier = tierOf();
+    if (viewCache && (viewCache.key !== key || viewCache.tier !== tier)) viewCache = null;
     if (viewCache) {
       if (Date.now() - viewCache.at > VIEW_STALE_MS && !building) {
         void rebuildView(key).catch(() => {
@@ -349,9 +363,11 @@ export function createInitiativesRoutes({
     // A build already in flight was taken against whatever key it was started with. Wait for it, then answer only if
     // the document it left behind is this key's; otherwise fold again. One extra fold after a racing change is cheaper
     // than an answer the waves route disagrees with.
+    // The building branch a few lines up compares both halves of the key too: a build taken under another tier is
+    // not this read's answer.
     if (building) {
       await building.catch(() => null);
-      if (viewCache && viewCache.key === key) return viewCache.doc;
+      if (viewCache && viewCache.key === key && viewCache.tier === tier) return viewCache.doc;
     }
     return rebuildView(key);
   };
@@ -371,7 +387,14 @@ export function createInitiativesRoutes({
     sendJson,
     readBody,
     authorised,
-    onChange,
+    // AN ANSWERED QUESTION WRITES FROM OUTSIDE THIS PREFIX: POST /api/remote-write/answer resumes the parked create,
+    // edit or move in server.js, which calls this hook and never the POST path below, so the `dropView()` at the head
+    // of every write does not run for it. Dropping the memo at the one hook every write calls is what makes the next
+    // GET the map the resumed write left behind instead of the document folded before the reader said yes.
+    onChange: (why) => {
+      dropView();
+      onChange(why);
+    },
     log,
     tierOf,
     actorOf,

@@ -1045,6 +1045,18 @@ function broadcastJobs(evt = null) {
   snapshotCache.dropText();
   broadcast(evt || { type: "jobs", jobs: jobs.list() });
 }
+// A SAVE THE BOARD DRAWS needs the same text drop, for the same reason: `invalidateSnapshot()` alone leaves the last
+// built text answerable for one read (snapshotText's stale-while-revalidate), so /api/state taken right after the save
+// describes the value from before it. The initiative permission tier is one - the settings select opens on the level
+// the snapshot carries - and a settings write that changes a drawn value belongs here rather than on a bare broadcast.
+function dropBoardText() {
+  invalidateSnapshot();
+  // BOTH texts: /api/state answers the full snapshot once the boot pass is done and the BOARD frame while it is still
+  // walking (routes/state.js), and each is memoised by its own cache. Dropping only one leaves the other free to answer
+  // the value from before the save - the settings select during boot was exactly that read.
+  snapshotCache.dropText();
+  boardCache.dropText();
+}
 // What a job store event means for the board: a `jobs` frame is a whole-list change (a card added, removed or settled
 // through the list), a `job` frame is decided by whether IT moved the status, and everything else (a console line, a
 // title, a queued note) is an ordinary frame.
@@ -3010,6 +3022,7 @@ PREFIX_MOUNTS.push({
   handles: createSettingsRoutes({
     getConfig: () => config,
     jobs, registry, assistant, scheduler, matrixBridge, broadcast, snapshot, settingsOut, log, patchPanelConfig,
+    dropBoardText,
     pushKindOf, setProjectPushSetting, setRepoPushSetting,
     readScanRootsBody, scanRootsOut, applyScanRoots,
     chartTopCountFrom, collapseAfterSecondsFrom, rebuildPool,
