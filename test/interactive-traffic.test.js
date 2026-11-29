@@ -41,10 +41,11 @@ test("the counter tracks in-flight requests and the quiet window on an injected 
   assert.equal(traffic.snapshot().inFlight, 0, "an unmatched end cannot drive the count negative");
 });
 
-test("only /api routes other than the stream count", () => {
+test("only /api routes other than the stream and the page's log flush count", () => {
   assert.equal(countsAsInteractive("/api/health"), true);
   assert.equal(countsAsInteractive("/api/state"), true);
   assert.equal(countsAsInteractive("/api/stream"), false, "a stream never finishes, so it can never be counted out");
+  assert.equal(countsAsInteractive("/api/client-log"), false, "a diagnostic flush must not stand a scan down");
   assert.equal(countsAsInteractive("/app.js"), false);
   assert.equal(countsAsInteractive("/public/style.css"), false);
   assert.equal(countsAsInteractive("/"), false);
