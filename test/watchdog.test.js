@@ -96,6 +96,41 @@ test("pushedAt is the durable answer, so a trimmed timing list cannot re-flag a 
   assert.equal(landingBoxOf(job, now), null);
 });
 
+test("a FAILED push is not a push: the landing is still in the box", () => {
+  const failed = landingJob(20, {
+    toolTimings: [
+      { tool: "terminal", call: "git push origin wtgui/one", at: ago(5), error: true },
+    ],
+    // The start recorded the attempt; only a clean completion may set the answer.
+    pushTried: { call: "git push origin wtgui/one", at: ago(5), id: "call-1" },
+  });
+  assert.equal(hasPushed(failed), false);
+  assert.ok(landingBoxOf(failed, now), "a refused push leaves the landing un-pushed");
+});
+
+test("the completion gate: a clean push sets pushedAt, an errored one does not", () => {
+  const run = (error) => {
+    const job = {
+      inflight: [{ tool: "terminal", at: Date.now(), id: "call-1", call: "git push -u origin HEAD" }],
+      pushTried: { call: "git push -u origin HEAD", tool: "terminal", at: ago(4), id: "call-1" },
+      toolTimings: [],
+      schedulePersist() {},
+    };
+    Jobs.prototype.noteToolDone.call(
+      { schedulePersist() {} },
+      job,
+      { tool: "terminal", tool_call_id: "call-1", event: "tool.completed", error },
+    );
+    return job;
+  };
+  const clean = run(false);
+  assert.ok(clean.pushedAt, "a clean completion is the push the box reads");
+  assert.equal(clean.pushTried, null);
+  const errored = run(true);
+  assert.equal(errored.pushedAt, undefined, "an errored completion is not a push");
+  assert.equal(errored.pushTried, null, "and the attempt is not left to match a later completion");
+});
+
 test("a push is a call, not a word: grepping for land:one is not evidence of a push", () => {
   assert.equal(isPushCall('grep -rn "land:one" docs/'), false);
   assert.equal(isPushCall("gh pr create --head wtgui/one --base main --fill"), true);
