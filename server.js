@@ -2842,6 +2842,18 @@ setInterval(() => {
           .join(", ")})`,
       );
     })
+    // The landing time box (lib/watchdog.js): flag, on the card, a live landing that has not pushed by minute 15,
+    // and name the mechanical repair. It emits only when a flag appears or clears, so a quiet landing is not
+    // repainted every 15 seconds. Nothing is stopped here: the kill stays the manager's.
+    .then(() => {
+      const flagged = jobs.sweepLandingBoxes();
+      if (!flagged.length) return;
+      log(
+        `landing box: ${flagged.length} landing(s) past the box without a push (${flagged
+          .map((j) => `${j.id}: ${j.label || j.thread}`)
+          .join(", ")})`,
+      );
+    })
     .then(() => jobs.sweepCompaction())
     .then((asked) => {
       if (!asked.length) return;
