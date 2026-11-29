@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The batched gate alone: four runs, 2249.5s, and a red on every one</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 28px 56px; background: #101418; color: #d7dee6;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1120px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 10px; color: #f2f6fa; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f2f6fa; border-bottom: 1px solid #263140; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: #e6eef6; }
+  p { margin: 10px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1a222b; border: 1px solid #263140; border-radius: 4px; padding: 1px 5px; color: #cfe3f5; }
+  pre { background: #0b1015; border: 1px solid #263140; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; color: #cfe3f5; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 12.8px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #263140; vertical-align: top; }
+  th { color: #93a7bb; font-weight: 600; }
+  tr.total td { border-top: 1px solid #3d5166; color: #eef4fa; }
+  .prov { color: #93a7bb; font-size: 13px; margin: 0 0 4px; }
+  .answer { border-left: 3px solid #4a90c2; padding: 6px 0 6px 14px; margin: 18px 0; color: #eaf2f9; }
+  .ok { color: #6fca86; }
+  .bad { color: #e08b8b; }
+  .num { font-variant-numeric: tabular-nums; }
+  .note { color: #a9bacb; font-size: 13.5px; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+</style>
+</head>
+<body>
+
+<h1>The batched gate alone: four runs, 2249.5s, and a red on every one</h1>
+
+<p class="prov">Measured in the worktree <code>.worktrees/measure-the-batched-gate-alone-on-a-171e3f</code> of this
+repository, on <code>wtgui/measure-the-batched-gate-alone-on-a-171e3f</code>, cut from
+<code>20261129_0955_TASK-751_measure-the-batched-gate</code>. The branch was fast-forwarded to
+<code>origin/main</code> at <code>e6216e66</code> (version 1.202.12, PR #999 at <code>3b386845</code> holding
+the four batch scripts) before anything ran, so the tree the batches measured is byte-identical to that tip:
+<code>git diff --stat origin/main HEAD</code> was empty. Node 26.3.0 on Windows, 16 logical cores, a quiet board
+(no other test process running when the first batch started), one batch at a time, each through
+<code>npm run test:batchN</code>, which is <code>node --test --test-force-exit --test-concurrency=8</code> over
+that batch's own files (<code>tools/test-batches.mjs:89</code>). The times below are the runner's own wall clock
+(<code>tools/test-batches.mjs:107</code>); the npm wrapper adds about five seconds to each and does not change which
+batch is slowest. origin/main moved to <code>31086519</code> while the runs were going (a sandbox-reap fix, a
+version bump and a changelog render); that drift is addressed in section 5.</p>
+
+<div class="answer">
+<p><strong>Every one of the four batches is red, and the split does not bound the time: batch 2 is the slowest at
+<span class="num">711.2s</span> while carrying only 60 of the 496 test files.</strong>
+The four runs took <span class="num">365.3s</span>, <span class="num">711.2s</span>,
+<span class="num">526.6s</span> and <span class="num">646.4s</span>, a gate of
+<span class="num">2249.5s</span> (37.5 minutes) end to end. Together the batches
+reported <span class="num">4300</span> tests: <span class="num">4273</span> pass,
+<span class="bad">22</span> fail, <span class="num">5</span> skipped, and every batch exited
+<span class="bad">1</span>. The 22 failures sit in 19 files; 11 of those files
+(13 tests) are red again when the same file runs alone from a clean <code>git archive</code> of
+<code>origin/main</code>, and 8 (9 tests) pass there, so those are the batch's own
+load. No code was changed in this worktree: the gate is measured, not repaired.</p>
+</div>
+
+<h2>1. The four runs</h2>
+
+
+<table>
+<thead><tr><th>batch</th><th>files</th><th>range</th><th>tests</th><th>pass</th><th>fail</th><th>skip</th><th>exit</th><th>wall</th><th>share of the gate</th></tr></thead>
+<tbody>
+<tr><td><strong>1</strong></td><td>209</td><td><code>test/absolute-paths.test.js</code> .. <code>test/initiatives-store.test.js</code></td><td>1895</td><td>1884</td><td><span class="bad">6</span></td><td>5</td><td><span class="bad">1</span></td><td><span class="num">365.3s</span></td><td><span class="num">16.2%</span></td></tr>
+<tr><td><strong>2</strong> <span class="bad">slowest</span></td><td>60</td><td><code>test/interactive-traffic.test.js</code> .. <code>test/pipeline-github-gate.test.js</code></td><td>497</td><td>495</td><td><span class="bad">2</span></td><td>0</td><td><span class="bad">1</span></td><td><span class="num">711.2s</span></td><td><span class="num">31.6%</span></td></tr>
+<tr><td><strong>3</strong></td><td>152</td><td><code>test/pipeline-import.test.js</code> .. <code>test/task-pipeline-inputs.test.js</code></td><td>1211</td><td>1203</td><td><span class="bad">8</span></td><td>0</td><td><span class="bad">1</span></td><td><span class="num">526.6s</span></td><td><span class="num">23.4%</span></td></tr>
+<tr><td><strong>4</strong></td><td>75</td><td><code>test/task-pipeline-pins.test.js</code> .. <code>test/worktree-release.test.js</code></td><td>697</td><td>691</td><td><span class="bad">6</span></td><td>0</td><td><span class="bad">1</span></td><td><span class="num">646.4s</span></td><td><span class="num">28.7%</span></td></tr>
+<tr class="total"><td><strong>all four</strong></td><td>496</td><td></td><td>4300</td><td>4273</td><td><span class="bad">22</span></td><td>5</td><td><span class="bad">1</span></td><td><span class="num">2249.5s</span></td><td>100%</td></tr>
+</tbody>
+</table>
+
+<p class="note">"wall" is <code>test:batchN</code>'s own printed time for that run; "share" is its fraction of the
+2249.5s the gate costs when the four run in order. The batches tile the suite exactly once
+(<code>test/test-batches.test.js:31</code>), which is why the test counts add up to 4300 with nothing
+double-run.</p>
+
+<h2>2. The slowest batch is batch 2, and its files are the reason</h2>
+
+<p>Batch 2 holds 60 files and 497 tests, 12.1%
+of the files and 11.6% of the tests, but it takes
+<span class="num">711.2s</span>, 31.6% of the gate. Per file that is
+<span class="num">11.9s</span> against
+<span class="num">1.7s</span> in batch 1 and
+<span class="num">3.5s</span> in batch 3. The reason is visible in the
+run itself: the single most expensive tests are hundreds of seconds each, and eight at a time means the batch's
+wall time is the longest of them, not the sum.</p>
+
+<ul><li><span class="num">222.8s</span> in batch 4: two lanes pick one number: the second is refused the claim and re-bumps unaided</li><li><span class="num">204.9s</span> in batch 1: the child route cuts from the row's branch, classifies by the brief, and auto-cuts a turnover parent for implementation</li><li><span class="num">194.4s</span> in batch 2: one run from the worktree merges, fast-forwards the primary checkout, renders there and prints the count</li><li><span class="num">174.4s</span> in batch 4: (the whole file)</li><li><span class="num">174.4s</span> in batch 4: (the whole file)</li><li><span class="num">165.9s</span> in batch 2: all five scenarios walk through the panel's sweep and every check passes</li><li><span class="num">148.1s</span> in batch 3: a NAME-only row still resolves after the panel boots the config the route wrote</li><li><span class="num">135.7s</span> in batch 2: a finished four-stage round assembles ONE branch: every stage's work, nothing from another round</li></ul>
+
+<p>The same shape is why batch 4 is second: it carries the version-claim test at 222.8s and a turnover test at
+174.4s in a file that failed as a whole. Batch 1, with almost as many files as 2, 3 and 4 put together
+(209), is the fastest per file because most of its files are short. Concurrency 8
+(<code>tools/test-batches.mjs:50</code>) does not help a batch whose heavy files start together: 16 cores are idle
+while one file waits on a git push sandbox or a panel boot.</p>
+
+<h2>3. Every inherited red, and whether a clean origin/main is red on it too</h2>
+
+<p>An inherited red is one this branch did not cause. Since the tree here is byte-identical to
+<code>origin/main</code> at <code>e6216e66</code>, every red is inherited by construction, but that alone does not say
+whether the red is stable or a property of eight files running at once. So each red file was exported out of
+<code>git archive origin/main</code> into a scratch folder with no <code>.git</code> and run there alone, same
+<code>--test-force-exit</code> runner, one file at a time. "red alone" is a red that reproduces with nothing else
+running; "green alone" is a failure the batch's own concurrency produced.</p>
+
+
+<table>
+<thead><tr><th>batch</th><th>file</th><th>the failing test</th><th>red alone on a clean export of origin/main?</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>test/assistant-attachment-spawn.test.js</code></td><td>an attached file on the reader's message reaches the worker the assistant spawns <span class="note">(line 216)</span><br>an attachment outside the panel's attachments directory is dropped, and the drop is said <span class="note">(line 256)</span></td><td><span class="ok">no - green alone</span> <span class="note">(5 pass, 0 fail, 69s)</span></td></tr>
+<tr><td>1</td><td><code>test/assistant-to-replay.test.js</code></td><td>a restart re-reads an old turn and its TO is not delivered twice <span class="note">(line 130)</span></td><td><span class="ok">no - green alone</span> <span class="note">(4 pass, 0 fail, 11s)</span></td></tr>
+<tr><td>1</td><td><code>test/backfill-branch-kinds.test.js</code></td><td>(the whole file) <span class="note">(whole file)</span></td><td><span class="ok">no - green alone</span> <span class="note">(7 pass, 0 fail, 5s)</span></td></tr>
+<tr><td>1</td><td><code>test/brief-follows-the-policy.test.js</code></td><td>the reply route briefs a worker with its tree's kind and its project's own landing rules <span class="note">(line 388)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 6 pass, 1 fail, 87s)</span></td></tr>
+<tr><td>1</td><td><code>test/initiatives-route.test.js</code></td><td>the read is memoised for a moment, and a write drops it <span class="note">(line 271)</span></td><td><span class="ok">no - green alone</span> <span class="note">(17 pass, 0 fail, 24s)</span></td></tr>
+<tr><td>2</td><td><code>test/interactive-traffic.test.js</code></td><td>(the whole file) <span class="note">(whole file)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 5 pass, 1 fail, 4s)</span></td></tr>
+<tr><td>2</td><td><code>test/json-chunks.test.js</code></td><td>it yields to the loop while it writes a large document <span class="note">(line 41)</span></td><td><span class="ok">no - green alone</span> <span class="note">(4 pass, 0 fail, 1s)</span></td></tr>
+<tr><td>3</td><td><code>test/project-open-route.test.js</code></td><td>discovery gives the old repo its tier and the route promotes it once <span class="note">(line 52)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 1 pass, 1 fail, 32s)</span></td></tr>
+<tr><td>3</td><td><code>test/prompt-budget.test.js</code></td><td>(the whole file) <span class="note">(whole file)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 7 pass, 1 fail, 5s)</span></td></tr>
+<tr><td>3</td><td><code>test/rebase-route.test.js</code></td><td>the rebase route resolves the tree, refuses what it must, plans on a dry run and rewrites only on the press <span class="note">(line 21)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 0 pass, 1 fail, 55s)</span></td></tr>
+<tr><td>3</td><td><code>test/refresh-row-route.test.js</code></td><td>the reconcile depth proposes and journals; the cheap read is still a row and nothing else <span class="note">(line 21)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 0 pass, 1 fail, 14s)</span></td></tr>
+<tr><td>3</td><td><code>test/remote-writes-review.test.js</code></td><td>under a policy of allow the hook reports the write and asks nobody <span class="note">(line 197)</span></td><td><span class="ok">no - green alone</span> <span class="note">(8 pass, 0 fail, 22s)</span></td></tr>
+<tr><td>3</td><td><code>test/scan-roots.test.js</code></td><td>scan roots: a folder added from the settings is written, re-scanned, and drawn under its own card <span class="note">(line 51)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 1 pass, 1 fail, 25s)</span></td></tr>
+<tr><td>3</td><td><code>test/scan-upstream.test.js</code></td><td>main moving on changes the count against main and NOT the count against the branch's own copy <span class="note">(line 67)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 5 pass, 1 fail, 51s)</span></td></tr>
+<tr><td>3</td><td><code>test/skills.test.js</code></td><td>(the whole file) <span class="note">(whole file)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 10 pass, 1 fail, 2s)</span></td></tr>
+<tr><td>4</td><td><code>test/todo-tail.test.js</code></td><td>(the whole file) <span class="note">(whole file)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 5 pass, 1 fail, 5s)</span></td></tr>
+<tr><td>4</td><td><code>test/turnover-base.test.js</code></td><td>(the whole file) <span class="note">(whole file)</span></td><td><span class="ok">no - green alone</span> <span class="note">(13 pass, 0 fail, 73s)</span></td></tr>
+<tr><td>4</td><td><code>test/waves-lanes-join.test.js</code></td><td>a stage pin names its commit AND its blob, so a squash-rewritten sha still identifies what landed <span class="note">(line 225)</span></td><td><span class="ok">no - green alone</span> <span class="note">(10 pass, 0 fail, 57s)</span></td></tr>
+<tr><td>4</td><td><code>test/worktree-assistant.test.js</code></td><td>the setter stores an id, answers with the updated row, and survives a restart <span class="note">(line 142)</span><br>an unknown assistant id is refused and the stored owner does not move <span class="note">(line 199)</span><br>the label is the role's, read at read time: two roles read as two labels and a rename needs no write <span class="note">(line 254)</span></td><td><span class="bad">yes - red alone</span> <span class="note">(exit 1, 8 pass, 3 fail, 84s)</span></td></tr>
+</tbody>
+</table>
+
+<p class="note">Totals: 19 files, 11 red alone (13 tests) and
+8 green alone (9 tests). The clean export is the same commit the batches ran on,
+so a "red alone" is a red on <code>origin/main</code> today, with or without this branch.</p>
+
+<h2>4. The teardown assertion: six files in the batch, four of them alone</h2>
+
+<p>6 files ended with <code>Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), file
+src\win\async.c, line 94</code> after every test in the file had reported a pass. That is a libuv abort inside a
+worker at exit, not a test assertion, and it is what turns an otherwise green file into a red one. It reproduces
+alone in 4 of the 6, so it is not only load:</p>
+
+
+<table>
+<thead><tr><th>file</th><th>batch</th><th>in the batch</th><th>alone on the clean export</th></tr></thead>
+<tbody>
+<tr><td><code>test/backfill-branch-kinds.test.js</code></td><td>1</td><td><span class="bad">died at teardown</span> <span class="note">(every test reported before it passed)</span></td><td><span class="ok">passed</span> <span class="note">(5s, tests 7 pass 7 fail 0)</span></td></tr>
+<tr><td><code>test/interactive-traffic.test.js</code></td><td>2</td><td><span class="bad">died at teardown</span> <span class="note">(every test reported before it passed)</span></td><td><span class="bad">died the same way</span> <span class="note">(4s, tests 6 pass 5 fail 1)</span></td></tr>
+<tr><td><code>test/prompt-budget.test.js</code></td><td>3</td><td><span class="bad">died at teardown</span> <span class="note">(every test reported before it passed)</span></td><td><span class="bad">died the same way</span> <span class="note">(5s, tests 8 pass 7 fail 1)</span></td></tr>
+<tr><td><code>test/skills.test.js</code></td><td>3</td><td><span class="bad">died at teardown</span> <span class="note">(every test reported before it passed)</span></td><td><span class="bad">died the same way</span> <span class="note">(2s, tests 11 pass 10 fail 1)</span></td></tr>
+<tr><td><code>test/todo-tail.test.js</code></td><td>4</td><td><span class="bad">died at teardown</span> <span class="note">(every test reported before it passed)</span></td><td><span class="bad">died the same way</span> <span class="note">(5s, tests 6 pass 5 fail 1)</span></td></tr>
+<tr><td><code>test/turnover-base.test.js</code></td><td>4</td><td><span class="bad">died at teardown</span> <span class="note">(every test reported before it passed)</span></td><td><span class="ok">passed</span> <span class="note">(73s, tests 13 pass 13 fail 0)</span></td></tr>
+</tbody>
+</table>
+
+<p class="note">The two that pass alone (backfill-branch-kinds in 5s,
+turnover-base in 73s) say the abort is timing-dependent: the same
+file, same runner, same commit, nothing else running. Nothing in this branch can be the cause - the export that passed is the
+same tree.</p>
+
+<h2>5. What moved while this ran, and what it does not change</h2>
+
+<p><code>origin/main</code> advanced from <code>e6216e66</code> to <code>31086519</code> between the first batch and
+the write-up: <code>c1b1dc82</code> reaps a dead sandbox's own directory in <code>tools/reap-test-panels.mjs</code>,
+<code>3563b9b6</code> carries 1.202.13, and <code>31086519</code> renders the changelog. Neither the batch runner nor
+its boundaries changed. To keep the two most likely beneficiaries honest, the two files that failed on a locked temp
+directory were re-run alone at the new tip: <code>test/assistant-to-replay.test.js</code> passed 4 of 4 in 9s and
+<code>test/initiatives-route.test.js</code> passed 17 of 17 in 18s. They were green alone on the old export too, so
+the reap fix is not what they were waiting for; they are load reds either way.</p>
+
+<p class="note">The four times in section 1 are the times at <code>e6216e66</code>. The drift commit touches two test
+files and a changelog, so the ordering of the batches is not plausibly changed by it, but a re-measure at
+<code>31086519</code> would be the way to state a number for that tip.</p>
+
+<h2>6. What this page does not do</h2>
+
+<p>It does not fix the gate, move a boundary, drop a test or change a timeout. The brief for this worktree was a
+measurement, and the finding is a slow batch, not a defect in a test: batch 2 costs
+<span class="num">711.2s</span> for 60 files because it collects the suite's
+long-running files, and the boundaries are filenames (<code>tools/test-batches.mjs:43</code>) rather than measured
+cost, so nothing stops a heavy file from landing in a batch that already holds the heaviest ones. A later change that
+wanted a bounded gate would have to spend that budget on purpose; this page is the evidence it would start from.</p>
+
+<h2>7. Reproducing it</h2>
+
+<pre>git fetch origin main &amp;&amp; git merge origin/main          # the batch scripts arrive with PR #999
+npm run test:batch1    # 209 files, 365.3s, exit 1, 1895 tests, 6 fail
+npm run test:batch2    #  60 files, 711.2s, exit 1, 497 tests, 2 fail
+npm run test:batch3    # 152 files, 526.6s, exit 1, 1211 tests, 8 fail
+npm run test:batch4    #  75 files, 646.4s, exit 1, 697 tests, 6 fail
+node tools/test-batches.mjs --list                     # the plan, without running anything</pre>
+
+<p>For the clean-export check, one file at a time:</p>
+
+<pre>mkdir -p &lt;scratch&gt;/main-clean
+git archive origin/main | tar -x -C &lt;scratch&gt;/main-clean
+cd &lt;scratch&gt;/main-clean &amp;&amp; node --test --test-force-exit test/&lt;name&gt;.test.js</pre>
+
+<p class="note">Every count on this page comes from the four batch logs and the nineteen single-file logs of the
+clean export; the page is generated from those files, not retyped. Node's own summary lines are the source of
+<code>tests</code>, <code>pass</code>, <code>fail</code> and <code>skipped</code>, and the runner's
+<code>test:batchN - N file(s), Xs, exit C</code> line is the source of each wall time
+(<code>tools/test-batches.mjs:107</code>).</p>
+
+</body>
+</html>
