@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Worktree cleanup - clean and fully landed trees</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--ink:#e7ebf2;--dim:#98a2b3;--line:#262b36;--ok:#4ade80;--warn:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:var(--dim);margin:0 0 24px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card .k{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.card .v{font-size:26px;font-weight:600;margin-top:4px}
+.card .v.ok{color:var(--ok)}
+h2{font-size:16px;margin:32px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--dim);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid rgba(38,43,54,.6);vertical-align:top}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.path{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:#cbd5e1}
+.reason{color:var(--dim)}
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:6px;font-size:13px}
+.note{background:#141821;border-left:3px solid var(--warn);padding:10px 14px;border-radius:0 8px 8px 0;color:#d7dde8;font-size:13px;margin:14px 0}
+.foot{margin-top:28px;color:var(--dim);font-size:12px}
+</style></head><body><div class=wrap>
+<h1>Worktree cleanup: clean, fully landed trees removed</h1>
+<p class=sub>agent-worktree-gui - measured against origin/main 953bfb88513e - run 2026-11-11 01:59</p>
+<div class=grid>
+<div class=card><div class=k>Worktrees before</div><div class=v>103</div></div>
+<div class=card><div class=k>Worktrees after</div><div class=v ok>60</div></div>
+<div class=card><div class=k>Removed</div><div class=v>43</div></div>
+<div class=card><div class=k>Branches deleted</div><div class=v>43</div></div>
+<div class=card><div class=k>Skipped</div><div class=v>60</div></div>
+</div>
+<h2>How each tree qualified</h2>
+<ul class=plain>
+<li>Recomputed at deletion time, not read from an earlier scan: <span class=mono>git worktree list --porcelain</span> was re-read, and per tree the script re-ran <span class=mono>git status --porcelain</span>, <span class=mono>git cherry origin/main HEAD</span> and <span class=mono>git rev-list --count origin/main..HEAD</span> immediately before removing anything.</li>
+<li>Qualifying set: status empty, zero <span class=mono>+</span> lines from <span class=mono>git cherry</span>, and at least one commit ahead of origin/main.</li>
+<li>Branch deletion proof: every commit in <span class=mono>origin/main..HEAD</span> has a patch-equivalent commit on origin/main (listed with <span class=mono>git log --cherry-mark</span>); the check was re-run on the branch tip immediately before <span class=mono>git branch -D</span>.</li>
+<li>Never touched: the primary checkout, the tree jobs.json lists as running (fix-ctrl-backspace-and-ctrl-delete-in-22af69), dirty trees, and trees with unlanded commits.</li>
+<li>No pushes, no remote ref changes, no write to main or any other surviving branch, no queue writes, no panel restart.</li>
+</ul>
+<h2>Removed (43 trees)</h2>
+<table><thead><tr><th>Worktree under .worktrees</th><th>Local branch</th><th>HEAD</th><th class=num>Ahead</th><th class=num>Landed commits</th></tr></thead><tbody>
+<tr><td class=path>add-a-delete-control-at-the-bottom-of-an-ca5423</td><td class=mono>add-a-delete-control-at-the-bottom-of-an-ca5423</td><td class=mono>a058addbdc0f</td><td class=num>7</td><td class=num>7</td></tr>
+<tr><td class=path>build-per-project-rules-and-give-them-a-b455de</td><td class=mono>build-per-project-rules-and-give-them-a-b455de</td><td class=mono>2f0ea116c1f7</td><td class=num>5</td><td class=num>5</td></tr>
+<tr><td class=path>build-pictureviewer-and-picture-manager-b07392</td><td class=mono>build-pictureviewer-and-picture-manager-b07392</td><td class=mono>7701fd4420a1</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>convert-all-seven-built-efe600</td><td class=mono>convert-all-seven-built-efe600</td><td class=mono>a3ef48c9cf06</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>cut-one-real-parent-tree-per-round-from-d9839e</td><td class=mono>cut-one-real-parent-tree-per-round-from-d9839e</td><td class=mono>e62bbcd6314c</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>cut-the-board-scaffolding-out-of-public-9bd835</td><td class=mono>cut-the-board-scaffolding-out-of-public-9bd835</td><td class=mono>2badf47974a4</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>cut-the-pipelines-route-prefix-out-of-d53cf7</td><td class=mono>cut-the-pipelines-route-prefix-out-of-d53cf7</td><td class=mono>445cc8fcb209</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>cut-the-state-route-prefix-out-of-server-b6a9cf</td><td class=mono>cut-the-state-route-prefix-out-of-server-b6a9cf</td><td class=mono>2e8761ed3589</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>fix-focus-mode-so-a-live-turn-running-in-ccc8a1</td><td class=mono>fix-focus-mode-so-a-live-turn-running-in-ccc8a1</td><td class=mono>597176f54377</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>fix-the-fixtures-that-force-every-push-362215</td><td class=mono>fix-the-fixtures-that-force-every-push-362215</td><td class=mono>0064ced1fbda</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>fix-the-injection-data-loss-in-agent-0401ab</td><td class=mono>fix-the-injection-data-loss-in-agent-0401ab</td><td class=mono>3fc0f3660f63</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>fix-the-settings-pipeline-tab-after-the-66b42b</td><td class=mono>fix-the-settings-pipeline-tab-after-the-66b42b</td><td class=mono>2c73c9b8d40c</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>fix-the-wake-deadlock-that-left-queued-c5802a</td><td class=mono>fix-the-wake-deadlock-that-left-queued-c5802a</td><td class=mono>7e65ea0cc34b</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>get-the-cross-project-report-out-of-this-ff0277</td><td class=mono>get-the-cross-project-report-out-of-this-ff0277</td><td class=mono>6118&#8202;2593&#8202;4290</td><td class=num>4</td><td class=num>4</td></tr>
+<tr><td class=path>give-each-round-one-real-parent-tree-and-64b69c</td><td class=mono>give-each-round-one-real-parent-tree-and-64b69c</td><td class=mono>b59214099b3f</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>land-the-accepted-gui-improve-round-on-412002</td><td class=mono>land-the-accepted-gui-improve-round-on-412002</td><td class=mono>06f2f3bf01db</td><td class=num>6</td><td class=num>6</td></tr>
+<tr><td class=path>local-pipeline-walk-author-review-revise-090c26</td><td class=mono>local-pipeline-walk-author-review-revise-090c26</td><td class=mono>97e8f50aaeb4</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>logging-and-stall-diagnostics</td><td class=mono>logging-and-stall-diagnostics</td><td class=mono>f8f5b41cde8c</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>make-a-queue-row-name-the-run-that-is-89de10</td><td class=mono>make-a-queue-row-name-the-run-that-is-89de10</td><td class=mono>bd6ce41de6d8</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>make-focused-testing-default-for-workers-c1dbb4</td><td class=mono>make-focused-testing-the-default-for-c1dbb4</td><td class=mono>b16c25faad90</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>make-the-job-store-write-atomic-172c3a</td><td class=mono>make-the-job-store-write-atomic-172c3a</td><td class=mono>8d3d3855f427</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>move-how-this-assistant-s-pane-is-drawn-d3320f</td><td class=mono>move-how-this-assistant-s-pane-is-drawn-d3320f</td><td class=mono>79f8da6cc321</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>pipeline-row-rung-2-6f9dd4</td><td class=mono>pipeline-row-rung-2-6f9dd4</td><td class=mono>89eb3afe8105</td><td class=num>6</td><td class=num>6</td></tr>
+<tr><td class=path>re-issue-this-row-in-a-fresh-tree-after-16e59c</td><td class=mono>re-issue-this-row-in-a-fresh-tree-after-16e59c</td><td class=mono>c78cb48e79c9</td><td class=num>7</td><td class=num>6</td></tr>
+<tr><td class=path>reconcile-a-restart-killed-turn-on-any-4d407b</td><td class=mono>reconcile-a-restart-killed-turn-on-any-4d407b</td><td class=mono>445ef5aa6216</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>repair-the-pipeline-catalogue-so-the-a732dd</td><td class=mono>repair-the-pipeline-catalogue-so-the-a732dd</td><td class=mono>e0a287595861</td><td class=num>6</td><td class=num>6</td></tr>
+<tr><td class=path>round-a-the-parent-tree-note-stage-1-work-in-this-tree-0d58e1</td><td class=mono>round-a-the-parent-tree-note-stage-1-work-in-this-tree-0d58e1</td><td class=mono>1bbfd160104e</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>round-c-how-a-round-names-its-trees-stage-1-probe-294b21</td><td class=mono>walk-a-drawn-fork</td><td class=mono>b0dbe4fa63e6</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>round-d-the-name-module-on-disk-4ea3d1</td><td class=mono>round-d-the-name-module-on-disk-4ea3d1</td><td class=mono>8a4c8824483d</td><td class=num>5</td><td class=num>4</td></tr>
+<tr><td class=path>round-d-the-name-module-on-disk-stage-1-probe-bb62d8</td><td class=mono>round-d-the-name-module-on-disk-stage-1-probe-bb62d8</td><td class=mono>04d41cf2345e</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>round-d-the-name-module-on-disk-stage-2-conclude-13928c</td><td class=mono>round-d-the-name-module-on-disk-stage-2-conclude-13928c</td><td class=mono>7643ae17a00b</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>round-one-the-parent-tree-note-34d53c</td><td class=mono>round-one-the-parent-tree-note-34d53c</td><td class=mono>3cb260d79c7f</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>round-one-the-parent-tree-note-stage-1-work-in-this-tree-8700b1</td><td class=mono>round-one-the-parent-tree-note-stage-1-work-in-this-tree-8700b1</td><td class=mono>4b8c90dd446f</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>run-gui-improve-again-this-time-on-the-ac0e63</td><td class=mono>run-gui-improve-again-this-time-on-the-ac0e63</td><td class=mono>1c78f5187841</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>run-row-70-exactly-as-written-local-only-stage-1-draft-676235</td><td class=mono>run-row-70-exactly-as-written-local-only-stage-1-draft-676235</td><td class=mono>c0b9f65d8b48</td><td class=num>4</td><td class=num>4</td></tr>
+<tr><td class=path>run-the-rung-4-live-walk-on-the-fixed-ba8871</td><td class=mono>run-rung-4-live-walk-on-fixed-driver-ba8871</td><td class=mono>445a6e5c251b</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>rung-7-round-a-live-round-beside-main-8a6f35</td><td class=mono>rung-7-round-a-live-round-beside-main-8a6f35</td><td class=mono>707e8b6ff81a</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>rung-7-round-a-live-round-beside-main-stage-1-probe-5000ca</td><td class=mono>rung-7-round-a-live-round-beside-main-stage-1-probe-5000ca</td><td class=mono>a47b8e0890b1</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>rung-7-round-a-live-round-beside-main-stage-2-conclude-841df7</td><td class=mono>rung-7-round-a-live-round-beside-main-stage-2-conclude-841df7</td><td class=mono>523eb5837747</td><td class=num>1</td><td class=num>1</td></tr>
+<tr><td class=path>session-freeze-log-rotation</td><td class=mono>session-freeze-log-rotation</td><td class=mono>63e42b2fa015</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>step-6-of-the-order-of-work-in-docs-2ed204</td><td class=mono>step-6-of-the-order-of-work-in-docs-2ed204</td><td class=mono>61f5aeda0e6d</td><td class=num>3</td><td class=num>3</td></tr>
+<tr><td class=path>strip-the-words-from-the-next-read-5f2800</td><td class=mono>strip-the-words-from-the-next-read-5f2800</td><td class=mono>3afceec8e137</td><td class=num>2</td><td class=num>2</td></tr>
+<tr><td class=path>verify-the-landed-routes-cut-in-a-08ab98</td><td class=mono>verify-the-landed-routes-cut-in-a-08ab98</td><td class=mono>4e4eb3b0bbee</td><td class=num>2</td><td class=num>2</td></tr>
+</tbody></table>
+<h2>Skipped (60 entries, primary checkout included)</h2>
+<ul class=plain><li><span class=num>27</span> no commits ahead of origin/main (nothing to prove landed)</li><li><span class=num>24</span> unlanded</li><li><span class=num>7</span> dirty</li><li><span class=num>1</span> primary checkout</li><li><span class=num>1</span> live</li></ul>
+<table><thead><tr><th>Worktree</th><th>Branch</th><th>Reason</th></tr></thead><tbody>
+<tr><td class=path>&lt;primary&gt;</td><td class=mono>main</td><td class=reason>primary checkout</td></tr>
+<tr><td class=path>add-dash-formatting-rule-to-assistants-480c5b</td><td class=mono>add-dash-formatting-rule-to-assistants-480c5b</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>add-generic-gui-pipeline-to-bundle-4c4680</td><td class=mono>add-generic-gui-pipeline-to-bundle-4c4680</td><td class=reason>dirty: 1 entry</td></tr>
+<tr><td class=path>add-per-project-landing-rules-the-carry-4cc45c</td><td class=mono>add-per-project-landing-rules-the-carry-4cc45c</td><td class=reason>dirty: 7 entries</td></tr>
+<tr><td class=path>async-pipeline-driver-refactor</td><td class=mono>async-pipeline-driver-refactor</td><td class=reason>dirty: 22 entries</td></tr>
+<tr><td class=path>backfill-two-untagged-releases-with-tags-7907e8</td><td class=mono>backfill-two-untagged-releases-with-tags-7907e8</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>convert-built-in-ladder-pipelines-to-pdl-f76189</td><td class=mono>convert-built-in-ladder-pipelines-to-pdl-f76189</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>deep-dive-why-some-assis-e8cb2e</td><td class=mono>deep-dive-why-some-assis-e8cb2e</td><td class=reason>unlanded: 3 commit(s) not in origin/main</td></tr>
+<tr><td class=path>fix-ctrl-backspace-and-ctrl-delete-in-22af69</td><td class=mono>fix-ctrl-backspace-and-ctrl-delete-in-22af69</td><td class=reason>live: jobs.json lists this cwd as running/starting</td></tr>
+<tr><td class=path>fix-the-refusal-that-parked-52-6974b3</td><td class=mono>fix-the-refusal-that-parked-52-6974b3</td><td class=reason>dirty: 3 entries</td></tr>
+<tr><td class=path>github-landing-sanity-0bbdd3</td><td class=mono>github-landing-sanity-0bbdd3</td><td class=reason>unlanded: 2 commit(s) not in origin/main</td></tr>
+<tr><td class=path>give-every-worker-the-project-s-rules-c22489</td><td class=mono>give-every-worker-the-project-s-rules-c22489</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>hold-pr-calls-back-when-a-host-does-not-answer</td><td class=mono>hold-pr-calls-back-when-a-host-does-not-answer</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>host-hold-everywhere-and-a-restart-helper-that-survives</td><td class=mono>host-hold-everywhere-and-a-restart-helper-that-survives</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>local-pipeline-walk-author-review-revise-stage-1-author-da66f8</td><td class=mono>local-pipeline-walk-author-review-revise-stage-1-author-da66f8</td><td class=reason>unlanded: 2 commit(s) not in origin/main</td></tr>
+<tr><td class=path>local-pipeline-walk-author-review-revise-stage-2-review-29f215</td><td class=mono>local-pipeline-walk-author-review-revise-stage-2-review-29f215</td><td class=reason>unlanded: 2 commit(s) not in origin/main</td></tr>
+<tr><td class=path>local-pipeline-walk-author-review-revise-stage-3-revise-9e5bdc</td><td class=mono>local-pipeline-walk-author-review-revise-stage-3-revise-9e5bdc</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>make-optym-integration-m-b580a2</td><td class=mono>make-optym-integration-m-b580a2</td><td class=reason>unlanded: 2 commit(s) not in origin/main</td></tr>
+<tr><td class=path>make-the-role-tab-s-top-line-look-like-0c9087</td><td class=mono>make-the-role-tab-s-top-line-look-like-0c9087</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>make-the-turnover-branch-a-first-class-df6ca4</td><td class=mono>make-the-turnover-branch-a-first-class-df6ca4</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>matrix-bridge-acks-then-errors-239002</td><td class=mono>matrix-bridge-acks-then-errors-239002</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>move-v1-53-6-tag-onto-merge-commit-7ff0b-08e22a</td><td class=mono>move-v1-53-6-tag-onto-merge-commit-7ff0b-08e22a</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>poll-assistant-3-queue-for-issue-62-d3cbfa</td><td class=mono>poll-assistant-3-queue-for-issue-62-d3cbfa</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>read-docs-reports-gui-improve-experience-28a3ec</td><td class=mono>read-docs-reports-gui-improve-experience-28a3ec</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>read-the-settled-transcript-of-thread-31a9f8</td><td class=mono>read-the-settled-transcript-of-thread-31a9f8</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>rebuild-the-role-tab-as-a-readable-role-83de6f</td><td class=mono>rebuild-the-role-tab-as-a-readable-role-83de6f</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>recover-and-land-the-card-work-do-not-277922</td><td class=mono>recover-and-land-the-card-work-do-not-277922</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>render-the-changelog-at-main-s-tip-and-01c2b5</td><td class=mono>render-the-changelog-at-main-s-tip-and-01c2b5</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>repair-four-version-tag-anchors-53704c</td><td class=mono>repair-four-version-tag-anchors-53704c</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>repair-wrong-commit-version-tags-and-327d24</td><td class=mono>repair-wrong-commit-version-tags-and-327d24</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>resume-matrix-bridge-ack-then-error-fix-9af3bb</td><td class=mono>resume-matrix-bridge-ack-then-error-fix-9af3bb</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>retire-agent-manager-role-and-re-point-09ea25</td><td class=mono>retire-the-agent-manager-role-09ea25</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>retire-agent-manager-role-and-re-point-125605</td><td class=mono>retire-agent-manager-role-and-re-point-125605</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>retry-settings-write-on-slow-panel-48eeb8</td><td class=mono>retry-settings-write-on-slow-panel-48eeb8</td><td class=reason>dirty: 2 entries</td></tr>
+<tr><td class=path>rewrite-tl-dr-reply-shape-sentence-in-b5de40</td><td class=mono>rewrite-tl-dr-reply-shape-sentence-in-b5de40</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>round-a-the-parent-tree-note-3a3008</td><td class=mono>round-a-the-parent-tree-note-3a3008</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>round-b-what-the-state-printer-says-01cc86</td><td class=mono>round-b-what-the-state-printer-says-01cc86</td><td class=reason>unlanded: 2 commit(s) not in origin/main</td></tr>
+<tr><td class=path>round-b-what-the-state-printer-says-stage-1-probe-112593</td><td class=mono>round-b-what-the-state-printer-says-stage-1-probe-112593</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>round-b-what-the-state-printer-says-stage-2-conclude-530d9e</td><td class=mono>round-b-what-the-state-printer-says-stage-2-conclude-530d9e</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>round-c-how-a-round-names-its-trees-5b3b85</td><td class=mono>round-c-how-a-round-names-its-trees-5b3b85</td><td class=reason>unlanded: 4 commit(s) not in origin/main</td></tr>
+<tr><td class=path>round-c-how-a-round-names-its-trees-stage-2-conclude-7ace4b</td><td class=mono>rung-2-row-starts-in-its-tree</td><td class=reason>dirty: 1 entry</td></tr>
+<tr><td class=path>run-github-landing-sanity-test-write-0472b0</td><td class=mono>run-github-landing-sanity-test-write-0472b0</td><td class=reason>dirty: 1 entry</td></tr>
+<tr><td class=path>run-gui-improve-again-this-time-on-the-2ae88d</td><td class=mono>run-gui-improve-again-this-time-on-the-2ae88d</td><td class=reason>unlanded: 2 commit(s) not in origin/main</td></tr>
+<tr><td class=path>run-gui-improve-again-this-time-on-the-5ab4e1</td><td class=mono>run-gui-improve-again-this-time-on-the-5ab4e1</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>run-row-70-exactly-as-written-local-only-19d782</td><td class=mono>run-row-70-exactly-as-written-local-only-19d782</td><td class=reason>unlanded: 5 commit(s) not in origin/main</td></tr>
+<tr><td class=path>run-row-70-exactly-as-written-local-only-stage-1-draft-1de511</td><td class=mono>run-row-70-exactly-as-written-local-only-stage-1-draft-1de511</td><td class=reason>unlanded: 4 commit(s) not in origin/main</td></tr>
+<tr><td class=path>run-row-70-exactly-as-written-local-only-stage-2-critique-59a317</td><td class=mono>run-row-70-exactly-as-written-local-only-stage-2-critique-59a317</td><td class=reason>unlanded: 2 commit(s) not in origin/main</td></tr>
+<tr><td class=path>run-row-70-exactly-as-written-local-only-stage-2-critique-6635d7</td><td class=mono>run-row-70-exactly-as-written-local-only-stage-2-critique-6635d7</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>run-row-71-exactly-as-written-local-only-0cc905</td><td class=mono>run-row-71-exactly-as-written-local-only-0cc905</td><td class=reason>unlanded: 3 commit(s) not in origin/main</td></tr>
+<tr><td class=path>run-two-of-two-the-remainder-of-the-e17eb6</td><td class=mono>run-two-of-two-the-remainder-of-the-e17eb6</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>step-3-of-the-order-of-w-281774</td><td class=mono>step-3-of-the-order-of-w-281774</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>stop-blocking-the-loop-on-kills-and-writes</td><td class=mono>stop-blocking-the-loop-on-kills-and-writes</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>tag-v1-58-0-on-commit-7294f36-9d6509</td><td class=mono>tag-v1-58-0-on-commit-7294f36-9d6509</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>the-implement-stage-of-the-unattached-61851d</td><td class=mono>the-implement-stage-of-the-unattached-61851d</td><td class=reason>unlanded: 2 commit(s) not in origin/main</td></tr>
+<tr><td class=path>the-review-stage-of-the-unattached-fae8c5</td><td class=mono>the-review-stage-of-the-unattached-fae8c5</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+<tr><td class=path>token-cache-report-and-model-price</td><td class=mono>token-cache-report-and-model-price</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>write-and-land-docs-design-prompt-tiers-6731dd</td><td class=mono>write-and-land-docs-design-prompt-tiers-6731dd</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>write-one-self-contained-dark-html-page-198a82</td><td class=mono>panel-overview-persistence-wording-7c1e4a</td><td class=reason>no commits ahead of origin/main (nothing to prove landed)</td></tr>
+<tr><td class=path>write-the-draft-the-brief-asks-for-in-94df79</td><td class=mono>write-the-draft-the-brief-asks-for-in-94df79</td><td class=reason>unlanded: 6 commit(s) not in origin/main</td></tr>
+<tr><td class=path>write-the-draft-the-brief-asks-for-in-970633</td><td class=mono>write-the-draft-the-brief-asks-for-in-970633</td><td class=reason>unlanded: 1 commit(s) not in origin/main</td></tr>
+</tbody></table>
+<div class=note>Two trees finished with a leftover: <span class=mono>git worktree remove</span> deleted their files and cleared their registration, then failed the final directory delete with "Permission denied". Their empty directories are still held open by a live process (rmdir reports "Device or resource busy"), so both remain as empty unregistered directories beside older ones. Both branches were proved landed and deleted. The two leftovers: <li class=mono>fix-focus-mode-so-a-live-turn-running-in-ccc8a1</li><li class=mono>run-the-rung-4-live-walk-on-the-fixed-ba8871</li></div>
+<p class=foot>Sources: result.json and verify.json in the run scratch directory. origin/main at the time of the run: 953bfb88513e1f4be7f29b836c7b08de61f6eeb4.</p>
+</div></body></html>

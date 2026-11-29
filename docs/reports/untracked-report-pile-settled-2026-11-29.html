@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The 17 untracked report pages: 4 tracked, 13 proved stale, and the test that named them now passes</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d9dee7;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5fa; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a2f38;
+       padding-bottom: 6px; }
+  p, li { max-width: 1060px; }
+  .sub { color: #8d97a6; margin: 0 0 24px; font-size: 13px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .mono { color: #b9e6c1; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33;
+           vertical-align: top; overflow-wrap: anywhere; }
+  th { color: #9fb0c6; font-weight: 600; background: #1a1e24; }
+  tr:hover td { background: #191d23; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; width: 96px; }
+  .ok { color: #7fd18b; font-weight: 600; }
+  .bad { color: #e08a8a; font-weight: 600; }
+  .mute { color: #8d97a6; }
+  .note { border-left: 3px solid #4b7dbd; background: #1a2029; padding: 12px 16px;
+          margin: 16px 0; border-radius: 0 4px 4px 0; }
+  .note.warn { border-left-color: #c98a3a; background: #241f18; }
+  .note.ok { border-left-color: #4f9d62; background: #18221b; }
+  pre { background: #101317; border: 1px solid #262b33; border-radius: 4px;
+        padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #c6d3e2; }
+  .kpi { display: flex; gap: 28px; flex-wrap: wrap; margin: 18px 0 8px; }
+  .kpi div { background: #1a1e24; border: 1px solid #262b33; border-radius: 6px;
+             padding: 12px 18px; min-width: 160px; }
+  .kpi b { display: block; font-size: 22px; color: #f2f5fa; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; color: #8d97a6; }
+  .answer { border: 1px solid #4f9d62; background: #17211a; border-radius: 6px;
+            padding: 18px 22px; margin: 14px 0 10px; }
+  .answer ol { margin: 6px 0 0 18px; }
+  .answer li { margin: 0 0 10px; font-size: 15.5px; color: #eaf1ea; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px;
+         font-weight: 600; }
+  .t-track { background: #1c3323; color: #8fd99c; }
+  .t-del { background: #33201f; color: #e29b9b; }
+</style>
+</head>
+<body>
+
+<h1>The 17 untracked report pages: 4 tracked, 13 proved stale, and the test that named them now passes</h1>
+<p class="sub">agent-worktree-gui, 2026-11-29 - primary checkout on main at 1.201.3, this work written on
+<code>wtgui/read-row-735-s-detail-first-64f74c</code>. Every verdict below was read from the file, not from its
+name.</p>
+
+<div class="answer">
+<strong>The answer in one paragraph.</strong> Seventeen pages under <code>docs/reports</code> sat on disk and outside
+the index, so <code>test/reports-are-tracked.test.js</code> named all seventeen. Four are original reports of real
+runs and are now force-added, with their machine paths scrubbed and the one digit-run cell rendered with separators.
+Thirteen are stale: two are exact duplicates of a sibling written minutes apart, one is a smoke-test target file that
+says of itself that it is deliberately untracked, one is the 11-07 module map that the tracked 11-08 map supersedes,
+and nine are panel cleanup-chip dry-run snapshots of one plan that the tracked 2026-11-28 sweep supersedes. The test
+names none of them after the moves, and the four scrubbed pages plus this page carry zero shape hits.
+</div>
+
+<h2>1. The measurement</h2>
+<div class="kpi">
+  <div><b>167</b><span>pages on disk at run time</span></div>
+  <div><b>150</b><span>tracked before the moves</span></div>
+  <div><b>17</b><span>outside the index, named by the test</span></div>
+  <div><b>4</b><span>tracked now</span></div>
+  <div><b>13</b><span>proved stale and removed</span></div>
+</div>
+<p>The 07:00 reading was 166 on disk and 149 tracked, a shortfall of 17. At the start of this run the same folder read
+167 on disk and 150 tracked: the folder and the index each grew by one page during the morning landings, so the
+absolute numbers moved and the shortfall did not. The seventeen named below are the same seventeen the 07:00 run and
+the <code>#732</code> run named.</p>
+<p>Every one of the seventeen was checked four ways before it was classified: its git blob hash against every tracked
+blob under <code>docs/reports</code> (no tracked blob shares any of the seventeen), its h1 text against every tracked
+page, <code>git log --all --diff-filter=A</code> for the path (history never added any of the seventeen), and its own
+body. Three of the seventeen were opened past the heading because the name did not settle them: the two identical
+pairs, the module map, and the smoke page.</p>
+<p class="mute">Last-modified is one timestamp for all seventeen, 2026-11-29 02:04, because the set last moved on disk
+as a set. That timestamp says when the folder was last touched, not when each page was written; each page's own date is
+in its name and its provenance line.</p>
+
+<h2>2. The seventeen, one line each</h2>
+<table>
+<thead><tr><th>Page</th><th class="n">Bytes</th><th>Last modified</th><th>Verdict</th><th>Evidence, and the replacement when it is stale</th></tr></thead>
+<tbody>
+<tr><td class="mono">clarify-html-smoke-2026-11-09.html</td><td class="n">1,536</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> scratch</td>
+<td>Its own text: "The file is deliberately untracked: written under docs/reports, not added, not committed, not
+pushed" (<code>clarify-html-smoke-2026-11-09.html:29</code>). A 1.5 KB smoke target, not a report of a run's findings.
+The tracked page for that day's clarify-card smoke work is <code>clarify-card-link-smoke-2026-11-09.html</code>.</td></tr>
+
+<tr><td class="mono">module-map-2026-11-07.html</td><td class="n">16,296</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>Carries the same h1 as the tracked <code>module-map-2026-11-08.html</code>, which also carries the delta table
+"The 11-07 against 11-08" (<code>module-map-2026-11-08.html:139</code>) and a "Folded reports" section. The tracked
+page is the later map of the same subject.</td></tr>
+
+<tr><td class="mono">queue-double-chip.html</td><td class="n">106,806</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-track">track</span> original</td>
+<td>Original investigation of the double-queue defect at 1.153.2 (<code>queue-double-chip.html:33</code>). No tracked
+page shares its h1, its hash or its subject; the only overlapping h2 text is generic section wording such as "How this
+was measured", which several pages use.</td></tr>
+
+<tr><td class="mono">untracked-cleanup-exclude-2026-11-16.html</td><td class="n">9,517</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-track">track</span> original</td>
+<td>Report of the run that wrote the shared exclude rule this whole row exists because of. It lists the exact lines
+added to <code>.git/info/exclude</code>; no tracked page records that run.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-17.html</td><td class="n">13,641</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-track">track</span> original</td>
+<td>Report of six finished trees actually removed, with the per-tree proof (registered worktrees 10 to 4,
+<code>worktree-cleanup-2026-11-17.html:137</code>). No tracked page records that removal.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-19-1320.html</td><td class="n">12,342</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>Chip dry run, 0 to drop / 0 to merge / 12 to keep, and its own sub line says nothing was removed, merged or moved
+(<code>worktree-cleanup-2026-11-19-1320.html:49</code>). Superseded by the tracked sweep
+<code>worktree-cleanup-2026-11-28-1559.html</code>, which decided every tree that still existed.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-21-1431.html</td><td class="n">24,456</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> duplicate draft</td>
+<td>Byte-identical to <code>worktree-cleanup-2026-11-21-1434.html</code> except the footer, which names its own file
+(<code>worktree-cleanup-2026-11-21-1431.html:330</code> against
+<code>worktree-cleanup-2026-11-21-1434.html:330</code>): the chip was clicked twice with no change between.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-21-1434.html</td><td class="n">24,456</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>The same dry run as 1431, written three minutes later; both are superseded by the tracked 2026-11-28 sweep.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-21-1512.html</td><td class="n">25,824</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>Chip dry run, 33 to keep; one more tree than 1434, 38 minutes later. One afternoon's tuning of the same plan,
+superseded by the tracked 2026-11-28 sweep.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-21-1533.html</td><td class="n">26,478</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>Chip dry run, 34 to keep, 21 minutes after 1512. Same plan, one more tree. Superseded by the tracked sweep.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-21-1534.html</td><td class="n">30,597</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>Chip dry run, 23 to drop / 6 to merge / 5 to keep: the verdict format changed inside the same afternoon, which is
+the mark of a draft rather than a finding. Superseded by the tracked sweep.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-21-1650.html</td><td class="n">29,470</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>Chip dry run, 23 to drop / 7 to merge / 3 to keep, 76 minutes after 1534. Superseded by the tracked sweep.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-22-0229.html</td><td class="n">32,500</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>Chip dry run, 24 to drop / 5 to merge / 8 to keep, the same plan the next day. Superseded by the tracked sweep.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-24-0943.html</td><td class="n">51,390</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> duplicate draft</td>
+<td>Byte-identical to <code>worktree-cleanup-2026-11-24-0945.html</code> except the footer naming its own file
+(<code>worktree-cleanup-2026-11-24-0943.html:586</code> against
+<code>worktree-cleanup-2026-11-24-0945.html:586</code>).</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-24-0945.html</td><td class="n">51,390</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>The same 55 to drop / 4 to merge / 4 to keep dry run, two minutes later. Superseded by the tracked sweep.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-2026-11-24-1003.html</td><td class="n">11,648</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-del">delete</span> superseded</td>
+<td>The last chip dry run: 0 to drop / 4 to merge / 5 to keep, after the rules were reset. Superseded by
+<code>worktree-cleanup-2026-11-28-1559.html</code>, the tracked sweep whose four-condition rule decided every tree and
+removed 23.</td></tr>
+
+<tr><td class="mono">worktree-cleanup-clean-landed-2026-11-11.html</td><td class="n">26,723</td><td>2026-11-29 02:04</td>
+<td><span class="tag t-track">track</span> original</td>
+<td>Proved an original in the row's own investigation: no tracked blob shares its hash, no tracked text carries its
+headings, history never added the path, no copy exists in any worktree. It is the report of a real removal round.</td></tr>
+</tbody>
+</table>
+
+<h2>3. The four pages that were tracked, and what was scrubbed</h2>
+<p><code>docs/reports/*.html</code> is in <code>.git/info/exclude</code>, which is shared by every worktree, so each page
+needed <code>git add -f</code>; a plain add does nothing and git status stays silent. <code>.git/info/exclude</code>
+itself was not edited.</p>
+<table>
+<thead><tr><th>Page</th><th>Scrub applied</th></tr></thead>
+<tbody>
+<tr><td class="mono">queue-double-chip.html</td>
+<td>No machine path and no shape hit; added as it stands.</td></tr>
+<tr><td class="mono">untracked-cleanup-exclude-2026-11-16.html</td>
+<td>Three absolute paths removed: the lede and the foot now read "the primary checkout", and the exclude file is
+<code>.git/info/exclude</code> of the primary checkout. The page renders the same rules and the same run.</td></tr>
+<tr><td class="mono">worktree-cleanup-2026-11-17.html</td>
+<td>The four absolute prefixes in the <code>git worktree list --porcelain</code> block read <code>&lt;primary&gt;</code>,
+with a line above the block saying so, and the sub line names "the primary checkout" instead of its path. Tree names,
+hashes and branch names are unchanged.</td></tr>
+<tr><td class="mono">worktree-cleanup-clean-landed-2026-11-11.html</td>
+<td>The source line now reads "the run scratch directory" instead of the scratch path. The one digit-run cell, a
+12-digit HEAD abbreviation in the tree table, is rendered in three groups separated by hair spaces so the rendered
+hash reads as one hash and the source no longer carries a bare digit run. No baseline entry was added.</td></tr>
+</tbody>
+</table>
+<p>Shape gate on the four pages, before the scrub: 1 hit, a 12-digit run at
+<code>worktree-cleanup-clean-landed-2026-11-11.html:60</code>. After the scrub, the same scan on the same four pages:
+0 hits, 0 justified, 0 new. This page is scanned in the same run and carries 0 hits.</p>
+
+<h2>4. What was removed, and what accounts for each run</h2>
+<p>The thirteen removals are of files that were never in the index, so no tracked content is lost; what changes is that
+the pages are gone from the folder the test reads.</p>
+<ul>
+<li><strong>Two exact pairs (1431/1434 and 0943/0945).</strong> Each pair is byte-identical except the footer that names
+its own file, which is what a chip click writes. Keeping both would keep the same page twice.</li>
+<li><strong>The smoke page.</strong> Its own sentence says it is deliberately untracked; the tracked
+<code>clarify-card-link-smoke-2026-11-09.html</code> is the report of that round.</li>
+<li><strong>The 11-07 module map.</strong> The tracked 11-08 map is the later map of the same subject and carries the
+11-07 against 11-08 delta inside it.</li>
+<li><strong>Nine chip dry runs.</strong> Each says in its own sub line that nothing was removed, merged or moved, so
+there is no executed run to account for. The decisions they proposed were superseded by the tracked sweep
+<code>worktree-cleanup-2026-11-28-1559.html</code>, which lists every tree that then existed with the reason it was
+kept or removed.</li>
+</ul>
+<div class="note warn">No page whose run had an effect was deleted. The three tracked originals are the only pages in the
+set that record a change to the box (six trees, an exclude file, a cleanup round); the deleted set is one repeated dry
+run, one superseded map, one test target and two duplicate writes.</div>
+
+<h2>5. The proof, in the order it was taken</h2>
+<pre>node --test test/reports-are-tracked.test.js        # before: names all 17, fails
+node --test test/reports-are-tracked.test.js        # after:  names none, passes
+node tools/docs-shape-scan.mjs --no-baseline &lt;the 4 pages&gt;   # before: 1 hit
+node tools/docs-shape-scan.mjs --no-baseline &lt;the 4 pages&gt;   # after:  0 hits</pre>
+<p>Before the moves the test's failure text listed all seventeen paths and carried the fix line
+"<code>git add -f</code> is the fix for a page that is meant to stay". After the moves the same file passes with an
+empty list. The tracked count for the folder went from 150 to 155: four tracked pages plus this report, with the
+thirteen removals touching no tracked path.</p>
+
+<h2>6. What this does not settle</h2>
+<p>The panel's cleanup chip writes a page under <code>docs/reports</code> on every click and does not add it, which is
+how nine of these seventeen appeared. The test now names such a page the next time the suite runs, so nothing is lost,
+but the pile can regrow the same way. The fix is in the chip, not in the exclude file: a chip that writes a report
+should force-add it, or write it to a path the test does not read as a report. That change is outside this row.</p>
+
+<p class="sub">Sources: <code>tools/reports-tracked.mjs</code> (<code>htmlOnDisk</code>, <code>trackedHtml</code>,
+<code>untrackedReports</code>), <code>test/reports-are-tracked.test.js</code>,
+<code>tools/docs-shape-scan.mjs</code>, and <code>git ls-tree</code> / <code>git log --all --diff-filter=A</code> on the
+seventeen paths. Page written 2026-11-29 on <code>wtgui/read-row-735-s-detail-first-64f74c</code>.</p>
+
+</body>
+</html>

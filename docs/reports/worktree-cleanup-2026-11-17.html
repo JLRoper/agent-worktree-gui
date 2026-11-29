@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Worktree cleanup - six finished trees removed - 2026-11-17</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         max-width: 1080px; margin: 32px auto; padding: 0 20px; color: #1c1f23; background: #fff; }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 32px 0 8px; padding-bottom: 5px; border-bottom: 1px solid #e3e6ea; }
+  .sub { color: #5d6570; margin: 0 0 24px; font-size: 14px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #e8ebee; vertical-align: top; }
+  th { background: #f4f6f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.03em; color: #47505a; }
+  code, pre { font-family: ui-monospace, Consolas, "Courier New", monospace; font-size: 12.5px; }
+  pre { background: #f6f8fa; border: 1px solid #e3e6ea; border-radius: 6px; padding: 12px 14px; overflow-x: auto; line-height: 1.45; }
+  .ok { color: #1a7f37; font-weight: 600; }
+  .warn { color: #9a6700; font-weight: 600; }
+  .stop { color: #b42318; font-weight: 600; }
+  .note { background: #fff8e5; border-left: 3px solid #d4a72c; padding: 10px 14px; margin: 14px 0; font-size: 14px; }
+  .lede { background: #f2f7ff; border-left: 3px solid #3b6fd4; padding: 12px 14px; margin: 0 0 8px; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .muted { color: #5d6570; }
+</style>
+</head>
+<body>
+
+<h1>Worktree cleanup: six finished trees removed from the primary checkout</h1>
+<p class="sub">the primary checkout of agent-worktree-gui &middot; 2026-11-17 &middot; primary at 3535412c (main == origin/main, package.json 1.113.1)</p>
+
+<div class="lede">
+Six named worktrees were removed without <code>--force</code>, each one's own local branch was deleted after its
+directory was gone, and five of the six directories are gone completely. The sixth left an empty, unregistered
+shell that a live process still holds open. One untracked report page was rescued out of a tree before that tree
+went. No remote ref was touched, no stash was touched, no <code>backup/*</code> branch was touched, and the live
+console-resize tree was left alone.
+</div>
+
+<h2>1. What was removed, and the evidence that each was finished</h2>
+<table>
+<thead><tr>
+  <th>Worktree</th><th>Local branch</th><th>Branch sha</th><th>Landing evidence</th><th>Unlanded<br>commits</th><th>Local dirt</th>
+</tr></thead>
+<tbody>
+<tr>
+  <td>add-a-report-brief-paragraph-to-the-30eae6</td>
+  <td>wtgui/add-a-report-brief-paragraph-to-the-30eae6</td>
+  <td><code>b8e7fc62</code></td>
+  <td>PR #774 MERGED 2026-11-16T22:40:01Z as <code>3d3874db</code></td>
+  <td>0</td>
+  <td>none (only <code>matrix-bridge/__pycache__/</code>)</td>
+</tr>
+<tr>
+  <td>add-the-one-click-cleanup-chip-to-the-fd8fac</td>
+  <td>wtgui/add-the-one-click-cleanup-chip-to-the-fd8fac</td>
+  <td><code>f6a38d62</code></td>
+  <td>landed as 1.106.0, tree version commit <code>8ddca9d6</code></td>
+  <td>0</td>
+  <td>none (only <code>matrix-bridge/__pycache__/</code>)</td>
+</tr>
+<tr>
+  <td>clean-untracked-strays-via-shared-0dc6c9</td>
+  <td>wtgui/clean-untracked-strays-via-shared-0dc6c9</td>
+  <td><code>7680be32</code></td>
+  <td>0 unique commits: nothing to land, nothing lost</td>
+  <td>0</td>
+  <td>one ignored report page, rescued (section 2)</td>
+</tr>
+<tr>
+  <td>coalesce-boot-broadcasts-2026-11-14</td>
+  <td>wtgui/coalesce-boot-broadcasts-2026-11-14</td>
+  <td><code>0ea2bda8</code></td>
+  <td>landed as 1.103.1, tree version commit <code>4676a934</code></td>
+  <td>0</td>
+  <td>none</td>
+</tr>
+<tr>
+  <td>fix-the-assistants-search-so-its-two-f31ccc</td>
+  <td>wtgui/fix-assistants-search-counts-and-f31ccc</td>
+  <td><code>14de91b1</code></td>
+  <td>PR #778 MERGED 2026-11-17T04:22:39Z as <code>76dec4d8</code></td>
+  <td>0</td>
+  <td>none (only <code>matrix-bridge/__pycache__/</code>)</td>
+</tr>
+<tr>
+  <td>prune-the-generated-report-pile-list-d8478a</td>
+  <td>wtgui/prune-the-generated-report-pile-list-d8478a</td>
+  <td><code>4d3e9836</code></td>
+  <td>PR #776 MERGED 2026-11-16T23:21:21Z as <code>eb69d9b9</code></td>
+  <td>0</td>
+  <td>none (only <code>matrix-bridge/__pycache__/</code>)</td>
+</tr>
+</tbody>
+</table>
+
+<p class="muted">Every tree was checked the same way immediately before removal: <code>git status --porcelain</code> empty,
+<code>git status --porcelain --ignored</code> showing nothing but <code>__pycache__</code> (and the one report page below),
+and <code>git cherry origin/main HEAD | grep -c '^+'</code> returning 0. The squash or rebase merges show up in
+<code>git cherry</code> as already-applied lines (3, 2, 0, 2, 2, 3 respectively), which is why a raw line count is
+not the test: the <code>+</code> count is.</p>
+
+<h2>2. The one file rescued before its tree went</h2>
+<p>The shared exclude rule hides <code>docs/reports/*.html</code> from <code>git status</code>, so an untracked report page
+inside a worktree is invisible to a plain dirt check. One such page existed and the primary did not have it:</p>
+<table>
+<thead><tr><th>File</th><th>From</th><th>Bytes</th><th>sha256 (both copies)</th></tr></thead>
+<tbody>
+<tr>
+  <td><code>docs/reports/untracked-cleanup-exclude-2026-11-16.html</code></td>
+  <td>.worktrees/clean-untracked-strays-via-shared-0dc6c9</td>
+  <td>9,517</td>
+  <td><code>e84d316553e3effa49f9f018ae98befc5d6cb90b345ca1114f6f4cfe1a4839af</code></td>
+</tr>
+</tbody>
+</table>
+<p>Copied into the primary <code>docs/reports/</code> and proved byte-identical by comparing <code>sha256sum</code> of both
+paths; the copy did not dirty the primary because the exclude rule covers it.</p>
+
+<h2>3. End state, proved</h2>
+<p class="mute">Paths below are rendered against the primary checkout: its absolute prefix reads <code>&lt;primary&gt;</code>.</p>
+<pre>git worktree list --porcelain
+worktree &lt;primary&gt;
+HEAD 3535412cbb8c4452c8c6eaf9d7d1eae053bb3148
+branch refs/heads/main
+
+worktree &lt;primary&gt;/.worktrees/fix-the-permission-box-card-s-command-ac9e80
+HEAD 3535412cbb8c4452c8c6eaf9d7d1eae053bb3148
+branch refs/heads/wtgui/fix-the-permission-box-card-s-command-ac9e80
+
+worktree &lt;primary&gt;/.worktrees/prove-the-console-corner-resize-and-the-073a31
+HEAD 3535412cbb8c4452c8c6eaf9d7d1eae053bb3148
+branch refs/heads/wtgui/prove-the-console-corner-resize-and-the-073a31
+
+worktree &lt;primary&gt;/.worktrees/two-linked-changes-in-one-tree-and-one-b6bd48
+HEAD 3535412cbb8c4452c8c6eaf9d7d1eae053bb3148
+branch refs/heads/wtgui/two-linked-changes-in-one-tree-and-one-b6bd48</pre>
+
+<table>
+<thead><tr><th>Check</th><th>Before</th><th>After</th><th>Verdict</th></tr></thead>
+<tbody>
+<tr><td>Registered worktrees</td><td>10</td><td>4</td><td class="ok">six removed</td></tr>
+<tr><td>Local branches (<code>git branch | wc -l</code>)</td><td>84</td><td>51</td><td class="ok">6 tree branches + 27 ancestors deleted, 84 - 33 = 51</td></tr>
+<tr><td><code>git status --porcelain</code> in the primary</td><td>empty</td><td>empty</td><td class="ok">clean</td></tr>
+<tr><td><code>git stash list | wc -l</code></td><td>11</td><td>11</td><td class="ok">untouched</td></tr>
+<tr><td><code>git branch --list 'backup/*' | wc -l</code></td><td>4</td><td>4</td><td class="ok">untouched</td></tr>
+<tr><td>HEAD vs origin/main</td><td>3535412c / 3535412c</td><td>3535412c / 3535412c</td><td class="ok">equal, nothing pushed</td></tr>
+</tbody>
+</table>
+
+<p>The six <code>refs/heads/wtgui/...</code> entries are still on origin, checked with
+<code>git ls-remote --heads origin</code> after the local deletions: the remote copies of
+<code>add-a-report-brief-paragraph-to-the-30eae6</code> (<code>b8e7fc62</code>),
+<code>add-the-one-click-cleanup-chip-to-the-fd8fac</code> (<code>f6a38d62</code>),
+<code>coalesce-boot-broadcasts-2026-11-14</code> (<code>0ea2bda8</code>),
+<code>fix-assistants-search-counts-and-f31ccc</code> (<code>14de91b1</code>) and
+<code>prune-the-generated-report-pile-list-d8478a</code> (<code>4d3e9836</code>) all still resolve.</p>
+
+<h2>4. Two things the requested end state did not predict</h2>
+
+<div class="note">
+<strong>Two registered trees beyond the six are still standing.</strong>
+<code>fix-the-permission-box-card-s-command-ac9e80</code> and
+<code>two-linked-changes-in-one-tree-and-one-b6bd48</code> are registered worktrees at exactly main's commit,
+clean, with 0 unlanded commits. They were not in the six named for removal, so they were left in place rather than
+deleted on assumption. The expectation of "only the primary and the live console-resize tree" therefore reads 4
+entries, not 2.
+</div>
+
+<div class="note">
+<strong>One empty, unregistered shell survives.</strong>
+<code>.worktrees/add-a-report-brief-paragraph-to-the-30eae6</code> is now empty and absent from
+<code>git worktree list</code>: its registration and its branch are gone, but <code>rmdir</code> fails with
+"Device or resource busy" from bash, so a live process still holds it as its working directory. This is the same
+case as earlier rows in this repo; it clears when that process exits.
+</div>
+
+<h2>5. The 31 ancestor branches: 27 deleted on your word, 4 merge snapshots kept</h2>
+<p>The set below was first reported as a proposal and left undeleted. You then chose "delete the 31 ancestor
+branches, keeping the four wtgui-merge-backup snapshots", so the qualifying set was recomputed at deletion time
+(not replayed from the scan) and 27 branches were removed with <code>git branch -D</code>. Each was an ancestor of
+<code>origin/main</code> (<code>git merge-base --is-ancestor</code>), so no commit was lost. Branches that still have a
+worktree, <code>main</code> itself, the four <code>backup/*</code> branches and the four
+<code>wtgui-merge-backup/*</code> snapshots were excluded and remain.</p>
+<ul>
+<li><code>wtgui-merge-backup/2026-10-24T06-34-23</code></li>
+<li><code>wtgui-merge-backup/2026-10-26T21-28-19</code></li>
+<li><code>wtgui-merge-backup/2026-10-26T22-02-47</code></li>
+<li><code>wtgui-merge-backup/2026-10-27T02-57-20</code></li>
+<li><code>wtgui/a-stage-run-must-not-be-436070</code></li>
+<li><code>wtgui/audit-dom-and-css-front-end-memory-8087e5</code></li>
+<li><code>wtgui/audit-the-panel-s-token-4e0755</code></li>
+<li><code>wtgui/auto-fold-turns-when-the-206e6d</code></li>
+<li><code>wtgui/both-research-docs-are-c-e5b018</code></li>
+<li><code>wtgui/consolidate-this-repo-s-worktrees-in-two-cee22f</code></li>
+<li><code>wtgui/critique-a-plan-before-a-93004d</code></li>
+<li><code>wtgui/design-how-a-pipelined-t-0a90d5</code></li>
+<li><code>wtgui/fix-approval-card-expiry-default-to-600s-224646</code></li>
+<li><code>wtgui/fix-orphan-version-tags-after-landing-077934</code></li>
+<li><code>wtgui/implement-the-stage-exec-345ab4</code></li>
+<li><code>wtgui/land-pr-359-and-render-t-0e6a57</code></li>
+<li><code>wtgui/lane-b-tags-hyper-deep-r-061613</code></li>
+<li><code>wtgui/on-a-200-open-handler-an-8f730c</code></li>
+<li><code>wtgui/put-the-primary-checkout-0c0f9b</code></li>
+<li><code>wtgui/raise-the-matrix-bridge-3b5d6b</code></li>
+<li><code>wtgui/restore-the-primary-chec-83b67e</code></li>
+<li><code>wtgui/rewrite-the-formatting-rule-so-its-shape-4c482d</code></li>
+<li><code>wtgui/settle-v1-14-0-orphan-tag-94bbb4</code></li>
+<li><code>wtgui/staged-and-begin-where-y-856177</code></li>
+<li><code>wtgui/staged-and-use-your-pred-6e0df2</code></li>
+<li><code>wtgui/staged-in-your-first-15-b741a0</code></li>
+<li><code>wtgui/swap-in-cheaper-promotion-detector-2-c96524</code></li>
+<li><code>wtgui/take-the-surface-the-task-brief-names-856f1f</code></li>
+<li><code>wtgui/the-facts-to-design-agai-97bed3</code></li>
+<li><code>wtgui/unify-settings-and-queue-pipeline-source-a86e58</code></li>
+<li><code>wtgui/write-agent-stage-coupling-analysis-doc-6196f5</code></li>
+</ul>
+<p class="muted">Of these 31, the 27 listed after the four <code>wtgui-merge-backup/*</code> entries are now deleted. The
+four merge-time snapshots above them are the ones kept, exactly as chosen. A post-deletion recheck finds no other
+local branch that is an ancestor of <code>origin/main</code>: the four snapshots are the only landed ancestors left.</p>
+
+<h2>6. What was deliberately not touched</h2>
+<table>
+<thead><tr><th>Object</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>the primary checkout</td><td>it is the tree this ran in; it stays at 3535412c</td></tr>
+<tr><td><code>.worktrees/prove-the-console-corner-resize-and-the-073a31</code></td><td>another live run owns it</td></tr>
+<tr><td>every remote ref on origin</td><td>local branches only; the six remote copies still resolve</td></tr>
+<tr><td>the 11 stashes</td><td>count unchanged before and after</td></tr>
+<tr><td>the 4 <code>backup/*</code> branches</td><td>named as keepers</td></tr>
+<tr><td>any branch that still has a worktree</td><td>checked with <code>git worktree list --porcelain</code> before each <code>-D</code>; all six read worktree_refs=0</td></tr>
+<tr><td>pushes, <code>--no-verify</code></td><td>no push ran and no hook was bypassed; every removal was a plain <code>git worktree remove</code></td></tr>
+</tbody>
+</table>
+
+<h2>7. Still open</h2>
+<ul>
+<li>The two extra registered trees (<code>fix-the-permission-box-card-s-command-ac9e80</code>, <code>two-linked-changes-in-one-tree-and-one-b6bd48</code>) are clean and fully landed but were not in the six named for removal, so they still stand.</li>
+<li>The empty, unregistered shell <code>.worktrees/add-a-report-brief-paragraph-to-the-30eae6</code> clears when the process holding it exits.</li>
+</ul>
+
+</body>
+</html>
