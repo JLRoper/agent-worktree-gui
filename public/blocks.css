@@ -1,0 +1,194 @@
+/* public/blocks.css - the block layer: the declaration blocks two or more surface sheets carried twice.
+
+   The 1.191.0 split wrote one panel sheet out into a sheet per surface and moved every rule verbatim, which
+   kept the cascade honest and left the REPEATED block where it stood: a pill's shape, an input surface, an
+   ellipsis row and a status ink were written once per sheet that draws them. At the cut base that is
+   36 blocks of three or more declarations in 109 copies across
+   17 sheets, so changing a pill opened four or five files and every copy could drift.
+
+   This sheet holds each of those blocks ONCE, under the union of the selectors that read it. The rule body is
+   the source sheet's own text; the selector text is the occurrences' own text joined into one list. A selector
+   list applies each of its selectors with that selector's own specificity, so an element that matched a copy
+   matches the same declarations with the same specificity here. The surface sheets keep every rule that is not
+   one of these blocks, in their own order.
+
+   It loads after console-head.css and before console-turns.css, and that index is the one the proofs measured rather
+   than a taste: the block has to come AFTER the single-class base rules its state inks have to beat (`.sig`,
+   `.chip`, `.pill` and `button` are declared in board-table.css and chrome.css), and BEFORE the first rule that has
+   to beat the settings-row button block (the clarify card's swatch button in console-turns.css sets its own radius).
+   Every earlier attempt at an index - after base.css, and after the core cards - failed the browser proof on one of
+   those two groups, and the harness named the elements and the property each time. Nothing here imports,
+   concatenates or applies anything: every sheet stays a separate fetch, so devtools still names a rule's origin.
+
+   ONE block is scoped rather than consolidated: the body rule in @media (max-height: 300px) and the assistant body
+   rule carry the same declarations at different at-rule contexts, so they keep one rule each inside this file
+   rather than sharing a selector list that would apply at every height.
+
+   Proof: tools/rules-multiset.mjs --expand-selectors (every selector kept its block), tools/cascade-pairs.mjs
+   (no cross-sheet winner moved), tools/verify-block-layer.mjs (every rendered element computes the same style
+   before and after) and docs/reports/block-layer-2026-11-29.html.
+   ------------------------------------------------------------------------------------------------ */
+
+.brand,
+.reply-row { display: flex; align-items: center; gap: 10px; }
+
+#btn-hot,
+#btn-deliver,
+.btn-assistant,
+.btn-aggressive { display: inline-flex; align-items: center; gap: 6px; }
+
+.update-chip button,
+.maintenance-actions button,
+.settings-row button { padding: 2px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: 11px var(--mono); cursor: pointer; }
+
+.settings-row select,
+.settings-row input[type="url"],
+.settings-row input[type="password"],
+.settings-row input[type="text"],
+.pipeline-editor input[type="text"] { flex: 1; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: 12px var(--mono); }
+
+.prompt-section-name,
+td.name,
+td.branch,
+td.owner,
+td.pr,
+td.verdict,
+td.kind,
+tr.detail > td > .detail-inner > .refresh-journal .rj-line,
+#as-initiatives .init-tasks .as-task-agent.is-none { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.maintenance-head,
+.model-pop-shared .model-item,
+.as-group[data-as-roletop] h4 { display: flex; align-items: baseline; gap: 8px; }
+
+.settings-row button.dirty,
+.as-group button[data-as-hardrestart-go] { border-color: #6b4d16; background: var(--amber-bg); color: #ffd479; }
+
+.project-head[data-toggle-project] .chev,
+.project-head[data-toggle-fixed] .chev,
+.root-head .chev,
+.job-head .chev { color: var(--dimmer); font-size: 20px; line-height: 1; width: 18px; display: inline-block; }
+
+.root-head .chips,
+.chips,
+.ta-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.session-row .session-when,
+.session-row .session-id,
+.job-head .job-when { flex: none; font-size: 10.5px; color: var(--dimmer); }
+
+.btn-revive:disabled,
+button.btn-retry:disabled,
+.btn-fix-first:disabled { color: var(--dimmer); border-color: var(--line); cursor: default; }
+
+.rw-record.is-deny,
+.turn-approval-done.is-deny { color: #ff9c9c; border-left-color: #6b2a2a; background: rgba(107,42,42,.10); }
+
+.rw-record-text,
+.pv-text,
+.as-task.is-compact .as-task-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.chip.good,
+.sig-port,
+.live-pulse.is-stream,
+.pill.done,
+.pv-status.is-run,
+.pill.pill-running { color: #7ee787; border-color: #1f4a2a; background: var(--green-bg); }
+
+.chip.bad,
+.stuck-chip.is-reaped,
+.pill.failed,
+.pill.yolo,
+.pv-status.is-failed,
+.pill.pill-notrunning.is-failed,
+button.btn-clear-thread:hover,
+button.btn-clear-thread.armed,
+.ghost-head .ghost-cancel:hover,
+.ghost-head .ghost-cancel:focus-visible { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
+
+.chip.warn,
+.sig-board,
+.live-pulse.is-nosignal,
+.stuck-chip.is-quiet,
+.pv-status.is-interrupted,
+.pill.running,
+.pill.starting,
+.pill.pill-notrunning { color: #f0c674; border-color: #4d3d12; background: var(--amber-bg); }
+
+.chip.info,
+button.btn-host.is-mapped,
+button.btn-rules.is-open,
+button.btn-turnover.is-open,
+button.btn-board.is-open,
+.sig-files,
+.pipeline-chip[data-pipeline-stage],
+.legend-toggle[aria-expanded="true"] { color: #9ecbff; border-color: #1c3a56; background: var(--blue-bg); }
+
+.board-form .board-body,
+#as-initiatives .wave-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+.cleanup-form .cleanup-drop-all-result,
+.co-pop .co-pair { display: flex; flex-direction: column; gap: 3px; }
+
+button.kind-mark.kind-research:hover,
+.as-qrepair:hover { color: #ffe2ae; border-color: #a5762a; background: #2f2410; }
+
+.badge.merged,
+.as-qpane .as-task-state.is-running,
+.as-qpane .pill.pill-running { color: #7ee787; background: var(--green-bg); border-color: #1f4a2a; }
+
+.badge.unmerged,
+.as-qpane .as-task-state.is-stale { color: #ff9c94; background: var(--red-bg); border-color: #57262a; }
+
+.sig-panel-done,
+button.pill-complete.is-asked { color: var(--dim); border-color: var(--line); background: #20242c; }
+
+tr.detail .codelist,
+td.nextread .next-num { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+
+.as-body:has(.as-subpane[data-subpane="chat"]:not(.hidden)) { display: flex; flex-direction: column; overflow: hidden; }
+@media (max-height: 300px) {
+  body { display: flex; flex-direction: column; overflow: hidden; }
+}
+
+button.pill-reattach,
+button.pill-continue {
+  flex: none; align-self: center;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--ui); line-height: 1.5; cursor: pointer; vertical-align: middle;
+}
+
+button.pill-reattach .pill-again,
+button.pill-continue .pill-again { font-size: 12px; line-height: 1; opacity: .8; }
+
+.job.maximized .job-body,
+.as-subpane[data-subpane="chat"] > .job > .job-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+
+.job.maximized .turn,
+.as-pane[data-pane^="assistant-"]:not(.hidden) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+
+.job-head > span.mono.dim,
+.deliver-pop .dl-title,
+#as-initiatives .wave-lane-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tq-choices,
+.cut-dialog .cut-kinds { display: flex; flex-direction: column; gap: 6px; }
+
+#assistant > .as-bar .as-search-q:focus,
+.ha-search-q:focus { outline: none; border-color: #3b6ea8; background: #0b1017; }
+
+.as-ev span,
+.as-msg-meta span {
+  font-family: var(--mono); font-size: 10px; color: var(--dimmer);
+  border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
+}
+
+.as-charter-path,
+.as-bridge-v code { font-family: var(--mono); font-size: 10.5px; color: var(--dim); word-break: break-all; }
+
+.as-draft-meta,
+.as-row .as-until,
+.pipew-n { font-family: var(--mono); font-size: 10px; color: var(--dimmer); }
+
+.as-group[data-as-roletop] h4 .as-hint,
+.as-bridge-sec h5 .as-hint { text-transform: none; letter-spacing: 0; font-weight: 400; }

@@ -158,12 +158,15 @@ test("the markup is a header control of the same family, immediately before the 
 
 test("the button's amber is the panel's amber, not the lock's and not the turnover's", () => {
   const css = readStyleSheets();
-  const rule = css.slice(css.indexOf("#btn-hot {"));
-  assert.ok(rule.length > 0, "public/style.css styles #btn-hot");
-  const block = rule.slice(0, rule.indexOf("#hot-badge") > 0 ? 1200 : 600);
-  assert.match(block, /#btn-hot\[hidden\] \{ display: none; \}/, "an explicit rule, or the flex display would beat the hidden attribute");
-  assert.match(block, /#btn-hot\.is-hot/, "the amber state is a class, so one rule owns it");
-  assert.match(block, /#hot-badge\[hidden\] \{ display: none; \}/);
+  // The control's box is the block layer's: `#btn-hot` is the first selector of public/blocks.css's inline-flex
+  // button rule, shared with the deliver, assistant and aggressive buttons. The rules that shape its states are
+  // chrome.css's, and both are read here from the page's own concatenation.
+  const start = css.indexOf("#btn-hot,\n");
+  assert.ok(start > 0, "public/blocks.css names #btn-hot in the shared button rule");
+  const block = css.slice(start, css.indexOf("}", start) + 1);
+  assert.match(css, /#btn-hot\[hidden\] \{ display: none; \}/, "an explicit rule, or the flex display would beat the hidden attribute");
+  assert.match(css, /#btn-hot\.is-hot \{/, "the amber state is a class, so one rule owns it");
+  assert.match(css, /#hot-badge\[hidden\] \{ display: none; \}/);
   assert.doesNotMatch(block, /#ffb454/, "the lock's and the review mark's own amber is not this control's colour");
   assert.doesNotMatch(block, /--violet/, "the turnover mark is blue-violet: not this");
 });

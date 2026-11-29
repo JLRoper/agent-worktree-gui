@@ -140,7 +140,6 @@
   text-align: left;
   cursor: pointer;
 }
-.deliver-pop .dl-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The Open tag is DRAWN by the button rather than written into it: a `textContent` read of a row's name has to stay
    the name and nothing else (the row's gate, the copy button and a reader's selection all read that string), and the
    tag is the button's own affordance, not a second thing to click. */
@@ -251,7 +250,6 @@ a.as-task-ref:focus-visible { outline: 2px solid #7fb3ff; outline-offset: 1px; }
   font-size: 12.5px;
 }
 .cut-dialog .cut-head { font-weight: 600; line-height: 1.35; }
-.cut-dialog .cut-kinds { display: flex; flex-direction: column; gap: 6px; }
 .cut-dialog .cut-kind {
   display: grid;
   grid-template-columns: auto 1fr;

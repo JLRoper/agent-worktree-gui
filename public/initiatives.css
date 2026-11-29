@@ -1052,7 +1052,6 @@
   #as-initiatives .wave-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #as-initiatives .wave-field-title, #as-initiatives .wave-field-template, #as-initiatives .wave-form-error { grid-column: 1 / -1; }
 }
-#as-initiatives .wave-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 #as-initiatives .wave-field > span { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--tab-ink-3); }
 #as-initiatives .wave-field input, #as-initiatives .wave-field select {
   min-width: 0;
@@ -1161,7 +1160,6 @@
   color: var(--tab-ink-3);
 }
 #as-initiatives .wave-lane-cell.is-rep { border-left-color: var(--tab-line); }
-#as-initiatives .wave-lane-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #as-initiatives .wave-lane-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--tab-idle); }
 #as-initiatives .wave-lane-dot.is-queued { background: var(--tab-idle); }
 #as-initiatives .wave-lane-dot.is-running { background: var(--tab-run); }
@@ -1329,7 +1327,6 @@
 #as-initiatives .init-tasks .as-task-facts { min-width: 0; max-width: 100%; }
 #as-initiatives .init-tasks .as-task-head > *,
 #as-initiatives .init-tasks .as-task-facts > * { min-width: 0; max-width: 100%; }
-#as-initiatives .init-tasks .as-task-agent.is-none { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #as-initiatives .init-task-none { padding: var(--tab-s1) 0; }
 #as-initiatives .init-history { margin: var(--tab-s1) 0 0 6px; border-left: 1px solid var(--tab-line); padding-left: var(--tab-s4); }
 #as-initiatives .init-hist-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--tab-s2); min-height: 28px; font-size: 12px; color: var(--tab-ink-2); }

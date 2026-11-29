@@ -4,10 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes" />
   <title>Worktree Agent Monitor</title>
-  <!-- style.css is split by surface: these seventeen sheets load in the order their rules had inside it, so every
-       rule keeps the cascade position it held in the one file. tools/verify-css-split.mjs proves the concatenation
-       rule for rule, and the six-pane layout delta against the pre-split commit. Add a rule to the sheet that owns
-       its surface, never to a later sheet as a shortcut.
+  <!-- style.css is split by surface: the surface sheets below load in the order their rules had inside it, so every
+       rule keeps the cascade position it held in the one file. blocks.css holds the declaration blocks two or more of
+       them carried twice, and it loads after console-head.css: after the single-class base rules its state inks have
+       to beat, and before the first rule that has to beat the settings-row button block (see its own header for the
+       measurements behind that index). tools/verify-css-split.mjs proves the rule stream rule for rule,
+       tools/rules-multiset.mjs proves every selector kept its block, and tools/verify-block-layer.mjs proves every
+       rendered element computes the same style against the cut base.
+       Add a rule to the sheet that owns its surface, never to a later sheet as a shortcut; an idiom that two
+       surfaces share is added once to blocks.css.
        late.css is gone (row 446): the sliver window's page and board rules are board-table.css's, its page-row two
        are assistant.css's and its header rule is chrome.css's, each written after the rule it has to beat, and the
        search popovers' drag and grip chrome is assistant.css's. So no rule on this page depends on a sheet loading
@@ -26,6 +31,11 @@
        moved them out of overlays.css. -->
   <link rel="stylesheet" href="/console.css" />
   <link rel="stylesheet" href="/console-head.css" />
+  <!-- The block layer: every declaration block two or more surface sheets carried twice, written once under the
+       union of the selectors that read it. It loads after the console head and before the turns, which is the index
+       the two proofs measured: it sits after the single-class base rules the state inks have to beat, and before the
+       first sheet whose rules have to beat the settings-row button block (see its own header). -->
+  <link rel="stylesheet" href="/blocks.css" />
   <link rel="stylesheet" href="/console-turns.css" />
   <link rel="stylesheet" href="/model-menu.css" />
   <link rel="stylesheet" href="/overlays.css" />

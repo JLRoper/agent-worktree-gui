@@ -15,7 +15,6 @@
    sentry noticed. The panel takes no page height, is never modal, and stays out of the way of the
    approvals dock (bottom-right) by defaulting to the top-right.
    ------------------------------------------------------------------------------------------------ */
-.btn-assistant { display: inline-flex; align-items: center; gap: 6px; }
 #assistant-badge {
   display: inline-block; min-width: 17px; height: 17px; padding: 0 4px; margin-left: 3px;
   border-radius: 9px; background: #a371f7; color: #fff;
@@ -83,7 +82,6 @@
    colour alone. */
 .as-aggressive { border-color: #ffb36b40; }
 .as-aggressive .as-line { margin-bottom: 4px; }
-.btn-aggressive { display: inline-flex; align-items: center; gap: 6px; }
 .btn-aggressive #aggressive-state {
   display: inline-block; min-width: 22px; padding: 0 5px;
   border: 1px solid currentColor; border-radius: 9px; opacity: .65;
@@ -202,7 +200,6 @@
   background: #0d121a; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px;
 }
 #assistant > .as-bar .as-search-q::placeholder { color: var(--dimmer); }
-#assistant > .as-bar .as-search-q:focus { outline: none; border-color: #3b6ea8; background: #0b1017; }
 #assistant > .as-bar .as-search-n { font-size: 10px; color: var(--dim); white-space: nowrap; }
 #assistant > .as-bar .as-search-n.is-capped { color: #e3b341; }
 #assistant > .as-bar .as-search-n[hidden] { display: none; }

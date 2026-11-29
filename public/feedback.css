@@ -384,7 +384,6 @@ tbody tr.row.flash-clarify { animation: flashrow-clarify var(--flash-row, 900ms)
 .co-pop .co-reason { font: 500 11.5px/1.55 var(--ui); color: #e8ddff; overflow-wrap: anywhere; }
 .co-pop .co-row.is-ruled .co-reason { color: #c9d2de; }
 .co-pop .co-row.is-superseded .co-reason, .co-pop .co-row.is-absent .co-reason { color: #a9a1bb; }
-.co-pop .co-pair { display: flex; flex-direction: column; gap: 3px; }
 .co-pop .co-side {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px;
   padding: 3px 6px;

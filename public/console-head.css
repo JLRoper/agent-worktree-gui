@@ -23,9 +23,8 @@
    attach button's word stay on one line at their own width, so the head trims its TEXT (title, meta) instead of
    its buttons. */
 .job-head > button, .job-head > .pill { flex: none; white-space: nowrap; }
-/* The head's text gives up width rather than growing the row: the title has its own
-   ellipsis rule, and the meta line gets one here so a long project/tree name cannot make the head two lines tall. */
-.job-head > span.mono.dim { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The head's text gives up width rather than growing the row: the title has its own ellipsis rule, and the meta
+   line's is the block layer's (public/blocks.css, with the deliverables title and the initiatives lane name). */
 /* The pipeline chip on a card's head (public/app.js `pipelineChipHtml`): which pipeline this tree is in, and where in
    it. It is the HOST chip's pill — `button.btn-host`'s height, type scale, radius and surface — because the two answer
    the same kind of question in the same line of chrome, and it inherits the head's own 8px gap by being one more flex
@@ -49,8 +48,8 @@
    in full and only a head with nothing else left squeezes it. `:has()` scopes this to heads that carry a chip, so
    every other card's head is untouched. */
 .job-head:has(> .pipeline-chip) > span.mono.dim { flex-shrink: 200; }
-/* The staged form, in the host chip's mapped family (public/style.css `button.btn-host.is-mapped`). */
-.pipeline-chip[data-pipeline-stage] { color: #9ecbff; border-color: #1c3a56; background: var(--blue-bg); }
+/* The staged form's blue ink is the block layer's (public/blocks.css, the .chip.info block): six other status inks
+   carry the same three declarations. */
 /* Where the agent runs: one dim line under the card's head, on every card. It answers "which tree is
    this one in" at a glance, so it must stay legible but never compete with the head — smallest size,
    dimmest ink, one line, the tail of the path only, and the full path in the tooltip. */
@@ -101,22 +100,12 @@ button.btn-think.is-on { color: #c8a6ff; border-color: #3d3350; background: #241
   border: 1px solid var(--line);
   color: var(--dim);
 }
-.pill.running, .pill.starting { color: #f0c674; border-color: #4d3d12; background: var(--amber-bg); }
-/* Status words the panel actually shows: green while the agent is working, amber when it is not.
-   Amber is deliberately "attention may be needed" rather than "finished happily" — a failure gets
-   the red variant so it does not disappear into the same yellow. */
-.pill.pill-running { color: #7ee787; border-color: #1f4a2a; background: var(--green-bg); }
-.pill.pill-notrunning { color: #f0c674; border-color: #4d3d12; background: var(--amber-bg); }
-.pill.pill-notrunning.is-failed { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
+/* Status words the panel actually shows: green while the agent is working, amber when it is not, red for a
+   failure. Those three inks are the block layer's (public/blocks.css), because the board's chips, the live dot and
+   the console's pills carry the same blocks. */
 /* The not-running pill IS the continue button. The status and the action were the same thing, and a separate
    "▶ continue" beside it said it twice. The word stays the status; the refresh glyph on its right is the only part
    that says "this reacts to a click" - so a card can still be read at a glance without a second badge on the head. */
-button.pill-continue {
-  flex: none; align-self: center;
-  display: inline-flex; align-items: center; gap: 5px;
-  font-family: var(--ui); line-height: 1.5; cursor: pointer; vertical-align: middle;
-}
-button.pill-continue .pill-again { font-size: 12px; line-height: 1; opacity: .8; }
 button.pill-continue:hover { border-color: #6f5a1e; background: #33290f; }
 button.pill-continue:hover .pill-again { opacity: 1; }
 button.pill-continue.pill-notrunning.is-failed:hover { border-color: #7a3138; background: #341a1c; }
@@ -133,7 +122,6 @@ button.pill-continue.is-starting .pill-again { animation: pill-again-spin .9s li
 
 /* minimize / expand one job card (click its header) */
 .job-head { cursor: pointer; user-select: none; }
-.job-head .chev { color: var(--dimmer); font-size: 20px; line-height: 1; width: 18px; display: inline-block; }
 .job-head:hover .chev { color: var(--text); }
 
 /* Pull one chat out to fill the window: same card, fixed to the viewport, output stretches. */
@@ -150,7 +138,6 @@ button.btn-star.on { color: #ffd479; }
 .job-head .agent-glyph { flex: 0 0 auto; color: #c8a6ff; font-size: 13px; line-height: 1; }
 /* forget one agent session (two-step: first click arms it) */
 button.btn-clear-thread { padding: 1px 6px; font-size: 11px; line-height: 1.2; background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 5px; }
-button.btn-clear-thread:hover, button.btn-clear-thread.armed { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
 button.btn-clear-thread.armed { font-weight: 700; }
 /* rename a session: sits right after its name, at the end of the head */
 button.btn-rename { padding: 1px 6px; font-size: 11px; line-height: 1.2; background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 5px; }
@@ -167,6 +154,5 @@ button.btn-attach-go { padding: 2px 8px; font-size: 11px; }
 button.btn-attach-go:hover { background: #24466a; }
 /* The card's own title, set like the revive row: the name carries the weight, its age stays quiet. */
 .job-head .job-title { font-weight: 600; color: var(--text); max-width: 52ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.job-head .job-when { flex: none; font-size: 10.5px; color: var(--dimmer); }
 /* The staleness counter follows the state pill, so it hugs it: the head's 12px gap made the two read as unrelated. */
 .job-head .pill + .job-when { margin-left: -4px; }

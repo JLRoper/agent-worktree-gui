@@ -47,7 +47,6 @@
 /* Under the console of the turn that delegated, aligned with it rather than with the card's head. */
 .subagents { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px 0; font-size: 11px; color: var(--dim); }
 
-
 /* A steer the turn never read: offered back, unsent, rather than sent as a second turn. */
 .reply-note { color: #c8a6ff; font-size: 11px; margin: 6px 0 0 2px; }
 .subagents[hidden] { display: none; }
@@ -113,7 +112,6 @@
 }
 .job.jump { animation: jumpflash var(--flash-ring, 1700ms) ease-out; }
 
-
 /* ---- the running card's pulse -------------------------------------------------------------------
    The heartbeat on a live run's event stream (app.js livePulse): a looping dot and the last thing the panel
    actually heard. It is a heartbeat, not a thought bubble - the tooltip says so in the agent's own card - and
@@ -137,10 +135,8 @@
    frame, for nothing anyone can see (4.5 points of a core per dot, measured; app.js "motion nobody can see"). */
 .live-pulse .pulse-dot.is-offscreen { animation-play-state: paused; }
 .live-pulse .pulse-text { font-variant-numeric: tabular-nums; }
-.live-pulse.is-stream { color: #7ee787; border-color: #1f4a2a; background: var(--green-bg); }
 .live-pulse.is-tool { color: #86c5ff; border-color: #1e3a56; background: var(--blue-bg); }
 .live-pulse.is-silent { color: var(--dim); border-color: var(--line); background: transparent; }
-.live-pulse.is-nosignal { color: #f0c674; border-color: #4d3d12; background: var(--amber-bg); }
 /* A status the run raised about itself (hermes.status: compaction, provider wait). Violet, not amber: amber is the
    panel saying the gateway is not sending; this is the gateway saying what it is doing. */
 .live-pulse.is-status { color: #c3a6ff; border-color: #3a2d56; background: rgba(140, 110, 220, .12); }
@@ -163,8 +159,6 @@
   border: 1px solid var(--line); background: var(--surface); color: var(--dim);
   white-space: nowrap; user-select: none; font-variant-numeric: tabular-nums;
 }
-.stuck-chip.is-quiet { color: #f0c674; border-color: #4d3d12; background: var(--amber-bg); }
-.stuck-chip.is-reaped { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
 .stuck-chip.is-compacting { color: #c3a6ff; border-color: #3a2d56; background: rgba(140, 110, 220, .12); }
 /* The console's marching tail (public/board/console.js marchRowHtml). It is a SIBLING of the console, drawn under
    the box: the record's text, height and scroll are the console's own, so the row can neither enter the record nor
@@ -198,12 +192,6 @@
    the word already names. Only the CLICK differs, which is what this hook class carries: it asks the gateway about
    the run this panel lost before it starts anything (still live -> the card re-attaches; ended -> the result is
    adopted; forgotten -> the card settles and the thread is continued). */
-button.pill-reattach {
-  flex: none; align-self: center;
-  display: inline-flex; align-items: center; gap: 5px;
-  font-family: var(--ui); line-height: 1.5; cursor: pointer; vertical-align: middle;
-}
-button.pill-reattach .pill-again { font-size: 12px; line-height: 1; opacity: .8; }
 button.pill-reattach:hover { border-color: #6f5a1e; background: #33290f; }
 /* The failed chip stays RED on hover: `.pill.pill-notrunning.is-failed` outranks `button.pill-reattach:hover`, so
    without this line the press turns back into an amber continue pill the moment the pointer lands on it. */
@@ -227,12 +215,8 @@ button.pill-complete {
 button.pill-complete:hover { border-color: #2f6b3d; background: #16301f; }
 button.pill-complete:focus-visible { outline: 2px solid #6b7b8f; outline-offset: 1px; }
 button.pill-complete:disabled { cursor: progress; }
-button.pill-complete.is-asked { color: var(--dim); border-color: var(--line); background: #20242c; }
-.pill.done { color: #7ee787; border-color: #1f4a2a; background: var(--green-bg); }
-.pill.failed { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
 .pill.cancelled, .pill.interrupted { color: var(--dim); background: #20242c; }
 .pill.interrupted { border-style: dashed; }
-.pill.yolo { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
 /* A turn's prompt line folds the turn, exactly like the "turn 1 · done" head above it. */
 .job-cmd { font-size: 11px; word-break: break-all; margin-bottom: 6px; font-family: var(--term); }
 /* The console and the thinking body live in a positioned wrapper so the "to the newest line" chip can sit in
@@ -715,15 +699,11 @@ button.btn-retry {
   background: var(--blue-bg); color: #9ecbff; font-size: 10.5px; line-height: 1.7; cursor: pointer;
 }
 button.btn-retry:hover { background: #16202c; border-color: #3d78a3; }
-button.btn-retry:disabled { color: var(--dimmer); border-color: var(--line); cursor: default; }
-
 .btn-fix-first {
   margin-left: 6px; padding: 1px 8px; border: 1px solid #2f5a7a; border-radius: 999px;
   background: var(--blue-bg); color: #9ecbff; font-size: 11px; line-height: 1.6; cursor: pointer;
 }
 .btn-fix-first:hover { background: #16202c; border-color: #3d78a3; }
-.btn-fix-first:disabled { color: var(--dimmer); border-color: var(--line); cursor: default; }
-
 /* A document is being dragged over the box that will carry its path. */
 textarea.drop-target, .chipbox.drop-target { outline: 2px dashed var(--violet); outline-offset: 1px; }
 
@@ -1036,7 +1016,6 @@ textarea.drop-target, .chipbox.drop-target { outline: 2px dashed var(--violet); 
 /* display:block, or the inline-block baseline leaves ~5px of the wrap under the textarea and the
    button's bottom offset is measured from there — which is why it sat on the border. */
 .reply-wrap .reply-box { display: block; padding-bottom: 34px; vertical-align: top; }
-.reply-row { display: flex; align-items: center; gap: 10px; }
 .reply-row .spacer { flex: 1; }
 /* ---- a box too narrow to hold its own buttons --------------------------------------------------------------
    The actions sit inside the box (bottom left) so that sending is one gesture in the control that sends it, and
@@ -1085,8 +1064,6 @@ button.btn-reply:hover { background: #24466a; }
   padding: 10px 14px 12px;
 }
 .job.maximized .job-head, .job.maximized .job-foot, .job.maximized .reply { flex: none; }
-.job.maximized .job-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
-.job.maximized .turn { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .job.maximized .turn.folded { display: block; flex: 0 0 auto; }
 .job.maximized .job-out { max-height: none; flex: 1; min-height: 0; }
 .job.maximized .reply-box { min-height: 79px; }
@@ -1124,15 +1101,10 @@ button.btn-reply:hover { background: #24466a; }
   padding: 0 6px; border-radius: 999px; border: 1px solid var(--line);
   color: var(--dim); background: #20242c;
 }
-.pv-status.is-run { color: #7ee787; border-color: #1f4a2a; background: var(--green-bg); }
-.pv-status.is-failed { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
-.pv-status.is-interrupted { color: #f0c674; border-color: #4d3d12; background: var(--amber-bg); }
 /* A turn held on the gateway's 429 cap: amber like an interrupted turn — it is neither running nor failed —
    but not the SAME chip, so "waiting for a slot" can never be read as "this turn died". */
 .pv-status.is-waiting { color: #d9b3ff; border-color: #452f5c; background: #241a33; }
 .pv-meta { flex: none; color: var(--dimmer); }
-.pv-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 /* ---- moved verbatim from public/overlays.css (row 574, the composer's pasted chip and held-reply count) ---- */
 /* ---- a pasted block, collapsed into one inline chip ------------------------------------------------
    The box is contenteditable — a textarea cannot hold an inline widget — and the chip is a non-editable
