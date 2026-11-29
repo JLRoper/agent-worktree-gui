@@ -1,0 +1,85 @@
+{
+ "before": "35d291b1",
+ "after": ".",
+ "rows": [
+  {
+   "view": "1440x900",
+   "elements": 205,
+   "boxDiffer": [],
+   "styleDiffer": [],
+   "textDiffer": [],
+   "missing": [],
+   "extra": [],
+   "clean": true
+  },
+  {
+   "view": "1024x768",
+   "elements": 205,
+   "boxDiffer": [],
+   "styleDiffer": [],
+   "textDiffer": [],
+   "missing": [],
+   "extra": [],
+   "clean": true
+  }
+ ],
+ "worst": 0,
+ "hover": {
+  "before": [
+   "rgb(26, 32, 40)",
+   "rgb(26, 32, 40)"
+  ],
+  "after": [
+   "rgb(26, 32, 40)",
+   "rgb(26, 32, 40)"
+  ]
+ },
+ "origins": {
+  "before": {
+   ".as-wtgroups": "panes.css?v=5aa406b388eb",
+   ".as-wtgroups>.as-wtgroup": "panes.css?v=5aa406b388eb",
+   ".as-wtgroups>.as-wtgroup>.project-head": "panes.css?v=5aa406b388eb",
+   ".as-wtgroups>.as-wtgroup:not(.collapsed)>.project-head": "panes.css?v=5aa406b388eb",
+   ".as-wtgroups>.as-wtgroup>.project-head:hover .chev": "panes.css?v=5aa406b388eb",
+   ".as-wtgroups .project-head h2": "panes.css?v=5aa406b388eb",
+   ".as-wtgroup-count": "panes.css?v=5aa406b388eb",
+   ".as-wtgroups .wt-scroll": "panes.css?v=5aa406b388eb",
+   ".as-wtgroups tr.row": "panes.css?v=5aa406b388eb",
+   ".as-wtgroups tr.row:hover td": "panes.css?v=5aa406b388eb"
+  },
+  "after": {
+   ".as-wtgroups": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroups>.as-wtgroup": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroups>.as-wtgroup>.project-head": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroups>.as-wtgroup:not(.collapsed)>.project-head": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroups>.as-wtgroup>.project-head:hover .chev": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroups .project-head h2": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroup-count": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroups .wt-scroll": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroups tr.row": "worktrees.css?v=64d8835478ed",
+   ".as-wtgroups tr.row:hover td": "worktrees.css?v=64d8835478ed"
+  }
+ },
+ "control": [
+  {
+   "view": "1440x900",
+   "elements": 205,
+   "boxDiffer": [],
+   "styleDiffer": [],
+   "textDiffer": [],
+   "missing": [],
+   "extra": [],
+   "clean": true
+  },
+  {
+   "view": "1024x768",
+   "elements": 205,
+   "boxDiffer": [],
+   "styleDiffer": [],
+   "textDiffer": [],
+   "missing": [],
+   "extra": [],
+   "clean": true
+  }
+ ]
+}

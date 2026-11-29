@@ -1,6 +1,6 @@
 {
   "name": "agent-worktree-gui",
-  "version": "1.202.23",
+  "version": "1.202.25",
   "private": true,
   "type": "module",
   "description": "Local GUI panel that monitors git worktrees across one or more projects (branches, merge status vs remote main, PR state, dirty work, live activity).",
@@ -40,6 +40,7 @@
     "verify:legend": "node tools/verify-legend.mjs",
     "verify:css-split": "node tools/verify-css-split.mjs",
     "verify:pipeline-window-surface": "node tools/verify-pipeline-window-surface.mjs --control",
+    "verify:worktrees-surface": "node tools/verify-worktrees-surface.mjs --control",
     "verify:late-dissolve": "node tools/verify-late-dissolve.mjs",
     "verify:board-table-sheet": "node tools/verify-board-table-sheet.mjs",
     "verify:console-turn-sheet": "node tools/verify-console-turn-sheet.mjs",
@@ -143,6 +144,7 @@
     "verify:queue-drag": "node tools/verify-queue-drag.mjs",
     "verify:queue-agents": "node tools/verify-queue-agents.mjs",
     "verify:assistant-queue-ui": "node tools/verify-assistant-queue-ui.mjs",
+    "verify:two-thread-row": "node tools/verify-two-thread-row.mjs",
     "verify:assistant-queue-window": "node tools/verify-assistant-queue-window.mjs",
     "verify:assistant-queue-open-cards": "node tools/verify-assistant-queue-open-cards.mjs",
     "verify:approvals-dock": "node tools/verify-approvals-dock.mjs",
