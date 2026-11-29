@@ -87,6 +87,10 @@ export function createSettingsRoutes({
   matrixBridge,
   broadcast,
   snapshot,
+  // The board's own caches, dropped by a save whose value travels with the snapshot: /api/state answers the last
+  // built text while a rebuild runs behind it, so a save that only broadcasts leaves the next read describing the
+  // value from before it. Same rule the job store's status moves follow (server.js broadcastJobs and dropBoardText).
+  dropBoardText,
   settingsOut,
   log,
   patchPanelConfig,
@@ -111,7 +115,7 @@ export function createSettingsRoutes({
   const functions = {
     getConfig, broadcast, snapshot, settingsOut, log, patchPanelConfig, pushKindOf, setProjectPushSetting,
     setRepoPushSetting, readScanRootsBody, scanRootsOut, applyScanRoots, chartTopCountFrom,
-    collapseAfterSecondsFrom, rebuildPool, sendJson, readBody, authorised,
+    collapseAfterSecondsFrom, rebuildPool, dropBoardText, sendJson, readBody, authorised,
   };
   for (const [name, fn] of Object.entries(functions)) {
     if (typeof fn !== "function") throw new Error(`createSettingsRoutes needs ${name} from the composition root`);
@@ -675,6 +679,10 @@ export function createSettingsRoutes({
       config.initiativePermissions = initiativeTierFrom(asked);
       const info = initiativeTierInfo(asked);
       log(`initiatives: permission tier is now ${asked} - ${info.hint}`);
+      // The level travels in the snapshot (`settings.initiativeTier`), so the caches holding the last board are
+      // dropped before the repaint: /api/state answers the last built text while a rebuild runs, and the settings
+      // select would otherwise open on the level from before this save.
+      dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, initiativeTier: config.initiativePermissions, tier: info, settings: settingsOut() });
       return true;
