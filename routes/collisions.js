@@ -57,8 +57,9 @@ export function createCollisionsRoutes({ book, getConfig = () => ({}), sweep = n
       const raw = Number(params.get("limit"));
       const limit = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : null;
       const q = String(params.get("q") || "");
+      // history() counts byState in the same fold it builds the rows with; state() would fold the book again.
       const out = book.history({ q, limit });
-      sendJson(res, 200, { ...out, counts: book.state().byState, states: COLLISION_STATES });
+      sendJson(res, 200, { ...out, states: COLLISION_STATES });
       return true;
     }
     if (route !== COLLISIONS_PATH) {
