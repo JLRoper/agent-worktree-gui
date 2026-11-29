@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>One tree holding a rewritten branch - proved and removed - 2026-11-29</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>One tree holding a rewritten branch - proved and removed</h1>
+<p class="sub">agent-worktree-gui, 2026-11-29. Read-only proof first, removal second. Nothing was pushed from the removed tree, nothing was landed, no test suite was run for a release, and no other tree was touched.</p>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>tree named by the landing run</span></div>
+  <div class="card"><b>1</b><span>removed, branch deleted with -D</span></div>
+  <div class="card"><b>0</b><span>kept for holding unique work</span></div>
+  <div class="card"><b>156 to 155</b><span>worktrees outside the primary checkout</span></div>
+  <div class="card"><b>282 to 281</b><span>local branches</span></div>
+</div>
+
+<h2>The hazard, in one paragraph</h2>
+<p>
+A landing that rebases and squash-merges rewrites the branch before it pushes, so the branch name on origin
+points at a head that did not exist when the checkout was cut. A checkout still sitting on the pre-rebase head
+looks healthy: clean status, five commits the local branch tracks, a branch name that still resolves. Any commit
+or push made from it re-publishes the old head, and the old head is not an ancestor of what landed, so git
+offers no clue in the checkout itself. The only proof is outside it: the PR, the squash commit, and a content
+comparison per path.
+</p>
+
+<h2>The tree</h2>
+<table>
+  <colgroup><col style="width:24%"><col style="width:16%"><col style="width:12%"><col style="width:22%"><col style="width:26%"></colgroup>
+  <tr>
+    <th>Tree under .worktrees/</th>
+    <th>Branch held</th>
+    <th>Commits not on main</th>
+    <th>Porcelain / stash naming it</th>
+    <th>Verdict</th>
+  </tr>
+  <tr>
+    <td><code>three-worktrees-hold-checkouts-whose-f0e7b5</code></td>
+    <td><code>wtgui/three-worktrees-hold-checkouts-whose-f0e7b5</code> at <code>1f93a5b0</code></td>
+    <td>5</td>
+    <td>porcelain empty; 0 of 13 stash entries name this branch</td>
+    <td><span class="ok">removed</span> - every differing path is main-side</td>
+  </tr>
+</table>
+
+<h2>The proof lines, as read</h2>
+<pre>HEAD 1f93a5b0de6bfba38219934a983437aedca52a63
+branch wtgui/three-worktrees-hold-checkouts-whose-f0e7b5
+git rev-list --count origin/main..HEAD  ->  5
+git status --porcelain                  ->  (empty)
+git status --porcelain --ignored=matching -> (empty)
+git stash list                          ->  13 entries, 0 matching "On wtgui/three-worktrees-hold-checkouts-whose-f0e7b5:"
+gh pr view 972 --json state,mergeCommit ->  MERGED
+    headRefOid   6ba3a14346ad7fd635564a912012242df6a40b30
+    mergeCommit  db43fb1061958b6506d9d4e8d8b8a0b826293f1f
+git merge-base --is-ancestor db43fb1 origin/main      ->  YES (0)
+git merge-base --is-ancestor 6ba3a143 origin/main     ->  NO (squashed, so its shas never joined main)
+git diff --numstat 6ba3a143 db43fb1 | wc -l           ->  0 files
+git merge-base --is-ancestor 1f93a5b0 6ba3a143        ->  NO (rebased, so the old shas are not in the new head)
+git branch -a --contains 1f93a5b0                     ->  only the local branch deleted here
+live jobs naming that worktree path (/api/jobs)       ->  0 of 3 live
+worktree lock                                         ->  none</pre>
+
+<p>
+The 0-file line is what makes the PR the owner of the branch name: the squash on main carries exactly the tree
+of the rebased head <code>6ba3a143</code> that origin holds today. The pre-rebase head differs from that squash in
+six paths, and each one was classified rather than counted.
+</p>
+
+<h2>The five commits that are not on main by sha</h2>
+<table>
+  <colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+  <tr><th>Sha</th><th>Subject</th></tr>
+  <tr><td><code>1f93a5b0</code></td><td>docs: name the one test the release ran and what it answered</td></tr>
+  <tr><td><code>a326a03c</code></td><td>docs: restore the command block the path edit had flattened</td></tr>
+  <tr><td><code>a983692e</code></td><td>docs: drop machine-specific paths from the stale release page</td></tr>
+  <tr><td><code>c2bcd9c8</code></td><td>chore: 1.199.9 - the version this landing carries</td></tr>
+  <tr><td><code>6c10ec7b</code></td><td>docs: prove three stale trees held nothing of their own before removing them</td></tr>
+</table>
+<p>
+These are the pre-rebase copies of the work PR #972 landed. The rebase replayed them onto a main that had moved,
+which renumbered the version commit to 1.199.11, and the squash then landed that replay as
+<code>db43fb1</code> at 00:33:49 on 2026-11-29.
+</p>
+
+<h2>The six differing paths, and why each is main-side</h2>
+<table>
+  <colgroup><col style="width:30%"><col style="width:12%"><col style="width:58%"></colgroup>
+  <tr><th>Path</th><th>Delta, tip to squash</th><th>Classification</th></tr>
+  <tr>
+    <td><code>CHANGELOG.md</code></td><td>18 added, 2 removed</td>
+    <td>Superseded. The tip's exact blob is in main's history at <code>b2e0a614</code> ("docs: render the changelog - 804 releases"); main's copy is the later render.</td>
+  </tr>
+  <tr>
+    <td><code>docs/reports/allow-list-widened-gate-2026-11-29.html</code></td><td>201 added, 0 removed</td>
+    <td>Main-side addition. The file is absent from the tip and present on main, so nothing in this tree had to survive for it.</td>
+  </tr>
+  <tr>
+    <td><code>docs/reports/content-filter-argument-bisect-2026-11-29.html</code></td><td>1 changed line</td>
+    <td>Superseded. Main commit <code>42c84b2b</code> ("fix: the bisect page says scratch, and the allow list drops both entries", 00:18:12) replaced a machine scratch path with <code>&lt;the run's own scratch directory&gt;</code>. The tip was cut at 00:15:35, before that fix.</td>
+  </tr>
+  <tr>
+    <td><code>docs/reports/content-filter-argument-bisect-2026-11-29.log</code></td><td>1 changed line</td>
+    <td>Same commit, same one-line scrub in the captured log.</td>
+  </tr>
+  <tr>
+    <td><code>package.json</code></td><td>1 changed line</td>
+    <td>Superseded. The only delta is <code>"version": "1.199.9"</code> against main's <code>1.199.11</code>; a version line alone is always the later release, in either direction.</td>
+  </tr>
+  <tr>
+    <td><code>tools/absolute-paths.allow</code></td><td>0 added, 2 removed</td>
+    <td>Superseded. The two entries the tip carried existed only because the bisect pages named a machine path; <code>42c84b2b</code> scrubbed the pages and dropped the entries in the same commit.</td>
+  </tr>
+</table>
+<p class="note">
+No path exists only in the tree. There is no unlanded commit, no stash naming the branch, no untracked file, and
+no ignored file: the tree held only tracked content, all of it landed.
+</p>
+
+<h2>The removal</h2>
+<pre>git worktree remove .worktrees/three-worktrees-hold-checkouts-whose-f0e7b5
+   (no output, exit 0: clean tree, so no --force and no prompt)
+git branch -D wtgui/three-worktrees-hold-checkouts-whose-f0e7b5
+Deleted branch wtgui/three-worktrees-hold-checkouts-whose-f0e7b5 (was 1f93a5b0).
+git worktree prune -v
+   (silent: each removal had already updated the registry)
+test -d .worktrees/three-worktrees-hold-checkouts-whose-f0e7b5  ->  true (absent from the registry and from disk)</pre>
+<p class="warnbox note">
+<code>-D</code> was required, not preferred: the branch was force-pushed, so its tip is not an ancestor of main and
+<code>git branch -d</code> refuses it forever ("not fully merged") even though its content is on main.
+</p>
+
+<h2>Recoverability</h2>
+<p>
+<code>1f93a5b0</code> is not reachable from <code>origin/main</code> and is not an ancestor of the remote head, so the
+delete drops the last ref pointing at those five commits. Their content reaches main through the squash, and the
+objects stay present as unreachable objects until git prunes them. <code>gc.pruneExpire</code> is unset, so the
+default two weeks applies. Within that window the ref can be restored with:
+</p>
+<pre>git branch wtgui/three-worktrees-hold-checkouts-whose-f0e7b5 1f93a5b0de6bfba38219934a983437aedca52a63</pre>
+
+<h2>Counts before and after</h2>
+<table>
+  <colgroup><col style="width:34%"><col style="width:22%"><col style="width:22%"><col style="width:22%"></colgroup>
+  <tr><th>Reading</th><th>Before</th><th>After</th><th>Delta</th></tr>
+  <tr><td>Worktrees outside the primary checkout</td><td>156</td><td>155</td><td>-1</td></tr>
+  <tr><td>Local branches (<code>refs/heads</code>)</td><td>282</td><td>281</td><td>-1</td></tr>
+  <tr><td>Stash entries (<code>refs/stash</code>, shared by the clone)</td><td>13</td><td>13</td><td>0</td></tr>
+</table>
+
+<h2>Scope</h2>
+<ul>
+  <li>No push was made from the removed tree, and no branch was re-published.</li>
+  <li>No other tree was touched: this report's own tree was clean before and after, and its work is the report, not a code change.</li>
+  <li>No test suite was run; the work is ref surgery on landed content, so the path gate (<code>npm run absolute-paths</code>) is the only check the change needed, and it was run.</li>
+  <li>The path gate was already red on <code>origin/main</code> before this branch: an earlier landing added a Windows command-line fixture in <code>test/reap-test-panels.test.js</code> (five paths whose executable is a drive-root node, the shape a live process reports) with no allowlist entry. This PR records that fixture with its reason and its count of 5, which is the gate's own prescribed remedy for a line that cannot be rewritten. This page adds no path of its own.</li>
+  <li>Dashes: U+2014 count 0, U+2013 count 0 in this page.</li>
+</ul>
+
+<footer>
+Written before the removal and completed after it, so the sha, the counts and the restore command were on disk
+before the one-way act. Read on its own: no server, no build step, no transcript needed.
+</footer>
+
+</main>
+</body>
+</html>
