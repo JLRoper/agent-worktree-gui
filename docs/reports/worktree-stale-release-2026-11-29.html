@@ -146,11 +146,12 @@ cannot touch them, and all 13 are still listed after the three removals.
 </p>
 
 <h2>What was run, and the counts</h2>
-<pre>git worktree remove C:/ProjectDevelopment/agent-worktree-gui/.worktrees/read-row-680-s-detail-first-9e24f6
+# run from the primary checkout, one tree at a time
+git worktree remove .worktrees/read-row-680-s-detail-first-9e24f6
 git branch -D wtgui/read-row-680-s-detail-first-9e24f6          # was fe2b55c1
-git worktree remove C:/ProjectDevelopment/agent-worktree-gui/.worktrees/unblock-worktree-creation-in-c-638385
+git worktree remove .worktrees/unblock-worktree-creation-in-c-638385
 git branch -D wtgui/unblock-worktree-creation-in-c-638385       # was 6ae43851
-git worktree remove C:/ProjectDevelopment/agent-worktree-gui/.worktrees/three-landed-trees-ask-to-be-released-373fec
+git worktree remove .worktrees/three-landed-trees-ask-to-be-released-373fec
 git branch -D wtgui/three-landed-trees-ask-to-be-released-373fec # was 26977923</pre>
 <p>
 All three removes returned with no <code>--force</code> and no refusal, each directory was gone immediately
@@ -191,7 +192,7 @@ Both shas are written down here and in the pull request, which is what keeps the
 </div>
 
 <footer>
-Written from commands run in C:/ProjectDevelopment/agent-worktree-gui on 2026-11-29. Every
+Written from commands run in this clone's primary checkout on 2026-11-29. Every
 figure above is a command output quoted in place; the page carries no server dependency and opens from disk.
 </footer>
 
