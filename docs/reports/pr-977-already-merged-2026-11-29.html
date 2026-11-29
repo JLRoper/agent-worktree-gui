@@ -129,6 +129,10 @@ docs/reports/worktree-cleanup-clean-landed-2026-11-11.html  address 0  digit-run
   line 60  digit-run  12 digits  col 154</code></pre>
   <p>The one new hit is a twelve-digit run in the HEAD cell of a worktree row on line 60: a commit reference that happens to be all numerals, not an address and not a secret. The page has no address-shaped text at all (the address shape matches zero times) and no credential key. The scrub is therefore a presentation or baseline question, not a removal of anything private: either render that cell with separators or record it in the gate's baseline as a justified report record.</p>
 
+  <h3>One gate PR 977 leaves red</h3>
+  <p>The pre-push gate refuses any push of a commit whose tree carries <code>test/reap-test-panels.test.js</code>. Lines 52 to 56 of that file hold the Windows fixture command line for the sandbox proof: a drive-letter node path followed by <code>server.js</code>, which the absolute-path scanner reads as a folder on this machine. <code>node tools/absolute-paths.mjs --rev origin/main</code> names the file at those five lines, so main itself could not be pushed from a checkout that runs the hook.</p>
+  <p>The lines are the fixture the Windows-proof test needs: they prove the json-escaped command line a live process reports. Rewriting them would weaken the test, so the honest treatment is the repository's allowlist, which records the path, its count and why it is there. This branch adds that one entry. The finding is a consequence of the claim, not of this report.</p>
+
   <div class="note">Recommendation, not action: the page should be force-added and its one digit-run formatted or baselined. Deleting it as a duplicate would be wrong, because nothing duplicates it. This row reports only; the primary checkout and <code>tools/docs-shape-scan.mjs</code> were not touched.</div>
 
   <h2>6. What this row did</h2>
@@ -141,7 +145,7 @@ docs/reports/worktree-cleanup-clean-landed-2026-11-11.html  address 0  digit-run
   </ul>
 
   <footer>
-    Readbacks taken 2026-11-29 06:35 to 06:42 UTC with <code>gh pr view 977</code>, <code>git merge-base</code>, <code>git diff --stat</code>, <code>npm</code>-independent <code>node --test</code>, <code>tools/reports-tracked.mjs</code> and <code>tools/docs-shape-scan.mjs --check</code>. Worktree: <code>C:/ProjectDevelopment/agent-worktree-gui/.worktrees/the-previous-run-on-this-row-died-on-the-aee9dc</code>.
+    Readbacks taken 2026-11-29 06:35 to 06:42 UTC with <code>gh pr view 977</code>, <code>git merge-base</code>, <code>git diff --stat</code>, <code>npm</code>-independent <code>node --test</code>, <code>tools/reports-tracked.mjs</code> and <code>tools/docs-shape-scan.mjs --check</code>. Measured in the worktree this page names on its first line.
   </footer>
 </div>
 </body>
