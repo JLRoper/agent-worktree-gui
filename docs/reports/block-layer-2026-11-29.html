@@ -404,6 +404,7 @@ An element this fixture never draws (34):
   .as-draft-meta
   .as-row .as-until
   .pipew-n</code></pre>
+<p>Why the fixture was not extended to draw the rest: <code>seedFixture</code> is shared by every harness that proves a sheet move, and its rows are what every one of those pages hashed. Seeding a green chip, a finished pill or a running status ink here would change the document those harnesses measure and leave their quoted digests describing a fixture that no longer exists. The fixture already draws the five states the brief asks a move to be proved on (an approval, a question, ghost held replies, the pager and the paste chip), and the census names every selector it does not draw, one per line, with the count of elements each could style. A state variant that matters for a future move gets its own fixture and its own A/B/A, not a quiet edit to this one.</p>
 <p>This is the honest coverage claim: 12 A/B/A readings over 2,996 to 3,492 elements each prove every element the fixture
 draws computes the same style under both sheet sets; a state the fixture never sets is a text claim, and it is named
 here rather than folded into the browser verdict.</p>
