@@ -2688,7 +2688,7 @@ const PREFIX_MOUNTS = [
   {
     prefix: REPORTS_PATH,
     handles: createReportsRoutes({
-      taskRows: () => queueRows(assistant),
+      taskRows: () => queueRows(assistant, typeof assistant?.queueContext === "function" ? assistant.queueContext() : null),
       deliverables: { list: () => deliverables.list() },
       projectRoot: (name) => {
         const project = (registry.projects || []).find((p) => p && p.name === name);
