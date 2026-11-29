@@ -42,6 +42,7 @@ import {
   walkSize,
 } from "../lib/paths.js";
 import { Jobs, LIVE_JOB_STATUS } from "../lib/jobs.js";
+import { configureRepo } from "../tools/panel-testkit.mjs";
 
 const tmp = () => mkdtempSync(path.join(os.tmpdir(), "wtgui-paths-"));
 
@@ -221,8 +222,9 @@ const codeLines = (file) =>
 test("every *File / *Dir / *Log config key the panel reads is derived by lib/paths.js, or is source rather than state", () => {
   const derived = new Set(Object.keys(statePaths({ dataDir: "X" })));
   // Read from config but not a state file: the scratch directory is resolved beside the data directory (resolveDirs), and
-  // the two SEEDS ship with the code, next to server.js, by design (hosts.seed.json, pipelines.seed.json).
-  const notState = new Set(["scratchDir", "hostsSeedFile", "pipelinesSeedFile", "dataDirSource", "scratchDirSource"]);
+  // the three SEEDS ship with the code, next to server.js, by design (hosts.seed.json, pipelines.seed.json,
+  // pipeline-bundle.seed.json).
+  const notState = new Set(["scratchDir", "hostsSeedFile", "pipelinesSeedFile", "pipelineBundleSeedFile", "dataDirSource", "scratchDirSource"]);
   const missing = new Map();
   for (const file of sourceFiles()) {
     for (const { text, n } of codeLines(file)) {
@@ -757,7 +759,12 @@ test("every spawn prompt states the scratch path, and the card still shows only 
     mkdirSync(work, { recursive: true });
     // A run works in a git tree; `existing: true` is the spawn-in-a-tree path, so no worktree is cut for this one.
     execFileSync("git", ["-C", work, "init", "-q", "-b", "main"], { windowsHide: true });
+    configureRepo(work);
     writeFileSync(path.join(work, "README.md"), "# probe\n");
+    // A tree a worker may be spawned INTO has to be clean (lib/jobs.js treeFitnessRefusal): commit the one file this
+    // fixture writes, or the guard refuses the spawn before any prompt exists and this test stops measuring prompts.
+    execFileSync("git", ["-C", work, "add", "."], { windowsHide: true });
+    execFileSync("git", ["-C", work, "commit", "-q", "-m", "the probe tree"], { windowsHide: true });
     const jobs = new Jobs({
       config: {
         jobsFile: path.join(root, "state", "jobs.json"),

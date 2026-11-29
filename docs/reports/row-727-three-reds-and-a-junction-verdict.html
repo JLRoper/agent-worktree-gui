@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 727: three paths reds triaged, and the junction guard's verdict</title>
+<style>
+  :root { --ink:#1d2127; --muted:#5b6472; --line:#d9dde3; --bg:#fbfaf7; --card:#fff; --good:#1c6b3c; --bad:#a3271f; --warn:#8a5a00; --chip:#f0ede6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 32px 22px 64px; }
+  h1 { font-size: 26px; line-height:1.25; margin: 0 0 6px; letter-spacing:-.2px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color:var(--muted); font-size: 13.5px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 12.5px; }
+  code { background: var(--chip); padding: 1px 5px; border-radius: 3px; overflow-wrap:anywhere; }
+  .verdict { background: var(--card); border:1px solid var(--line); border-left: 5px solid var(--good); border-radius:6px; padding: 14px 18px; margin: 18px 0 8px; }
+  .verdict p { margin: 5px 0; }
+  .verdict b { font-weight: 650; }
+  table { width:100%; border-collapse: collapse; margin: 12px 0 4px; background: var(--card); }
+  th, td { border:1px solid var(--line); padding: 7px 9px; text-align:left; vertical-align: top; }
+  th { background:#f4f2ec; font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  td.num { white-space: nowrap; font-family: "Cascadia Mono", Consolas, monospace; font-size:12.5px; }
+  td.file code { font-size: 12px; }
+  .ok { color: var(--good); font-weight:600; }
+  .red { color: var(--bad); font-weight:600; }
+  .warn { color: var(--warn); font-weight:600; }
+  .tag { display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--muted); white-space:nowrap; }
+  .tag.defect { border-color:#e0b8b4; color:var(--bad); background:#fdf2f1; }
+  .tag.fixture { border-color:#cfd8c2; color:var(--good); background:#f4f8ef; }
+  .tag.person { border-color:#e6d3a8; color:var(--warn); background:#fdf7e8; }
+  pre.cmd { background:#20242a; color:#e8eaed; padding: 10px 12px; border-radius:5px; overflow-x:auto; font-size:12.5px; white-space:pre-wrap; }
+  ul { margin: 6px 0 6px 20px; padding:0; }
+  li { margin: 4px 0; }
+  .note { color: var(--muted); font-size: 13px; }
+  .quote { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:#333a44; margin: 10px 0; }
+  @media print { body { background:#fff; } main { padding:0; } .verdict, table { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 727: three paths reds triaged, and the junction guard's verdict</h1>
+<p class="sub">Branch <code>wtgui/read-row-727-s-detail-first-58f28e</code>, cut from <code>origin/main</code> at <code>b2e0a614</code> (1.199.10). Measured 2026-11-29 on Windows 11 with git 2.56.1.windows.1 and node 26.3.0. Every count below is a runner line from a file run alone, or the focused set's own tally.</p>
+
+<div class="verdict">
+  <p><b>Verdict.</b> The three paths reds are green: two were stale fixtures (a seed allowlist that never learned about a third seed, and a spawn fixture that left its tree dirty), and one was a real defect (a refused Clean scratch never invalidated the cached board, so <code>/api/state</code> kept contradicting its own refusal).</p>
+  <p><b>The junction question.</b> git 2.56.1 has ended the danger the guard described: it no longer walks through a junction, so the primary's <code>node_modules</code> cannot be emptied by a plain <code>git worktree remove</code> on this git. The guard is still wanted, because on this git the unguarded removal reports success and leaves the tree standing, and because an older git (2.53.0, the version the file itself measured) still deletes through the link. The guards stay; the hazard test is now a version tripwire that pins what 2.56.1 actually does.</p>
+  <p><b>Outside this row.</b> The focused set still reads fail 3 at the tip, and none of the three is a named red: <code>test/panel-restart.test.js</code> and two tests in <code>test/push-permissions.test.js</code> fail the same way on a clean archive of origin/main. They are named below and left unfixed.</p>
+</div>
+
+<h2>What the #715 run had already proved</h2>
+<p>Pre-existence was not re-proved here. The #715 report (<code>docs/reports/six-red-files.html</code>) recorded the focused set as <b>tests 1009 / pass 1004 / fail 4 / skipped 1</b> over 76 files, and then:</p>
+<p class="quote">"the same three fail in a clean git archive of origin/main at 83bb6f77, with none of this branch's changes in it (37 pass / 3 fail on those two files there)"</p>
+<p>Today's two files alone read 34 pass / 2 fail (<code>test/paths.test.js</code>) and 3 pass / 1 fail (<code>test/paths-http.test.js</code>): 37 pass / 3 fail, the same pair the archive measured. That is the quote being carried, not a new archive run.</p>
+
+<h2>The three reds, one line each</h2>
+<table>
+  <thead><tr><th>Where</th><th>Test</th><th>Verdict</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="file"><code>test/paths.test.js:221</code></td>
+      <td>every *File / *Dir / *Log config key the panel reads is derived by lib/paths.js, or is source rather than state</td>
+      <td><span class="tag fixture">stale fixture</span> The allowlist names two seeds; the checkout ships three.</td>
+      <td>Name <code>pipelineBundleSeedFile</code> beside <code>hostsSeedFile</code> and <code>pipelinesSeedFile</code>.</td>
+    </tr>
+    <tr>
+      <td class="file"><code>test/paths.test.js:728</code></td>
+      <td>every spawn prompt states the scratch path, and the card still shows only what the reader wrote</td>
+      <td><span class="tag fixture">stale fixture</span> The fixture writes a file and never commits it; the tree-fitness guard refuses the spawn before a prompt exists.</td>
+      <td>Commit the fixture's one file, so the tree a worker is spawned into is clean.</td>
+    </tr>
+    <tr>
+      <td class="file"><code>test/paths-http.test.js:153</code></td>
+      <td>Clean scratch over HTTP: it empties the folder the panel made, and refuses everything else with the reason</td>
+      <td><span class="tag defect">real defect</span> The refusal reads the folder, finds no marker, answers with fresh paths, and never invalidates the cached board.</td>
+      <td><code>broadcastSnapshot()</code> on the refusal path, and poll for the rebuild in the test.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Evidence, red by red</h2>
+
+<h3>1. <code>test/paths.test.js:221</code> - a seed that is source, not state</h3>
+<p>The test walks every source file for <code>config.&lt;key&gt;</code> where the key ends File, Dir or Log, and asks <code>statePaths()</code> to derive it. The assertion that fired, at <code>test/paths.test.js:236</code>:</p>
+<pre class="cmd">assert.deepEqual([...missing], [], "a config path nothing derives: add it to statePaths() and, if it is a file the panel writes, to STATE_FILE_NAMES");</pre>
+<p>The message:</p>
+<pre class="cmd">Actual: [ [ 'pipelineBundleSeedFile', 'lib\\pipeline-bundle-import.js:321' ] ]</pre>
+<p><code>lib/pipeline-bundle-import.js:321</code> reads <code>config.pipelineBundleSeedFile</code> as the override for the repair seed, and <code>server.js:2764</code> defaults it to <code>pipeline-bundle.seed.json</code>. That file is the third seed the checkout ships beside <code>server.js</code> (175 KB in the root), exactly like <code>hosts.seed.json</code> and <code>pipelines.seed.json</code>: read-only source, not state the panel writes. The key arrived in <code>7c5bfc5c</code> ("Let the Pipeline tab count and list the PDL bundle, and repair a refused one") and the test's <code>notState</code> set was never extended. The assertion is right and the code is right; the fixture's list was short by one.</p>
+<p class="note">Before: <code>tests 36 / pass 34 / fail 2</code>. After: <code>tests 36 / pass 36 / fail 0</code>, from <code>node --test test/paths.test.js</code> alone.</p>
+
+<h3>2. <code>test/paths.test.js:728</code> - a tree the guard is right to refuse</h3>
+<p>The test builds a git repo in a temp folder, writes <code>README.md</code>, and calls <code>jobs.create({ cwd: work, existing: true })</code> to prove the prompt carries the scratch line. The failure is not an assertion in the test at all; it is the spawn refused at <code>lib/jobs.js:3814</code> by the tree-fitness guard added in <code>f71dc356</code> ("fix(spawn): a SPAWN line cannot vanish, and a spawn cannot start in an unfit tree"):</p>
+<pre class="cmd">Error [HttpError]: the worktree &lt;temp&gt;\tree cannot take a new worker: 1 uncommitted file
+(nobody has committed them, and a worker's first add would sweep them up).
+commit or discard those files, or cut a FRESH tree from current main (write the SPAWN without IN).</pre>
+<p>The guard is correct: a tree a worker's first <code>git add</code> would sweep is exactly the tree it must refuse. The fixture is what is stale - it predates the guard and never committed the file it wrote. The test's own assertions (the prompt carries the scratch line, the card keeps only the reader's words, the run settles) are still true of the code and now run again.</p>
+<p class="note">Before: <code>tests 36 / pass 34 / fail 2</code> (this test and the seed test). After: <code>tests 36 / pass 36 / fail 0</code>.</p>
+
+<h3>3. <code>test/paths-http.test.js:153</code> - a refusal the board never heard</h3>
+<p>The assertion at <code>test/paths-http.test.js:182</code>:</p>
+<pre class="cmd">assert.equal((await getState(panel)).paths.scratchMarked, false,
+  "and the Settings row can say so before anyone presses the button");</pre>
+<pre class="cmd">AssertionError: and the Settings row can say so before anyone presses the button
+true !== false</pre>
+<p>The scenario is honest: boot with the marker present, remove it, press Clean scratch. The refusal is correct (409, "was not made by the panel"), and the refusal's own body already carries <code>paths.scratchMarked: false</code> because <code>server.js:6367</code> answers with a fresh <code>pathsInfo()</code>. What was missing is the other half: the cached board was never invalidated, so <code>/api/state</code> kept serving the pre-refusal snapshot. Measured on a booted sandbox with a probe: 30 reads over 3 seconds, <code>scratchMarked</code> true in all 30, while the 409 body said false. The page's own handler applies the POST's <code>paths</code> (public/app.js:10843), so the row is right until the next board frame puts the stale value back. The defect is in <code>server.js</code>, not in the assertion.</p>
+<p>The fix is one call on the refusal path - <code>broadcastSnapshot()</code>, the same statement the success path already makes, because the refusal has just proved a state the board draws. The test then polls with the file's own <code>stateWhen</code>, because <code>/api/state</code> answers the last text for one read while the rebuild runs behind it.</p>
+<p class="note">Before: <code>tests 4 / pass 3 / fail 1</code>. After: <code>tests 4 / pass 4 / fail 0</code>, from <code>node --test test/paths-http.test.js</code> alone.</p>
+
+<h2>The junction guard: retire, rewrite, or re-pin?</h2>
+<p>The test's own header recorded the danger on git 2.53.0.windows.3: a plain <code>git worktree remove</code> against a tree whose <code>node_modules</code> is a junction onto the primary's own exits 0, prints nothing, drops git's record, and leaves the PRIMARY's <code>node_modules</code> empty. The guards in <code>lib/worktree-remove.js</code>, <code>lib/worktrees.js</code> and <code>lib/steward.js</code> exist because of that measurement: they unlink the link first, and refuse if it will not come out.</p>
+<p>On this box, git 2.56.1.windows.1 no longer does that. Measured directly today, outside the panel, on a fixture with 9 dependency files and one junction:</p>
+<pre class="cmd">GIT=git version 2.56.1.windows.1
+--- deps BEFORE: 9 files
+--- EXIT=0
+--- STDOUT=[]
+--- STDERR=[]
+--- TREE: still exists (2 entries)          <- the directory and the junction inside it
+--- deps AFTER: 9 files                     <- the primary is intact
+--- worktree list: no wt-hazard row         <- git dropped its record</pre>
+<p>So the danger the test described cannot happen on this git: the walk-through is gone, and the data-loss half of the hazard is dead. But the guard is still wanted, for two reasons that a deletion would lose. First, on this git the unguarded removal reports success and finishes nothing: git cannot take a tree that still holds a reparse point, so the panel would claim a removal and leak the directory with a live junction in it. The unlink is what lets <code>git worktree remove</code> actually take the tree - that is the "the tree is gone" assertion in all three guard tests. Second, the fleet is not one git: the file's own measurement came from 2.53.0, which still deletes through the link, and the unlink costs one <code>rmdir</code> per link.</p>
+<p><b>Verdict: keep the guards, and rewrite the hazard test as a version tripwire.</b> The test is not deleted and not left red: it now asserts what 2.56.1 actually does (exit 0, silence on both streams, the record dropped, the tree and its junction still standing, the primary's deps byte-identical), and it names 2.56.1 as the version that changed the behaviour. If a later git starts walking through a junction again, its "the primary keeps every entry" assertion goes red with the command named, which is the warning the original negative control gave. The three guard tests are untouched and still drive each removal path for real (6 of 6 in the file now, 5 of 6 before). The comments in <code>lib/junction-links.js</code> and <code>lib/worktree-remove.js</code> were corrected to name both gits rather than asserting the 2.53 behaviour as current.</p>
+<p class="note">Before: <code>tests 6 / pass 5 / fail 1</code> (the hazard test, failing at "and the tree it was asked to remove is gone": <code>true !== false</code>). After: <code>tests 6 / pass 6 / fail 0</code>, from <code>node --test test/junctioned-node-modules.test.js</code> alone.</p>
+
+<h2>Numbers at the tip</h2>
+<table>
+  <thead><tr><th>Run</th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td class="file"><code>test/paths.test.js</code> alone</td><td class="num">tests 36 / pass 34 / fail 2</td><td class="num">tests 36 / pass 36 / fail 0</td></tr>
+    <tr><td class="file"><code>test/paths-http.test.js</code> alone</td><td class="num">tests 4 / pass 3 / fail 1</td><td class="num">tests 4 / pass 4 / fail 0</td></tr>
+    <tr><td class="file"><code>test/junctioned-node-modules.test.js</code> alone</td><td class="num">tests 6 / pass 5 / fail 1</td><td class="num">tests 6 / pass 6 / fail 0</td></tr>
+    <tr><td class="file">focused set (<code>npm run test:changed</code>, 53 files)</td><td class="num">#715: 1009 / 1004 / 4 / 1</td><td class="num">tests 555 / pass 552 / fail 3 / skipped 0</td></tr>
+  </tbody>
+</table>
+<p class="note">The #715 focused set was 76 files because its diff touched more; this row's is 53, and it took 953.5 s on a loaded box. The three fails in it are NOT the three named reds. They are <code>test/panel-restart.test.js:137</code> and two tests in <code>test/push-permissions.test.js</code> (<code>:421</code> and <code>:467</code>), and both files fail the same way on a clean archive of origin/main at <code>d5d727ce</code>: panel-restart's port was let go at 6995 ms there and 3876 ms here, against its 3000 ms mark, and the push-project round-trip answers repository "other" instead of "git.sefl.com/IT" on both (90.6 s on the archive, 85.5 s here). Neither file is touched by this diff. They are named here and left unfixed, for a row of their own. The full suite was not run, by the brief's instruction.</p>
+
+<h2>Fix list</h2>
+<ul>
+  <li><b>Done</b> <code>test/paths.test.js:225</code>: <code>pipelineBundleSeedFile</code> added to <code>notState</code>, with the seed named in the comment.</li>
+  <li><b>Done</b> <code>test/paths.test.js:759</code>: the spawn fixture configures its repo and commits <code>README.md</code>, so the tree is clean for the guard.</li>
+  <li><b>Done</b> <code>server.js:6367</code>: the refused Clean scratch calls <code>broadcastSnapshot()</code> before answering, so the board agrees with the refusal.</li>
+  <li><b>Done</b> <code>test/paths-http.test.js:182</code>: the check polls <code>stateWhen(..., scratchMarked === false)</code> instead of reading one cached frame.</li>
+  <li><b>Done</b> <code>test/junctioned-node-modules.test.js:136</code>: the hazard test pins git 2.56.1's behaviour and names the version; the three guard tests are unchanged.</li>
+  <li><b>Done</b> <code>lib/junction-links.js</code> and <code>lib/worktree-remove.js</code> headers: both gits named, and the unlink's reason on 2.56.1 stated.</li>
+</ul>
+
+<h2>What was not done</h2>
+<ul>
+  <li>No full-suite run: the brief forbids it, and the focused set plus three file-alone runs are the proof bar asked for.</li>
+  <li>No re-proof of pre-existence: the #715 archive at 83bb6f77 is quoted, and today's 37 pass / 3 fail on the two files matches it.</li>
+  <li>No touch of <code>tools/docs-shape-scan.mjs</code>: row #710 owns it and is live on it.</li>
+  <li>No fix for the two pre-existing red files the focused set exposed (<code>test/panel-restart.test.js</code>, <code>test/push-permissions.test.js</code>): both fail on the clean archive too, neither is in this row's list, and each belongs to a row that owns it.</li>
+  <li>The junction guard was not deleted, and no removal path was simplified: the unlink stays in all three, for the reasons above.</li>
+</ul>
+
+<p class="note">Sources read: <code>test/paths.test.js</code>, <code>test/paths-http.test.js</code>, <code>test/junctioned-node-modules.test.js</code>, <code>lib/paths.js</code>, <code>lib/pipeline-bundle-import.js</code>, <code>lib/jobs.js</code>, <code>lib/snapshot-cache.js</code>, <code>lib/junction-links.js</code>, <code>lib/worktree-remove.js</code>, <code>server.js</code>, <code>public/app.js</code>, and the #715 page.</p>
+
+</main>
+</body>
+</html>
