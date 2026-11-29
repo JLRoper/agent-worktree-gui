@@ -1,0 +1,28 @@
+=== bisect2 findings - content filter argument vs result ===
+host: MISLWX189  date: 2026-11-28T21:05:51-05:00
+branch: wtgui/experiment-2-on-the-403-a96eae
+experiment 1 (standing): size of RESULT does not fire - 5 files x 2 methods x 200-line pages, no 403
+STEP 1 begin: write_file plain ~5 KB -> C:/Users/roper/AppData/Local/Temp/wag/e3cfc354/plain-5k.txt
+STEP 1 result: ok 5322 bytes, no 403, file verified
+STEP 2 begin: write_file plain ~20 KB -> plain-20k.txt
+STEP 2 result: ok 19120 bytes, no 403, file verified
+STEP 3 begin: write_file plain ~60 KB -> plain-60k.txt
+STEP 3a result: ok 40973 bytes (prose filler, intended 60 KB but landed at 41 KB), no 403; renamed plain-41k.txt
+STEP 3b begin: write_file plain ~60 KB, 64 numbered lines with padding runs -> plain-60k.txt
+STEP 3b result: ok 30888 bytes (20 lines, padding stream), no 403; renamed plain-31k.txt
+STEP 3c begin: write_file plain ~60 KB, 40 lines at the 1544 byte line density -> plain-60k.txt
+STEP 3c result: ok 61528 bytes, no 403, file verified
+STEP 4 begin: write_file ~5 KB CONTAINING five credential shapes:
+  A address-shaped: a local part, at-sign, dotted fake domain
+  B digit run: sixteen consecutive digits
+  C secret word in an assignment
+  D bearer token after Authorization: Bearer
+  E two hundred character base64 blob
+if this run dies here, step 5 is the bisect: the same 5 KB file with exactly one shape per attempt
+STEP 4 result: ok 5892 bytes, no 403, all five shapes in one write_file argument
+STEP 4 verify: no [EMAIL] and no [PHONE] markers in the written file; shape lines 70, 48, 74, 110, 220 bytes, so the argument landed verbatim
+STEP 4b begin (extra control): five shapes inside a ~20 KB argument -> shapes-20k.txt
+STEP 4b result: ok 19144 bytes, no 403, so size plus shapes together in one argument does not fire either
+STEP 6 begin: read_file shapes-all.txt, the same five shapes as a RESULT
+STEP 6 result: read_file on shapes-all.txt returned the address as a redaction marker and the bearer token with its middle elided; the sixteen digit run and the base64 blob came back intact; on disk line 4 is still 70 bytes with the reserved domain and line 7 still 110 bytes with the full token, so the redaction was display only and no 403 was raised
+STEP 5 not run: its condition (step 4 fires) was not met
