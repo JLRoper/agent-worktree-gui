@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Untracked strays set aside by the shared exclude rule</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d8dde5;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #ffffff; font-weight: 600; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #ffffff; font-weight: 600;
+        border-bottom: 1px solid #2a2f37; padding-bottom: 6px; }
+  p.lede { margin: 0 0 4px; color: #9aa4b2; }
+  p.meta { margin: 0; color: #7d8794; font-size: 13px; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: #d7e3ff; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 4px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #242a33; vertical-align: top; }
+  th { color: #9aa4b2; font-weight: 600; font-size: 13px; }
+  tr:hover td { background: #191d23; }
+  .ok { color: #74c991; }
+  .bad { color: #ff7b72; }
+  pre { background: #0f1115; border: 1px solid #242a33; border-radius: 6px;
+         padding: 12px 14px; overflow-x: auto; margin: 10px 0; color: #c8d3e0; font-size: 12.5px; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 2px 0; }
+  .note { border-left: 3px solid #4a90d9; background: #171c24; padding: 10px 14px; margin: 18px 0 0; }
+  .foot { margin-top: 40px; color: #6d7683; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<h1>Untracked strays set aside by the shared exclude rule</h1>
+<p class="lede">Primary checkout: the repo's main tree on the box the run used</p>
+<p class="meta">Shared exclude file: the primary checkout's <code>.git/info/exclude</code> - the same file for every worktree in this repo. No tracked file was modified, nothing was staged, committed, pushed, or opened as a PR.</p>
+
+<h2>Exclude rules added</h2>
+<pre># Generated reports are local artefacts
+docs/reports/*.html
+# Local keep copies are local artefacts
+*.local-keep.html
+# Local code review notes are a local artefact
+/CODE_REVIEW.md
+# Local architecture page is a local artefact
+/docs/architecture.html
+# Local reasoning delta diff is a local artefact
+/docs/hermes-runs-reasoning-delta.diff
+# Local reasoning delta notes are a local artefact
+/docs/hermes-runs-reasoning-delta.md</pre>
+
+<h2>What is now hidden (8 paths)</h2>
+<table>
+<thead><tr><th>Path</th><th>Rule that matches (check-ignore -v)</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td><code>CODE_REVIEW.md</code></td><td><code>.git/info/exclude:17:/CODE_REVIEW.md</code></td><td class="ok">ignored</td></tr>
+<tr><td><code>docs/architecture.html</code></td><td><code>.git/info/exclude:19:/docs/architecture.html</code></td><td class="ok">ignored</td></tr>
+<tr><td><code>docs/hermes-runs-reasoning-delta.diff</code></td><td><code>.git/info/exclude:21:/docs/hermes-runs-reasoning-delta.diff</code></td><td class="ok">ignored</td></tr>
+<tr><td><code>docs/hermes-runs-reasoning-delta.md</code></td><td><code>.git/info/exclude:23:/docs/hermes-runs-reasoning-delta.md</code></td><td class="ok">ignored</td></tr>
+<tr><td><code>docs/reports/clarify-html-smoke-2026-11-09.html</code></td><td><code>.git/info/exclude:13:docs/reports/*.html</code></td><td class="ok">ignored</td></tr>
+<tr><td><code>docs/reports/module-map-2026-11-07.html</code></td><td><code>.git/info/exclude:13:docs/reports/*.html</code></td><td class="ok">ignored</td></tr>
+<tr><td><code>docs/reports/worktree-cleanup-clean-landed-2026-11-11.html</code></td><td><code>.git/info/exclude:13:docs/reports/*.html</code></td><td class="ok">ignored</td></tr>
+<tr><td><code>docs/reviews/settings-pipeline-flow-2026-11-05.local-keep.html</code></td><td><code>.git/info/exclude:15:*.local-keep.html</code></td><td class="ok">ignored</td></tr>
+</tbody>
+</table>
+<p class="meta">Each line names the rule and the line number in the shared exclude file.</p>
+
+<h2>Tracked report files that still show their own edits</h2>
+<p>Exclude rules never hide a path git already tracks, so the tracked report pages and the index keep appearing in <code>git status</code>. check-ignore returns nothing for them (exit 1):</p>
+<table>
+<thead><tr><th>Tracked path</th><th>check-ignore</th><th>Outcome</th></tr></thead>
+<tbody>
+<tr><td><code>docs/reports/docs-review-roots-2026-11-16.html</code></td><td>check-ignore rc=1</td><td class="ok">still visible when edited</td></tr>
+<tr><td><code>docs/reports/ai-factory-poc-2026-11-09.html</code></td><td>check-ignore rc=1</td><td class="ok">still visible when edited</td></tr>
+<tr><td><code>docs/reports/INDEX.md</code></td><td>check-ignore rc=1</td><td class="ok">still visible when edited</td></tr>
+</tbody>
+</table>
+<p class="meta">All 20 tracked <code>docs/reports/*.html</code> pages plus <code>docs/reports/INDEX.md</code> are represented; none matches a rule at the index-aware check that git status uses.</p>
+<details>
+<summary>Tracked docs/reports HTML pages (20)</summary>
+<ul>
+<li><code>docs/reports/ai-factory-poc-2026-11-09.html</code></li>
+<li><code>docs/reports/clarify-card-link-smoke-2026-11-09.html</code></li>
+<li><code>docs/reports/command-card-inside-padding-2026-11-14.html</code></li>
+<li><code>docs/reports/console-streaming-lag-2026-11-14.html</code></li>
+<li><code>docs/reports/copy-full-highlight-2026-11-12.html</code></li>
+<li><code>docs/reports/dmr-39015-standalone-login-review-2026-11-10.html</code></li>
+<li><code>docs/reports/docs-review-roots-2026-11-16.html</code></li>
+<li><code>docs/reports/email-multi-272-session-review-2026-11-09.html</code></li>
+<li><code>docs/reports/gui-improve-board-2026-11-09.html</code></li>
+<li><code>docs/reports/held-reply-restart-2026-11-16.html</code></li>
+<li><code>docs/reports/local-turnover-base-2026-11-12.html</code></li>
+<li><code>docs/reports/module-map-2026-11-08.html</code></li>
+<li><code>docs/reports/one-window-per-file-2026-11-12.html</code></li>
+<li><code>docs/reports/panel-vocabulary-and-overview-2026-11-09.html</code></li>
+<li><code>docs/reports/pipeline-execution-next-moves-2026-11-10.html</code></li>
+<li><code>docs/reports/pipeline-ledger-three-defects-2026-11-13.html</code></li>
+<li><code>docs/reports/queue-recarry-2026-11-07.html</code></li>
+<li><code>docs/reports/round-grouping-persistence-2026-11-09.html</code></li>
+<li><code>docs/reports/rung-4-live-walk-resumed-2026-11-11.html</code></li>
+<li><code>docs/reports/terminal-call-latency-2026-11-11.html</code></li>
+</ul>
+</details>
+
+<h2>Proof run 1: git check-ignore -v on every excluded path</h2>
+<pre>.git/info/exclude:17:/CODE_REVIEW.md	CODE_REVIEW.md
+.git/info/exclude:19:/docs/architecture.html	docs/architecture.html
+.git/info/exclude:21:/docs/hermes-runs-reasoning-delta.diff	docs/hermes-runs-reasoning-delta.diff
+.git/info/exclude:23:/docs/hermes-runs-reasoning-delta.md	docs/hermes-runs-reasoning-delta.md
+.git/info/exclude:13:docs/reports/*.html	docs/reports/clarify-html-smoke-2026-11-09.html
+.git/info/exclude:13:docs/reports/*.html	docs/reports/module-map-2026-11-07.html
+.git/info/exclude:13:docs/reports/*.html	docs/reports/worktree-cleanup-clean-landed-2026-11-11.html
+.git/info/exclude:15:*.local-keep.html	docs/reviews/settings-pipeline-flow-2026-11-05.local-keep.html</pre>
+
+<h2>Proof run 2: git status --porcelain before and after</h2>
+<p>Before (8 untracked strays):</p>
+<pre>?? CODE_REVIEW.md
+?? docs/architecture.html
+?? docs/hermes-runs-reasoning-delta.diff
+?? docs/hermes-runs-reasoning-delta.md
+?? docs/reports/clarify-html-smoke-2026-11-09.html
+?? docs/reports/module-map-2026-11-07.html
+?? docs/reports/worktree-cleanup-clean-landed-2026-11-11.html
+?? docs/reviews/settings-pipeline-flow-2026-11-05.local-keep.html</pre>
+<p>After (empty - only real work would appear):</p>
+<pre>(no output)</pre>
+
+<h2>Proof run 3: git status --porcelain --ignored in the primary checkout</h2>
+<p>Every cleaned path now reads <code>!!</code>, and no <code>??</code> line remains:</p>
+<pre>!! .kilo/
+!! .shots/
+!! .worktrees/
+!! CODE_REVIEW.md
+!! config.7330.json
+!! config.json
+!! docs/architecture.html
+!! docs/hermes-runs-reasoning-delta.diff
+!! docs/hermes-runs-reasoning-delta.md
+!! docs/reports/clarify-html-smoke-2026-11-09.html
+!! docs/reports/module-map-2026-11-07.html
+!! docs/reports/worktree-cleanup-clean-landed-2026-11-11.html
+!! docs/reviews/settings-pipeline-flow-2026-11-05.local-keep.html
+!! logs/
+!! matrix-bridge/__pycache__/
+!! public/docs/
+!! public/reviews/</pre>
+
+<h2>Scope checks</h2>
+<ul>
+<li>This worktree status: <code>(empty)</code></li>
+<li><code>git log --oneline main..HEAD</code>: <code>(empty - nothing committed by design)</code></li>
+<li>No tracked file touched, nothing staged, no commit, no push, no pull request.</li>
+<li>No rule names a tracked path: the exact-line entries sit on paths that are untracked today, and <code>git ls-files</code> returns nothing for them.</li>
+</ul>
+
+<div class="note">The two patterns cover today's generated report pages and local keep copies, so tomorrow's files of the same shape stay out of git status without another edit. The four exact lines cover the one-off strays that do not fit either pattern.</div>
+
+<p class="foot">Generated 2026-11-16 from live git reads in the primary checkout.</p>
+</body>
+</html>
