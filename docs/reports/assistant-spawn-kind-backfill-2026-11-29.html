@@ -103,8 +103,9 @@ book is a lookup table for live trees (<code>saveParents</code> reads "newest fi
   <td class="null">kind null - those rows state no kind; parent is the SPAWN FROM branch
   <code>wtgui/a-charter-line-corrupts-the-charter-040bef</code></td></tr>
 <tr><td>wtgui/execute-worktree-cleanup-release-9c7a2e</td><td>no row</td><td class="ok">live</td>
-  <td class="null">kind null - no queue row names this tree; the book had no record for this tree at all, and the job's
-  <code>fromRef: main</code> is the parent it was written with</td></tr>
+  <td class="null">kind null - no queue row names this tree; the tag's record pointed at this row's earlier tree
+  (<code>wtgui/do-the-release-not-just-the-inventory-9c7a2e</code>, now gone), and the write re-pointed it to the live
+  tree with the job's <code>fromRef: main</code> as its parent</td></tr>
 <tr><td>wtgui/land-one-report-page-f46ccf</td><td>row 736</td><td class="bad">gone</td><td>skipped, not written</td></tr>
 <tr><td>wtgui/land-a-cleanup-page-c31b59</td><td>row 741</td><td class="bad">gone</td><td>skipped, not written</td></tr>
 <tr><td>wtgui/this-is-a-port-not-a-release-and-the-row-dd5875</td><td>row 738</td><td class="bad">gone</td>
