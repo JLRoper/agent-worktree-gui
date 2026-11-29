@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Every CSS and module split in agent-worktree-gui, and where each one stands</title>
+<style>
+  :root { --bg: #0d1117; --panel: #151b24; --line: #26303d; --ink: #e6edf3; --dim: #9aa7b4; --dimmer: #6b7684;
+          --green: #3fb950; --red: #f85149; --amber: #d29922; --violet: #a371f7; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 22px 60px; background: var(--bg); color: var(--ink);
+         font: 14px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 25px; letter-spacing: -.01em; }
+  h2 { margin: 34px 0 10px; font-size: 17px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { margin: 20px 0 6px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+  p, li { color: #cfd8e3; }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  code { background: #1c222c; padding: 1px 5px; border-radius: 4px; color: #c9d6e4; }
+  .sub { color: var(--dim); font-size: 13px; }
+  .verdict { margin: 16px 0 6px; padding: 14px 16px; background: var(--panel);
+             border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 8px; }
+  .verdict b { color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 12.5px; }
+  th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+  .warn { color: var(--amber); }
+  .note { background: #161d27; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
+  .note h4 { margin: 0 0 4px; font-size: 13px; color: #fff; }
+  .kv { display: grid; grid-template-columns: 210px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--dim); }
+  pre { background: #10151d; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+        overflow-x: auto; font-size: 12px; line-height: 1.5; color: #c9d6e4; }
+  ul.tight { margin: 6px 0; padding-left: 20px; }
+  ul.tight li { margin: 3px 0; }
+  .tag { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); }
+  .t-landed { color: var(--green); border-color: #1f4d2b; }
+  .t-unlanded { color: var(--red); border-color: #5c2327; }
+  .t-none { color: var(--dim); }
+  .scroll { overflow-x: auto; }
+  @media (max-width: 760px) { .kv { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Every CSS and module split, and where each one stands</h1>
+<p class="sub">Row 736. Tree <code>one-report-page-no-code-every-css-and-82bd37</code>, branch
+<code>wtgui/one-report-page-no-code-every-css-and-82bd37</code>, cut from
+<code>20261129_0638_TASK-736_one-report-page-no-code</code>. Measured on 2026-11-29 at 07:14 EST against
+main <code>e5f3ffb5</code> (1.202.3), 140 worktrees. Docs only: no source file, sheet or version was changed
+by this row. Every number below was read from git or from a gate in this tree, not from memory, and every
+file over 800 lines in <code>lib/</code>, <code>public/</code> and <code>public/core/</code> has a row.</p>
+
+<div class="verdict">
+<b>The CSS split is finished and landed. The module splits are not:</b> three files still carry cuts that no
+landing has taken. <code>lib/jobs.js</code> has <b>5 of its 8 jobs cuts on main</b>;
+<b>2 more sit in a live port tree on top of main</b> (<code>lib/jobs/post-run.js</code>,
+<code>lib/jobs/restore.js</code>), and <b>1, <code>lib/jobs/job-record.js</code>, was stranded on a branch
+<b>187 commits behind main</b> until the same port tree re-cut it at <code>3dd2a740</code></b>.
+<code>public/board-scaffold.js</code> still holds three cuts
+(1,359 lines) that live only on a branch <b>108 commits behind main</b>. <code>public/app.js</code> has one
+cut that has not landed, <code>public/board/hot.js</code> (215 lines), on a branch <b>2,582 commits behind
+main</b>. Everything else over 800 lines is
+either an extraction that landed or a file no branch has cut. Of the 44 files measured, 34 are landed cuts or
+landed sheets, 4 carry a cut that has not landed, 4 have no cut named on any ref, and 2 are the page and its map
+rather than modules.
+</div>
+
+<h2>1. What was measured, and how</h2>
+<div class="kv">
+  <div>the inventory</div><div>44 files over 800 lines in <code>lib/</code>, <code>public/</code> and <code>public/core/</code>, by
+  <code>git ls-files lib public | xargs wc -l</code>. Sorted largest first in each table, not by path.</div>
+  <div>the last commit</div><div><code>git log -1 --format='%h %ad' --date=short -- &lt;file&gt;</code>, per the brief. This is the file's last
+  commit, which for a split target is the last landing that touched it. The split that landed is named in the evidence column.</div>
+  <div>the unlanded test</div><div><code>git log --all --not main --diff-filter=A --name-only -- lib public</code> lists every file any ref
+  added and main did not. 231 such commits add 256 unique paths; 25 are source files, and 17 of those are module extractions.
+  Each was then tested with <code>git cat-file -e main:&lt;path&gt;</code>. A split that lands leaves its module on main; a split that
+  does not has an added file that main cannot resolve, which is the measure used here rather than a remembered branch name.</div>
+  <div>branch position</div><div><code>git rev-list --count main..&lt;branch&gt;</code> and <code>&lt;branch&gt;..main</code>, for the carriers
+  in section 6. "Main is ahead" means the behind count is above zero.</div>
+  <div>the CSS proof</div><div><code>node tools/verify-css-split.mjs --stream</code> in this tree. It is the repo's own rule-multiset gate,
+  not a count of brace characters.</div>
+  <div>the trees</div><div><code>git worktree list</code>, 140 entries, to say which carriers have a tree on disk.</div>
+</div>
+<p>One reading in the brief does not survive the measurement, and the measured value is used:
+<code>public/style.css</code> at <code>623f3864</code>, the pre-split revision the gate pins, is <b>7,880 lines</b>, not 7,570. The rule
+count in the brief, <b>3,061</b>, is the gate's own number at that same revision and matches.</p>
+<p>Re-read for the landing against main <code>c22676e7</code>: all 44 rows and their line counts are unchanged, and the
+gate reads the same. Four claims were corrected where refs had moved: the unlanded commit count (225 to 231, at the
+same 256 paths), the row 644 port tree's tip and counts, <code>lib/jobs/job-record.js</code> getting a second home on
+that port tree, and <code>public/app.js</code>'s unlanded <code>public/board/hot.js</code> cut, which section 4 and
+section 6 previously missed.</p>
+
+<h2>2. The CSS surface: two rounds, both landed</h2>
+<p>The stylesheet was cut twice, not once. The first cut took the one file into 19 per-surface sheets; the second
+cut re-cut those sheets into the set the page loads today. Both landed. The gate in this tree is the proof of the
+second round: it reads the page as <b>18 sheets and 3,429 rules</b>, and its pin half passes. The two
+<code>public/core/*.css</code> cards are outside the page's 18 and outside the gate, as the pin report says.</p>
+
+<table>
+  <tr><th>round</th><th>what it did</th><th>where it landed</th><th class="num">main</th><th>standing</th></tr>
+  <tr><td>1</td><td><code>public/style.css</code> into 19 per-surface sheets, every rule verbatim</td>
+      <td>PR #940, 1.191.0</td><td class="num"><code>db287788</code></td>
+      <td><span class="tag t-landed">landed</span> 3,061 rules identical; the file is gone from main</td></tr>
+  <tr><td>2</td><td>the 19 sheets into the 18 the page links: <code>jobs.css</code>, <code>turns.css</code>,
+      <code>rowstrips.css</code> and <code>late.css</code> gone, <code>console-head.css</code>, <code>console-turns.css</code>,
+      <code>model-menu.css</code> and <code>utilities.css</code> added</td>
+      <td>1.197.1 (#954) and later landings</td><td class="num"><code>8a73cbbb</code></td>
+      <td><span class="tag t-landed">landed</span> gate reads 18 sheets / 3,429 rules, pin PASS</td></tr>
+</table>
+
+<h3>Sheets still over 800 lines</h3>
+<table>
+  <tr><th>file</th><th class="num">lines</th><th>last commit</th><th>standing</th><th>evidence</th></tr>
+  <tr><td><code>public/board-table.css</code></td><td class="num">2,423</td><td><code>4fc21b76</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a round-2 sheet: the board table came out of the first round's <code>board.css</code> and <code>rows.css</code> at 1.197.1.
+      Holds 822 rules today, the largest sheet. No later cut names it.</td></tr>
+  <tr><td><code>public/initiatives.css</code></td><td class="num">1,681</td><td><code>1477b8bd</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>created by #940, 439 rules at 1.197.1 and 488 today. Second-largest sheet; no later cut names it.</td></tr>
+  <tr><td><code>public/console.css</code></td><td class="num">1,158</td><td><code>f44d411e</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>created by #940; the round-2 console split moved its head to <code>console-head.css</code> (65 rules) and its turns to
+      <code>console-turns.css</code> (213 rules). 377 rules remain. No later cut names it.</td></tr>
+</table>
+
+<div class="note">
+<h4>The gate is half green today, and the red half is not a split defect</h4>
+<pre>PASS  pin:    every sheet the page links holds exactly the rules the pin measured: 3429 rules in 18 sheets
+FAIL  origin: 0 lost, 21 moved to chart.css, 1 edited (2 accepted), 225 borrowed at the split, 117 added since</pre>
+<p>The pin half passes at HEAD. The origin half exits 1 because one rule has been edited since the split and is not in the
+gate's accepted-edit list: <code>@container (min-width:1000px) #as-initiatives .init-card:not(.is-titlecard)</code> in
+<code>initiatives.css</code>. Its grid template was edited in place while the sheet grew. Two other edits
+(<code>.turnover-form .turnover-body</code> at 1.197.3, <code>.as-qpane .as-task-agent .as-task-agent-thread</code> at 1.193.0)
+are accepted and printed. This is a bookkeeping miss against a rule the split moved faithfully, not a lost or
+duplicated rule. This row does not change it.</p>
+</div>
+
+<h2>3. lib/: 17 files over 800 lines</h2>
+<table>
+  <tr><th>file</th><th class="num">lines</th><th>last commit</th><th>standing</th><th>evidence</th></tr>
+  <tr><td><code>lib/jobs.js</code></td><td class="num">7,285</td><td><code>7436aac0</code> 2026-11-29</td>
+      <td><span class="tag t-unlanded">partial</span></td>
+      <td><b>5 cuts landed</b> at #954: <code>console-lines.js</code>, <code>control.js</code>, <code>gateway.js</code>,
+      <code>persist.js</code>, <code>tree-record.js</code>. <b>The row 644 port tree</b>
+      (<code>87678f41</code>, 13 ahead / 0 behind main) carries the next batch: <code>post-run.js</code> 141,
+      <code>restore.js</code> 171, <code>job-record.js</code> 121, <code>run-words.js</code> 27, <code>line-seq.js</code> 24,
+      <code>live-status.js</code> 25, <code>steer-vocabulary.js</code> 25, and <code>control.js</code> +344; jobs.js reads
+      6,610 there. <b>The campaign's last cut, <code>job-record.js</code></b>, still sits at 117 on
+      <code>wtgui/read-row-738-s-detail-first-973f17</code>, 187 behind main, and the port tree has re-cut it at 121
+      (<code>3dd2a740</code>), so it is no longer homeless.</td></tr>
+  <tr><td><code>lib/assistant.js</code></td><td class="num">6,170</td><td><code>bd8769b0</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>4 cuts landed at #962: <code>element.js</code>, <code>queue-ops.js</code>, <code>briefing.js</code>,
+      <code>apply.js</code>, plus the earlier per-assistant modules. 27 modules in <code>lib/assistant/</code>. No unlanded cut adds a
+      file from it. Still 6,170 lines, the largest lib module.</td></tr>
+  <tr><td><code>lib/assistant/queue-ops.js</code></td><td class="num">1,798</td><td><code>163bfaab</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>the cut itself (cut 2 of 4, #962). Largest module after its own cut. No later cut names it.</td></tr>
+  <tr><td><code>lib/initiatives.js</code></td><td class="num">1,296</td><td><code>1477b8bd</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>2 cuts landed: <code>lib/initiative-order.js</code> (row 520) and <code>lib/initiative-tag-ops.js</code>. Still 1,296.</td></tr>
+  <tr><td><code>lib/waves.js</code></td><td class="num">1,294</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-unlanded">partial</span></td>
+      <td>2 cuts landed: <code>lib/wave-views.js</code> and <code>lib/wave-lanes.js</code>. <b>1 unlanded</b>:
+      <code>lib/wave-auto.js</code> (148 lines) on <code>wtgui/waves-auto-split</code> <code>f0468597</code>, 1 ahead / 98 behind;
+      waves.js reads 1,153 there.</td></tr>
+  <tr><td><code>lib/collision-book.js</code></td><td class="num">1,194</td><td><code>91f05fc0</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>the cut itself: row 508 moved the collision book out of <code>lib/collisions.js</code> behind its existing exports, at #954.</td></tr>
+  <tr><td><code>lib/assistant/apply.js</code></td><td class="num">1,157</td><td><code>bd8769b0</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td><td>the cut itself (cut 4 of 4, #962). No later cut names it.</td></tr>
+  <tr><td><code>lib/collision-detect.js</code></td><td class="num">1,153</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>the cut itself: row 507, out of <code>lib/collisions.js</code>, at #954.</td></tr>
+  <tr><td><code>lib/task-pipeline-drive.js</code></td><td class="num">1,148</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>2 cuts landed: <code>lib/task-pipeline-tree.js</code> and <code>lib/task-pipeline-document.js</code>; the 46 exported names
+      are unchanged.</td></tr>
+  <tr><td><code>lib/task-pipeline-document.js</code></td><td class="num">1,113</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>the cut itself, out of <code>lib/task-pipeline-drive.js</code>. No later cut names it.</td></tr>
+  <tr><td><code>lib/assistant/queue.js</code></td><td class="num">1,078</td><td><code>40c43f30</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>2 cuts landed (row 536): <code>lib/assistant/queue-read.js</code> (the read model and the settle) and
+      <code>lib/assistant/queue-hold.js</code> (the run, the holds, the order).</td></tr>
+  <tr><td><code>lib/restart-controller.js</code></td><td class="num">979</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>the cut itself: <code>lib/restart-controller.js</code> is where the restart controller landed, re-exported through
+      <code>lib/restart.js</code>. No later cut names it.</td></tr>
+  <tr><td><code>lib/wave-evidence.js</code></td><td class="num">966</td><td><code>4f08a6d1</code> 2026-11-24</td>
+      <td><span class="tag t-none">not split</span></td>
+      <td>added whole on 2026-11-21 by the wave-gate evidence work; no commit subject on any ref names a cut of it.</td></tr>
+  <tr><td><code>lib/scheduler-lifecycle.js</code></td><td class="num">966</td><td><code>f8e372fb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>the cut itself: the scheduler's lifecycle, out of <code>lib/scheduler.js</code>, which keeps its constructor and read queue.
+      No later cut names it.</td></tr>
+  <tr><td><code>lib/assistant/element.js</code></td><td class="num">948</td><td><code>163bfaab</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>the cut itself (cut 1 of 4, #962). No later cut names it.</td></tr>
+  <tr><td><code>lib/assistant/briefing.js</code></td><td class="num">922</td><td><code>e182edff</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td><td>the cut itself (cut 3 of 4, #962). No later cut names it.</td></tr>
+  <tr><td><code>lib/worktrees.js</code></td><td class="num">907</td><td><code>4cefdeb3</code> 2026-11-12</td>
+      <td><span class="tag t-none">not split</span></td>
+      <td>added whole on 2026-10-29 for the release request; no commit subject on any ref names a cut of it.</td></tr>
+</table>
+
+<h2>4. public/: 25 files over 800 lines</h2>
+<table>
+  <tr><th>file</th><th class="num">lines</th><th>last commit</th><th>standing</th><th>evidence</th></tr>
+  <tr><td><code>public/app.js</code></td><td class="num">11,289</td><td><code>f44d411e</code> 2026-11-28</td>
+      <td><span class="tag t-unlanded">partial</span></td>
+      <td>the most-cut file in the repo: the eight cuts of row 525 landed at #954 (<code>board/approvals.js</code>,
+      <code>board/replies.js</code>, <code>board/spawn.js</code>, <code>board/worktrees.js</code>, <code>board/merge.js</code>,
+      <code>board/anchor.js</code>, <code>board/columns.js</code>, <code>settings-window.js</code>), on top of the earlier
+      <code>board-scaffold.js</code>, <code>settings.js</code> and core modules. <b>One cut has not landed</b>:
+      <code>public/board/hot.js</code> (215 lines) at <code>73d446c5</code>, on <code>wtgui/refactor-implementation-fc6110</code>,
+      2,582 behind main. Still 11,289
+      lines, the largest module on the page.</td></tr>
+  <tr><td><code>public/assistant.js</code></td><td class="num">10,025</td><td><code>1477b8bd</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>1 cut landed at #954: <code>public/assistant/watches.js</code>. Still 10,025, the second-largest. No unlanded cut adds a
+      file from it.</td></tr>
+  <tr><td><code>public/settings-window.js</code></td><td class="num">3,918</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>the cut itself: row 525 moved the whole Settings window out of <code>public/app.js</code>. The largest single cut result;
+      no later cut names it.</td></tr>
+  <tr><td><code>public/board-scaffold.js</code></td><td class="num">3,254</td><td><code>4fc21b76</code> 2026-11-28</td>
+      <td><span class="tag t-unlanded">partial</span></td>
+      <td>3 cuts <b>unlanded</b> on <code>20261128_1208_HON5PN-5_module-separation-public</code> (<code>59357e93</code>, 31 ahead /
+      108 behind): <code>board/project-rules.js</code> 263, <code>board/project-cleanup.js</code> 507, <code>board/row-cards.js</code>
+      589. board-scaffold.js reads 2,013 there. Main still holds the rules chip (<code>rulesCaps</code>, <code>rulesFor</code>,
+      <code>rulesBarOpen</code> and the rest) and the cleanup and row-card surfaces.</td></tr>
+  <tr><td><code>public/pipeline-map.html</code></td><td class="num">2,593</td><td><code>d5872bed</code> 2026-11-07</td>
+      <td><span class="tag t-none">not split</span></td>
+      <td>the pipeline map page, script and styles inline. A page, not a module: no commit subject on any ref names a cut, and the
+      split campaigns cover modules and sheets.</td></tr>
+  <tr><td><code>public/board-table.css</code></td><td class="num">2,423</td><td><code>4fc21b76</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>see the CSS table in section 2.</td></tr>
+  <tr><td><code>public/index.html</code></td><td class="num">1,878</td><td><code>1477b8bd</code> 2026-11-29</td>
+      <td><span class="tag t-none">not split</span></td>
+      <td>the page shell: it links the sheets and loads the modules. There is nothing to cut out of a loader; no subject names one.</td></tr>
+  <tr><td><code>public/board/console-stream.js</code></td><td class="num">1,669</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut at #954: the console's stream, reasoning and docked console, out of <code>board/console.js</code>. Largest
+      public/board module; no later cut names it.</td></tr>
+  <tr><td><code>public/board/console-rows.js</code></td><td class="num">1,428</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut at #954: the console's writers, marching tail and copy buttons. No later cut names it.</td></tr>
+  <tr><td><code>public/initiatives.css</code></td><td class="num">1,681</td><td><code>1477b8bd</code> 2026-11-29</td>
+      <td><span class="tag t-landed">landed</span></td><td>see the CSS table in section 2.</td></tr>
+  <tr><td><code>public/console.css</code></td><td class="num">1,158</td><td><code>f44d411e</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>see the CSS table in section 2.</td></tr>
+  <tr><td><code>public/board/anchor.js</code></td><td class="num">1,086</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut at #954: the liveness ranking, the reading anchor and the board's hygiene, out of <code>public/app.js</code>.</td></tr>
+  <tr><td><code>public/board/replies.js</code></td><td class="num">1,037</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>a landed cut at #954: the reply queue and the send and steer paths, out of <code>public/app.js</code>.</td></tr>
+  <tr><td><code>public/board/conversation.js</code></td><td class="num">1,007</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>a landed cut at #954: the card and the update path.</td></tr>
+  <tr><td><code>public/board/approvals.js</code></td><td class="num">994</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>a landed cut at #954: the approval dock and the permission box, out of <code>public/app.js</code>.</td></tr>
+  <tr><td><code>public/clarify-history.js</code></td><td class="num">987</td><td><code>58ef9762</code> 2026-11-24</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>the DOM half; its pure half landed in <code>public/core/clarify-history.js</code> on 2026-11-19. Still 987, no later cut named.</td></tr>
+  <tr><td><code>public/settings.js</code></td><td class="num">877</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut on 2026-11-08: the settings appliers, out of <code>public/app.js</code>. No later cut names it.</td></tr>
+  <tr><td><code>public/pipeline-flow.js</code></td><td class="num">875</td><td><code>61652bf1</code> 2026-11-06</td>
+      <td><span class="tag t-none">not split</span></td>
+      <td>the flow drawing, added whole on 2026-11-03. No commit subject on any ref names a cut.</td></tr>
+  <tr><td><code>public/board/spawn.js</code></td><td class="num">875</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td><td>a landed cut at #954: the add-agent bar, model picker and spawn recovery, out of <code>public/app.js</code>.</td></tr>
+  <tr><td><code>public/board/row-order.js</code></td><td class="num">869</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut at #954: the age column, the stabilise hold, the re-rank and the drawing path, out of
+      <code>public/render-projects.js</code>.</td></tr>
+  <tr><td><code>public/board/project-row.js</code></td><td class="num">856</td><td><code>4fc21b76</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut at #954: the turnover containers, the children under their parent and the row, out of
+      <code>public/render-projects.js</code>.</td></tr>
+  <tr><td><code>public/pipeline-modal.js</code></td><td class="num">851</td><td><code>d5872bed</code> 2026-11-07</td>
+      <td><span class="tag t-none">not split</span></td>
+      <td>the modal shell around the flow drawing, added whole on 2026-11-03. No commit subject on any ref names a cut.</td></tr>
+  <tr><td><code>public/board/job-line.js</code></td><td class="num">827</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut at #954: the console's job lines and the card's console frame.</td></tr>
+  <tr><td><code>public/board/worktrees.js</code></td><td class="num">809</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut at #954: the tree list, its delete and rename, and the child tree's cut, out of <code>public/app.js</code>.</td></tr>
+  <tr><td><code>public/permissions-history.js</code></td><td class="num">804</td><td><code>bfd36318</code> 2026-11-26</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>the DOM half; its pure half landed in <code>public/core/permissions-history.js</code> on 2026-11-25. Still 804, no later cut named.</td></tr>
+</table>
+
+<h2>5. public/core/: 2 files over 800 lines</h2>
+<table>
+  <tr><th>file</th><th class="num">lines</th><th>last commit</th><th>standing</th><th>evidence</th></tr>
+  <tr><td><code>public/core/waves-lane.js</code></td><td class="num">833</td><td><code>8a73cbbb</code> 2026-11-28</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a core module added whole on 2026-11-21 for the wave lanes; loaded at <code>public/index.html:1427</code>. No later cut names it.</td></tr>
+  <tr><td><code>public/core/console-format.js</code></td><td class="num">828</td><td><code>9fe40fd2</code> 2026-11-14</td>
+      <td><span class="tag t-landed">landed</span></td>
+      <td>a landed cut: the diff window and the folded file body moved out of <code>app.js</code> on 2026-10-26. No later cut names it.</td></tr>
+</table>
+
+<h2>6. Every branch or tree that still carries an unlanded split</h2>
+<p>Five source files have a cut that main cannot resolve. Each carrier below was measured today; "main is ahead"
+is the count of commits main has that the branch does not. The row 644 port tree is <b>live</b>: its numbers moved
+twice while this page was being measured, so its row is stamped with the commit it was read at, <code>87678f41</code>.</p>
+<table>
+  <tr><th>source</th><th>unlanded extraction</th><th>carrier branch</th><th>tip</th><th class="num">ahead / behind</th><th>main ahead?</th><th>tree</th></tr>
+  <tr><td><code>lib/jobs.js</code></td>
+      <td><code>lib/jobs/job-record.js</code> 117</td>
+      <td><code>wtgui/read-row-738-s-detail-first-973f17</code></td><td><code>f27caef2</code></td><td class="num">81 / 187</td>
+      <td><span class="bad">yes, 187</span></td>
+      <td><code>.worktrees/read-row-738-s-detail-first-973f17</code></td></tr>
+  <tr><td><code>lib/jobs.js</code></td>
+      <td><code>post-run.js</code> 141, <code>restore.js</code> 171, <code>job-record.js</code> 121, <code>run-words.js</code> 27,
+      <code>line-seq.js</code> 24, <code>live-status.js</code> 25, <code>steer-vocabulary.js</code> 25, <code>control.js</code> +344</td>
+      <td><code>wtgui/this-is-a-port-not-a-release-and-the-row-dd5875</code></td><td><code>87678f41</code></td>
+      <td class="num">13 / 0</td><td><span class="ok">no</span></td>
+      <td><code>.worktrees/this-is-a-port-not-a-release-and-the-row-dd5875</code> (live)</td></tr>
+  <tr><td><code>public/board-scaffold.js</code></td>
+      <td><code>board/project-rules.js</code> 263, <code>board/project-cleanup.js</code> 507, <code>board/row-cards.js</code> 589</td>
+      <td><code>20261128_1208_HON5PN-5_module-separation-public</code></td><td><code>59357e93</code></td>
+      <td class="num">31 / 108</td><td><span class="bad">yes, 108</span></td><td>no worktree</td></tr>
+  <tr><td><code>public/app.js</code></td>
+      <td><code>board/hot.js</code> 215</td>
+      <td><code>origin/wtgui/refactor-implementation-fc6110</code></td><td><code>861dceeb</code></td>
+      <td class="num">5 / 2582</td><td><span class="bad">yes, 2,582</span></td><td>no worktree</td></tr>
+  <tr><td><code>lib/waves.js</code></td>
+      <td><code>lib/wave-auto.js</code> 148</td>
+      <td><code>wtgui/waves-auto-split</code></td><td><code>f0468597</code></td><td class="num">1 / 98</td>
+      <td><span class="bad">yes, 98</span></td><td>no worktree</td></tr>
+  <tr><td><code>server.js</code></td>
+      <td><code>lib/scan-roots.js</code>, <code>lib/worktree-dir-name.js</code>, <code>lib/changelog-read.js</code></td>
+      <td><code>wtgui/cut-3-of-server-js-s-five-on-this-same-94da0d</code></td><td><code>08b8307f</code></td>
+      <td class="num">20 / 108</td><td><span class="bad">yes, 108</span></td>
+      <td><code>.worktrees/cut-3-of-server-js-s-five-on-this-same-94da0d</code></td></tr>
+  <tr><td><code>server.js</code></td>
+      <td>the three above plus <code>lib/held-failure-log.js</code></td>
+      <td><code>wtgui/cut-4-of-server-js-s-five-on-this-same-19ada7</code></td><td><code>fdd341b0</code></td>
+      <td class="num">23 / 108</td><td><span class="bad">yes, 108</span></td>
+      <td><code>.worktrees/cut-4-of-server-js-s-five-on-this-same-19ada7</code></td></tr>
+  <tr><td><code>server.js</code></td>
+      <td>the four above plus <code>lib/stage-timer.js</code>; server.js 9,293 to 9,019</td>
+      <td><code>wtgui/cut-5-of-server-js-s-five-resumed-after-4a0749</code></td><td><code>40be15b2</code></td>
+      <td class="num">26 / 108</td><td><span class="bad">yes, 108</span></td>
+      <td><code>.worktrees/cut-5-of-server-js-s-five-resumed-after-4a0749</code></td></tr>
+  <tr><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td>
+      <td>the row 644 residue: the three jobs cuts and the four vocabulary modules</td>
+      <td>the turnover branch itself</td><td><code>5e109eb7</code></td><td class="num">80 / 187</td>
+      <td><span class="bad">yes, 187</span></td>
+      <td><code>.worktrees/20261127_2128_TASK-403_row-403-is-the-complete</code></td></tr>
+</table>
+
+<div class="note">
+<h4>What this table says in one line</h4>
+<p>Every stranded cut is stranded the same way: it was made on a branch that has not landed, main kept moving, and the
+branch is now far enough behind that a merge would carry old work back. The port tree on main is the one carrier that
+is not behind at all, and it is the one being worked right now. The three jobs cuts were on the campaign branch
+<code>f27caef2</code>, and all three (<code>post-run.js</code>, <code>restore.js</code>, <code>job-record.js</code>) now
+have a second home in the port tree, at 141, 171 and 121 lines.</p>
+</div>
+
+<h2>7. Outside the three paths: server.js</h2>
+<p>The brief's inventory paths are <code>lib/</code>, <code>public/</code> and <code>public/core/</code>, so
+<code>server.js</code> is not one of the 44 rows. It is the largest unsplit file in the repo and its split is part of the
+same story, so it is named here rather than left out: <b>9,293 lines on main</b>, with 23 modules under
+<code>routes/</code> and three under <code>lib/http/</code> already landed. Five cuts sit on the five-cut branch line and
+strip only 274 lines in total (9,293 to 9,019 at cut 5), which is why they are not on the critical path. All five are
+listed in section 6 with their carriers.</p>
+
+<h2>8. What is not split, and why</h2>
+<ul class="tight">
+  <li><b>Four modules</b> have no cut named in any commit subject on any ref: <code>lib/wave-evidence.js</code> (966),
+  <code>lib/worktrees.js</code> (907), <code>public/pipeline-flow.js</code> (875), <code>public/pipeline-modal.js</code> (851).
+  Each was added whole by a feature commit and has not been named by a split row.</li>
+  <li><b>Two files are not modules:</b> <code>public/index.html</code> (1,878) is the page that loads the sheets and modules, and
+  <code>public/pipeline-map.html</code> (2,593) is a generated page with its script and styles inline. Cutting either would
+  move the loader or the page, not a surface.</li>
+  <li><b>Three sheets are landed sheets, not split targets:</b> <code>board-table.css</code>, <code>initiatives.css</code> and
+  <code>console.css</code> are the output of the CSS rounds, and no later cut names them. They are large because the surfaces
+  they own are large, not because a cut was missed.</li>
+  <li><b>Two core modules are landed cuts</b> that are still over 800: <code>core/waves-lane.js</code> and
+  <code>core/console-format.js</code>. They are the destination of a cut, not a source of one.</li>
+</ul>
+
+<h2>9. What this page does not claim</h2>
+<p>It does not claim a cut is complete because a branch exists: only the extraction files are evidence, and section 6
+lists every one that main cannot resolve. It does not claim a file is unsplit because no subject names it: that is a
+measurement of the subject lines on every ref, and the tables say so in those words. It does not read the queue file:
+the rows named here (507, 508, 520, 525, 536, 644, 713, 738) come from the commit subjects and the reports that landed
+with them, and the row 738 port is described by its branch, not by the row's text. It says nothing about where the four
+carrier branches should go; that is the reader's call.</p>
+
+<h2>10. Re-measuring this page</h2>
+<pre>git ls-files lib public | grep -E '\.(js|css|html)$' | xargs wc -l | awk '$1&gt;800'
+git log -1 --format='%h %ad %s' --date=short -- &lt;file&gt;
+git log --all --not main --diff-filter=A --name-only --format='COMMIT|%h|%ad|%s' --date=short -- lib public
+git cat-file -e main:&lt;added path&gt;   # fails on an unlanded extraction
+git rev-list --count main..&lt;branch&gt; ; git rev-list --count &lt;branch&gt;..main
+node tools/verify-css-split.mjs --stream
+git worktree list</pre>
+<p>The inventory above was produced by those commands in this tree at <code>e5f3ffb5</code>. The port tree's row was
+re-read at <code>87678f41</code>; if it has moved since, its counts will differ by the cuts it has taken, and the
+command above is how to read them again.</p>
+
+<p class="sub">Sources: <code>git ls-files</code>, <code>wc -l</code>, <code>git log --diff-filter=A</code> and
+<code>git rev-list</code> on this checkout; <code>tools/verify-css-split.mjs</code> at HEAD;
+<code>tools/css-split-pin.txt</code> (18 sheets, 3,429 rules); <code>docs/reports/css-split-review-2026-11-28.html</code>
+and <code>docs/reports/css-split-pin-2026-11-28.html</code> for the two CSS rounds; <code>git worktree list</code> for the
+140 trees. Page written 2026-11-29 on <code>wtgui/one-report-page-no-code-every-css-and-82bd37</code>, cut from
+<code>20261129_0638_TASK-736_one-report-page-no-code</code>. No source, sheet or version was changed by this row.</p>
+
+</main>
+</body>
+</html>
