@@ -105,7 +105,7 @@ run(picked.map((p) => path.join(root, p.file)));
 
 function run(files) {
   const started = Date.now();
-  const res = spawnSync(process.execPath, ["--test", "--test-concurrency=4", ...files], { cwd: root, stdio: "inherit" });
+  const res = spawnSync(process.execPath, ["--test", "--test-concurrency=4", "--test-timeout=600000", ...files], { cwd: root, stdio: "inherit" });
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`test:changed - ${files.length} file(s), ${seconds}s, exit ${res.status ?? "?"}`);
   process.exit(res.status ?? 1);
