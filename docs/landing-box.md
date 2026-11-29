@@ -27,8 +27,10 @@ everyone to ignore the chip if it accused that run.
 - `gh pr create` (the branch was pushed to open it)
 - `npm run land:one`, `npm run land:pr`, `node tools/land-one.mjs`, `node tools/land-pr.mjs`
 
-A mention of the word push in prose is not evidence. A `grep` for `land:one` is not evidence. The first such call
-sets `pushedAt` on the job, so the answer survives the tool-timing cap and a restart.
+A mention of the word push in prose is not evidence. A `grep` for `land:one` is not evidence. A push that FAILED is
+not evidence either: the call is recorded when it starts and `pushedAt` is set only when it completes without an
+error, so a refused push leaves the landing in the box. The answer lives on the job, so it survives the tool-timing
+cap and a restart.
 
 A run held for a gateway slot (`waiting`, the 429 cap) is not judged: that hold is the gateway's, not the landing's.
 A settled run is not judged at all.

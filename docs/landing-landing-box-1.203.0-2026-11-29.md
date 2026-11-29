@@ -29,9 +29,11 @@ The box therefore judges two facts the run's own record carries rather than read
    that orders push plus a pull request. Every worker brief carries a LANDING paragraph, so a bare `merge` or `PR`
    would flag a feature still building at minute 15; the predicate is the narrower one and `test/watchdog.test.js`
    pins that false positive.
-2. **Has it pushed?** a tool call that ran `git push`, `gh pr create`, or one of the landing commands. A word in
-   prose is not evidence and neither is a `grep` for `land:one`. The first such call sets `pushedAt`, so the answer
-   survives the 200-entry tool-timing cap and a restart.
+2. **Has it pushed?** a tool call that ran `git push`, `gh pr create`, or one of the landing commands and completed
+   without an error. A word in prose is not evidence, a `grep` for `land:one` is not evidence, and a refused push is
+   not evidence: the call is recorded when it starts and `pushedAt` is set only on a clean completion, so a landing
+   whose push failed stays in the box. The answer lives on the job, so it survives the 200-entry tool-timing cap and
+   a restart.
 
 The repair is named on the card, not implied: `cancel this run and re-issue it mechanically with land:one - one
 command fetches, bumps above main, pushes the branch and its tag in one push, opens one PR and lands it, and runs no
@@ -45,7 +47,7 @@ that exemption the box would tell the reader to re-issue a landing the brief for
 
 ## The gate and what it asserted
 
-`test/watchdog.test.js`, 15 tests, all passing. The row's own fixtures:
+`test/watchdog.test.js`, 17 tests, all passing. The row's own fixtures:
 
 - the panel's merge prompt at **3 minutes**, no push -> `landingBoxOf` answers null and the chip is empty;
 - the same job at **16 minutes** -> `{state: "landing-unpushed", minutes: 16, boxMinutes: 15, repair: ...}`, and the
@@ -53,16 +55,17 @@ that exemption the box would tell the reader to re-issue a landing the brief for
   land:one` in its title.
 
 The same file pins the boundary (14 draws nothing, 15 flags), the push evidence (`git push`, `gh pr create`,
-`npm run land:one`), the durable `pushedAt`, the plain-word false positive, a generic worker brief, a local-only
-merge prompt, this tree's own scoped local brief, a settled run, a 429 `waiting` hold, a record with no clock, and
-the sweep emitting once per appear and once per clear.
+`npm run land:one`), the durable `pushedAt`, a refused push staying in the box, the completion gate that sets
+`pushedAt` only on a clean push, the plain-word false positive, a generic worker brief, a local-only merge prompt,
+this tree's own scoped local brief, a settled run, a 429 `waiting` hold, a record with no clock, and the sweep
+emitting once per appear and once per clear.
 
 Focused run beside the new file, all passing:
 
 ```
 node --test test/watchdog.test.js test/stuck-turn-chip.test.js test/stuck-turn-reaper.test.js \
   test/docs-shape-scan.test.js test/pipeline-chip.test.js test/steerable.test.js
-tests 60 | pass 60 | fail 0
+tests 62 | pass 62 | fail 0
 ```
 
 The docs gate, with the new page and `AGENTS.md` in the same run:
