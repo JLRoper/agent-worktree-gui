@@ -73,13 +73,16 @@ test("the Repo tab explains T, R and I, and what a lift does and does not change
   assert.match(kinds, /No push is made, no branch or commit moves/, "a lift moves nothing");
 });
 
-test("the Repo tab explains the turnover, rules and cleanup chips, and nothing more", () => {
+test("the Repo tab explains the turnover, gate, rules and cleanup chips, and nothing more", () => {
   assert.match(repo, /id="chips-heading"/, "the chips have a heading row");
   const chips = words(block("settings-glossary-chips"));
-  for (const chip of ["turnover:", "rules:", "cleanup:"]) assert.match(chips, new RegExp(chip.replace(":", "\\:")), `${chip} is explained`);
+  for (const chip of ["turnover:", "gate:", "rules:", "cleanup:"]) assert.match(chips, new RegExp(chip.replace(":", "\\:")), `${chip} is explained`);
   assert.match(chips, /the checkout's own branch/);
   assert.match(chips, /local turnover branch - ask if none exist/);
   assert.match(chips, /merges back into it locally, with no push and no pull request/);
+  assert.match(chips, /reads "not set" until the reader records one/, "the gate chip's unrecorded state is named");
+  assert.match(chips, /DETECTED from the checkout/, "the gate editor's candidates are named");
+  assert.match(chips, /Nothing in the chip or the bar ever runs a command/, "the chip records, it never runs");
   assert.match(chips, /drawn at zero too/, "the rules chip is drawn even at zero");
   assert.match(chips, /first line first/, "the rules are read in order");
   assert.match(chips, /Reads every worktree of the project and plans a sweep/);

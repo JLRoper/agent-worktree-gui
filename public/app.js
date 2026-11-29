@@ -198,6 +198,8 @@ window.WMApp.scaffold = {
   refreshTurnoverChip, turnoverLine, turnoverBarHtml, toggleTurnoverBar, closeTurnoverBar, saveProjectTurnover,
   turnoverKinds, turnoverKindLabel, turnoverKindShort, turnoverKindSentence, turnoverPolicySentence,
   turnoverPolicies, turnoverPolicyFor, turnoverPolicyLabel, turnoverPolicyLine, saveProjectTurnoverPolicy,
+  gateOf, gateBarOpen, gateChipSig, gateChipHtml, refreshGateChip, gateSummary, gateLine, gateBarHtml,
+  toggleGateBar, closeGateBar, addGateVerify, dropGateVerify, gateVerifyTyped, saveProjectGate, gatePolicies, gatePolicyLabel,
   boardOf, boardBarOpen, boardChipSig, boardChipHtml, refreshBoardChip, boardLine, boardBarHtml,
   toggleBoardBar, closeBoardBar,
   cleanupOf, cleanupRuns, cleanupChipSig, cleanupChipHtml, refreshCleanupChip, refreshCleanupUi, cleanupBarHtml,
@@ -577,6 +579,15 @@ const state = {
   turnoverPolicyLabels: null,
   turnoverKinds: null,
   turnoverKindLabels: null,
+  // The gate bar's own edit state (`gateBar`), the candidate commands its selects draw, and the policy ids, words and
+  // default `/api/project-gate` answered with (null until the first read, like the turnover bar's).
+  gateBar: null,
+  gateCandidates: [],
+  gateDetected: null,
+  gateCaps: null,
+  gatePolicies: null,
+  gatePolicyLabels: null,
+  gateDefaultPolicy: null,
   spawn: {},
   paused: false,
   es: null,
@@ -6346,6 +6357,43 @@ document.addEventListener("click", async (e) => {
     e.stopPropagation();
     e.preventDefault();
     closeTurnoverBar(rtClose.dataset.turnoverClose);
+    return;
+  }
+  // The gate chip and the editor it opens. Same rule as the chips beside it: the press stops here, and each control
+  // carries its own attribute so save, add, drop and close cannot answer one press between them.
+  const rgate = e.target.closest("[data-gate-project]");
+  if (rgate) {
+    e.stopPropagation();
+    e.preventDefault();
+    void toggleGateBar(rgate.dataset.gateProject);
+    return;
+  }
+  const rgSave = e.target.closest("[data-gate-save]");
+  if (rgSave) {
+    e.stopPropagation();
+    e.preventDefault();
+    void saveProjectGate(rgSave.dataset.gateSave);
+    return;
+  }
+  const rgAdd = e.target.closest("[data-gate-add]");
+  if (rgAdd) {
+    e.stopPropagation();
+    e.preventDefault();
+    addGateVerify(rgAdd.dataset.gateAdd);
+    return;
+  }
+  const rgDrop = e.target.closest("[data-gate-drop]");
+  if (rgDrop) {
+    e.stopPropagation();
+    e.preventDefault();
+    dropGateVerify(rgDrop.dataset.gateDrop, rgDrop.dataset.gateIndex);
+    return;
+  }
+  const rgClose = e.target.closest("[data-gate-close]");
+  if (rgClose) {
+    e.stopPropagation();
+    e.preventDefault();
+    closeGateBar(rgClose.dataset.gateClose);
     return;
   }
   // The clear button inside the folder search box: restore the full list and put the caret back.

@@ -203,14 +203,15 @@ function project() {
   doc.reset();
   chips.html = "<span class=chip>3 worktrees</span>";
   chips.chipsHtml = () => chips.html;
-  // `refreshChips` also refreshes the rules, board, turnover and cleanup chips in the same head line
-  // (board-scaffold.js). All four are stubbed here because THIS test measures the counts strip's own lookups; each
+  // `refreshChips` also refreshes the rules, board, turnover, gate and cleanup chips in the same head line
+  // (board-scaffold.js). All of them are stubbed here because THIS test measures the counts strip's own lookups; each
   // chip's caching is measured on its own, below. The turnover chip was missing from this list, so all three of
   // these tests died on `refreshTurnoverChip is not defined` - a red suite on main, not a defect in the counts strip.
-  // The cleanup chip joined the line later and had to be added here for the same reason.
+  // The cleanup chip joined the line later and had to be added here for the same reason, and the gate chip in row 769.
   chips.refreshRulesChip = () => {};
   chips.refreshBoardChip = () => {};
   chips.refreshTurnoverChip = () => {};
+  chips.refreshGateChip = () => {};
   chips.refreshCleanupChip = () => {};
   // The strip repaints the cleanup chip and the drop-all button beside it through one call (refreshCleanupUi in
   // board-scaffold.js), so that is the name refreshChips reaches for. Stubbed for the same reason as the four above:
