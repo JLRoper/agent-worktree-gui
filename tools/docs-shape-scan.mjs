@@ -29,6 +29,15 @@
 // An entry whose line no longer holds its shape is reported stale, so the
 // baseline cannot quietly outlive the text it describes.
 //
+// A file a tool writes as DATA is not judged at all, and that is a rule with a
+// reason rather than an allow-list entry (see GENERATED_DATA_RULES). A JSON
+// report under docs/reports holds records, not prose: its "token" keys name CSS
+// design tokens, and the credential rule read 795 of those names as stored
+// secrets at 1.199.8 - one file, 97 per cent of the gate's new hits. The rule is
+// by path with a JSON parse as its guard, and every run prints the file as "not
+// judged" with the reason beside it, so the skip is visible on the output and
+// never a quiet exemption.
+//
 //   node tools/docs-shape-scan.mjs                      scan docs/ and print by file and line
 //   node tools/docs-shape-scan.mjs docs README.md       scan the given paths instead
 //   node tools/docs-shape-scan.mjs --check              exit 1 on a new (unbaselined) hit
@@ -64,6 +73,49 @@ const TEXT_EXTENSIONS = new Set([
 
 /** Directories that never belong to a docs scan. */
 const SKIP_DIRS = new Set([".git", "node_modules", ".worktrees", "coverage", "dist", ".cache"]);
+
+/**
+ * Files the scan does not judge, by path, each with the reason it is exempt.
+ *
+ * The shapes describe PROSE: an address written into a sentence, a naked number
+ * in a table, a credential assigned in a snippet. A report a tool writes as JSON
+ * is fields, and the words in it are field names. The surface report under
+ * docs/reports is the case that forced this rule: 2,353 of its lines are
+ * `"token": "<css class>"`, the credential word names a design token, and the
+ * rule read 795 long class names as secrets. That is a wrong judgement about the
+ * file, not 795 defects to reformat, and a gate that stays red on it teaches
+ * every worker to allow-list the file, which is how the absolute-paths gate
+ * rotted.
+ *
+ * The path alone does not decide it - the file must also parse as JSON - so a
+ * prose file wearing the name, or a half-written report, is still judged.
+ */
+const GENERATED_DATA_RULES = [
+  {
+    id: "report-json",
+    // docs/reports/<name>.json, whether the scan was handed a relative or an absolute path.
+    pattern: /(^|\/)docs\/reports\/[^/]+\.json$/,
+    reason:
+      "machine-generated data: a tool writes JSON records here, so its lines are fields and not the prose the three shapes describe",
+  },
+];
+
+/**
+ * The generated-data rule that exempts a file, or null when the file is judged.
+ * The guard on the path rule is a parse: only valid JSON counts as the data a
+ * tool writes, so anything else is scanned like any other text file.
+ */
+export function generatedDataRule(file) {
+  const label = toPosix(String(file)).replace(/^\.\//, "");
+  const rule = GENERATED_DATA_RULES.find((candidate) => candidate.pattern.test(label));
+  if (!rule) return null;
+  try {
+    JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+  return rule;
+}
 
 /**
  * The words a credential is written under. Named apart from the pattern so a
@@ -354,7 +406,18 @@ function main(argv) {
   const files = [];
   for (const root of options.roots) walk(root, files);
   files.sort();
+  // A file the generated-data rule exempts is named on the output and never
+  // scanned: the rule's reason travels with the skip, so a reader can see what
+  // was not judged and why without opening the baseline.
+  const notJudged = [];
+  const judgedFiles = [];
+  for (const file of files) {
+    const rule = generatedDataRule(file);
+    if (rule) notJudged.push({ file: relLabel(file), rule: rule.id, reason: rule.reason });
+    else judgedFiles.push(file);
+  }
   const scannedLabels = new Set(files.map((file) => relLabel(file)));
+  const notJudgedLabels = new Set(notJudged.map((entry) => entry.file));
 
   // One entry justifies one hit: each key holds a pool that the hits consume in
   // order, and whatever is left in the pool describes a line that has moved or
@@ -373,7 +436,7 @@ function main(argv) {
   const staleEntries = [];
   let total = 0;
   let justified = 0;
-  for (const file of files) {
+  for (const file of judgedFiles) {
     const label = relLabel(file);
     const hits = scanFile(file, label);
     if (hits.length === 0) continue;
@@ -400,11 +463,17 @@ function main(argv) {
       // file says nothing about the lines of another.
       const label = toPosix(String(entry.path)).replace(/^\.\//, "");
       if (!scannedLabels.has(label)) continue;
+      // A file the generated-data rule exempts is not scanned, so nothing here
+      // can prove its entry stale; the "not judged" line names the file instead.
+      if (notJudgedLabels.has(label)) continue;
       staleEntries.push({ ...entry, key });
     }
   }
 
   if (!options.quiet) {
+    for (const entry of notJudged) {
+      process.stdout.write(`${entry.file}  not judged  ${entry.rule}  ${entry.reason}\n`);
+    }
     for (const entry of byFile) {
       const counts = { address: 0, digits: 0, credential: 0 };
       for (const hit of entry.hits) counts[hit.kind] += 1;
@@ -431,7 +500,7 @@ function main(argv) {
     }
   }
   process.stdout.write(
-    `scanned ${files.length} files: ${byFile.length} with hits, address ${kindTotals.address}, digit-run ${kindTotals.digits}, credential ${kindTotals.credential}, ${total} hits total (${justified} justified, ${newHits.length} new, ${staleEntries.length} stale)\n`,
+    `scanned ${files.length} files (${judgedFiles.length} judged, ${notJudged.length} not judged as generated data): ${byFile.length} with hits, address ${kindTotals.address}, digit-run ${kindTotals.digits}, credential ${kindTotals.credential}, ${total} hits total (${justified} justified, ${newHits.length} new, ${staleEntries.length} stale)\n`,
   );
 
   if (options.json) {
@@ -444,6 +513,8 @@ function main(argv) {
           roots: options.roots.map(toPosix),
           baseline: options.useBaseline ? toPosix(options.baseline) : null,
           scannedFiles: files.length,
+          judgedFiles: judgedFiles.length,
+          notJudged,
           filesWithHits: byFile.length,
           totals: {
             address: kindTotals.address,
