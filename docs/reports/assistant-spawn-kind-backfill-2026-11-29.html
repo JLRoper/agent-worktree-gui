@@ -211,6 +211,9 @@ Measured on this run:</p>
   <code>wtgui/do-the-release-not-just-the-inventory-9c7a2e</code>; 0 records carry a reason</td></tr>
 <tr><td>13:56:54</td><td>second <code>--apply</code> with the guard's <code>--force</code>, four live trees</td>
   <td>four records with <code>kindReason</code>; read back through the API in the same second</td></tr>
+<tr><td>13:59:07</td><td>the running panel's next cut saves its in-memory book again</td>
+  <td>the four reasons are gone - measured at 14:04Z: 0 of the 500 records carry one, and
+  <code>tag:4478f3</code> is back to parent, branch and tree alone. The write survived 2 minutes 13 seconds.</td></tr>
 </table>
 
 <p>The step therefore reads the panel before writing (<code>tools/backfill-branch-kinds.mjs</code>, line 97) and
