@@ -25,6 +25,7 @@ import { snapshotDelta, snapshotRowPrints, rowFingerprint } from "./lib/snapshot
 // heap (lib/sse-write.js). A stuck client is counted and dropped; EventSource reconnects and takes a fresh board.
 import { writeClientFrame } from "./lib/sse-write.js";
 import { CLIENT_LOG_PATH, createClientLog } from "./lib/client-log.js";
+import { createClientLogFile } from "./lib/client-log-file.js";
 // Every helper process this panel starts is registered here: it carries a hard ceiling and dies with its
 // scope (a job that settled, a scan, the panel on the way out). See lib/child-tree.js for the leak it ends.
 import { panelChildren } from "./lib/child-tree.js";
@@ -928,8 +929,13 @@ const SLOW_REQUESTS_KEPT = 20;
 
 // What the page's own recorder posted (lib/client-log.js): console warnings/errors and uncaught errors, bounded and
 // rate-limited. The mirror line puts a rate-limited copy in the rotating server log, because that is where a reader
-// looks after a restart; the ring in /api/diagnostics is the full answer.
-const clientLog = createClientLog({ mirror: (line) => logger.warn(line) });
+// looks after a restart; the ring in /api/diagnostics is the full answer. The sink is the durable half: errors and
+// rejections survive a crash in a capped client.log beside the server's own (lib/client-log-file.js).
+const clientLogFile = createClientLogFile({ file: path.join(config.logsDir, "client.log") });
+const clientLog = createClientLog({
+  mirror: (line) => logger.warn(line),
+  sink: (entry) => clientLogFile.append(entry),
+});
 
 // ---- memory observability ------------------------------------------------------------------------------------
 // /api/diagnostics already reported RSS; a heap climb is what actually killed the panel (2026-11-28: ~3944 MB
@@ -5439,7 +5445,7 @@ const server = createServer(async (req, res) => {
         snapshot: snapshotCache.stats(),
         board: boardCache.stats(),
         slowRequests: { thresholdMs: config.logging.slowRequestMs, kept: slowRequests.length, recent: slowRequests.slice(-10) },
-        client: clientLog.snapshot(),
+        client: { ...clientLog.snapshot(), file: { path: clientLogFile.file, bytes: clientLogFile.size() } },
         stream: { clients: clients.size, ...streamMetrics },
         memoryMB: Math.round(process.memoryUsage().rss / 1048576),
         memory: memoryReport(),
@@ -6362,6 +6368,10 @@ const server = createServer(async (req, res) => {
           ...registry.projects.map((p) => p.path),
         ],
       });
+      // The attempt may have emptied the folder or found the marker gone; either way the row that says whether Clean
+      // scratch will work is drawn from the snapshot, and the snapshot would otherwise keep the answer from before
+      // the press (and from before whatever removed the marker). Drop both texts so the next /api/state rebuilds.
+      dropBoardText();
       if (!out.ok) {
         log(`scratch NOT cleaned: ${out.error}`);
         return sendJson(res, out.refused ? 409 : 500, { ...out, freed: "0 B", paths: pathsInfo() });

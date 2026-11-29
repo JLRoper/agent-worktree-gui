@@ -221,8 +221,9 @@ const codeLines = (file) =>
 test("every *File / *Dir / *Log config key the panel reads is derived by lib/paths.js, or is source rather than state", () => {
   const derived = new Set(Object.keys(statePaths({ dataDir: "X" })));
   // Read from config but not a state file: the scratch directory is resolved beside the data directory (resolveDirs), and
-  // the two SEEDS ship with the code, next to server.js, by design (hosts.seed.json, pipelines.seed.json).
-  const notState = new Set(["scratchDir", "hostsSeedFile", "pipelinesSeedFile", "dataDirSource", "scratchDirSource"]);
+  // the SEEDS ship with the code, next to server.js, by design (hosts.seed.json, pipelines.seed.json,
+  // pipeline-bundle.seed.json). A seed is source: it is read, never written, and never lives under the data directory.
+  const notState = new Set(["scratchDir", "hostsSeedFile", "pipelinesSeedFile", "pipelineBundleSeedFile", "dataDirSource", "scratchDirSource"]);
   const missing = new Map();
   for (const file of sourceFiles()) {
     for (const { text, n } of codeLines(file)) {
@@ -758,6 +759,11 @@ test("every spawn prompt states the scratch path, and the card still shows only 
     // A run works in a git tree; `existing: true` is the spawn-in-a-tree path, so no worktree is cut for this one.
     execFileSync("git", ["-C", work, "init", "-q", "-b", "main"], { windowsHide: true });
     writeFileSync(path.join(work, "README.md"), "# probe\n");
+    // The tree must be CLEAN to take a worker: Jobs.create refuses a dirty tree so a worker's first `add` cannot
+    // sweep an uncommitted file in. Commit the seed, with an identity the test owns (a bare CI profile has none).
+    const ident = ["-c", "user.name=panel-test", "-c", "user.email=panel-test@example.invalid"];
+    execFileSync("git", ["-C", work, ...ident, "add", "README.md"], { windowsHide: true });
+    execFileSync("git", ["-C", work, ...ident, "commit", "-q", "-m", "seed"], { windowsHide: true });
     const jobs = new Jobs({
       config: {
         jobsFile: path.join(root, "state", "jobs.json"),

@@ -199,6 +199,7 @@
     "verify:waves-write": "node tools/verify-waves-write.mjs",
     "verify:wave-file-exists": "node tools/verify-wave-file-exists.mjs",
     "seed:pipeline-bundle": "node tools/seed-pipeline-bundle.mjs",
+    "pretest": "node tools/reap-test-panels.mjs --quiet",
     "test": "node --test --test-concurrency=4 test/*.test.js",
     "test:changed": "node tools/test-changed.mjs",
     "test:module": "node tools/test-module.mjs",

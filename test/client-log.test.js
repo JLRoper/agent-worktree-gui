@@ -124,3 +124,39 @@ test("a malformed call costs nothing and answers zeroes", () => {
   assert.equal(snap.kept, 0);
   assert.equal(snap.bytes, 0);
 });
+
+test("the durable sink sees errors and rejections, never console warnings", () => {
+  const c = clock();
+  const seen = [];
+  const log = createClientLog({ now: c.now, sink: (entry) => seen.push(entry) });
+  log.record("ip", {
+    page: "/?token=x",
+    entries: [
+      consoleEntry("a warning", "warn"),
+      consoleEntry("a console error", "error"),
+      { kind: "error", level: "error", text: "page boom" },
+      { kind: "rejection", text: "a reason" },
+    ],
+  });
+  assert.deepEqual(
+    seen.map((entry) => [entry.kind, entry.text, entry.page]),
+    [
+      ["error", "page boom", "/"],
+      ["rejection", "a reason", "/"],
+    ],
+  );
+  assert.equal(seen[0].at, new Date(c.now()).toISOString(), "the sink carries the arrival time");
+});
+
+test("a sink that throws does not break the ingest", () => {
+  const c = clock();
+  const log = createClientLog({
+    now: c.now,
+    sink: () => {
+      throw new Error("disk full");
+    },
+  });
+  const answer = log.record("ip", { page: "/", entries: [{ kind: "error", level: "error", text: "still recorded" }] });
+  assert.equal(answer.accepted, 1);
+  assert.equal(log.snapshot().entries[0].text, "still recorded", "the ring kept what the sink could not");
+});
