@@ -40,7 +40,6 @@
 /* The current stage is the one thing the reader came for: a lit left edge, a warmer card, and the only row carrying the
    elapsed number. Everything else is context for it. */
 .pipew-stage.is-current { border-color: #365a8c; background: #16202c; box-shadow: inset 2px 0 0 #8fb8ff; opacity: 1; }
-.pipew-n { font-family: var(--mono); font-size: 10px; color: var(--dimmer); }
 .pipew-name { font-weight: 600; min-width: 0; }
 .pipew-pos { font-family: var(--mono); font-size: 9.5px; color: var(--dimmer); white-space: nowrap; }
 /* The row is a three-column grid — the ordinal, the title, the position — and every line UNDER the title is placed by

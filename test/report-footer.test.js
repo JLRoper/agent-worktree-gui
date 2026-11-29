@@ -51,7 +51,13 @@ function rulesOf(css) {
   const out = new Map();
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
   for (const m of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    out.set(m[1].replace(/\s+/g, " ").trim(), m[2].replace(/\s+/g, " ").trim());
+    const body = m[2].replace(/\s+/g, " ").trim();
+    // One entry per selector of a list: public/blocks.css writes a shared block once under the union of the
+    // selectors that read it, and this test asks about a single selector.
+    for (const sel of m[1].split(",")) {
+      const key = sel.replace(/\s+/g, " ").trim();
+      if (key) out.set(key, body);
+    }
   }
   return out;
 }

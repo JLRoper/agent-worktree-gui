@@ -124,7 +124,6 @@
 .ta-fold-steps li::before { content: "-"; position: absolute; left: 0; color: #7d6a2a; }
 .ta-summary-flag { margin-top: 4px; font-size: 11px; color: #ff9c9c; }
 .ta-summary-read { margin-top: 5px; font-size: 11px; color: #8fd6a0; }
-.ta-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .ta-actions button { padding: 3px 12px; font-size: 11.5px; background: #3a3320; border-color: #6b4d16; color: #ffd479; }
 .ta-actions button:hover { background: #463c24; }
 .ta-actions button.btn-deny { background: #3a2222; border-color: #6b2a2a; color: #ff9c9c; }
@@ -146,7 +145,6 @@
 .ta-note:empty { display: none; }
 /* …and once answered it collapses to this one line. */
 .turn-approval-done { margin: 6px 2px 2px; padding: 3px 9px; font-size: 11px; color: #8fd6a0; border-left: 2px solid #2f6b3f; background: rgba(47,107,63,.10); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.turn-approval-done.is-deny { color: #ff9c9c; border-left-color: #6b2a2a; background: rgba(107,42,42,.10); }
 /* Nobody answered: the gateway denied the command when its window ran out. Not green (approved), not red (denied
    by a person) — amber, the colour of the prompt that went unanswered. */
 .turn-approval-done.is-expired { color: #d8c79a; border-left-color: #6b4d16; background: rgba(107,77,22,.10); }
@@ -260,7 +258,6 @@
    and wraps where the sentence wraps. */
 .tq-question .out-link, .tq-question .out-file { color: var(--q-head); text-decoration: underline; text-underline-offset: 2px; }
 .tq-question .out-link:hover, .tq-question .out-file:hover { text-decoration-thickness: 2px; }
-.tq-choices { display: flex; flex-direction: column; gap: 6px; }
 .tq-choice { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; padding: 7px 10px; border: 1px solid var(--q-choice-line); border-radius: 6px; background: var(--q-choice-bg); color: var(--q-choice-text); font: calc(var(--q-size, 13px) - 0.5px)/1.45 var(--ui); white-space: pre-wrap; word-break: break-word; cursor: pointer; }
 button.tq-choice:hover { background: var(--q-choice-hover); border-color: var(--q-choice-hover-line); }
 label.tq-choice { position: relative; }
@@ -372,7 +369,6 @@ button.tq-send:disabled, button.tq-choice:disabled { opacity: .55; cursor: defau
 /* The × on a queued entry: the small dismiss control the card's own head uses, on the ghost line itself, and
    drawn no taller than that line so adding it reflows nothing. Never a send: transparent, no fill, no arrow. */
 .ghost-head .ghost-cancel { flex: none; margin-left: auto; padding: 0 4px; font: 10.5px/1 var(--mono); background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 5px; cursor: pointer; }
-.ghost-head .ghost-cancel:hover, .ghost-head .ghost-cancel:focus-visible { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
 /* A PARKED held reply: the panel could not start it and will not ask again. It is not dimmed like a waiting one —
    it is a thing that failed — and it carries the two honest actions, Retry and ×. */
 .ghost-turn.parked { opacity: .9; border-color: #5b2a2a; background: rgba(70, 26, 26, .16); }
