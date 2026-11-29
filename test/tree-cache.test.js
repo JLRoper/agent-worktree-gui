@@ -194,7 +194,9 @@ test("a file that does not parse is a null read with a line, never a boot failur
 test("a boot that seeds from the file does not stamp a read that did not happen", () => {
   const { file, dir } = tmp();
   try {
-    const readAt = "2026-11-19T09:00:00.000Z";
+    // A REAL recent read: the cache's own 7-day cap is a separate fact, and a hard-coded date silently turns this
+    // test red a week after it is written (it did). What is asserted here is that the seed's stamp survives the flush.
+    const readAt = new Date(Date.now() - 60_000).toISOString();
     writeFileSync(file, JSON.stringify({ version: 1, at: readAt, trees: [{ path: "demo/repo/.worktrees/a-111111", project: PROJECT, branch: "wtgui/a", readAt }], projects: [{ name: PROJECT, path: "demo/repo", mainBranch: MAIN }] }));
     const store = new Store();
     const cache = new TreeCache({ file });
