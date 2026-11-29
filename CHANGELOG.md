@@ -4,16 +4,40 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.201.13 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-816 releases from v0.1.0 (2026-10-20) to v1.201.13 (2026-11-29), 2920 commits between the tags. Every release is anchored by an
+818 releases from v0.1.0 (2026-10-20) to v1.202.0 (2026-11-29), 2924 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.0 — 2026-11-29 · 2 commits
+
+[`a3b5079`](https://github.com/JLRoper/agent-worktree-gui/commit/a3b50799bada63baed4b11a3e6eabac1d50b5947) · [compare v1.201.14...v1.202.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.14...v1.202.0)
+
+### Added
+
+- feat(kinds): the assistant's SPAWN cut writes the branch-kind record too ([`7436aac`](https://github.com/JLRoper/agent-worktree-gui/commit/7436aac01e0b9aad14398f51d354aca0f1888fc1))
+
+### Other
+
+- chore: 1.202.0 - the version this landing carries ([`a3b5079`](https://github.com/JLRoper/agent-worktree-gui/commit/a3b50799bada63baed4b11a3e6eabac1d50b5947))
+
+## v1.201.14 — 2026-11-29 · 2 commits
+
+[`7ce140f`](https://github.com/JLRoper/agent-worktree-gui/commit/7ce140f8ca96cd0d59901a417d218637653b04ab) · [compare v1.201.13...v1.201.14](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.13...v1.201.14)
+
+### Fixed
+
+- fix(row 733): two machine-shaped reds, and the reload that answered a stale pass (#987) ([`7ce140f`](https://github.com/JLRoper/agent-worktree-gui/commit/7ce140f8ca96cd0d59901a417d218637653b04ab))
+
+### Docs & tests
+
+- docs: render the changelog - 816 releases ([`1d61e81`](https://github.com/JLRoper/agent-worktree-gui/commit/1d61e81935b5d9fda00973f31aaa084eb8678d36))
 
 ## v1.201.13 — 2026-11-29 · 3 commits
 
