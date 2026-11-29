@@ -508,15 +508,44 @@ window.WMApp.queueRow = function queueRow(deps) {
   function queueAgentHtml(id, t, thread, jobs, where = null) {
     const threads = Array.isArray(t?.threads) && t.threads.length ? t.threads.filter(Boolean) : t?.thread ? [t.thread] : [];
     const current = threads.length ? threads[threads.length - 1] : "";
-    const onCurrent = thread === current;
+    // WHICH LINE THE ROW'S RUN IS ON. `threads[]` is every agent that has carried the task, first first, and its LAST
+    // entry is only the newest LINK - not necessarily the thread the run the row names is on: a cancelled duplicate
+    // linked after a live run makes the newest thread a dead one. `runThread` is the store's own answer (the thread of
+    // the run `runId` names, or of the stage a round moved to), so the run's state and its id attach to the line that
+    // run is actually on. A payload written before that field existed falls back to the thread whose own job carries
+    // the row's run id; a row naming a run the store cannot place gets no line rather than a guessed one, and a row
+    // that names no run at all keeps the newest thread, which is the only thing it could mean.
+    const jobOn = (th) => (jobs && typeof jobs.get === "function" ? jobs.get(th) || null : null);
+    const rowRunThread =
+      String(t?.runThread || "").trim() ||
+      (() => {
+        const runId = String(t?.runId || "").trim();
+        if (!runId) return current;
+        const at = threads.find((th) => {
+          const job = jobOn(th);
+          // The row can name either the gateway's run id or the panel's job id (queue.js `runOfTask` matches both),
+          // so the line attribution does too.
+          return Boolean(job) && [job.runId, job.id].map((v) => String(v || "")).includes(runId);
+        });
+        return at || (threads.length === 1 ? threads[0] : "");
+      })();
+    const onRowRun = Boolean(rowRunThread) && thread === rowRunThread;
     // The row's OWN run is what its chip says when the row names one and the verdict came from it (queue.js's
     // `runningFlag`). A pipeline row whose verdict came from its ROUND says the round's job in the same slot: the run
-    // the row names is the link it started on, and it is not the one going. Otherwise the chip keeps reading the
-    // newest turn on the thread, which is the old behaviour.
-    const roundLive = onCurrent && String(t?.runBy || "") === "round" && Boolean(t?.runJob) && !t?.guessed;
-    const rowRun = onCurrent && t?.state !== "queued" && roundLive ? { status: t.runStatus } : onCurrent && t?.runId && String(t?.runBy || "") === "run" ? { status: t.runStatus } : null;
-    const job = rowRun || (jobs && typeof jobs.get === "function" ? jobs.get(thread) : null);
+    // the row names is the link it started on, and it is not the one going. On the row's own run line only. Every
+    // other line answers for ITSELF, from its own newest turn in the job store: a cancelled duplicate reads
+    // not-running while the row is running, and a live thread reads running while the row is parked.
+    const roundLive = onRowRun && String(t?.runBy || "") === "round" && Boolean(t?.runJob) && !t?.guessed;
+    const rowRun =
+      onRowRun && t?.state !== "queued" && (roundLive || (t?.runId && String(t?.runBy || "") === "run"))
+        ? { status: t.runStatus }
+        : null;
+    const own = jobOn(thread);
+    const job = rowRun || own;
     const chip = queueAgentChip(job);
+    // The guessing chip belongs to the line the guess was made about, which is the newest thread a row with no run id
+    // has (or the thread a round names): the row's own run can be placed, a guess cannot.
+    const guessLine = Boolean(t?.guessed) && t?.state === "running" && thread === String(t?.runThread || current || "");
     // THE LINE LEADS WITH WHERE THE WORK IS: `<project>:<branch>`, read before the title, the landing or the status.
     // The thread's own recorded tree wins, because two agents on one card can be in two projects; a thread the queue
     // never recorded a tree for falls back to the task's project, which the panel wrote when it cut the task. With
@@ -526,24 +555,30 @@ window.WMApp.queueRow = function queueRow(deps) {
     const label = String(assistantThreadName(thread) || "").trim();
     const named = label && label !== thread;
     const open = `data-as-qopen="${esc(thread)}" data-as-qid="${esc(String(t.id))}"`;
-    const title = `open ${named ? `“${label}” ` : ""}(${thread})'s card and its current console turn — this agent's run is ${chip.word}, read from /api/jobs`;
+    const source = onRowRun ? "the run this row names" : "that thread's own newest turn in /api/jobs";
+    const title = `open ${named ? `“${label}” ` : ""}(${thread})'s card and its current console turn — this agent's run is ${chip.word}, read from ${source}`;
     // What the row is ON, in the one word an id can be: the run id itself. Absent from a queued row (nothing is
     // running it), present on a running or parked one, and the record on a done one. `guessing` is the same slot with
     // the opposite claim: there is no run id, so the state above it was inferred from the tree path or the thread.
     // A pipeline row read from its round shows the ROUND's job, because that is the run the verdict was read from.
-    const chipId = roundLive ? String(t.runJob) : String(t.runId || "");
-    const runChip =
-      onCurrent && chipId && t?.state !== "queued"
-        ? `<span class="as-task-agent-run" data-as-qrun="${esc(chipId)}" title="${esc(
-            roundLive
-              ? `run ${chipId} - the run the round's ${t.runStage ? `stage ${t.runStage}` : "work"} is on${t.runThread ? ` (${t.runThread})` : ""}; the row's running/stale verdict is read from the round's stage runs, not from the thread it started on`
-              : `run ${chipId} — the run this row names; ${t.state === "running" ? `its status (${t.runStatus || "unknown"}) is what the row's running/stale verdict is read from` : "kept as the record of the run this row was last on"}`,
-          )}">${esc(chipId.length > 24 ? `${chipId.slice(0, 23)}…` : chipId)}</span>`
-        : onCurrent && t?.state === "running" && t?.guessed
-          ? `<span class="as-task-agent-run is-guess" title="${esc(
-              `no run id on this row — the running/stale verdict is a GUESS from ${t.runBy === "thread" ? `its thread (${thread})` : t.runBy === "round" ? "a thread the round names" : "a live run in its tree path"}; the next cut or resume writes the run id, and then this is evidence`,
-            )}">guessing</span>`
-          : "";
+    // The run THIS line names: the row's own run on the thread the store puts it on, and the thread's own newest run
+    // anywhere else. A cancelled duplicate's line carries the cancelled run's id, never the live one's.
+    const ownRunId = String(own?.runId || own?.id || "");
+    const chipId = onRowRun ? (roundLive ? String(t.runJob) : String(t.runId || "")) : ownRunId;
+    const showRun = Boolean(chipId) && (onRowRun ? t?.state !== "queued" : true);
+    const runChip = !showRun
+      ? guessLine
+        ? `<span class="as-task-agent-run is-guess" title="${esc(
+            `no run id on this row — the running/stale verdict is a GUESS from ${t.runBy === "thread" ? `its thread (${thread})` : t.runBy === "round" ? "a thread the round names" : "a live run in its tree path"}; the next cut or resume writes the run id, and then this is evidence`,
+          )}">guessing</span>`
+        : ""
+      : `<span class="as-task-agent-run" data-as-qrun="${esc(chipId)}" title="${esc(
+          roundLive
+            ? `run ${chipId} - the run the round's ${t.runStage ? `stage ${t.runStage}` : "work"} is on${t.runThread ? ` (${t.runThread})` : ""}; the row's running/stale verdict is read from the round's stage runs, not from the thread it started on`
+            : onRowRun
+              ? `run ${chipId} — the run this row names; ${t.state === "running" ? `its status (${t.runStatus || "unknown"}) is what the row's running/stale verdict is read from` : "kept as the record of the run this row was last on"}`
+              : `run ${chipId} — this thread's own newest run in the job store (${chip.word}); it is not the run the row's verdict is read from${t.runId ? `, which is run ${t.runId}${rowRunThread ? ` on ${rowRunThread}` : ""}` : ""}`,
+        )}">${esc(chipId.length > 24 ? `${chipId.slice(0, 23)}…` : chipId)}</span>`;
     // The stopped chip is a real <button>: that IS the role, the tab stop and the Enter/Space activation in one
     // element, so no `role=`/`tabindex=` has to be written onto a span. The word stays the status and the ↻ is the
     // glyph the board's own stopped pill already carries, so a reader who has pressed one recognises the other.
