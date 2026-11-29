@@ -36,6 +36,17 @@ import { createSpawn } from "../lib/features/spawn.js";
 const slash = (p) => String(p).replace(/\\/g, "/");
 const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
+// A turn that misses its completion event must FAIL in twenty seconds, not hold the test runner: the 2026-11-29
+// full run sat on this file for 16 minutes because `say` awaited an event that never came.
+function withTimeout(promise, ms, what) {
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} did not settle within ${ms} ms`)), ms);
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 // ---- a stub gateway ---------------------------------------------------------------------------------
 // POST /v1/runs records the run's input against its session; GET .../events streams the reply that was set
 // for that session and ends the run. That is everything the panel needs and nothing else.
@@ -79,7 +90,9 @@ async function stubGateway() {
         const timer = setInterval(() => {
           if (i >= frames.length) {
             clearInterval(timer);
-            res.end();
+            // Give the last frame a tick to reach the client: a close in the same tick can drop run.completed and
+            // the assistant's turn then waits forever (the hang this file used to have).
+            setTimeout(() => res.end(), 15);
             return;
           }
           res.write(`data: ${JSON.stringify(frames[i++])}\n\n`);
@@ -106,7 +119,18 @@ async function stubGateway() {
     setReply: (lines) => {
       reply = lines.slice();
     },
-    close: () => new Promise((done) => server.close(done)),
+    // `server.close()` waits for every open connection. A test whose child never started can leave the assistant's
+    // SSE response open, and the after hook then sat idle for minutes under a loaded suite (the 16-minute file in the
+    // full run). Destroy the connections first, then close.
+    close: () =>
+      new Promise((done) => {
+        try {
+          server.closeAllConnections?.();
+        } catch {
+          /* an older Node without it still gets the plain close below */
+        }
+        server.close(done);
+      }),
   };
 }
 
@@ -160,7 +184,9 @@ async function panel(t) {
   assistant.settings.autonomy = "auto";
   assistant.settings.spawn = "auto";
 
-  const waitFor = async (fn, ms = 12_000) => {
+  // The assistant's settle/wake timer can take ~15 s under a suite that is already loaded; the old 12 s deadline
+  // raced it and read a slow spawn as a missing one (the first test passed alone and failed in the file).
+  const waitFor = async (fn, ms = 20_000) => {
     const until = Date.now() + ms;
     for (;;) {
       const got = await fn();
@@ -181,10 +207,16 @@ async function panel(t) {
     waitFor(() => {
       const child = [...jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
       return child && child.status !== "starting" && child.status !== "running" ? child : null;
-    }, 12_000);
+    }, 20_000);
 
   t.after(async () => {
     for (const timer of ["wakeTimer", "settleTimer", "timer"]) if (assistant[timer]) clearTimeout(assistant[timer]);
+    // The per-job pollers are what kept the file's process alive after its tests had finished: the full run sat on
+    // this file for 16 minutes with every test done. Clear every timer a job owns before the gateway and temp dir go.
+    for (const j of jobs.jobs.values()) {
+      for (const key of ["timer", "textTimer", "reasoningTimer"]) if (j[key]) clearTimeout(j[key]);
+      for (const key of ["poller", "statsTimer"]) if (j[key]) clearInterval(j[key]);
+    }
     await gw.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
@@ -202,7 +234,7 @@ function stored(attachmentsDir, name, { type = "text/plain", bytes = 2048 } = {}
 // One turn of the assistant: the reader's message, then the reply the stub streams back.
 async function turn(p, { message, reply }) {
   p.gw.setReply(reply);
-  const said = await p.assistant.say(message);
+  const said = await withTimeout(p.assistant.say(message), 20_000, "assistant.say");
   const done = await p.settled(said.id);
   assert.ok(done, "the assistant's turn finished");
   return done;
