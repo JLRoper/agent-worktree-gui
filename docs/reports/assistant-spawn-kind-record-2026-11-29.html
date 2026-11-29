@@ -31,12 +31,12 @@
 <body>
 
 <h1>An assistant-spawned tree now records what it is, at the cut</h1>
-<p class="prov">Written in the worktree <code>C:/ProjectDevelopment/agent-worktree-gui/.worktrees/an-assistant-spawned-tree-carries-no-9ac8cd</code>
+<p class="prov">Written in the worktree <code>.worktrees/an-assistant-spawned-tree-carries-no-9ac8cd</code> of this repository
 on <code>wtgui/an-assistant-spawned-tree-carries-no-9ac8cd</code>, cut from
 <code>20261129_0357_TASK-740_an-assistant-spawned-tre</code>, which was cut from <code>main</code> at
-<code>1d61e819</code> (version 1.201.13). The branch-parents book and the job store were read on this host at
-<code>C:/Users/roper/.wag/state/</code>; every count below is from those files or from a test run on this tree, and the
-test output is quoted rather than summarised.</p>
+<code>1d61e819</code> (version 1.201.13). The branch-parents book and the job store were read on this host from the
+panel's own state directory, <code>~/.wag/state/</code>; every count below is from those files or from a test run on
+this tree, and the test output is quoted rather than summarised.</p>
 
 <p class="answer"><strong>The cut now stamps the record on the assistant path too.</strong> A SPAWN-cut tree is in
 <code>~/.wag/state/branch-parents.json</code> with its branch, the branch it was cut from, the kind in force, which half
@@ -202,7 +202,7 @@ the feature container, so <code>turnover</code> is recorded by the container's o
 <p>Nothing is backfilled on its own. The book on this host holds <strong>17 assistant-spawned trees with no kind</strong>,
 found by the step itself, which reads the job store and writes nothing unless told to:</p>
 
-<pre>branch-parents book: C:\Users\roper\.wag\state\branch-parents.json
+<pre>branch-parents book: ~/.wag/state/branch-parents.json
 assistant-spawned trees with no kind: 17 (17 can be recorded, 0 have no parent branch)
   record without a kind: wtgui/this-tree-starts-at-the-branch-that-2e335d -> parent wtgui/read-row-733-s-detail-first-593f9f | implementation (derived)
   record without a kind: wtgui/read-row-733-s-detail-first-593f9f -> parent main | implementation (derived)
@@ -222,12 +222,18 @@ is counted and named, never given an invented parent.</p>
 
 <h2>7. Where this lands</h2>
 
-<p>On <code>main</code> through <code>land:pr</code>, at version 1.202.0, over the base <code>1d61e819</code>
-(1.201.13). The files this landing carries are <code>lib/jobs.js</code>, <code>lib/features/spawn.js</code>,
-<code>lib/assistant.js</code>, <code>lib/assistant/queue.js</code>, <code>server.js</code>,
-<code>tools/backfill-branch-kinds.mjs</code>, <code>test/spawn-kind.test.js</code> and this page.
+<p>On <code>main</code> through <code>land:pr</code>, at version 1.202.0, over the base <code>7ce140f8</code>
+(1.201.14). The files this landing carries are <code>lib/jobs.js</code>, <code>lib/features/spawn.js</code>,
+<code>lib/assistant.js</code>, <code>lib/assistant/queue.js</code>, <code>server.js</code>, <code>README.md</code>,
+<code>tools/backfill-branch-kinds.mjs</code>, <code>test/spawn-kind.test.js</code>,
+<code>test/spawn-from.test.js</code> and this page.
 The record on <code>origin/main</code> is proved by running <code>test/spawn-kind.test.js</code> from a checkout of the
 merged tip, not by this paragraph.</p>
+
+<p class="note"><strong>Two results that are not this branch's.</strong> <code>lib/jobs.test.js</code> reports
+<code>RESULT: 3 FAILED of 59</code> on this tree and the identical three on the base sha <code>1d61e819</code> exported
+with <code>git archive</code> - inherited, not introduced. <code>test/child-route.test.js</code> passed alone from this
+tree and timed out inside one combined run at 111 s (the panel was slow under load); it was re-run on its own, green.</p>
 
 </body>
 </html>
