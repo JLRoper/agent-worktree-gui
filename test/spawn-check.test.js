@@ -17,7 +17,8 @@
 //   5. read only: no job is created, the queue file and the job store are byte-identical after the call, and
 //      nothing on disk changes;
 //   6. a row whose stored thread points at a dead run is still refused while a live run for it exists under another
-//      thread or whose prompt carries the row id (queue row 771) - the duplicate SPAWN case, not only the happy one.
+//      thread, run id or title slug (queue row 771) - the duplicate SPAWN case, not only the happy one - and the
+//      refusal names the row check that fired, so it cannot be read as the thread or tree check.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
@@ -129,13 +130,19 @@ test("a parked row is refused before the line, and the remedy is the queue actio
 
 test("a row whose run is still live is refused, and the remedy names the job and thread to wait for", async (t) => {
   const p = fixture(t);
+  const file = p.assistant.queuePathOf(p.assistant.assistantRecord("assistant-1"));
   const row = p.assistant.queueMutate("assistant-1", "add", { title: "carry the docs", thread: "t-docs" }).task;
   p.assistant.queueMutate("assistant-1", "state", { id: row.id, state: "running" });
-  standRun(p, { id: "job-4242", thread: "t-docs", tree: p.held });
+  writeQueueFile(file, readQueueFile(file).tasks.map((r) => (r.id === row.id ? { ...r, runId: "run_docs" } : r)));
+  standRun(p, { id: "job-4242", thread: "t-docs", tree: p.held, runId: "run_docs" });
   const out = await ask(p, { task: row.id });
   assert.equal(out.body.ok, false);
-  assert.equal(out.body.checks[0].code, "task-live");
+  const check = out.body.checks[0];
+  assert.equal(check.check, "row", "the row check fired, not the tree check");
+  assert.equal(check.code, "task-live");
+  assert.equal(check.via, "row", "the live run is the one the row names");
   assert.match(out.body.reason, /already has a live run \(job job-4242 on thread t-docs, running\)/);
+  assert.match(out.body.reason, /row check fired: matched via the row's stored run/);
   assert.match(out.body.remedy, /wait for job job-4242 on thread t-docs to end, or steer it/);
 });
 
@@ -165,11 +172,15 @@ test("a row whose stored thread points at a dead run is refused when a live run 
   assert.equal(live("t-a-new"), false, "row A's current thread holds a dead run");
   assert.equal(live("t-b-dead"), false, "row B's only stored thread holds a dead run");
 
-  // A: the live run is on another thread the row has carried. The refusal names THAT thread, not the stored one.
+  // A: the live run is on another thread the row has carried. The refusal names THAT thread, not the stored one,
+  // and says the row check fired through that thread.
   const byThread = await ask(p, { task: a.id });
   assert.equal(byThread.body.ok, false, "a live run on an older thread of the row still refuses the SPAWN");
+  assert.equal(byThread.body.checks[0].check, "row");
   assert.equal(byThread.body.checks[0].code, "task-live");
+  assert.equal(byThread.body.checks[0].via, "thread");
   assert.match(byThread.body.reason, /task #\d+ already has a live run \(job job-live-a on thread t-a-old, running\)/);
+  assert.match(byThread.body.reason, /row check fired: matched via a thread the row has carried/);
   assert.match(byThread.body.remedy, /wait for job job-live-a on thread t-a-old to end, or steer it/);
   assert.equal(`${byThread.body.reason}. ${byThread.body.remedy}.`, p.assistant.spawnTaskRefusal("assistant-1", a.id));
 
@@ -177,9 +188,42 @@ test("a row whose stored thread points at a dead run is refused when a live run 
   // leaves behind when it is cut in another tree.
   const byPrompt = await ask(p, { task: b.id });
   assert.equal(byPrompt.body.ok, false, "a live run whose prompt carries the row id refuses the SPAWN");
+  assert.equal(byPrompt.body.checks[0].check, "row");
   assert.equal(byPrompt.body.checks[0].code, "task-live");
+  assert.equal(byPrompt.body.checks[0].via, "tree");
   assert.match(byPrompt.body.reason, /task #\d+ already has a live run \(job job-live-b on thread t-b-other, running\)/);
+  assert.match(byPrompt.body.reason, /row check fired: matched via a live job in another tree whose prompt names this row/);
   assert.equal(`${byPrompt.body.reason}. ${byPrompt.body.remedy}.`, p.assistant.spawnTaskRefusal("assistant-1", b.id));
+});
+
+test("a live run in another tree that carries the row's TITLE SLUG refuses the SPAWN, and the refusal names the row check", async (t) => {
+  const p = fixture(t);
+  const file = p.assistant.queuePathOf(p.assistant.assistantRecord("assistant-1"));
+  // The row's stored thread and run are both dead, and the live job names no row id at all: its prompt carries the
+  // title slug a tree cut from this row's title would use. The old lookup saw no thread and the id-only prompt match
+  // saw no id, so the row read idle and a SPAWN cut a duplicate tree.
+  const row = p.assistant.queueMutate("assistant-1", "add", { title: "carry the export to the far dock", thread: "t-slug-dead" }).task;
+  writeQueueFile(
+    file,
+    readQueueFile(file).tasks.map((r) => (r.id === row.id ? { ...r, state: "running", runId: "run_slug_dead", threads: ["t-slug-dead"] } : r)),
+  );
+  standRun(p, { id: "job-slug-dead", thread: "t-slug-dead", tree: p.held, status: "failed", runId: "run_slug_dead" });
+  standRun(p, { id: "job-slug-live", thread: "t-slug-other", tree: p.free, prompt: "take the late shift on carry the export to the far dock, in another tree" });
+  const evidence = { jobs: p.jobs.list() };
+  assert.equal(evidence.jobs.some((j) => j.thread === "t-slug-dead" && j.status === "running"), false, "the stored thread holds only a dead run");
+  assert.equal(/row\s*#?\d+|#\d+/.test(evidence.jobs.find((j) => j.id === "job-slug-live").prompt), false, "the live prompt carries no row id");
+
+  const out = await ask(p, { task: row.id });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.ok, false, "a live run carrying the row's title slug still refuses the SPAWN");
+  const check = out.body.checks[0];
+  assert.equal(check.check, "row", "the row check fired, not the tree check");
+  assert.equal(check.code, "task-live");
+  assert.equal(check.via, "tree", "the live run was found through another tree's prompt");
+  assert.match(out.body.reason, /task #\d+ already has a live run \(job job-slug-live on thread t-slug-other, running\)/);
+  assert.match(out.body.reason, /row check fired: matched via a live job in another tree whose prompt names this row/);
+  assert.match(out.body.remedy, /wait for job job-slug-live on thread t-slug-other to end, or steer it/);
+  assert.equal(`${out.body.reason}. ${out.body.remedy}.`, p.assistant.spawnTaskRefusal("assistant-1", row.id));
 });
 
 test("a tree a live run holds is refused, naming the holder and the free tree", async (t) => {
