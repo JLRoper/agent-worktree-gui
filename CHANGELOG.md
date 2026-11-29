@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.199.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.199.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-801 releases from v0.1.0 (2026-10-20) to v1.199.6 (2026-11-28), 2861 commits between the tags. Every release is anchored by an
+802 releases from v0.1.0 (2026-10-20) to v1.199.7 (2026-11-28), 2864 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.199.7 — 2026-11-28 · 3 commits
+
+[`ee7e864`](https://github.com/JLRoper/agent-worktree-gui/commit/ee7e8646645903b7d38695c7d59a79cee7b3b98c) · [compare v1.199.6...v1.199.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.6...v1.199.7)
+
+### Docs & tests
+
+- docs: render the changelog - 801 releases ([`42f4d6a`](https://github.com/JLRoper/agent-worktree-gui/commit/42f4d6aa6098a408de1663aef80b277fe73eaf59))
+- docs: add long path unblock evidence report for sales-territory-poc ([`f95e7d0`](https://github.com/JLRoper/agent-worktree-gui/commit/f95e7d080aa2bc0a023b7f2e5e749810dc0c745f))
+
+### Other
+
+- chore: 1.199.7 - the version this landing carries ([`ee7e864`](https://github.com/JLRoper/agent-worktree-gui/commit/ee7e8646645903b7d38695c7d59a79cee7b3b98c))
 
 ## v1.199.6 — 2026-11-28 · 3 commits
 
