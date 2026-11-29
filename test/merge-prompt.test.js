@@ -49,30 +49,73 @@ test("the harness travels in the change's own commit", () => {
   assert.match(prompt, /not a separate "add harness" or "add report" commit stacked on top/);
 });
 
-test("the prompt no longer forbids the render: it is the landing's own last step, at the merged tip", () => {
+test("the landing is a tool call: no test discovery, no browser run, and the row's gate is not repeated", () => {
   const prompt = mergePrompt({ ...base, ahead: 1, commits: ["1111111 the change"] });
-  assert.doesNotMatch(prompt, /Do NOT render the changelog on this branch/, "the instruction that left the merged tip red is gone");
-  assert.match(prompt, /THE CHANGELOG IS THIS LANDING'S LAST STEP, AT THE MERGED TIP - never a follow-up row/);
-  assert.match(prompt, /PHASE 4 - publish, then render at the merged tip: the landing's last step is the changelog/);
-  assert.match(prompt, /npm run land/);
-  assert.match(prompt, /npm run land:check/);
-  assert.doesNotMatch(prompt, /git push origin main/, "the base is published by the command, not by a remembered second step");
-  assert.match(prompt, /A bump commit that also carries CHANGELOG\.md folds the\s+render into the commit it describes/);
-  assert.match(prompt, /\.githooks\/pre-push refuses a base push whose changelog is stale/);
+  assert.match(prompt, /PHASE 3 - LAND IT: a landing is a TOOL CALL, NOT AN INVESTIGATION/);
+  assert.match(prompt, /The row that produced this branch already ran its gate\. Do not run tests here\./);
+  // The discovery-and-run paragraph and the browser harness are gone: a landing that starts a suite has spent the
+  // row's clock twice, and the row is where the gate ran.
+  assert.doesNotMatch(prompt, /Discover the commands, do not invent them/, "the discovery paragraph is gone");
+  assert.doesNotMatch(prompt, /Run, and record the real result of each/, "the run list is gone");
+  assert.doesNotMatch(prompt, /PLAYWRIGHT - on its own port/, "the landing starts no browser");
+  assert.doesNotMatch(prompt, /--rebase --admin/, "the landing no longer offers a rebase merge");
+  assert.doesNotMatch(prompt, /\.githooks\/pre-push refuses a base push whose changelog is stale/, "the old PHASE 4 render paragraph is gone");
+  assert.match(prompt, /Never push when either tree is dirty, and never push main with a bare "git push"/);
 });
 
-test("the prompt states the order and why: bump, push, land in one step, then prove", () => {
-  const prompt = mergePrompt({ ...base, ahead: 2, commits: ["1111111 one", "2222222 two"] });
-  // The block is four steps because `npm run land:pr` is the merge, the fetch, the render and the check in one
-  // command: a separate "merge it" and "fetch and render" step would tell the agent to do by hand what it does.
+test("PHASE 3 is the ten-command landing, in the order the reader asked for", () => {
+  const prompt = mergePrompt({ ...base, ahead: 3, commits: ["1111111 one", "2222222 two", "3333333 three"] });
   // Read with the line breaks flattened, so a re-wrap of the same clause is not a failure; a different clause is.
   const flat = prompt.replace(/\s+/g, " ");
   const at = (s) => flat.indexOf(s);
   const steps = [
+    "1. git fetch --prune origin",
+    "2. git merge origin/main",
+    "3. node tools/version.mjs apply <patch|minor|major> --no-claim",
+    "4. git push origin wtgui/lane refs/tags/v<version>",
+    "5. gh pr create --head wtgui/lane --base main --fill",
+    "6. npm run land:pr -- <n> --squash --admin",
+    "7. gh pr view <n> --json state,mergeCommit",
+    "8. git rev-parse main origin/main",
+  ];
+  for (const step of steps) {
+    assert.ok(at(step) > 0, `the landing is missing "${step}"`);
+  }
+  for (let i = 1; i < steps.length; i += 1) {
+    assert.ok(at(steps[i - 1]) < at(steps[i]), `"${steps[i - 1]}" must come before "${steps[i]}"`);
+  }
+  // The four facts that make the list a landing and not a menu.
+  assert.ok(flat.includes("land:pr does the changelog render and the tag move - do not run npm run land."), "the render and the tag move are land:pr's");
+  assert.ok(flat.includes("package.json keeps the HIGHER version"), "a moved base keeps the higher version");
+  assert.ok(flat.includes("one retry, no investigation"), "a version that moved past ours earns one retry, not an investigation");
+  assert.ok(flat.includes("git merge origin/main"), "the base is merged into the branch, not rebased under it");
+});
+
+test("the landing forbids the investigation it would otherwise spend its clock on, and states the gate and the box", () => {
+  const prompt = mergePrompt({ ...base, ahead: 2 });
+  const flat = prompt.replace(/\s+/g, " ");
+  assert.match(flat, /FORBIDDEN during the landing - each one is a turn spent on what the row already did:/);
+  assert.match(flat, /- test:changed, npm test, test:batch1\.\.4/);
+  assert.match(flat, /- running or patching any verify script/);
+  assert.match(flat, /- re-rendering, or editing any report page or CHANGELOG by hand/);
+  assert.match(flat, /- any sleep over 10 seconds/);
+  // The gate line, in the landing script's own words, and the box that stops a stuck landing.
+  assert.match(flat, /the whole suite refuses fast, never run it from a landing/);
+  assert.match(flat, /npm test exits 1 in about a second and names test:changed, test:batch1\.\.4 and test:full/);
+  assert.match(flat, /TIME BOX - 15 minutes from the first command to the push/);
+  assert.match(flat, /Not pushed by then: STOP, report the last command you ran and its output/);
+});
+
+test("the changelog order names land:pr's squash route, and PHASE 4 hands the render and the tag move to it", () => {
+  const prompt = mergePrompt({ ...base, ahead: 2 });
+  const flat = prompt.replace(/\s+/g, " ");
+  assert.match(prompt, /THE CHANGELOG IS THIS LANDING'S LAST STEP, AT THE MERGED TIP - never a follow-up row/);
+  const at = (s) => flat.indexOf(s);
+  const steps = [
     "1. bump the version on wtgui/lane (PHASE 1B)",
-    "2. push wtgui/lane and open its pull request",
-    "3. land it in ONE step: npm run land:pr -- <n> when it lands as a pull request",
-    "4. prove it: npm run land:check",
+    "2. push wtgui/lane and its tag in ONE push, then open the pull request",
+    "3. land it in ONE step: npm run land:pr -- <n> --squash --admin",
+    "4. read it back: gh pr view <n> --json state,mergeCommit reads MERGED",
   ];
   for (const step of steps) {
     assert.ok(at(step) > 0, `the ordered block is missing "${step}"`);
@@ -80,31 +123,11 @@ test("the prompt states the order and why: bump, push, land in one step, then pr
   for (let i = 1; i < steps.length; i += 1) {
     assert.ok(at(steps[i - 1]) < at(steps[i]), `"${steps[i - 1]}" must come before "${steps[i]}"`);
   }
-  // Step 3 is the whole landing: the command merges, fast-forwards the checkout, moves the release tag onto the
-  // merged commit, renders at the merged tip and proves the check - so the render cannot be a later row.
-  assert.ok(
-    flat.includes(
-      `(that command merges it --rebase --admin, fast-forwards ${base.root}, moves the release's tag onto the merged commit, renders at the merged tip and proves the check)`,
-    ),
-    "step 3 must say the one command merges, fast-forwards the checkout, moves the tag and renders at the merged tip",
-  );
-  assert.ok(
-    flat.includes("a local landing merges in PHASE 2, and then renders with npm run land (PHASE 4), which moves the tag too"),
-    "the local route keeps the same render-last order",
-  );
-  // Step 4 proves both readings the landing has to quote, on the merged tip.
-  assert.ok(
-    flat.includes(`4. prove it: npm run land:check reads "changelog: CHANGELOG.md is current - N releases"`),
-    "proving the render is step 4",
-  );
-  assert.ok(
-    flat.includes("npm run verify:version-tags -- --ref origin/main reads PASS"),
-    "step 4 also proves the tag names the merged commit",
-  );
-  // The five-step shape is gone, so a merge step and a separate fetch-and-render step cannot come back unnoticed.
-  assert.doesNotMatch(flat, /3\. merge it/, "the merge is not a step of its own: land:pr does it");
-  assert.doesNotMatch(flat, /4\. fetch main/, "there is no separate fetch-and-render step any more");
-  assert.doesNotMatch(flat, /5\. prove it/);
+  assert.match(prompt, /PHASE 4 - land:pr rendered and moved the tag: do not do either again/);
+  assert.match(flat, /Do NOT run npm run land: it renders and pushes main a second time/);
+  assert.doesNotMatch(prompt, /npm run land:check/, "the landing reads the PR back; it runs no check script");
+  assert.doesNotMatch(prompt, /npm run verify:version-tags/, "and it runs no verify script");
+  assert.doesNotMatch(prompt, /a local landing merges in PHASE 2, and then renders with npm run land/, "the local route no longer runs npm run land");
   // The reason the render is last outlives the rewrite, and still names the merge's shas.
   assert.ok(
     flat.includes("The render must follow the merge because the section has to name the shas the merge's rewrite produced."),
