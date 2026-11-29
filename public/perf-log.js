@@ -5,7 +5,9 @@
 //   1. CAPTURE. Console warnings/errors and uncaught errors are kept in a sessionStorage ring (so a reload in the
 //      same tab keeps them) and POSTed to the panel as they happen, where lib/client-log.js keeps a bounded ring
 //      that GET /api/diagnostics serves. That is the half that survives the tab: the tab that felt a freeze is
-//      usually the tab that was reloaded before anyone could open devtools.
+//      usually the tab that was reloaded before anyone could open devtools. The recorder's own `[wag perf]` detail
+//      lines stay in this tab: they are a diagnostic of the detail mode, not an app warning, and shipping them
+//      filled the server ring with them.
 //   2. PERF, OPT-IN. With `?perf=1` the recorder also watches navigation timing, long tasks, /api/* fetches and the
 //      event stream, and prints one `[wag perf]` line per breach. This half is a debug switch, not a feature: a
 //      normal tab does not pay the observers' costs.
@@ -169,13 +171,19 @@
       rec.errors.push({ at, text: kind === "rejection" ? `rejection: ${text}` : text });
       while (rec.errors.length > KEEP_CONSOLE) rec.errors.shift();
     }
-    pending.push({ kind, level, text });
-    while (pending.length > SHIP_PENDING_MAX) {
-      pending.shift();
-      shipDropped += 1;
+    // The perf half's own one-line warnings are the tab's diagnostic, not the panel's record: they are already in
+    // rec.long/rec.api and in rec.console, and shipping them filled the 200-entry server ring with 100% detail
+    // chatter (200/200 on 2026-11-29). They stay in this tab; only app warnings and errors are shipped.
+    const detail = kind === "console" && text.startsWith("[wag perf]");
+    if (!detail) {
+      pending.push({ kind, level, text });
+      while (pending.length > SHIP_PENDING_MAX) {
+        pending.shift();
+        shipDropped += 1;
+      }
     }
     save();
-    queueShip();
+    if (!detail) queueShip();
   }
 
   // The console is wrapped before any app script runs (the tag is the shell's first script), so an app warning is

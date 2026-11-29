@@ -103,6 +103,21 @@ try {
       "the beacon reached the server's ring",
     );
 
+    // The perf half's own `[wag perf]` lines are the tab's diagnostic, not the panel's record. Force one so the
+    // check does not depend on a long task happening, then read the server ring: it must not be there, while the
+    // tab's own ring must keep it.
+    await page.evaluate(() => console.warn("[wag perf] verify detail line 999ms"));
+    await page.waitForTimeout(2200);
+    const afterDetail = await (await fetch(`${panel.base}/api/diagnostics`)).json();
+    check(
+      !((afterDetail.client && afterDetail.client.entries) || []).some((row) => String(row.text).includes("[wag perf]")),
+      "the perf detail lines are not shipped to the server's ring",
+    );
+    check(
+      (await page.evaluate(() => window.__wagPerf.logs())).some((row) => String(row.text).includes("[wag perf] verify detail line")),
+      "the tab's own ring keeps its detail line",
+    );
+
     const shipped = await page.evaluate(async () => {
       const ok = await window.__wagPerf.ship();
       return { ok: Boolean(ok), pending: window.__wagPerf.summary().pending, logs: window.__wagPerf.logs().length };
