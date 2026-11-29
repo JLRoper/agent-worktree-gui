@@ -59,7 +59,7 @@ test("the opt-in is exactly 1", () => {
 });
 
 test("the suite command is delegated to package.json, never restated in the guard", () => {
-  const viaNpm = fullStep({ npm_execpath: "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js" }, "win32");
+  const viaNpm = fullStep({ npm_execpath: "/opt/npm/bin/npm-cli.js" }, "win32");
   assert.equal(viaNpm.cmd, process.execPath, "under npm the CLI runs on this node");
   assert.deepEqual(viaNpm.args.slice(1), ["run", "test:full"], "and the named script is test:full");
   assert.equal(viaNpm.shell, false, "no shell is needed when the CLI path is known");
