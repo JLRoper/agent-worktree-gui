@@ -1,0 +1,76 @@
+# Initiatives and waves
+
+An initiative is the board's name for one piece of work that can span projects and assistants. It carries two lists, and they answer different questions: which worktrees are about this work, and which tasks are planned for it, in what order. GET /api/initiatives answers both lists in one document.
+
+## The two lists
+
+```
+initiative "Module separation: one subject per file in lib/"
+|
+|-- ATTACHED TREES  (subject membership)
+|   |-- <repo>/.worktrees/lib-split-a
+|   `-- <repo>/.worktrees/lib-split-b
+|       -> one initiative chip on the row of each attached worktree
+|
+`-- WAVES  (plans, in position order)
+    |-- wave 1  members: 574@<repo>/.worktrees/lib-split-a
+    |                    588@<repo>/.worktrees/lib-split-b
+    `-- wave 2  members: none yet
+        (the record holds no list; each task's own waveId is the membership)
+```
+
+| list | a member is | membership lives in | changes with | drives |
+|---|---|---|---|---|
+| attached trees | a worktree | the initiative's own tree list | POST /api/initiatives/move, action add or remove | the initiative chip on that worktree's row |
+| waves | a task in any assistant's queue | the task's own waveId | POST /api/assistant/queue, action edit, field wave | the wave lane: members, derived state, gates |
+
+Attached trees are subject membership. A tree is in the list because its subject is the initiative's subject; the chip drawn on the worktree row follows that list, and a tree may carry two chips when two pieces of work share it. The list says what the tree is about, not what it is doing: a tree attached to an initiative can be idle, landed or abandoned, and none of that changes the attachment.
+
+Waves are plans. A wave is an ordered, gated group of TASKS inside one initiative. It never owns a tree, never stores a member list, and never stores its state: the members are exactly the tasks whose own waveId names that wave, from any project, and the state is folded from those members plus one live read of the wave's gates on every read (lib/waves.js). A task with no waveId is in no wave at all; it is never defaulted into the first one. No wave record lists its members, so there is nothing to keep in sync when a card moves.
+
+The two lists meet only in the read. The initiative's assistants strip counts a task when the task's worktree is one of the attached trees (routes/initiatives-read.js). The wave lane counts a task when the task names the wave, whatever its worktree. That is why a wave can show a task from a tree the initiative does not list, and why attaching a tree puts no task in any wave: the writes are independent, and neither route checks the other list.
+
+## What a wave's state is
+
+A wave's state is derived on every read from its members and its entry and exit gates; the record has no state, done, doneAt, percent or blockedBy field to go stale. A gate answers met, unmet or cannot tell, and cannot tell blocks: a gate never passes because a member said so. The auto switch, when a wave carries it, opens the next wave in position order on a read from live evidence; nothing is written between reads, and an auto-opened wave inherits no switch. That is why a wave can be read correctly after rows moved: there is no snapshot to believe.
+
+## The per-assistant id hazard
+
+Every assistant numbers its own queue from one. There is no global row number. The row that prompted this page is the demonstration: in assistant-3's queue, #446 is "Dissolve late.css"; in assistant-1's queue, #446 is "Reconcile the uncommitted edits sitting in the primary checkout". The same number names two unrelated pieces of work, owned by two different assistants.
+
+So never join on a bare id. Carry the owner plus the tree path everywhere a task is named. GET /api/jobs names each card's assistantId and assistantName; GET /api/initiatives stamps assistantId, assistantName and assistantLabel onto every wave member before the fold, because the queue file is per assistant and the owner is only known where the queues are flattened (lib/wave-views.js taskWithOwner). A wave member without an owner still draws, but it cannot open a queue it cannot name.
+
+## The member key
+
+A wave member's key is `<task id>@<tree>`, from waveMemberKey in lib/wave-views.js. The key is the task id, an at sign, and the worktree path: backslashes become forward slashes, a trailing slash is dropped, and the whole key is lowercased. Written out, a key therefore looks like 574@c:<tree>, where the part after the colon is that worktree path. Both the lane and the wave evidence map compute it with the same function (collectWaveEvidence uses waveMemberKey, never its own copy), so a key copied from a member list finds the same member in an evidence read. A bare 574 is not a key: it is a number every assistant's queue reuses.
+
+## Filing a card, and carding a done row after the fact
+
+Filing a card is one edit on the task row: POST /api/assistant/queue {action:"edit", id, wave}. Membership is the task's own waveId, so that edit is the one door a card joins a wave through. An absent wave field leaves the row where it is; null or an empty string takes it out; there is no separate move and no default wave. An id the wave store does not hold is written verbatim, and the card stays in no wave's member list until the record exists; the row still names it.
+
+Worked example, carding a done row after the fact. Assume row 712 in your own queue is done and carries no waveId: the work landed before anyone planned it, and re-running it would be wrong. Membership is a field, not a state, so the row can still join a wave now.
+
+1. Read the wave id: GET /api/initiatives, the initiative's waves lane. Wave ids are opaque; copy one rather than building it from the title.
+2. File the card into that wave: POST /api/assistant/queue {assistantId:"<yours>", action:"edit", id:712, wave:"<wave id>"}. The row now carries the waveId. Its state is untouched and stays done, so the wave lists finished work instead of re-running it. Name your own assistantId: the route defaults to the primary assistant when the field is absent, and a row belongs to its creator.
+3. Read it back: GET /api/initiatives. The wave's member list now carries 712@<tree> with the owner stamped beside it, and the wave's state folds the finished row in.
+4. To take it back out: the same edit with wave:null or wave:"". The card leaves the wave and the wave's fold loses it on the next read.
+
+If the done row is in another assistant's queue, it is not yours to card: a row belongs to its creator. Ask that assistant or the reader; never post the edit into another queue.
+
+## Attaching and removing a tree
+
+POST /api/initiatives/move {tree, initiative, action:"add"} attaches a worktree; action:"remove" detaches it. Attachments accrete: a closed wave never prunes its trees, so a tree that landed stays attached until someone removes it. Removing a landed tree is cleanup, not a decision about the work: it takes the chip off the row and the tree out of the assistants strip, and it touches no task or wave. The initiative's own history records the change of attachment, so the removal is judged against who made it.
+
+## Choosing the initiative and the wave
+
+Two module-separation initiatives exist: "Module separation: public/ into per-concern modules, the old entry point re-exporting" and "Module separation: one subject per file in lib/, with the old path re-exporting". Pick by the file being split, never by name similarity: a split of a file under public/ is the public/ initiative even when the new modules read like lib/ concerns, and the reverse holds too. Read both titles with GET /api/initiatives before attaching.
+
+The creator of a card decides its wave. When no better answer exists, use the initiative's latest wave; when a task made the new card necessary, prefer that task's wave, because that is the plan the card belongs to. Do not invent a wave id: an unknown one leaves the card in no wave's member list until the record exists.
+
+## Child worktrees and rollups
+
+Cutting a child worktree from a row, and rolling it back into its parent, is a different feature with its own rules: [child-worktrees-and-rollups.md](child-worktrees-and-rollups.md). This page does not repeat it.
+
+## Who reads AGENTS.md
+
+This repository's AGENTS.md is not loaded automatically. A worker reads it only when its brief names it: the per-run cwd patch that would put AGENTS.md in the worker's working directory is unapplied, and native injection is unproven. Do not assume a worker has read these rules, and put the one rule the brief depends on into the brief itself.
