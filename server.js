@@ -6817,6 +6817,36 @@ const server = createServer(async (req, res) => {
       });
     }
 
+    // ---- READING what a cut recorded about a tree ----------------------------------------------------------------
+    // The read-only half of the book. `kind-lift` answered the only question the page could ask, and it WRITES: using
+    // it to find out what a record says would lift a local-only tree as a side effect. This route answers the record
+    // itself - the kind in force, which half was stated, who asked for the cut, the parent, and the `kindReason` a
+    // backfilled record carries when it deliberately has no kind (lib/branch-kind-backfill.js). Nothing is written and
+    // no branch moves. 404 is "nothing was written here", the same absence `kind-lift` reports.
+    if (route === "/api/worktree/kind" && req.method === "GET") {
+      const q = new URL(req.url || "/", "http://127.0.0.1").searchParams;
+      const path = String(q.get("path") || "").trim();
+      const branch = String(q.get("branch") || "").trim();
+      if (!path) return sendJson(res, 400, { error: "a kind read names the tree it is about (path)" });
+      const rec = jobs.treeKindFor({ tree: path, branch });
+      if (!rec) return sendJson(res, 404, { error: `no branch-parents record for ${cleanPath(path)} - nothing was written here` });
+      return sendJson(res, 200, {
+        ok: true,
+        record: rec,
+        branchKind: rec.kind || null,
+        branchKindLabel: rec.kind ? KIND_LABELS[rec.kind] || rec.kind : null,
+        branchKindStated: rec.statedKind || null,
+        branchKindInferred: rec.inferredKind || null,
+        // Why there is no kind, when a step wrote a record without one. Null on a record that states a kind.
+        branchKindReason: rec.kindReason || null,
+        branchKindParent: rec.parent || null,
+        branchKindLifted: rec.lifted === true,
+        branchKindPreLiftedBy: rec.lifted === true && rec.preLiftedBy ? String(rec.preLiftedBy) : null,
+        branchKindBy: rec.by || null,
+        kinds: BRANCH_KINDS,
+      });
+    }
+
     // ---- lifting a local-only kind ------------------------------------------------------------------------------
     // A research tree is local only by the kind its cut recorded. The reader can LIFT it, and that answer is written
     // on the same record (lib/jobs.js `liftKind`) so a restart keeps it: the one thing that lets its push meet the
