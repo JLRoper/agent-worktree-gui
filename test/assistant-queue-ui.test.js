@@ -233,7 +233,7 @@ test("the current agent's sub-row names the RUN the row is on, beside the thread
   // that was: the same slot that used to carry nothing but a thread id.
   const html = queueTaskHtml(
     "assistant-1",
-    { id: 20, title: "carry it", state: "running", files: [], threads: ["T-old", "T-live"], runId: "run_live0001", runBy: "run", runStatus: "running" },
+    { id: 20, title: "carry it", state: "running", files: [], threads: ["T-old", "T-live"], runId: "run_live0001", runBy: "run", runStatus: "running", runThread: "T-live" },
     jobs([
       ["T-old", { status: "failed" }],
       ["T-live", { status: "running" }],
@@ -250,6 +250,78 @@ test("the current agent's sub-row names the RUN the row is on, beside the thread
   );
   assert.ok(stale.includes(">exited<"), "the chip is the row's own failed run, not the retry that shares its thread");
   assert.ok(stale.includes("STALE - run run_fail0001 ended failed"), "and the sentence names the run");
+});
+
+test("a two-thread row gives each line its own run and state, and the run id to its own thread", () => {
+  const { queueTaskHtml } = build();
+  // The row's LIVE run is on T-live; a cancelled duplicate was linked AFTER it, so `threads[]` ends on the dead one.
+  // Read by "the newest thread is the row's", the dead line wore the row's running state and the live run's id while
+  // the live line carried neither: a cancelled duplicate read as a second RUNNING worker.
+  const html = queueTaskHtml(
+    "assistant-1",
+    {
+      id: 40,
+      title: "one live, one cancelled duplicate",
+      state: "running",
+      files: [],
+      threads: ["T-live", "T-duplicate"],
+      runId: "run_live",
+      runThread: "T-live",
+      runBy: "run",
+      runStatus: "running",
+    },
+    jobs([
+      ["T-live", { id: "run_live", runId: "run_live", status: "running" }],
+      ["T-duplicate", { id: "run_cancelled", runId: "run_cancelled", status: "cancelled" }],
+    ]),
+  );
+  const line = (thread) => {
+    const at = html.indexOf(`data-as-qopen="${thread}" data-as-qid="40"`);
+    const start = html.lastIndexOf('<div class="as-task-agent"', at);
+    return html.slice(start, html.indexOf("</div>", at) + 6);
+  };
+  const live = line("T-live");
+  const dead = line("T-duplicate");
+  assert.match(live, /class="pill pill-running"[^>]*>running</, "the live thread reads running");
+  assert.match(live, /data-as-qrun="run_live"[^>]*>run_live</, "…and carries the live run id");
+  assert.match(dead, /class="pill pill-notrunning pill-reattach"[^>]*>not-running</, "the cancelled duplicate reads not-running, not a second RUNNING worker");
+  assert.match(dead, /data-as-qrun="run_cancelled"[^>]*>run_cancelled</, "…with its own run id");
+  assert.ok(!dead.includes('data-as-qrun="run_live"'), "the live run id is not drawn on the dead thread's line");
+  assert.match(html, /class="as-task-state is-running"[^>]*>running</, "the row badge is still driven by the live run");
+});
+
+test("a payload with no runThread places the row's run by the job that carries its id", () => {
+  const { queueTaskHtml } = build();
+  // A page served before `runThread` existed: the store's record for the row's run is what says which line it is on.
+  const html = queueTaskHtml(
+    "assistant-1",
+    { id: 41, title: "older payload", state: "running", files: [], threads: ["T-live", "T-duplicate"], runId: "run_live", runBy: "run", runStatus: "running" },
+    jobs([
+      ["T-live", { id: "run_live", status: "running" }],
+      ["T-duplicate", { id: "run_cancelled", status: "cancelled" }],
+    ]),
+  );
+  // The card's BODY is also an opener for the newest thread, so the line is found by the pair the sub-row carries.
+  const line = (thread) => {
+    const at = html.indexOf(`data-as-qopen="${thread}" data-as-qid="41"`);
+    const start = html.lastIndexOf('<div class="as-task-agent"', at);
+    return html.slice(start, html.indexOf("</div>", at) + 6);
+  };
+  assert.match(line("T-live"), /data-as-qrun="run_live"/, "the live run id lands on the live thread");
+  assert.ok(!line("T-duplicate").includes('data-as-qrun="run_live"'), "and never on the dead one");
+  assert.match(line("T-duplicate"), />not-running</, "the dead thread still reads not-running");
+  // A run the store cannot place gets no line at all: a row that names run_trimmed and whose threads name no such job
+  // leaves the id off the card rather than painting it on the newest thread.
+  const unplaced = queueTaskHtml(
+    "assistant-1",
+    { id: 42, title: "trimmed run", state: "running", files: [], threads: ["T-live", "T-duplicate"], runId: "run_trimmed", runBy: "run", runStatus: "running", stale: true, staleWhy: "run run_trimmed is not in the run store" },
+    jobs([
+      ["T-live", { status: "running" }],
+      ["T-duplicate", { status: "cancelled" }],
+    ]),
+  );
+  assert.ok(!unplaced.includes('data-as-qrun="run_trimmed"'), "an unplaceable run id is not painted on a guessed line");
+  assert.match(unplaced, /class="as-task-state is-stale"/, "…and the row badge still says what the run store answered");
 });
 
 test("a pipeline row draws the ROUND's run, not the dead link it names", () => {
@@ -508,6 +580,7 @@ test("#410: the agent line leads with project:branch and the run chip trails the
       files: [],
       threads: ["T-old", "T-live"],
       runId: "run_live0001",
+      runThread: "T-live",
       runBy: "run",
       runStatus: "running",
       // The queue's own per-thread decoration: each line knows the project of the tree its own thread ran in.

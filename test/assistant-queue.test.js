@@ -386,6 +386,27 @@ test("a row whose run id points at a failed run reads stale even though another 
   assert.match(row.staleWhy, new RegExp(THREAD), "the sentence still names the thread the run was on");
 });
 
+test("a two-thread row names the thread its own run is on, not the newest thread", () => {
+  const { tasks } = addTask([], { title: "the duplicate", thread: THREAD, worktree: TREE });
+  const { tasks: running } = setTaskState(tasks, 1, "running");
+  const linked = linkTaskRun(running, 1, { thread: THREAD, runId: liveRun.runId });
+  // A cancelled duplicate is linked AFTER the live run, so `threads[]` ends on the dead thread: "the newest thread"
+  // is not the thread the row's run is on, and the card must not have to guess between them.
+  const dupThread = "wtgui-run-row-duplicate";
+  const { tasks: duplicated } = linkTaskRun(linked.tasks, 1, { thread: dupThread });
+  const cancelled = { id: "job-dup0001", runId: "run_dup0001", thread: dupThread, status: "cancelled", startedAt: "2026-11-08T10:05:00.000Z", endedAt: "2026-11-08T10:06:00.000Z" };
+
+  const [row] = decorateTasks(duplicated, { jobs: [liveRun, cancelled], isLive: () => false });
+  assert.deepEqual(row.threads, [THREAD, dupThread], "the cancelled duplicate is the newest link");
+  assert.equal(row.runBy, "run");
+  assert.equal(row.runStatus, "running");
+  assert.equal(row.runThread, THREAD, "the row says which thread its own run is on");
+  // …and the digest pairs the run id with that thread, not with the newest link.
+  const line = queueDigest([row], { isLive: () => false }).find((l) => l.includes("the duplicate"));
+  assert.match(line, new RegExp(`thread ${THREAD} \\(\\+1 earlier\\)`), line);
+  assert.ok(!line.includes(`thread ${dupThread}`), `the digest does not name the dead duplicate: ${line}`);
+});
+
 test("a row with no run id falls back to matching the tree path, and says it is guessing", () => {
   const { tasks } = addTask([], { title: "old row", thread: "T-old", worktree: TREE });
   const { tasks: running } = setTaskState(tasks, 1, "running");

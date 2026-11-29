@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:">
+<title>The two-thread row - each line's own run and state - 2026-11-29</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  figure{ margin:16px 0; } figure img{ max-width:100%; border:1px solid var(--rule); border-radius:8px; }
+  figcaption{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The two-thread row - each line's own run and state</h1>
+<p class="sub">agent-worktree-gui, 2026-11-29. The Queue pane's agent lines, proved on a fixture and on the real page.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">fixed</b><span>a cancelled duplicate reads not-running</span></div>
+  <div class="card"><b>19/19</b><span>rendered gate checks</span></div>
+  <div class="card"><b>3</b><span>new tests (2 renderer, 1 store)</span></div>
+  <div class="card"><b>2</b><span>lines, each with its own run id</span></div>
+</div>
+
+<h2>What was wrong</h2>
+<p>A queue row carries <code>threads[]</code> (every agent that has carried it, first first) and ONE <code>runId</code>.
+The card took the LAST thread as "the row's thread" and painted the row's status and the row's run id on it. On a row
+whose live run sat on the first thread and whose cancelled duplicate was linked after it, that put the live run's
+state and id on the dead line. Reproduced with a fixture before the change:</p>
+<pre>row { threads: ["T-live","T-dead"], state: "running", runId: "run_live", runBy: "run", runStatus: "running" }
+
+BEFORE                                          AFTER
+T-live   running   (no run chip)                T-live       running      run_live
+T-dead   RUNNING   run_live   &lt;- wrong          T-dead       not-running  run_cancelled
+row badge: running                              row badge: running   (still the live run)</pre>
+<p>The two disagreements a reader saw: a cancelled duplicate read as a second RUNNING worker, and the live run id was
+drawn on the dead thread's line while the live line carried no id at all.</p>
+
+<h2>Why it happened</h2>
+<ul>
+  <li><code>public/board/queue-row.js</code> (before the cut): <code>const onCurrent = thread === current;</code> with
+    <code>current = threads[threads.length - 1]</code>. Both the row's status (<code>rowRun</code>) and the row's run id
+    (<code>chipId</code>) were gated on <code>onCurrent</code>, so "newest link" decided which line looked live.</li>
+  <li><code>lib/assistant/queue-read.js</code> (before): <code>runningFlag</code> sent <code>runBy</code>,
+    <code>runStatus</code> and, for a round only, <code>runThread</code>. A plain run row carried no thread for its run,
+    so the page had nothing to attribute the id with.</li>
+</ul>
+
+<h2>The fix</h2>
+<ul>
+  <li><code>lib/assistant/queue-read.js:346</code> - for <code>runBy: "run"</code>, the row now carries
+    <code>runThread</code>: the thread the named run sits on, read from the job store (<code>liveness.run.thread</code>).
+    It is the same field a round row already carried, now filled for the ordinary case too.</li>
+  <li><code>public/board/queue-row.js:519-548</code> - <code>rowRunThread</code> is <code>t.runThread</code>, else the
+    thread whose job carries the row's run id (an older payload), else the only thread; a row naming a run the store
+    cannot place gets NO line rather than a guessed one. <code>onRowRun</code> replaces <code>onCurrent</code> for the
+    row's status, its run id, the round's live chip and the "guessing" chip.</li>
+  <li><code>public/board/queue-row.js:566-580</code> - every line names ITS OWN run: the row's run on its own thread,
+    and that thread's own newest job (id and status) anywhere else. A cancelled duplicate carries
+    <code>run_cancelled</code>, never <code>run_live</code>.</li>
+  <li><code>lib/assistant/queue-read.js:388</code> - the digest line pairs the run id with <code>runThread</code> too, so
+    an assistant reading the queue text does not get the newest link beside the run id.</li>
+  <li>The head badge (<code>.as-task-state</code>, the STALE word and the repair) is untouched: it is still driven by the
+    row's live run, not by any line.</li>
+</ul>
+
+<h2>Proof 1 - the fixture</h2>
+<p>Three tests, each asserting what the renderer does with a row of one live and one ended thread:</p>
+<table>
+  <tr><th>test</th><th>asserts</th></tr>
+  <tr><td><code>test/assistant-queue-ui.test.js:255</code> "a two-thread row gives each line its own run and state, and the run id to its own thread"</td>
+      <td>live line: <code>pill-running</code> + <code>data-as-qrun="run_live"</code>; cancelled line: <code>not-running</code> + <code>run_cancelled</code>; the live id is nowhere on the dead line; the badge still reads running</td></tr>
+  <tr><td><code>test/assistant-queue-ui.test.js:293</code> "a payload with no runThread places the row's run by the job that carries its id"</td>
+      <td>an older payload still attributes the id by the job's own id; a run the store cannot place is left off the card instead of painted on the newest line</td></tr>
+  <tr><td><code>test/assistant-queue.test.js:389</code> "a two-thread row names the thread its own run is on, not the newest thread"</td>
+      <td>the store sends <code>runThread</code> = the live thread while <code>threads[]</code> ends on the duplicate, and the digest names that thread</td></tr>
+</table>
+
+<h2>Proof 2 - the rendered check on the real page</h2>
+<p><code>npm run verify:two-thread-row</code> boots a sandboxed panel (its own data directory, a dead <code>apiServer</code>,
+nothing spawnable), seeds one real <code>queue.json</code> row whose live run is on the first thread and whose cancelled
+duplicate is the last, seeds the panel's own job store with both runs, and reads the two agent lines out of the live DOM:</p>
+<pre>== 1. the route decorates the seeded row from the real job store ==
+PASS  one running row, nothing stale: [1,0]
+PASS  the row's verdict is read from the run it names: ["run","queued"]
+PASS  the row says which thread its run is on: "wtgui-two-thread-live-4b1c"
+== 2. the pane draws one line per thread, each with its own state ==
+PASS  the row paints one agent line per thread: 2 line(s)
+PASS  the lines are in record order: ["wtgui-two-thread-live-4b1c","wtgui-two-thread-cancelled-9d2e"]
+PASS  the live thread reads running: ["running",true]
+PASS  …and carries the live run id: ["run_two_thread_live","run_two_thread_live"]
+PASS  the cancelled duplicate reads not-running, not a second RUNNING worker: ["not-running",false]
+PASS  …and carries its OWN run id: ["run_two_thread_cancelled","run_two_thread_cancelled"]
+PASS  the live run id is not on the dead line
+PASS  the row badge is still driven by the live run: ["running",true]
+OK - 19/19 checks passed</pre>
+<figure>
+  <img src="two-thread-row-2026-11-29/two-thread-row.png" alt="The queue card with one live thread and one cancelled duplicate, each line carrying its own pill and run id">
+  <figcaption>The card's own pixels, captured by the gate: badge RUNNING, live line RUNNING + run_two_thread_live,
+  cancelled line NOT-RUNNING with its re-attach glyph + run_two_thread_cancelled. The thread text is clipped by the
+  card's own width (the duplicate's full id is in its <code>title=</code>).</figcaption>
+</figure>
+
+<h2>What this does not change</h2>
+<ul>
+  <li>The head badge and the STALE word: still the row's live-run verdict.</li>
+  <li>Round rows: they already carried <code>runThread</code>; the same <code>onRowRun</code> gate now reads it, so the
+    round's stage run lands on the stage thread and nowhere else.</li>
+  <li>A guessed row (<code>runBy: "thread" | "tree"</code>): no run id, so the "guessing" chip stays on the newest
+    thread - which is the thread the guess was made about.</li>
+  <li>A row that names a run the job store no longer holds: the id is drawn on no line, and the badge says STALE with
+    the run store's own sentence. That is deliberate - the alternative is painting it on a thread nobody can prove.</li>
+</ul>
+
+<h2>Re-running it</h2>
+<pre>npm run test:module public/board/queue-row.js      # the renderer's own tests
+npm run test:module lib/assistant/queue-read.js    # the store's
+npm run verify:two-thread-row                      # the real page, 19 checks</pre>
+
+<footer>Worktree <code>fix-the-two-thread-row-render-c378b4</code>, branch <code>wtgui/fix-the-two-thread-row-render-c378b4</code>.
+Base read at <code>9067d483</code>. Every citation is a line in this tree.</footer>
+</main>
+</body>
+</html>
