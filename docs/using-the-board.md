@@ -431,6 +431,15 @@ to cutting from `main`, because that silent cut is the thing this kind exists to
 found branch is briefed to keep its own tree **local** - it does not push its branch and does not cut a new remote
 branch - and its work is rolled back into the turnover branch by fast-forward.
 
+**The gate chip** (`gate: fast test:changed / verify ui,api / full test:full - turnover only`, `gate: none`, or
+`gate: not set`) is what a worker in this project is told to run while it works: the fast command, the verify list, and
+whether the full suite is for a turnover landing only. `not set` means the panel's default testing paragraph stands;
+`none` is your explicit answer that this project has no gate, and the worker is told exactly that. Click it and the bar
+offers the commands it **detects** from the checkout - package.json scripts, gradle tasks, maven goals, make targets -
+with the recorded one marked and `none` always a choice. **Save** writes `fast`, the whole verify list, `full` and the
+policy to the project's config.json row. Nothing in the chip or the bar runs a command: it only records what the prompt
+composer says.
+
 **The cleanup chip** (`cleanup`) is the last pill of that line. Its first press is a **dry run**: it reads every
 worktree of the project (a `git status`, a `rev-list` and a `git cherry` per tree), writes the plan to
 `docs/reports/worktree-cleanup-<date>-<hhmm>.html` in that repo, and opens it. The chip says `cleanup: reading` while
