@@ -24,6 +24,7 @@ import { snapshotDelta, snapshotRowPrints, rowFingerprint } from "./lib/snapshot
 // Every SSE frame goes out through this: a peer that has stopped reading must not leave frame after frame in the
 // heap (lib/sse-write.js). A stuck client is counted and dropped; EventSource reconnects and takes a fresh board.
 import { writeClientFrame } from "./lib/sse-write.js";
+import { CLIENT_LOG_PATH, createClientLog } from "./lib/client-log.js";
 // Every helper process this panel starts is registered here: it carries a hard ceiling and dies with its
 // scope (a job that settled, a scan, the panel on the way out). See lib/child-tree.js for the leak it ends.
 import { panelChildren } from "./lib/child-tree.js";
@@ -924,6 +925,11 @@ const clients = new Set();
 const streamMetrics = { connected: 0, disconnected: 0, writeErrors: 0, backpressureDrops: 0, bootSuppressed: 0, lastConnectAt: null, lastDisconnectAt: null, lastDisconnectHeldMs: null, lastSnapshot: null };
 const slowRequests = [];
 const SLOW_REQUESTS_KEPT = 20;
+
+// What the page's own recorder posted (lib/client-log.js): console warnings/errors and uncaught errors, bounded and
+// rate-limited. The mirror line puts a rate-limited copy in the rotating server log, because that is where a reader
+// looks after a restart; the ring in /api/diagnostics is the full answer.
+const clientLog = createClientLog({ mirror: (line) => logger.warn(line) });
 
 // ---- memory observability ------------------------------------------------------------------------------------
 // /api/diagnostics already reported RSS; a heap climb is what actually killed the panel (2026-11-28: ~3944 MB
@@ -5379,6 +5385,22 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, host: config.host, projects: registry.projects.map((p) => p.name), settings: settingsOut(), clients: clients.size });
     }
 
+    // What the page's own recorder sends (public/perf-log.js): the console warnings/errors and uncaught errors it
+    // would otherwise lose when the tab is reloaded. A diagnostic ingest with a fixed cost, so it needs no write
+    // token — a recorder that failed silently on a token-protected panel would defeat the point. The bounds live in
+    // lib/client-log.js; the answer carries the counters so a page can tell what was accepted.
+    if (route === CLIENT_LOG_PATH && req.method === "POST") {
+      // JSON is what the page sends (fetch and a sendBeacon Blob both set it). Requiring it means a plain form on
+      // another origin cannot drive-by the ring: a cross-origin form cannot set this header without a preflight,
+      // and the panel answers no preflight for it.
+      const type = String(req.headers["content-type"] || "").toLowerCase();
+      if (!type.startsWith("application/json")) {
+        return sendJson(res, 415, { ok: false, error: "client log entries are JSON" });
+      }
+      const body = await readBody(req, 16 * 1024);
+      return sendJson(res, 200, { ok: true, ...clientLog.record(req.socket?.remoteAddress || "unknown", body) });
+    }
+
     // What the panel knows about its own health, in one read: the loop's worst stall in the last
     // minute and ten, the slow requests the page felt, the stream counters and the pass running
     // now. This exists so "the page froze" has numbers to read instead of a stopwatch and a guess.
@@ -5400,6 +5422,7 @@ const server = createServer(async (req, res) => {
         snapshot: snapshotCache.stats(),
         board: boardCache.stats(),
         slowRequests: { thresholdMs: config.logging.slowRequestMs, kept: slowRequests.length, recent: slowRequests.slice(-10) },
+        client: clientLog.snapshot(),
         stream: { clients: clients.size, ...streamMetrics },
         memoryMB: Math.round(process.memoryUsage().rss / 1048576),
         memory: memoryReport(),

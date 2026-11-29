@@ -71,6 +71,7 @@
     "audit:child-process": "node tools/child-process-audit.mjs",
     "verify": "node tools/verify.mjs --list",
     "verify:all": "node tools/verify.mjs --all",
+    "verify:client-log": "node tools/verify-client-log.mjs",
     "verify:console-render": "node tools/verify-console-render.mjs",
     "verify:console-slow-drag": "node tools/verify-console-corner-slow-drag.mjs",
     "verify:console-corner-drag": "node tools/verify-console-corner-drag.mjs",

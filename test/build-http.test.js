@@ -73,21 +73,21 @@ test("the shell is served no-store with every asset URL versioned, and /api/buil
   assert.equal(index.headers.get("cache-control"), "no-store, must-revalidate", "the explicit shell URL is no-store too");
 });
 
-// The client-side perf recorder is opt-in: a tab asks with ?perf=1, so a normal load never even
-// fetches the file, and the one shell that does carry it carries a versioned URL like every other.
-test("the perf recorder is served only to a shell asked for with ?perf=1", async () => {
+// The page's recorder is always served: its console/error half is what makes a tab's last words readable after the
+// tab is gone, and the perf observers inside it stay opt-in with ?perf=1. The tag carries a versioned URL like every
+// other bundle file.
+test("the recorder is the first script of every shell, versioned", async () => {
   const panel = sharedPanel;
 
-  const plain = await (await fetch(`${panel.base}/`)).text();
-  assert.ok(!plain.includes("perf-log"), "a normal shell never names the recorder");
-
-  const asked = await fetch(`${panel.base}/?perf=1`);
-  assert.equal(asked.status, 200);
-  assert.equal(asked.headers.get("cache-control"), "no-store, must-revalidate", "the opt-in shell is still the un-cacheable shell");
   const info = await (await fetch(`${panel.base}/api/build`)).json();
-  const html = await asked.text();
-  assert.ok(html.includes(`<script src="/perf-log.js?v=${info.version}"></script>`), "the opt-in tag is versioned like every other URL");
-  assert.ok(html.indexOf("/perf-log.js") < html.indexOf("/core/dom-format.js"), "and it comes first, before the app's own scripts");
+  for (const [label, url] of [["a plain shell", `${panel.base}/`], ["an asked shell", `${panel.base}/?perf=1`]]) {
+    const asked = await fetch(url);
+    assert.equal(asked.status, 200);
+    assert.equal(asked.headers.get("cache-control"), "no-store, must-revalidate", `${label} is still the un-cacheable shell`);
+    const html = await asked.text();
+    assert.ok(html.includes(`<script src="/perf-log.js?v=${info.version}"></script>`), `${label} names the recorder under its version`);
+    assert.ok(html.indexOf("/perf-log.js") < html.indexOf("/core/dom-format.js"), `${label} loads it before the app's own scripts`);
+  }
 
   const file = await fetch(`${panel.base}/perf-log.js`);
   assert.equal(file.status, 200, "the recorder itself serves");
