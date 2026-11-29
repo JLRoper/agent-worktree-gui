@@ -62,7 +62,7 @@ function installGateway({ run = {} } = {}) {
 // The panel's own half, as server.js wires it: the durable store, a run store, the bridge between them, and the
 // route the header's popup reads. `transport` is deliberately an EMPTY queue: nothing in these cases is ever
 // presented to the CLI transport, which is exactly the defect's shape.
-async function panel(t, { run = {}, transport = [] } = {}) {
+async function panel(t, { run = {}, transport = [], nameForAssistant = null } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-run-permissions-"));
   const gw = installGateway({ run });
   const file = path.join(dir, "permissions-history.json");
@@ -72,7 +72,7 @@ async function panel(t, { run = {}, transport = [] } = {}) {
     onEvent: () => {},
     onLog: () => {},
   });
-  const bridge = createRunApprovalBridge({ jobs, permissions });
+  const bridge = createRunApprovalBridge({ jobs, permissions, nameForAssistant });
   jobs.onApproval = (evt) => bridge.onApproval(evt);
   const seen = { status: 0, body: null };
   const routes = createPermissionsHistoryRoutes({
@@ -373,4 +373,97 @@ test("placeOfJob reads the job's own record, and an unknown thread invents nothi
   assert.equal(bare.project, "");
   assert.equal(bare.agent, "t-1");
   assert.equal(bare.assistantId, null);
+});
+
+// ---- a TO-started run's placement: no projectPath, no assistantId ------------------------------------------------
+// Measured in row #712: two approvals for one AGENTS.md write. The SPAWN-started run's record named assistant-3,
+// Assistant #3 and the project; the TO-started run's record carried assistantId null, an empty name and a TREE name
+// where the project belongs, so nothing could scope it. A TO reply (lib/assistant.js `answerThread`) is cut with the
+// tree it answers into and a thread, and with neither a projectPath nor an assistantId stamp, so the placement has to
+// read the tree it does carry and ask the panel's own records who owns it.
+const PROJECT = "/repo/agent-worktree-gui";
+const TO_TREE = `${PROJECT}/.worktrees/two-documentation-files-and-the-reader-10a9db`;
+const TO_THREAD = "wtgui-two-documentation-files-and-a51bbc";
+const SPAWN_TREE = `${PROJECT}/.worktrees/a-small-test-first-fix-in-the-permission-59feec`;
+const SPAWN_THREAD = "wtgui-a-small-test-first-fix-in-the-th-c8e826";
+
+// The two job shapes behind row #712's two records, side by side. The SPAWN one is stamped with its project and the
+// assistant that cut it; the TO one carries only the tree it answered into and the thread.
+function row712Jobs() {
+  return {
+    spawn: {
+      id: "job-spawn",
+      runId: "run-spawn",
+      thread: SPAWN_THREAD,
+      branch: "wtgui/a-small-test-first-fix-in-the-permission-59feec",
+      worktreePath: SPAWN_TREE,
+      projectPath: PROJECT,
+      assistantId: "assistant-3",
+    },
+    to: {
+      id: "job-to",
+      runId: "run-to",
+      thread: TO_THREAD,
+      branch: null,
+      worktreePath: TO_TREE,
+      cwd: TO_TREE,
+      projectPath: null,
+      assistantId: null,
+      origin: { kind: "assistant-reply", by: "assistant", autonomy: "auto-safe" },
+    },
+  };
+}
+
+const pickedRecord = (row) => ({ project: row.project, tree: row.tree, assistantId: row.assistantId, assistantName: row.assistantName });
+
+test("placeOfJob reads a TO-started job's tree, and never writes a tree name as the project", () => {
+  const { to } = row712Jobs();
+  const place = placeOfJob(to);
+  assert.equal(place.project, "agent-worktree-gui", "the project is the checkout the tree was cut from");
+  assert.equal(place.tree, "two-documentation-files-and-the-reader-10a9db", "the tree is the worktree's own name");
+  assert.equal(place.treePath, TO_TREE);
+  assert.equal(place.assistantId, null, "a placement with no records invents no assistant");
+
+  // The shape the record itself carried: projectPath was the TREE path (job 31459d34), so the old split named the tree.
+  const asRecorded = placeOfJob({ id: "job-to", thread: TO_THREAD, projectPath: TO_TREE, cwd: TO_TREE });
+  assert.equal(asRecorded.project, "agent-worktree-gui", "a tree path is not a project name");
+  assert.equal(asRecorded.tree, "two-documentation-files-and-the-reader-10a9db");
+
+  // The tree record answers who owns it; a record that knows nothing still answers null rather than a guess.
+  assert.equal(placeOfJob(to, { assistantIdForJob: () => "assistant-3" }).assistantId, "assistant-3");
+  assert.equal(placeOfJob(to, { assistantIdForJob: () => null }).assistantId, null);
+});
+
+test("row 712's two approvals are both scoped: one project and one assistant, each record naming its own tree", async (t) => {
+  const p = await panel(t, { nameForAssistant: (id) => (id === "assistant-3" ? "Assistant #3" : null) });
+  // The panel's tree record, as server.js wires it: Assistant.assistantIdForJob answers for the tree a run stands in.
+  p.jobs.assistantIdForJob = (j) => (String(j.worktreePath || j.projectPath || "").includes("two-documentation-files") ? "assistant-3" : null);
+  const { spawn, to } = row712Jobs();
+  request(p.jobs, seedJob(p.jobs, spawn), { command: "write AGENTS.md" });
+  request(p.jobs, seedJob(p.jobs, to), { command: "write AGENTS.md" });
+
+  const rows = p.permissions.list().entries;
+  assert.equal(rows.length, 2, "two approvals for one write are two records");
+  const byThread = (thread) => {
+    const row = rows.find((e) => e.thread === thread);
+    assert.ok(row, `the record for ${thread} exists`);
+    return row;
+  };
+  // SIDE BY SIDE, as row #712 quotes them: the same project and the same assistant, and each record names its tree.
+  assert.deepEqual(pickedRecord(byThread(SPAWN_THREAD)), {
+    project: "agent-worktree-gui",
+    tree: "wtgui/a-small-test-first-fix-in-the-permission-59feec",
+    assistantId: "assistant-3",
+    assistantName: "Assistant #3",
+  });
+  assert.deepEqual(pickedRecord(byThread(TO_THREAD)), {
+    project: "agent-worktree-gui",
+    tree: "two-documentation-files-and-the-reader-10a9db",
+    assistantId: "assistant-3",
+    assistantName: "Assistant #3",
+  });
+  // And the popup's own read: no row is left with an empty project or an empty assistant.
+  const body = await p.read();
+  assert.equal(body.total, 2);
+  assert.ok(body.entries.every((e) => e.project && e.assistantId && e.assistantName), "every record is scoped");
 });
