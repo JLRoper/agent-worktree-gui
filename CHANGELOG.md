@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-818 releases from v0.1.0 (2026-10-20) to v1.202.0 (2026-11-29), 2924 commits between the tags. Every release is anchored by an
+819 releases from v0.1.0 (2026-10-20) to v1.202.1 (2026-11-29), 2930 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.1 — 2026-11-29 · 6 commits
+
+[`f2e3724`](https://github.com/JLRoper/agent-worktree-gui/commit/f2e372485442d09828c441ebc913821d65dcc1b5) · [compare v1.202.0...v1.202.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.0...v1.202.1)
+
+### Added
+
+- feat(initiatives): a foldable Links section on every initiative, with a required kind ([`1477b8b`](https://github.com/JLRoper/agent-worktree-gui/commit/1477b8bd11806abdc7d31b7deeb7418b607506cb))
+
+### Docs & tests
+
+- docs(kinds): the report's landing section at the rebased base, 1.202.0 over 7ce140f8 ([`5858540`](https://github.com/JLRoper/agent-worktree-gui/commit/58585400abbcc45be52cd7a8fc0eb2f777ad21b3))
+- docs: render the changelog - 818 releases ([`6df4ca3`](https://github.com/JLRoper/agent-worktree-gui/commit/6df4ca3387a34b07b2b61a8ddebaedb6ed7d5bb2))
+- test(links): use a portable file: url in the refusal cases ([`747fc88`](https://github.com/JLRoper/agent-worktree-gui/commit/747fc88971e680509893a5d940925a8f78d658ee))
+- test(links): re-pin the style sheets and the fold selector the new section extends ([`a514210`](https://github.com/JLRoper/agent-worktree-gui/commit/a51421005ceb246b884be0f87c061ffead7c8ebb))
+
+### Other
+
+- chore: 1.202.1 - the version this landing carries ([`f2e3724`](https://github.com/JLRoper/agent-worktree-gui/commit/f2e372485442d09828c441ebc913821d65dcc1b5))
 
 ## v1.202.0 — 2026-11-29 · 2 commits
 
