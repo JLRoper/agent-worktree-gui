@@ -133,7 +133,7 @@ tests, so the focused set is nearly half the suite.</p>
 <p>The 7 batch-1 failures were all in assistant spawn paths, and every one is a timing flake on this machine, not
 this branch's:</p>
 <table>
-  <tr><th>test file</th><th>batch 1</th><th>alone, this branch</th><th>alone, a clean origin/main export</th></tr>
+  <tr><th>test file</th><th>batch 1</th><th>alone, this branch</th><th>alone, a clean export of origin/main at 9067d483</th></tr>
   <tr><td><code>test/assistant-attachment-spawn.test.js</code></td><td>4 fail</td><td>1 fail, then 5 pass</td><td>1 fail (the same test)</td></tr>
   <tr><td><code>test/assistant-hard-restart.test.js</code></td><td>file failed</td><td>6 pass</td><td>-</td></tr>
   <tr><td><code>test/assistant-message-attachments.test.js</code></td><td>1 fail</td><td>1 fail, then 5 pass twice</td><td>5 pass</td></tr>
@@ -161,6 +161,10 @@ tree whose base has landed. So the landing is:</p>
   <li>no version bump and no tag: a withheld landing has neither, and the number is chosen when the base itself lands;</li>
   <li>the closing message names the merge oid, the base tip it produced, and the branch tip it joined.</li>
 </ul>
+<p class="note">origin/main moved while this run was in flight: it stood at <code>9067d483</code> (1.202.23) when the
+branch was cut and the gate ran, and it reads <code>60706ab4</code> (1.202.24) at the end. The base was cut at
+<code>9067d483</code> and still declares 1.202.23, so whoever lands it moves it above 1.202.24; this branch creates no
+tag and rewrites no number itself.</p>
 
 <footer>
 Measured on the tree this page was written in. Commands: <code>npm test</code>, <code>node tools/test-guard.mjs</code>,
