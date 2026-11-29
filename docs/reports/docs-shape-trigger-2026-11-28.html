@@ -48,7 +48,7 @@
 </div>
 
 <h2>1. What was asked</h2>
-<p>Row 528 died at 1m07s on <code>HTTP 403: Request blocked by content filter: Content filter redaction would produce invalid tool call arguments</code>, after it turned <code>docs/reports/module-separation-2026-11-28.html</code> into text and read lines 1380-1639 of that conversion. Row 664 proved the page scans zero under the address and digit-run shapes and left it untouched; row 657 added the credential shape and the page still scans zero. Row 672 was asked to reproduce the read, walk the window in slices of about 40 lines printing only its length and its character classes plus a masked rendering, and then either name the shape (add it to both tools, scrub the page, quote the scan before and after) or record the negative plainly with the per-slice statistics attached.</p>
+<p>Row 528 died at 1m07s on <code>HTTP 403: Request blocked by content filter: Content filter redaction would produce invalid tool call arguments</code>, after it turned <code>docs/reports/module-separation-plan-2026-11-28.html</code> into text and read lines 1380-1639 of that conversion. Row 664 proved the page scans zero under the address and digit-run shapes and left it untouched; row 657 added the credential shape and the page still scans zero. Row 672 was asked to reproduce the read, walk the window in slices of about 40 lines printing only its length and its character classes plus a masked rendering, and then either name the shape (add it to both tools, scrub the page, quote the scan before and after) or record the negative plainly with the per-slice statistics attached.</p>
 <p>This page records the walk, the census, and what 39 arms in fresh sessions measured: 15 blocked on the filter, 21 passed, one was interrupted before it had a verdict, and two never read a file at all. The answer is the negative branch, and it is sharper than "not found": the window's text is not the trigger, so there is nothing to scrub and no fourth shape to add. Section 6 states what the death does need, and section 8 is the reading rule that follows from it.</p>
 
 <h2>2. The read, reproduced exactly</h2>
@@ -181,7 +181,7 @@ X 759-765</code></pre>
 
 <h2>7. What this means for the tools</h2>
 <p>Nothing is added to <code>tools/docs-shape-scan.mjs</code> or <code>tools/docs-shape-scrub.mjs</code>, and the page is not scrubbed. The brief made that conditional on the statistics naming a real shape, and they do not: the three shapes stay at zero, every family that could be added is either zero in the window or is the report's own evidence, and the arms show that no rewrite of the window's text changes the outcome. A fourth shape added on this evidence would gate 8,470 line ranges across the tree to no effect, which is the census mistake row 657 declined to make with base64.</p>
-<p>The scan is unchanged, which is the point of quoting it: <code>docs/reports/module-separation-2026-11-28.html</code> answers <code>0 hits, nothing to do</code> before this row and after it, and the tree gate stays green at 57 justified hits and 0 new.</p>
+<p>The scan is unchanged, which is the point of quoting it: <code>docs/reports/module-separation-plan-2026-11-28.html</code> answers <code>0 hits, nothing to do</code> before this row and after it, and the tree gate stays green at 57 justified hits and 0 new.</p>
 
 <h2>8. The reading rule that follows</h2>
 <p>A row that needs the inventory can have it, and this is the recipe the arms proved:</p>
@@ -192,7 +192,7 @@ X 759-765</code></pre>
 <h2>9. Proofs, as run</h2>
 <table>
   <tr><th>What it proves</th><th>Command</th><th>Answer</th></tr>
-  <tr><td>the page scans zero under the three shapes, before</td><td><code>node tools/docs-shape-scan.mjs docs/reports/module-separation-2026-11-28.html</code></td><td><code>0 hits, nothing to do</code>, 0 address, 0 digit-run, 0 credential</td></tr>
+  <tr><td>the page scans zero under the three shapes, before</td><td><code>node tools/docs-shape-scan.mjs docs/reports/module-separation-plan-2026-11-28.html</code></td><td><code>0 hits, nothing to do</code>, 0 address, 0 digit-run, 0 credential</td></tr>
   <tr><td>the tree gate is green at the base this row was cut from</td><td><code>node tools/docs-shape-scan.mjs docs --check --quiet</code></td><td>394 files, 57 justified, 0 new, 0 stale, exit 0</td></tr>
   <tr><td>the conversion is row 528's own</td><td>its tool log against this page's script, re-run</td><td>6,796 lines both times, the window mapped to source line 96</td></tr>
   <tr><td>every page under docs/reports is in the index, so the tracked-pages gate passes</td><td><code>node --test test/reports-are-tracked.test.js</code></td><td>4 tests, 4 pass at the merge commit</td></tr>

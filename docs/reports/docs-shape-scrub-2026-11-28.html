@@ -43,7 +43,7 @@
 </div>
 
 <h2>The page row 664 named</h2>
-<p><code>docs/reports/module-separation-2026-11-28.html</code> - the blob is 280,864 bytes and 123 lines, as the row says. It scans <b>zero</b> hits, before and after: no address shape, no run of eleven digits, no long hex run. The page was not touched by this commit, so its blob id is the same on both sides of the scrub: <code>b55aeb35faad1619278c90ca6273d8921a34ee4b</code>, sha256 of that blob <code>ea9bde6c5918154478ac48cd5e90eb5ab4764aa71de2eabdfa0ef24ddfd987cb</code>. A Windows checkout with <code>core.autocrlf</code> writes the file with CRLF and hashes <code>ddcaadbf17394b6530deed550af2adcdbe1a5221709bc9752dedde94e8d217b4</code>; the blob is the same file either way.</p>
+<p><code>docs/reports/module-separation-plan-2026-11-28.html</code> - the blob is 280,864 bytes and 123 lines, as the row says. It scans <b>zero</b> hits, before and after: no address shape, no run of eleven digits, no long hex run. The page was not touched by this commit, so its blob id is the same on both sides of the scrub: <code>b55aeb35faad1619278c90ca6273d8921a34ee4b</code>, sha256 of that blob <code>ea9bde6c5918154478ac48cd5e90eb5ab4764aa71de2eabdfa0ef24ddfd987cb</code>. A Windows checkout with <code>core.autocrlf</code> writes the file with CRLF and hashes <code>ddcaadbf17394b6530deed550af2adcdbe1a5221709bc9752dedde94e8d217b4</code>; the blob is the same file either way.</p>
 <div class="note warn"><b>What that means for row 528.</b> The two shapes the scanner knows are absent from this page, so the 403 that killed row 528 cannot be reproduced from its committed text. Whatever it read at lines 1380-1639 of its own conversion, it was not these shapes in this blob; the row's claim that every reader of this page will die the same way is not supported by the scan. The scrub below is still worth having: it clears the whole docs tree, which carried 588 hits in 33 files.</div>
 
 <h2>Every file the scrub touched</h2>
@@ -108,7 +108,7 @@
 <h2>What is left</h2>
 <ul>
 <li>The three artefact files, 23 hits, as above - a regeneration or a scan-root exclusion with a reason, not a text rewrite.</li>
-<li>The row's premise about <code>module-separation-2026-11-28.html</code> is wrong against this blob; if a run still dies on it, the cause is something other than these two shapes and needs the failing run's own tool call to diagnose.</li>
+<li>The row's premise about <code>module-separation-plan-2026-11-28.html</code> is wrong against this blob; if a run still dies on it, the cause is something other than these two shapes and needs the failing run's own tool call to diagnose.</li>
 <li>This branch has not landed. The scrub is a local commit on it, no push, no PR, no version bump.</li>
 </ul>
 </main>

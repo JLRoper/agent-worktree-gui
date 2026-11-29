@@ -47,7 +47,7 @@
 </div>
 
 <h2>1. What row 528 asked for</h2>
-<p>The row's detail is entry 4 of <code>docs/reports/module-separation-2026-11-28.html</code>: <code>lib/assistant.js</code>, 10,086 lines at <code>3bb43694</code>, four cuts moving 4,172 lines, in wave B of the report's order of work. The row asks for the report's own card to be read before cutting, every range re-measured on the base it is cut on, one cut as a pure move behind an existing export, the parent re-exporting every name its importers read, and the before and after line count quoted with the command that measured it.</p>
+<p>The row's detail is entry 4 of <code>docs/reports/module-separation-plan-2026-11-28.html</code>: <code>lib/assistant.js</code>, 10,086 lines at <code>3bb43694</code>, four cuts moving 4,172 lines, in wave B of the report's order of work. The row asks for the report's own card to be read before cutting, every range re-measured on the base it is cut on, one cut as a pure move behind an existing export, the parent re-exporting every name its importers read, and the before and after line count quoted with the command that measured it.</p>
 <p>The card's four cuts, read from the report itself (conversion lines 221 to 261, section 5):</p>
 <table>
   <tr><th>New file</th><th>From (the card)</th><th class="n">~Lines</th><th>What moves</th></tr>
@@ -61,7 +61,7 @@
 <h2>2. The plan, read by the recipe row 672 proved</h2>
 <p>Row 528's first attempt died on the provider's content filter after reading a slice taken at line 1,380 of its own conversion of that page. Row 672 measured why, and its page (<code>docs/reports/docs-shape-trigger-2026-11-28.html</code>, section 8) is the recipe this read followed: convert the page in chunks and read each chunk as its own file from its top, never a window lifted out of the middle of a long conversion. Both forms that pass were read there (arms 35 and 36), and the form that fails is exactly the deep slice.</p>
 <p>So the plan was converted with row 528's own four steps (drop script and style, every tag becomes a newline, unescape entities, strip and drop blank lines), split into chunks of 500, and read chunk by chunk from line 1 of each chunk file:</p>
-<pre><code>python convert.py docs/reports/module-separation-2026-11-28.html ms-chunks 500
+<pre><code>python convert.py docs/reports/module-separation-plan-2026-11-28.html ms-chunks 500
 lines 6797 bytes 134118 chunks 14</code></pre>
 <p>The prose of the page is its conversion's lines 1 to 96, and entry 4 sits at lines 221 to 261, inside <code>chunk-02001.txt</code> (conversion lines 2,001 to 2,500). That chunk was read from its own top, 300 lines of it, and the card above is transcribed from that read. No window was lifted from the middle of the 6,797-line conversion, and the read that killed row 528 was not repeated.</p>
 <div class="note">One number differs from row 672's page: its conversion held 6,796 lines and 134,105 bytes, this one holds 6,797 and 134,118. The page on disk is the same 280,987 bytes, so the difference is in the conversion script, not the document. It changes nothing about the read: the card's lines are inside one chunk either way.</div>
@@ -141,7 +141,7 @@ export { ElementChannel, createBridgeChannel, waitText } from "./assistant/eleme
   <li>The full suite was not run. The set above is the assistant tests plus the room's own file; the row asked for targeted tests and no full sweep.</li>
   <li>No page of the plan was scrubbed and no shape was added to the scanner: the chunked read made the plan readable without either, which is what row 672's recipe said would happen.</li>
 </ul>
-<p class="small">Produced by row 528 in worktree <code>read-row-528-s-detail-first-then-read-0ee05c</code>, cut 1 of 4 for <code>lib/assistant.js</code>. Commit <code>9a902382</code> carries the move; the plan this cut follows is <code>docs/reports/module-separation-2026-11-28.html</code>, entry 4.</p>
+<p class="small">Produced by row 528 in worktree <code>read-row-528-s-detail-first-then-read-0ee05c</code>, cut 1 of 4 for <code>lib/assistant.js</code>. Commit <code>9a902382</code> carries the move; the plan this cut follows is <code>docs/reports/module-separation-plan-2026-11-28.html</code>, entry 4.</p>
 </main>
 </body>
 </html>

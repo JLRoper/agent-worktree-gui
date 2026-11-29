@@ -169,31 +169,27 @@ test("2. an implementation cut with a main parent auto-cuts the feature's turnov
   assert.equal(childRec.parent, made.container.branch, "the parent recorded is the container");
 });
 
-test("3. under ask the auto-cut raises the permission card and cuts nothing", async (t) => {
+test("3. a landing cut makes its own turnover branch under ask, with no card", async (t) => {
+  // THE READER'S DECISION (2026-11-28): a landing cut never parks on a permission card. It makes its own turnover
+  // branch, keyed to its task id, under every policy - a small landing task must not stall. The card remains for a
+  // caller that plans a container by hand (routes/project-turnover.js), not for the cut.
   const r = repo(t);
   const jobs = jobsAt(r.dir);
   const asked = [];
   jobs.turnoverCutFor = (name, key, opts) =>
-    planTurnoverCut({ project: { turnoverBranches: [], turnoverPolicy: "ask" }, key: key || "task 7", name: opts?.name || "", at: FIXED_AT });
+    planTurnoverCut({ project: { turnoverBranches: [], turnoverPolicy: "ask" }, key: key || "task 7", name: opts?.name || "", at: FIXED_AT, landing: opts?.landing === true });
   jobs.requestTurnoverBranch = async (request) => {
     asked.push(request);
     return { id: "req-7", deadline: null, timeoutSeconds: 300 };
   };
-  await assert.rejects(
-    () => jobs.makeWorktree(r.dir, "fix the permission card", { project: "demo", turnoverKey: "task 7", mainBranch: "main" }),
-    (e) => {
-      assert.match(String(e.message), /implementation tree/, "the refusal says what the cut is");
-      assert.match(String(e.message), /permission card \(req-7\)/, "and names the card that was raised");
-      assert.match(String(e.message), /20261126_1800_TASK-7_/, "and the branch the answer will make");
-      return true;
-    },
-  );
-  assert.equal(asked.length, 1, "exactly one card");
-  assert.equal(asked[0].project, "demo");
-  assert.equal(asked[0].key, "task 7");
-  assert.match(asked[0].branch, /^20261126_1800_TASK-7_/i);
-  assert.equal(asked[0].policy, "ask");
-  assert.equal(existsSync(path.join(r.dir, ".worktrees")), false, "nothing was cut: the tree comes after the answer");
+  const made = await jobs.makeWorktree(r.dir, "fix the permission card", { project: "demo", turnoverKey: "task 7", mainBranch: "main" });
+  assert.equal(made.kind, "implementation");
+  assert.ok(made.container, "the cut made the container itself");
+  assert.match(made.container.branch, /^20261126_1800_TASK-7_/i, "the container's name carries the key");
+  assert.equal(made.parentName, made.container.branch, "the child is cut from the container");
+  assert.equal(asked.length, 0, "no permission card was raised");
+  assert.equal(existsSync(made.container.path), true, "the container's tree stands");
+  assert.equal(existsSync(made.path), true, "and so does the child's");
 });
 
 test("4. planCut never answers turnover: a child of any parent is research or implementation", () => {
@@ -334,14 +330,14 @@ test("7. the same push is allowed once the reader lifts it, and never still refu
 });
 
 // 8. THE ROW'S KIND CELL, evaluated from the page's own source: all three letters, the container named as the
-// container, and BOTH local kinds drawn as the button that lifts them - a lifted tree keeps its letter with a tick.
-// The page cannot be imported (it is a classic script), so the region between KIND_MARK and the turnover mark is
-// evaluated with the two helpers it calls.
-test("8. the Kind column names the container and lifts both local kinds", () => {
-  const src = readFileSync(path.resolve("public", "render-projects.js"), "utf8");
+// container, BOTH local kinds drawn as the button that lifts them, and an UPGRADED one drawn as T - the kind it
+// behaves as - with the kind it was left in the tooltip. The page cannot be imported (it is a classic script), so the
+// region between KIND_MARK and the turnover mark is evaluated with the two helpers it calls.
+test("8. the Kind column names the container, the local kinds, and what an upgraded one behaves as", () => {
+  const src = readFileSync(path.resolve("public", "board", "project-row.js"), "utf8");
   const start = src.indexOf("const KIND_MARK =");
   const end = src.indexOf("// The row's turnover mark", start);
-  assert.ok(start > 0 && end > start, "the kind-mark region is in public/render-projects.js");
+  assert.ok(start > 0 && end > start, "the kind-mark region is in public/board/project-row.js");
   const esc = (s) =>
     String(s ?? "")
       .replace(/&/g, "&amp;")
@@ -365,8 +361,13 @@ test("8. the Kind column names the container and lifts both local kinds", () => 
     assert.match(unlifted, /<button[^>]*data-kind-lift="demo::\/w\//, `${kind} is the button that lifts it`);
     assert.match(unlifted, /local only - press to lift/, "and says what pressing does");
     const lifted = kindMarkHtml({ branchKind: kind, branchKindLifted: true, project: "demo", path: `/w/${kind}`, branchKindParent: TURNOVER });
-    assert.match(lifted, /is-lifted/, `${kind} draws the lifted state`);
-    assert.match(lifted, /kind-tick/, "with a tick");
+    assert.match(lifted, />T</, `${kind} upgraded reads T, the kind it behaves as`);
+    assert.match(lifted, /kind-turnover/, "in the turnover chip, not its old letter");
+    assert.doesNotMatch(lifted, new RegExp(`kind-${kind}`), "with the recorded kind no longer drawn");
+    assert.match(lifted, /is-lifted/, "and the lifted ink still separates it from a recorded T");
+    const was = kind === "research" ? "a research tree" : "an implementation tree";
+    assert.match(lifted, new RegExp(`was ${was}, upgraded by the reader; it behaves as a turnover tree`), "the tooltip names the kind the record keeps");
+    assert.doesNotMatch(lifted, /kind-tick|✓/, "with no tick");
     assert.doesNotMatch(lifted, /data-kind-lift/, "and no second lift");
   }
   assert.match(
@@ -374,5 +375,17 @@ test("8. the Kind column names the container and lifts both local kinds", () => 
     /merges into its turnover branch/,
     "the implementation tooltip says where the work goes",
   );
-  assert.equal(kindMarkHtml({ branchKind: "", project: "demo", path: "/w/x" }), "", "a tree with no record draws nothing");
+  // NO BLANK CELL (row 570): a tree with no recorded kind says unknown and why, and never invents a letter.
+  const unknown = kindMarkHtml({ branchKind: "", project: "demo", path: "/w/x", branch: "wtgui/old-tree-abc123" });
+  assert.match(unknown, /class="kind-mark kind-unknown"/, "an unclassified tree draws the unknown chip");
+  assert.match(unknown, />\?</, "the mark is a question mark, the column's word for it");
+  assert.match(unknown, /aria-label="kind unknown"/, "and a screen reader is told the word");
+  assert.match(unknown, /no kind for it, or the tree was cut before kinds were recorded/, "the reason names the missing record");
+  assert.match(unknown, /wtgui\/old-tree-abc123 is not one of the project's turnover branches/, "and the second fact that makes it unknown");
+  assert.match(unknown, /cannot say research or implementation without inventing one/, "the chart refuses to guess between R and I");
+  assert.doesNotMatch(unknown, /kind-research|kind-implementation|data-kind-lift/, "an unknown tree is not a classified one");
+  const branchless = kindMarkHtml({ branchKind: "", project: "demo", path: "/w/y", branch: "" });
+  assert.match(branchless, /kind-unknown/, "a row with no branch is still answered, not blank");
+  assert.match(branchless, /carries no branch and no kind record/, "with the reason its case earns");
+  assert.notEqual(kindMarkHtml({ branchKind: "bogus", project: "demo", path: "/w/z", branch: "x" }), "", "an unknown kind string is unknown, not blank");
 });

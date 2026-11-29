@@ -9,8 +9,11 @@
 //
 //   GET  /api/assistant/queue?assistantId=<id>   one assistant's queue, decorated and counted. With no id, every
 //                                                assistant's, in one read.
-//   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | state | reassign |
+//   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | state | requeue | reassign |
 //                                                reorder | pipeline | pipeline-release | allow-overlap | delete.
+//                                                `requeue` is the repair a STALE running row offers: it refuses a row
+//                                                that is not running, and refuses one still being carried by a live run,
+//                                                then clears the dead runId, marks the row queued and journals the reason.
 //                                                `allow-overlap` is the one recorded way past a lane refusal: it
 //                                                stores the file, the live holder row, who allowed it and why (see
 //                                                lib/spawn-check.js `laneRefusal`). `add` and `edit` take
@@ -81,7 +84,7 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
       const payload = body && typeof body === "object" ? body : {};
       const action = String(payload.action || "").trim();
       if (!action) {
-        sendJson(res, 400, { error: "an action is required: add, edit, state, reassign, reorder, pipeline, pipeline-release or delete" });
+        sendJson(res, 400, { error: "an action is required: add, edit, state, requeue, reassign, reorder, pipeline, pipeline-release or delete" });
         return true;
       }
       try {

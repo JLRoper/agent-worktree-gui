@@ -21,6 +21,9 @@ import { createSnapshotCache } from "./lib/snapshot-cache.js";
 // What a stream PUSH has to say once the reader already has the board: the panes and rows that moved, nothing else
 // (lib/snapshot-delta.js). The first frame of a connection is unchanged - board, then the full snapshot.
 import { snapshotDelta, snapshotRowPrints, rowFingerprint } from "./lib/snapshot-delta.js";
+// Every SSE frame goes out through this: a peer that has stopped reading must not leave frame after frame in the
+// heap (lib/sse-write.js). A stuck client is counted and dropped; EventSource reconnects and takes a fresh board.
+import { writeClientFrame } from "./lib/sse-write.js";
 // Every helper process this panel starts is registered here: it carries a hard ceiling and dies with its
 // scope (a job that settled, a scan, the panel on the way out). See lib/child-tree.js for the leak it ends.
 import { panelChildren } from "./lib/child-tree.js";
@@ -76,6 +79,7 @@ import { createDescriptions } from "./lib/features/descriptions.js";
 import { TodoLists, todoSummary } from "./lib/todos.js";import { auditRepo } from "./lib/hermes-worktrees.js";
 import { REFRESH_LINES_SHOWN, RefreshJournal, liveRunIn, mergeDelta, normaliseRefreshAgent, parseCommitFiles, todoProposals } from "./lib/refresh-row.js";
 import { ParentBook, isMainName } from "./lib/parents.js";
+import { parentLineFor } from "./lib/parent-line.js";
 import { cutChildWorktree } from "./lib/child-worktree.js";
 import { BRANCH_KINDS, CHILD_KINDS, KIND_LABELS, cutParentChoices, kindChoices, kindFromAnswer, planCut } from "./lib/branch-kind.js";
 import { Questions, applyPlan, buildPlan, inspectProject, parentWorktreeOf, readPlan, rollGate, rollUp, worktrees as stewardWorktrees, writePlan } from "./lib/steward.js";
@@ -135,7 +139,7 @@ import { artefactPaths, collectWaveEvidence, prByNumber } from "./lib/wave-evide
 import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
-import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchFrom, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
+import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
 import { allowTurnoverAsk, permissionStateOf } from "./lib/turnover-ask.js";
@@ -161,7 +165,8 @@ import { MatrixPolicyStore, matrixPolicyTemplate } from "./lib/matrix-policy.js"
 // `apply` refuses those keys before it touches the file).
 import { MatrixRemindersStore } from "./lib/matrix-reminders.js";
 import { clarifyWindowSeconds, approvalWindowSeconds } from "./lib/hermes-config.js";
-import { hermesSessionTail } from "./lib/activity.js";
+import { hermesSessionTail, activityStats } from "./lib/activity.js";
+import { createMemoryWatch, HIGH_WATER_BYTES } from "./lib/memory-watch.js";
 import { Assistant, ASSISTANT_THREAD, ElementChannel, createBridgeChannel } from "./lib/assistant.js";
 // The page's held reply, made durable: state/held-replies.json. The store owns the record and the claim; server.js
 // owns the one acceptance a claim turns into (`startThreadReply`).
@@ -222,6 +227,10 @@ import { PIPELINES_PATH, createPipelinesRoutes } from "./routes/pipelines.js";
 // the stores and this file's own setters stay here and travel in; the transport helpers come from
 // lib/http/respond.js, as they do for every other row.
 import { SETTINGS_PATH, createSettingsRoutes } from "./routes/settings.js";
+// The Settings -> General "Storage & cleanup" surface (routes/maintenance.js): the panel's own scratch folder, its
+// abandoned atomic-write temp files and its rotated server logs, plus a READ-ONLY process census. The paths come from
+// this file's own config (dataDir/stateDir/logsDir/jobsFile) and the keep list from the registry and the checkout.
+import { MAINTENANCE_PATH, createMaintenanceRoutes } from "./routes/maintenance.js";
 // Importing a studio export into that bundle: an APPEND by pipeline id, refusing a duplicate id by name. The write side
 // of the loader, mounted with the two reads because all three answer about the one file.
 import { createPipelineBundleImportRoutes } from "./lib/pipeline-bundle-import.js";
@@ -907,9 +916,56 @@ const clients = new Set();
 // What /api/diagnostics reports about the page's own connection: connect/disconnect counts, the
 // last snapshot build, write errors, and the recent slow requests — the frontend's yellow dot,
 // made countable.
-const streamMetrics = { connected: 0, disconnected: 0, writeErrors: 0, bootSuppressed: 0, lastConnectAt: null, lastDisconnectAt: null, lastDisconnectHeldMs: null, lastSnapshot: null };
+const streamMetrics = { connected: 0, disconnected: 0, writeErrors: 0, backpressureDrops: 0, bootSuppressed: 0, lastConnectAt: null, lastDisconnectAt: null, lastDisconnectHeldMs: null, lastSnapshot: null };
 const slowRequests = [];
 const SLOW_REQUESTS_KEPT = 20;
+
+// ---- memory observability ------------------------------------------------------------------------------------
+// /api/diagnostics already reported RSS; a heap climb is what actually killed the panel (2026-11-28: ~3944 MB
+// heap, exit 134), so report the heap split and the sizes of the structures that can grow. The same sizes are
+// what the one high-water warning names, so the line that fires says WHICH structure was largest at the time.
+// Nothing here restarts or kills: the point is to make the next climb visible before it OOMs.
+function memoryReport() {
+  const m = process.memoryUsage();
+  const mb = (n) => Math.round((Number(n) || 0) / 1048576);
+  return {
+    heapUsedMB: mb(m.heapUsed),
+    heapTotalMB: mb(m.heapTotal),
+    rssMB: mb(m.rss),
+    externalMB: mb(m.external),
+    arrayBuffersMB: mb(m.arrayBuffers),
+  };
+}
+
+function retainedSizes() {
+  const a = activityStats();
+  return {
+    "activity.memoKeys": a.memoKeys,
+    "activity.touchedSessions": a.touched.sessions,
+    "activity.touchedCalls": a.touched.calls,
+    "activity.touchedPaths": a.touched.paths,
+    "jobs.store": jobs.jobs.size,
+    checkedAnswers: checkedAnswers.size,
+    pendingChecked: pendingChecked.size,
+    jobStatusSeen: jobStatusSeen.size,
+    jobTreeMisses: jobTreeMisses.size,
+    heldFailureLogged: heldFailureLogged.size,
+    collisionRegisteredCache: collisionRegisteredCache.size,
+    clientRowPrints: clientRowPrints.size,
+  };
+}
+
+const memoryWatch = createMemoryWatch({
+  thresholdBytes: HIGH_WATER_BYTES,
+  retained: retainedSizes,
+  warn: (line) => logger.warn(line),
+});
+let memoryWatchTimer = null;
+function startMemoryWatch() {
+  if (memoryWatchTimer) return;
+  memoryWatchTimer = setInterval(() => memoryWatch.check(), 30_000);
+  memoryWatchTimer.unref?.();
+}
 
 // Snapshot cache (lib/snapshot-cache.js). Building the whole board costs 300-585ms and the
 // board polls /api/state far more often than anything changes. `build` is the existing
@@ -951,13 +1007,26 @@ function invalidateSnapshot() {
 // the text drop to a genuine STATUS move - a `job` frame also carries stats, queue notes and approval opens/closes,
 // and dropping the text for news the jobs pane does not draw would rebuild the board on every stat tick.
 const jobStatusSeen = new Map(); // thread -> the status the board was built with
+// Bounded: a thread id is never reused, so without a cap this keeps every thread the process ever saw. Evicting
+// the oldest key is safe — a dropped key simply makes the next frame look like a first sighting, which still
+// broadcasts (the map only suppresses a rebuild when the status did NOT move).
+const JOB_STATUS_SEEN_MAX = 2000;
+function rememberJobStatus(key, status) {
+  const had = jobStatusSeen.has(key);
+  if (had) jobStatusSeen.delete(key); // re-insert so Map order is least-recently-set first
+  else if (jobStatusSeen.size >= JOB_STATUS_SEEN_MAX) {
+    const oldest = jobStatusSeen.keys().next().value;
+    if (oldest !== undefined) jobStatusSeen.delete(oldest);
+  }
+  jobStatusSeen.set(key, status);
+}
 function jobStatusMoved(job) {
   if (!job) return false;
   const key = String(job.thread || job.id || "");
   if (!key) return false;
   const status = String(job.status || "");
   const prev = jobStatusSeen.get(key);
-  jobStatusSeen.set(key, status);
+  rememberJobStatus(key, status);
   return prev !== undefined && prev !== status;
 }
 function broadcastJobs(evt = null) {
@@ -1119,18 +1188,13 @@ function broadcastSnapshot() {
   const useDelta = Boolean(leanFrame) && leanFrame.length < text.length;
   let fullFrame = null;
   for (const res of clients) {
-    try {
-      if (useDelta && res.wagShape === "delta" && !res.wagNeedsFull) {
-        res.write(leanFrame);
-        continue;
-      }
-      if (!fullFrame) fullFrame = `event: snapshot\ndata: ${text}\n\n`;
-      res.write(fullFrame);
-      res.wagNeedsFull = false;
-    } catch {
-      streamMetrics.writeErrors += 1;
-      clients.delete(res);
+    if (useDelta && res.wagShape === "delta" && !res.wagNeedsFull) {
+      writeClientFrame(res, leanFrame, { clients, metrics: streamMetrics });
+      continue;
     }
+    if (!fullFrame) fullFrame = `event: snapshot\ndata: ${text}\n\n`;
+    res.wagNeedsFull = false;
+    writeClientFrame(res, fullFrame, { clients, metrics: streamMetrics });
   }
   lastPushedText = text;
   rebaseRowPrints(snap);
@@ -1213,14 +1277,7 @@ function broadcast(evt) {
   // snapshot may be megabytes, so do not stringify it on every event with nobody listening.
   if (!clients.size) return;
   const frame = syncTiming.measure("SSE event serialization", () => `event: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`);
-  for (const res of clients) {
-    try {
-      res.write(frame);
-    } catch {
-      streamMetrics.writeErrors += 1;
-      clients.delete(res);
-    }
-  }
+  for (const res of clients) writeClientFrame(res, frame, { clients, metrics: streamMetrics });
 }
 
 // One part of a job event's handling must not be able to take the rest down with it. `broadcast` writes to every
@@ -1301,6 +1358,17 @@ function adoptFromJob(evt) {
 // A miss is retried on a clock, not on every event: a job whose tree git does not list (a deleted tree, a scratch
 // folder) would otherwise spawn `git worktree list` on every line of its console.
 const jobTreeMisses = new Map(); // tree key -> ms of the last failed resolve
+// Bounded: a tree whose resolve keeps failing is retried on a clock, and a key for a tree that later disappears
+// would otherwise live here forever. The oldest key is evicted; a dropped miss just means one extra retry.
+const JOB_TREE_MISSES_MAX = 2000;
+function noteJobTreeMiss(key) {
+  if (jobTreeMisses.has(key)) jobTreeMisses.delete(key);
+  else if (jobTreeMisses.size >= JOB_TREE_MISSES_MAX) {
+    const oldest = jobTreeMisses.keys().next().value;
+    if (oldest !== undefined) jobTreeMisses.delete(oldest);
+  }
+  jobTreeMisses.set(key, Date.now());
+}
 let jobTreeReconciling = null;
 let jobTreeReconcileDue = null;
 function scheduleJobTreeReconcile() {
@@ -1341,7 +1409,7 @@ async function reconcileJobTrees({ force = false } = {}) {
       if (!force && Date.now() - (jobTreeMisses.get(key) || 0) < 12_000) continue;
       const res = await resolveJobTree({ job: j, projects: registry.projects, listWorktrees: scheduler.listWorktrees });
       if (!res.ok) {
-        jobTreeMisses.set(key, Date.now());
+        noteJobTreeMiss(key);
         if (!j.jobTreeNote || j.jobTreeNote !== res.why) {
           j.jobTreeNote = res.why;
           log(`job ${j.id}: no row for ${cleanPath(tree)} — ${res.why} (card stays unattached)`);
@@ -1350,7 +1418,7 @@ async function reconcileJobTrees({ force = false } = {}) {
       }
       const adopted = await scheduler.adoptWorktree(res.project.name, res.path).catch(() => false);
       if (!adopted) {
-        jobTreeMisses.set(key, Date.now());
+        noteJobTreeMiss(key);
         continue;
       }
       jobTreeMisses.delete(key);
@@ -1453,7 +1521,7 @@ const jobs = new Jobs({
 });
 // The statuses the board is BUILT with, so the first frame after a restart can still say whether it moved one: the
 // store has loaded its persisted cards by this point, and that is the list a snapshot built now would carry.
-for (const j of jobs.list()) jobStatusSeen.set(String(j.thread || j.id || ""), String(j.status || ""));
+for (const j of jobs.list()) rememberJobStatus(String(j.thread || j.id || ""), String(j.status || ""));
 // Which branch a cut for a project starts from, when the reader has named one. Read per cut rather than copied at
 // boot: the settings save updates the registry's record, and the very next SPAWN must cut from the new branch without
 // a restart. `registry` is built above this point; a project absent from it is answered "" (the checkout's own ref).
@@ -1464,11 +1532,16 @@ jobs.turnoverBranchFor = turnoverLookup({ registry, config });
 jobs.baseRefKindFor = baseRefKindLookup({ registry, config });
 // WHICH TURNOVER BRANCH A FEATURE'S CONTAINER IS, and the policy that decides whether a cut makes one. Read per cut,
 // like the two lookups above: the settings save updates the record the very next cut reads. `lib/project-turnover.js`
-// `planTurnoverCut` answers reuse (the project files a branch under this key), cut (free) or ask (the card).
+// `planTurnoverCut` answers reuse (the project files a branch under this key), cut (a landing cut makes its own, no
+// ask), ask (a non-landing caller's card) or `ok: false` (a landing cut that names no key).
 jobs.turnoverCutFor = (name, key = "", opts = {}) => {
   const project = (registry.projects || []).find((p) => p && p.name === name) || (config.projects || []).find((p) => p && p.name === name) || null;
-  return planTurnoverCut({ project, key, name: opts.name || "", at: opts.at instanceof Date ? opts.at : new Date() });
+  return planTurnoverCut({ project, key, name: opts.name || "", at: opts.at instanceof Date ? opts.at : new Date(), landing: opts.landing === true });
 };
+// THE REGISTRY'S WRITER, handed to the cut so a landing cut files the turnover branch it just made under its key
+// BEFORE the next cut for that key asks. One entry per key, accumulating: `rememberTurnoverBranch` appends and never
+// overwrites an earlier key, and `jobs.makeWorktree` only calls this for a container it actually cut.
+jobs.rememberTurnoverFor = (name, branch = "", key = "") => rememberTurnoverBranch(name, branch, key);
 // THE CARD a spawn's auto-cut parks on under `ask`/`one-per-feature`: the answer creates the feature's container, and
 // then RESUMES the same queue row as a fresh cut. `allowTurnoverAsk` owns that half (lib/turnover-ask.js): the container
 // is cut and joined to the project's list, the row is released from its park, and the ordinary spawner cuts the child
@@ -1983,28 +2056,30 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   const project = (registry.projects || []).find((p) => p.name === name) || null;
   if (!project) return { status: 404, error: `unknown project: ${name || "(none)"} - a turnover branch belongs to a project on this board` };
   // The branches, checked BEFORE anything is written: `undefined` leaves them exactly as they are, an array replaces
-  // the list, and a string is the old one-entry save.
+  // the list, and a string is the old one-entry request. A string is NORMALIZED to a one-entry list here and never
+  // reaches the config row: `turnoverBranch` is a request alias now, and `turnoverBranches` is the only stored shape
+  // (routes/project-turnover.js says the same on the wire).
   let entries;
   if (value === undefined) entries = undefined;
   else if (Array.isArray(value)) {
     const checked = validateTurnoverBranches(value);
-    if (checked.error) return { status: 400, error: checked.error, turnoverBranch: turnoverBranchFrom(project.turnoverBranch) };
+    if (checked.error) return { status: 400, error: checked.error, turnoverBranch: turnoverBranchOf(project) };
     entries = checked.entries;
   } else {
     const checked = validateTurnoverBranch(value);
-    if (checked.error) return { status: 400, error: checked.error, turnoverBranch: turnoverBranchFrom(project.turnoverBranch) };
+    if (checked.error) return { status: 400, error: checked.error, turnoverBranch: turnoverBranchOf(project) };
     entries = checked.branch ? [{ branch: checked.branch }] : [];
   }
   if (policy !== undefined) {
     const asked = String(policy ?? "").trim().toLowerCase();
     if (!TURNOVER_POLICIES.includes(asked)) {
-      return { status: 400, error: `turnoverPolicy must be one of ${TURNOVER_POLICIES.join(", ")}`, turnoverBranch: turnoverBranchFrom(project.turnoverBranch) };
+      return { status: 400, error: `turnoverPolicy must be one of ${TURNOVER_POLICIES.join(", ")}`, turnoverBranch: turnoverBranchOf(project) };
     }
   }
   // The KIND is checked before anything is written, and a typo is refused rather than read as `checkout`: the kind
   // decides where the next cut starts, so storing a guess would move a tree nobody asked to move.
   const kindChecked = validateBaseRefKind(baseRefKind);
-  if (kindChecked.error) return { status: 400, error: kindChecked.error, turnoverBranch: turnoverBranchFrom(project.turnoverBranch), baseRefKind: baseRefKindOf(project) };
+  if (kindChecked.error) return { status: 400, error: kindChecked.error, turnoverBranch: turnoverBranchOf(project), baseRefKind: baseRefKindOf(project) };
   // A save that names a branch but no kind keeps the kind this project already had: editing the name must not
   // silently reset a "local turnover branch" selection.
   const askedKind = kindChecked.kind === null ? (baseRefKind === undefined ? baseRefKindOf(project) : undefined) : kindChecked.kind;
@@ -2012,16 +2087,16 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   if (!Array.isArray(raw.projects)) raw.projects = [];
   const at = raw.projects.findIndex((p) => p && p.name === name);
   const existing = at >= 0 ? raw.projects[at] : null;
-  // A string save keeps writing the OLD single field, and a list save writes `turnoverBranches`: the file keeps the
-  // shape its caller asked for, and the two never both stand.
-  const rowBranch = value === undefined ? undefined : Array.isArray(value) ? entries : String(value);
-  const entry = projectTurnoverRow(existing, name, rowBranch, askedKind, { policy });
+  // The LIST is what every save writes, whichever shape the request used. `projectTurnoverRow` deletes the old single
+  // key on an array write, so a row an older build stored with `turnoverBranch` loses it the first time it is saved
+  // here - the file never carries two answers to one question.
+  const entry = projectTurnoverRow(existing, name, entries, askedKind, { policy });
   if (at >= 0) raw.projects[at] = entry;
   else raw.projects.push(entry);
   try {
     await writeConfigAtomic(`${JSON.stringify(raw, null, 2)}\n`);
   } catch (e) {
-    return { status: 500, error: `could not write the turnover branch: ${String((e && e.message) || e)}`, turnoverBranch: turnoverBranchFrom(project.turnoverBranch) };
+    return { status: 500, error: `could not write the turnover branch: ${String((e && e.message) || e)}`, turnoverBranch: turnoverBranchOf(project) };
   }
   if (!Array.isArray(config.projects)) config.projects = [];
   let live = config.projects.find((p) => p && p.name === name) || null;
@@ -2029,14 +2104,12 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
     live = { name };
     config.projects.push(live);
   }
-  // The live config mirrors the row exactly: absence is the empty value, and the two shapes never both stand.
-  if ("turnoverBranches" in entry) {
-    live.turnoverBranches = entry.turnoverBranches;
+  // The live config mirrors the row exactly: absence is the empty value, and the stored shape is the list alone. The
+  // old singular is DELETED even when this save only changed the policy, because the file row no longer carries one.
+  if (entries !== undefined) {
+    if (Array.isArray(entry.turnoverBranches)) live.turnoverBranches = entry.turnoverBranches;
+    else delete live.turnoverBranches;
     delete live.turnoverBranch;
-  } else if (entries !== undefined) {
-    delete live.turnoverBranches;
-    if (entry.turnoverBranch) live.turnoverBranch = entry.turnoverBranch;
-    else delete live.turnoverBranch;
   }
   if (policy !== undefined) {
     if (entry.turnoverPolicy) live.turnoverPolicy = entry.turnoverPolicy;
@@ -2049,6 +2122,9 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   const chosenPolicy = turnoverPolicyOf(entry);
   const kind = baseRefKindOf({ turnoverBranch: branch, baseRefKind: entry.baseRefKind });
   project.turnoverBranches = branches;
+  // The board record's `turnoverBranch` is the FIRST-ENTRY MIRROR, derived here and in lib/projects.js, not a second
+  // stored fact: the wire answer and the snapshot's older readers (tools/verify-turnover-policy.mjs, scripts written
+  // before the list) read it. It cannot disagree with the list because every writer recomputes it from the list.
   project.turnoverBranch = branch;
   project.turnoverPolicy = chosenPolicy;
   project.baseRefKind = kind;
@@ -2430,6 +2506,23 @@ async function readWaveEvidence({ tasks = [], rowFor = () => null, paths = [], c
 }
 
 const PREFIX_MOUNTS = [
+  // Storage & cleanup (routes/maintenance.js): the one read beside the Settings tab, and the one bounded clean. Its
+  // keep list is the same one the existing Clean scratch button uses — this checkout, the config's folder, the panel's
+  // own state, its working folder, the scan roots and every project — asked per request because the registry moves.
+  {
+    prefix: MAINTENANCE_PATH,
+    handles: createMaintenanceRoutes({
+      getConfig: () => config,
+      jobs,
+      registry,
+      here: HERE,
+      configDir: CONFIG_DIR,
+      sendJson,
+      readBody,
+      authorised,
+      log,
+    }),
+  },
   // The per-assistant task queue (routes/assistant-queue.js). The factory takes the Assistant, which owns each queue's
   // file and its read-modify-write, and the transport helpers this file already imports.
   { prefix: QUEUE_PATH, handles: createQueueRoutes({ assistant, config, sendJson, readBody, authorised }) },
@@ -3332,6 +3425,17 @@ let heldDraining = null;
 // The last failure line written for a record. The clock runs every 2s while anything is open, and an unchanged
 // reason is not news: without this, one permanently failing record wrote 58,119 lines in a day (measured 2026-11-21).
 const heldFailureLogged = new Map();
+// Bounded: a record id is unique, so an unbounded map keeps every held-reply failure the process ever logged. The
+// value only dedupes the next identical line, so evicting the oldest id costs one repeated line at worst.
+const HELD_FAILURE_LOGGED_MAX = 1000;
+function rememberHeldFailure(id, reason) {
+  if (heldFailureLogged.has(id)) heldFailureLogged.delete(id);
+  else if (heldFailureLogged.size >= HELD_FAILURE_LOGGED_MAX) {
+    const oldest = heldFailureLogged.keys().next().value;
+    if (oldest !== undefined) heldFailureLogged.delete(oldest);
+  }
+  heldFailureLogged.set(id, reason);
+}
 function drainHeldReplies({ why = "drain" } = {}) {
   if (heldDraining) return heldDraining;
   const pass = (async () => {
@@ -3359,12 +3463,12 @@ function drainHeldReplies({ why = "drain" } = {}) {
         // A permanent failure: said once, then never retried. The record keeps the reader's words and the card
         // offers Retry, so parking is not losing it.
         parked.push({ id: head.id, thread, why: out.why || "" });
-        heldFailureLogged.set(head.id, out.why || "");
+        rememberHeldFailure(head.id, out.why || "");
         changed = true;
       } else if (out.state === "held") {
         const reason = out.why || "";
         if (heldFailureLogged.get(head.id) !== reason) {
-          heldFailureLogged.set(head.id, reason);
+          rememberHeldFailure(head.id, reason);
           failed = { id: head.id, thread, why: reason };
           changed = true;
         }
@@ -3727,6 +3831,9 @@ function collisionMainBranch(name) {
 // answer a ruling, so a pair standing on it is absent rather than a question - and telling it from a live tree takes the
 // registration, not the folder. One list per repository per half minute, and nothing is ever removed by a sweep.
 const collisionRegisteredCache = new Map();
+// One entry per repository, so this is naturally small (a project count). The cap is a backstop for a registry
+// that churns paths; the oldest entry is evicted and its next read just re-lists git.
+const COLLISION_REGISTERED_CACHE_MAX = 256;
 function collisionRegisteredPaths(treePath) {
   const project = projectOfTree(treePath);
   const repo = String(project?.path || "").trim();
@@ -3741,6 +3848,10 @@ function collisionRegisteredPaths(treePath) {
   } catch (err) {
     log(`collisions: could not list the worktrees of ${repo} (${String((err && err.message) || err)})`);
     paths = null;
+  }
+  if (!collisionRegisteredCache.has(key) && collisionRegisteredCache.size >= COLLISION_REGISTERED_CACHE_MAX) {
+    const oldest = collisionRegisteredCache.keys().next().value;
+    if (oldest !== undefined) collisionRegisteredCache.delete(oldest);
   }
   collisionRegisteredCache.set(key, { at: Date.now(), paths });
   return paths;
@@ -4708,23 +4819,37 @@ function withInitiatives(snap) {
 // The lookup is `jobs.treeKindFor`, the same matcher the push rule and the lift route use, so a branch renamed after
 // its cut still finds its record by tag and the row cannot disagree with the gate. A row with no record carries none
 // of these fields: absence is "nothing was written here", not a third kind.
-function applyTreeKind(row) {
+function applyTreeKind(row, project = null) {
   if (!row) return row;
+  const branch = String(row.branch || "").trim();
+  // A row standing on one of the project's turnover BRANCHES is the container by definition, whether or not a record
+  // was written for it: the branch is the project's own statement that this is where a feature's work collects. A cut
+  // made by the panel writes the same kind into the book; this is the branch that one was found by hand, or whose
+  // record was never written (a tree put on the branch before the kind rule existed).
+  const container =
+    project && branch
+      ? turnoverBranchesOf(project).find((entry) => String(entry.branch || "").trim().toLowerCase() === branch.toLowerCase()) || null
+      : null;
   const rec = typeof jobs.treeKindFor === "function" ? jobs.treeKindFor({ tree: row.path, branch: row.branch }) : null;
-  const kind = rec && BRANCH_KINDS.includes(String(rec.kind || "").trim()) ? String(rec.kind).trim() : "";
+  const kind = rec && BRANCH_KINDS.includes(String(rec.kind || "").trim()) ? String(rec.kind).trim() : container ? "turnover" : "";
   if (!kind) {
     delete row.branchKind;
     delete row.branchKindLabel;
     delete row.branchKindLifted;
     delete row.branchKindPreLiftedBy;
     delete row.branchKindParent;
+    delete row.turnoverContainer;
     return row;
   }
   row.branchKind = kind;
   row.branchKindLabel = KIND_LABELS[kind] || kind;
-  row.branchKindLifted = rec.lifted === true;
-  row.branchKindPreLiftedBy = rec.lifted === true && rec.preLiftedBy ? String(rec.preLiftedBy) : null;
-  row.branchKindParent = rec.parent || null;
+  row.branchKindLifted = rec?.lifted === true;
+  row.branchKindPreLiftedBy = rec?.lifted === true && rec.preLiftedBy ? String(rec.preLiftedBy) : null;
+  row.branchKindParent = rec?.parent || null;
+  // The container's own branch name, stamped so the page does not have to cross-check the project record for every
+  // row it draws; absent on every row that is not one of the project's turnover branches.
+  if (container) row.turnoverContainer = String(container.branch || branch);
+  else delete row.turnoverContainer;
   return row;
 }
 
@@ -4733,7 +4858,51 @@ function applyTreeKind(row) {
 // already 300 ms.
 function withTreeKinds(snap) {
   for (const project of snap.projects || []) {
-    for (const row of project.worktrees || []) applyTreeKind(row);
+    for (const row of project.worktrees || []) applyTreeKind(row, project);
+  }
+  return snap;
+}
+
+// WHERE A TREE WAS CUT FROM, in the row's own words (lib/parent-line.js). The row already carries the resolved parent
+// (`row.parent` / `row.parentSource`, from the parent book by way of the scan); what it could not say is HOW SURE that
+// answer is. This stamps the sentence onto the row, from two sources and never a third:
+//
+//   recorded    the cut book (`branch-parents.json`) through lib/worktrees.js `recordedParentFor`, keyed tag:<six hex>
+//               then tree:<path>. `jobs.loadParents()` is the ONE read of that file per snapshot - the same cost
+//               `withTreeKinds` already pays per row, spent once instead of once per row.
+//   reconstructed  the parent book (lib/parents.js), which is the only reconstruction path, with its reason. A
+//               backfilled answer is LABELLED reconstructed; it is never drawn as a record.
+//
+// A row that is the project's own checkout has no parent to name (it IS the base), and a row that is the project's
+// turnover branch has nothing above it - lib/parent-line.js says so for the second, and this leaves the first alone.
+// The SAME helper stamps a row frame (`rowExtras`), because a row frame replaces the page's row wholesale.
+function parentLineForRow(project, row, book) {
+  const checkout = normTreePath(project.path || "");
+  if (checkout && normTreePath(row.path || "") === checkout) return null;
+  const branch = String(row.branch || "").trim();
+  const rec = parents && typeof parents.get === "function" && branch ? parents.get(project.name, branch) : null;
+  const turnovers = new Set(turnoverBranchesOf(project).map((entry) => String(entry.branch || "").trim().toLowerCase()).filter(Boolean));
+  return parentLineFor({
+    book,
+    tree: row.path,
+    branch,
+    parent: (rec && rec.parent) || row.parent || null,
+    parentSource: (rec && rec.parentSource) || row.parentSource || "unknown",
+    why: (rec && rec.why) || "",
+    refused: (rec && rec.refused) || "",
+    mainBranch: project.mainBranch || null,
+    turnover: Boolean(branch) && turnovers.has(branch.toLowerCase()),
+  });
+}
+
+function withParentLines(snap) {
+  const book = typeof jobs.loadParents === "function" ? jobs.loadParents() : null;
+  for (const project of snap.projects || []) {
+    for (const row of project.worktrees || []) {
+      const line = parentLineForRow(project, row, book);
+      if (line) row.parentLine = line;
+      else delete row.parentLine;
+    }
   }
   return snap;
 }
@@ -4835,9 +5004,18 @@ function rowExtras(projectName, row) {
   return syncTiming.measure("row extras", () => {
     if (!row) return row;
     const out = { ...row };
+    const project = (registry.projects || []).find((p) => p.name === projectName) || null;
     // The kind rides the row frame for the same reason the owner and the round's name do: a `row` event REPLACES the
     // page's row, so a kind stamped only into the snapshot would blink off the mark on the next scan of that tree.
-    applyTreeKind(out);
+    applyTreeKind(out, project);
+    // WHERE IT WAS CUT FROM rides here too, and for a sharper reason: the chart's attachment reads this line, so a
+    // frame without it would detach a recorded child from its container until the next full snapshot. `jobs.treeParents`
+    // is the in-memory copy of the cut book the panel keeps current, so this is a map lookup, not a file read.
+    if (project) {
+      const line = parentLineForRow(project, out, jobs.treeParents instanceof Map ? jobs.treeParents : null);
+      if (line) out.parentLine = line;
+      else delete out.parentLine;
+    }
     if (!assistant) return out;
     out.assistant = assistantForRow(projectName, out);
     const rec = typeof assistant.roundNames === "function" ? assistant.roundNames().get(roundTreeKey(out.path)) : null;
@@ -5020,17 +5198,14 @@ function snapshotBody() {
   // second call. The initiatives are the same kind of fact and are applied here for the same reason. THE REVIEW LANE
   // IS APPLIED LAST OF ALL, so a row's delivery is on the row whenever a snapshot leaves this function - nothing above
   // it can strip the field.
-  return withCollisions(withReviews(withRoundNames(withAssistantOwners(withInitiatives(withTreeKinds(snap))))));
+  return withCollisions(withReviews(withRoundNames(withAssistantOwners(withInitiatives(withParentLines(withTreeKinds(snap)))))));
 }
 
 const heartbeat = setInterval(() => {
   const payload = { at: new Date().toISOString(), stats: scheduler.stats, pool: { inFlight: pool.inFlight, queued: pool.queued } };
+  const frame = `event: heartbeat\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const res of clients) {
-    try {
-      res.write(`event: heartbeat\ndata: ${JSON.stringify(payload)}\n\n`);
-    } catch {
-      streamMetrics.writeErrors += 1;
-      clients.delete(res);
+    if (!writeClientFrame(res, frame, { clients, metrics: streamMetrics })) {
       logger.debug(`stream: heartbeat write failed — client dropped (${clients.size} streaming)`);
     }
   }
@@ -5204,6 +5379,10 @@ const server = createServer(async (req, res) => {
         slowRequests: { thresholdMs: config.logging.slowRequestMs, kept: slowRequests.length, recent: slowRequests.slice(-10) },
         stream: { clients: clients.size, ...streamMetrics },
         memoryMB: Math.round(process.memoryUsage().rss / 1048576),
+        memory: memoryReport(),
+        retained: retainedSizes(),
+        activityCaches: activityStats(),
+        memoryWatch: memoryWatch.stats(),
       });
     }
 
@@ -5643,6 +5822,32 @@ const server = createServer(async (req, res) => {
       } catch (e) {
         const code = (e && e.code) === "assistant-full" ? 409 : (e && e.code) === "role-unknown" ? 404 : 400;
         return sendJson(res, code, { error: String((e && e.message) || e) });
+      }
+    }
+
+    // The panel watchdog's OWNER MAP: every run the board shows with the assistant that owns it, so the sweep can
+    // label its lines before it announces them. A read: nothing is written. The announce below re-resolves the
+    // owner anyway, so a caller's map can never decide where an alert goes.
+    if (route === "/api/assistant/watchdog/owners" && req.method === "GET") {
+      try {
+        return sendJson(res, 200, { owners: assistant.watchdogOwners() });
+      } catch (e) {
+        return sendJson(res, 500, { error: String((e && e.message) || e) });
+      }
+    }
+
+    // The panel watchdog's announce. One block of news, delivered to the run's OWNER as well as to the sentry's own
+    // page: the owner is resolved HERE, from the row's queue, the job's thread, the tree's recorded owner or the
+    // run's own stamp - never from the caller's word - and the line is re-labelled with that answer.
+    if (route === "/api/assistant/watchdog" && req.method === "POST") {
+      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req);
+      try {
+        const out = await assistant.announceWatchdog(body && body.alerts);
+        return sendJson(res, 202, { ...out, assistant: assistant.state() });
+      } catch (e) {
+        // A busy sentry page is the tool's retry signal: nothing is consumed, and the next pass says it again.
+        return sendJson(res, 409, { error: String((e && e.message) || e) });
       }
     }
 
@@ -6251,7 +6456,12 @@ const server = createServer(async (req, res) => {
       const parent = String(q.get("parent") || "").trim();
       const key = turnoverKeyFrom(q.get("key"));
       const project = name ? (registry.projects || []).find((p) => p.name === name) || null : null;
-      const feature = project ? turnoverBranchForKey(project, key) || turnoverBranchOf(project) : "";
+      const listed = project ? turnoverBranchesOf(project) : [];
+      // A project that files one branch per initiative answers ONLY a named key. The first entry is not a fallback: the
+      // cut dialog used to preselect it for every cut, which is how every row's children ended up under one branch.
+      // With one branch, or with a list no key was filed under, the single branch is still the answer.
+      const keyed = listed.length > 1 && listed.some((entry) => entry.key);
+      const feature = project ? turnoverBranchForKey(project, key) || (keyed ? "" : turnoverBranchOf(project)) : "";
       return sendJson(res, 200, {
         ok: true,
         kinds: CHILD_KINDS,
@@ -6260,6 +6470,8 @@ const server = createServer(async (req, res) => {
         parent: parent || null,
         turnoverBranch: feature || null,
         key: key || null,
+        // SAID, not guessed: this project has several keyed branches and the request named none of them.
+        note: keyed && !key ? `${project.name} files one turnover branch per initiative - name the initiative as key=<id> to preselect its parent, or the cut starts where the parent you picked leads` : null,
         parents: parent ? cutParentChoices({ parent, mainBranch: project?.mainBranch || null, turnoverBranch: feature }) : [],
       });
     }
@@ -6460,6 +6672,57 @@ const server = createServer(async (req, res) => {
       });
     }
 
+    // ---- starting a turnover container: the chart's row for a branch with no worktree --------------------------
+    // A turnover branch is a CONTAINER: children are cut from it, and their work rolls back into it. The chart draws
+    // every turnover branch the project names as a row of its own; a branch nothing stands on is that row with no
+    // worktree under it, and this is its one press. `jobs.cutTurnoverTreeFor` is the same cut the panel's own
+    // auto-container uses: it REUSES the worktree that already holds the branch (or the checkout, when it stands
+    // there), puts a tree on a local branch that has none, records the container as turnover with the parent it was
+    // cut from, and adopts the row. Nothing is pushed, nothing is landed and no pull request is opened - reconciliation
+    // is local by definition, and the branch's own landing stays the project's decision.
+    if (route === "/api/worktree/turnover-start" && req.method === "POST") {
+      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req).catch(() => ({}));
+      const project = (registry.projects || []).find((p) => p.name === String(body.project || "").trim()) || null;
+      if (!project) return sendJson(res, 404, { error: `unknown project: ${body.project || "(none)"}` });
+      const branch = String(body.branch || "").trim();
+      if (!branch) return sendJson(res, 400, { error: "branch is required: the turnover branch to put a worktree on" });
+      const named = turnoverBranchesOf(project).find((e) => String(e.branch || "").toLowerCase() === branch.toLowerCase()) || null;
+      if (!named) {
+        return sendJson(res, 409, {
+          error: `refused: ${branch} is not a turnover branch ${project.name} names - the container row is drawn only for one of those`,
+          branch,
+        });
+      }
+      const made = await jobs.cutTurnoverTreeFor({
+        repoDir: project.path,
+        project: project.name,
+        branch: named.branch,
+        base: project.mainBranch || "main",
+        mainBranch: project.mainBranch || null,
+        key: String(body.key || named.key || "").trim(),
+      });
+      if (!made.ok) return sendJson(res, 409, { ok: false, error: `refused: ${made.error || "the container could not be started"}`, branch });
+      if (!made.checkout && made.path) await scheduler.adoptWorktree(project.name, made.path).catch(() => false);
+      log(
+        `turnover: ${project.name} started ${made.branch}${made.checkout ? " (the checkout stands on it)" : ` at ${made.path}${made.reused ? " (reused)" : ""}`} - local only, nothing pushed`,
+      );
+      broadcastSnapshot();
+      return sendJson(res, 200, {
+        ok: true,
+        project: project.name,
+        branch: made.branch,
+        path: made.path,
+        reused: made.reused === true,
+        checkout: made.checkout === true,
+        pushed: false,
+        landed: false,
+        pr: null,
+        note: "a worktree now stands on the container: its children roll into it, and the row is reconciled like any other worktree. Nothing was pushed, landed or opened as a pull request.",
+        row: made.path ? store.rowsFor(project.name).find((r) => normPathKey(r.path) === normPathKey(made.path)) || null : null,
+      });
+    }
+
     // ---- lifting a local-only kind ------------------------------------------------------------------------------
     // A research tree is local only by the kind its cut recorded. The reader can LIFT it, and that answer is written
     // on the same record (lib/jobs.js `liftKind`) so a restart keeps it: the one thing that lets its push meet the
@@ -6474,7 +6737,7 @@ const server = createServer(async (req, res) => {
       if (!rec) return sendJson(res, 404, { error: `no branch-parents record for ${cleanPath(path)} - nothing to lift` });
       log(`kind: ${cleanPath(path)} is lifted (kind ${rec.kind}) - its push now meets the ordinary controls`);
       // The record is on every surface that reads it now: the push rule (which reads the book), the row that pressed
-      // the lift, and every other open tab. Broadcast so a second tab's row turns from R to R-with-a-tick without a
+      // the lift, and every other open tab. Broadcast so a second tab's row turns from R or I to the upgraded T without a
       // reload - the same full frame a write of any other per-row fact sends.
       broadcastSnapshot();
       return sendJson(res, 200, {
@@ -8644,6 +8907,10 @@ const checkedAnswers = new Set();
 // Answers whose tree the board has not re-adopted yet. Not `acted`: the answer is still good, and the next tick may
 // find the row. Only the one log line is deduped.
 const pendingChecked = new Set();
+// Bounded: both sets key on a job id, and job ids are never reused, so without a cap they keep every check this
+// process has ever answered. A job that has left `jobs.list()` can never be swept again (the sweep reads only that
+// list), so ids absent from it are pruned instead of being remembered forever.
+const CHECKED_ANSWERS_MAX = 4000;
 let sweepingChecked = false;
 async function sweepCheckedLandings() {
   if (sweepingChecked) return;
@@ -8653,6 +8920,12 @@ async function sweepCheckedLandings() {
     // enriched from the LIVE job first: the answer is the last line of a message the completion payload may have
     // truncated from the start.
     const rows = jobs.list().map((s) => ({ ...s, finalMessage: jobs.get(s.id)?.finalMessage || s.completion?.final?.text || "" }));
+    if (checkedAnswers.size > CHECKED_ANSWERS_MAX || pendingChecked.size > CHECKED_ANSWERS_MAX) {
+      // Only ids still in the job list can be swept again; everything else is history and safe to forget.
+      const live = new Set(rows.map((r) => r.id));
+      for (const id of checkedAnswers) if (!live.has(id)) checkedAnswers.delete(id);
+      for (const id of pendingChecked) if (!live.has(id)) pendingChecked.delete(id);
+    }
     for (const { job, answer } of answeredChecks(rows, { acted: checkedAnswers })) {
       const live = jobs.get(job.id);
       const tree = jobTreePath(job) || "";
@@ -8822,6 +9095,9 @@ try {
   for (const p of registry.projects) store.ensureProject(p);
   if (!config.defaultCwd) config.defaultCwd = registry.projects[0]?.path || process.cwd();
   await scheduler.start();
+  // The heap sentinel starts with the board, not with module load: it must never run while `jobs` and the route
+  // maps are still in their temporal dead zone. One unref'd 30s timer; it warns once and never acts.
+  startMemoryWatch();
   // A card whose tree has no row is matched against git's own worktree list at boot, and again on a slow clock (a
   // tree cut while the panel was up is caught by the job event itself, see scheduleJobTreeReconcile).
   void reconcileJobTrees({ force: true });

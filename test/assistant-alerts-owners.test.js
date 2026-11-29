@@ -166,7 +166,7 @@ test("the spawn badge's numbers are per assistant, not one panel-wide total", as
 // ---- the page: the Alerts tab, its counts and the spawn strip --------------------------------
 
 const page = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
-const REGION = sliceBetween(page, "// ---- what arrives from the server", "// ---- watches");
+const REGION = sliceBetween(page, "// ---- what arrives from the server", "// ---- the watchlist lives in public/assistant/watches.js", "public/assistant.js");
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const el = () => ({ innerHTML: "", textContent: "", hidden: false, title: "", className: "", dataset: {}, classList: { toggle() {} }, querySelectorAll: () => [] });
 const sessionById = (id) => THREE.find((a) => a.id === String(id || "")) || null;

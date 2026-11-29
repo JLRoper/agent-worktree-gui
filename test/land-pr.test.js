@@ -13,12 +13,13 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { landPrPlan, parseArgs, primaryCheckout, readPullRequest, releaseCount } from "../tools/land-pr.mjs";
+import { landPrPlan, mergeRead, parseArgs, primaryCheckout, readPullRequest, rebaseRefused, releaseCount, verifyMergedTree } from "../tools/land-pr.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
 const DASH = String.fromCharCode(8212); // the separator the check prints, kept out of the source on purpose
+const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus";
 
 // ---------- the pure half ----------
 
@@ -33,15 +34,24 @@ test("parseArgs takes a number, a URL or nothing, and refuses the rest", () => {
   assert.throws(() => parseArgs(["--nope"]), /unknown argument/);
 });
 
-test("readPullRequest reduces gh's view to the three facts the landing judges", () => {
-  const open = readPullRequest('{"number":7,"state":"OPEN","mergeCommit":null,"baseRefName":"main","headRefName":"feature"}');
+test("readPullRequest reduces gh's view to the facts the landing judges, GitHub's mergeable answer included", () => {
+  const open = readPullRequest(
+    '{"number":7,"state":"OPEN","mergeCommit":null,"baseRefName":"main","headRefName":"feature","headRefOid":"abc1234def","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"}',
+  );
   assert.deepEqual(
     { number: open.number, state: open.state, merged: open.merged, mergeCommit: open.mergeCommit, base: open.base },
     { number: 7, state: "OPEN", merged: false, mergeCommit: null, base: "main" },
   );
+  assert.equal(open.headCommit, "abc1234def");
+  assert.deepEqual(mergeRead(open), { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" });
+
   const merged = readPullRequest({ number: 7, state: "MERGED", mergeCommit: { oid: "abc1234def" }, baseRefName: "main" });
   assert.equal(merged.merged, true);
   assert.equal(merged.mergeCommit, "abc1234def");
+
+  // A view that carries neither field is not "fine": it reads UNKNOWN, the same as GitHub mid-computation.
+  const bare = readPullRequest({ number: 7, state: "OPEN", baseRefName: "main" });
+  assert.deepEqual(mergeRead(bare), { mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" });
 });
 
 test("releaseCount reads the count out of the line the check prints, and invents none", () => {
@@ -50,11 +60,20 @@ test("releaseCount reads the count out of the line the check prints, and invents
   assert.equal(releaseCount(""), null);
 });
 
-const ok = { pr: { number: 7, state: "OPEN", base: "main", merged: false }, base: "main", primaryBranch: "main", tracked: 0, ahead: 0, behind: 2 };
+const ok = {
+  pr: { number: 7, state: "OPEN", base: "main", merged: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" },
+  base: "main",
+  primaryBranch: "main",
+  tracked: 0,
+  ahead: 0,
+  behind: 2,
+};
 
 test("landPrPlan merges only a checkout it could then render, and every refusal names the reason", () => {
   assert.equal(landPrPlan(ok).action, "merge");
   assert.match(landPrPlan(ok).why, /--rebase --admin/);
+  // The verdict carries GitHub's own two fields, so a reader of --check sees what was read, not only the answer.
+  assert.match(landPrPlan(ok).why, /mergeable MERGEABLE, mergeStateStatus CLEAN/);
 
   const closed = landPrPlan({ ...ok, pr: { number: 7, state: "CLOSED", base: "main", merged: false } });
   assert.equal(closed.action, "refuse");
@@ -75,10 +94,76 @@ test("landPrPlan merges only a checkout it could then render, and every refusal 
   assert.equal(landPrPlan({ pr: null }).action, "refuse");
 });
 
+test("GitHub's own mergeable answer decides the plan: MERGEABLE proceeds, CONFLICTING and DIRTY refuse by name, UNKNOWN refuses as unknown", () => {
+  const at = (mergeable, mergeStateStatus) => ({ ...ok, pr: { ...ok.pr, mergeable, mergeStateStatus } });
+
+  // 1. MERGEABLE: the only state that proceeds, and the base moving (BEHIND) or branch protection (BLOCKED) is not
+  //    a refusal - a merge handles the first and --admin is for the second.
+  assert.equal(landPrPlan(at("MERGEABLE", "CLEAN")).action, "merge");
+  assert.equal(landPrPlan(at("MERGEABLE", "BEHIND")).action, "merge");
+  assert.equal(landPrPlan(at("MERGEABLE", "BLOCKED")).action, "merge");
+
+  // 2. CONFLICTING: refused by the field it was read from, before any merge is attempted.
+  const conflicting = landPrPlan(at("CONFLICTING", "DIRTY"));
+  assert.equal(conflicting.action, "refuse");
+  assert.match(conflicting.why, /PR #7 is CONFLICTING against main \(mergeable CONFLICTING\)/);
+
+  // 3. DIRTY: GitHub reads the branch as carrying conflicts even when `mergeable` itself says MERGEABLE.
+  const dirty = landPrPlan(at("MERGEABLE", "DIRTY"));
+  assert.equal(dirty.action, "refuse");
+  assert.match(dirty.why, /PR #7 is DIRTY against main \(mergeStateStatus DIRTY\)/);
+
+  // 4. UNKNOWN: after a push GitHub has not computed mergeability yet. It is neither a no nor a yes, so the plan
+  //    says so instead of borrowing either answer.
+  const unknown = landPrPlan(at("UNKNOWN", "UNKNOWN"));
+  assert.equal(unknown.action, "refuse");
+  assert.match(unknown.why, /has not finished computing/);
+  assert.match(unknown.why, /mergeable UNKNOWN, mergeStateStatus UNKNOWN/);
+  assert.doesNotMatch(unknown.why, /would be merged/);
+  assert.doesNotMatch(unknown.why, /CONFLICTING|DIRTY/);
+
+  // A merged PR is exempt: GitHub stops computing it, so skip-merge must not be turned into an UNKNOWN refusal.
+  const merged = landPrPlan({ ...ok, pr: { ...ok.pr, state: "MERGED", merged: true, mergeCommit: "abc1234def", mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" } });
+  assert.equal(merged.action, "skip-merge");
+});
+
 test("an already-merged PR skips the merge and leaves only the fast-forward and the render", () => {
   const merged = landPrPlan({ ...ok, pr: { number: 7, state: "MERGED", base: "main", merged: true, mergeCommit: "abc1234def" } });
   assert.equal(merged.action, "skip-merge");
   assert.match(merged.why, /already MERGED at abc1234/);
+});
+
+test("the tree proof accepts byte identity with the branch tip, accepts the base-plus-tip merge when the base moved, and refuses anything else", () => {
+  const v = { tipCommit: "aaaaaaa1111", mergedCommit: "bbbbbbb2222", base: "origin/main" };
+
+  // Byte identity: the strongest claim, and the one a squash makes when the base has not moved.
+  const identical = verifyMergedTree({ ...v, mergedTree: "t1tree", tipTree: "t1tree", expectedTree: "t1tree" });
+  assert.equal(identical.ok, true);
+  assert.equal(identical.identical, true);
+  assert.match(identical.why, /is byte-identical to the branch tip aaaaaaa/);
+
+  // The base moved after the branch was cut: the merged tree is the merge of the base and the tip, not the tip.
+  const moved = verifyMergedTree({ ...v, mergedTree: "t2tree", tipTree: "t1tree", expectedTree: "t2tree" });
+  assert.equal(moved.ok, true);
+  assert.equal(moved.identical, false);
+  assert.match(moved.why, /is the merge of origin\/main and the branch tip aaaaaaa/);
+
+  // A squash that dropped the branch's change is neither, and must not be reported as a landing.
+  const dropped = verifyMergedTree({ ...v, mergedTree: "t3tree", tipTree: "t1tree", expectedTree: "t2tree" });
+  assert.equal(dropped.ok, false);
+  assert.match(dropped.why, /is neither the branch tip aaaaaaa nor the merge of origin\/main and it \(t2tree\)/);
+  assert.match(dropped.why, /cannot be reported as finished/);
+
+  // No readable tree on the merged commit is a failure, not a pass.
+  assert.equal(verifyMergedTree({ ...v, mergedTree: null, tipTree: "t1tree" }).ok, false);
+});
+
+test("only the refusal a branch carrying merge commits earns licenses the squash fallback", () => {
+  assert.equal(rebaseRefused("GraphQL: This branch can't be rebased because it has merge commits (mergePullRequest)"), true);
+  assert.equal(rebaseRefused("GraphQL: Rebase merging is not allowed for this repository (mergePullRequest)"), true);
+  assert.equal(rebaseRefused("GraphQL: Pull request has merge conflicts (mergePullRequest)"), false);
+  assert.equal(rebaseRefused("HTTP 502: Bad gateway"), false);
+  assert.equal(rebaseRefused(""), false);
 });
 
 test("primaryCheckout names the primary checkout, not the linked tree asking", () => {
@@ -104,28 +189,46 @@ function copyTools(dest) {
   }
 }
 
-// The stand-in host. `gh pr view` reads a file; `gh pr merge` does what a rebase merge does to the remote - the
-// branch's commit is RE-CREATED (the same tree on a new sha, which is what a rebase does to a one-commit branch)
-// and main becomes it - and flips the state to MERGED. Every call is appended to a log, so the test can assert the
-// ARGUMENTS the command sends (the --rebase --admin in particular) and that a refusal sends none.
+// The stand-in host. `gh pr view` reads a file; `gh pr merge` does what GitHub does to the remote. A rebase merge
+// re-CREATES the branch's commit (the same tree on a new sha); a squash merge makes ONE commit on the base whose
+// tree is the branch's, which is what the tool proves after a fallback. A `refuseRebase` state answers the rebase
+// request with the message GitHub sends for a branch carrying merge commits - the refusal PR #956 hit - so the
+// fallback can be driven end to end. Every call is appended to a log, so the test can assert the ARGUMENTS the
+// command sends (the --rebase --admin and the --squash --admin in particular) and that a refusal sends none.
 const FAKE_GH = `
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const argv = process.argv.slice(2);
 const state = JSON.parse(readFileSync(process.env.LAND_PR_FAKE, "utf8"));
 appendFileSync(state.log, argv.join(" ") + "\\n");
+const gitOut = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 if (argv[0] === "pr" && argv[1] === "view") {
   console.log(JSON.stringify(state.view));
   process.exit(0);
 }
 if (argv[0] === "pr" && argv[1] === "merge") {
   const { bare, branch, linked } = state.merge;
-  execFileSync("git", ["-C", linked, "commit", "-q", "--amend", "--no-edit"], {
-    stdio: "ignore",
-    env: { ...process.env, GIT_COMMITTER_DATE: "2027-01-01T00:00:00 +0000" },
-  });
-  const tip = execFileSync("git", ["-C", linked, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  execFileSync("git", ["-C", linked, "push", "-q", bare, branch + ":refs/heads/main"], { stdio: "ignore" });
+  const method = argv.includes("--squash") ? "squash" : "rebase";
+  if (method === "rebase" && state.refuseRebase) {
+    console.error("GraphQL: This branch can't be rebased because it has merge commits (mergePullRequest)");
+    process.exit(1);
+  }
+  let tip;
+  if (method === "squash") {
+    const base = gitOut("-C", linked, "rev-parse", "origin/main");
+    const tree = state.squashDrops
+      ? gitOut("-C", linked, "rev-parse", base + "^{tree}")
+      : gitOut("-C", linked, "rev-parse", branch + "^{tree}");
+    tip = gitOut("-C", linked, "commit-tree", tree, "-p", base, "-m", "squash: " + branch);
+    execFileSync("git", ["-C", linked, "push", "-q", bare, tip + ":refs/heads/main"], { stdio: "ignore" });
+  } else {
+    execFileSync("git", ["-C", linked, "commit", "-q", "--amend", "--no-edit"], {
+      stdio: "ignore",
+      env: { ...process.env, GIT_COMMITTER_DATE: "2027-01-01T00:00:00 +0000" },
+    });
+    tip = gitOut("-C", linked, "rev-parse", "HEAD");
+    execFileSync("git", ["-C", linked, "push", "-q", bare, branch + ":refs/heads/main"], { stdio: "ignore" });
+  }
   const next = { ...state, view: { ...state.view, state: "MERGED", mergeCommit: { oid: tip } } };
   writeFileSync(process.env.LAND_PR_FAKE, JSON.stringify(next, null, 2));
   console.log("merged " + tip);
@@ -135,7 +238,7 @@ console.error("fake gh: unsupported " + argv.join(" "));
 process.exit(2);
 `;
 
-function sandbox(view = { state: "OPEN", mergeCommit: null }) {
+function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-land-pr-"));
   const bare = path.join(dir, "origin.git");
   const work = path.join(dir, "work");
@@ -175,8 +278,18 @@ function sandbox(view = { state: "OPEN", mergeCommit: null }) {
     stateFile,
     JSON.stringify(
       {
-        view: { number: 7, url: "https://github.com/JTest/sandbox/pull/7", baseRefName: "main", headRefName: "feature", ...view },
+        view: {
+          number: 7,
+          url: "https://github.com/JTest/sandbox/pull/7",
+          baseRefName: "main",
+          headRefName: "feature",
+          headRefOid: git(work, ["rev-parse", "feature"]),
+          mergeable: "MERGEABLE",
+          mergeStateStatus: "CLEAN",
+          ...view,
+        },
         merge: { work, bare, linked, branch: "feature" },
+        ...extra,
         log,
       },
       null,
@@ -216,6 +329,7 @@ test("one run from the worktree merges, fast-forwards the primary checkout, rend
     // the pre-push render - the reason the render has to ride in the same command.
     assert.ok(box.calls().includes("pr merge 7 --rebase --admin"), box.calls().join("\n"));
     assert.match(text, /land-pr: PR #7 is MERGED - merge commit [0-9a-f]{7}/);
+    assert.match(text, /land-pr: the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/);
     assert.match(text, /fast-forwarded [0-9a-f]{7} -> [0-9a-f]{7}/);
     assert.match(text, /changelog --check reads current - 2 releases/);
 
@@ -252,27 +366,47 @@ test("a refused landing merges nothing, and says why before it touches the tip",
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 1, text);
     assert.match(text, /land-pr: refused - PR #7 is CLOSED, not MERGED/);
-    assert.deepEqual(box.calls(), ["pr view 7 --json number,url,state,mergeCommit,baseRefName,headRefName"]);
+    assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`]);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
   } finally {
     box.done();
   }
 });
 
-test("--check judges only: it merges nothing and writes nothing", () => {
+test("--check judges only: it reads GitHub's mergeable answer, merges nothing and writes nothing", () => {
   const box = sandbox();
   try {
     const before = git(box.work, ["rev-parse", "origin/main"]);
     const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
-    assert.match(text, /PR #7 reads OPEN/);
-    assert.match(text, /would proceed - PR #7 would be merged with --rebase --admin/);
+    assert.match(text, /PR #7 reads OPEN, mergeable MERGEABLE, mergeStateStatus CLEAN/);
+    assert.match(text, /would proceed - PR #7 would be merged with --rebase --admin \(mergeable MERGEABLE, mergeStateStatus CLEAN\)/);
     assert.equal(box.calls().filter((l) => l.startsWith("pr merge")).length, 0);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
     assert.equal(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), "# Changelog\n");
   } finally {
     box.done();
+  }
+});
+
+test("--check refuses a CONFLICTING PR by the field it read, before any merge is attempted", () => {
+  for (const [mergeable, mergeStateStatus, want] of [
+    ["CONFLICTING", "DIRTY", /refused - PR #7 is CONFLICTING against main \(mergeable CONFLICTING\)/],
+    ["MERGEABLE", "DIRTY", /refused - PR #7 is DIRTY against main \(mergeStateStatus DIRTY\)/],
+    ["UNKNOWN", "UNKNOWN", /refused - GitHub has not finished computing/],
+  ]) {
+    const box = sandbox({ state: "OPEN", mergeCommit: null, mergeable, mergeStateStatus });
+    try {
+      const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+      const text = `${r.stdout || ""}${r.stderr || ""}`;
+      assert.equal(r.status, 1, text);
+      assert.match(text, new RegExp(`PR #7 reads OPEN, mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}`));
+      assert.match(text, want);
+      assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`], "a refusal sends no merge");
+    } finally {
+      box.done();
+    }
   }
 });
 
@@ -293,7 +427,7 @@ test("the primary checkout's own untracked artifacts do not stop the render, and
   }
 });
 
-// The commit origin's v<version> tag peels to — the `^{}` line, which is the one a reader (and the gate) follows.
+// The commit origin's v<version> tag peels to - the `^{}` line, which is the one a reader (and the gate) follows.
 function peeled(box, name = "v1.1.0") {
   const exact = new RegExp(`refs/tags/${name.replace(/\./g, "\\.")}(\\^\\{\\})?$`);
   const lines = git(box.work, ["ls-remote", "--tags", "origin"])
@@ -328,6 +462,68 @@ test("the landing moves the release tag onto the commit the rebase merge produce
     assert.match(againText, /land-pr: v1\.1\.0 is already at [0-9a-f]{10} on origin/);
     assert.equal(peeled(box), merged);
     assert.equal(git(box.work, ["rev-parse", "HEAD"]), tip);
+  } finally {
+    box.done();
+  }
+});
+
+// The defect behind this file's newest half: a turnover branch that merged main into itself carries merge commits,
+// and GitHub refuses to REBASE such a branch - PR #956 hit it and the landing could not run at all. The content can
+// still land as one squash. These two tests drive that fallback, and the one after proves the tool refuses to call
+// the landing finished when the squash did not carry the branch.
+test("a rebase GitHub refuses falls back to squash and admin, and proves the squash carried the branch whole", () => {
+  const box = sandbox({ state: "OPEN", mergeCommit: null }, { refuseRebase: true });
+  try {
+    const branchTree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
+    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // The rebase was tried first, was refused, and the squash was asked for with the admin bypass too.
+    assert.deepEqual(
+      box.calls().filter((l) => l.startsWith("pr merge")),
+      ["pr merge 7 --rebase --admin", "pr merge 7 --squash --admin"],
+      text,
+    );
+    assert.match(text, /GitHub refused the rebase merge - GraphQL: This branch can't be rebased because it has merge commits/);
+    assert.match(text, /falling back to --squash --admin/);
+    assert.match(text, /land-pr: PR #7 is MERGED - merge commit [0-9a-f]{7} via squash/);
+    assert.match(text, /the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/);
+    assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
+    assert.match(text, /changelog --check reads current - 2 releases/);
+
+    // main carries ONE squash commit with no second parent, and its tree is the branch's. Compare that commit, not
+    // HEAD: the render adds one CHANGELOG.md commit on top of it.
+    const head = git(box.work, ["rev-parse", "HEAD"]);
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), head);
+    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), branchTree);
+    assert.equal(git(box.work, ["rev-list", "--parents", "-n1", merged]).split(" ").length, 2, "one parent, so a squash not a merge");
+
+    // The render still rode along, and it is still one file.
+    assert.deepEqual(git(box.work, ["show", "--name-only", "--format=", "HEAD"]).split("\n").filter(Boolean), ["CHANGELOG.md"]);
+    assert.match(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), /## v1\.1\.0 /);
+  } finally {
+    box.done();
+  }
+});
+
+test("a squash that did not carry the branch is refused before the checkout moves or anything is rendered", () => {
+  const box = sandbox({ state: "OPEN", mergeCommit: null }, { refuseRebase: true, squashDrops: true });
+  try {
+    const before = git(box.work, ["rev-parse", "HEAD"]);
+    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    assert.match(text, /the merged tree [0-9a-f]{7} is neither the branch tip [0-9a-f]{7} nor the merge of origin\/main and it \([0-9a-f]{7}\)/);
+    assert.match(text, /differs: M\s+package\.json/);
+    assert.match(text, /the merge HAS happened, but the landing did not carry the branch whole/);
+    assert.doesNotMatch(text, /land-pr: done/);
+
+    // Nothing was fast-forwarded, rendered or tagged: the proof runs before the checkout moves.
+    assert.equal(git(box.work, ["rev-parse", "HEAD"]), before);
+    assert.equal(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), "# Changelog\n");
+    assert.equal(box.calls().filter((l) => l.startsWith("pr merge")).length, 2);
   } finally {
     box.done();
   }

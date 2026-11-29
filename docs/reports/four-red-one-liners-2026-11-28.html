@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Four reds, four one-line fixes: the alerts slice, the broadcast binding, the v1.1.0 anchor and the queue-agents wiring</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5c6771; --line:#d8dee4; --bg:#fbfcfd; --code:#f2f4f6; --ok:#1f7a4d; --no:#a12d2d; --warn:#8a5a10; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; }
+  h1 { font-size:24px; margin:0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:0.06em; }
+  p { margin:8px 0; }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  .facts { display:grid; grid-template-columns: 190px 1fr; gap:4px 14px; margin:14px 0 0; font-size:14px; }
+  .facts dt { color:var(--dim); }
+  .facts dd { margin:0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; background:var(--code); padding:1px 5px; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:12px 14px; overflow:auto;
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; line-height:1.5; margin:10px 0; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:13.5px; }
+  th, td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; }
+  td.tool { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; overflow-wrap: anywhere; }
+  .ok { color:var(--ok); font-weight:600; }
+  .no { color:var(--no); font-weight:600; }
+  .warn { color:var(--warn); font-weight:600; }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:4px 0; }
+  .small { font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+<main>
+<h1>Four reds, four one-line fixes: the alerts slice, the broadcast binding, the v1.1.0 anchor and the queue-agents wiring</h1>
+<p class="sub">agent-worktree-gui 1.197.5. Queue rows #676, #677, #678 and #679, taken as one landing because each is a one-line fix. Every red below was produced by running its own file on the base before any edit, and every green by running the same file after it. The evidence page for the four is <code>docs/reports/test-red-triage-2026-11-28.html</code>; this page quotes the runs itself.</p>
+
+<dl class="facts">
+  <dt>base</dt><dd>main at 7d27e829, package 1.197.5</dd>
+  <dt>branch</dt><dd>wtgui/read-row-676-s-detail-first-then-rows-0cdf13</dd>
+  <dt>rows</dt><dd>#676 alerts slice, #677 writeClientFrame, #678 v1.1.0 tag, #679 package script</dd>
+  <dt>runner</dt><dd>env node --test &lt;file&gt;, one file per run</dd>
+</dl>
+
+<h2>The four, red before and green after</h2>
+
+<table>
+  <tr><th>file</th><th>red on the base</th><th>cause, in one line</th><th>green after</th></tr>
+  <tr>
+    <td class="tool">test/assistant-alerts-owners.test.js</td>
+    <td class="no"><code>Error: missing markers // ---- what arrives from the server .. // ---- watches</code></td>
+    <td>8a73cbbb (#954) deleted the <code>// ---- watches</code> header when the watchlist moved into <code>public/assistant/watches.js</code>; the slice's end marker went with it while the alerts code stayed where it was.</td>
+    <td class="ok">tests 10, pass 10, fail 0</td>
+  </tr>
+  <tr>
+    <td class="tool">test/broadcast-idle.test.js</td>
+    <td class="no"><code>ReferenceError: writeClientFrame is not defined</code></td>
+    <td>96c81d06 moved the client write into <code>lib/sse-write.js</code>; the extracted <code>broadcast(evt)</code> body now calls it as a free variable, and the test's minimal <code>Function</code> scope provides three names, not four.</td>
+    <td class="ok">tests 3, pass 3, fail 0</td>
+  </tr>
+  <tr>
+    <td class="tool">test/merge-prompt.test.js</td>
+    <td class="no"><code>AssertionError: land: refused - 1 version tag names a commit main never carried ... v1.1.0 at ad92c536d2 (held by wtgui/lane). ... Nothing was rendered.</code></td>
+    <td>14bd3698's <code>OffMainAnchorError</code> judges a written section's tag against main, and the one documented exemption (<code>ownTopAnchor</code>) is never set on the records the renderer consults - so a branch's own pre-landing anchor is refused by the render whose own tag-move step repairs it.</td>
+    <td class="ok">tests 7, pass 7, fail 0</td>
+  </tr>
+  <tr>
+    <td class="tool">test/harness.test.js</td>
+    <td class="no"><code>AssertionError: tools/verify-queue-agents.mjs says LIVE GATE but no package.json script runs it - wire it (npm run verify:&lt;name&gt;), or it is a rumour</code></td>
+    <td>the gate declares <code>// HARNESS: LIVE GATE</code> and the contract asserts every LIVE GATE is reachable by name; package.json had no <code>verify:queue-agents</code>.</td>
+    <td class="ok">tests 5, pass 5, fail 0</td>
+  </tr>
+</table>
+
+<h3>#676, the marker the brief named sits inside the slice</h3>
+<p>The row says to end the region at <code>// ---- the spawn strip</code> (<code>public/assistant.js:1976</code>). That marker exists, but it is <em>above</em> the alerts section (<code>// ---- alerts</code> at 2439, <code>renderAssistantAlerts</code> at 2783), so slicing there answered 5 of 10 with <code>ReferenceError: renderAssistantAlerts is not defined</code>. The marker that took the deleted one's place is the section header that follows the alerts code: <code>// ---- the watchlist lives in public/assistant/watches.js</code> at 2852. The fix uses that, and <code>sliceBetween</code> grew an optional fourth argument so the failure names the file it read:
+<code>missing markers ... in public/assistant.js</code>.</p>
+
+<h3>#677, the real helper rather than a stub</h3>
+<p>The test now imports <code>writeClientFrame</code> from <code>lib/sse-write.js</code> and passes it as a fourth binding, so the extracted body is exercised against the shipped write path instead of a mock that could drift from it. One frame is asserted by length as well as by shape.</p>
+
+<h2>#678: why exempting the branch's own tag is the right side</h2>
+<p>Two shapes reach the refusal, and both describe the same anchor:</p>
+<ul>
+  <li><b>The branch render.</b> The walk from the branch says the bump commit declared v1.1.0, and the tag names that commit. <code>ownTopAnchor</code> was written for this, but it lives in <code>offMainTags</code>, and the renderer consults <code>history.versions[].tag</code>, where that field is never set. The documented exemption was dead code.</li>
+  <li><b>The post-merge render.</b> A rebase merge re-creates the bump commit. The tag still names the pre-merge twin, whose tree and patch are identical to the commit main now carries; <code>tools/land.mjs</code> renders first and then calls <code>moveReleaseTag</code>, which puts the tag on the merged declaration. Refusing the render stops the command before the step that repairs the anchor.</li>
+</ul>
+<p>The fix exempts a tag in exactly two named cases, never by inference:</p>
+<ul>
+  <li><code>here(r)</code>: the tag names the commit this ref's walk says first declared the number - the branch's own pre-landing anchor.</li>
+  <li><code>moved(r)</code>: the caller names the version whose tag it is about to move. <code>tools/land.mjs</code> passes it for its base run and its <code>--check</code>; a plain render of main and the changelog CLI pass nothing.</li>
+</ul>
+<p>The control is <code>test/changelog-off-main.test.js</code>, which force-moves v0.2.0 onto a side branch while main declares the number on a commit of its own: that is still refused by name, 3 of 3 green. Re-pointing the fixture's tag instead would have deleted the only end-to-end proof that a rebase landing finishes green without a hand step - and GitHub's rebase merge is how this repo lands.</p>
+<p>Re-run as controls: <code>test/changelog-off-main.test.js</code> 3/3, <code>test/changelog-incremental.test.js</code>, <code>test/changelog-scope.test.js</code>, <code>test/release-notes.test.js</code>, <code>test/release-tags.test.js</code>, <code>test/land-subject-dashes.test.js</code> together 41/41, and <code>test/land.test.js</code>, <code>test/version-tags.test.js</code>, <code>test/verify-route.test.js</code>, <code>test/reports-are-tracked.test.js</code> together 35/35.</p>
+
+<h2>#679: the second unwired live gate</h2>
+<p><code>verify:queue-agents</code> alone left the file at 4 of 5: <code>tools/verify-wave-file-exists.mjs</code> declares LIVE GATE too and had no script either. Both are wired in their neighbours' shape (<code>"verify:&lt;name&gt;": "node tools/&lt;file&gt;.mjs"</code>), queue-agents beside the queue gates and wave-file-exists beside the wave gates. A probe over <code>tools/</code> and <code>harness/</code> now finds 96 LIVE GATEs and no unwired one.</p>
+
+<h2>What was not run</h2>
+<p>The full suite was not run: the brief asks for targeted files only, and the four were each proved by their own file, with the changelog/land family and the <code>sliceBetween</code> consumers re-run as controls. <code>test/harness.test.js</code> (5/5) and <code>test/reports-are-tracked.test.js</code> (inside the 35/35 set) are green, which is the pair the brief names.</p>
+
+<p class="small">Every count above is quoted from the run logs this landing kept for the four files; the logs are scratch, and the commands that produce them are in each file's own header.</p>
+</main>
+</body>
+</html>

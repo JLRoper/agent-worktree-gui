@@ -17,13 +17,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { consoleSource } from "../tools/panel-testkit.mjs";
 
 // Three classic scripts since the console and render-jobs cuts (public/index.html): board/console.js, then
 // render-jobs.js, then app.js. A classic script's names are page-wide, so a region is read from the script
 // that now carries it - renderConversation moved to public/render-jobs.js in step 7 of
 // docs/reports/module-map-2026-11-07.html.
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const src = `${page("public/board/console.js")}\n${page("public/render-jobs.js")}\n${page("public/app.js")}`;
+// public/board/console.js and its four cuts, in page order; then the card's three scripts.
+const src = `${consoleSource()}\n${page("public/board/stream-body.js")}\n${page("public/board/conversation.js")}\n${page("public/render-jobs.js")}\n${page("public/app.js")}`;
 
 
 function grab(name) {
@@ -285,6 +287,10 @@ test("the pruned set is the one renderJobs already keeps: a live turn keeps its 
 // calls from being deleted without a red test.
 test("the shipped rebuild and the drag's release still call the store", () => {
   assert.ok(grab("renderConversation").includes("applyStoredHeight(o);"), "renderConversation puts the height back");
-  assert.ok(src.includes("rememberOutHeight(d.out.dataset.out, h);"), "the grip's release records the height it reached");
+  assert.ok(
+    page("public/core/console-grip.js").includes("hooks.remember(d.out.dataset.out, h);"),
+    "the grip's release records the height it reached",
+  );
+  assert.ok(src.includes("remember: (id, h) => rememberOutHeight(id, h)"), "through the page's own store");
   assert.ok(src.includes("pruneOutHeights(live);"), "renderJobs prunes the store on the turns that are left");
 });

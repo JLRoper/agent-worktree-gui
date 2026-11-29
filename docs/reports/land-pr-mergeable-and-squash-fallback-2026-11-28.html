@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>land-pr could not see the PR GitHub had already refused</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 28px 56px; background: #101418; color: #d7dee6;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 980px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 10px; color: #f2f6fa; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f2f6fa; border-bottom: 1px solid #263140; padding-bottom: 6px; }
+  p { margin: 10px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1a222b; border: 1px solid #263140; border-radius: 4px; padding: 1px 5px; color: #cfe3f5; }
+  pre { background: #0b1015; border: 1px solid #263140; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; color: #cfe3f5; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #263140; vertical-align: top; }
+  th { color: #93a7bb; font-weight: 600; }
+  .prov { color: #93a7bb; font-size: 13px; margin: 0 0 4px; }
+  .answer { border-left: 3px solid #4a90c2; padding: 6px 0 6px 14px; margin: 18px 0; color: #eaf2f9; }
+  .ok { color: #6fca86; }
+  .bad { color: #e08b8b; }
+  .note { color: #a9bacb; font-size: 13.5px; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+</style>
+</head>
+<body>
+
+<h1>land-pr could not see the PR GitHub had already refused</h1>
+<p class="prov">Measured 2026-11-28 14:23 local (19:23 UTC) on branch <code>wtgui/read-row-550-s-detail-first-f4bd5d</code>,
+cut from <code>main</code> at <code>6d7d7269</code>, version 1.197.5. Commands were run in this branch's worktree.</p>
+
+<p class="answer"><strong>Two defects, one cause: the tool judged the checkout and the branch and never asked GitHub
+whether it could merge.</strong> <code>--check</code> now reads <code>mergeable</code> and <code>mergeStateStatus</code>,
+refuses <code>CONFLICTING</code>, <code>DIRTY</code> and <code>UNKNOWN</code> by name before any merge, and the merge
+step falls back to <code>--squash --admin</code> when GitHub refuses a rebase and proves the merged tree against the
+branch tip. Both are pinned by tests and by one real run each way.</p>
+
+<h2>What went wrong at PR #956</h2>
+<p>The turnover branch <code>20261127_2134_TASK-405_row-405-is-the-complete</code> had merged <code>main</code> into
+itself, so it carried merge commits. GitHub will not rebase such a branch, and <code>gh pr merge --rebase --admin</code>
+was refused; the merge step could not run and the landing was finished by hand. The same tool had answered
+<code>--check</code> with "would proceed" on a PR that GitHub read as conflicted, because <code>landPrPlan</code>
+never received either field.</p>
+<p>Row 550's ask, in its own words: read <code>gh pr view &lt;n&gt; --json mergeable,mergeStateStatus</code> inside
+<code>landPrPlan</code>, report both in <code>--check</code>'s verdict, refuse <code>CONFLICTING</code> and
+<code>DIRTY</code> by name before any merge, and say <code>UNKNOWN</code> is unknown rather than borrowing either
+answer.</p>
+
+<h2>The four states, as the plan answers them</h2>
+<table>
+<tr><th>GitHub's answer</th><th>Plan action</th><th>Verdict text</th></tr>
+<tr><td><code>mergeable MERGEABLE</code>, <code>mergeStateStatus CLEAN</code> (also <code>BEHIND</code>,
+<code>BLOCKED</code>)</td><td class="ok">merge</td>
+<td><code>PR #7 would be merged with --rebase --admin (mergeable MERGEABLE, mergeStateStatus CLEAN), ...</code></td></tr>
+<tr><td><code>mergeable CONFLICTING</code></td><td class="bad">refuse</td>
+<td><code>PR #7 is CONFLICTING against main (mergeable CONFLICTING) - GitHub cannot merge it until the branch is rebased onto main; rebase, force-push and run this again</code></td></tr>
+<tr><td><code>mergeStateStatus DIRTY</code></td><td class="bad">refuse</td>
+<td><code>PR #7 is DIRTY against main (mergeStateStatus DIRTY) - GitHub reads the branch as carrying conflicts; rebase it onto main, force-push and run this again</code></td></tr>
+<tr><td><code>UNKNOWN</code> on either field</td><td class="bad">refuse</td>
+<td><code>GitHub has not finished computing whether PR #7 can merge (mergeable UNKNOWN, mergeStateStatus UNKNOWN) - that is not a no and not a yes, so this command will not guess; re-read it in a moment</code></td></tr>
+</table>
+<p class="note">A <code>MERGED</code> PR is exempt: GitHub stops computing mergeability once a PR is merged, so
+<code>skip-merge</code> must not become an UNKNOWN refusal. <code>BEHIND</code> and <code>BLOCKED</code> stay
+proceed: a merge handles a moved base and <code>--admin</code> is for branch protection.</p>
+
+<h2>One real run each way, same PR, same checkout state</h2>
+<p>PR #794 is open and GitHub eventually read it as conflicted. The old tool, exported from the cut commit
+<code>6d7d7269</code> and run against a primary checkout on <code>main</code>, 0 ahead and 0 behind:</p>
+<pre>land-pr: PR #794 reads OPEN
+land-pr: primary checkout &lt;the cut export&gt; is on main, 0 ahead and 0 behind origin/main
+land-pr: would proceed - PR #794 would be merged with --rebase --admin, the primary checkout fast-forwarded 0 commits, and the changelog rendered at the merged tip
+OLD_EXIT=0</pre>
+<p>The same PR through this branch's tool, from the worktree:</p>
+<pre>land-pr: PR #794 reads OPEN, mergeable CONFLICTING, mergeStateStatus DIRTY
+land-pr: primary checkout &lt;the agent-worktree-gui clone&gt; is on main, 0 ahead and 0 behind origin/main
+land-pr: refused - PR #794 is CONFLICTING against main (mergeable CONFLICTING) - GitHub cannot merge it until the branch is rebased onto main; rebase, force-push and run this again
+EXIT=1</pre>
+<p>And the merged PR the row named, PR #956: the tool reports both fields and does not invent a conflict for a
+landing already done.</p>
+<pre>land-pr: PR #956 reads MERGED at f44d411, mergeable UNKNOWN, mergeStateStatus UNKNOWN
+land-pr: primary checkout &lt;the agent-worktree-gui clone&gt; is on main, 0 ahead and 0 behind origin/main
+land-pr: would proceed - PR #956 is already MERGED at f44d411 - only the fast-forward and the render are left
+EXIT=0</pre>
+<p class="note">The two path-quoting lines are elided in this document because a machine path in a commit is not
+evidence for the next reader; the runs printed the checkout's own absolute path.</p>
+
+<h2>The squash fallback, and why the tree is the proof</h2>
+<p>Only the refusal a branch carrying merge commits earns licenses the fallback
+(<code>rebaseRefused</code>, <code>tools/land-pr.mjs:247</code>); any other error is reported as before. The step
+then asks for <code>gh pr merge &lt;n&gt; --squash --admin</code> (<code>tools/land-pr.mjs:417</code>),
+re-reads the PR, and - before the primary checkout moves - compares trees
+(<code>verifyMergedTree</code>, <code>tools/land-pr.mjs:216</code>, called at <code>:466</code>):</p>
+<ul>
+<li>the merged commit's tree equals the branch tip's tree: <strong>byte-identical</strong>, reported as such;</li>
+<li>the base moved since the branch was cut, so it instead equals <code>git merge-tree --write-tree</code> of the
+merge commit's first parent and the tip: every branch change is present, and the line says the base moved;</li>
+<li>neither: the diff is named (up to five paths) and the tool exits 1 <em>before</em> the fast-forward, the render
+or the tag move, because a landing that dropped content must not be reported as finished.</li>
+</ul>
+<p class="note">Limit, stated plainly: the fallback is driven end to end against a stand-in <code>gh</code> that
+answers the rebase request with GitHub's own message for merge commits
+(<code>GraphQL: This branch can't be rebased because it has merge commits</code>) and performs a real squash on the
+fixture's remote, one test for the faithful squash and one for a squash that drops the branch. Proving it against a
+live PR carrying merge commits would have meant landing throwaway commits on <code>main</code>, which is not a proof
+anyone wants in the history.</p>
+
+<h2>Tests</h2>
+<p>Targeted file only: <code>node --test test/land-pr.test.js</code>, which answered <strong>17 tests, 17 pass,
+0 fail</strong> (exit 0) on this tree. It pins
+<code>mergeRead</code>/<code>mergeRefusal</code> and the four states on the pure plan, <code>verifyMergedTree</code>
+for identity, moved base and dropped content, <code>rebaseRefused</code> for the licensed and unlicensed errors,
+<code>--check</code>'s printed verdict for each refusing state, and the two fallback runs. The existing tests for the
+refusals, the merge, the idempotent second run and the release-tag move still pass.</p>
+
+<h2>Prose check</h2>
+<p>Em dash (U+2014) and en dash (U+2013) count across the two changed source files:
+<code>tools/land-pr.mjs</code> 0, <code>test/land-pr.test.js</code> 0. The tool's own output still carries the
+separator <code>changelog.mjs</code> prints, which is a runtime string the source escapes, not prose.</p>
+
+<h2>Where the change is</h2>
+<ul>
+<li><code>tools/land-pr.mjs:103</code> <code>mergeRead</code>, <code>:114</code> <code>mergeRefusal</code>: the two
+fields, reduced and named.</li>
+<li><code>tools/land-pr.mjs:161</code>: the gate in <code>landPrPlan</code>, before any merge, MERGED exempt.</li>
+<li><code>tools/land-pr.mjs:216</code> <code>verifyMergedTree</code>, <code>:247</code> <code>rebaseRefused</code>.</li>
+<li><code>tools/land-pr.mjs:386</code>: <code>--check</code>'s first line carries both fields; the merge why
+carries them too.</li>
+<li><code>tools/land-pr.mjs:400</code> and following: the rebase attempt, the refusal match, the squash fallback,
+the re-read, and the tree proof before the fast-forward.</li>
+<li><code>test/land-pr.test.js</code>: the four-state plan test, the tree-proof test, the refusal-matcher test, the
+<code>--check</code> verdict tests and the two fallback runs.</li>
+</ul>
+
+</body>
+</html>

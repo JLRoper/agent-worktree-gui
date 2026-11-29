@@ -1,0 +1,172 @@
+/* public/console-head.css
+   The console's head: the card's title and meta line, the session's cwd line, the pipeline chip, and every control
+   the head carries - pin, think, collapse, maximize, star, rename, clear-thread and attach.
+
+   Loaded immediately after public/console.css, so a change to how an agent's head reads opens two sheets instead
+   of the six the console used to span. The rules were moved here verbatim by row 445 out of public/jobs.css,
+   public/rowstrips.css and public/overlays.css, which held them beside the board's row strips and the page's
+   popovers; the selectors, declarations, comments and order below are those files' own text, in the order
+   public/index.html loaded them. tools/verify-css-split.mjs proves it rule by rule.
+   ------------------------------------------------------------------------------------------------ */
+
+/* ---- moved verbatim from public/jobs.css (row 445, the console sub-sheets) ---- */
+.job-head { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; min-width: 0; padding-bottom: 6px; }
+.job-head .spacer { flex: 1; }
+/* The card's head controls — pin, think, stream (only while the Wave button switch draws it), max, clear — are ONE
+   block at the head's right edge. `flex: 0 0 auto` keeps every control at its own width, `flex-wrap: nowrap` inside
+   means the cluster cannot break across lines, and `margin-left: auto` pins it to the edge. The head itself is `nowrap`
+   too, so a long title or a long meta line trims instead of pushing the controls onto a second row — which is what a
+   long session name did while it was the head's last item, after the spacer. The pencil is not here: it rides the cwd
+   line beside the name it renames. */
+.job-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
+/* …and with the head unable to wrap, no control may be squeezed into two lines either: a pill's word and the
+   attach button's word stay on one line at their own width, so the head trims its TEXT (title, meta) instead of
+   its buttons. */
+.job-head > button, .job-head > .pill { flex: none; white-space: nowrap; }
+/* The head's text gives up width rather than growing the row: the title has its own
+   ellipsis rule, and the meta line gets one here so a long project/tree name cannot make the head two lines tall. */
+.job-head > span.mono.dim { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The pipeline chip on a card's head (public/app.js `pipelineChipHtml`): which pipeline this tree is in, and where in
+   it. It is the HOST chip's pill — `button.btn-host`'s height, type scale, radius and surface — because the two answer
+   the same kind of question in the same line of chrome, and it inherits the head's own 8px gap by being one more flex
+   item there. A record WITH a stage is the louder state and takes the host chip's mapped blue; an id with no stage
+   keeps the quiet surface; no record draws nothing at all — no "local" stand-in, no empty pill. */
+.pipeline-chip {
+  /* The head is `nowrap`, so the chip has to be able to give up width rather than push the controls off the card: it
+     trims its tail with an ellipsis (the whole record is still in its `title`). The 0.01 shrink weight is what makes
+     it the LAST item to give up — the meta line's rule below hands its own width over first, and only a head with
+     nothing else left (the 480px docked rail) squeezes the chip. */
+  flex: 0 0.01 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 7px;
+  font: 10.5px/1.6 var(--mono);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #20242c;
+  color: var(--dim);
+}
+/* Which pipeline the tree is on is a fact about the card; `owner <path>`, the model and the turn count are the head's
+   bookkeeping. When the two compete for the same row, the meta gives its width up first: a 1600px card draws the chip
+   in full and only a head with nothing else left squeezes it. `:has()` scopes this to heads that carry a chip, so
+   every other card's head is untouched. */
+.job-head:has(> .pipeline-chip) > span.mono.dim { flex-shrink: 200; }
+/* The staged form, in the host chip's mapped family (public/style.css `button.btn-host.is-mapped`). */
+.pipeline-chip[data-pipeline-stage] { color: #9ecbff; border-color: #1c3a56; background: var(--blue-bg); }
+/* Where the agent runs: one dim line under the card's head, on every card. It answers "which tree is
+   this one in" at a glance, so it must stay legible but never compete with the head — smallest size,
+   dimmest ink, one line, the tail of the path only, and the full path in the tooltip. */
+.job-cwd {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 5px 26px;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--dimmer);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.job-cwd .cwd-label { flex: none; letter-spacing: .04em; color: var(--dimmer); }
+.job-cwd .cwd-path { flex: 0 1 auto; min-width: 96px; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+.job-cwd .cwd-row { flex: none; color: var(--dimmer); border: 1px solid #2b3240; border-radius: 4px; padding: 0 5px; }
+/* The run id rides the cwd line, right of the path: bookkeeping, so it stays as quiet as the label and never
+   costs a line of its own. */
+.job-cwd .cwd-run { flex: none; color: var(--dimmer); }
+.job-cwd:hover .cwd-path, .job-cwd:hover .cwd-row, .job-cwd:hover .cwd-run { color: var(--text); }
+.job.collapsed .job-cwd { margin-bottom: 3px; }
+/* The cwd line is the card's SECOND row in both states, and the session's name is its right-hand item: the path and
+   the run/row chips read from the left margin, then the name and the pencil that renames it close the row, in the
+   column under the controls. `margin-left: auto` is what right-justifies the pair (no head buttons follow it on this
+   line), `max-width: none` lifts the head's 320px cap so a wide card gives the name room, and the ellipsis trims its
+   tail. The path keeps its own 96px floor, so neither item squeezes the other to nothing. */
+.job-cwd .thread-name { flex: 0 1 auto; min-width: 0; max-width: none; margin-left: auto; }
+/* The pencil is the name's own item: it never gives up width, it sits at the glyph size of the cwd line rather than the
+   head's 11px, and the name's ellipsis is what absorbs a long label beside it. */
+.job-cwd .btn-rename { flex: none; padding: 0 4px; font-size: 10px; line-height: 1.4; }
+/* The rename box replaces the name in place, on this line too — the head's 200px width would overflow the row. */
+.job-cwd input.rename-input { flex: 1 1 auto; min-width: 0; width: auto; }
+/* The card's own switch. Off is a quiet glyph; on is visibly live, because the block it controls is easy to miss. */
+/* The anchor pin: one card can hold its place on screen while other cards above it grow. Off is a quiet
+   glyph in the card head; on is the accent, because it changes how the whole board scrolls. */
+button.btn-pin { background: none; border: 1px solid transparent; border-radius: 5px; color: var(--dimmer); font-size: 11px; line-height: 1; padding: 2px 4px; cursor: pointer; filter: grayscale(1); opacity: .55; }
+button.btn-pin:hover { color: var(--text); border-color: var(--line); opacity: .9; }
+button.btn-pin.is-on { color: #c8a6ff; border-color: #55407a; background: #2a2044; filter: none; opacity: 1; }
+button.btn-think { background: none; border: 1px solid transparent; border-radius: 5px; color: var(--dimmer); font-size: 12px; line-height: 1; padding: 2px 4px; cursor: pointer; }
+button.btn-think:hover { color: var(--text); border-color: var(--line); }
+button.btn-think.is-on { color: #c8a6ff; border-color: #3d3350; background: #241d33; }
+.pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+}
+.pill.running, .pill.starting { color: #f0c674; border-color: #4d3d12; background: var(--amber-bg); }
+/* Status words the panel actually shows: green while the agent is working, amber when it is not.
+   Amber is deliberately "attention may be needed" rather than "finished happily" — a failure gets
+   the red variant so it does not disappear into the same yellow. */
+.pill.pill-running { color: #7ee787; border-color: #1f4a2a; background: var(--green-bg); }
+.pill.pill-notrunning { color: #f0c674; border-color: #4d3d12; background: var(--amber-bg); }
+.pill.pill-notrunning.is-failed { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
+/* The not-running pill IS the continue button. The status and the action were the same thing, and a separate
+   "▶ continue" beside it said it twice. The word stays the status; the refresh glyph on its right is the only part
+   that says "this reacts to a click" - so a card can still be read at a glance without a second badge on the head. */
+button.pill-continue {
+  flex: none; align-self: center;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--ui); line-height: 1.5; cursor: pointer; vertical-align: middle;
+}
+button.pill-continue .pill-again { font-size: 12px; line-height: 1; opacity: .8; }
+button.pill-continue:hover { border-color: #6f5a1e; background: #33290f; }
+button.pill-continue:hover .pill-again { opacity: 1; }
+button.pill-continue.pill-notrunning.is-failed:hover { border-color: #7a3138; background: #341a1c; }
+button.pill-continue:focus-visible { outline: 2px solid #6b7b8f; outline-offset: 1px; }
+button.pill-continue:disabled { cursor: progress; }
+/* While the nudge is being sent the glyph turns: "starting" without pretending to a status the panel does not know. */
+button.pill-continue.is-starting .pill-again { animation: pill-again-spin .9s linear infinite; }
+@keyframes pill-again-spin { to { transform: rotate(360deg); } }
+
+/* ---- moved verbatim from public/overlays.css (row 445, the console sub-sheets) ---- */
+/* The name is the only thing allowed to give up width: without min-width:0 its nowrap text refuses to
+   shrink and pushes the buttons that follow it onto a second row. */
+.job-head .thread-name { min-width: 0; flex: 0 1 auto; }
+
+/* minimize / expand one job card (click its header) */
+.job-head { cursor: pointer; user-select: none; }
+.job-head .chev { color: var(--dimmer); font-size: 20px; line-height: 1; width: 18px; display: inline-block; }
+.job-head:hover .chev { color: var(--text); }
+
+/* Pull one chat out to fill the window: same card, fixed to the viewport, output stretches. */
+button.btn-max { padding: 1px 6px; font-size: 12px; line-height: 1.2; background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 5px; }
+button.btn-max:hover { color: var(--text); background: #232936; }
+/* star a turn to keep it above the paged turns (still accordionable, still in its page) */
+button.btn-star { background: transparent; border: none; padding: 0 6px 0 0; margin: 0; font-size: 16.5px; line-height: 1; color: var(--dimmer); cursor: pointer; vertical-align: -2px; }
+button.btn-star:hover { color: var(--text); }
+button.btn-star.on { color: #ffd479; }
+
+/* ---- moved verbatim from public/rowstrips.css (row 445, the console sub-sheets) ---- */
+
+/* the agent mark at the head of every agent row (parent row only, turns keep their own chevron) */
+.job-head .agent-glyph { flex: 0 0 auto; color: #c8a6ff; font-size: 13px; line-height: 1; }
+/* forget one agent session (two-step: first click arms it) */
+button.btn-clear-thread { padding: 1px 6px; font-size: 11px; line-height: 1.2; background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 5px; }
+button.btn-clear-thread:hover, button.btn-clear-thread.armed { color: #ff9c94; border-color: #57262a; background: var(--red-bg); }
+button.btn-clear-thread.armed { font-weight: 700; }
+/* rename a session: sits right after its name, at the end of the head */
+button.btn-rename { padding: 1px 6px; font-size: 11px; line-height: 1.2; background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 5px; }
+button.btn-rename:hover { color: var(--text); border-color: #2b5480; background: #232936; }
+input.rename-input { width: 200px; max-width: 42vw; background: var(--surface); color: var(--text); border: 1px solid #2b5480; border-radius: 5px; padding: 1px 6px; font: 11.5px var(--mono); }
+input.rename-input:focus { outline: none; border-color: #3c6f9e; }
+/* attach an unattached agent to a worktree */
+button.btn-attach { padding: 2px 8px; font-size: 11px; line-height: 1.3; background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 5px; }
+button.btn-attach:hover { color: var(--text); background: #232936; }
+.attach-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px 18px; font-size: 11.5px; }
+.attach-row[hidden] { display: none; }
+.attach-row select { max-width: 560px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: 11.5px var(--mono); }
+button.btn-attach-go { padding: 2px 8px; font-size: 11px; }
+button.btn-attach-go:hover { background: #24466a; }
+/* The card's own title, set like the revive row: the name carries the weight, its age stays quiet. */
+.job-head .job-title { font-weight: 600; color: var(--text); max-width: 52ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-head .job-when { flex: none; font-size: 10.5px; color: var(--dimmer); }
+/* The staleness counter follows the state pill, so it hugs it: the head's 12px gap made the two read as unrelated. */
+.job-head .pill + .job-when { margin-left: -4px; }

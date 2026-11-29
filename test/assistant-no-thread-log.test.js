@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { readStyleSheets } from "./style-sheets.js";
+import { queueCardsSource } from "../tools/panel-testkit.mjs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const page = read("../public/assistant.js");
@@ -18,7 +19,7 @@ const sheet = readStyleSheets();
 // journal lines went with them. The source this pins is the parent plus that module, so a line that MOVED is not
 // read as a line that was removed; the removal gate above still reads the page and the sheet alone.
 const store = read("../lib/assistant.js") + read("../lib/assistant/apply.js");
-const cards = read("../public/queue-cards.js");
+const cards = queueCardsSource(); // public/queue-cards.js and its cuts, in page order
 
 test("no renderer for a thread log survives in the page or the sheet", () => {
   for (const gone of [

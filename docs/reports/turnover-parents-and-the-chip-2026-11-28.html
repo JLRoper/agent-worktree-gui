@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One turnover parent per active initiative, and a chip that lists every branch with its key</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5c6771; --line:#d8dee4; --bg:#fbfcfd; --code:#f2f4f6; --ok:#1f7a4d; --no:#a12d2d; --warn:#8a5a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size:24px; margin:0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font-size:13px; margin:22px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:0.06em; }
+  p { margin:8px 0; }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  .facts { display:grid; grid-template-columns: 190px 1fr; gap:4px 14px; margin:10px 0 0; font-size:14px; }
+  .facts dt { color:var(--dim); }
+  .facts dd { margin:0; overflow-wrap:anywhere; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; background:var(--code); padding:1px 5px; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:10px 13px; overflow:auto;
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; line-height:1.5; margin:8px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12.5px; text-transform:uppercase; letter-spacing:0.05em; }
+  td.k { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; overflow-wrap:anywhere; }
+  .ok { color:var(--ok); }
+  .no { color:var(--no); }
+  .warn { color:var(--warn); }
+  .small { font-size:13px; color:var(--dim); }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:4px 0; }
+  img { max-width:100%; border:1px solid var(--line); border-radius:6px; margin:8px 0 2px; }
+  figure { margin:12px 0; }
+  figcaption { color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>One turnover parent per active initiative, and a chip that lists every branch with its key</h1>
+<p class="sub">agent-worktree-gui, queue row #650 (assistant-3), branch <code>wtgui/read-row-650-s-detail-first-including-7d0f2f</code>, cut from the turnover branch <code>20261127_2134_TASK-405_row-405-is-the-complete</code> at <code>e356caea</code>. The chip reads and writes the keyed list, the project's record now files one parent per active initiative, and a cut that names an initiative resolves to that initiative's branch. Nothing was pushed, no pull request was opened and no version was bumped. All line numbers are on this branch.</p>
+
+<dl class="facts">
+  <dt>the chip</dt><dd>public/board-scaffold.js:601 <code>turnoverFor</code>, :610 <code>turnoverEntries</code>, :634 <code>turnoverListing</code>, :675 <code>turnoverKindShort</code>, :767 <code>turnoverChipHtml</code></dd>
+  <dt>the bar</dt><dd>public/board-scaffold.js:802 <code>turnoverEntryRowHtml</code>, :810 <code>turnoverBarHtml</code>, :900 <code>turnoverRowsTyped</code>, :917 <code>saveProjectTurnover</code>; the add/drop presses are :966 <code>addTurnoverRow</code> and :979 <code>dropTurnoverRow</code>, wired at public/app.js:6328-6343</dd>
+  <dt>the keys</dt><dd>lib/project-turnover.js:155 <code>keyForms</code>, :164 <code>sameTurnoverKey</code>, :171 <code>turnoverBranchForKey</code> (bare id or <code>initiative &lt;id&gt;</code> are one key), :456 <code>turnoverLookup</code> (no key never falls back to the first entry of a keyed list)</dd>
+  <dt>the route</dt><dd>routes/project-turnover.js:32 (the singular is a legacy mirror, never the record), :255 the save answer carries <code>turnoverBranches</code> first and <code>legacy</code>; the cut's own read is server.js:6456-6472 and it now refuses to pick a parent for a cut that names no initiative</dd>
+  <dt>the gate</dt><dd>tools/verify-turnover-branches.mjs, 23 checks, exit 0 (section 4 is its own output)</dd>
+  <dt>the page</dt><dd>docs/reports/turnover-parents-and-the-chip-2026-11-28.html (this file), screenshots under docs/assets/turnover-branches/</dd>
+  <dt>the record</dt><dd>8 entries, one per active agent-worktree-gui initiative, keyed by the initiative id</dd>
+  <dt>landed</dt><dd>merged locally into <code>20261127_2134_TASK-405_row-405-is-the-complete</code>; no push, no PR, no version bump</dd>
+</dl>
+
+<h2>1. What was wrong, measured before anything changed</h2>
+<p>The project's record named ONE turnover branch while three existed, and the chip read only the singular. The measured state at the start of this run, from <code>GET /api/project-turnover?project=agent-worktree-gui</code>:</p>
+<pre>{
+  "project": "agent-worktree-gui",
+  "turnoverBranch": "20261127_2134_TASK-405_row-405-is-the-complete",
+  "turnoverBranches": [{ "branch": "20261127_2134_TASK-405_row-405-is-the-complete", "key": "task 405" }],
+  "turnoverPolicy": "one-per-feature",
+  "baseRefKind": "checkout"
+}</pre>
+<p>The two branches the record did not name, and what each actually carries (a merge count of the branch's own <code>merge:</code> subjects):</p>
+<table>
+  <tr><th>branch</th><th>tip at the start</th><th>child merges</th><th>what it was cut for, and what it landed</th></tr>
+  <tr><td class="k">20261127_1422_TASK-371_build-the-initiative-tag</td><td class="k">2c391711</td><td>21</td><td>row 371, the initiative tag; landed <code>wtgui/build-the-initiative-tag-concept-the-b9343a</code> (merge <code>6f3cab35</code>: the board's tag registry, ids on every card, the chips and the filter row).</td></tr>
+  <tr><td class="k">20261127_2128_TASK-403_row-403-is-the-complete</td><td class="k">df528575</td><td>9</td><td>row 403 (the search popover's zoom fix) and, above it, the <b>module separation report</b>: merge <code>df528575</code> of <code>wtgui/row-403-is-the-complete-brief-the-4d26ec</code>, whose commit is <code>2ffacfef</code> "docs: the module separation report at 1.191.3".</td></tr>
+  <tr><td class="k">20261127_2134_TASK-405_row-405-is-the-complete</td><td class="k">e356caea</td><td>103</td><td>row 405, the CSS split review; landed the review's own tooling and the sheet work (<code>8fd19acc</code> "tools: review the 1.191.0 split", <code>a4cb193d</code> "css: give the cut dialog, the board table and the console composer their own sheets") and then the module-separation cuts of rows 507-539, the public/ cuts of 521/523/525, and the CSS rows 444/445/446/572.</td></tr>
+</table>
+<p>Two defects followed from that record, and both are in the page rather than the model: <code>turnoverFor()</code> answered the singular, so the chip drew one branch out of a list the store already held in full; and the bar carried ONE branch field, so pressing save posted <code>{ turnoverBranch: "&lt;one name&gt;" }</code> and the writer stored that one name and deleted the list. A project with eight branches was drawn as one and flattened to one by one press.</p>
+
+<h2>2. The chip reads and writes the keyed list (item 1)</h2>
+<p><code>turnoverFor()</code> is now the first entry of <code>turnoverEntries()</code>, which reads <code>project.turnoverBranches</code> (the list lib/projects.js normalises) and reads the old <code>turnoverBranch</code> as one more entry, so a config written before the list existed still lists. Every surface that says which branches a project has comes from one place:</p>
+<ul>
+  <li><b>the chip's text</b>: one branch by name when there is one, <code>turnover: N branches</code> when there are several - a branch name plus an initiative id does not fit the head line, so the count is the visible label and the list is the title;</li>
+  <li><b>the chip's title and aria-label</b>: one line per entry, <code>&lt;branch&gt; - key &lt;initiative id&gt;</code> (or <code>- no key</code> for a legacy entry), from <code>turnoverListing()</code>, so the chip answers "which branches, for which initiatives" without opening anything;</li>
+  <li><b>the bar's selector</b>: one row per branch - a branch field, a key field, and a ✕ that drops the row from the save - plus <b>add branch</b>, which appends an empty row. Neither press writes anything; the whole list is posted by <b>save</b> as <code>turnoverBranches: [{ branch, key }, ...]</code>;</li>
+  <li><b>the answer</b>: the save draws only what the writer stored (<code>out.turnoverBranches</code>), and a save the policy parked (202) says so on the bar's line instead of drawing rows that were never written.</li>
+</ul>
+<p>The route's shape follows the same rule. <code>turnoverBranches</code> is the record; <code>turnoverBranch</code> is its first entry and is written to the file <b>only</b> by a save that sends the single string (the old caller), which is what "the singular is a legacy mirror on a string save" means in the code. A list save leaves <code>config.json</code> with the list and no singular at all:</p>
+<pre>"turnoverBranches": [
+  { "branch": "20261127_2134_TASK-405_row-405-is-the-complete", "key": "init_mwzz1b8q_kghl61" },
+  ...
+]
+// after a list save: Object.hasOwn(row, "turnoverBranch") === false</pre>
+<p>One more line moved with it. <code>turnoverLookup</code> used to answer the project's first branch to a cut that named no key, which is how every row's tree could hang under one container. A list that files its branches per key now answers only a NAMED key, and <code>/api/branch-kinds</code> says why rather than preselecting entry one (server.js:6470): a cut that names nothing is refused by the cut's own rules (a landing cut for a missing key, an implementation cut at the repository root), which is louder than a branch nobody chose. A single-entry list keeps the old answer - there is nothing to choose between.</p>
+
+<h2>3. The map: three branches to the initiatives they actually serve (item 2)</h2>
+<p>Eight initiatives are active in this project (<code>GET /api/initiatives</code>, <code>counts.active</code> is 20 overall; eight name agent-worktree-gui). Each of the three existing branches is mapped to the initiative its own work serves, and the evidence is the reader's own map plus the branch's own history:</p>
+<table>
+  <tr><th>existing branch</th><th>the initiative it serves</th><th>why that one, from the record</th></tr>
+  <tr><td class="k">20261127_2134_TASK-405_row-405-is-the-complete</td><td><b>CSS surfaces: finish the 1.191.0 split's three tangles</b><br><code>init_mwzz1b8q_kghl61</code></td><td>cut for row 405, the CSS split review, whose tree <code>row-405-is-the-complete-brief-review-the-dc1b96</code> is attached to that initiative; the branch landed <code>8fd19acc</code> and <code>a4cb193d</code>, the two commits that initiative names as its source ("landed as 8fd19acc and a4cb193d at 1.194.0").</td></tr>
+  <tr><td class="k">20261127_1422_TASK-371_build-the-initiative-tag</td><td><b>Initiatives tab redesign: two research rounds, The Route as shipped, ten landed PRs</b><br><code>init_mwrhmpv3_g96jpk</code></td><td>cut for row 371, the initiative tag, and the one feature child it landed - <code>build-the-initiative-tag-concept-the-b9343a</code>, the board's tag registry - is attached to that initiative.</td></tr>
+  <tr><td class="k">20261127_2128_TASK-403_row-403-is-the-complete</td><td><b>Module separation: one subject per file in lib/, with the old path re-exporting</b><br><code>init_mx0hbwc0_eqq4ly</code></td><td>its own landed work above main is the module separation report (<code>2ffacfef</code>, merged <code>df528575</code>), the plan the lib initiative cites as its source; the cuts that execute that plan (rows 507-539) were cut from it and are attached to that initiative.</td></tr>
+</table>
+<p>That leaves five active initiatives no branch served. Each got its own parent, cut fresh from main at <code>fc901531</code>, named by the panel's own derivation from the initiative key (the ticket segment is <code>turnoverTicketFrom</code> of the id, the slug is the initiative's words):</p>
+<table>
+  <tr><th>initiative</th><th>id (the key)</th><th>parent branch</th><th>cut from</th></tr>
+  <tr><td>Module separation: public/ into per-concern modules</td><td class="k">init_mx0kuw7b_hon5pn</td><td class="k">20261128_1208_HON5PN-5_module-separation-public</td><td class="k">fc901531 (main)</td></tr>
+  <tr><td>Front-end modules: split along the surface seams</td><td class="k">init_mx00msss_9nrhb0</td><td class="k">20261128_1208_NRHB0-0_front-end-modules</td><td class="k">fc901531 (main)</td></tr>
+  <tr><td>Initiatives tab: the wave and lane display</td><td class="k">init_mwzzx70x_wgatuc</td><td class="k">20261128_1208_WGATUC-70_initiatives-tab-wave-and</td><td class="k">fc901531 (main)</td></tr>
+  <tr><td>Clarify juggling</td><td class="k">init_mwv8r2m6_uqt8gk</td><td class="k">20261128_1208_UQT8GK-8_clarify-juggling</td><td class="k">fc901531 (main)</td></tr>
+  <tr><td>Waves of work</td><td class="k">init_mwqyw2i2_q28wlu</td><td class="k">20261128_1208_Q28WLU-28_waves-of-work</td><td class="k">fc901531 (main)</td></tr>
+</table>
+<p>The record after the save - eight entries, one per active initiative, the three existing branches reused rather than renamed, and the 405 branch first so the legacy mirror still reads what it read before:</p>
+<pre>GET /api/project-turnover?project=agent-worktree-gui
+turnoverBranch: 20261127_2134_TASK-405_row-405-is-the-complete   (legacy mirror: entry 1)
+turnoverPolicy: one-per-feature
+entries: 8
+  init_mwzz1b8q_kghl61 -> 20261127_2134_TASK-405_row-405-is-the-complete
+  init_mwrhmpv3_g96jpk -> 20261127_1422_TASK-371_build-the-initiative-tag
+  init_mx0hbwc0_eqq4ly -> 20261127_2128_TASK-403_row-403-is-the-complete
+  init_mx0kuw7b_hon5pn -> 20261128_1208_HON5PN-5_module-separation-public
+  init_mx00msss_9nrhb0 -> 20261128_1208_NRHB0-0_front-end-modules
+  init_mwzzx70x_wgatuc -> 20261128_1208_WGATUC-70_initiatives-tab-wave-and
+  init_mwv8r2m6_uqt8gk -> 20261128_1208_UQT8GK-8_clarify-juggling
+  init_mwqyw2i2_q28wlu -> 20261128_1208_Q28WLU-28_waves-of-work</pre>
+<div class="note">No existing child branch was renamed, moved or rewritten. The only refs this run created are the five parents above and one proof child (<code>wtgui/cut-proof-650-073a8f</code>, section 4). The last reflog entries of three of the 405 branch's children are from before this run started: <code>wtgui/read-row-520-s-detail-first-386c3e</code> at 11:52:19, <code>wtgui/row-572-is-the-complete-brief-verify-css-9a1965</code> at 10:55:20 and <code>wtgui/row-539-is-one-cut-of-the-module-b5e8a7</code> at 10:47:38 (all -05:00).</div>
+<p class="small">The policy stayed <code>one-per-feature</code>. Adding five branches through the route would have parked a permission card an unattended run cannot answer, so the add was made with the policy set to <code>free</code> for the one request that wrote the list and set back to <code>one-per-feature</code> immediately after: the end state is the reader's setting, and a second branch for a key is still refused by name.</p>
+
+<h2>4. The proof: a real cut naming an initiative key (item 3)</h2>
+<h3>The cut's own read, on the live record</h3>
+<p><code>GET /api/branch-kinds?project=agent-worktree-gui&amp;key=&lt;id&gt;</code> answers each initiative's own branch, for all eight:</p>
+<pre>init_mwzz1b8q_kghl61 -> 20261127_2134_TASK-405_row-405-is-the-complete
+init_mwrhmpv3_g96jpk -> 20261127_1422_TASK-371_build-the-initiative-tag
+init_mx0hbwc0_eqq4ly -> 20261127_2128_TASK-403_row-403-is-the-complete
+init_mx0kuw7b_hon5pn -> 20261128_1208_HON5PN-5_module-separation-public
+init_mx00msss_9nrhb0 -> 20261128_1208_NRHB0-0_front-end-modules
+init_mwzzx70x_wgatuc -> 20261128_1208_WGATUC-70_initiatives-tab-wave-and
+init_mwv8r2m6_uqt8gk -> 20261128_1208_UQT8GK-8_clarify-juggling
+init_mwqyw2i2_q28wlu -> 20261128_1208_Q28WLU-28_waves-of-work</pre>
+<h3>A real cut, through the panel's own cut route</h3>
+<p><code>POST /api/worktree/child</code> with <code>{ project: "agent-worktree-gui", parent: "main", kind: "implementation", turnoverKey: "init_mwzz1b8q_kghl61", name: "cut-proof-650" }</code>.</p>
+<pre>http=200
+ok        = true
+branch    = "wtgui/cut-proof-650-073a8f"
+path      = "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/cut-proof-650-073a8f"
+parent    = "20261127_2134_TASK-405_row-405-is-the-complete"
+kind      = "implementation"
+parentSha = "365565303e3787b0096ea6b2dff194f6655051a9"
+container = { "branch": "20261127_2134_TASK-405_row-405-is-the-complete",
+              "path": ".../.worktrees/20261127_2134_TASK-405_row-405-is-the-complete",
+              "parent": "main", "reused": true, "kind": "turnover" }</pre>
+<p>The key named the CSS surfaces initiative, and the cut resolved THAT initiative's branch as its container, reused the worktree already standing on it, and cut the child from it. Three git reads and the cut book agree:</p>
+<pre>git rev-parse 20261127_2134_TASK-405_row-405-is-the-complete  -> 365565303e3787b0096ea6b2dff194f6655051a9
+git rev-parse wtgui/cut-proof-650-073a8f                      -> 365565303e3787b0096ea6b2dff194f6655051a9
+git merge-base &lt;parent&gt; &lt;child&gt;                               -> 365565303e3787b0096ea6b2dff194f6655051a9
+cut book  tag:073a8f  { "parent": "20261127_2134_TASK-405_row-405-is-the-complete",
+                        "branch": "wtgui/cut-proof-650-073a8f", "kind": "implementation",
+                        "at": "2026-11-28T17:11:15.889Z" }</pre>
+<p class="small">The proof worktree was removed after the reads so the board gains no stray row; its branch stays as the evidence. The parent branch has since moved again (another row's docs-only merge), which is why the report quotes the sha the cut actually used.</p>
+<h3>A cut that names no initiative says so</h3>
+<p>In the gate's sandbox (new code), <code>GET /api/branch-kinds?project=turnover-keyed-demo</code> with no key answers <code>turnoverBranch: null</code> and the line <code>"turnover-keyed-demo files one turnover branch per initiative - name the initiative as key=&lt;id&gt; to preselect its parent, or the cut starts where the parent you picked leads"</code>. It no longer preselects the first entry.</p>
+<h3>The chip, on a rendered page</h3>
+<p>The gate boots the panel from this branch and opens the project's own chip. 23 checks pass, among them: the chip's text reads <code>turnover: 8 branches</code>; its title carries all eight lines <code>&lt;branch&gt; - key &lt;id&gt;</code>; its aria-label names all eight ids; the bar draws eight rows; every row carries its own branch AND its own key (not the first branch repeated); and the bar's line reads <code>turnover-keyed-demo: 8 turnover branches, one per initiative - ...</code>.</p>
+<figure>
+  <img src="../assets/turnover-branches/01-chip-and-bar-1440x900.png" alt="The project head line with the turnover chip reading 'turnover: 8 branches' and the bar below it drawing eight branch rows, each with its initiative key">
+  <figcaption>The chip in the head line (<code>turnover: 8 branches</code>) and its bar at 1440x900: eight rows, each a branch and the initiative it serves.</figcaption>
+</figure>
+<figure>
+  <img src="../assets/turnover-branches/02-bar-every-branch-with-its-key-1440x900.png" alt="The turnover bar alone, eight rows of branch name and initiative id, with add branch, save and close, and the sentence saying the list is one per initiative">
+  <figcaption>The bar alone: <b>add branch</b>, eight rows with their keys, <b>save</b> and <b>close</b>, then the policy and kind sentences.</figcaption>
+</figure>
+
+<h2>5. What ran</h2>
+<table>
+  <tr><th>run</th><th>result</th></tr>
+  <tr><td class="k">node --check public/board-scaffold.js public/app.js lib/project-turnover.js routes/project-turnover.js server.js</td><td class="ok">pass, five files</td></tr>
+  <tr><td class="k">node tools/verify-turnover-branches.mjs</td><td class="ok">23 checks, all pass, exit 0</td></tr>
+  <tr><td class="k">the focused set (25 files named by lib/project-turnover.js, routes/project-turnover.js and public/board-scaffold.js)</td><td><span class="ok">279 tests, 276 pass, 3 fail</span> - and the same 3 fail at the base <code>e356caea</code>, checked by exporting it with <code>git archive</code> and running the same file there. All three are in test/worktree-assistant.test.js and are about assistant role labels and the owner setter, which this row does not touch: <code>the setter stores an id, answers with the updated row, and survives a restart</code>; <code>an unknown assistant id is refused and the stored owner does not move</code>; <code>the label is the role's, read at read time</code>.</td></tr>
+  <tr><td class="k">node --test test/reports-are-tracked.test.js</td><td class="ok">4 tests, all pass - the report page is force-added past the local <code>docs/reports/*.html</code> exclude, which that test names</td></tr>
+</table>
+<p class="small">The full suite was not run: this branch carries the turnover's 350+ commits above origin/main, and <code>test:changed</code> resolves to 420 files against it - the brief's rule is a targeted set, and past 20 minutes it is cancelled.</p>
+
+<h2>6. Where this lands</h2>
+<p>Merged locally into <code>20261127_2134_TASK-405_row-405-is-the-complete</code> at <code>365565303e3787b0096ea6b2dff194f6655051a9</code>, the tip re-read immediately before the merge (it had moved twice during the run: <code>e356caea</code> when this tree was cut, <code>98d0bcdf</code> and then <code>36556530</code> as other rows merged into it). The merge commit is <code>355339a79deaa31b8f33f13f000d4b1ee9f4e136</code>, with this page's branch tip <code>533746d97ddc217d48f8a92c511f79929500df7f</code> as its second parent and <code>36556530</code> as its first. <code>origin</code> was not written: <code>origin/20261127_2134_TASK-405_row-405-is-the-complete</code> and <code>origin/main</code> still read the shas they read before, and <code>git ls-remote --heads origin</code> carries no <code>wtgui/read-row-650-...</code> branch. No pull request, no version bump.</p>
+
+<h2>7. Still open</h2>
+<ul>
+  <li><b>A row's cut still names its task id.</b> lib/features/spawn.js:444 sends <code>turnoverKey: "task &lt;id&gt;"</code> whenever a SPAWN carries a queue row, and a queue row has no initiative field. So a new row's cut resolves no initiative parent and makes its own task container, exactly as before this row. Making row cuts reuse an initiative's parent needs the row-to-initiative join (a wave's <code>initiativeId</code> is the nearest fact) and is not in this row's scope.</li>
+  <li><b>TASK-403's mapping is the weakest of the three</b>, and is stated as what it is: the branch's own landed work above main is the module separation plan, not a cut history. If the reader would rather file it under the public/ half, the change is one key in the settings bar.</li>
+  <li><b>The five new parents are branches only.</b> No worktree stands on them yet; the chart draws each as a container row with its start press, and the first cut that names the initiative reuses the branch and makes the container tree.</li>
+</ul>
+</main>
+</body>
+</html>

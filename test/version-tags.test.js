@@ -283,3 +283,116 @@ test("tag refuses loudly when no reachable commit declares the ref's version", a
   assert.match(r.err, /2 bumps seen there: v0\.1\.0 \.\. v0\.2\.0/, "it names the history it found instead");
   assert.deepEqual(tags(dir), [], "nothing was tagged");
 });
+
+// A tag is a claim about a commit, and the reader of a release only exists on main: a tag pushed from a side
+// branch for a number main never carried says "this number was released from here" about a commit nobody on main
+// can open. The gate names the tag, its commit and the branch holding it, because either one is what gets moved.
+test("a tag on a side branch whose commit main never carried is refused by name", async (t) => {
+  const { dir } = await fixture(t, ["0.1.0"]);
+  git(dir, ["tag", "-a", "v0.1.0", git(dir, ["rev-parse", "HEAD"]), "-m", "v0.1.0"]);
+  git(dir, ["checkout", "-b", "wtgui/side"]);
+  await writeFile(path.join(dir, "package.json"), pkg("0.2.0"));
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-m", "chore: 0.2.0 - a landing that has not landed"]);
+  git(dir, ["tag", "-a", "v0.2.0", "-m", "v0.2.0"]);
+  git(dir, ["checkout", "main"]);
+
+  const r = tool(GATE, ["--ref", "main"], dir);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  assert.match(
+    r.out,
+    /off-main\s+v0\.2\.0 points at [0-9a-f]{10}, which is not an ancestor of main - the tag is held by wtgui\/side; re-point it/,
+    "the finding is the tag, the commit and the branch, not a wrong-commit about a number main does not carry",
+  );
+  assert.match(r.out, /FAIL - 1 finding/);
+});
+
+// The other side of the same rule: a commit no branch holds cannot be landed, so a tag on it is a fossil of a
+// rewritten history rather than a claim somebody can settle. Refusing it on every run would be noise no reader
+// can act on, so it is reported as a note and the gate does not fail for it.
+test("a tag no branch holds is a note, not a refusal", async (t) => {
+  const { dir } = await fixture(t, ["0.1.0"]);
+  git(dir, ["tag", "-a", "v0.1.0", git(dir, ["rev-parse", "HEAD"]), "-m", "v0.1.0"]);
+  git(dir, ["checkout", "-b", "gone"]);
+  await writeFile(path.join(dir, "package.json"), pkg("0.2.0"));
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-m", "chore: 0.2.0"]);
+  git(dir, ["tag", "-a", "v0.2.0", "-m", "v0.2.0"]);
+  git(dir, ["checkout", "main"]);
+  git(dir, ["branch", "-D", "gone"]);
+
+  const r = tool(GATE, ["--ref", "main"], dir);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  assert.match(r.out, /no branch still holds \(a fossil of a rewritten history, not a claim somebody can land\)/);
+  assert.doesNotMatch(r.out, /off-main/);
+  assert.match(r.out, /PASS/);
+});
+
+// And the shape the branch workflow depends on: the bump a branch is still carrying, tagged on the commit that
+// declared it, is held rather than refused. The landing moves it onto the commit main carries.
+test("the branch's own pre-landing anchor is held, not refused", async (t) => {
+  const { dir } = await fixture(t, ["0.1.0"]);
+  git(dir, ["tag", "-a", "v0.1.0", git(dir, ["rev-parse", "HEAD"]), "-m", "v0.1.0"]);
+  git(dir, ["checkout", "-b", "work"]);
+  await writeFile(path.join(dir, "package.json"), pkg("0.2.0"));
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-m", "chore: 0.2.0 - the version this landing carries"]);
+  git(dir, ["tag", "-a", "v0.2.0", "-m", "v0.2.0"]);
+
+  const r = tool(GATE, ["--ref", "work"], dir);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  assert.match(r.out, /PASS/);
+});
+
+// A gate that fails every landing with the same historical findings is not a signal. A pin names ONE finding by
+// kind, number and commit, prints it with its reason, and stops only that finding failing; a pin whose finding is
+// gone fails the gate itself, so the file can never hide the next defect of the same shape. These cases drive the
+// real tool against a bare origin, because the pin file's default path, the exit codes and the JSON are the
+// contract a landing reads.
+test("a pin stops its own finding failing and no other, and a pin left naming nothing fails", async (t) => {
+  const { dir, shas } = await remoteFixture(t, ["0.1.0", "0.2.0", "0.3.0"]);
+  git(dir, ["tag", "-a", "v0.1.0", shas[0], "-m", "v0.1.0"]);
+  git(dir, ["push", "origin", "--tags"]);
+  const pins = path.join(dir, "pins.json");
+  const pin = {
+    kind: "missing",
+    version: "0.2.0",
+    sha: shas[1],
+    reason: "the fixture's 0.2.0 shipped on main with no tag and is waiting on a tag write",
+  };
+
+  // A pin file named on the command line is a claim that it exists; a gate that shrugged would judge fewer
+  // findings than it printed.
+  const absent = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(absent.code, 2, `${absent.out}${absent.err}`);
+  assert.match(absent.err, /pins\.json: cannot be read/);
+
+  await writeFile(pins, JSON.stringify({ pins: [pin] }), "utf8");
+  const one = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(one.code, 1, `${one.out}${one.err}`);
+  assert.match(one.out, /pinned\s+v0\.2\.0 is not tagged/, "the pinned finding is still computed and still printed");
+  assert.match(one.out, /why: the fixture's 0\.2\.0 shipped on main/);
+  assert.match(one.out, /missing\s+v0\.3\.0 is not tagged/, "the neighbour the pin does not name still fails");
+  assert.match(one.out, /FAIL - 1 finding .*1 pinned by name and not counted here/);
+
+  const json = JSON.parse(tool(GATE, ["--ref", "main", "--pins", pins, "--json"], dir).out);
+  assert.deepEqual(json.findings.map((f) => f.version), ["0.3.0"], "findings is what fails");
+  assert.deepEqual(json.pinned.map((f) => f.version), ["0.2.0"], "and the pinned one is reported beside it");
+  assert.equal(json.ok, false);
+  assert.equal(json.pins.count, 1);
+
+  // Repair the anchor the pin described: the finding is gone, so the pin names nothing and the gate refuses it
+  // rather than quietly keeping a permission nobody needs any more.
+  git(dir, ["tag", "-a", "v0.2.0", shas[1], "-m", "v0.2.0"]);
+  git(dir, ["tag", "-a", "v0.3.0", shas[2], "-m", "v0.3.0"]);
+  git(dir, ["push", "origin", "--tags"]);
+  const stale = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(stale.code, 1, `${stale.out}${stale.err}`);
+  assert.match(stale.out, /stale-pin\s+missing v0\.2\.0 at [0-9a-f]{10} is pinned in .*pins\.json and no finding matches it any more/);
+  assert.match(stale.out, /FAIL - 1 finding .*\(0 unpinned, 1 stale pin\)/);
+
+  await writeFile(pins, JSON.stringify({ pins: [] }), "utf8");
+  const green = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(green.code, 0, `${green.out}${green.err}`);
+  assert.match(green.out, /PASS/);
+});

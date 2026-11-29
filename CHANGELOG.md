@@ -4,16 +4,302 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.191.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.197.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-776 releases from v0.1.0 (2026-10-20) to v1.191.2 (2026-11-27), 2746 commits between the tags. Every release is anchored by an
-annotated tag at the commit that first declared its version; `npm run verify:version-tags` fails when a bump
-has no tag.
+792 releases from v0.1.0 (2026-10-20) to v1.197.7 (2026-11-28), 2833 commits between the tags. Every release is anchored by an
+annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
+bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.197.7 — 2026-11-28 · 3 commits
+
+[`4fc21b7`](https://github.com/JLRoper/agent-worktree-gui/commit/4fc21b76753bc2586143cb52a79b1cefbe3ef8ae) · [compare v1.197.6...v1.197.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.6...v1.197.7)
+
+### Fixed
+
+- fix: row 570 - the singular turnoverBranch, the blank Kind cell, and STALE's repair ([`4fc21b7`](https://github.com/JLRoper/agent-worktree-gui/commit/4fc21b76753bc2586143cb52a79b1cefbe3ef8ae))
+
+### Docs & tests
+
+- docs(reports): the four-red page names no scratch path ([`6d219e8`](https://github.com/JLRoper/agent-worktree-gui/commit/6d219e8388a60c739af88802877eef5b4b34ef37))
+- docs: render the changelog - 791 releases ([`6e6b49b`](https://github.com/JLRoper/agent-worktree-gui/commit/6e6b49be99c5b415654733ddc00b1c4a549eff0e))
+
+## v1.197.6 — 2026-11-28 · 3 commits
+
+[`5b86676`](https://github.com/JLRoper/agent-worktree-gui/commit/5b8667673a1daf4426501b35fb05b2952222ea50) · [compare v1.197.5...v1.197.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.5...v1.197.6)
+
+### Fixed
+
+- fix: four one-line reds - the alerts slice, the broadcast binding, the v1.1.0 anchor, the queue-agents wiring ([`89b6e93`](https://github.com/JLRoper/agent-worktree-gui/commit/89b6e9304c2e8dfef4bbe67aa554253281a49439))
+
+### Docs & tests
+
+- docs: render the changelog - 790 releases ([`7d27e82`](https://github.com/JLRoper/agent-worktree-gui/commit/7d27e8291e15d3be043e2fe22af3a68998369444))
+
+### Other
+
+- chore: 1.197.6 - the version this landing carries ([`5b86676`](https://github.com/JLRoper/agent-worktree-gui/commit/5b8667673a1daf4426501b35fb05b2952222ea50))
+
+## v1.197.5 — 2026-11-28 · 2 commits
+
+[`9e1d8f1`](https://github.com/JLRoper/agent-worktree-gui/commit/9e1d8f1de62e7f72e034dbb504a439d6d7addcba) · [compare v1.197.3...v1.197.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.3...v1.197.5)
+
+### Fixed
+
+- fix: land-pr refuses a CONFLICTING or DIRTY PR by name, and squashes when GitHub will not rebase (#958) ([`9e1d8f1`](https://github.com/JLRoper/agent-worktree-gui/commit/9e1d8f1de62e7f72e034dbb504a439d6d7addcba))
+
+### Docs & tests
+
+- docs: render the changelog - 789 releases ([`6d7d726`](https://github.com/JLRoper/agent-worktree-gui/commit/6d7d7269b71615725869c416735036b44fbeafda))
+
+## v1.197.3 — 2026-11-28 · 2 commits
+
+[`f44d411`](https://github.com/JLRoper/agent-worktree-gui/commit/f44d411e5f359aad9b68a8c3c55961be463a5147) · [compare v1.197.2...v1.197.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.2...v1.197.3)
+
+### Docs & tests
+
+- docs: render the changelog - 788 releases ([`fc90153`](https://github.com/JLRoper/agent-worktree-gui/commit/fc901531712a1389862751422ce83069789fcd5d))
+
+### Other
+
+- The 405 turnover at 1.197.3: today's cuts, main merged in, and the keyed turnover list (#956) ([`f44d411`](https://github.com/JLRoper/agent-worktree-gui/commit/f44d411e5f359aad9b68a8c3c55961be463a5147))
+
+## v1.197.2 — 2026-11-28 · 4 commits
+
+[`360d35c`](https://github.com/JLRoper/agent-worktree-gui/commit/360d35ceb5161c9f36e5883bf91ee35e47c6ebc8) · [compare v1.197.1...v1.197.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.1...v1.197.2)
+
+### Fixed
+
+- fix(settings): the cleanup section reads on demand, and its census is memoised ([`fc50782`](https://github.com/JLRoper/agent-worktree-gui/commit/fc50782d24cbe553ab54ebf91933ab4203534866))
+
+### Docs & tests
+
+- docs: render the changelog - 787 releases ([`57e0fb4`](https://github.com/JLRoper/agent-worktree-gui/commit/57e0fb44c670a94ea8ccd011fd423d681f816738))
+- docs(reports): the chip cut's page records the landing, PR #954 at 8a73cbbb and the tag move ([`0c03e16`](https://github.com/JLRoper/agent-worktree-gui/commit/0c03e169effda91bf15125e2b9c13feae980a8fe))
+
+### Other
+
+- chore: 1.197.2 - the version this landing carries ([`360d35c`](https://github.com/JLRoper/agent-worktree-gui/commit/360d35ceb5161c9f36e5883bf91ee35e47c6ebc8))
+
+## v1.197.1 — 2026-11-28 · 2 commits
+
+[`8a73cbb`](https://github.com/JLRoper/agent-worktree-gui/commit/8a73cbbb13969833df51e5d61014598b6ed78d35) · [compare v1.196.2...v1.197.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.196.2...v1.197.1)
+
+### Docs & tests
+
+- docs: render the changelog - 786 releases ([`810ffc8`](https://github.com/JLRoper/agent-worktree-gui/commit/810ffc81a60da4c3165a4dc8bd6752709d6a13b6))
+
+### Other
+
+- Land the turnover branch 20261127_2134_TASK-405_row-405-is-the-complete (1.197.1) (#954) ([`8a73cbb`](https://github.com/JLRoper/agent-worktree-gui/commit/8a73cbbb13969833df51e5d61014598b6ed78d35))
+
+## v1.196.2 — 2026-11-28 · 7 commits
+
+[`e79baeb`](https://github.com/JLRoper/agent-worktree-gui/commit/e79baebbbae380b127d5d3f878578f370fa27c19) · [compare v1.196.1...v1.196.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.196.1...v1.196.2)
+
+### Fixed
+
+- fix(memory): bound SSE client buffering and attribution caches; report heap ([`96c81d0`](https://github.com/JLRoper/agent-worktree-gui/commit/96c81d0605734d92764f7957bfc655ba0d04d5aa))
+
+### Docs & tests
+
+- docs(reports): the sweep page says which suite numbers it can and cannot claim ([`caf6753`](https://github.com/JLRoper/agent-worktree-gui/commit/caf6753ee4fc1a865642cf9a8c2aab1a2fad30d4))
+- docs(reports): the sweep page names the version its own cut carries, and the one above it ([`76f6304`](https://github.com/JLRoper/agent-worktree-gui/commit/76f630495978727400eb2185591b093cad8f438b))
+- docs(reports): the lane count changes the verdict - O3 holds at four lanes, O1 collapses at three ([`4720561`](https://github.com/JLRoper/agent-worktree-gui/commit/4720561a47322b4dec41623969360348b87b2495))
+- docs: render the changelog - 785 releases ([`2338e54`](https://github.com/JLRoper/agent-worktree-gui/commit/2338e54f56baaa6100e976f7071784f872a7f7b2))
+
+### Other
+
+- Re-pin the queue card and the cut dialog, and record what absolute-paths refused ([`b97cba3`](https://github.com/JLRoper/agent-worktree-gui/commit/b97cba3f470e4328e6e8302e39cd80887f096075))
+- chore: 1.196.2 - the version this landing carries ([`e79baeb`](https://github.com/JLRoper/agent-worktree-gui/commit/e79baebbbae380b127d5d3f878578f370fa27c19))
+
+## v1.196.1 — 2026-11-28 · 28 commits
+
+[`fb1db3b`](https://github.com/JLRoper/agent-worktree-gui/commit/fb1db3bcbd016a9d9e791695ae77cbdba297ccd2) · [compare v1.196.0...v1.196.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.196.0...v1.196.1)
+
+### Fixed
+
+- fix(watchdog): every sentry alert names its owner and reaches that assistant ([`fabfe10`](https://github.com/JLRoper/agent-worktree-gui/commit/fabfe10acaee8e0c4239a6023dc9b4d8abdf398b))
+- fix(queuesweep): a threadless row is not proven stale, and a queued row with a live job is linked ([`0168130`](https://github.com/JLRoper/agent-worktree-gui/commit/0168130ba22780b18cd8b1f10e95c85280d7efd5))
+
+### Docs & tests
+
+- docs: render the changelog - 784 releases ([`349c13d`](https://github.com/JLRoper/agent-worktree-gui/commit/349c13dd106597e1e6dd5b8a6117cd002629286b))
+- test(watchdog): the fixture tree is a neutral path, so the absolute-paths gate stays green ([`426fdd5`](https://github.com/JLRoper/agent-worktree-gui/commit/426fdd59dc55ceacdcca831d9c603b6f7e22a9cf))
+- docs(reports): the row 412 evidence - whose run it is, where one alert goes, and what was run ([`50a109f`](https://github.com/JLRoper/agent-worktree-gui/commit/50a109fdb124a9cb22f6c18973a60e0755cc23f6))
+- docs(reports): the version table follows the base to 1.194.0, so the row reads 1.194.1 ([`e547eaf`](https://github.com/JLRoper/agent-worktree-gui/commit/e547eaf8ad14beb4753d2aeae5bf65d9b28d17ce))
+- docs(reports): the console corner's room, proved at three zooms and two window heights ([`536feef`](https://github.com/JLRoper/agent-worktree-gui/commit/536feef4a614700acbac7938eb4df64b5a8a71b9))
+- docs(reports): name the merge by its branch, not by a hash that the next merge moves ([`00c8241`](https://github.com/JLRoper/agent-worktree-gui/commit/00c8241a00b29023ad22f4133ce4f570651f8352))
+- docs(reports): the suite's real counts, and the one failure that was this page ([`735cf6c`](https://github.com/JLRoper/agent-worktree-gui/commit/735cf6c85aab1dfc2b58f74b2a64d0a1c6479b54))
+- docs(reports): the row 404 tag repair, with the tag table and the gate's before and after ([`fa0b90c`](https://github.com/JLRoper/agent-worktree-gui/commit/fa0b90ca2ec9ff79014c561a726d439be931dd7d))
+- docs(reports): the row 404 report follows the base to 1.194.4 ([`946dda3`](https://github.com/JLRoper/agent-worktree-gui/commit/946dda3a40248c3c3f106e99a9e18dff65c1f849))
+- docs(reports): the landing's rebase, the four gates that read the band, and the suite's own caveat ([`393a887`](https://github.com/JLRoper/agent-worktree-gui/commit/393a887fd5193ed2bc1e139cc438b46e4ce83f15))
+- docs(reports): five drawings of one wave lane, and the 93px title that breaks today's ([`dc01e83`](https://github.com/JLRoper/agent-worktree-gui/commit/dc01e83ed27bd7378fc9d529de4567ce01fad51f))
+- docs(reports): the sweep page cites the lane predicate at its own line ([`66ecf09`](https://github.com/JLRoper/agent-worktree-gui/commit/66ecf09e5af099aba913d11b10ac1e2187e8f6e0))
+- docs(reports): the sweep page's tables wrap instead of clipping their last column ([`5b068e6`](https://github.com/JLRoper/agent-worktree-gui/commit/5b068e6e9486bfd1edf0b3f8e14db8b36834ef36))
+- docs(reports): the 7 off-main tags are settled, and the gate reads no off-main finding ([`3309ea2`](https://github.com/JLRoper/agent-worktree-gui/commit/3309ea22dda234672ffe8892629143ece0842651))
+- docs(reports): the turnover's version, read at the second rollup ([`92d6c40`](https://github.com/JLRoper/agent-worktree-gui/commit/92d6c40d435895f1b530b3a02e38188c3d8fcc76))
+- docs(reports): the sweep page records both reads of main, cut and merge ([`29fa927`](https://github.com/JLRoper/agent-worktree-gui/commit/29fa927913d6102de875af456b1a9e7861adbede))
+- docs(reports): the queue tab's two of five, with the store and the drawn list side by side ([`83cc07a`](https://github.com/JLRoper/agent-worktree-gui/commit/83cc07a312daca31bce22d00c9ae48caf2f2a92c))
+
+### Other
+
+- the console's corner stops at the pane or the viewport, and its grip is one module ([`a7be702`](https://github.com/JLRoper/agent-worktree-gui/commit/a7be70259628c5be000b63efe5a3cc2a69505556))
+- tools: a release tag must name a commit main carries ([`14bd369`](https://github.com/JLRoper/agent-worktree-gui/commit/14bd36989ba0c5de112b313074d2f431bbff0225))
+- gates: the console height and resize read the one band, and the two CSS readers read the split sheets ([`4ef1555`](https://github.com/JLRoper/agent-worktree-gui/commit/4ef155510c3114324681f15ee600c25d1ac2a4e9))
+- tools: read the page's sheets through one helper, and seed the queue gate's live holder ([`fe999c6`](https://github.com/JLRoper/agent-worktree-gui/commit/fe999c67edf1c8bcfe1081ecd772e600829a4627))
+- tools: the queue gate's holder needs no tree, so it adds no drive-letter path ([`20fd69b`](https://github.com/JLRoper/agent-worktree-gui/commit/20fd69b24610626b51e61e1ad61321b90b5c960f))
+- tools: the split gate's own version comes from the turnover branch, and the sweep page follows it ([`1d2a33d`](https://github.com/JLRoper/agent-worktree-gui/commit/1d2a33d5bd36201d9014b223b467a004aaaa95de))
+- tools: the two console gates read the page's sheets through the helper too ([`c7d15c8`](https://github.com/JLRoper/agent-worktree-gui/commit/c7d15c83593ac12758bce8d35165328637541f04))
+- the queue tab draws every open row, and re-reads when the queue file moves ([`1df6322`](https://github.com/JLRoper/agent-worktree-gui/commit/1df63221277d7f4d26af99a32be3a1fd7b74e3c7))
+- chore: 1.196.1 - the version this landing carries, above main's 1.196.0 ([`fb1db3b`](https://github.com/JLRoper/agent-worktree-gui/commit/fb1db3bcbd016a9d9e791695ae77cbdba297ccd2))
+
+## v1.196.0 — 2026-11-28 · 6 commits
+
+[`c7cf6da`](https://github.com/JLRoper/agent-worktree-gui/commit/c7cf6da4759d94c16f102198c476496a5cedf380) · [compare v1.195.0...v1.196.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.195.0...v1.196.0)
+
+### Added
+
+- feat(settings): the sessions target offers an unused-for window (24h / 7d / 30d) ([`8ec9933`](https://github.com/JLRoper/agent-worktree-gui/commit/8ec9933af124d9b5b44b7c1cc6c5868c6a89ab46))
+- feat(settings): prune Hermes session and checkpoint stores from storage & cleanup ([`a69d1cb`](https://github.com/JLRoper/agent-worktree-gui/commit/a69d1cb3d86fdcd3b083abfbefd19a65a6cde5e4))
+
+### Fixed
+
+- fix(settings): the Processes heading shows the census, not the target count ([`a3dbdec`](https://github.com/JLRoper/agent-worktree-gui/commit/a3dbdec39c8282e3bd026f2d9f7c0c27cd38c3a4))
+- fix(settings): a Hermes prune's press waits past its VACUUM ([`7f70c6a`](https://github.com/JLRoper/agent-worktree-gui/commit/7f70c6a417233699f5bdf954bce535e4a752c08f))
+
+### Docs & tests
+
+- docs: render the changelog - 783 releases ([`52708bb`](https://github.com/JLRoper/agent-worktree-gui/commit/52708bbf69a3bd22e16eeb820a63b82600ba6ff6))
+
+### Other
+
+- chore: 1.196.0 - the version this landing carries ([`c7cf6da`](https://github.com/JLRoper/agent-worktree-gui/commit/c7cf6da4759d94c16f102198c476496a5cedf380))
+
+## v1.195.0 — 2026-11-28 · 5 commits
+
+[`77e0db8`](https://github.com/JLRoper/agent-worktree-gui/commit/77e0db8ab4766e94fed1f1e036a62d8193fe7ce8) · [compare v1.194.4...v1.195.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.194.4...v1.195.0)
+
+### Added
+
+- feat(settings): add maintenance storage and cleanup endpoints ([`ae27177`](https://github.com/JLRoper/agent-worktree-gui/commit/ae27177e17783f4418ae1eb6a811978ebadff4b4))
+- feat(settings): storage & cleanup on the General tab ([`cbb7171`](https://github.com/JLRoper/agent-worktree-gui/commit/cbb717113d1bd5816cae5cc4806bddbc41211e65))
+
+### Fixed
+
+- fix(settings): a refused clean answers 200 with its reason, so the tab shows it ([`55ebdbb`](https://github.com/JLRoper/agent-worktree-gui/commit/55ebdbb1012b39521ec6d5965b9b2e13435a2df4))
+
+### Docs & tests
+
+- docs: render the changelog - 782 releases ([`5bc3955`](https://github.com/JLRoper/agent-worktree-gui/commit/5bc3955e15cd8937817f12f83012fb1215dace4d))
+
+### Other
+
+- chore: 1.195.0 - the version this landing carries ([`77e0db8`](https://github.com/JLRoper/agent-worktree-gui/commit/77e0db8ab4766e94fed1f1e036a62d8193fe7ce8))
+
+## v1.194.4 — 2026-11-28 · 5 commits
+
+[`dd8475c`](https://github.com/JLRoper/agent-worktree-gui/commit/dd8475c49533597c6c54b7df713ed6f740f94e21) · [compare v1.194.3...v1.194.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.194.3...v1.194.4)
+
+### Fixed
+
+- fix(kind): an upgraded R or I reads T, with the kind it was in its tooltip ([`5c84c3e`](https://github.com/JLRoper/agent-worktree-gui/commit/5c84c3e5d543ff3f54f9e609350d26aad88d923b))
+
+### Docs & tests
+
+- docs: render the changelog - 781 releases ([`b5d4a3a`](https://github.com/JLRoper/agent-worktree-gui/commit/b5d4a3a6322ad3cd6a77d8d19c605029e4f0dfd7))
+- test(kind): the branch-kind gate proves the upgraded T, the unlifted I, and the shipped vocabulary ([`9b1aedc`](https://github.com/JLRoper/agent-worktree-gui/commit/9b1aedc77bae4a25a4ed18f46eb4e837cc9f0124))
+- test(kind): the gate's cut name is short enough to find its own row ([`360995b`](https://github.com/JLRoper/agent-worktree-gui/commit/360995b499d72a217539c6253f0e9f776e4ffebe))
+
+### Other
+
+- chore: 1.194.4 - the version this landing carries ([`dd8475c`](https://github.com/JLRoper/agent-worktree-gui/commit/dd8475c49533597c6c54b7df713ed6f740f94e21))
+
+## v1.194.3 — 2026-11-28 · 3 commits
+
+[`c1fd71d`](https://github.com/JLRoper/agent-worktree-gui/commit/c1fd71dec39e074395f4f12c95b3d29810a519fc) · [compare v1.194.0...v1.194.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.194.0...v1.194.3)
+
+### Docs & tests
+
+- docs: render the changelog - 780 releases ([`632af65`](https://github.com/JLRoper/agent-worktree-gui/commit/632af6599ae84a10e41c3bd8864a2ca2425ef602))
+- test: the css split gate judges a cross-sheet move by the rule multiset ([`b14a286`](https://github.com/JLRoper/agent-worktree-gui/commit/b14a286c347a2f6d72c03c2a92e4eefb4d664136))
+
+### Other
+
+- chore: 1.194.3 - the version this landing carries ([`c1fd71d`](https://github.com/JLRoper/agent-worktree-gui/commit/c1fd71dec39e074395f4f12c95b3d29810a519fc))
+
+## v1.194.0 — 2026-11-27 · 5 commits
+
+[`0217ca1`](https://github.com/JLRoper/agent-worktree-gui/commit/0217ca168cf249a9d43b8a3596f6cce8d7c7a834) · [compare v1.193.0...v1.194.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.193.0...v1.194.0)
+
+### Docs & tests
+
+- docs(report): the landing's version, and long row text that wraps inside its table ([`3216c0f`](https://github.com/JLRoper/agent-worktree-gui/commit/3216c0f857468cb51b91acafb6ec8c729e70180e))
+- docs: render the changelog - 779 releases ([`c2ecc06`](https://github.com/JLRoper/agent-worktree-gui/commit/c2ecc06071bc37c287ec0febb3c0f645932ac968))
+
+### Other
+
+- tools: review the 1.191.0 split, and measure what it left behind ([`8fd19ac`](https://github.com/JLRoper/agent-worktree-gui/commit/8fd19acceae33c492a4872322fa1f18ba3a2b97b))
+- css: give the cut dialog, the board table and the console composer their own sheets ([`a4cb193`](https://github.com/JLRoper/agent-worktree-gui/commit/a4cb193d59ebffc23ea5accd4559e3656f63315d))
+- chore: 1.194.0 - the version this landing carries ([`0217ca1`](https://github.com/JLRoper/agent-worktree-gui/commit/0217ca168cf249a9d43b8a3596f6cce8d7c7a834))
+
+## v1.193.0 — 2026-11-27 · 5 commits
+
+[`bad0742`](https://github.com/JLRoper/agent-worktree-gui/commit/bad07428d0f4304691dbfd964418ec3aa7dcab26) · [compare v1.192.0...v1.193.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.192.0...v1.193.0)
+
+### Fixed
+
+- fix(spawn): a fresh turnover container is not a landed one, and a resume keeps its own tree ([`874cbe1`](https://github.com/JLRoper/agent-worktree-gui/commit/874cbe19cd879aed0134ac4c27808f92289dcf55))
+
+### Changed
+
+- style(spawn): plain ASCII in the record lines this landing adds, so a journal line reads the same in any console ([`80113b5`](https://github.com/JLRoper/agent-worktree-gui/commit/80113b59cbfe8887c5d9c921572a06ec7a955880))
+
+### Docs & tests
+
+- docs(reports): the row 401 research brief, with the store reads and the suite's own attribution ([`ef80d92`](https://github.com/JLRoper/agent-worktree-gui/commit/ef80d92d1a0a86300c02070a24f0d35d44216eea))
+
+### Other
+
+- Lead each agent line with project:branch and end the row with the run chip ([`f926cf3`](https://github.com/JLRoper/agent-worktree-gui/commit/f926cf32169f60a8659a860c061060d8ac223343))
+- chore: 1.193.0 - the version this landing carries ([`bad0742`](https://github.com/JLRoper/agent-worktree-gui/commit/bad07428d0f4304691dbfd964418ec3aa7dcab26))
+
+## v1.192.0 — 2026-11-27 · 3 commits
+
+[`00fa30b`](https://github.com/JLRoper/agent-worktree-gui/commit/00fa30b0cc62e5caac38c04b7be9ba6b786b9784) · [compare v1.191.3...v1.192.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.191.3...v1.192.0)
+
+### Fixed
+
+- fix(spawn): a SPAWN line cannot vanish, and a spawn cannot start in an unfit tree ([`f71dc35`](https://github.com/JLRoper/agent-worktree-gui/commit/f71dc3569937d3c4147817ef291a679bfe923f69))
+
+### Docs & tests
+
+- docs: render the changelog - 777 releases ([`0c28cef`](https://github.com/JLRoper/agent-worktree-gui/commit/0c28cef0e74a1f4b0efeb084aeb3316861f823c2))
+
+### Other
+
+- chore: 1.192.0 - the version this landing carries ([`00fa30b`](https://github.com/JLRoper/agent-worktree-gui/commit/00fa30b0cc62e5caac38c04b7be9ba6b786b9784))
+
+## v1.191.3 — 2026-11-27 · 4 commits
+
+[`d54bd9b`](https://github.com/JLRoper/agent-worktree-gui/commit/d54bd9bdb37c5c454535acad2433c94c97fbc809) · [compare v1.191.2...v1.191.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.191.2...v1.191.3)
+
+### Fixed
+
+- fix(search): the popover places and drags in layout px, so page zoom cannot slide it ([`2cb7344`](https://github.com/JLRoper/agent-worktree-gui/commit/2cb734447629a50ea15eb726ba5aac8832e02da2))
+
+### Docs & tests
+
+- docs: render the changelog - 776 releases ([`1933da6`](https://github.com/JLRoper/agent-worktree-gui/commit/1933da6689902b1c457d03c2820c9c8495d6251d))
+- test(search): pin the popover's zoom conversion at 110% in the unit test ([`0b02ec7`](https://github.com/JLRoper/agent-worktree-gui/commit/0b02ec70b965c372f313a6ec607a34741cf29b05))
+
+### Other
+
+- chore: 1.191.3 - the version this landing carries ([`d54bd9b`](https://github.com/JLRoper/agent-worktree-gui/commit/d54bd9bdb37c5c454535acad2433c94c97fbc809))
 
 ## v1.191.2 — 2026-11-27 · 5 commits
 

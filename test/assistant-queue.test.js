@@ -41,6 +41,7 @@ import {
   queueDigest,
   readQueueFile,
   reassignTask,
+  requeueStale,
   setTaskState,
   settleTasks,
   writeQueueFile,
@@ -281,6 +282,60 @@ test("a running task whose thread has no live run reads stale, and says why", ()
   const d2 = decorateTasks(noThread, { isLive: () => true });
   assert.equal(d2[0].stale, true);
   assert.match(d2[0].staleWhy, /no thread recorded/);
+});
+
+test("a stale row carries the repair a reader can press, and says what pressing it does", () => {
+  const { tasks: added } = addTask([], { title: "phantom work" });
+  const { tasks: running } = setTaskState(added, 1, "running");
+  const [row] = decorateTasks(running, { isLive: () => false, jobs: [] });
+  assert.equal(row.stale, true);
+  // The exact defect row 570 names: a running row with NO thread and NO run was only labelled STALE.
+  assert.equal(row.thread, null);
+  assert.equal(row.runId, null);
+  assert.deepEqual(
+    { action: row.staleRepair.action, label: row.staleRepair.label, route: row.staleRepair.route },
+    { action: "requeue", label: "Requeue", route: 'POST /api/assistant/queue {"action":"requeue","id":1}' },
+    "the row names the action and the route that performs it",
+  );
+  assert.match(row.staleRepair.does, /marks the row queued/, "and what the action does");
+  assert.match(row.staleRepair.does, /starts nothing/, "including what it does NOT do");
+  const live = decorateTasks(setTaskState(addTask([], { title: "live work", thread: "T-live" }).tasks, 1, "running").tasks, { isLive: (t) => t === "T-live" });
+  assert.equal(live[0].staleRepair, undefined, "a live row offers no repair, because nothing is broken");
+
+  // The digest says the same thing, so the assistant's next turn can act on the fact it was just told.
+  const line = queueDigest(running, { isLive: () => false, jobs: [] }).find((l) => l.includes("#1 running"));
+  assert.match(line, / · STALE: no thread recorded/);
+  assert.match(line, / · REPAIR: Requeue \(POST \/api\/assistant\/queue \{"action":"requeue","id":1\}\) - /);
+  assert.match(line, /marks the row queued and starts nothing/);
+});
+
+test("requeueStale repairs a running row nothing is running, and refuses every other shape", () => {
+  const { tasks: added } = addTask([], { title: "phantom work", thread: "T-dead" });
+  const { tasks: running } = setTaskState(added, 1, "running");
+  const linked = { ...running[0], runId: "run_gone" };
+  const before = [{ ...linked }];
+  const out = requeueStale(before, 1, { live: false, why: "run run_gone is not in the run store", by: "reader", at: at("2026-11-28T12:00:00Z") });
+  assert.equal(out.ok, true);
+  assert.equal(out.task.state, "queued", "the state that clears the derived STALE");
+  assert.equal(out.task.runId, null, "the dead run is cleared, so the next Start cannot read the same missing run");
+  assert.equal(out.task.thread, "T-dead", "the thread history stays: it is the record of what ran");
+  assert.match(out.task.reason, /requeued after a stale run: run run_gone is not in the run store/);
+  assert.equal(out.task.doneAt, null);
+  assert.equal(before[0].state, "running", "the input list is untouched");
+  assert.equal(before[0].runId, "run_gone");
+
+  const live = requeueStale(before, 1, { live: true, why: "run run_live is running" });
+  assert.equal(live.ok, false);
+  assert.match(live.error, /still running/);
+  assert.match(live.error, /run_live is running/);
+
+  const idle = requeueStale([{ id: 2, title: "queued work", state: "queued", files: [] }], 2, { live: false });
+  assert.equal(idle.ok, false);
+  assert.match(idle.error, /is queued, not a running row/);
+
+  const unknown = requeueStale(before, 9, { live: false });
+  assert.equal(unknown.ok, false);
+  assert.match(unknown.error, /no task #9/);
 });
 
 test("staleness never touches a queued or done task", () => {
@@ -776,6 +831,51 @@ test("the Move action takes the task out of one assistant's file and puts it in 
   assert.equal(ghost.ok, false);
   assert.match(ghost.error, /no such assistant/);
   assert.deepEqual(assistant.queueView("assistant-1").tasks.map((t) => t.id), [1], "neither refusal moved anything");
+});
+
+// ---- the repair a STALE row offers (row 570) ----------------------------------------------------------------
+test("the requeue action repairs a stale row through the file, and refuses a row a live run still carries", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-requeue-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const assistantFile = path.join(dir, "assistant.json");
+  await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
+  // The job store is the evidence: a run listed here with a live status is a LIVE row, and one absent from it is the
+  // stale phantom the repair exists for.
+  let jobList = [];
+  const assistant = new Assistant({
+    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
+    jobs: { list: () => jobList, firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
+    getProjects: () => [],
+    onLog: () => {},
+  });
+  assistant.queueMutate("assistant-1", "add", { title: "the phantom", owner: "assistant-1" }, { by: "reader" });
+  assistant.queueMutate("assistant-1", "state", { id: 1, state: "running" }, { by: "reader" });
+  const before = assistant.queueView("assistant-1").tasks[0];
+  assert.equal(before.stale, true, "the row the route reads is STALE before the repair");
+  assert.equal(before.staleRepair.action, "requeue", "and it names the repair");
+
+  const repaired = assistant.queueMutate("assistant-1", "requeue", { id: 1 }, { by: "reader" });
+  assert.equal(repaired.ok, true);
+  assert.equal(repaired.task.state, "queued", "the repair writes the state that clears STALE");
+  assert.equal(repaired.queue.tasks[0].stale, undefined, "and the route's read no longer says stale");
+  const onDisk = JSON.parse(readFileSync(path.join(dir, "assistants", "assistant-1", "queue.json"), "utf8"));
+  assert.equal(onDisk.tasks[0].state, "queued", "the file agrees, not just the answer");
+  assert.match(onDisk.tasks[0].reason, /requeued after a stale run: no thread recorded/);
+  assert.equal(onDisk.tasks[0].runId, null);
+
+  // A row a LIVE run still carries is refused: the repair must never take work away from the run doing it.
+  assistant.queueMutate("assistant-1", "add", { title: "the live one", owner: "assistant-1", thread: "T-live", runId: "run_live" }, { by: "reader" });
+  assistant.queueMutate("assistant-1", "state", { id: 2, state: "running" }, { by: "reader" });
+  jobList = [{ id: "run_live", thread: "T-live", status: "running" }];
+  const live = assistant.queueMutate("assistant-1", "requeue", { id: 2 }, { by: "reader" });
+  assert.equal(live.ok, false);
+  assert.match(live.error, /still running/);
+  assert.equal(assistant.queueView("assistant-1").tasks.find((row) => row.id === 2).state, "running", "the refusal wrote nothing");
+
+  // A row that is not running at all has nothing to repair.
+  const idle = assistant.queueMutate("assistant-1", "requeue", { id: 1 }, { by: "reader" });
+  assert.equal(idle.ok, false);
+  assert.match(idle.error, /is queued, not a running row/);
 });
 
 // ---- the store every assistant has, including one created while the panel is running ----------------------

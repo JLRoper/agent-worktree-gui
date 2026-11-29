@@ -12,16 +12,18 @@
 //     ✓ Done, ➡️ Move, ✕ Delete);
 //   - Move is a popover: no always-visible <select>, a ➡️ that opens it, and one pick per other assistant carrying
 //     data-as-qmove-to — the value the reassign route is posted with.
+//   - #410: the agent line's first text is `<project>:<branch>`, no `project <name>` fragment is left in the row,
+//     and the blue run chip is the row's last element, right of the session status chip.
 //
 // The region's top level only constructs a Map and declares functions, so evaluating it executes nothing that needs a
 // document. `esc`, the assistant list, the session lookup and the thread-label lookup are handed in.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { sliceRegion } from "../tools/panel-testkit.mjs";
+import { queueCardsSource, sliceRegions } from "../tools/panel-testkit.mjs";
 
-const cards = readFileSync(new URL("../public/queue-cards.js", import.meta.url), "utf8");
-const region = sliceRegion(cards, "the queue sub-tab");
+const cards = queueCardsSource(); // public/queue-cards.js and its cuts, in page order
+const region = sliceRegions(cards, "the queue sub-tab");
 
 const esc = (s) =>
   String(s ?? "")
@@ -86,7 +88,26 @@ test("each task row renders its state's marker and its marker class", () => {
 test("a stale row and a skipped row carry their reason under the marker", () => {
   const { queueTaskHtml } = build();
   const stale = queueTaskHtml("assistant-1", { id: 2, title: "phantom", state: "running", stale: true, staleWhy: "that thread has no live run", files: [] });
-  assert.ok(stale.includes("STALE — that thread has no live run"), "the stale sentence is shown, not a spinner");
+  assert.ok(stale.includes("STALE - that thread has no live run"), "the stale sentence is shown, not a spinner");
+  // THE REPAIR IS ON THE ROW (row 570): a STALE label with no door is a dead end, so the card draws the press and says
+  // what it does. The server's own description wins when the row carries one.
+  assert.match(stale, /data-as-qact="requeue"/, "a stale row offers the repair press");
+  assert.match(stale, /data-as-qid="2"/, "and it names the task it repairs");
+  assert.match(stale, /data-as-qown="assistant-1"/, "and the queue whose file it writes");
+  assert.match(stale, /class="as-qrepair"/, "in the note's own chip");
+  assert.match(stale, /clears the dead run and its STALE label, marks this row queued and starts nothing/, "the title says what pressing it does");
+  const withServerWords = queueTaskHtml("assistant-1", {
+    id: 7,
+    title: "phantom with words",
+    state: "running",
+    stale: true,
+    staleWhy: "run run_gone is not in the run store",
+    staleRepair: { action: "requeue", label: "Requeue", does: "the route's own sentence about the repair" },
+    files: [],
+  });
+  assert.match(withServerWords, /title="the route's own sentence about the repair"/, "the route's description is the title when present");
+  const live = queueTaskHtml("assistant-1", { id: 8, title: "alive", state: "running", files: [] });
+  assert.doesNotMatch(live, /data-as-qact="requeue"/, "a live row offers no repair, because nothing is broken");
   const skipped = queueTaskHtml("assistant-1", { id: 3, title: "next", state: "queued", conflict: { files: ["lib/a.js"] }, skipped: "files in use by #2", files: [] });
   assert.ok(skipped.includes("SKIPPED — files in use by #2"), "the conflict's reason is shown on the tab");
 });
@@ -228,7 +249,7 @@ test("the current agent's sub-row names the RUN the row is on, beside the thread
     jobs([["T-live", { status: "running" }]]),
   );
   assert.ok(stale.includes(">exited<"), "the chip is the row's own failed run, not the retry that shares its thread");
-  assert.ok(stale.includes("STALE — run run_fail0001 ended failed"), "and the sentence names the run");
+  assert.ok(stale.includes("STALE - run run_fail0001 ended failed"), "and the sentence names the run");
 });
 
 test("a pipeline row draws the ROUND's run, not the dead link it names", () => {
@@ -457,17 +478,58 @@ test("the row's description, tree, files and attempts sit behind one closed disc
   assert.match(html, /<summary title="the tree, the files, the attempts and the detail/, "the summary explains the fold on hover");
 });
 
-test("the waiting-on chip draws the lane head the store derived, naming the lane in its hover text", () => {
+test("the waiting-on chip names the row it waits on and the file the two collide on, in its hover text", () => {
   const { queueTaskHtml } = build();
   const html = queueTaskHtml(
     "assistant-1",
-    { id: 8, title: "behind the head", state: "queued", files: ["lib/assistant.js"], waitingOn: { id: 3, lane: "lib/assistant.js" } },
+    { id: 8, title: "behind the live peer", state: "queued", files: ["lib/assistant.js", "lib/b.js"], waitingOn: { id: 3, lane: "lib/assistant.js", file: "lib/b.js" } },
     new Map(),
   );
   assert.ok(html.includes('data-as-qwait="3"'), "the chip names the row it waits on");
   assert.ok(html.includes(">waiting on #3</span>"), "…in three words a reader can scan");
-  assert.ok(/title="waiting on #3 — #3 heads this lane \(lib\/assistant\.js\)/.test(html), "…with the lane file on hover");
+  assert.ok(
+    /title="waiting on #3 - #3 is live on lib\/b\.js: this row claims the same file/.test(html),
+    "…with the file behind the lane's name on hover: a wait is about the file that holds the row, not the lane's own name",
+  );
 
   const quiet = queueTaskHtml("assistant-1", { id: 9, title: "no lane", state: "queued", files: [] }, new Map());
   assert.ok(!quiet.includes("as-task-wait"), "a row with no lane head wears no chip");
+});
+
+test("#410: the agent line leads with project:branch and the run chip trails the status chip", () => {
+  const { queueTaskHtml } = build();
+  const html = queueTaskHtml(
+    "assistant-1",
+    {
+      id: 40,
+      title: "the line",
+      state: "running",
+      project: "agent-worktree-gui",
+      files: [],
+      threads: ["T-old", "T-live"],
+      runId: "run_live0001",
+      runBy: "run",
+      runStatus: "running",
+      // The queue's own per-thread decoration: each line knows the project of the tree its own thread ran in.
+      agentRows: [
+        { project: "agent-worktree-gui", verdict: "MERGED (1 commit)" },
+        { project: "agent-worktree-gui", verdict: "UNMERGED (4 commits)" },
+      ],
+    },
+    jobs([
+      ["T-old", { status: "failed" }],
+      ["T-live", { status: "running" }],
+    ]),
+  );
+  assert.ok(html.includes(">agent-worktree-gui:T-old</code>"), "the earlier agent's first text is project:branch");
+  assert.ok(html.includes(">agent-worktree-gui:T-live</code>"), "the live agent's first text is project:branch");
+  assert.ok(html.includes(">UNMERGED (4 commits)</span>"), "the landing sentence keeps the verdict");
+  assert.ok(!html.includes(">project "), "the late `project <name>` fragment is gone, the word included");
+  assert.ok(!/· project /.test(html), "and the sentence does not carry it either");
+  // The run chip is the ROW'S LAST ELEMENT: the status pill is immediately before it, so the row reads
+  // `... UNMERGED (4 commits) running run_live0001` and nothing can be drawn after the run id.
+  const liveRowStart = html.lastIndexOf('<div class="as-task-agent"');
+  const liveRow = html.slice(liveRowStart, html.indexOf("</div>", liveRowStart) + 6);
+  assert.match(liveRow, /class="pill pill-running"[^>]*>running<\/span>\s*<span class="as-task-agent-run" data-as-qrun="run_live0001"/, "the run chip follows the status chip");
+  assert.match(liveRow, /data-as-qrun="run_live0001"[^>]*>run_live0001<\/span>\s*<\/div>$/, "the run chip is the row's last element");
 });

@@ -599,7 +599,42 @@ function turnoverMaxChars() {
 }
 
 function turnoverFor(name) {
-  return String(state.projects.get(name)?.turnoverBranch || "").trim();
+  return turnoverEntries(name)[0]?.branch || "";
+}
+
+// EVERY BRANCH THE PROJECT NAMES, with the key each one serves. The record is `turnoverBranches` (lib/project-turnover.js
+// `turnoverBranchesOf`, merged onto the project by lib/projects.js), and the page reads THAT list and nothing else: the
+// old single key is read once, at the config-file boundary, and comes to the page already normalized as one entry. THE
+// CHIP READ ONLY THE SINGULAR until row 650: a project with one branch and a project with eight looked the same, and a
+// save wrote the one name the field held, so the other seven were dropped by pressing save. The list is the chip's
+// source now, and the singular fallback this function used to carry was removed with the wire mirror it read (row 570).
+function turnoverEntries(name) {
+  const p = state.projects.get(name);
+  const out = [];
+  const seen = new Set();
+  const add = (entry) => {
+    const branch = String(entry && typeof entry === "object" ? entry.branch || "" : entry || "").trim();
+    if (!branch || seen.has(branch.toLowerCase())) return;
+    seen.add(branch.toLowerCase());
+    const key = String((entry && typeof entry === "object" && entry.key) || "").trim();
+    out.push({ branch, key });
+  };
+  for (const entry of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) add(entry);
+  return out;
+}
+
+// One entry said in full: the branch, and the key it serves. "no key" is printed rather than left blank, because an
+// entry with no key is a legacy branch a cut reaches only by name - a fact the reader has to see to fix it.
+function turnoverEntrySay(entry) {
+  return `${entry.branch} - ${entry.key ? `key ${entry.key}` : "no key"}`;
+}
+
+// EVERY branch with its key, one line each. The chip's tooltip, its aria-label and the bar's line all come from here,
+// so the three surfaces cannot list different branches.
+function turnoverListing(name) {
+  const entries = turnoverEntries(name);
+  if (!entries.length) return "no turnover branch";
+  return entries.map(turnoverEntrySay).join("\n");
 }
 
 // Which BASE-REF KIND this project's cuts are made on. The snapshot carries the normalised answer (lib/projects.js
@@ -632,12 +667,18 @@ function turnoverKindLabel(kind) {
   return String(read?.[kind] || TURNOVER_KIND_LABELS[kind] || kind || "");
 }
 
-// The chip's short answer for a kind: the third kind has no name to print, because it has no name yet - it is found
-// at the cut, and asking is what happens when nothing is found.
+// The chip's short answer: the third kind has no name to print, because it has no name yet - it is found at the cut,
+// and asking is what happens when nothing is found. Otherwise the one branch by name, and SEVERAL branches by their
+// count - the name of a branch plus the initiative id it serves is longer than the head line has room for, so the full
+// list (every branch with its key) is the chip's title and the bar it opens, never a shortened name that reads as the
+// only branch.
 function turnoverKindShort(name) {
   const kind = turnoverKindFor(name);
   if (kind === "local-turnover") return "local turnover";
-  return turnoverFor(name) || "none";
+  const entries = turnoverEntries(name);
+  if (!entries.length) return "none";
+  if (entries.length === 1) return entries[0].branch;
+  return `${entries.length} branches`;
 }
 
 // WHAT A CUT FOR THIS PROJECT ACTUALLY STARTS FROM, said from the KIND the record stores (baseRefKind) rather than
@@ -652,16 +693,25 @@ function turnoverKindShort(name) {
 //   local-turnover  the branch the panel FINDS at the cut, and the question when none qualifies
 function turnoverKindSentence(name) {
   const kind = turnoverKindFor(name);
-  const branch = turnoverFor(name);
+  const entries = turnoverEntries(name);
+  const branch = entries[0]?.branch || "";
   const label = turnoverKindLabel(kind);
   if (kind === "local-turnover") {
     return `kind ${label}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`;
+  }
+  // ONE BRANCH PER INITIATIVE. A keyed list is not a list of interchangeable parents: a cut starts from the branch filed
+  // under the initiative it NAMES, and one that names nothing is refused rather than starting from the first entry.
+  if (kind === "turnover" && entries.length > 1) {
+    return `kind ${label}: a cut starts from the branch filed under the initiative it names - ${entries.length} branches, one per initiative, listed in the bar with their keys (${entries.map((e) => (e.key ? e.key : `${e.branch} with no key`)).join(", ")}). A cut that names no initiative is refused rather than starting from the first branch.`;
   }
   if (kind === "turnover" && branch) {
     return `kind ${label}: a cut starts from the named turnover branch ${branch}, and its worker merges back into it locally (no push, no pull request). A named branch wins over the checkout even when the checkout stands on main, and a branch that has landed keeps winning for as long as it exists.`;
   }
   if (kind === "turnover") {
     return `kind ${label}: no turnover branch is named, so a cut falls back to the checkout's own branch, and its worker pushes and opens a pull request.`;
+  }
+  if (entries.length > 1) {
+    return `kind ${label}: a cut starts at the checkout's own branch, and the branch filed under the initiative it NAMES is where its work rolls up into - ${entries.length} branches, one per initiative, listed in the bar with their keys. A named branch still wins over the checkout: lib/jobs.js cuts from the keyed entry even when the checkout stands on main.`;
   }
   if (branch) {
     return `kind ${label}: a cut starts at the checkout's own branch, and ${branch} is where its work rolls up into. A named branch wins: lib/jobs.js cuts from ${branch} even when the checkout stands on main, so the kind's checkout is not in force, and a branch that has landed keeps winning for as long as it exists.`;
@@ -710,20 +760,24 @@ function turnoverBarOpen(name) {
 }
 
 function turnoverChipSig(name) {
-  return `${turnoverFor(name)}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}`;
+  const entries = turnoverEntries(name).map((e) => `${e.branch}=${e.key}`).join(",");
+  return `${entries}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}`;
 }
 
 function turnoverChipHtml(name) {
-  const branch = turnoverFor(name);
+  const entries = turnoverEntries(name);
   const kind = turnoverKindFor(name);
   const open = turnoverBarOpen(name);
   // The chip's tooltip is the SAME kind-drawn sentence the bar prints, so the two surfaces cannot disagree about
   // where a cut starts; it used to assert the branch was the start whenever one was named, whatever kind was stored.
-  const title = `${turnoverKindSentence(name)} Click to change the kind, the branch or the policy.`;
-  return `<button type="button" class="btn-turnover${branch || kind === "local-turnover" ? " has-turnover" : ""}${open ? " is-open" : ""}" data-turnover-chip="${esc(name)}" data-turnover-project="${esc(name)}" data-turnover-sig="${esc(turnoverChipSig(name))}" aria-expanded="${open ? "true" : "false"}" title="${esc(title)}">turnover: ${esc(turnoverKindShort(name))}</button>`;
+  // The LISTING comes first: one line per branch with the key it serves, so the chip answers "which branches, for
+  // which initiatives" without opening anything.
+  const title = `${turnoverListing(name)}\n\n${turnoverKindSentence(name)} Click to change the kind, the branches or the policy.`;
+  const label = `turnover: ${turnoverKindShort(name)}${entries.length > 1 ? ` - ${entries.map((e) => (e.key ? e.key : "no key")).join(", ")}` : ""}`;
+  return `<button type="button" class="btn-turnover${entries.length || kind === "local-turnover" ? " has-turnover" : ""}${open ? " is-open" : ""}" data-turnover-chip="${esc(name)}" data-turnover-project="${esc(name)}" data-turnover-sig="${esc(turnoverChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(label)}" title="${esc(title)}">turnover: ${esc(turnoverKindShort(name))}</button>`;
 }
 
-// Repaint the chip in place when the branch or the open state moved - the same rule refreshRulesChip applies, on the
+// Repaint the chip in place when the branches or the open state moved - the same rule refreshRulesChip applies, on the
 // same per-snapshot path, through the same cached node lookup.
 function refreshTurnoverChip(name) {
   const el = projectNode("data-turnover-chip", name);
@@ -734,15 +788,29 @@ function refreshTurnoverChip(name) {
 
 function turnoverLine(name) {
   const kind = turnoverKindFor(name);
-  const branch = turnoverFor(name);
+  const entries = turnoverEntries(name);
   if (kind === "local-turnover") return `${name}: cut on ${turnoverKindLabel(kind)}`;
-  return branch ? `${name}: work rolls up into ${branch}` : `${name}: no turnover branch - a cut starts where the checkout stands`;
+  if (!entries.length) return `${name}: no turnover branch - a cut starts where the checkout stands`;
+  if (entries.length === 1) return `${name}: work rolls up into ${turnoverEntrySay(entries[0])}`;
+  return `${name}: ${entries.length} turnover branches, one per initiative - ${entries.map(turnoverEntrySay).join("; ")}`;
+}
+
+// ONE ROW PER BRANCH, each with the key it serves. The bar used to carry ONE branch field, so it could only save the
+// single name it held - that is the pinning the reader named: a project with a branch per initiative was edited down to
+// one branch by pressing save. Every row is read at save and posted as the list; the ✕ drops a row from the save and
+// "add branch" adds an empty one, and neither writes anything on its own.
+function turnoverEntryRowHtml(name, entry, i, busy, local) {
+  return `<span class="turnover-row" data-turnover-row="${i}">
+        <input class="mono turnover-input" type="text" maxlength="${turnoverMaxChars()}" data-turnover-branch="${esc(name)}" data-turnover-index="${i}" value="${esc(entry.branch)}" placeholder="a branch name, e.g. 20261128_0930_WAMGUI-1_css-surfaces"${busy}${local ? " disabled" : ""} data-1p-ignore data-bwignore data-lpignore="true" data-form-type="other" autocomplete="off" spellcheck="false" aria-label="turnover branch ${i + 1} for ${esc(name)}">
+        <input class="mono turnover-key" type="text" maxlength="${turnoverMaxChars()}" data-turnover-entry-key="${esc(name)}" data-turnover-index="${i}" value="${esc(entry.key)}" placeholder="the initiative id it serves"${busy}${local ? " disabled" : ""} data-1p-ignore data-bwignore data-lpignore="true" data-form-type="other" autocomplete="off" spellcheck="false" aria-label="the initiative key for turnover branch ${i + 1} of ${esc(name)}">
+        <button type="button" class="turnover-drop" data-turnover-drop="${esc(name)}" data-turnover-index="${i}" title="drop this branch from the save - nothing is written until you press save"${busy}>✕</button>
+      </span>`;
 }
 
 function turnoverBarHtml(name) {
   if (!turnoverBarOpen(name)) return "";
   const bar = state.turnoverBar?.project === name ? state.turnoverBar : null;
-  const branch = turnoverFor(name);
+  const entries = turnoverEntries(name);
   const kind = turnoverKindFor(name);
   const busy = bar?.busy ? " disabled" : "";
   const kinds = turnoverKinds().map(
@@ -753,13 +821,19 @@ function turnoverBarHtml(name) {
     (id) => `<option value="${esc(id)}"${policy === id ? " selected" : ""} title="${esc(turnoverPolicyLabel(id))}">${esc(turnoverPolicyLabel(id))}</option>`,
   ).join("");
   const local = kind === "local-turnover";
+  const rows = entries.length
+    ? entries.map((entry, i) => turnoverEntryRowHtml(name, entry, i, busy, local)).join("")
+    : `<span class="mono dimmer turnover-empty">no turnover branch for ${esc(name)} yet - add one below</span>`;
   return `<div class="host-form turnover-form" data-turnover-bar="${esc(name)}">
       <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-turnover-status>${esc(bar?.line || turnoverLine(name))}</span>
       <span class="turnover-body">
         <label class="turnover-kind" title="where a tree cut for this project starts: the checkout's own branch, the branch named here, or a local turnover branch the panel finds">kind <select class="turnover-select" data-turnover-kind="${esc(name)}" aria-label="the base-ref kind for ${esc(name)}"${busy}>${kinds}</select></label>
         <label class="turnover-policy" title="what adding a turnover branch to this project does: free adds it at once, ask waits for your answer, one per feature also refuses a second branch for a task or initiative key that already has one - a change saves at once">policy <select class="turnover-select" data-turnover-policy="${esc(name)}" aria-label="the turnover policy for ${esc(name)}" title="${esc(turnoverPolicyLabel(policy))}"${busy}>${policies}</select></label>
-        <input class="mono turnover-input" type="text" maxlength="${turnoverMaxChars()}" data-turnover-input="${esc(name)}" value="${esc(branch)}" placeholder="a branch name, e.g. feature/turnover"${busy}${local ? " disabled" : ""} data-1p-ignore data-bwignore data-lpignore="true" data-form-type="other" autocomplete="off" spellcheck="false" aria-label="the turnover branch for ${esc(name)}">
-        <button type="button" data-turnover-save="${esc(name)}" title="store this kind and branch on the project's config.json row; an empty field clears the branch"${busy}>save</button>
+        <button type="button" data-turnover-add="${esc(name)}" title="add an empty branch row to this save - nothing is written until you press save"${busy}${local ? " disabled" : ""}>add branch</button>
+      </span>
+      <span class="turnover-list" data-turnover-rows="${esc(name)}">${rows}</span>
+      <span class="turnover-body">
+        <button type="button" data-turnover-save="${esc(name)}" title="store this kind and the whole branch list on the project's config.json row - every row is saved with the key it serves, and an empty list clears the branches"${busy}>save</button>
         <button type="button" data-turnover-close="${esc(name)}" title="close the turnover bar">close</button>
       </span>
       <span class="mono dimmer turnover-hint" data-turnover-policy-line>${esc(turnoverPolicySentence(name))}</span>
@@ -795,7 +869,9 @@ async function toggleTurnoverBar(name) {
     if (Array.isArray(out.kinds) && out.kinds.length) state.turnoverKinds = out.kinds.map(String);
     if (out.kindLabels && typeof out.kindLabels === "object") state.turnoverKindLabels = { ...out.kindLabels };
     const p = state.projects.get(name);
-    if (p) p.turnoverBranch = String(out.turnoverBranch || "");
+    // The LIST is the record the bar draws: every branch with the key it serves. The singular is still answered as a
+    // wire mirror for old callers, but the page no longer copies it onto the projection - one source, one list.
+    if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
     if (p && out.baseRefKind) p.baseRefKind = String(out.baseRefKind);
     if (p && out.turnoverPolicy) p.turnoverPolicy = String(out.turnoverPolicy);
     state.turnoverBar = { project: name, line: turnoverLine(name), busy: false, error: false };
@@ -815,36 +891,61 @@ function closeTurnoverBar(name) {
   refreshTurnoverChip(name);
 }
 
-// ONE save. The value is read off the field BEFORE the repaint that shows "saving" (a paint rebuilds the field from
-// state, so reading it afterwards would save the old name). A refusal keeps what the server holds and says why on the
-// bar's own line, so a typed branch is never silently dropped.
+// ONE save. Every row is read BEFORE the repaint that shows "saving" (a paint rebuilds the rows from state, so reading
+// them afterwards would save the stored names, not the typed ones). The body is the LIST with each row's key, which is
+// the shape `turnoverBranches` is: a single-name save is the legacy form, and this bar no longer has a single name to
+// send. A refusal keeps what the server holds and says why on the bar's own line, so typed branches are never silently
+// dropped.
+function turnoverRowsTyped(name) {
+  const rows = [...document.querySelectorAll(`[data-turnover-row]`)].filter((row) => {
+    const input = row.querySelector(`[data-turnover-branch="${CSS.escape(name)}"]`);
+    return Boolean(input);
+  });
+  const out = [];
+  for (const row of rows) {
+    const input = row.querySelector("[data-turnover-branch]");
+    const keyInput = row.querySelector("[data-turnover-entry-key]");
+    const branch = String(input?.value || "").replace(/\s+/g, " ").trim();
+    if (!branch) continue;
+    const key = String(keyInput?.value || "").replace(/\s+/g, " ").trim();
+    out.push(key ? { branch, key } : { branch });
+  }
+  return out;
+}
+
 async function saveProjectTurnover(name) {
-  const input = document.querySelector(`[data-turnover-input="${CSS.escape(name)}"]`);
   const select = document.querySelector(`[data-turnover-kind="${CSS.escape(name)}"]`);
   const kind = String(select?.value || "").trim() || turnoverKindFor(name);
-  // The third kind has no name to send: it is found at the cut, so a branch left in the field is not this selection's
-  // and must not be stored beside it.
-  const typed = String(input?.value || "").replace(/\s+/g, " ").trim();
-  const value = kind === "local-turnover" ? "" : typed;
+  // The third kind has no name to send: it is found at the cut, so the branch rows are not this selection's and must
+  // not be stored beside it. Sending the empty list CLEARS the branches while keeping the kind, which is the same
+  // answer the old single field gave with "".
+  const entries = kind === "local-turnover" ? [] : turnoverRowsTyped(name);
   const bar = state.turnoverBar?.project === name ? state.turnoverBar : { project: name };
   state.turnoverBar = { ...bar, busy: true, error: false, line: "saving..." };
   repaintBar(name, "turnover");
   try {
     const res = await apiFetch(
       "/api/project-turnover",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: name, turnoverBranch: value, baseRefKind: kind }) },
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: name, turnoverBranches: entries, baseRefKind: kind }) },
       { timeoutMs: 20000 },
     );
     const out = await res.json().catch(() => ({}));
     if (state.turnoverBar?.project !== name) return false;
     if (!res.ok) {
-      state.turnoverBar = { ...state.turnoverBar, busy: false, error: true, line: out.error || `could not save the turnover branch (HTTP ${res.status})` };
+      state.turnoverBar = { ...state.turnoverBar, busy: false, error: true, line: out.error || `could not save the turnover branches (HTTP ${res.status})` };
       repaintBar(name, "turnover");
       return false;
     }
-    // The server's answer, never the request echoed back: a name the writer trimmed reads as the writer stored it.
+    // The server's answer, never the request echoed back: a name the writer trimmed reads as the writer stored it, and
+    // a save the policy PARKED (202) answers no branches at all - drawing the typed rows then would claim a write that
+    // has not happened. The line names the card, and the rows come back when the answer applies the save.
     const p = state.projects.get(name);
-    if (p) p.turnoverBranch = String(out.turnoverBranch || "");
+    if (out.asked) {
+      state.turnoverBar = { ...state.turnoverBar, busy: false, error: false, line: String(out.note || "the question is in the dock, bottom right - the branches are added when you answer it") };
+      repaintBar(name, "turnover");
+      return true;
+    }
+    if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
     if (p && out.baseRefKind) p.baseRefKind = String(out.baseRefKind);
     state.turnoverBar = { project: name, busy: false, error: false, line: out.note || turnoverLine(name) };
     repaintBar(name, "turnover");
@@ -852,9 +953,34 @@ async function saveProjectTurnover(name) {
     return true;
   } catch (e) {
     if (state.turnoverBar?.project !== name) return false;
-    state.turnoverBar = { ...state.turnoverBar, busy: false, error: true, line: `could not save the turnover branch: ${e.message}` };
+    state.turnoverBar = { ...state.turnoverBar, busy: false, error: true, line: `could not save the turnover branches: ${e.message}` };
     repaintBar(name, "turnover");
     return false;
+  }
+}
+
+// ADD A ROW, in the DOM only: the list is written by save, so an added branch that is never saved does not exist and a
+// half-typed one cannot be posted by a press the reader did not make.
+function addTurnoverRow(name) {
+  const list = document.querySelector(`[data-turnover-rows="${CSS.escape(name)}"]`);
+  if (!list) return;
+  const empty = list.querySelector("[data-turnover-empty]");
+  if (empty) empty.remove();
+  const index = list.querySelectorAll("[data-turnover-row]").length;
+  list.insertAdjacentHTML("beforeend", turnoverEntryRowHtml(name, { branch: "", key: "" }, index, "", false));
+  const input = list.querySelector(`[data-turnover-row="${index}"] [data-turnover-branch]`);
+  input?.focus();
+}
+
+// DROP A ROW, in the DOM only, by its position at the moment of the press. The row indices are redrawn on the next
+// paint, so a later edit cannot address a row that moved.
+function dropTurnoverRow(name, index) {
+  const list = document.querySelector(`[data-turnover-rows="${CSS.escape(name)}"]`);
+  const row = list?.querySelector(`[data-turnover-row="${Number(index)}"]`);
+  if (!row) return;
+  row.remove();
+  if (!list.querySelector("[data-turnover-row]")) {
+    list.insertAdjacentHTML("beforeend", `<span class="mono dimmer turnover-empty" data-turnover-empty>no turnover branch for ${esc(name)} yet - add one below</span>`);
   }
 }
 
@@ -889,8 +1015,8 @@ async function saveProjectTurnoverPolicy(name, value) {
     const answered = String(out.turnoverPolicy || "").trim().toLowerCase();
     if (p && answered) p.turnoverPolicy = answered;
     // The answer's branch list is the project's branch list: a policy save leaves it alone, and drawing the answer's
-    // copy proves the page reads what the file holds rather than assuming nothing moved.
-    if (p && out.turnoverBranch !== undefined) p.turnoverBranch = String(out.turnoverBranch || "");
+    // copy proves the page reads what the file holds rather than assuming nothing moved. The singular mirror the answer
+    // also carries is for old callers; the page reads the list.
     if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
     state.turnoverBar = { project: name, busy: false, error: false, line: turnoverPolicyLine(name) };
     repaintBar(name, "turnover");
@@ -2009,6 +2135,16 @@ function detailHtml(row) {
       </div>
       <ul>${liveLines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
     </div>`;
+  // WHERE THE TREE WAS CUT FROM: one line in the Merge state block, from the record the row carries. `row.parentLine`
+  // is stamped by the server (server.js `withParentLines` -> lib/parent-line.js), which is the only place the five
+  // sayings are decided: a recorded cut, a reconstruction (labelled as one), an unknown with its reason, a main
+  // branch named as the project base, or a turnover container with nothing above it. The block's own classes are the
+  // whole styling - `.dim` for the label, `.mono` for the branch - so no stylesheet rule is added. A row that carries
+  // no line (the project's own checkout, or a snapshot from before this landed) draws nothing.
+  const parentItem =
+    row.parentLine && row.parentLine.text
+      ? `<li class="git-parent" title="${esc(row.parentLine.title || row.parentLine.text)}"><span class="dim">parent</span> <span class="mono">${esc(row.parentLine.text)}</span></li>`
+      : "";
   const gitOpen = state.gitOpen.has(key);
   const gitSummary = [
     row.verdict || "…",
@@ -2167,6 +2303,7 @@ function detailHtml(row) {
       <div class="git-body">
         <ul class="git-list">
           <li class="git-summary-line">${esc(gitSummary)}</li>
+          ${parentItem}
           ${ownerDetailHtml(row)}
           ${metaItems.map((m) => `<li>${m}</li>`).join("")}
         </ul>

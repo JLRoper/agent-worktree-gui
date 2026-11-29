@@ -1,9 +1,9 @@
-// board/paste-chips.js — a big paste collapses, in place at the caret, into one inline chip.
+// board/paste-chips.js - a big paste collapses, in place at the caret, into one inline chip.
 //
 // WHY THIS FILE EXISTS. A <textarea> cannot hold an inline widget: its text is either text or it is not
 // editable, so "one chip you can type quotes around" is a contenteditable box with the pasted block as a
-// NON-EDITABLE INLINE ATOM inside it. This module is that atom, for every box the reader writes a prompt in,
-// and there is one implementation of it — no per-box copy.
+// NON-EDITABLE INLINE ATOM inside it. This module is the paste policy for that atom, for every box the reader
+// writes a prompt in, and there is one implementation of it - no per-box copy.
 //
 // THE VALUE CONTRACT (the reason the box could stop being a textarea). Exactly one place reads a box's text:
 //
@@ -14,19 +14,30 @@
 // through it, and every writer goes through writeBox/writeBoxModel. A chip therefore never changes what a
 // caller sees; it only changes what the reader sees.
 //
-// WHERE THE CHIP'S TEXT LIVES. In the panel's state, keyed by an id — `state.pasteChips` (id -> {text, lines})
-// — never only in the DOM. The card on this board is rebuilt on every scan, so a chip that lived only in the
+// WHERE THE CHIP'S TEXT LIVES. In the panel's state, keyed by an id - `state.pasteChips` (id -> {text, lines})
+// - never only in the DOM. The card on this board is rebuilt on every scan, so a chip that lived only in the
 // markup would come back as a stranger (or not at all); `state.boxModels` (box key -> chip/text segments) is
 // what a rebuild and a reload replay, and the same pair is mirrored into sessionStorage so a reload brings a
 // pasted block back with its text instead of losing a 400-line paste to one accidental F5.
 //
 // BELOW THE THRESHOLD a short paste is plain inline text rather than a chip, and an image or file paste is still
-// the attachment chip board/attachments.js owns (this module steps aside for it - see the paste listener). The
-// short paste is still written by this module, so it is recorded for Ctrl+Z exactly as a chip is.
+// the attachment chip board/attachments.js owns (the paste side steps aside for it - see its paste listener).
+// The short paste is still written by the paste side, so it is recorded for Ctrl+Z exactly as a chip is.
 //
-// Loaded as a classic script BEFORE app.js (see index.html), so its globals exist by the time app.js builds
-// its state and wires its own handlers. It reaches out for `state` by name at call time, exactly as
-// board/attachments.js does.
+// THE MODULE IS THREE CLASSIC SCRIPTS SINCE ROWS 517 AND 518, all cut out of this one. board/chip-edit.js is the
+// atom's construction and every way the reader edits one; board/chip-paste.js is what a paste does and this
+// module's own events (pasteInto, the composer's undo stack, the six document listeners). What is left here is
+// the entry point, and it is the half every reader of a prompt box goes through: the thresholds, the model, the
+// one reader and its writers, the box model, the chip drafts and the caret. It still publishes
+// window.WMApp.board.pasteChips with every name it had - the nine chip names are read back off
+// window.WMApp.board.chipEdit and the five paste names off window.WMApp.board.chipPaste, at the bottom of this
+// file.
+//
+// Loaded as a classic script AFTER board/chip-edit.js and board/chip-paste.js and BEFORE app.js (see
+// index.html), so the two modules it re-exports from exist when this file's surface is built, and its globals
+// exist by the time app.js builds its state and wires its own handlers. It reaches out for `state` by name at
+// call time, exactly as board/attachments.js does.
+
 
 // ---- the thresholds, and what a chip says ------------------------------------------------
 // A paste collapses when it is long enough to be worth collapsing: 300 characters or 5 lines, whichever it
@@ -502,656 +513,18 @@ function caretAtEnd(box) {
   return caretOffset(box) >= readBox(box).length;
 }
 
-// ---- building and editing chips -----------------------------------------------------------
-
-function chipEl(id, lines, text) {
-  const el = document.createElement("span");
-  el.className = "paste-chip";
-  el.setAttribute("contenteditable", "false");
-  el.dataset.pasteChip = id;
-  el.title = "a pasted block \u2014 click to read it here, \u00d7 or Backspace to remove it whole";
-  const label = document.createElement("span");
-  label.className = "pc-label";
-  label.dataset.pasteToggle = id;
-  label.textContent = chipLabel(lines, text);
-  el.appendChild(label);
-  const x = document.createElement("span");
-  x.className = "pc-x";
-  x.dataset.pasteRemove = id;
-  x.setAttribute("role", "button");
-  x.setAttribute("aria-label", "remove this pasted block");
-  x.textContent = "\u00d7";
-  el.appendChild(x);
-  return el;
-}
-
-function makeChip(text) {
-  const info = pasteText(text);
-  state.pasteChipSeq = (state.pasteChipSeq || 0) + 1;
-  const id = `pc${state.pasteChipSeq}`;
-  state.pasteChips.set(id, { text: info.text, lines: info.lines });
-  return chipEl(id, info.lines, info.text);
-}
-
-function insertNodeAt(box, node) {
-  const sel = window.getSelection();
-  const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-  const inBox = Boolean(range && box.contains(range.startContainer));
-  if (!inBox) {
-    box.appendChild(node);
-  } else {
-    range.deleteContents();
-    range.insertNode(node);
-  }
-  const after = document.createRange();
-  after.setStartAfter(node);
-  after.collapse(true);
-  if (sel) {
-    sel.removeAllRanges();
-    sel.addRange(after);
-  }
-}
-
-function insertTextAt(box, text) {
-  const s = String(text == null ? "" : text);
-  if (!s) return;
-  insertNodeAt(box, document.createTextNode(s));
-}
-
-function touchBox(box) {
-  if (box) box.dispatchEvent(new Event("input", { bubbles: true }));
-}
-
-// Shift+Enter: a real newline at the caret, wherever the caret is. Works in a textarea too, so all the
-// message boxes share one implementation.
-function insertNewlineAt(box) {
-  insertTextAt(box, "\n");
-  touchBox(box);
-}
-
-// Remove one chip, whole, from the DOM and from the state — and put the caret where it was, so Backspace
-// twice in a row reads as deleting two blocks.
-function removeChipEl(el, { focus = false } = {}) {
-  if (!el) return;
-  const box = chipBoxOf(el);
-  const id = el.dataset.pasteChip;
-  const offset = box ? serialOffsetIn(box, el, 0) : 0;
-  foldChip(el);
-  el.remove();
-  if (id) state.pasteChips.delete(id);
-  if (!box) return;
-  if (focus) {
-    try {
-      box.focus({ preventScroll: true });
-    } catch {
-      box.focus();
-    }
-  }
-  setCaretOffset(box, offset);
-  touchBox(box);
-}
-
-function openChips(root) {
-  return [...(root || document).querySelectorAll(".paste-chip.is-open")];
-}
-
-// The box grew to hold the reader's draft; an unfolded block is more of it. Re-measure with the panel's own
-// grower (a page global), capped exactly as a typed draft is — past the cap the box scrolls, like a long draft.
-function regrowBox(box) {
-  if (!box || typeof growBoxToDraft !== "function") return;
-  const replyMax = typeof REPLY_MAX_LINES === "number" ? REPLY_MAX_LINES : 18;
-  const spawnMax = typeof SPAWN_MAX_LINES === "number" ? SPAWN_MAX_LINES : 14;
-  growBoxToDraft(box, box.id === "job-prompt" ? spawnMax : replyMax);
-}
-
-function foldChip(el) {
-  const box = chipBoxOf(el);
-  el.classList.remove("is-open");
-  const body = el.querySelector(".pc-body");
-  if (body) body.remove();
-  regrowBox(box);
-}
-
-// Clicking the chip shows the full pasted text in place, wrapped and read-only; clicking again folds it back.
-// This is a read, never an edit path: the body is not editable and nothing here touches the model.
-function toggleChip(el) {
-  const box = chipBoxOf(el);
-  if (el.classList.contains("is-open")) {
-    foldChip(el);
-    return;
-  }
-  const c = state.pasteChips.get(el.dataset.pasteChip);
-  if (!c) return;
-  if (!el.querySelector(".pc-body")) {
-    const body = document.createElement("div");
-    body.className = "pc-body";
-    body.setAttribute("contenteditable", "false");
-    const text = document.createElement("div");
-    text.className = "pc-text";
-    text.textContent = c.text;
-    body.appendChild(text);
-    el.appendChild(body);
-  }
-  el.classList.add("is-open");
-  regrowBox(box);
-}
-
-// Is a chip the very next thing in the box's own text, on the side the key deletes from?
-function chipBesideCaret(box, dir) {
-  const sel = window.getSelection();
-  if (!sel || !sel.rangeCount || !sel.isCollapsed) return null;
-  const range = sel.getRangeAt(0);
-  const node = range.startContainer;
-  if (!box.contains(node)) return null;
-  const chip = (n) => (n && n.nodeType === 1 && n.dataset && n.dataset.pasteChip ? n : null);
-  if (node.nodeType === 3) {
-    if (dir < 0 && range.startOffset === 0) return chip(node.previousSibling);
-    if (dir > 0 && range.startOffset === node.data.length) return chip(node.nextSibling);
-    return null;
-  }
-  const kids = node.childNodes;
-  const at = dir < 0 ? range.startOffset - 1 : range.startOffset;
-  return at >= 0 && at < kids.length ? chip(kids[at]) : null;
-}
-
-// ---- Ctrl+Backspace and Ctrl+Delete -----------------------------------------------------
-// The handler below used to return on any modifier, so a word delete was whatever the engine did on its own:
-// at a chip's edge Chrome happens to take the atom, but nothing here decided it, the chip's text was left in
-// state.pasteChips, and no test could see any of it. These helpers let the box do it itself, so the same press
-// reads the same in every engine and the suite can fire it.
-//
-// The rule is Chrome's own, measured case by case: take the word on that side of the caret, with the
-// whitespace that side owns. Punctuation is a word of its own, a line break is taken alone, and a chip is an
-// atom - the branch above removes it whole, and a word delete never reaches across one.
-//
-// Every helper here is chip-prefixed on purpose: these files are classic scripts sharing one global, and
-// public/dom.js already declares a pointAt() of its own, which silently replaced this one until it was renamed.
-
-const CHIP_WORD_CHAR = /[\p{L}\p{N}_]/u;
-const CHIP_SPACE_CHAR = /\s/u;
-const chipIsHighSurrogate = (ch) => ch >= "\uD800" && ch <= "\uDBFF";
-const chipIsLowSurrogate = (ch) => ch >= "\uDC00" && ch <= "\uDFFF";
-
-// The box's content as the caret sees it: one entry per character, a <br> as one line break, and a chip (or
-// any element this module did not make) as an atom boundary with no characters of its own. Every writer of
-// these boxes is this module, so the content is flat - text nodes, chips and breaks, as siblings under the
-// box - and an engine-made wrapper is a boundary, never a place to edit.
-function chipBoxChars(box) {
-  const out = [];
-  for (const child of box.childNodes) {
-    if (child.nodeType === 3) {
-      for (let i = 0; i < child.data.length; i += 1) {
-        out.push({ node: child, index: i, ch: child.data[i], kind: "text" });
-      }
-    } else if (child.nodeType === 1 && child.tagName === "BR") {
-      out.push({ node: child, index: 0, ch: "\n", kind: "break" });
-    } else {
-      out.push({ node: child, index: 0, ch: "", kind: "atom" });
-    }
-  }
-  return out;
-}
-
-// Where the caret sits among those characters, as an insertion point (0..chars.length), or -1 when this box is
-// not the one being edited (a live selection, a caret elsewhere, a caret inside an engine-made wrapper).
-function chipCaretPoint(box, chars) {
-  const sel = window.getSelection();
-  if (!sel || !sel.rangeCount) return -1;
-  const range = sel.getRangeAt(0);
-  if (!range.collapsed) return -1;
-  const node = range.startContainer;
-  if (!box.contains(node)) return -1;
-  if (node.nodeType === 3) {
-    const first = chars.findIndex((e) => e.node === node);
-    return first < 0 ? -1 : first + Math.min(range.startOffset, node.data.length);
-  }
-  if (node !== box) return -1;
-  const child = box.childNodes[range.startOffset] || null;
-  if (!child) return chars.length;
-  const at = chars.findIndex((e) => e.node === child);
-  return at < 0 ? chars.length : at;
-}
-
-// What one press takes: [from, to) in characters, or null when there is nothing on that side to take.
-function chipWordSpan(chars, point, dir) {
-  const isWord = (e) => e && e.kind === "text" && CHIP_WORD_CHAR.test(e.ch);
-  const isSpace = (e) => e && e.kind === "text" && CHIP_SPACE_CHAR.test(e.ch);
-  const isText = (e) => e && e.kind === "text";
-  if (dir < 0) {
-    let i = point;
-    const prev = chars[i - 1];
-    if (!prev) return null;
-    if (prev.kind === "break") return { from: i - 1, to: i }; // a line break goes on its own
-    if (prev.kind !== "text") return null; // the chip branch above owns this press
-    if (isSpace(prev)) {
-      // Whitespace, then what it was in front of: a word, or one punctuation character.
-      while (i > 0 && isSpace(chars[i - 1])) i -= 1;
-      if (i > 0 && isWord(chars[i - 1])) while (i > 0 && isWord(chars[i - 1])) i -= 1;
-      else if (i > 0 && isText(chars[i - 1])) i -= 1;
-    } else if (isWord(prev)) {
-      while (i > 0 && isWord(chars[i - 1])) i -= 1;
-    } else {
-      i -= 1; // punctuation: one character, as Chrome takes it
-    }
-    return i < point ? { from: i, to: point } : null;
-  }
-  let j = point;
-  const next = chars[j];
-  if (!next) return null;
-  if (next.kind === "break") return { from: j, to: j + 1 };
-  if (next.kind !== "text") return null;
-  if (isSpace(next)) {
-    // Forward over whitespace the whitespace goes alone: the word after it keeps its own press.
-    while (j < chars.length && isSpace(chars[j])) j += 1;
-  } else if (isWord(next)) {
-    while (j < chars.length && isWord(chars[j])) j += 1;
-    while (j < chars.length && isSpace(chars[j])) j += 1;
-  } else {
-    j += 1; // punctuation, then the whitespace that side owns
-    while (j < chars.length && isSpace(chars[j])) j += 1;
-  }
-  return j > point ? { from: point, to: j } : null;
-}
-
-// A span never splits a character outside the basic plane: an emoji is two code units, and half of one is not
-// a thing a box can hold.
-function chipWidenSpan(chars, span) {
-  let { from, to } = span;
-  if (from > 0 && chars[from] && chipIsLowSurrogate(chars[from].ch) && chars[from - 1] && chipIsHighSurrogate(chars[from - 1].ch)) {
-    from -= 1;
-  }
-  if (to < chars.length && chars[to] && chipIsLowSurrogate(chars[to].ch) && chars[to - 1] && chipIsHighSurrogate(chars[to - 1].ch)) {
-    to += 1;
-  }
-  return { from, to };
-}
-
-// The DOM point at a character index: an offset inside the text node that holds it, the boundary in front of
-// the element at it, or the end of the box.
-function chipPointAt(box, chars, at) {
-  if (at <= 0) return { node: box, offset: 0 };
-  if (at >= chars.length) return { node: box, offset: box.childNodes.length };
-  const e = chars[at];
-  if (e.kind === "text") return { node: e.node, offset: e.index };
-  const parent = e.node.parentNode || box;
-  return { node: parent, offset: [...parent.childNodes].indexOf(e.node) };
-}
-
-// Take the characters, leave the caret where the run began, and let the box's own reader hear about it (an
-// `input`, exactly as a typed deletion makes) so the draft and the chip model are saved.
-function chipDeleteChars(box, chars, span) {
-  const start = chipPointAt(box, chars, span.from);
-  const end = chipPointAt(box, chars, span.to);
-  // The serial offset the caret keeps, counted before the DOM changes: a chip is the text it swallowed.
-  let caret = 0;
-  for (let i = 0; i < span.from; i += 1) caret += chars[i].kind === "atom" ? nodeLength(chars[i].node) : 1;
-  const range = document.createRange();
-  range.setStart(start.node, start.offset);
-  range.setEnd(end.node, end.offset);
-  range.deleteContents();
-  setCaretOffset(box, caret);
-  touchBox(box);
-}
-
-// ---- what a paste does --------------------------------------------------------------------
-// A paste of a FILE belongs to board/attachments.js: it registers first, and its handler has already run (and
-// prevented the default) by the time this one is reached.
-
-function pasteInto(box, raw) {
-  const info = pasteText(raw);
-  // The model and the caret as they were BEFORE this write are what the composer's own Ctrl+Z steps back to:
-  // every insert in this function is programmatic, so the editing engine's undo stack never saw it and cannot
-  // take it. Captured once, here, for both outcomes - a chip above the threshold and plain text below it.
-  const beforeModel = serializeBox(box);
-  const beforeCaret = caretOffset(box);
-  if (pasteShouldChip(info.text)) {
-    // Nothing of the paste is lost: the chip carries every character and readBox gives them back in place.
-    const chip = makeChip(info.text);
-    insertNodeAt(box, chip);
-    touchBox(box);
-    saveChipDrafts();
-    recordComposerPasteChip(box, chip.dataset.pasteChip, beforeModel, beforeCaret);
-    return "chip";
-  }
-  // Below the threshold the paste is plain inline text, as it was before this feature - and it is still a
-  // programmatic insert (insertTextAt puts in a node the engine never saw), so it gets the same kind of entry,
-  // carrying the string it inserted and the caret after it. Ctrl+Z then takes exactly that text back.
-  const text = box.dataset.single ? info.text.replace(/[\r\n]+/g, "") : info.text;
-  insertTextAt(box, text);
-  touchBox(box);
-  recordComposerPasteText(box, text, beforeModel, beforeCaret);
-  return "text";
-}
-
-// ---- the composer's own undo stack --------------------------------------------------------
-// WHY THIS IS HERE. A chip is written by this module, not by the editing engine: insertNodeAt puts a node
-// into the box that the engine never saw, so its undo stack cannot step back over it, and Ctrl+Z after a
-// paste did nothing at all. A paste BELOW the threshold is just as programmatic - insertTextAt writes its text
-// node the same way - so it gets the same entry. The same is true of the file chip board/attachments.js draws
-// above the box: a programmatic write the engine's history has no record of. This is the record of the writes
-// made on the reader's behalf - one entry per insert, carrying the model and the caret the composer held
-// BEFORE it and the ones it held after - so the press puts the composer back exactly as it was.
-//
-// WHAT IT DOES NOT DO. Ordinary typing is the engine's and stays the engine's: an entry is honoured only
-// while the composer still reads exactly what its insert left (composerEntryLive), so once the reader has
-// typed in that box the entry is stale, it is dropped, and Ctrl+Z falls through to the browser untouched.
-// Nothing here re-writes a composer the reader has moved on from.
-//
-// BOUNDED, and cleared with the draft. A long session can paste a hundred times; the stack keeps the last
-// COMPOSER_ACTION_MAX inserts and forgets the oldest, because an entry carries a whole draft's model and an
-// unbounded one is a leak. clearBoxDraft empties it: a composer that has been sent has no history.
-const COMPOSER_ACTION_MAX = 24;
-let composerPast = [];
-let composerFuture = [];
-
-// A composer is named the way its box is (data-chipbox): "spawn", "reply:<thread>", "add:<key>". An
-// attachment set is keyed by its context instead - the thread id, or "spawn" - so it is mapped onto the box
-// name of the composer it belongs to: one name for one composer, whichever half wrote to it.
-function composerKeyOf(ctx) {
-  return ctx === "spawn" ? "spawn" : `reply:${ctx}`;
-}
-
-// Two states of a box, compared as the segments the box holds. Never through state.pasteChips: a chip whose
-// text has already gone still compares as the chip it is.
-function composerSameModel(a, b) {
-  return JSON.stringify(cleanModel(a)) === JSON.stringify(cleanModel(b));
-}
-
-function composerPush(entry) {
-  composerPast.push(entry);
-  if (composerPast.length > COMPOSER_ACTION_MAX) composerPast.splice(0, composerPast.length - COMPOSER_ACTION_MAX);
-  composerFuture = []; // a write after an undo starts a new history: the redo branch is gone
-}
-
-// The attachment set as the reader sees it, for an entry's own guard. Empty when the module that owns those
-// chips is not on this page, which makes an attachment entry stale rather than wrongly live.
-function composerAttachmentPaths(ctx) {
-  if (typeof attachmentsFor !== "function") return [];
-  return attachmentsFor(ctx).map((a) => a && a.path);
-}
-
-// Ctrl+Z for a pasted block: pasteInto calls this with the model and the caret the box held before the chip
-// went in. The chip's own text is kept on the entry, because a redo has to put the chip's state back.
-function recordComposerPasteChip(box, chipId, beforeModel, beforeCaret) {
-  if (!box || !chipId) return;
-  const c = state.pasteChips.get(chipId);
-  if (!c) return;
-  composerPush({
-    kind: "paste-chip",
-    key: boxKeyOf(box),
-    box,
-    chipId,
-    text: c.text,
-    lines: c.lines,
-    beforeModel: cleanModel(beforeModel),
-    beforeCaret: Number(beforeCaret) || 0,
-    afterModel: serializeBox(box),
-    afterCaret: caretOffset(box),
-  });
-}
-
-// Ctrl+Z for a paste that landed as plain text: a short paste is written by insertTextAt, which is as
-// programmatic as a chip - the engine never saw the node go in - so it needs the same record. `text` is the
-// string the paste actually inserted (the single-line box's stripped copy included), and afterCaret is where
-// the caret came to rest after it, which is what a redo puts back.
-function recordComposerPasteText(box, text, beforeModel, beforeCaret) {
-  if (!box) return;
-  const inserted = String(text == null ? "" : text);
-  if (!inserted) return;
-  composerPush({
-    kind: "paste-text",
-    key: boxKeyOf(box),
-    box,
-    text: inserted,
-    beforeModel: cleanModel(beforeModel),
-    beforeCaret: Number(beforeCaret) || 0,
-    afterModel: serializeBox(box),
-    afterCaret: caretOffset(box),
-  });
-}
-
-// Ctrl+Z for a pasted or dropped file: board/attachments.js calls this once the upload has landed and the
-// chip is drawn, with the set before the file joined it and the set after.
-function recordComposerAttachment(ctx, before, after, attachment) {
-  if (!ctx || !attachment || !attachment.path) return;
-  composerPush({
-    kind: "attachment",
-    key: composerKeyOf(ctx),
-    ctx,
-    attachment,
-    beforeList: (before || []).slice(),
-    afterList: (after || []).slice(),
-    beforePaths: (before || []).map((a) => a && a.path),
-    afterPaths: (after || []).map((a) => a && a.path),
-  });
-}
-
-// Has the composer moved since this entry's write? Only a composer that still reads exactly what the write
-// left may be stepped back - that guard is what leaves a typed character to the engine's own undo.
-function composerEntryLive(entry) {
-  if (!entry) return false;
-  if (entry.kind === "paste-chip" || entry.kind === "paste-text") {
-    if (!entry.box || !entry.box.parentNode) return false; // the card was rebuilt: that box is gone
-    return composerSameModel(serializeBox(entry.box), entry.afterModel);
-  }
-  if (entry.kind === "attachment") {
-    return JSON.stringify(composerAttachmentPaths(entry.ctx)) === JSON.stringify(entry.afterPaths);
-  }
-  return false;
-}
-
-// The newest entry this composer made, taken off the stack. A stale top entry is dropped and answers null,
-// so the press goes to the engine rather than rewriting a draft the reader has typed into.
-function composerTake(stack, key, live) {
-  for (let i = stack.length - 1; i >= 0; i -= 1) {
-    const entry = stack[i];
-    if (entry.key !== key) continue;
-    stack.splice(i, 1);
-    return live(entry) ? entry : null;
-  }
-  return null;
-}
-
-function composerPutAttachments(entry, list) {
-  if (typeof setAttachments !== "function" || typeof renderChips !== "function") return;
-  setAttachments(entry.ctx, list.slice());
-  renderChips(entry.ctx);
-}
-
-function composerUndo(box) {
-  const key = boxKeyOf(box);
-  if (!key) return false;
-  const entry = composerTake(composerPast, key, composerEntryLive);
-  if (!entry) return false;
-  if (entry.kind === "paste-chip" || entry.kind === "paste-text") {
-    // A chip's text goes with it; a text entry has nothing in state.pasteChips to take out. Either way the box
-    // is written back to the model it held BEFORE the insert, which removes exactly what the paste put in and
-    // leaves every character around it where it was.
-    if (entry.kind === "paste-chip") state.pasteChips.delete(entry.chipId);
-    writeBoxModel(box, entry.beforeModel);
-    setCaretOffset(box, entry.beforeCaret);
-    touchBox(box);
-  } else {
-    composerPutAttachments(entry, entry.beforeList);
-  }
-  composerFuture.push(entry);
-  if (composerFuture.length > COMPOSER_ACTION_MAX) composerFuture.splice(0, composerFuture.length - COMPOSER_ACTION_MAX);
-  return true;
-}
-
-function composerRedo(box) {
-  const key = boxKeyOf(box);
-  if (!key) return false;
-  const entry = composerTake(composerFuture, key, (e) =>
-    e.kind === "paste-chip" || e.kind === "paste-text"
-      ? Boolean(e.box && e.box.parentNode) && composerSameModel(serializeBox(box), e.beforeModel)
-      : JSON.stringify(composerAttachmentPaths(e.ctx)) === JSON.stringify(e.beforePaths),
-  );
-  if (!entry) return false;
-  if (entry.kind === "paste-chip" || entry.kind === "paste-text") {
-    if (entry.kind === "paste-chip") state.pasteChips.set(entry.chipId, { text: entry.text, lines: entry.lines });
-    writeBoxModel(box, entry.afterModel);
-    setCaretOffset(box, entry.afterCaret);
-    touchBox(box);
-  } else {
-    composerPutAttachments(entry, entry.afterList);
-  }
-  composerPast.push(entry);
-  if (composerPast.length > COMPOSER_ACTION_MAX) composerPast.splice(0, composerPast.length - COMPOSER_ACTION_MAX);
-  return true;
-}
-
-// A composer the panel cleared has no history: the draft it belonged to is gone, so nothing on the stack
-// could put it back, and the entry would keep a whole pasted block alive for the life of the page.
-function clearComposerActions(keyOrBox) {
-  const key = typeof keyOrBox === "string" ? keyOrBox : boxKeyOf(keyOrBox);
-  if (!key) return 0;
-  const had = composerPast.length + composerFuture.length;
-  composerPast = composerPast.filter((e) => e.key !== key);
-  composerFuture = composerFuture.filter((e) => e.key !== key);
-  return had - (composerPast.length + composerFuture.length);
-}
-
-// What a test and a probe read: how many actions this composer could still undo.
-function composerActionDepth(keyOrBox) {
-  const key = typeof keyOrBox === "string" ? keyOrBox : boxKeyOf(keyOrBox);
-  if (!key) return 0;
-  return composerPast.filter((e) => e.key === key).length;
-}
-
-// ---- the module's own events ---------------------------------------------------------------
-
-document.addEventListener("paste", (e) => {
-  const box = chipBoxOf(e.target);
-  if (!box || e.defaultPrevented) return; // no prompt box, or an attachment already took this paste
-  const cd = e.clipboardData;
-  if (!cd) return;
-  if ([...(cd.files || [])].length) return; // files are the attachment chip's business
-  const text = cd.getData("text/plain");
-  if (!text) return;
-  e.preventDefault();
-  pasteInto(box, text);
-});
-
-// Drag-and-drop of text is a paste in every editor, so it takes the same path. A drop of FILES is still the
-// attachment chip's (its own handler has already run by the time this one sees the event).
-document.addEventListener("drop", (e) => {
-  const box = chipBoxOf(e.target);
-  if (!box || e.defaultPrevented) return;
-  const dt = e.dataTransfer;
-  if (!dt || [...(dt.files || [])].length) return;
-  const text = dt.getData("text/plain");
-  if (!text) return;
-  e.preventDefault();
-  const at = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
-  if (at && box.contains(at.startContainer)) {
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(at);
-  }
-  pasteInto(box, text);
-});
-
-// The decorations inside a chip are not editable, so a press on one must not move the caret: a press to READ a
-// pasted block is not a press to edit the prompt around it.
-document.addEventListener(
-  "mousedown",
-  (e) => {
-    const el = e.target.closest && e.target.closest(".paste-chip");
-    if (el) e.preventDefault();
-  },
-  true,
-);
-
-document.addEventListener(
-  "click",
-  (e) => {
-    const el = e.target.closest && e.target.closest(".paste-chip");
-    if (!el) return;
-    const x = e.target.closest("[data-paste-remove]");
-    e.preventDefault();
-    e.stopPropagation();
-    if (x) removeChipEl(el, { focus: true });
-    else toggleChip(el);
-  },
-  true,
-);
-
-document.addEventListener(
-  "keydown",
-  (e) => {
-    const box = chipBoxOf(e.target);
-    if (e.key === "Escape") {
-      // Escape folds a block that is open — first the ones in the box the reader is in, otherwise the one
-      // unfolded over the board. Nothing else holds that key while a pasted block is open.
-      const open = openChips(box || document);
-      if (open.length) {
-        e.preventDefault();
-        e.stopPropagation();
-        for (const el of open) foldChip(el);
-      }
-      return;
-    }
-    if (!box) return;
-    // Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y: the writes this module and board/attachments.js made on the reader's
-    // behalf, which the engine's own undo stack never saw. A press this composer has nothing to step back
-    // over is NOT taken - it falls through to the browser exactly as before, so ordinary typing keeps the
-    // engine's native undo. Ctrl+Backspace and Ctrl+Delete are untouched: they are the branch after this one.
-    if (e.ctrlKey && !e.altKey && !e.metaKey && (e.key === "z" || e.key === "Z" || e.key === "y" || e.key === "Y")) {
-      const redo = e.key === "y" || e.key === "Y" || e.shiftKey;
-      const took = redo ? composerRedo(box) : composerUndo(box);
-      if (took) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      return;
-    }
-    if (e.key !== "Backspace" && e.key !== "Delete") return;
-    // Alt is the one modifier this handler still stands aside for: Alt+Backspace is undo-word in the editors a
-    // reader may have in their fingers, and the panel has no business taking it.
-    if (e.altKey || e.metaKey) return;
-    const dir = e.key === "Backspace" ? -1 : 1;
-    const chip = chipBesideCaret(box, dir);
-    if (chip) {
-      // One press, one chip, whole: the caret never enters a chip, and a chip is never split or half-deleted.
-      // With Ctrl held as much as without it, and with the chip's text going out of the panel's state too.
-      e.preventDefault();
-      e.stopPropagation();
-      removeChipEl(chip);
-      return;
-    }
-    // Nothing beside the caret: a plain key is the engine's, characterwise, selection and undo and all.
-    if (!e.ctrlKey || e.shiftKey) return;
-    const chars = chipBoxChars(box);
-    const point = chipCaretPoint(box, chars);
-    if (point < 0) return;
-    const span = chipWordSpan(chars, point, dir);
-    if (!span) return;
-    e.preventDefault();
-    e.stopPropagation();
-    chipDeleteChars(box, chars, chipWidenSpan(chars, span));
-  },
-  true,
-);
-
-// What the reader has written is remembered as a model only when it carries a chip; the text of the draft
-// itself keeps travelling the way it always did.
-document.addEventListener("input", (e) => {
-  const box = chipBoxOf(e.target);
-  if (!box) return;
-  // A contenteditable that has been emptied is left holding a <br> by every engine that edits one: clear it,
-  // so the placeholder's :empty rule and readBox both see a genuinely empty box.
-  if (!readBox(box).trim() && !box.querySelector("[data-paste-chip]")) {
-    const onlyBreaks = [...box.childNodes].every((n) => n.nodeType === 1 && n.tagName === "BR");
-    if (onlyBreaks && box.childNodes.length) box.replaceChildren();
-  }
-  rememberBoxModel(box);
-  saveChipDraftsSoon();
-});
+// ---- the chip itself ------------------------------------------------------------------------
+// The atom's construction and every way the reader edits one live in board/chip-edit.js since row 517:
+// chipEl, makeChip, insertNodeAt, insertTextAt, touchBox, insertNewlineAt, removeChipEl, openChips,
+// regrowBox, foldChip, toggleChip, chipBesideCaret and the word-delete helpers. They are classic-script
+// globals, so the listeners in board/chip-paste.js call them by name, and the export at the bottom of this
+// file reads the nine public ones off window.WMApp.board.chipEdit. Nothing here re-implements them.
 
 window.WMApp = window.WMApp || {};
 window.WMApp.board = window.WMApp.board || {};
 // Published for the later steps of the split, and for the verify scripts that drive these boxes in a browser.
+// The nine names that moved to board/chip-edit.js at row 517 are re-exported from it, and the five that
+// moved to board/chip-paste.js at row 518 from there, so the surface is the one it always was.
 window.WMApp.board.pasteChips = {
   readBox,
   writeBox,
@@ -1169,24 +542,24 @@ window.WMApp.board.pasteChips = {
   caretOffset,
   setCaretOffset,
   caretAtEnd,
-  insertTextAt,
-  insertNewlineAt,
-  pasteInto,
-  makeChip,
-  chipEl,
-  removeChipEl,
-  toggleChip,
-  foldChip,
-  openChips,
-  chipBesideCaret,
+  insertTextAt: window.WMApp.board.chipEdit.insertTextAt,
+  insertNewlineAt: window.WMApp.board.chipEdit.insertNewlineAt,
+  pasteInto: window.WMApp.board.chipPaste.pasteInto,
+  makeChip: window.WMApp.board.chipEdit.makeChip,
+  chipEl: window.WMApp.board.chipEdit.chipEl,
+  removeChipEl: window.WMApp.board.chipEdit.removeChipEl,
+  toggleChip: window.WMApp.board.chipEdit.toggleChip,
+  foldChip: window.WMApp.board.chipEdit.foldChip,
+  openChips: window.WMApp.board.chipEdit.openChips,
+  chipBesideCaret: window.WMApp.board.chipEdit.chipBesideCaret,
   loadPasteChipState,
   modelText,
   chipText,
   shouldChip: pasteShouldChip,
   pasteText,
   saveChipDrafts,
-  composerUndo,
-  composerRedo,
-  composerActionDepth,
-  clearComposerActions,
+  composerUndo: window.WMApp.board.chipPaste.composerUndo,
+  composerRedo: window.WMApp.board.chipPaste.composerRedo,
+  composerActionDepth: window.WMApp.board.chipPaste.composerActionDepth,
+  clearComposerActions: window.WMApp.board.chipPaste.clearComposerActions,
 };
