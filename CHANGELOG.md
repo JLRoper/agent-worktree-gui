@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.19 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.20 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-836 releases from v0.1.0 (2026-10-20) to v1.202.19 (2026-11-29), 2959 commits between the tags. Every release is anchored by an
+837 releases from v0.1.0 (2026-10-20) to v1.202.20 (2026-11-29), 2962 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.20 — 2026-11-29 · 3 commits
+
+[`8bb982c`](https://github.com/JLRoper/agent-worktree-gui/commit/8bb982cecffc8f32b474d942bca647d5b3564667) · [compare v1.202.19...v1.202.20](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.19...v1.202.20)
+
+### Fixed
+
+- fix(board): the assistant card is not drawn in #jobs ([`5029447`](https://github.com/JLRoper/agent-worktree-gui/commit/5029447922375fa934885fc470cbfd0e374eabc9))
+
+### Docs & tests
+
+- docs: render the changelog - 836 releases ([`e820c49`](https://github.com/JLRoper/agent-worktree-gui/commit/e820c491c0b9de234c0235f2a4059594ed524bb5))
+
+### Other
+
+- chore: 1.202.20 - the version this landing carries ([`8bb982c`](https://github.com/JLRoper/agent-worktree-gui/commit/8bb982cecffc8f32b474d942bca647d5b3564667))
 
 ## v1.202.19 — 2026-11-29 · 3 commits
 
