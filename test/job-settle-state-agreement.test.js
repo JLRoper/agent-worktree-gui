@@ -150,16 +150,23 @@ test("a settled run reads done on /api/jobs AND /api/state, and the turn head sa
 
   // WAIT until the card is running (the run is submitted asynchronously), then PRIME the snapshot cache with it. This
   // is the reader's own situation: a board read taken while the run is live is the text that must not survive it.
+  // The PRIME is the BOARD read, not the jobs read: /api/state answers the last built text while a rebuild runs behind
+  // it (server.js snapshotText), so the first board read after a spawn can still be the one taken before the card
+  // existed - it was, on four runs, the `undefined` this assertion used to report. Waiting for the board to carry the
+  // live card is what priming means; the settle below is the claim this file makes, and it is unchanged.
   const deadline = Date.now() + 20_000;
   let running = null;
+  let primedJob = null;
   while (Date.now() < deadline) {
     running = await jobOf(panel.base, id);
-    if (running && running.status === "running") break;
+    if (running && running.status === "running") {
+      const primed = await (await fetch(`${panel.base}/api/state`)).json();
+      primedJob = (primed.jobs || []).find((j) => j.id === id) || null;
+      if (primedJob && primedJob.status === "running") break;
+    }
     await new Promise((r) => setTimeout(r, 150));
   }
   assert.equal(running?.status, "running", `the run is live before the prime: ${JSON.stringify(running)}`);
-  const primed = await (await fetch(`${panel.base}/api/state`)).json();
-  const primedJob = (primed.jobs || []).find((j) => j.id === id);
   assert.equal(primedJob?.status, "running", "the primed board read carries the live status");
   assert.equal(primedJob?.endedAt, null);
 
