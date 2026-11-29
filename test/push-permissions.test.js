@@ -371,7 +371,13 @@ async function makeBoard({ late = false } = {}) {
 
 const configFor = (board) => ({
   scanRoots: [slash(board.repos)],
-  projects: REPOS.map((r) => ({ name: r.name, path: board.paths[r.name], mainBranch: "main", ...(r.url ? { remote: "origin" } : {}) })),
+  // Each row names the remote AND the URL it just put on that repo's origin. The URL is what discovery reads for
+  // itself (lib/projects.js), and it is named here because `registry.projects` answers the CONFIG rows until the
+  // first discovery pass has finished (lib/projects.js `get projects()`): a row that carries `remote` but no
+  // `remoteUrl` is DESIGNED to read "other" while it still has a remote (lib/push-permissions.js
+  // `repoKeyForProject`). Without it, `waitForRepo` below spends its window waiting out discovery's own clock, and
+  // a loaded box answers the route test with "other" - the measurement was of the machine, not of the route.
+  projects: REPOS.map((r) => ({ name: r.name, path: board.paths[r.name], mainBranch: "main", ...(r.url ? { remote: "origin", remoteUrl: r.url } : {}) })),
   assistant: { enabled: false },
   worktreeSeconds: 4,
   midSeconds: 4,
@@ -392,12 +398,19 @@ const settingsOf = async (base) => (await fetch(`${base}/api/config`)).json();
 
 // Discovery probes a project's remote URL on its own clock, and the repository section is read from that URL. Poll
 // until the panel has classified the project, so the assertion is about the resolver rather than about a race.
+// A timeout THROWS naming discovery rather than returning the snapshot: the pre-discovery snapshot is the config
+// rows, which read "other" by design, and handing that to the next assert turns a machine that is slow at
+// discovery into a product red (the #727 run's shape: 85 to 90 s for a route test against a 60 s window).
 async function waitForRepo(base, name, key, timeoutMs = 60_000) {
   const until = Date.now() + timeoutMs;
+  let last = null;
   for (;;) {
     const s = await settingsOf(base);
-    if (s.pushPermissions?.projects?.[name]?.repo === key) return s;
-    if (Date.now() > until) return s;
+    last = s.pushPermissions?.projects?.[name]?.repo ?? null;
+    if (last === key) return s;
+    if (Date.now() > until) {
+      throw new Error(`the panel never filed ${name} under ${key} (last read: ${JSON.stringify(last)}) - the fixture names the remote URL, so this is the resolver's answer, not discovery's clock`);
+    }
     await new Promise((r) => setTimeout(r, 250));
   }
 }
@@ -408,12 +421,16 @@ async function waitForRepo(base, name, key, timeoutMs = 60_000) {
 // The window is minutes, not the thirty seconds a quiet box needs: boot probes every project it already knows and
 // the discovery pass that finds a NEW repo lands after the first full scan, which on a loaded machine is measured at
 // ~45s for boot and ~70s for the new repo. A tighter window turns the resolver's answer into a test of the machine.
+// This is the one wait in the file that cannot be made immediate by naming a fact in the fixture - the repo is
+// deliberately absent from the config - so its timeout throws with discovery named as the missing step.
 async function waitForProject(base, name, timeoutMs = 180_000) {
   const until = Date.now() + timeoutMs;
   for (;;) {
     const s = await settingsOf(base);
     if (s.pushPermissions?.projects?.[name]) return s;
-    if (Date.now() > until) return s;
+    if (Date.now() > until) {
+      throw new Error(`discovery never put ${name} on the board within ${timeoutMs}ms - it is in no config row, so only a discovery pass can add it (scanRoots were read at boot)`);
+    }
     await new Promise((r) => setTimeout(r, 250));
   }
 }

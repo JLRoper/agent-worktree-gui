@@ -8873,7 +8873,10 @@ const server = createServer(async (req, res) => {
           onScanComplete: (info) => broadcastTreeList(info),
           traffic: interactiveTraffic,
         });
-        await registry.refresh();
+        // `{ after: true }`: this reload has just READ the file, so a discovery pass that began before the read
+        // answers with the rows the file no longer holds - and `refresh()` would otherwise join it instead of
+        // running (lib/projects.js `refresh`). The scan-roots route already waits this way for the same reason.
+        await registry.refresh({ after: true });
         await scheduler.start();
       }
       // The cards are re-read against git's registry after a reload too: a tree cut while the panel was down has no
