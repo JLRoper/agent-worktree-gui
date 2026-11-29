@@ -404,6 +404,16 @@ const ACCEPTED_EDITS = [
     now: "display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;",
     by: "1.197.3 - row 650's keyed turnover form",
   },
+  {
+    // Row 295's foldable Links section added a `"links links"` row to the wide initiatives card's own grid, so the
+    // card's container query gained one value in one property. The pin was re-measured against the edit in a5142100;
+    // this allowance is the origin half's record of the same deliberate change, so the gate reads it as an edit it
+    // knows instead of one it cannot explain. A rule was not touched to make the light green.
+    sel: "#as-initiatives .init-card:not(.is-titlecard)",
+    was: "display:grid;grid-template-columns:minmax(0,66ch) minmax(320px,1fr);grid-template-areas:\"head head\" \"desc side\" \"chips side\" \"waves waves\" \"notes notes\" \"assist assist\" \"hist hist\";column-gap:var(--tab-s5);align-items:start;justify-content:start;",
+    now: "display:grid;grid-template-columns:minmax(0,66ch) minmax(320px,1fr);grid-template-areas:\"head head\" \"desc side\" \"chips side\" \"waves waves\" \"notes notes\" \"links links\" \"assist assist\" \"hist hist\";column-gap:var(--tab-s5);align-items:start;justify-content:start;",
+    by: "1.202.0, row 295 - the foldable Links section on every initiative",
+  },
 ];
 
 function halfStream() {

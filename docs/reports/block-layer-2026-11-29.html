@@ -65,10 +65,11 @@ where they stood, so a pill's shape, an input surface, an ellipsis row or a stat
 draws it. The 2026-11-28 review left those blocks alone on purpose ("a shared block layer is a bigger decision than
 this cut"); this row takes that decision.
 <br /><br />
-<b>Where it landed.</b> Merged into <code>20261129_0955_TASK-622_row-implement-plan-row-4</code> locally, with the
-merge's own commit named in the run's report; the branch is not pushed and no pull request exists, because that parent
-has not landed and a remote branch of a child of an unpublished branch is a branch nobody asked for. No version is
-bumped for the same reason: the row's number is spent at push time, and there is no push.
+<b>Where it lands.</b> On main, through one pull request from
+<code>20261129_0955_TASK-622_row-implement-plan-row-4</code>, the turnover branch this row was cut from, rebased onto
+<code>origin/main</code> (1.202.15) before the push; the run's report names the pull request and the merge commit. The
+rebase changed no sheet, so every number below, measured at the cut base <code>02c531b2</code>, was re-run at the
+rebased tip and answered the same. The version at the tip is the next patch above main's.
 <br /><br />
 <b>What proves it.</b> The rule multiset (0 missing, 0 extra, equal totals, per selector); the cross-sheet cascade
 (4 pairs, 0 winner values changed); the A/B/A browser harness over 10 drawn states and 12 readings (identical digests and byte-identical
@@ -431,19 +432,36 @@ radius, console-turns.css). The comment above the link and the sheet's own heade
 that wonders why the layer is not at an end of the list finds the measurement instead of a preference. Nothing imports,
 concatenates or applies anything: every sheet stays a separate fetch, so devtools still names a rule's origin.</p>
 
-<h2>8. What is still red</h2>
+<h2>8. The css-split red, and its verdict</h2>
 <p><code>node tools/verify-css-split.mjs --stream</code> reads two claims. THE PIN passes on this tree (19 sheets,
-3,358 rules; re-pinned in this row, and the pin's per-sheet lines all read 0 lost, 0 added). THE ORIGIN half fails on
-ONE rule, and it failed on the same rule at the cut base:</p>
-<pre><code>edited @container (min-width:1000px)|#as-initiatives .init-card:not(.is-titlecard)|display:grid;...</code></pre>
-<p>Base reading, with the same tool: <code>0 lost, 21 moved to chart.css, 1 edited (2 accepted), 254 borrowed from
-chart.css at the split, 120 added since</code>, over 3,283 selector entries. This tree:
-<code>0 lost, 20 moved, 1 edited (2 accepted), 255 borrowed, 121 added since</code>, over 3,283 entries, and the
-arithmetic closes (3,283 - 20 + 255 + 121 = 3,639 entries; the split sheets hold 3,639). The one edited rule is the
-initiatives card's container query, it is not this row's, and the two differences either side of it are the block
-layer's: one legend rule that the board-table cut had moved to chart.css now lives in <code>blocks.css</code> (so it is
-no longer counted as a move out), and two chart rules and one core-task-card rule now live there too, which the origin
-half counts as split-sheet entries. Red before, red now, same finding, same rule.</p>
+3,358 rules), and THE ORIGIN half read <code>0 lost, 20 moved to chart.css, 1 edited (2 accepted), 255 borrowed
+from chart.css at the split, 121 added since</code> over 3,283 selector entries. The arithmetic closes:
+3,283 - 20 + 255 + 121 = 3,639 entries, which is what the split sheets hold. The one edit was a rule this row did not
+write:</p>
+<pre><code>@container (min-width:1000px) | #as-initiatives .init-card:not(.is-titlecard)
+was  grid-template-areas:"head head" "desc side" "chips side" "waves waves" "notes notes" "assist assist" "hist hist"
+now  grid-template-areas:"head head" "desc side" "chips side" "waves waves" "notes notes" "links links" "assist assist" "hist hist"</code></pre>
+<p><b>Verdict: a recorded edit</b>, one of the four kinds. The four kinds this finding could be are a <em>stale
+pin</em> (the pin is a claim about a tree that no longer exists), a <em>recorded edit</em> (a landing changed the rule
+on purpose and the gate's allowance was never written), a <em>real defect</em> (a rule the split moved was lost,
+duplicated or mangled) and <em>needs a person</em> (the gate cannot tell which, and the light stays red). This is the
+second kind. Commit <code>1477b8bd</code> (1.202.0, row 295's foldable Links section) deliberately added the
+<code>"links links"</code> row to the wide card's grid, and its re-pin <code>a5142100</code> measured the pin against
+the edited rule; the origin half's allowance list was the one place the edit was never recorded, so the gate reported
+a change whose reason is known as one it could not explain. Nothing was lost, nothing was duplicated, and the one
+difference is the change row 295 asked for.</p>
+<p>The allowance is now recorded by name in <code>tools/verify-css-split.mjs</code>'s <code>ACCEPTED_EDITS</code>,
+with the landing that made the edit, beside the queue card's agent line and row 650's turnover form. Re-running
+<code>node tools/verify-css-split.mjs --pin</code> writes nothing: <code>git diff</code> on
+<code>tools/css-split-pin.txt</code> prints empty, because the pin already carries the edited rule. The re-pin this
+finding needs is therefore the record, not a new measurement, and no rule was edited to turn the light green. The
+same command now reads <code>0 lost, 20 moved, 0 edited (3 accepted), 255 borrowed, 121 added since</code> and PASS at
+exit 0, and the pin passes at 3,358 rules in 19 sheets.</p>
+<p>Against the cut base the same tool read <code>0 lost, 21 moved to chart.css, 1 edited (2 accepted), 254 borrowed,
+120 added since</code>. The two differences either side of the edited rule are the block layer's: one legend rule that
+the board-table cut had moved to chart.css now lives in <code>blocks.css</code> (so it is no longer counted as a move
+out), and two chart rules and one core-task-card rule now live there too, which the origin half counts as split-sheet
+entries.</p>
 <p>HALF B of that gate (the six-pane layout delta) is not used and was not run to a verdict: its own header says the
 counterfactual expired, because its before root restores the 3,061-rule file into a page of 3,358. The browser claim
 this row makes is the A/B/A harness above, which measures one document against two sheet sets instead of two boots.</p>
@@ -466,7 +484,7 @@ node tools/rules-multiset.mjs . 02c531b2
 node tools/cascade-pairs.mjs . 02c531b2
   # 4 pairs: 1 unchanged, 3 one-value, 0 changed
 node tools/verify-css-split.mjs --stream
-  # THE PIN passes; THE ORIGIN fails on the one pre-existing edited rule
+  # THE PIN passes; THE ORIGIN passes with 3 recorded edits, row 295's container query among them
 node tools/verify-block-layer.mjs
   # the A/B/A run, 10 states and 12 readings, writes docs/reports/block-layer/numbers.json and the captures
 node --test --test-concurrency=4 $FILES
