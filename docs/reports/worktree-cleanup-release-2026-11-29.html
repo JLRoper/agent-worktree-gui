@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Worktree inventory and release - 44 finished trees removed - 2026-11-29</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1280px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; position:sticky; top:0; background:var(--paper); }
+  td.tree{ min-width:210px; overflow-wrap:anywhere; }
+  td.br{ min-width:230px; overflow-wrap:anywhere; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .scroll{ max-height:620px; overflow:auto; border:1px solid var(--rule); border-radius:8px; }
+  .sha{ white-space:nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Worktree inventory and release - 44 finished trees removed</h1>
+<p class="sub">agent-worktree-gui, 2026-11-29 06:55. Every worktree in this repo was enumerated with <code>git worktree list --porcelain</code>, joined to the GitHub PR list, and only trees that are clean, fully represented on a MERGED PR, and held by no live run were removed. Nothing was pushed. No tree outside this repo was touched.</p>
+
+<div class="cards">
+  <div class="card"><b>183</b><span>worktrees before</span></div>
+  <div class="card"><b>138</b><span>worktrees after</span></div>
+  <div class="card"><b>44</b><span>trees removed, each with a landed PR</span></div>
+  <div class="card"><b>1</b><span>branch deleted, directory left busy</span></div>
+  <div class="card"><b>138</b><span>surviving trees, each with a reason</span></div>
+  <div class="card"><b>0</b><span>open PRs found</span></div>
+</div>
+
+<h2>What the rule was</h2>
+<p>A tree was released only when all three held:</p>
+<ul>
+  <li><b>clean</b>: <code>git status --porcelain -uall</code> printed nothing, tracked and untracked alike;</li>
+  <li><b>fully represented on a landed PR</b>: the PR reads MERGED against <code>main</code>, its merge commit is an ancestor of <code>origin/main</code>, and the branch is either exactly the PR's head or every file it changes is byte-identical at the merge commit (or its cumulative patch-id equals the landed patch);</li>
+  <li><b>no live run</b>: <code>/api/jobs</code> had no running, queued or starting job whose cwd is that tree, and the panel reported no running agent for it.</li>
+</ul>
+<p>A tree with a merged PR that fails the second test was kept: a pre-rebase copy can carry a local commit whose text never landed. That is what keeps PRs #978 and #979 below.</p>
+<h2>Released, with the PR that justifies each</h2>
+<div class="scroll"><table>
+<thead><tr><th>PR</th><th>merge commit</th><th>branch</th><th>tree</th><th>why it is finished</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/823">#823</a></td><td class="sha"><code>d839fe3f</code></td><td class="br"><code>wtgui/simplify-auto-allowed-review-card-layout-8483b1</code></td><td class="tree">simplify-auto-allowed-review-card-layout-8483b1</td><td>tip = PR head 7fb72f83</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/893">#893</a></td><td class="sha"><code>a89eda87</code></td><td class="br"><code>wtgui/read-queue-row-295-first-it-carries-the-614492</code></td><td class="tree">read-queue-row-295-first-it-carries-the-614492</td><td>tip = PR head 88b32b0b</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/896">#896</a></td><td class="sha"><code>9509b31a</code></td><td class="br"><code>wtgui/read-queue-row-297-first-it-carries-both-578ee7</code></td><td class="tree">read-queue-row-297-first-it-carries-both-578ee7</td><td>tip = PR head ace06e2c</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/898">#898</a></td><td class="sha"><code>5bdba67e</code></td><td class="br"><code>wtgui/read-queue-row-300-first-b97581</code></td><td class="tree">read-queue-row-300-first-b97581</td><td>tip = PR head 60d25580</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/899">#899</a></td><td class="sha"><code>0b8d6667</code></td><td class="br"><code>wtgui/read-queue-row-301-first-123014</code></td><td class="tree">read-queue-row-301-first-123014</td><td>tip = PR head d1bef8c0</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/901">#901</a></td><td class="sha"><code>23996514</code></td><td class="br"><code>wtgui/read-queue-row-310-first-bb5aa4</code></td><td class="tree">read-queue-row-310-first-bb5aa4</td><td>tip = PR head 8e74d509</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/902">#902</a></td><td class="sha"><code>208506bd</code></td><td class="br"><code>wtgui/read-queue-row-311-first-88efbf</code></td><td class="tree">read-queue-row-311-first-88efbf</td><td>tip = PR head cff6c836</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/903">#903</a></td><td class="sha"><code>7525a163</code></td><td class="br"><code>wtgui/read-queue-row-296-first-it-carries-the-868811</code></td><td class="tree">read-queue-row-296-first-it-carries-the-868811</td><td>tip = PR head 775e164f</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/904">#904</a></td><td class="sha"><code>6b56f13c</code></td><td class="br"><code>wtgui/read-queue-row-314-first-8ab138</code></td><td class="tree">read-queue-row-314-first-8ab138</td><td>tip = PR head d8fa167b</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/905">#905</a></td><td class="sha"><code>08725eaf</code></td><td class="br"><code>wtgui/read-queue-row-315-first-c03227</code></td><td class="tree">read-queue-row-315-first-c03227</td><td>tip = PR head 10a9ed78</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/908">#908</a></td><td class="sha"><code>ce03a5cc</code></td><td class="br"><code>wtgui/read-queue-row-316-first-then-read-both-d1f9bc</code></td><td class="tree">read-queue-row-316-first-then-read-both-d1f9bc</td><td>tip = PR head 9d75c908</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/910">#910</a></td><td class="sha"><code>a9153308</code></td><td class="br"><code>wtgui/read-queue-row-319-first-92cdd3</code></td><td class="tree">read-queue-row-319-first-92cdd3</td><td>tip = PR head ead5f869</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/911">#911</a></td><td class="sha"><code>7a8227c5</code></td><td class="br"><code>wtgui/close-the-four-latent-console-corner-f38d1b</code></td><td class="tree">close-the-four-latent-console-corner-f38d1b</td><td>tip = PR head d6bd8a0e</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/914">#914</a></td><td class="sha"><code>11e23cdc</code></td><td class="br"><code>wtgui/read-queue-row-323-first-its-detail-now-e16365</code></td><td class="tree">read-queue-row-323-first-its-detail-now-e16365</td><td>tip = PR head 1118d9e7</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/916">#916</a></td><td class="sha"><code>812a010d</code></td><td class="br"><code>wtgui/read-queue-row-327-first-and-read-lib-2d47da</code></td><td class="tree">read-queue-row-327-first-and-read-lib-2d47da</td><td>tip = PR head b891ff6b</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/920">#920</a></td><td class="sha"><code>58231d81</code></td><td class="br"><code>wtgui/build-the-permissions-header-button-here-cff1fc</code></td><td class="tree">build-the-permissions-header-button-here-cff1fc</td><td>tip = PR head 731c2a38</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/921">#921</a></td><td class="sha"><code>666658b3</code></td><td class="br"><code>wtgui/read-queue-row-332-first-74fa36</code></td><td class="tree">read-queue-row-332-first-74fa36</td><td>tip = PR head 92e2a026</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/922">#922</a></td><td class="sha"><code>ea0320e8</code></td><td class="br"><code>wtgui/build-the-collisions-button-for-the-303886</code></td><td class="tree">build-the-collisions-button-for-the-303886</td><td>tip = PR head d5292669</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/923">#923</a></td><td class="sha"><code>15534dff</code></td><td class="br"><code>wtgui/remove-the-human-button-from-the-f302c9</code></td><td class="tree">remove-the-human-button-from-the-f302c9</td><td>tip = PR head 951d54c4</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/924">#924</a></td><td class="sha"><code>a7483e8d</code></td><td class="br"><code>wtgui/re-issue-of-354-third-cut-ae2952</code></td><td class="tree">re-issue-of-354-third-cut-ae2952</td><td>tip = PR head 72a23640</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/925">#925</a></td><td class="sha"><code>eaf224fc</code></td><td class="br"><code>wtgui/make-a-stuck-turn-reapable-in-the-panel-21fcf1</code></td><td class="tree">make-a-stuck-turn-reapable-in-the-panel-21fcf1</td><td>tip = PR head bb7c62aa</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/927">#927</a></td><td class="sha"><code>f3735462</code></td><td class="br"><code>wtgui/the-host-chip-on-a-newly-cloned-project-516a69</code></td><td class="tree">the-host-chip-on-a-newly-cloned-project-516a69</td><td>tip = PR head 9bb86b77</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/928">#928</a></td><td class="sha"><code>6391fb53</code></td><td class="br"><code>wtgui/approvals-are-not-showing-up-in-the-a30f8d</code></td><td class="tree">approvals-are-not-showing-up-in-the-a30f8d</td><td>tip = PR head d26f57fe</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/931">#931</a></td><td class="sha"><code>f22ccdb1</code></td><td class="br"><code>wtgui/build-the-three-tree-kinds-and-the-f44376</code></td><td class="tree">build-the-three-tree-kinds-and-the-f44376</td><td>tip = PR head 59a92366</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/932">#932</a></td><td class="sha"><code>197833c3</code></td><td class="br"><code>wtgui/add-tools-measure-console-resize-release-aee5ab</code></td><td class="tree">add-tools-measure-console-resize-release-aee5ab</td><td>tip = PR head a544bcf0</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/933">#933</a></td><td class="sha"><code>bd56cd98</code></td><td class="br"><code>wtgui/fix-the-console-corner-s-release-bounce-c559c1</code></td><td class="tree">fix-the-console-corner-s-release-bounce-c559c1</td><td>tip = PR head 7a4ea9e0</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/934">#934</a></td><td class="sha"><code>8e6beb71</code></td><td class="br"><code>wtgui/refine-the-three-kind-model-that-pr-931-f05863</code></td><td class="tree">refine-the-three-kind-model-that-pr-931-f05863</td><td>tip = PR head 9c70f7cf</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/935">#935</a></td><td class="sha"><code>7598033e</code></td><td class="br"><code>wtgui/continue-the-console-corner-s-second-7e5da4</code></td><td class="tree">continue-the-console-corner-s-second-7e5da4</td><td>tip = PR head 45e32911</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/936">#936</a></td><td class="sha"><code>d9040f06</code></td><td class="br"><code>wtgui/perf-log-opt-in</code></td><td class="tree">perf-log-opt-in</td><td>tip = PR head 45506dbd</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/940">#940</a></td><td class="sha"><code>db287788</code></td><td class="br"><code>wtgui/split-public-style-css-into-per-surface-b626df</code></td><td class="tree">split-public-style-css-into-per-surface-b626df</td><td>tip = PR head 0f89a659</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/941">#941</a></td><td class="sha"><code>bcb27eda</code></td><td class="br"><code>wtgui/row-400-is-the-complete-brief-a-settled-9f2e0e</code></td><td class="tree">row-400-is-the-complete-brief-a-settled-9f2e0e</td><td>tip = PR head e205d43a</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/942">#942</a></td><td class="sha"><code>69c9ce1c</code></td><td class="br"><code>wtgui/panel-load-batch</code></td><td class="tree">panel-load-batch</td><td>tip = PR head 2e3f929b</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/943">#943</a></td><td class="sha"><code>ef80d92d</code></td><td class="br"><code>wtgui/row-401-is-the-research-brief-you-asked-90a37b</code></td><td class="tree">row-401-is-the-research-brief-you-asked-90a37b</td><td>tip = PR head 4e606a13</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/946">#946</a></td><td class="sha"><code>3216c0f8</code></td><td class="br"><code>wtgui/queue-card-every-agent-on-its-own-line-71b771</code></td><td class="tree">queue-card-every-agent-on-its-own-line-71b771</td><td>tip = PR head 20d46fcd</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/949">#949</a></td><td class="sha"><code>dd8475c4</code></td><td class="br"><code>wtgui/make-the-kind-column-name-what-a-tree-87bc8d</code></td><td class="tree">make-the-kind-column-name-what-a-tree-87bc8d</td><td>tip = PR head 960044f9</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/950">#950</a></td><td class="sha"><code>a3dbdec3</code></td><td class="br"><code>wtgui/settings-maintenance-batch</code></td><td class="tree">settings-maintenance-batch</td><td>tip = PR head 39b4709e</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/951">#951</a></td><td class="sha"><code>c7cf6da4</code></td><td class="br"><code>wtgui/maintenance-sessions-batch</code></td><td class="tree">maintenance-sessions-batch</td><td>tip = PR head 43ac360e</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/953">#953</a></td><td class="sha"><code>e79baebb</code></td><td class="br"><code>wtgui/fix-heap-oom</code></td><td class="tree">fix-heap-oom</td><td>tip = PR head 8b7bf41c</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/955">#955</a></td><td class="sha"><code>360d35ce</code></td><td class="br"><code>wtgui/maintenance-boot-lazy</code></td><td class="tree">maintenance-boot-lazy</td><td>tip = PR head 00dab2c3</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/962">#962</a></td><td class="sha"><code>163bfaab</code></td><td class="br"><code>wtgui/read-row-693-s-detail-first-and-follow-70f116</code></td><td class="tree">read-row-693-s-detail-first-and-follow-70f116</td><td>tip = PR head 61b4ff44</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/963">#963</a></td><td class="sha"><code>d5722a12</code></td><td class="br"><code>wtgui/this-row-is-the-403-trigger-and-it-has-e5b64d</code></td><td class="tree">this-row-is-the-403-trigger-and-it-has-e5b64d</td><td>2 docs commits patch-equivalent in main; only the 1.197.9 bump was left</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/965">#965</a></td><td class="sha"><code>34d27f29</code></td><td class="br"><code>wtgui/experiment-2-on-the-403-a96eae</code></td><td class="tree">experiment-2-on-the-403-a96eae</td><td>all changed files byte-identical at merge 34d27f29</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/987">#987</a></td><td class="sha"><code>7ce140f8</code></td><td class="br"><code>wtgui/this-tree-starts-at-the-branch-that-2e335d</code></td><td class="tree">this-tree-starts-at-the-branch-that-2e335d</td><td>tip = PR head ce17d4ed</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/988">#988</a></td><td class="sha"><code>58585400</code></td><td class="br"><code>wtgui/an-assistant-spawned-tree-carries-no-9ac8cd</code></td><td class="tree">an-assistant-spawned-tree-carries-no-9ac8cd</td><td>tip = PR head 2c7014dc</td></tr>
+</tbody></table></div>
+<p class="sub">One more tree, PR #989's, lost its branch and its git registration, but its directory could not be deleted (<code>Device or resource busy</code>), so the directory stays for the panel's own teardown. Three other trees left the list because the panel released them when their jobs finished (not this run), and three new trees were cut by other rows while this run measured; the net before/after is 183 to 138.</p>
+
+<h2>The two pre-rebase trees named by the row - kept, not released</h2>
+<p>Both are clean and both PRs are MERGED, so they look releasable. They are not: each branch carries one commit that no PR carries, and its text is not what landed. The landed PR head had the allowlist entry with the wording main still carries; the local branch has a different wording, so applying it would duplicate the entry.</p>
+<table>
+<thead><tr><th>PR</th><th>branch head</th><th>PR head</th><th>branch commits (git cherry -v origin/main)</th><th>verdict</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/978">#978</a></td><td class="sha"><code>5a4410ae</code></td><td class="sha"><code>04297b36</code></td><td><code>- aa5e3b8c</code> Prove the rewritten-branch tree held nothing<br><code>+ 89d250ee</code> chore 1.201.1<br><code>+ 5a4410ae</code> Record the reap test's fixture in the path allowlist</td><td class="warn">kept - the 5a4410ae allowlist line is not in main; main has an equivalent line for the same test under the 04297b36 wording</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/979">#979</a></td><td class="sha"><code>6d959cc5</code></td><td class="sha"><code>42f1cc39</code></td><td><code>- cb21cce0</code> PR 977 was landed<br><code>+ d24ddd65</code> chore 1.201.2<br><code>- 12c7a7cb</code> note the version bump<br><code>+ 6d959cc5</code> take the machine path out and allow the fixture</td><td class="warn">kept - 6d959cc5's report sentence names 1.201.2 where main names 1.201.5, and its allowlist line differs from the landed one</td></tr>
+</tbody></table>
+<p>The only differences between each branch and its landed merge commit are the version string and one allowlist justification line. That is a superseded copy in substance, but rule 3 ("any tree holding commits that no PR carries") is exact, and the reader can drop these two knowingly rather than have this run guess.</p>
+
+<h2>Other merged-PR trees that stay</h2>
+<table>
+<thead><tr><th>PR</th><th>branch</th><th>ahead</th><th>why it stays</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/937">#937</a></td><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>48</td><td>31 of 33 commits are not patch-equivalent in main; the branch holds work no merged PR carries</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/944">#944</a></td><td><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>80</td><td>50 of 53 commits are not patch-equivalent; keep</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/816">#816</a></td><td><code>wtgui/two-fixes-to-the-collision-card-in-this-6093c5</code></td><td>3</td><td>12 untracked files in the tree; not clean</td></tr>
+<tr><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/793">#793</a></td><td><code>wtgui/initiatives-the-branch-name-links-to-its-67f4d5</code></td><td>4</td><td>1 untracked file; not clean</td></tr>
+</tbody></table>
+<h2>Surviving trees and why each stays (138)</h2>
+<div class="scroll"><table>
+<thead><tr><th>branch</th><th>ahead</th><th>on origin</th><th>PR</th><th>reason it stays</th></tr></thead>
+<tbody>
+<tr><td class="br"><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>48</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/937">#937 merged</a></td><td>merged PR #937, but 31 of 33 commits are not represented in main</td></tr>
+<tr><td class="br"><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>80</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/944">#944 merged</a></td><td>merged PR #944, but 50 of 53 commits are not represented in main</td></tr>
+<tr><td class="br"><code>20261128_1452_TASK-551_read-row-551-s-detail-fi</code></td><td>2</td><td>no</td><td>none</td><td>no PR carries its 2 commits</td></tr>
+<tr><td class="br"><code>20261128_1813_TASK-689_read-row-689-s-detail-fi</code></td><td>2</td><td>no</td><td>none</td><td>no PR carries its 2 commits</td></tr>
+<tr><td class="br"><code>20261128_1945_TASK-630_settle-a-collision-betwe</code></td><td>2</td><td>no</td><td>none</td><td>no PR carries its 2 commits</td></tr>
+<tr><td class="br"><code>20261129_0357_TASK-740_an-assistant-spawned-tre</code></td><td>4</td><td>no</td><td>none</td><td>dirty: 14 modified, 0 untracked; no PR carries its 4 commits</td></tr>
+<tr><td class="br"><code>20261129_0412_TASK-739_a-charter-line-corrupts</code></td><td>2</td><td>no</td><td>none</td><td>no PR carries its 2 commits</td></tr>
+<tr><td class="br"><code>20261129_0515_TASK-738_release-a-finished-campa</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>20261129_0522_TASK-743_the-queue-drops-done-row</code></td><td>4</td><td>no</td><td>none</td><td>no PR carries its 4 commits</td></tr>
+<tr><td class="br"><code>20261129_0522_TASK-745_the-release-tag-v1.201.1</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>20261129_0611_TASK-741_two-worktrees-still-hold</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>20261129_0611_TASK-744_the-full-suite-is-not-ru</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>20261129_0638_TASK-736_one-report-page-no-code</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>main</code></td><td>0</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/18">#18 closed</a></td><td>kept</td></tr>
+<tr><td class="br"><code>wtgui/a-charter-line-corrupts-the-charter-040bef</code></td><td>3</td><td>no</td><td>none</td><td>no PR carries its 3 commits</td></tr>
+<tr><td class="br"><code>wtgui/console-jitter-deep-dive-diagnose-do-not-1b5c8b</code></td><td>4</td><td>no</td><td>none</td><td>no PR carries its 4 commits</td></tr>
+<tr><td class="br"><code>wtgui/cut-3-of-server-js-s-five-on-this-same-94da0d</code></td><td>20</td><td>no</td><td>none</td><td>no PR carries its 20 commits</td></tr>
+<tr><td class="br"><code>wtgui/cut-4-of-server-js-s-five-on-this-same-19ada7</code></td><td>23</td><td>no</td><td>none</td><td>no PR carries its 23 commits</td></tr>
+<tr><td class="br"><code>wtgui/cut-5-of-server-js-s-five-resumed-after-4a0749</code></td><td>26</td><td>no</td><td>none</td><td>no PR carries its 26 commits</td></tr>
+<tr><td class="br"><code>wtgui/cut-the-cold-load-freeze</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/fix-console-corner-second-defect-351a8b</code></td><td>0</td><td>no</td><td>none</td><td>dirty: 2 modified, 0 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/fix-folded-thought-row-flicker-while-4e2781</code></td><td>0</td><td>no</td><td>none</td><td>dirty: 6 modified, 0 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/implement-row-402-landing-brief-492ab8</code></td><td>0</td><td>no</td><td>none</td><td>dirty: 40 modified, 0 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/initiatives-the-branch-name-links-to-its-67f4d5</code></td><td>4</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/793">#793 merged</a></td><td>dirty: 0 modified, 1 untracked; merged PR #793, but 0 of 4 commits are not represented in main</td></tr>
+<tr><td class="br"><code>wtgui/maintenance-sessions</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/one-report-page-no-code-every-css-and-82bd37</code></td><td>0</td><td>no</td><td>none</td><td>live run holds it (job 47fd1cbf); no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/one-tree-is-left-holding-a-rewritten-bb896d</code></td><td>3</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/978">#978 merged</a></td><td>merged PR #978, but 2 of 3 commits are not represented in main</td></tr>
+<tr><td class="br"><code>wtgui/page-timing-survives-a-reload</code></td><td>0</td><td>no</td><td>none</td><td>dirty: 2360 modified, 1466 untracked; worktree is locked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/read-row-518-s-detail-first-0b559a</code></td><td>316</td><td>no</td><td>none</td><td>no PR carries its 316 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-520-s-detail-first-386c3e</code></td><td>321</td><td>no</td><td>none</td><td>no PR carries its 321 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-524-s-detail-first-00bb20</code></td><td>328</td><td>no</td><td>none</td><td>no PR carries its 328 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-526-s-detail-and-the-module-1d1bfd</code></td><td>17</td><td>no</td><td>none</td><td>no PR carries its 17 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-526-s-detail-first-2878e0</code></td><td>11</td><td>no</td><td>none</td><td>no PR carries its 11 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-and-cut-2-s-page-adef1d</code></td><td>30</td><td>no</td><td>none</td><td>no PR carries its 30 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-and-then-the-3d3a8c</code></td><td>27</td><td>no</td><td>none</td><td>no PR carries its 27 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-cut-1-s-page-e9c0ac</code></td><td>24</td><td>no</td><td>none</td><td>no PR carries its 24 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-first-and-this-is-82552d</code></td><td>32</td><td>no</td><td>none</td><td>no PR carries its 32 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-first-then-read-0ee05c</code></td><td>18</td><td>no</td><td>none</td><td>no PR carries its 18 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-then-cut-1-s-page-78529d</code></td><td>22</td><td>no</td><td>none</td><td>no PR carries its 22 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-547-s-detail-first-6334f7</code></td><td>307</td><td>no</td><td>none</td><td>no PR carries its 307 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-573-s-detail-first-95537b</code></td><td>317</td><td>no</td><td>none</td><td>no PR carries its 317 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-574-s-detail-first-5bb61c</code></td><td>316</td><td>no</td><td>none</td><td>no PR carries its 316 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-603-s-detail-first-d69993</code></td><td>11</td><td>no</td><td>none</td><td>no PR carries its 11 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-643-s-detail-first-d6521e</code></td><td>332</td><td>no</td><td>none</td><td>no PR carries its 332 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-all-three-6613a8</code></td><td>44</td><td>no</td><td>none</td><td>no PR carries its 44 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-both-585457</code></td><td>41</td><td>no</td><td>none</td><td>no PR carries its 41 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-five-pages-6bc9c3</code></td><td>60</td><td>no</td><td>none</td><td>no PR carries its 60 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-four-pages-955cb1</code></td><td>57</td><td>no</td><td>none</td><td>no PR carries its 57 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-last-page-32b247</code></td><td>48</td><td>no</td><td>none</td><td>no PR carries its 48 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-six-pages-8babca</code></td><td>62</td><td>no</td><td>none</td><td>no PR carries its 62 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-three-07fe54</code></td><td>54</td><td>no</td><td>none</td><td>no PR carries its 54 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-design-2b7901</code></td><td>76</td><td>no</td><td>none</td><td>no PR carries its 76 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-last-page-6ce71d</code></td><td>65</td><td>no</td><td>none</td><td>no PR carries its 65 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-last-page-d4e355</code></td><td>68</td><td>no</td><td>none</td><td>no PR carries its 68 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-last-two-c74bc7</code></td><td>72</td><td>no</td><td>none</td><td>no PR carries its 72 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-two-most-ec7514</code></td><td>79</td><td>no</td><td>none</td><td>no PR carries its 79 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-two-pages-9732f7</code></td><td>51</td><td>no</td><td>none</td><td>no PR carries its 51 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-your-17c7fe</code></td><td>38</td><td>no</td><td>none</td><td>no PR carries its 38 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-first-5cbaf8</code></td><td>32</td><td>no</td><td>none</td><td>no PR carries its 32 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-650-s-detail-first-including-7d0f2f</code></td><td>326</td><td>no</td><td>none</td><td>no PR carries its 326 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-660-s-detail-first-b21cb5</code></td><td>346</td><td>no</td><td>none</td><td>no PR carries its 346 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-662-s-detail-first-c12b64</code></td><td>2</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/957">#957 closed</a></td><td>kept</td></tr>
+<tr><td class="br"><code>wtgui/read-row-681-s-detail-first-it-carries-5cfa51</code></td><td>26</td><td>no</td><td>none</td><td>no PR carries its 26 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-689-s-detail-first-and-load-the-8f7a63</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-713-s-detail-first-then-the-two-27db80</code></td><td>30</td><td>no</td><td>none</td><td>no PR carries its 30 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-732-detail-before-landing-692c79</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/read-row-733-s-detail-first-593f9f</code></td><td>2</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/982">#982 closed</a></td><td>kept</td></tr>
+<tr><td class="br"><code>wtgui/read-row-737-and-waves-files-before-666bad</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/read-row-738-s-detail-first-973f17</code></td><td>81</td><td>no</td><td>none</td><td>no PR carries its 81 commits</td></tr>
+<tr><td class="br"><code>wtgui/release-a-finished-campaign-onto-main-12ee2f</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/report-only-row-nothing-lands-no-public-c7afbf</code></td><td>27</td><td>no</td><td>none</td><td>no PR carries its 27 commits</td></tr>
+<tr><td class="br"><code>wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</code></td><td>0</td><td>no</td><td>none</td><td>dirty: 0 modified, 1 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/row-402-is-the-complete-brief-a-landing-af33fa</code></td><td>58</td><td>no</td><td>none</td><td>no PR carries its 58 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-402-s-first-run-was-killed-at-its-2h-0a2a6b</code></td><td>25</td><td>no</td><td>none</td><td>no PR carries its 25 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-404-is-re-scoped-and-its-lane-is-641bbc</code></td><td>25</td><td>no</td><td>none</td><td>no PR carries its 25 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-405-is-the-complete-brief-review-the-dc1b96</code></td><td>4</td><td>no</td><td>none</td><td>no PR carries its 4 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-406-is-the-complete-brief-turnover-b57906</code></td><td>125</td><td>no</td><td>none</td><td>no PR carries its 125 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-411-is-the-complete-brief-the-turn-8c3221</code></td><td>7</td><td>no</td><td>none</td><td>no PR carries its 7 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-412-is-the-complete-brief-a-watchdog-dfe6da</code></td><td>10</td><td>no</td><td>none</td><td>no PR carries its 10 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-412-is-the-complete-brief-watchdog-ef231a</code></td><td>179</td><td>no</td><td>none</td><td>no PR carries its 179 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-416-is-the-complete-brief-the-808d2d</code></td><td>147</td><td>no</td><td>none</td><td>no PR carries its 147 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-419-is-the-complete-brief-a-refused-ef7aa9</code></td><td>157</td><td>no</td><td>none</td><td>no PR carries its 157 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-438-is-the-complete-brief-27-tools-597381</code></td><td>26</td><td>no</td><td>none</td><td>no PR carries its 26 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-443-is-the-complete-brief-the-queue-131c33</code></td><td>25</td><td>no</td><td>none</td><td>no PR carries its 25 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-444-is-the-complete-brief-the-board-9e1458</code></td><td>255</td><td>no</td><td>none</td><td>no PR carries its 255 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-445-is-the-complete-brief-break-the-ffbf80</code></td><td>114</td><td>no</td><td>none</td><td>no PR carries its 114 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-446-is-the-complete-brief-dissolve-f10ff3</code></td><td>120</td><td>no</td><td>none</td><td>no PR carries its 120 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-452-is-the-complete-brief-two-3603fa</code></td><td>155</td><td>no</td><td>none</td><td>no PR carries its 155 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-470-is-the-complete-brief-verify-7776fa</code></td><td>171</td><td>no</td><td>none</td><td>no PR carries its 171 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-489-is-the-complete-brief-three-8d950d</code></td><td>64</td><td>no</td><td>none</td><td>no PR carries its 64 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-491-is-the-complete-brief-implement-8844bc</code></td><td>111</td><td>no</td><td>none</td><td>no PR carries its 111 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-497-is-the-complete-brief-every-011b0e</code></td><td>117</td><td>no</td><td>none</td><td>no PR carries its 117 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-507-is-one-cut-of-the-module-13f27f</code></td><td>180</td><td>no</td><td>none</td><td>no PR carries its 180 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-507-is-the-complete-brief-one-cut-of-9757ed</code></td><td>66</td><td>no</td><td>none</td><td>no PR carries its 66 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-508-is-the-second-cut-of-lib-fa1eaa</code></td><td>198</td><td>no</td><td>none</td><td>no PR carries its 198 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-509-is-the-complete-brief-one-cut-of-0cce7c</code></td><td>104</td><td>no</td><td>none</td><td>dirty: 1 modified, 1 untracked; no PR carries its 104 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-509-is-the-complete-brief-one-cut-of-51673d</code></td><td>118</td><td>no</td><td>none</td><td>no PR carries its 118 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-512-is-the-second-cut-of-lib-restart-9cdf37</code></td><td>243</td><td>no</td><td>none</td><td>no PR carries its 243 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-513-is-one-cut-of-the-module-32d2d0</code></td><td>238</td><td>no</td><td>none</td><td>no PR carries its 238 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-514-is-the-second-cut-of-lib-2aca2b</code></td><td>239</td><td>no</td><td>none</td><td>no PR carries its 239 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-514-is-the-second-cut-of-lib-61ae03</code></td><td>246</td><td>no</td><td>none</td><td>no PR carries its 246 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-516-is-the-second-cut-of-routes-2afe1d</code></td><td>243</td><td>no</td><td>none</td><td>no PR carries its 243 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-516-is-the-second-cut-of-routes-8f3391</code></td><td>243</td><td>no</td><td>none</td><td>no PR carries its 243 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-521-is-the-first-cut-of-public-b5bc56</code></td><td>274</td><td>no</td><td>none</td><td>no PR carries its 274 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-523-is-the-first-cut-of-public-core-79e439</code></td><td>274</td><td>no</td><td>none</td><td>no PR carries its 274 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-525-is-the-complete-brief-split-62ca65</code></td><td>146</td><td>no</td><td>none</td><td>no PR carries its 146 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-525-is-the-complete-brief-split-e5d42c</code></td><td>73</td><td>no</td><td>none</td><td>no PR carries its 73 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-530-is-one-cut-of-the-module-6bca0b</code></td><td>174</td><td>no</td><td>none</td><td>no PR carries its 174 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-532-is-one-cut-of-the-module-6d404d</code></td><td>157</td><td>no</td><td>none</td><td>no PR carries its 157 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-533-is-one-cut-of-the-module-59290b</code></td><td>212</td><td>no</td><td>none</td><td>no PR carries its 212 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-538-is-one-cut-of-the-module-13f5d5</code></td><td>159</td><td>no</td><td>none</td><td>no PR carries its 159 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-539-is-one-cut-of-the-module-b5e8a7</code></td><td>280</td><td>no</td><td>none</td><td>no PR carries its 280 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-569-is-the-complete-brief-npm-test-4d29a0</code></td><td>124</td><td>no</td><td>none</td><td>no PR carries its 124 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-572-is-the-complete-brief-verify-css-9a1965</code></td><td>280</td><td>no</td><td>none</td><td>no PR carries its 280 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-578-is-the-complete-brief-get-api-6662da</code></td><td>129</td><td>no</td><td>none</td><td>no PR carries its 129 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-587-is-the-complete-brief-test-2ff6b4</code></td><td>152</td><td>no</td><td>none</td><td>no PR carries its 152 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-591-is-the-complete-brief-the-stall-5004a9</code></td><td>233</td><td>no</td><td>none</td><td>no PR carries its 233 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-677-detail-is-in-the-queue-file-f1cbe5</code></td><td>3</td><td>no</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/900">#900 closed</a></td><td>dirty: 3 modified, 0 untracked</td></tr>
+<tr><td class="br"><code>wtgui/scan-root-slim</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/settings-maintenance-api</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/settings-maintenance-panel</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/settle-a-collision-between-three-trees-1d987e</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-fix-is-done-and-must-not-be-redone-3b655d</code></td><td>3</td><td>no</td><td>none</td><td>no PR carries its 3 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-full-suite-is-not-runnable-as-one-3c2618</code></td><td>0</td><td>no</td><td>none</td><td>live run holds it (job af2cf2ec); dirty: 1 modified, 2 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-previous-run-on-this-row-died-on-the-aee9dc</code></td><td>4</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/979">#979 merged</a></td><td>merged PR #979, but 2 of 4 commits are not represented in main</td></tr>
+<tr><td class="br"><code>wtgui/the-queue-drops-done-rows-at-200-and-ed3dbe</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-queue-keeps-200-rows-per-assistant-2268c3</code></td><td>3</td><td>no</td><td>none</td><td>no PR carries its 3 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-re-proof-is-already-done-and-you-dd8a88</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-release-tag-v1-201-14-points-at-a-3f4f4f</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-tag-v1-201-14-names-a-commit-that-5acc73</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-turnover-chip-row-states-a-falsehood-040d1d</code></td><td>42</td><td>no</td><td>none</td><td>dirty: 14 modified, 0 untracked; no PR carries its 42 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-work-is-finished-and-pushed-it-has-4478f3</code></td><td>0</td><td>no</td><td>none</td><td>no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-work-is-on-this-branch-and-must-not-473763</code></td><td>81</td><td>no</td><td>none</td><td>no PR carries its 81 commits</td></tr>
+<tr><td class="br"><code>wtgui/this-is-a-port-not-a-release-and-the-row-dd5875</code></td><td>0</td><td>no</td><td>none</td><td>live run holds it (job 4f32cb18); no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/this-tree-starts-at-the-branch-that-bcef9e</code></td><td>81</td><td>no</td><td>none</td><td>no PR carries its 81 commits</td></tr>
+<tr><td class="br"><code>wtgui/trim-the-boot-scan</code></td><td>1</td><td>no</td><td>none</td><td>no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/two-fixes-to-the-collision-card-in-this-6093c5</code></td><td>3</td><td>yes</td><td><a href="https://github.com/JLRoper/agent-worktree-gui/pull/816">#816 merged</a></td><td>dirty: 0 modified, 12 untracked; merged PR #816, but 0 of 3 commits are not represented in main</td></tr>
+<tr><td class="br"><code>wtgui/two-worktrees-still-hold-the-pre-rebase-adde05</code></td><td>0</td><td>no</td><td>none</td><td>live run holds it (job 3f0cfd2d); no commits ahead of origin/main and no PR</td></tr>
+</tbody></table></div>
+<h2>Every worktree at the start (183)</h2>
+<p class="sub">The enumeration the brief asks for: one line per worktree with its branch, commits ahead of <code>origin/main</code>, whether the branch is on origin, the PR state, and what this run did with it. No open PR existed for any branch at the read.</p>
+<div class="scroll"><table>
+<thead><tr><th>branch</th><th>ahead</th><th>on origin</th><th>open PR</th><th>PR state</th><th>fate</th></tr></thead>
+<tbody>
+<tr><td class="br"><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>48</td><td>yes</td><td>no</td><td>#937 merged</td><td class="">kept - merged PR #937, but 31 of 33 commits are not represented in main</td></tr>
+<tr><td class="br"><code>20261127_2128_TASK-403_row-403-is-the-complete</code></td><td>80</td><td>yes</td><td>no</td><td>#944 merged</td><td class="">kept - merged PR #944, but 50 of 53 commits are not represented in main</td></tr>
+<tr><td class="br"><code>20261128_1452_TASK-551_read-row-551-s-detail-fi</code></td><td>2</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 2 commits</td></tr>
+<tr><td class="br"><code>20261128_1813_TASK-689_read-row-689-s-detail-fi</code></td><td>2</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 2 commits</td></tr>
+<tr><td class="br"><code>20261128_1945_TASK-630_settle-a-collision-betwe</code></td><td>2</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 2 commits</td></tr>
+<tr><td class="br"><code>20261129_0357_TASK-740_an-assistant-spawned-tre</code></td><td>4</td><td>no</td><td>no</td><td>-</td><td class="">kept - dirty: 14 modified, 0 untracked; no PR carries its 4 commits</td></tr>
+<tr><td class="br"><code>20261129_0412_TASK-739_a-charter-line-corrupts</code></td><td>2</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 2 commits</td></tr>
+<tr><td class="br"><code>20261129_0515_TASK-738_release-a-finished-campa</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>20261129_0522_TASK-743_the-queue-drops-done-row</code></td><td>4</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 4 commits</td></tr>
+<tr><td class="br"><code>20261129_0522_TASK-745_the-release-tag-v1.201.1</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>20261129_0611_TASK-741_two-worktrees-still-hold</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>20261129_0611_TASK-744_the-full-suite-is-not-ru</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>main</code></td><td>0</td><td>yes</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/a-charter-line-corrupts-the-charter-040bef</code></td><td>3</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 3 commits</td></tr>
+<tr><td class="br"><code>wtgui/add-tools-measure-console-resize-release-aee5ab</code></td><td>2</td><td>yes</td><td>no</td><td>#932 merged</td><td class="ok">released - PR #932</td></tr>
+<tr><td class="br"><code>wtgui/an-assistant-spawned-tree-carries-no-9ac8cd</code></td><td>3</td><td>no</td><td>no</td><td>#988 merged</td><td class="ok">released - PR #988</td></tr>
+<tr><td class="br"><code>wtgui/approvals-are-not-showing-up-in-the-a30f8d</code></td><td>2</td><td>yes</td><td>no</td><td>#928 merged</td><td class="ok">released - PR #928</td></tr>
+<tr><td class="br"><code>wtgui/build-the-collisions-button-for-the-303886</code></td><td>4</td><td>yes</td><td>no</td><td>#922 merged</td><td class="ok">released - PR #922</td></tr>
+<tr><td class="br"><code>wtgui/build-the-permissions-header-button-here-cff1fc</code></td><td>5</td><td>yes</td><td>no</td><td>#920 merged</td><td class="ok">released - PR #920</td></tr>
+<tr><td class="br"><code>wtgui/build-the-three-tree-kinds-and-the-f44376</code></td><td>2</td><td>yes</td><td>no</td><td>#931 merged</td><td class="ok">released - PR #931</td></tr>
+<tr><td class="br"><code>wtgui/close-the-four-latent-console-corner-f38d1b</code></td><td>2</td><td>yes</td><td>no</td><td>#911 merged</td><td class="ok">released - PR #911</td></tr>
+<tr><td class="br"><code>wtgui/console-jitter-deep-dive-diagnose-do-not-1b5c8b</code></td><td>4</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 4 commits</td></tr>
+<tr><td class="br"><code>wtgui/continue-the-console-corner-s-second-7e5da4</code></td><td>3</td><td>yes</td><td>no</td><td>#935 merged</td><td class="ok">released - PR #935</td></tr>
+<tr><td class="br"><code>wtgui/cut-3-of-server-js-s-five-on-this-same-94da0d</code></td><td>20</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 20 commits</td></tr>
+<tr><td class="br"><code>wtgui/cut-4-of-server-js-s-five-on-this-same-19ada7</code></td><td>23</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 23 commits</td></tr>
+<tr><td class="br"><code>wtgui/cut-5-of-server-js-s-five-resumed-after-4a0749</code></td><td>26</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 26 commits</td></tr>
+<tr><td class="br"><code>wtgui/cut-the-cold-load-freeze</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/experiment-2-on-the-403-a96eae</code></td><td>1</td><td>yes</td><td>no</td><td>#965 merged</td><td class="ok">released - PR #965</td></tr>
+<tr><td class="br"><code>wtgui/fix-console-corner-second-defect-351a8b</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - dirty: 2 modified, 0 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/fix-folded-thought-row-flicker-while-4e2781</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - dirty: 6 modified, 0 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/fix-heap-oom</code></td><td>2</td><td>yes</td><td>no</td><td>#953 merged</td><td class="ok">released - PR #953</td></tr>
+<tr><td class="br"><code>wtgui/fix-the-console-corner-s-release-bounce-c559c1</code></td><td>1</td><td>yes</td><td>no</td><td>#933 merged</td><td class="ok">released - PR #933</td></tr>
+<tr><td class="br"><code>wtgui/implement-row-402-landing-brief-492ab8</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - dirty: 40 modified, 0 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/initiatives-the-branch-name-links-to-its-67f4d5</code></td><td>4</td><td>yes</td><td>no</td><td>#793 merged</td><td class="">kept - dirty: 0 modified, 1 untracked; merged PR #793, but 0 of 4 commits are not represented in main</td></tr>
+<tr><td class="br"><code>wtgui/land-a-proven-charter-fix-whose-pr-is-62d391</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="warn">left the list when its panel job finished (not this run)</td></tr>
+<tr><td class="br"><code>wtgui/land-a-proven-fix-and-note-why-this-tree-2249c7</code></td><td>9</td><td>yes</td><td>no</td><td>#991 merged</td><td class="warn">left the list when its panel job finished (not this run)</td></tr>
+<tr><td class="br"><code>wtgui/maintenance-boot-lazy</code></td><td>2</td><td>yes</td><td>no</td><td>#955 merged</td><td class="ok">released - PR #955</td></tr>
+<tr><td class="br"><code>wtgui/maintenance-sessions</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/maintenance-sessions-batch</code></td><td>4</td><td>yes</td><td>no</td><td>#951 merged</td><td class="ok">released - PR #951</td></tr>
+<tr><td class="br"><code>wtgui/make-a-stuck-turn-reapable-in-the-panel-21fcf1</code></td><td>1</td><td>yes</td><td>no</td><td>#925 merged</td><td class="ok">released - PR #925</td></tr>
+<tr><td class="br"><code>wtgui/make-the-kind-column-name-what-a-tree-87bc8d</code></td><td>4</td><td>yes</td><td>no</td><td>#949 merged</td><td class="ok">released - PR #949</td></tr>
+<tr><td class="br"><code>wtgui/one-tree-is-left-holding-a-rewritten-bb896d</code></td><td>3</td><td>yes</td><td>no</td><td>#978 merged</td><td class="">kept - merged PR #978, but 2 of 3 commits are not represented in main</td></tr>
+<tr><td class="br"><code>wtgui/page-timing-survives-a-reload</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - dirty: 2360 modified, 1466 untracked; worktree is locked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/panel-load-batch</code></td><td>4</td><td>yes</td><td>no</td><td>#942 merged</td><td class="ok">released - PR #942</td></tr>
+<tr><td class="br"><code>wtgui/perf-log-opt-in</code></td><td>2</td><td>yes</td><td>no</td><td>#936 merged</td><td class="ok">released - PR #936</td></tr>
+<tr><td class="br"><code>wtgui/queue-card-every-agent-on-its-own-line-71b771</code></td><td>3</td><td>yes</td><td>no</td><td>#946 merged</td><td class="ok">released - PR #946</td></tr>
+<tr><td class="br"><code>wtgui/re-issue-of-354-third-cut-ae2952</code></td><td>4</td><td>yes</td><td>no</td><td>#924 merged</td><td class="ok">released - PR #924</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-295-first-it-carries-the-614492</code></td><td>3</td><td>yes</td><td>no</td><td>#893 merged</td><td class="ok">released - PR #893</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-296-first-it-carries-the-868811</code></td><td>5</td><td>yes</td><td>no</td><td>#903 merged</td><td class="ok">released - PR #903</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-297-first-it-carries-both-578ee7</code></td><td>2</td><td>yes</td><td>no</td><td>#896 merged</td><td class="ok">released - PR #896</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-300-first-b97581</code></td><td>1</td><td>yes</td><td>no</td><td>#898 merged</td><td class="ok">released - PR #898</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-301-first-123014</code></td><td>1</td><td>yes</td><td>no</td><td>#899 merged</td><td class="ok">released - PR #899</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-310-first-bb5aa4</code></td><td>4</td><td>yes</td><td>no</td><td>#901 merged</td><td class="ok">released - PR #901</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-311-first-88efbf</code></td><td>4</td><td>yes</td><td>no</td><td>#902 merged</td><td class="ok">released - PR #902</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-314-first-8ab138</code></td><td>2</td><td>yes</td><td>no</td><td>#904 merged</td><td class="ok">released - PR #904</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-315-first-c03227</code></td><td>2</td><td>yes</td><td>no</td><td>#905 merged</td><td class="ok">released - PR #905</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-316-first-then-read-both-d1f9bc</code></td><td>8</td><td>yes</td><td>no</td><td>#908 merged</td><td class="ok">released - PR #908</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-319-first-92cdd3</code></td><td>3</td><td>yes</td><td>no</td><td>#910 merged</td><td class="ok">released - PR #910</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-323-first-its-detail-now-e16365</code></td><td>3</td><td>yes</td><td>no</td><td>#914 merged</td><td class="ok">released - PR #914</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-327-first-and-read-lib-2d47da</code></td><td>2</td><td>yes</td><td>no</td><td>#916 merged</td><td class="ok">released - PR #916</td></tr>
+<tr><td class="br"><code>wtgui/read-queue-row-332-first-74fa36</code></td><td>3</td><td>yes</td><td>no</td><td>#921 merged</td><td class="ok">released - PR #921</td></tr>
+<tr><td class="br"><code>wtgui/read-row-518-s-detail-first-0b559a</code></td><td>316</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 316 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-520-s-detail-first-386c3e</code></td><td>321</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 321 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-524-s-detail-first-00bb20</code></td><td>328</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 328 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-526-s-detail-and-the-module-1d1bfd</code></td><td>17</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 17 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-526-s-detail-first-2878e0</code></td><td>11</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 11 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-and-cut-2-s-page-adef1d</code></td><td>30</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 30 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-and-then-the-3d3a8c</code></td><td>27</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 27 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-cut-1-s-page-e9c0ac</code></td><td>24</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 24 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-first-and-this-is-82552d</code></td><td>32</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 32 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-first-then-read-0ee05c</code></td><td>18</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 18 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-528-s-detail-then-cut-1-s-page-78529d</code></td><td>22</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 22 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-547-s-detail-first-6334f7</code></td><td>307</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 307 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-573-s-detail-first-95537b</code></td><td>317</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 317 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-574-s-detail-first-5bb61c</code></td><td>316</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 316 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-603-s-detail-first-d69993</code></td><td>11</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 11 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-643-s-detail-first-d6521e</code></td><td>332</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 332 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-all-three-6613a8</code></td><td>44</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 44 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-both-585457</code></td><td>41</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 41 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-five-pages-6bc9c3</code></td><td>60</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 60 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-four-pages-955cb1</code></td><td>57</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 57 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-last-page-32b247</code></td><td>48</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 48 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-six-pages-8babca</code></td><td>62</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 62 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-its-three-07fe54</code></td><td>54</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 54 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-design-2b7901</code></td><td>76</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 76 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-last-page-6ce71d</code></td><td>65</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 65 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-last-page-d4e355</code></td><td>68</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 68 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-last-two-c74bc7</code></td><td>72</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 72 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-two-most-ec7514</code></td><td>79</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 79 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-the-two-pages-9732f7</code></td><td>51</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 51 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-and-your-17c7fe</code></td><td>38</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 38 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-644-s-detail-first-5cbaf8</code></td><td>32</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 32 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-650-s-detail-first-including-7d0f2f</code></td><td>326</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 326 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-660-s-detail-first-b21cb5</code></td><td>346</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 346 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-662-s-detail-first-c12b64</code></td><td>2</td><td>yes</td><td>no</td><td>#957 closed</td><td class="">kept - kept</td></tr>
+<tr><td class="br"><code>wtgui/read-row-681-s-detail-first-it-carries-5cfa51</code></td><td>26</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 26 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-689-s-detail-first-and-load-the-8f7a63</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-693-s-detail-first-and-follow-70f116</code></td><td>45</td><td>yes</td><td>no</td><td>#962 merged</td><td class="ok">released - PR #962</td></tr>
+<tr><td class="br"><code>wtgui/read-row-713-s-detail-first-then-the-two-27db80</code></td><td>30</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 30 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-732-detail-before-landing-692c79</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/read-row-733-s-detail-first-593f9f</code></td><td>2</td><td>yes</td><td>no</td><td>#982 closed</td><td class="">kept - kept</td></tr>
+<tr><td class="br"><code>wtgui/read-row-737-and-waves-files-before-666bad</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/read-row-738-s-detail-first-973f17</code></td><td>81</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 81 commits</td></tr>
+<tr><td class="br"><code>wtgui/read-row-742-s-detail-first-it-carries-87892b</code></td><td>4</td><td>yes</td><td>no</td><td>#989 merged</td><td class="ok">branch deleted - PR #989 (directory held by Windows)</td></tr>
+<tr><td class="br"><code>wtgui/refine-the-three-kind-model-that-pr-931-f05863</code></td><td>3</td><td>yes</td><td>no</td><td>#934 merged</td><td class="ok">released - PR #934</td></tr>
+<tr><td class="br"><code>wtgui/release-a-finished-campaign-onto-main-12ee2f</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/remove-the-human-button-from-the-f302c9</code></td><td>3</td><td>yes</td><td>no</td><td>#923 merged</td><td class="ok">released - PR #923</td></tr>
+<tr><td class="br"><code>wtgui/report-only-row-nothing-lands-no-public-c7afbf</code></td><td>27</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 27 commits</td></tr>
+<tr><td class="br"><code>wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - dirty: 0 modified, 1 untracked; no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/row-400-is-the-complete-brief-a-settled-9f2e0e</code></td><td>3</td><td>yes</td><td>no</td><td>#941 merged</td><td class="ok">released - PR #941</td></tr>
+<tr><td class="br"><code>wtgui/row-401-is-the-research-brief-you-asked-90a37b</code></td><td>5</td><td>yes</td><td>no</td><td>#943 merged</td><td class="ok">released - PR #943</td></tr>
+<tr><td class="br"><code>wtgui/row-402-is-the-complete-brief-a-landing-af33fa</code></td><td>58</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 58 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-402-s-first-run-was-killed-at-its-2h-0a2a6b</code></td><td>25</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 25 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-404-is-re-scoped-and-its-lane-is-641bbc</code></td><td>25</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 25 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-405-is-the-complete-brief-review-the-dc1b96</code></td><td>4</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 4 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-406-is-the-complete-brief-turnover-b57906</code></td><td>125</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 125 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-411-is-the-complete-brief-the-turn-8c3221</code></td><td>7</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 7 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-412-is-the-complete-brief-a-watchdog-dfe6da</code></td><td>10</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 10 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-412-is-the-complete-brief-watchdog-ef231a</code></td><td>179</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 179 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-416-is-the-complete-brief-the-808d2d</code></td><td>147</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 147 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-419-is-the-complete-brief-a-refused-ef7aa9</code></td><td>157</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 157 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-438-is-the-complete-brief-27-tools-597381</code></td><td>26</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 26 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-443-is-the-complete-brief-the-queue-131c33</code></td><td>25</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 25 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-444-is-the-complete-brief-the-board-9e1458</code></td><td>255</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 255 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-445-is-the-complete-brief-break-the-ffbf80</code></td><td>114</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 114 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-446-is-the-complete-brief-dissolve-f10ff3</code></td><td>120</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 120 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-452-is-the-complete-brief-two-3603fa</code></td><td>155</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 155 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-470-is-the-complete-brief-verify-7776fa</code></td><td>171</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 171 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-489-is-the-complete-brief-three-8d950d</code></td><td>64</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 64 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-491-is-the-complete-brief-implement-8844bc</code></td><td>111</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 111 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-497-is-the-complete-brief-every-011b0e</code></td><td>117</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 117 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-507-is-one-cut-of-the-module-13f27f</code></td><td>180</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 180 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-507-is-the-complete-brief-one-cut-of-9757ed</code></td><td>66</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 66 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-508-is-the-second-cut-of-lib-fa1eaa</code></td><td>198</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 198 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-509-is-the-complete-brief-one-cut-of-0cce7c</code></td><td>104</td><td>no</td><td>no</td><td>-</td><td class="">kept - dirty: 1 modified, 1 untracked; no PR carries its 104 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-509-is-the-complete-brief-one-cut-of-51673d</code></td><td>118</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 118 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-512-is-the-second-cut-of-lib-restart-9cdf37</code></td><td>243</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 243 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-513-is-one-cut-of-the-module-32d2d0</code></td><td>238</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 238 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-514-is-the-second-cut-of-lib-2aca2b</code></td><td>239</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 239 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-514-is-the-second-cut-of-lib-61ae03</code></td><td>246</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 246 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-516-is-the-second-cut-of-routes-2afe1d</code></td><td>243</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 243 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-516-is-the-second-cut-of-routes-8f3391</code></td><td>243</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 243 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-521-is-the-first-cut-of-public-b5bc56</code></td><td>274</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 274 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-523-is-the-first-cut-of-public-core-79e439</code></td><td>274</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 274 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-525-is-the-complete-brief-split-62ca65</code></td><td>146</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 146 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-525-is-the-complete-brief-split-e5d42c</code></td><td>73</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 73 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-530-is-one-cut-of-the-module-6bca0b</code></td><td>174</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 174 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-532-is-one-cut-of-the-module-6d404d</code></td><td>157</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 157 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-533-is-one-cut-of-the-module-59290b</code></td><td>212</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 212 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-538-is-one-cut-of-the-module-13f5d5</code></td><td>159</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 159 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-539-is-one-cut-of-the-module-b5e8a7</code></td><td>280</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 280 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-569-is-the-complete-brief-npm-test-4d29a0</code></td><td>124</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 124 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-572-is-the-complete-brief-verify-css-9a1965</code></td><td>280</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 280 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-578-is-the-complete-brief-get-api-6662da</code></td><td>129</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 129 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-587-is-the-complete-brief-test-2ff6b4</code></td><td>152</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 152 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-591-is-the-complete-brief-the-stall-5004a9</code></td><td>233</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 233 commits</td></tr>
+<tr><td class="br"><code>wtgui/row-677-detail-is-in-the-queue-file-f1cbe5</code></td><td>3</td><td>no</td><td>no</td><td>#900 closed</td><td class="">kept - dirty: 3 modified, 0 untracked</td></tr>
+<tr><td class="br"><code>wtgui/scan-root-slim</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/settings-maintenance-api</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/settings-maintenance-batch</code></td><td>5</td><td>yes</td><td>no</td><td>#950 merged</td><td class="ok">released - PR #950</td></tr>
+<tr><td class="br"><code>wtgui/settings-maintenance-panel</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/settle-a-collision-between-three-trees-1d987e</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/simplify-auto-allowed-review-card-layout-8483b1</code></td><td>3</td><td>yes</td><td>no</td><td>#823 merged</td><td class="ok">released - PR #823</td></tr>
+<tr><td class="br"><code>wtgui/split-public-style-css-into-per-surface-b626df</code></td><td>1</td><td>yes</td><td>no</td><td>#940 merged</td><td class="ok">released - PR #940</td></tr>
+<tr><td class="br"><code>wtgui/the-defect-is-already-fixed-do-not-touch-f7f14f</code></td><td>2</td><td>yes</td><td>no</td><td>-</td><td class="warn">left the list when its panel job finished (not this run)</td></tr>
+<tr><td class="br"><code>wtgui/the-fix-is-done-and-must-not-be-redone-3b655d</code></td><td>3</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 3 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-full-suite-is-not-runnable-as-one-3c2618</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - live run holds it (job af2cf2ec); no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-host-chip-on-a-newly-cloned-project-516a69</code></td><td>2</td><td>yes</td><td>no</td><td>#927 merged</td><td class="ok">released - PR #927</td></tr>
+<tr><td class="br"><code>wtgui/the-previous-run-on-this-row-died-on-the-aee9dc</code></td><td>4</td><td>yes</td><td>no</td><td>#979 merged</td><td class="">kept - merged PR #979, but 2 of 4 commits are not represented in main</td></tr>
+<tr><td class="br"><code>wtgui/the-queue-drops-done-rows-at-200-and-ed3dbe</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-queue-keeps-200-rows-per-assistant-2268c3</code></td><td>3</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 3 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-re-proof-is-already-done-and-you-dd8a88</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-release-tag-v1-201-14-points-at-a-3f4f4f</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-tag-v1-201-14-names-a-commit-that-5acc73</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-turnover-chip-row-states-a-falsehood-040d1d</code></td><td>42</td><td>no</td><td>no</td><td>-</td><td class="">kept - dirty: 14 modified, 0 untracked; no PR carries its 42 commits</td></tr>
+<tr><td class="br"><code>wtgui/the-work-is-finished-and-pushed-it-has-4478f3</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - no commits ahead of origin/main and no PR</td></tr>
+<tr><td class="br"><code>wtgui/the-work-is-on-this-branch-and-must-not-473763</code></td><td>81</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 81 commits</td></tr>
+<tr><td class="br"><code>wtgui/this-row-is-the-403-trigger-and-it-has-e5b64d</code></td><td>3</td><td>yes</td><td>no</td><td>#963 merged</td><td class="ok">released - PR #963</td></tr>
+<tr><td class="br"><code>wtgui/this-tree-starts-at-the-branch-that-2e335d</code></td><td>3</td><td>yes</td><td>no</td><td>#987 merged</td><td class="ok">released - PR #987</td></tr>
+<tr><td class="br"><code>wtgui/this-tree-starts-at-the-branch-that-bcef9e</code></td><td>81</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 81 commits</td></tr>
+<tr><td class="br"><code>wtgui/trim-the-boot-scan</code></td><td>1</td><td>no</td><td>no</td><td>-</td><td class="">kept - no PR carries its 1 commits</td></tr>
+<tr><td class="br"><code>wtgui/two-fixes-to-the-collision-card-in-this-6093c5</code></td><td>3</td><td>yes</td><td>no</td><td>#816 merged</td><td class="">kept - dirty: 0 modified, 12 untracked; merged PR #816, but 0 of 3 commits are not represented in main</td></tr>
+<tr><td class="br"><code>wtgui/two-worktrees-still-hold-the-pre-rebase-adde05</code></td><td>0</td><td>no</td><td>no</td><td>-</td><td class="">kept - live run holds it (job 3f0cfd2d); no commits ahead of origin/main and no PR</td></tr>
+</tbody></table></div>
+
+<h2>Method and proof</h2>
+<pre>git worktree list --porcelain          -> 183 worktrees at the start
+git worktree list | wc -l              -> 183 before, 138 after
+git ls-remote --heads origin           -> 560 branch refs, joined by branch name
+gh pr list --state all --limit 1000    -> 992 PRs, joined by headRefName
+curl -m 8 http://127.0.0.1:7331/api/jobs -> running cwds excluded from release
+git cherry -v origin/main &lt;branch&gt;      -> patch-equivalence for rebased copies
+git merge-base --is-ancestor &lt;merge&gt; origin/main -> landed, not just closed
+git diff &lt;merge&gt; &lt;branch&gt; --name-only  -> files compared byte for byte</pre>
+<p>Per tree, the proof is one of: the branch tip equals the merged PR's head; the branch's cumulative patch-id equals the patch the merge carried; or every file the branch changes is byte-identical at the merge commit. A tree failing all three stayed, even with a merged PR.</p>
+<p>The three trees that left the list on their own were the panel's releases of runs that finished during this read (jobs <code>cc0368a0</code>, <code>f8ef28e7</code> and <code>b2c74016</code>); they are not counted in the 44.</p>
+<footer>Report written by this run in <code>.worktrees/two-worktrees-still-hold-the-pre-rebase-adde05</code> on 2026-11-29 2026-11-29 06:55. The counts are a snapshot: other rows cut and release trees while this page was written. Committed with this branch and merged into <code>20261129_0611_TASK-741_two-worktrees-still-hold</code> locally, not pushed.</footer>
+</main>
+</body>
+</html>
