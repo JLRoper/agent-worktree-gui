@@ -40,6 +40,8 @@ has read it.
 | POST /api/assistant/queue | a card: edit, and wave to join or leave |
 | POST /api/initiatives/move | a tree: action add or remove |
 
+The batched gate: `npm run test:batches` runs the suite as four bounded `node --test --test-force-exit` batches from `tools/test-batches.mjs`, and `npm run test:batch1` through `test:batch4` run one batch each.
+
 ## Long version
 
 The two-list diagram, the per-assistant id hazard, the member key and a worked example:
