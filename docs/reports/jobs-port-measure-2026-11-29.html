@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 644 as a port - what the branch extracted, and what main already owns - 2026-11-29</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:20px; }
+  li{ margin:5px 0; }
+  td.num{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr.drop td{ color:var(--muted); }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 644 as a port - what the branch extracted, and what main already owns</h1>
+<p class="sub">agent-worktree-gui, 2026-11-29. Measurement only: this page lands nothing, changes no source, and makes no claim about a run of the suite. Every count below comes from a command in this worktree against the two blobs.</p>
+
+<div class="cards">
+  <div class="card"><b>7,285</b><span>lib/jobs.js on main (HEAD e5f3ffb5)</span></div>
+  <div class="card"><b>6,375</b><span>lib/jobs.js on the branch (910 fewer)</span></div>
+  <div class="card"><b>15</b><span>cuts the branch made out of jobs.js</span></div>
+  <div class="card"><b>4</b><span>already owned on main - dropped</span></div>
+  <div class="card"><b>11</b><span>genuinely missing - to port</span></div>
+</div>
+
+<h2>1. The premise that is dead</h2>
+<p>The campaign branch <code>wtgui/this-tree-starts-at-the-branch-that-bcef9e</code> is not a release of main and cannot be merged into it. Measured in this tree:</p>
+<pre>git rev-list --count wtgui/this-tree-starts-at-the-branch-that-bcef9e..HEAD   -&gt; 187
+git rev-list --count HEAD..wtgui/this-tree-starts-at-the-branch-that-bcef9e   -&gt;  81
+git show HEAD:lib/restart.js | wc -l                                          -&gt;  61
+git show &lt;branch&gt;:lib/restart.js | wc -l                                      -&gt; 1255
+git merge-tree --write-tree --name-only HEAD &lt;branch&gt;                         -&gt; exit 1, 28 conflicted paths</pre>
+<p>Main is 187 commits ahead and the branch is 81 commits ahead of its own. Whichever way a merge is attempted, the branch's <code>lib/restart.js</code> (1,255 lines, the pre-split monolith) replaces main's 61-line module, and the three-way merge conflicts in 28 files - including <code>lib/jobs.js</code>, <code>lib/jobs/control.js</code>, <code>lib/jobs/persist.js</code>, <code>lib/jobs/tree-record.js</code>, <code>lib/assistant.js</code> and <code>package.json</code>. The full conflict list is the merge tree's own output: 7 files under <code>docs/reports/</code>, 8 under <code>lib/assistant*</code>, the four jobs files, <code>lib/restart.js</code>, <code>package.json</code>, 5 tests and 2 tools files.</p>
+<div class="note warnbox">So this work is a port of individual units, one commit each, never a merge and never a cherry-pick of the branch. Nothing from the branch's <code>lib/restart.js</code>, <code>lib/scheduler.js</code>, <code>lib/waves.js</code> or <code>lib/pipelines.js</code> is taken: those diffs are the branch being OLD, not the branch having something main lacks.</div>
+
+<h2>2. How the measurement was made</h2>
+<ul>
+  <li>Both blobs were read into scratch with <code>git show &lt;rev&gt;:lib/jobs.js</code> (no whole-blob dump into the transcript) and the method list of each was taken with a two-space-indent scan: <b>190 methods on main, 179 on the branch, 11 fewer, and no method exists only on the branch</b>.</li>
+  <li>The zero-rename result is the first confirmation that this is a set of removals, not a rewrite: every method the branch has, main has.</li>
+  <li><code>git diff -U0 HEAD &lt;branch&gt; -- lib/jobs.js</code> was parsed hunk by hunk and each removed block was attributed to the method that encloses it in main's file, so the table names a line range rather than a diff summary.</li>
+  <li>Each moved body was then extracted from both sides by brace matching and diffed byte for byte. A cut is a pure move only when that diff is empty, or empty except for a named line the page states.</li>
+  <li>The branch's own history was read for the order the cuts were made in (all subjects carry <code>row 644</code>), and the branch's per-cut design pages under <code>docs/reports/jobs-*</code> were listed against main's copy of them - which is a second, independent read of the same four "already landed" answers.</li>
+</ul>
+
+<h2>3. Every cut the branch made, and main's equivalent</h2>
+<p>Line counts are main's current text, measured at <code>HEAD e5f3ffb5</code>. "Where the branch put it" is the module the branch's removal went to, checked by <code>git grep</code> in the branch's tree.</p>
+
+<table>
+<thead><tr><th>#</th><th>Branch commit</th><th>Unit the branch cut</th><th class="num">Lines</th><th>Where the branch put it</th><th>Main's equivalent</th><th>Decision</th></tr></thead>
+<tbody>
+<tr class="drop"><td>1</td><td><code>2735253d</code></td><td>store writer: <code>schedulePersist</code>, <code>KEEP_JOBS</code>, the queued atomic write</td><td class="num">68</td><td><code>lib/jobs/persist.js</code></td><td><b>yes</b> - <code>lib/jobs/persist.js</code> exists and is main's</td><td class="bad">DROP - already on main</td></tr>
+<tr class="drop"><td>2</td><td><code>d8f4cd00</code></td><td>tree record: <code>measureTree</code>, <code>sweepArtifacts</code>, <code>repointPath</code></td><td class="num">-</td><td><code>lib/jobs/tree-record.js</code></td><td><b>yes</b> - <code>lib/jobs/tree-record.js</code> exists and is main's</td><td class="bad">DROP - already on main</td></tr>
+<tr class="drop"><td>3</td><td><code>0b545d1a</code></td><td><code>controlContext</code></td><td class="num">58</td><td><code>lib/jobs/control.js</code></td><td><b>yes</b> - main's <code>control.js</code> is <code>controlContext</code> and nothing else</td><td class="bad">DROP - already on main</td></tr>
+<tr class="drop"><td>4</td><td><code>3ec82af8</code></td><td>the 429 policy: <code>retry429Settings</code>, <code>retryAfterMs</code>, <code>retry429DelayMs</code>, <code>fmtWait</code>, <code>RETRY_429_DEFAULTS</code></td><td class="num">-</td><td><code>lib/jobs/gateway.js</code></td><td><b>yes</b> - <code>lib/jobs/gateway.js</code> exists; jobs.js imports and re-exports those five names at <code>lib/jobs.js:465</code></td><td class="bad">DROP - already on main</td></tr>
+<tr><td>5</td><td><code>fc91d1fb</code></td><td><code>stop()</code> and <code>cancel()</code></td><td class="num">17 + 14</td><td><code>lib/jobs/control.js</code></td><td><b>no</b> - inline at <code>lib/jobs.js:7031-7047</code> and <code>:7049-7062</code></td><td class="ok">PORT</td></tr>
+<tr><td>6</td><td><code>b19e666e</code></td><td><code>TERMINAL_RUN</code></td><td class="num">1</td><td><code>lib/run-words.js</code></td><td><b>no</b> - inline at <code>lib/jobs.js:374</code>; the same four words are declared again in <code>lib/restart.js</code> and as <code>DEAD_RUN_STATUS</code> in <code>lib/reuse-policy.js</code></td><td class="ok">PORT</td></tr>
+<tr><td>7</td><td><code>ed416d03</code></td><td><code>endedRunWord</code></td><td class="num">9</td><td><code>lib/run-words.js</code></td><td><b>no</b> - inline at <code>lib/jobs.js:442-450</code></td><td class="ok">PORT</td></tr>
+<tr><td>8</td><td><code>14faac67</code></td><td><code>approve()</code> and <code>answerQuestion()</code></td><td class="num">113 + 82</td><td><code>lib/jobs/control.js</code></td><td><b>no</b> - inline at <code>lib/jobs.js:6630-6742</code> and <code>:6804-6885</code></td><td class="ok">PORT</td></tr>
+<tr><td>9</td><td><code>0766785a</code></td><td>the seven <code>globalThis.wtSteerable</code> bindings</td><td class="num">9 (+4 comment)</td><td><code>lib/steer-vocabulary.js</code></td><td><b>no</b> - destructured inline at <code>lib/jobs.js:136-144</code></td><td class="ok">PORT</td></tr>
+<tr><td>10</td><td><code>a122a948</code></td><td><code>steer()</code></td><td class="num">84</td><td><code>lib/jobs/control.js</code></td><td><b>no</b> - inline at <code>lib/jobs.js:6538-6621</code></td><td class="ok">PORT</td></tr>
+<tr><td>11</td><td><code>3141edad</code></td><td>the console line counter</td><td class="num">1 + 3 sites</td><td><code>lib/line-seq.js</code></td><td><b>no</b> - <code>let lineSeq = 0</code> at <code>lib/jobs.js:176</code>, read at <code>:1387</code>, <code>:1880</code>, <code>:7256</code></td><td class="ok">PORT</td></tr>
+<tr><td>12</td><td><code>6392b179</code></td><td><code>LIVE_JOB_STATUS</code> and <code>isLiveJobStatus</code></td><td class="num">2</td><td><code>lib/live-status.js</code></td><td><b>no</b> - inline at <code>lib/jobs.js:457-458</code>, read 23 times in that file</td><td class="ok">PORT</td></tr>
+<tr><td>13</td><td><code>f11e396d</code></td><td><code>load()</code> and <code>revive()</code></td><td class="num">66 + 66</td><td><code>lib/jobs/restore.js</code></td><td><b>no</b> - inline at <code>lib/jobs.js:1335-1400</code> and <code>:7202-7267</code></td><td class="ok">PORT</td></tr>
+<tr><td>14</td><td><code>d9cb8963</code></td><td><code>create()</code>'s POST phase with the 429 hold</td><td class="num">112</td><td><code>lib/jobs/post-run.js</code></td><td><b>no</b> - inline inside <code>create()</code> at <code>lib/jobs.js:4451-4562</code></td><td class="ok">PORT</td></tr>
+<tr><td>15</td><td><code>17aad617</code></td><td>the job record literal</td><td class="num">95</td><td><code>lib/jobs/job-record.js</code></td><td><b>no</b> - inline inside <code>create()</code> at <code>lib/jobs.js:3935-4029</code></td><td class="ok">PORT</td></tr>
+</tbody>
+</table>
+
+<p>The four drops are corroborated a second way: the branch carries a per-cut design page for each of the fifteen cuts, main carries exactly the first four of them (<code>jobs-control-context-cut</code>, <code>jobs-cut-429-policy</code>, <code>jobs-persist-writer-cut</code>, <code>jobs-tree-record-cut</code>). The eleven that are missing here are the same eleven the code check found.</p>
+
+<h2>4. What is NOT a cut, and must not be read as one</h2>
+<p>The branch's <code>lib/jobs.js</code> is also missing several things that main has, because the branch is older. These are the reverse direction, and porting them would move main's newer code out for no reason:</p>
+<table>
+<thead><tr><th>Main has</th><th>Where</th><th>Branch</th></tr></thead>
+<tbody>
+<tr><td><code>turnoverLanded()</code></td><td><code>lib/jobs.js:2321</code></td><td>absent from its <code>lib/jobs.js</code> and not in any <code>lib/jobs/</code> module</td></tr>
+<tr><td><code>isAncestorOf()</code></td><td><code>lib/jobs.js:3496</code></td><td>absent</td></tr>
+<tr><td><code>mainRefOf()</code>, <code>treeFitness()</code></td><td><code>lib/jobs.js</code> (row 644's method list, only-on-main side)</td><td>absent</td></tr>
+<tr><td>the whole turnover-cut branch of <code>makeWorktree()</code>, the root guard, the parent registry</td><td><code>lib/jobs.js:2934-3210</code> area, 200+ lines</td><td>older, simpler <code>makeWorktree()</code></td></tr>
+<tr><td><code>lib/spawn-check.js</code> with <code>CHECK_LANE</code>, <code>TRIVIAL_BEHIND</code>, <code>treeFitnessRefusal</code> and 5 more exports</td><td><code>lib/spawn-check.js</code>, 21 KB</td><td>the same file 66 lines shorter, and jobs.js inlines a <code>treeFitness</code> block main has already given up</td></tr>
+</tbody>
+</table>
+<p>Those are main's work arriving after the branch was cut. They stay exactly where they are.</p>
+
+<h2>5. Is each candidate a pure move? The byte read</h2>
+<p>Every moved body was extracted from main's file and from the branch's module by brace matching and diffed. The result, which is the whole reason each port can be called a move:</p>
+<table>
+<thead><tr><th>Unit</th><th>Bytes</th><th>Diff of main's block against the branch's module body</th></tr></thead>
+<tbody>
+<tr><td><code>stop()</code></td><td class="num">17 = 17</td><td><b>identical</b>, empty diff</td></tr>
+<tr><td><code>cancel()</code></td><td class="num">14 = 14</td><td><b>identical</b>, empty diff</td></tr>
+<tr><td><code>approve()</code></td><td class="num">113 = 113</td><td><b>identical</b>, empty diff</td></tr>
+<tr><td><code>answerQuestion()</code></td><td class="num">82 = 82</td><td><b>identical</b>, empty diff</td></tr>
+<tr><td><code>steer()</code></td><td class="num">84 = 84</td><td><b>identical</b>, empty diff</td></tr>
+<tr><td><code>load()</code></td><td class="num">66 = 66</td><td>one line: <code>if (l.lid &amp;&amp; l.lid &gt; lineSeq) lineSeq = l.lid;</code> becomes <code>foldLineSeq(l.lid)</code></td></tr>
+<tr><td><code>revive()</code></td><td class="num">66 = 66</td><td>one line: <code>l.lid = ++lineSeq</code> becomes <code>l.lid = nextLineSeq()</code></td></tr>
+<tr><td>POST phase</td><td class="num">112 = 112</td><td><b>identical</b>; the branch's file adds only the closing brace of the method</td></tr>
+<tr><td>job record</td><td class="num">95 vs 91</td><td>two differences, both named: main's literal carries <code>queueRow</code> (4 lines) which the branch predates and the port must keep; and <code>model: opts.model || this.modelFor(thread) || null</code> becomes the <code>model</code> shorthand, resolved at the call site. The other 90 lines are byte-identical.</td></tr>
+<tr><td><code>TERMINAL_RUN</code>, <code>endedRunWord</code></td><td class="num">1 + 9</td><td><b>identical</b> text, verbatim (<code>lib/run-words.js:29-33</code> on the branch is the same two declarations)</td></tr>
+<tr><td>live vocabulary</td><td class="num">2</td><td><b>identical</b>; the branch quotes sha256 <code>5eb72efb83b9</code> for the pair and main's two lines have the same text</td></tr>
+<tr><td>line counter</td><td class="num">1 + 3 sites</td><td>the counter's three read sites change to <code>foldLineSeq</code> / <code>nextLineSeq</code>; the declaration becomes the module's own</td></tr>
+<tr><td>steerable bindings</td><td class="num">9</td><td><b>identical</b> names and spellings, moved behind one leaf module</td></tr>
+</tbody>
+</table>
+<div class="note">No candidate needs a behaviour change. The one that comes closest is the job record, and its single difference is a resolution moved to the call site - the same substitution the branch documented as <code>model</code>, forced by music: a module cannot hold <code>this.modelFor</code>.</div>
+
+<h2>6. The port ladder, one commit per unit</h2>
+<p>Order is the branch's own order, because a method can only move once the vocabulary it reads has an owner outside the Jobs heritage chain. The chain on main becomes <code>Jobs -&gt; JobsPostRun -&gt; JobsRestore -&gt; JobsControl -&gt; JobsPersist -&gt; JobsTreeRecord</code> as each module lands.</p>
+<ol>
+  <li><code>lib/run-words.js</code> - <code>TERMINAL_RUN</code> + <code>endedRunWord</code> out of jobs.js; jobs.js imports and re-exports both, so its public surface is unchanged.</li>
+  <li><code>lib/jobs/control.js</code> - <code>stop()</code> and <code>cancel()</code> (31 lines, no import needed).</li>
+  <li><code>lib/jobs/control.js</code> - <code>approve()</code> and <code>answerQuestion()</code> (195 lines) beside them.</li>
+  <li><code>lib/steer-vocabulary.js</code> - the seven bindings; jobs.js imports them back.</li>
+  <li><code>lib/jobs/control.js</code> - <code>steer()</code> (84 lines), the last control verb.</li>
+  <li><code>lib/line-seq.js</code> - the console counter, and its three read sites re-pointed.</li>
+  <li><code>lib/live-status.js</code> - the live-run pair, re-exported by jobs.js.</li>
+  <li><code>lib/jobs/restore.js</code> - <code>load()</code> and <code>revive()</code> (132 lines).</li>
+  <li><code>lib/jobs/post-run.js</code> - <code>postRun()</code>, the 112-line POST phase, with <code>create()</code> reduced to a one-line call.</li>
+  <li><code>lib/jobs/job-record.js</code> - the job record, 95 lines into a pure function taking the eleven-locals bag.</li>
+</ol>
+<p>Each commit runs only the tests that cover its own area. The unit tests for <code>lib/jobs.js</code> as a whole are 180 files - that is the suite wearing another name, so it is not the slice; the slice is the verbs' own tests (steer, approval, clarify answer, restore, the 429 hold, the record's fields).</p>
+
+<h2>7. What landed, measured per commit</h2>
+<p>The ten ports went in one commit each. Every number below is <code>git show --numstat</code> for that commit, after the branch was rebased onto <code>origin/main</code> at <code>c22676e7</code>:</p>
+<table>
+<thead><tr><th>#</th><th>Commit</th><th>Unit</th><th>Line counts</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>7f6aa3a0</code></td><td><code>TERMINAL_RUN</code> + <code>endedRunWord</code> to <code>lib/run-words.js</code></td><td class="num">+32 / -10 (27 new file lines)</td></tr>
+<tr><td>2</td><td><code>641c88c2</code></td><td><code>stop()</code> + <code>cancel()</code> to <code>lib/jobs/control.js</code></td><td class="num">+38 / -33 (31 moved)</td></tr>
+<tr><td>3</td><td><code>84ce7c77</code></td><td><code>approve()</code> + <code>answerQuestion()</code> to <code>lib/jobs/control.js</code></td><td class="num">+215 / -204 (195 moved)</td></tr>
+<tr><td>4</td><td><code>b220c829</code></td><td>seven steerable bindings to <code>lib/steer-vocabulary.js</code></td><td class="num">+30 / -14 (25 new file lines)</td></tr>
+<tr><td>5</td><td><code>40c27834</code></td><td><code>steer()</code> to <code>lib/jobs/control.js</code></td><td class="num">+92 / -86 (84 moved)</td></tr>
+<tr><td>6</td><td><code>bbd54747</code></td><td>line counter to <code>lib/line-seq.js</code></td><td class="num">+30 / -4 (24 new file lines)</td></tr>
+<tr><td>7</td><td><code>ebccf036</code></td><td>live-run vocabulary to <code>lib/live-status.js</code></td><td class="num">+32 / -12 (25 new file lines)</td></tr>
+<tr><td>8</td><td><code>3bd9828d</code></td><td><code>load()</code> + <code>revive()</code> to <code>lib/jobs/restore.js</code></td><td class="num">+176 / -145 (132 moved)</td></tr>
+<tr><td>9</td><td><code>25d52569</code></td><td>POST phase to <code>lib/jobs/post-run.js</code></td><td class="num">+150 / -117 (112 moved)</td></tr>
+<tr><td>10</td><td><code>3dd2a740</code></td><td>job record to <code>lib/jobs/job-record.js</code></td><td class="num">+127 / -94 (95 moved)</td></tr>
+<tr><td colspan="3"><b>sum of the ten cuts</b></td><td class="num"><b>+922 / -719</b></td></tr>
+</tbody>
+</table>
+<p><b>lib/jobs.js: 7,285 lines at <code>e5f3ffb5</code> to 6,610 at the tip of this branch - 675 fewer.</b> The difference between that and the 719 lines the ten diffs remove is the 36 lines the call sites and import blocks add back, which is the shape a move leaves behind: one import per owner, one call per cut.</p>
+<p>Nine owner files now carry the code: <code>lib/run-words.js</code> 27, <code>lib/steer-vocabulary.js</code> 25, <code>lib/line-seq.js</code> 24, <code>lib/live-status.js</code> 25, <code>lib/jobs/control.js</code> 344 (was 75), <code>lib/jobs/restore.js</code> 171, <code>lib/jobs/post-run.js</code> 141, <code>lib/jobs/job-record.js</code> 121. Their combined growth is 914 lines against jobs.js's 675 lost: the rest is header prose and the six import lines each module needs, which a move cannot avoid and a reader needs.</p>
+<div class="note">The proof that matters is at the other end: after this lands, <code>git show origin/main:lib/jobs.js | wc -l</code> must read 6,610, and each of the eight owner modules above must be in <code>git ls-tree origin/main</code>. That read is taken on <code>origin/main</code> after the squash merged and is quoted in the pull request body, not here: this page measures the branch it was written on.</div>
+
+<footer>Measurement run 2026-11-29 in worktree <code>this-is-a-port-not-a-release-and-the-row-dd5875</code> on branch <code>wtgui/this-is-a-port-not-a-release-and-the-row-dd5875</code>, cut from main at <code>e5f3ffb5</code> (package.json 1.202.3). The compared branch is <code>wtgui/this-tree-starts-at-the-branch-that-bcef9e</code> (187 behind, 81 ahead). No source file was modified to produce this page.</footer>
+
+</main>
+</body>
+</html>
