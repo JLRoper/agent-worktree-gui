@@ -51,7 +51,7 @@ pre { background:#0b0f14; border:1px solid var(--line); border-radius:8px; paddi
 <div class="kv">
 <div>ladder</div><div><code>routes/clarify-history.js</code> 286 lines, 14,369 B; <code>lib/projects.js</code> 619 lines, 33,765 B; <code>lib/initiatives.js</code> 995 lines, 57,330 B; <code>lib/waves.js</code> 1,294 lines, 78,223 B; <code>public/board-scaffold.js</code> 3,254 lines, 199,970 B</div>
 <div>page size</div><div>200 lines, never more</div>
-<div>log</div><div><code>C:/Users/roper/AppData/Local/Temp/wag/bisect/findings.log</code>, reproduced in full at the end of this page</div>
+<div>log</div><div>the run's findings log, <code>findings.log</code> under the run's own scratch folder, reproduced in full at the end of this page</div>
 <div>log shape</div><div>a <code>REQUEST</code> line before each page and a <code>RESULT ... ok bytes=N</code> line after it, so a death leaves a request with no result and the file and offset are never in doubt</div>
 <div>pages walked</div><div>35 by <code>read_file</code>, 35 by <code>sed</code></div>
 <div>403s</div><div>none</div>
@@ -90,7 +90,7 @@ pre { background:#0b0f14; border:1px solid var(--line); border-radius:8px; paddi
 
 <h2>Every command, and what it answered</h2>
 <pre># the log, opened with its header and the seven files&#x27; sizes (the ladder plus the two that died)
-mkdir -p C:/Users/roper/AppData/Local/Temp/wag/bisect
+mkdir -p &lt;scratch&gt;/wag/bisect
 : &gt; findings.log
 for f in routes/clarify-history.js lib/projects.js lib/initiatives.js lib/waves.js public/board-scaffold.js server.js lib/assistant.js
 do printf &#x27;rung %s lines=%s bytes=%s\n&#x27; &quot;$f&quot; &quot;$(wc -l &lt; &quot;$f&quot;)&quot; &quot;$(wc -c &lt; &quot;$f&quot;)&quot; &gt;&gt; findings.log; done
