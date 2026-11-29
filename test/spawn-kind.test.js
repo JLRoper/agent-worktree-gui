@@ -1,0 +1,258 @@
+// A SPAWN-cut tree records WHAT KIND OF TREE IT IS, at the cut, in the one book the panel and the push rule read.
+//
+// The manual cut (`POST /api/worktree/child`) writes the record through `jobs.rememberParent`, and until this file the
+// assistant's SPAWN path wrote a record only when the cut happened to be `plain`: a `SPAWN FROM <ref>` cut is PINNED, so
+// `planCut` was never asked and the record carried no kind at all. Measured on this board at 08:47: the three live
+// SPAWN-made trees were in branch-parents.json with `kind` absent, the Kind column read "-" for them, and the push rule
+// read the same book, so nothing gated a push from them.
+//
+// What is pinned here:
+//
+//   1. a SPAWN-cut tree has a record, whatever cut made it - pinned (`SPAWN FROM`) included;
+//   2. the kind reads what the ROW said: a row that states `research` records `research` as its stated kind, and a row
+//      that states nothing records `statedKind: null` and leaves the word to the cut's own derivation (never a default
+//      invented here, which would read as truth);
+//   3. the parent is the branch the tree was cut from, `SPAWN FROM <ref>` included, so the lift route can find it;
+//   4. the record carries what the manual cut carries: the kind, which half of it was stated, `localOnly`, and who
+//      asked for the cut;
+//   5. the lift answers with the record (the route's 200), not a 404 for a tree nobody recorded;
+//   6. the non-assistant route writes EXACTLY ONE record per tree - two writers of one book is how the panel and the
+//      checkout come to disagree.
+//
+// Driven through the REAL harvest, the REAL spawner (lib/features/spawn.js `assistantSpawnRun`), the REAL
+// `Jobs.create`/`makeWorktree`, a real repository and a stub gateway that only counts what it was asked to start.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import { Jobs } from "../lib/jobs.js";
+import { Assistant, ASSISTANT_THREAD } from "../lib/assistant.js";
+import { createSpawn } from "../lib/features/spawn.js";
+import { ParentBook } from "../lib/parents.js";
+import { configureRepo, git, post, slash, startPanel, waitForRow } from "../tools/panel-testkit.mjs";
+
+const kindRecordOf = (jobs, branch) => [...jobs.treeParents.values()].find((rec) => rec && rec.branch === branch) || null;
+
+async function stubGateway() {
+  const posts = [];
+  const server = createServer((req, res) => {
+    const url = String(req.url || "");
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") : {};
+      const json = (code, out) => res.writeHead(code, { "Content-Type": "application/json" }).end(JSON.stringify(out));
+      if (req.method === "GET" && url === "/v1/capabilities") {
+        return json(200, { version: "stub", features: { run_submission: true, run_events_sse: true, run_steer: true, run_stop: true, run_approval_response: true } });
+      }
+      if (req.method === "POST" && url === "/v1/runs") {
+        posts.push(body);
+        return json(200, { run_id: `run_${posts.length}`, session_id: String(body.session_id || "") });
+      }
+      if (req.method === "GET" && /^\/v1\/runs\/[^/]+\/events$/.test(url)) {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+        res.write(": open\n\n");
+        req.on("close", () => res.end());
+        return;
+      }
+      if (req.method === "GET" && /^\/v1\/runs\/[^/]+$/.test(url)) return json(200, { status: "running", output: "" });
+      if (req.method === "POST") return json(200, {});
+      json(404, { error: { message: "no such route" } });
+    });
+  });
+  await new Promise((open) => server.listen(0, "127.0.0.1", open));
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    posts,
+    close: () => new Promise((done) => (server.closeAllConnections?.(), server.close(done))),
+  };
+}
+
+function repo(dir) {
+  const tree = slash(path.join(dir, "demo"));
+  mkdirSync(tree, { recursive: true });
+  const run = (cwd, ...args) =>
+    execFileSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", `user.email=tester${String.fromCharCode(64)}example.invalid`, "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  const gitIn = (...args) => run(tree, ...args);
+  gitIn("init", "-q", "-b", "main");
+  writeFileSync(path.join(tree, "README.md"), "seed\n");
+  gitIn("add", "-A");
+  gitIn("commit", "-q", "-m", "seed");
+  gitIn("checkout", "-q", "-b", "feature/roll-up");
+  writeFileSync(path.join(tree, "roll-up.md"), "the work that has not landed\n");
+  gitIn("add", "-A");
+  gitIn("commit", "-q", "-m", "the roll-up work");
+  const rollUpSha = gitIn("rev-parse", "feature/roll-up");
+  gitIn("checkout", "-q", "main");
+  mkdirSync(path.join(tree, ".worktrees"), { recursive: true });
+  return { tree, git: gitIn, inDir: (cwd, ...args) => run(cwd, ...args), rollUpSha };
+}
+
+async function panel(t) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-spawn-kind-"));
+  const gw = await stubGateway();
+  const r = repo(dir);
+  const project = { name: "demo", path: r.tree, mainBranch: "main" };
+  const config = {
+    jobsFile: path.join(dir, "logs", "jobs.json"),
+    apiServer: { url: gw.url, key: "stub" },
+    defaultCwd: dir,
+    // The project's turnover branch, read per cut exactly as server.js wires it (lib/project-turnover.js
+    // `turnoverLookup`): an implementation cut stands on its feature's branch, so its parent is that branch.
+    turnoverBranchFor: (name) => getProjects().find((p) => p.name === name)?.turnoverBranch || "",
+  };
+  const getProjects = () => [project];
+  const jobs = new Jobs({ config, onEvent: () => {}, onLog: () => {} });
+  const parents = new ParentBook({ file: path.join(dir, "logs", "parents.json"), onLog: () => {} });
+  jobs.parents = parents;
+  const spawn = createSpawn({ getConfig: () => config, getProjects, jobs, getRows: () => [] });
+  const a = new Assistant({
+    config: { ...config, assistantFile: path.join(dir, "logs", "assistant.json") },
+    jobs,
+    getProjects,
+    getRows: () => [],
+    getChildren: () => ({}),
+    spawner: spawn.assistantSpawnRun,
+    onEvent: () => {},
+    onLog: () => {},
+  });
+  a.settings.spawn = "auto";
+  a.settings.autonomy = "auto";
+  t.after(async () => {
+    for (const j of jobs.jobs.values()) {
+      j.ctrl?.abort();
+      for (const timer of [j.timer, j.poller, j.textTimer, j.statsTimer]) clearTimeout(timer), clearInterval(timer);
+    }
+    for (const timer of ["wakeTimer", "settleTimer", "timer", "persistTimer"]) if (a[timer]) clearTimeout(a[timer]);
+    await gw.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  });
+  return { dir, gw, repo: r, project, jobs, assistant: a, parents, kindRecordOf: (branch) => kindRecordOf(jobs, branch) };
+}
+
+// A row filed in this assistant's own queue. `kind` is the row's own statement of what its tree is; a row that states
+// nothing carries none, which is every row written before the field existed.
+function fileRow(a, { title, kind = null }) {
+  const out = a.queueMutate("assistant-1", "add", { title, detail: "", ...(kind ? { kind } : {}) }, { by: "reader" });
+  return out.task;
+}
+
+// ---- 1: a row that STATES a kind ----------------------------------------------------------------------------------
+test("a SPAWN-cut tree records the kind its row stated, and the lift finds it", async (t) => {
+  const p = await panel(t);
+  const row = fileRow(p.assistant, { title: "read the seams", kind: "research" });
+  await p.assistant.harvest({ id: "turn-kind-stated", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} demo | read the seams where the two halves meet`, at: Date.now(), lid: 1 }] });
+
+  const job = [...p.jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
+  assert.ok(job?.cwd, `the SPAWN cut a tree: ${JSON.stringify([...p.jobs.jobs.values()].map((j) => j.origin))}`);
+  const rec = p.kindRecordOf(job.branch);
+  assert.ok(rec, "a SPAWN-cut tree has a branch-parents record");
+  assert.equal(rec.parent, "main", "the parent is the branch the tree was cut from");
+  assert.equal(rec.kind, "research", "the kind reads what the row said");
+  assert.equal(rec.statedKind, "research", "the record says the word was the ROW's, not the derivation's");
+  assert.equal(rec.inferredKind, undefined, "a stated kind is not also reported as inferred");
+  assert.equal(rec.localOnly, true, "a research tree is local only, said on the record the push rule reads");
+  assert.match(String(rec.by || ""), /assistant/, `the record names who asked for the cut: ${rec.by}`);
+
+  // The lift route answers 200 for a tree with a record and 404 only when nothing was written: `liftKind` returning a
+  // record IS that 200 (server.js `if (!rec) return 404`).
+  const lifted = await p.jobs.liftKind({ tree: job.cwd, branch: job.branch });
+  assert.ok(lifted, "the lift finds the SPAWN-cut tree's record (the route answers 200, not 404)");
+  assert.equal(lifted.lifted, true);
+  assert.equal(lifted.kind, "research", "a lift keeps the kind and adds the reader's answer");
+});
+
+// ---- 2: a row that says NOTHING -----------------------------------------------------------------------------------
+test("a row that states no kind records statedKind: null and leaves the word to the cut's own derivation", async (t) => {
+  const p = await panel(t);
+  // The project names a turnover branch, so an IMPLEMENTATION cut has a container to stand in: the container's own
+  // record says `turnover` (the one kind a container records, lib/branch-kind.js `planTurnoverContainer`), and the
+  // child's record says what the brief made it.
+  p.project.turnoverBranch = "feature/roll-up";
+  const row = fileRow(p.assistant, { title: "fix the loader" });
+  assert.equal(row.kind, null, "the row states nothing");
+  await p.assistant.harvest({ id: "turn-kind-derived", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} demo | fix the loader so it reads a missing file as empty`, at: Date.now(), lid: 1 }] });
+
+  const job = [...p.jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
+  assert.ok(job?.cwd, `the SPAWN cut a tree: ${JSON.stringify([...p.jobs.jobs.values()].map((j) => j.error || j.state))}`);
+  const rec = p.kindRecordOf(job.branch);
+  assert.ok(rec, "a tree whose row said nothing still has a record");
+  assert.equal(rec.parent, "feature/roll-up", "an implementation is cut from its feature's container");
+  assert.equal(rec.statedKind, null, "nothing was stated, and the record says so rather than inventing a default");
+  assert.equal(rec.inferredKind, "implementation", "the brief names code, so the existing derivation answers implementation");
+  assert.equal(rec.kind, "implementation", "the kind IN FORCE is the derivation's, which is what the panel draws");
+  assert.equal(rec.localOnly, true);
+  assert.ok(await p.jobs.liftKind({ tree: job.cwd, branch: job.branch }), "the lift finds a derived record too (200, not 404)");
+});
+
+// ---- 3: SPAWN FROM ------------------------------------------------------------------------------------------------
+test("a SPAWN FROM cut records the branch it was cut from, with a kind, so the lift can work", async (t) => {
+  const p = await panel(t);
+  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", from: "feature/roll-up", prompt: "carry the roll-up docs" }, { source: "assistant" });
+  assert.equal(p.repo.inDir(job.cwd, "rev-parse", "HEAD"), p.repo.rollUpSha, "the tree was cut at the named branch's commit");
+
+  const rec = p.kindRecordOf(job.branch);
+  assert.ok(rec, "a PINNED SPAWN cut writes the record too");
+  assert.equal(rec.parent, "feature/roll-up", "the parent is the branch the tree was cut from");
+  assert.equal(rec.kind, "research", "the cut answers the kind question even though it is pinned to a named ref");
+  assert.equal(rec.statedKind, null, "the line stated no kind, so none is claimed");
+  assert.equal(rec.inferredKind, "research");
+  assert.ok(await p.jobs.liftKind({ tree: job.cwd, branch: job.branch }), "the lift finds it (200, not 404)");
+});
+
+// ---- 4: the NON-assistant route writes exactly one record ---------------------------------------------------------
+test("the non-assistant cut still writes exactly one record, with the same shape", async (t) => {
+  const base = mkdtempSync(path.join(os.tmpdir(), "wtgui-spawn-kind-http-"));
+  const scanRoot = path.join(base, "repos");
+  const repoDir = path.join(scanRoot, "proj");
+  mkdirSync(repoDir, { recursive: true });
+  git(repoDir, ["init", "-q", "-b", "main"]);
+  configureRepo(repoDir);
+  writeFileSync(path.join(repoDir, "base.txt"), "base\n", "utf8");
+  git(repoDir, ["add", "."]);
+  git(repoDir, ["commit", "-q", "-m", "main: base"]);
+  const parentTree = path.join(repoDir, ".worktrees", "feat-parent");
+  git(repoDir, ["worktree", "add", "-q", "-b", "feat/parent", parentTree]);
+  writeFileSync(path.join(parentTree, "parent.txt"), "the parent's work\n", "utf8");
+  git(parentTree, ["add", "."]);
+  git(parentTree, ["commit", "-q", "-m", "parent: its own commit"]);
+
+  const bookPath = path.join(base, "logs", "branch-parents.json");
+  const panelKit = await startPanel({ config: { scanRoots: [scanRoot], branchParentsFile: bookPath } });
+  t.after(async () => {
+    await panelKit.stop();
+    rmSync(base, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  });
+  const reload = await post(panelKit.base, "/api/reload", { body: {} });
+  assert.equal(reload.status, 200);
+  const parentRow = await waitForRow(panelKit.base, "proj", parentTree);
+
+  const cut = await post(panelKit.base, "/api/worktree/child", { body: { project: "proj", path: parentRow.path, kind: "research", name: "the child" } });
+  assert.equal(cut.status, 200, `the cut must answer 200: ${cut.text.slice(0, 300)}`);
+  const made = cut.json;
+
+  assert.equal(existsSync(bookPath), true, "the cut wrote the book");
+  const book = JSON.parse(readFileSync(bookPath, "utf8"));
+  const mine = Object.values(book).filter((rec) => rec && rec.branch === made.branch);
+  assert.equal(mine.length, 1, `one cut, ONE record - not two writers of one book: ${JSON.stringify(mine)}`);
+  assert.equal(mine[0].parent, "feat/parent");
+  assert.equal(mine[0].kind, "research");
+  assert.equal(mine[0].statedKind, "research", "the route's own kind is the stated one");
+  assert.equal(mine[0].localOnly, true);
+  assert.match(String(mine[0].by || ""), /reader|panel/, `the record says who asked: ${mine[0].by}`);
+
+  const lift = await post(panelKit.base, "/api/worktree/kind-lift", { body: { path: made.path, branch: made.branch } });
+  assert.equal(lift.status, 200, `kind-lift answers 200 for a recorded tree: ${lift.text.slice(0, 200)}`);
+  assert.equal(lift.json.branchKind, "research");
+
+  // …and the same route on a directory nobody recorded is the 404 the whole rule is about.
+  const stranger = await post(panelKit.base, "/api/worktree/kind-lift", { body: { path: path.join(base, "nowhere"), branch: "nothing" } });
+  assert.equal(stranger.status, 404, "no record is a 404, which is the answer the SPAWN trees used to get");
+});
