@@ -2,7 +2,7 @@
 host: MISLWX189  date: 2026-11-28T21:05:51-05:00
 branch: wtgui/experiment-2-on-the-403-a96eae
 experiment 1 (standing): size of RESULT does not fire - 5 files x 2 methods x 200-line pages, no 403
-STEP 1 begin: write_file plain ~5 KB -> C:/Users/roper/AppData/Local/Temp/wag/e3cfc354/plain-5k.txt
+STEP 1 begin: write_file plain ~5 KB -> <the run's own scratch directory>/plain-5k.txt
 STEP 1 result: ok 5322 bytes, no 403, file verified
 STEP 2 begin: write_file plain ~20 KB -> plain-20k.txt
 STEP 2 result: ok 19120 bytes, no 403, file verified

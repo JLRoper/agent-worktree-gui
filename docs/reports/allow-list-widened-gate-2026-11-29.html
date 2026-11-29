@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The allow list was widened to land one page: the two entries are gone and the page is scrubbed</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d9dee7;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5fa; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a2f38;
+       padding-bottom: 6px; }
+  p, li { max-width: 1060px; }
+  .sub { color: #8d97a6; margin: 0 0 24px; font-size: 13px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .mono { color: #b9e6c1; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33;
+           vertical-align: top; overflow-wrap: anywhere; }
+  th { color: #9fb0c6; font-weight: 600; background: #1a1e24; }
+  tr:hover td { background: #191d23; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; width: 96px; }
+  .ok { color: #7fd18b; font-weight: 600; }
+  .bad { color: #e08a8a; font-weight: 600; }
+  .mute { color: #8d97a6; }
+  .note { border-left: 3px solid #4b7dbd; background: #1a2029; padding: 12px 16px;
+          margin: 16px 0; border-radius: 0 4px 4px 0; }
+  .note.warn { border-left-color: #c98a3a; background: #241f18; }
+  .note.ok { border-left-color: #4f9d62; background: #18221b; }
+  pre { background: #101317; border: 1px solid #262b33; border-radius: 4px;
+        padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #c6d3e2; }
+  .kpi { display: flex; gap: 28px; flex-wrap: wrap; margin: 18px 0 8px; }
+  .kpi div { background: #1a1e24; border: 1px solid #262b33; border-radius: 6px;
+             padding: 12px 18px; min-width: 160px; }
+  .kpi b { display: block; font-size: 22px; color: #f2f5fa; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; color: #8d97a6; }
+  .answer { border: 1px solid #4f9d62; background: #17211a; border-radius: 6px;
+            padding: 18px 22px; margin: 14px 0 10px; }
+  .answer ol { margin: 6px 0 0 18px; }
+  .answer li { margin: 0 0 10px; font-size: 15.5px; color: #eaf1ea; }
+  .small { font-size: 12px; color: #8d97a6; }
+  details { margin: 10px 0 18px; }
+  summary { cursor: pointer; color: #9fb0c6; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<h1>The allow list was widened to land one page: the two entries are gone and the page is scrubbed</h1>
+<p class="sub">agent-worktree-gui &middot; branch <code>wtgui/a-gate-was-widened-tonight-to-land-a-be6cb5</code>, cut from
+<code>main</code> at 1.199.8 &middot; 2026-11-29 &middot; the evidence below is from this tree, re-runnable with the commands in the last section.</p>
+
+<div class="kpi">
+  <div><b>274</b><span>allow entries before</span></div>
+  <div><b>272</b><span>allow entries after</span></div>
+  <div><b>76</b><span>of the 274 were under docs/</span></div>
+  <div><b>73</b><span>were test fixtures, left alone</span></div>
+  <div><b>2</b><span>files scrubbed</span></div>
+</div>
+
+<div class="answer">
+<p>To land the 403 bisect page, commit <code>34d27f29</code> added two lines to
+<code>tools/absolute-paths.allow</code> and changed nothing else: the page and its log were blessed instead of
+scrubbed, so the page's blob stayed at <code>9a442c7a</code> and the gate went green. That is the widening. This
+landing reverses it.</p>
+<ol>
+  <li>The allow list held <b>274 entries</b>: <b>76 under <code>docs/</code></b> (70 pages, 6 data files), <b>73 test
+      fixtures</b>, and 125 others (tools, ledger, lib, public, harness, data, and five files at the root).</li>
+  <li>Both files that commit added are scrubbed and both entries are removed. Each now says the probe files lived
+      under the run's own scratch directory and keeps the only name that matters, <code>plain-5k.txt</code>.</li>
+  <li>With the entries gone and the old page put back, the gate <b>refuses the page by name at line 74</b>
+      (exit 1). With the scrub in place it is clean at <b>272 entries</b> (exit 0). The entry was the only thing
+      making the page pass.</li>
+  <li>No fixture was touched: every remaining <code>test/</code> line already carries its own reason, and the six
+      red test files were left exactly as they are.</li>
+</ol>
+</div>
+
+<h2>1. What the landing did</h2>
+<p><code>34d27f29</code> carries the message <span class="mono">chore: allow the bisect page's scratch paths, which
+record where the run measured</span> and is dated 2026-11-28 23:01. Its own stat is one file changed, two insertions, and its diff is the two
+lines quoted in section 3 - nothing else. The page it was protecting arrived in <code>8489befa</code> with blob
+<code>9a442c7a</code>; after <code>34d27f29</code> the page blob was still <code>9a442c7a</code>. That identity is
+the whole finding: the gate was not satisfied, it was told to stop looking.</p>
+<div class="note warn">
+<p>The allow file's own header explains why an entry is permanent: the gate fails when a file holds <b>more</b>
+paths than its count, so a file recorded at 1 may keep replacing its one path forever. A page on the list is a
+page where a later hardcoded host or home folder passes silently at the same count. The list is a record of paths
+that already landed; it is not a place to put tonight's.</p>
+</div>
+
+<h2>2. The census: 274 entries, and what each bucket is</h2>
+<table><thead><tr><th>top of the path</th><th>entries</th><th>what they are</th></tr></thead><tbody><tr><td><code>docs/</code></td><td>76</td><td>report pages and their data files</td></tr><tr><td><code>test/</code></td><td>73</td><td>test fixtures</td></tr><tr><td><code>tools/</code></td><td>66</td><td>probe scripts and their default arguments</td></tr><tr><td><code>ledger/</code></td><td>36</td><td>measurement records</td></tr><tr><td><code>lib/</code></td><td>8</td><td>code comments and prompt samples</td></tr><tr><td><code>(root)</code></td><td>5</td><td>the repo's own config and notes</td></tr><tr><td><code>public/</code></td><td>5</td><td>code comments and the DELIVER grammar's sample</td></tr><tr><td><code>data/</code></td><td>2</td><td>a provider price cache and a role seed</td></tr><tr><td><code>harness/</code></td><td>2</td><td>a playwright lane's notes and verifier</td></tr><tr><td><code>docker/</code></td><td>1</td><td>a deployment plan's host paths</td></tr></tbody></table>
+<p>The brief's split is docs pages against fixtures. Of the 76 <code>docs/</code> entries, <b>70 are pages</b>
+(27 <code>.html</code>, 42 <code>.md</code>, 1 <code>.diff</code>) and <b>6 are data</b> (5 <code>.json</code>,
+1 <code>.log</code>). The 73 <code>test/</code> entries are fixtures. The remaining 125 are neither: probe scripts
+under <code>tools/</code> that keep the tree they were last run against as a default argument (66), measurement
+records under <code>ledger/</code> (36), code comments and prompt samples in <code>lib/</code> (8) and
+<code>public/</code> (5), a lane harness (2), provider data (2), a deployment plan (1), and the repo's own
+<code>README.md</code>, <code>SETUP.md</code>, <code>config.json</code>, <code>config.example.json</code> and
+<code>server.js</code> (5).</p>
+
+<h2>3. The two entries that were removed, and the two files that were scrubbed</h2>
+<table>
+<thead><tr><th>file</th><th>count</th><th>the reason line it carried</th><th>state</th></tr></thead>
+<tbody>
+<tr><td><code>docs/reports/content-filter-argument-bisect-2026-11-29.html</code></td><td>1</td>
+<td>record: the page names the scratch folder the bisect run measured in, and the page is carried as it was written</td>
+<td><span class="ok">removed</span></td></tr>
+<tr><td><code>docs/reports/content-filter-argument-bisect-2026-11-29.log</code></td><td>1</td>
+<td>record: the log names the scratch file the bisect captured, and the log is carried as it was captured</td>
+<td><span class="ok">removed</span></td></tr>
+</tbody></table>
+
+<p>Both blobs, before and after, as <code>git hash-object</code> read them:</p>
+<table>
+<thead><tr><th>file</th><th>blob before</th><th>blob after</th></tr></thead>
+<tbody>
+<tr><td><code>docs/reports/content-filter-argument-bisect-2026-11-29.html</code></td>
+<td><code>9a442c7aee82fe3ff923ca55ebb9bc3f783fa5b1</code></td>
+<td><code>01cd1ab10341d3ed5c05c75c8f68c9b4dc32a1de</code></td></tr>
+<tr><td><code>docs/reports/content-filter-argument-bisect-2026-11-29.log</code></td>
+<td><code>29baaee1b706c557c52a0edaab51e4176f24d3d0</code></td>
+<td><code>a49ccbc8941155c8e9e877e7d72d6d3eb9e554a2</code></td></tr>
+</tbody></table>
+
+<p>The page, <code>docs/reports/content-filter-argument-bisect-2026-11-29.html:74</code> - one line, two words
+changed. The drive and the user folder are elided here because printing them is the thing the gate exists to
+stop; the blob ids above and the refusal in section 4 are the exact record:</p>
+<pre>before  (<code>&lt;drive&gt;:/AppData/Local/Temp/wag/&lt;run-id&gt;</code>), never in the tree, so no rung is a docs change.</p>
+after   (<code>&lt;the run's own scratch directory&gt;</code>), never in the tree, so no rung is a docs change.</p></pre>
+<p>The log, <code>docs/reports/content-filter-argument-bisect-2026-11-29.log:5</code> - the filename is kept, the
+folder that only exists on the machine that ran the bisect is not:</p>
+<pre>before  STEP 1 begin: write_file plain ~5 KB -> &lt;drive&gt;:/AppData/Local/Temp/wag/&lt;run-id&gt;/plain-5k.txt
+after   STEP 1 begin: write_file plain ~5 KB -> &lt;the run's own scratch directory&gt;/plain-5k.txt</pre>
+<p class="small">Both files are reports, not deletions: the page keeps every finding, every rung and every line
+number it had, and the log keeps its timeline. Only the folder one machine wrote is replaced by a phrase that
+says what it was.</p>
+
+<h2>4. The gate, three runs</h2>
+<p>Before this landing, with the two entries in place:</p>
+<pre>absolute-paths: clean - 2752 tracked files, 1414 paths in 274 allowlisted files, none new
+exit 0</pre>
+<p>Then the two entries were removed and the <b>old</b> page blob was put back into the tree, to see whether the
+entries were load-bearing:</p>
+<pre>absolute-paths: refused - 1 file naming a folder on this machine
+
+docs/reports/content-filter-argument-bisect-2026-11-29.html
+  docs/reports/content-filter-argument-bisect-2026-11-29.html:74 [forward] &lt;the scratch path, elided&gt;
+exit 1</pre>
+<p>And with the scrub in place and both entries gone:</p>
+<pre>absolute-paths: clean - 2752 tracked files, 1412 paths in 272 allowlisted files, none new
+exit 0</pre>
+<p class="small">The tool prints a long dash after <code>absolute-paths:</code>; it is shown as a hyphen here to
+keep every dash in this page plain. The path in the refusal is elided for the same reason the page's is: the gate
+names the file and the line, which is what a reader re-running it will see.</p>
+<div class="note ok">
+<p>1414 paths to 1412, 274 files to 272: the difference is exactly the two entries, and the two paths they were
+holding. Nothing else on the list moved, and the tracked-file count is unchanged at 2752 because both files stay
+in the tree - they are scrubbed, not deleted.</p>
+</div>
+
+<h2>5. What is still on the list</h2>
+<p><b>74 docs entries remain</b>, and every one of them is the same latent hole this landing closed for two
+files: the gate will not speak about that page again unless the page grows a second path. That was true before
+tonight and it is still true; scrubbing 74 landed records is a different, much larger landing, and the brief for
+this one named two page blobs. The full 76 are listed so the next landing can pick them up without re-reading the
+file:</p>
+<details>
+<summary>The 76 docs entries, as they stood before this landing (2 removed, 74 kept)</summary>
+<table><thead><tr><th>path on the list</th><th>count</th><th>kind</th><th>state</th></tr></thead><tbody><tr><td><code>docs/arch-review-functional.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/arch-review-organization.md</code></td><td>4</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/arch-review-r1-b.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/architecture.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/clarify-over-the-runs-api.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/console-bounce-column-fit.html</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/console-combined-first-line.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/console-frames-7393-0461.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/console-lag.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/console-live-observation.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/console-rebuild-built-card.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/gateway-usage-changes.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/gateway-usage-review.html</code></td><td>5</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/hermes-runs-api-knobs.diff</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/jitter-streaming.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/jitter-synthesis.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-assistant-queue-2026-11-02.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-boot-replay-settled-2026-11-02.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-combined-output-default-2026-11-01.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-console-grab-2026-11-01.md</code></td><td>3</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-pictureviewer-pmw-sso-deploy-2026-11-04.html</code></td><td>5</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-unified-console-size-2026-11-01.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-worktree-assistant-owner-2026-11-01.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/pipeline-integration/analysis-stage-contract.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/pipelines-audit.md</code></td><td>6</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/pipelines.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/pipelines/viz/pipelines-0.68.3.html</code></td><td>3</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/plan/deliverables-handback-review.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/plan/deliverables-handback.md</code></td><td>19</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/pushing-to-a-remote.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/queue-park-release.md</code></td><td>9</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/deliverables-open-audit-2026-11-05.md</code></td><td>34</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reviews/lanes-and-modules.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reviews/pipeline-flow-usability-ledger.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reviews/pipeline-flow-usability-round/ledger.json</code></td><td>1</td><td>data</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reviews/pipeline-flow-visual-round-5b.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reviews/pipeline-flow-visual-round-5c.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reviews/pipeline-flow-vs-studio-2026-11-04/capture.json</code></td><td>40</td><td>data</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reviews/split-public-app.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/rounds/perf-075-vs-078.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/rounds/perf-hot-paths-078.md</code></td><td>3</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/rounds/playwright-round-1.md</code></td><td>6</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/runs-api-phase1.md</code></td><td>4</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/steer-refusal.md</code></td><td>4</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/thinking-block-live-observation.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/tool-output-truncation.md</code></td><td>7</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/using-the-board.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/perf/backend-2026-11-06.md</code></td><td>5</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reviews/ping-pong-round-7-dossier-2026-11-09.html</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/investigation.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/perf/slow-panel-2026-11-09.md</code></td><td>3</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/round-grouping-persistence-2026-11-09.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/terminal-call-latency-2026-11-11.html</code></td><td>3</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/local-turnover-base-2026-11-12.html</code></td><td>5</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/email-multi-272-session-review-2026-11-09.html</code></td><td>13</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/held-reply-restart-2026-11-16.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-assistant-search-every-assistant-1.122.0-2026-11-19.md</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/landing-pick-reads-the-glued-shorthand-1.123.1-2026-11-19.md</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/queue-open-cards-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/row-404-version-tag-repair-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/wave-lane-options/measurements.json</code></td><td>3</td><td>data</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/deliver-rows-cut-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/turnover-parents-and-the-chip-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/console-gate-band-452.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/deliver-frame-cut-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/jobs-cut-429-policy-2026-11-28.html</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/landing-cut-2026-11-28.html</code></td><td>2</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/lane-every-claimed-file-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/module-surface-seams-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/module-surface-seams.json</code></td><td>1</td><td>data</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/row-570-three-gaps-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/row-631-staged-reversal-audit-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/wave-lane-counts/lane-counts.json</code></td><td>2</td><td>data</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/wave-views-cut-2026-11-28.html</code></td><td>1</td><td>page</td><td><span class="mute">kept (out of this landing's scope)</span></td></tr><tr><td><code>docs/reports/content-filter-argument-bisect-2026-11-29.html</code></td><td>1</td><td>page</td><td><span class="ok">removed tonight</span></td></tr><tr><td><code>docs/reports/content-filter-argument-bisect-2026-11-29.log</code></td><td>1</td><td>data</td><td><span class="ok">removed tonight</span></td></tr></tbody></table>
+</details>
+
+<h2>6. The fixtures, and what was not touched</h2>
+<p>Every one of the 73 <code>test/</code> lines carries its own reason, and a check for an empty reason field
+found none. They are fixtures by the allow file's own words - a test that builds its own temp tree, a drive path
+a comparison asserts on, a stand-in tree the suite keeps in step - not documents, so they stay, and each stays
+with the one line beside it that says why. For example:</p>
+<pre>test/activity.test.js | 1
+test/assistant-digest.test.js | 1
+test/assistant-event-wakes.test.js | 2</pre>
+<p>Untouched in this landing: all 73 test entries and every test file, including the six red files
+(<code>test/css-split-pin.test.js</code>, <code>test/initiative-tier-route.test.js</code>,
+<code>test/job-settle-state-agreement.test.js</code>, <code>test/junctioned-node-modules.test.js</code>,
+<code>test/gateway-permissions.test.js</code>, <code>test/assistant-queue-reattach.test.js</code>). Two of those
+six happen to carry allow entries - <code>test/gateway-permissions.test.js</code> at
+<code>tools/absolute-paths.allow:112</code> and <code>test/junctioned-node-modules.test.js</code> at
+<code>tools/absolute-paths.allow:116</code> - and both were left exactly as they were. The scanner was not
+weakened: <code>tools/absolute-paths.mjs</code> and <code>test/absolute-paths.test.js</code> are unchanged.</p>
+
+<h2>7. How to re-read this</h2>
+<pre>node tools/absolute-paths.mjs                      # clean, 1412 paths in 272 allowlisted files
+node tools/absolute-paths.mjs --list | grep bisect # no line: both paths are out of the tree
+git hash-object docs/reports/content-filter-argument-bisect-2026-11-29.html
+git hash-object docs/reports/content-filter-argument-bisect-2026-11-29.log
+git show 34d27f29 --stat                           # 1 file changed, 2 insertions - the widening
+git diff main -- docs/reports/ tools/absolute-paths.allow</pre>
+<p class="small">The allow list is at <code>tools/absolute-paths.allow</code>; its header (lines 3 to 17) is the
+rule this landing applied. The gate's refusal text is its own, quoted above with the scratch path elided.</p>
+
+</body>
+</html>
