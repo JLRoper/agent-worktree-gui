@@ -179,7 +179,10 @@ test("Clean scratch over HTTP: it empties the folder the panel made, and refuses
   assert.equal(unmarked.status, 409, unmarked.text);
   assert.match(unmarked.json.error, /was not made by the panel/);
   assert.equal(readFileSync(path.join(scratch, "job-y", "keep.txt"), "utf8"), "mine");
-  assert.equal((await getState(panel)).paths.scratchMarked, false, "and the Settings row can say so before anyone presses the button");
+  // The refusal read the folder and found no marker, so the board is invalidated with the answer; poll, because
+  // /api/state answers the last text for one read while the rebuild runs behind it.
+  const unmarkedState = await stateWhen(panel, (s) => s.paths?.scratchMarked === false, 5000);
+  assert.equal(unmarkedState.paths.scratchMarked, false, "and the Settings row can say so before anyone presses the button");
 
   // 3. a scratchDir that is the home folder is refused outright. The panel sees a FAKE home (USERPROFILE / HOME), so a
   // regression in this guard deletes a temp folder and not the person running the tests.

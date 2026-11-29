@@ -10,22 +10,30 @@
 //   step is best effort by design and its fallback is `git worktree remove --force` — and the steward's apply path
 //   runs the same git command. Nothing on the tree's own side undoes it.
 //
+// WHAT GIT 2.56.1 DOES INSTEAD (Windows 11, git 2.56.1.windows.1, node 26.3.0, measured 2026-11-29 on this box): the
+// same command exits 0, prints nothing on either stream, drops git's record, leaves the tree directory STANDING with
+// the junction still inside it, and the primary's node_modules still holds every fixture file. The walk-through half
+// of the hazard cannot happen on this git. A removal that reports success and finishes nothing is what can happen,
+// and the unlink is what prevents it: git only takes the tree once the link is out. The hazard test below is
+// therefore a VERSION TRIPWIRE, not the negative control it was on 2.53.0: it asserts what this git does, so a later
+// git that walks through a junction again turns it red with the command named.
+//
 // So every removal path in `lib/` unlinks the links first (lib/junction-links.js) and REFUSES rather than deleting
 // through one it cannot take out. The tests below are in three groups, deliberately:
 //
-//   1. the hazard itself, kept as the negative control: a raw `git worktree remove` with the link still standing is
-//      the thing that empties the primary's dependencies. It is the measurement this fix exists for — if git ever
-//      stops recursing through a junction this is the assertion to retire, and the guards below still stand;
+//   1. what this git does with the hazard: the version-pinned measurement above, kept as a tripwire. If a later git
+//      walks through a junction again, this is the assertion that says so; the guards below stand either way;
 //   2. the guards, one per removal path, each driven for real against a scratch repo: the ✕ path
 //      (lib/worktree-remove.js), the guarded release path (lib/worktrees.js) and the steward's apply
-//      (lib/steward.js). Every one of them FAILS on the code before this change — the primary's node_modules comes
-//      back empty — which is what "fails when the link is not unlinked first" means here;
+//      (lib/steward.js). Every one of them FAILS on the code before this change - on 2.53 the primary's node_modules
+//      comes back empty, on 2.56.1 the tree is left standing - which is what "fails when the link is not unlinked
+//      first" means here;
 //   3. the refusal half. It cannot be driven on this box: measured, `rmdir` on a junction succeeds even with a
 //      process standing inside it and always leaves the target intact, so there is no way to make the unlink fail
 //      for real. It is proved where it is decided instead — the pure sentence, and the ORDER of the refusal against
 //      every `git worktree remove` call in the three files.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { lstat, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -126,17 +134,26 @@ const track = (fixture) => {
   return fixture;
 };
 
-// ── 1. the hazard, as measured ────────────────────────────────────────────────────────────────────────────────
-test("git worktree remove walks THROUGH a junctioned node_modules — the measurement this fix exists for", { skip }, async () => {
+// ---- 1. what this git does with the hazard, and the version that changed it ----------------------------------
+test("git 2.56.1 no longer walks through a junctioned node_modules: the record goes, the tree and the primary stay", { skip }, async () => {
   const { primary, tree, deps } = track(await preparedTree("wt-hazard"));
   const before = await walk(deps);
   assert.equal(before.filter((l) => l.startsWith("FILE")).length, ENTRIES.length, "the fixture holds every dependency");
 
-  const out = execFileSync("git", ["-C", slash(primary), "worktree", "remove", slash(tree)], { encoding: "utf8", windowsHide: true });
+  // git 2.53.0.windows.3 (the measurement at the top of this file) emptied the primary through the link. 2.56.1 does
+  // not follow it: success, silence, record dropped, tree left standing, primary intact. Both streams are read here,
+  // so a git that starts explaining the leftover on stderr is caught in this test rather than in a release log.
+  const run = spawnSync("git", ["-C", slash(primary), "worktree", "remove", slash(tree)], { encoding: "utf8", windowsHide: true });
 
-  assert.equal(out.trim(), "", "git says nothing at all");
-  assert.equal(await exists(tree), false, "and the tree it was asked to remove is gone");
-  assert.deepEqual(await walk(deps), [], "while the PRIMARY's node_modules is emptied through the link — every entry, dot-prefixed first");
+  assert.equal(run.status, 0, "git reports success");
+  assert.equal(String(run.stdout || "").trim(), "", "git says nothing on stdout");
+  assert.equal(String(run.stderr || "").trim(), "", "and nothing on stderr");
+  assert.doesNotMatch(git(primary, ["worktree", "list", "--porcelain"]), /wt-hazard/, "git dropped its record of the tree");
+  // The leftover is the new failure mode, and the reason the unlink stays: a removal that reports success and leaves
+  // the tree (with the live link inside it) is not a removal the panel may claim.
+  assert.equal(await exists(tree), true, "the tree is still there: success that finished nothing is what this git does");
+  assert.equal(await exists(path.join(tree, "node_modules")), true, "and the junction is still inside the leftover");
+  assert.deepEqual(await walk(deps), before, "while the primary's node_modules keeps every entry - the walk-through is gone");
 });
 
 // ── 2. the guards: one per removal path in lib/ ───────────────────────────────────────────────────────────────

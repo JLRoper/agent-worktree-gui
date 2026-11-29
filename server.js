@@ -6364,6 +6364,10 @@ const server = createServer(async (req, res) => {
       });
       if (!out.ok) {
         log(`scratch NOT cleaned: ${out.error}`);
+        // The refusal is proof of a state the board draws: cleanScratch just read the folder and found no marker, so the
+        // Settings row must be able to say "not made by the panel" from the next frame on. Without this the cached board
+        // keeps answering scratchMarked true (measured: 30 reads over 3 s), contradicting the refusal's own paths.
+        broadcastSnapshot();
         return sendJson(res, out.refused ? 409 : 500, { ...out, freed: "0 B", paths: pathsInfo() });
       }
       sizeOf(config.scratchDir, { fresh: true });
