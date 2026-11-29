@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 547: is the content filter firing on a large argument, or on a credential shape</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d9dee7;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5fa; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a2f38;
+       padding-bottom: 6px; }
+  p, li { max-width: 1060px; }
+  .sub { color: #8d97a6; margin: 0 0 24px; font-size: 13px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .mono { color: #b9e6c1; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33;
+           vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; background: #1a1e24; }
+  tr:hover td { background: #191d23; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; width: 96px; }
+  .ok { color: #7fd18b; font-weight: 600; }
+  .bad { color: #e08a8a; font-weight: 600; }
+  .mute { color: #8d97a6; }
+  .note { border-left: 3px solid #4b7dbd; background: #1a2029; padding: 12px 16px;
+          margin: 16px 0; border-radius: 0 4px 4px 0; }
+  .note.warn { border-left-color: #c98a3a; background: #241f18; }
+  .note.ok { border-left-color: #4f9d62; background: #18221b; }
+  pre { background: #101317; border: 1px solid #262b33; border-radius: 4px;
+        padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #c6d3e2; }
+  .kpi { display: flex; gap: 28px; flex-wrap: wrap; margin: 18px 0 8px; }
+  .kpi div { background: #1a1e24; border: 1px solid #262b33; border-radius: 6px;
+             padding: 12px 18px; min-width: 160px; }
+  .kpi b { display: block; font-size: 22px; color: #f2f5fa; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; color: #8d97a6; }
+  .answer { border: 1px solid #4f9d62; background: #17211a; border-radius: 6px;
+            padding: 18px 22px; margin: 14px 0 10px; }
+  .answer ol { margin: 6px 0 0 18px; }
+  .answer li { margin: 0 0 10px; font-size: 15.5px; color: #eaf1ea; }
+  .small { font-size: 12px; color: #8d97a6; }
+</style>
+</head>
+<body>
+
+<h1>Row 547: a large argument, or a credential shape, or neither</h1>
+<p class="sub">agent-worktree-gui, branch <code>wtgui/experiment-2-on-the-403-a96eae</code>, cut from
+<code>main</code> at 1.198.0, 2026-11-29. Seven <code>write_file</code> arguments from 5,322 to 61,528 bytes,
+one result read back, one log appended after every rung. No source file was changed and the version was not bumped.</p>
+
+<div class="kpi">
+  <div><b>7</b><span>write_file arguments tested</span></div>
+  <div><b>61,528</b><span>largest, in bytes</span></div>
+  <div><b>0</b><span>403s, any rung</span></div>
+  <div><b>5</b><span>credential shapes in one argument</span></div>
+  <div><b>1</b><span>result redacted, not refused</span></div>
+</div>
+
+<h2>1. What was asked, and what experiment 1 had already settled</h2>
+<p>The error is <code>HTTP 403: Request blocked by content filter: Content filter redaction would
+produce invalid tool call arguments</code>. It names the arguments a model <i>sends</i>, not the text it
+reads, so experiment 2 tests the argument.</p>
+<p>Experiment 1 stands and was not re-run: size of a <b>result</b> is not the trigger. Five files of 286, 619,
+995, 1,294 and 3,254 lines were each walked twice in 200-line pages, <code>read_file</code> against
+<code>sed</code>, and nothing fired at any offset (its page is render <code>abd3bad1</code>,
+<code>LADDER-DONE</code>, and it is not in this tree). That left the argument, and this row's ladder:
+a plain argument at about 5, 20 and 60 KB; a 5 KB argument carrying five credential shapes; one shape at a
+time if that fires; then the survivor read back, to see whether the same content is safe in a result.</p>
+
+<h2>2. Method</h2>
+<p>One <code>write_file</code> call per rung, so the rung is the only variable. Content is neutral where the
+rung is about size: numbered prose lines, then numbered lines with a stream of a neutral padding word, which
+raises the byte count without raising the meaning. Every probe file lives under scratch
+(<code>C:/Users/roper/AppData/Local/Temp/wag/e3cfc354</code>), never in the tree, so no rung is a docs change.</p>
+<p>The findings log is written <b>before and after</b> every rung, not only after, so a rung that killed this run
+would still leave its own composition on disk for the next one. That log is committed beside this page as
+<code>content-filter-argument-bisect-2026-11-29.log</code>; the line numbers quoted below are its own.</p>
+<div class="note">The five shapes are <b>described here and never printed</b>. That is this repo's own rule for
+its scanner - printing a hit is the thing that kills the run, so the scanner prints file, line, kind and length
+and a masked copy at most (<code>tools/docs-shape-scan.mjs:17</code>) - and the same rule is applied to this page:
+a page that reprinted the probe would carry the hazard it is measuring.</div>
+
+<h2>3. The size ladder: five plain arguments</h2>
+<table>
+  <tr><th>Rung</th><th>Target</th><th class="n">Bytes sent</th><th>Outcome</th><th>File</th></tr>
+  <tr><td>1</td><td>about 5 KB of plain prose</td><td class="n">5,322</td>
+      <td class="ok">ok, verified, no 403</td><td class="mono">plain-5k.txt</td></tr>
+  <tr><td>2</td><td>about 20 KB of plain prose</td><td class="n">19,120</td>
+      <td class="ok">ok, verified, no 403</td><td class="mono">plain-20k.txt</td></tr>
+  <tr><td>3a</td><td>about 60 KB, prose filler sized by eye</td><td class="n">40,973</td>
+      <td class="ok">ok, no 403</td><td class="mono">plain-41k.txt</td></tr>
+  <tr><td>3b</td><td>about 60 KB, twenty padding lines</td><td class="n">30,888</td>
+      <td class="ok">ok, no 403</td><td class="mono">plain-31k.txt</td></tr>
+  <tr><td>3c</td><td>about 60 KB, forty padding lines</td><td class="n">61,528</td>
+      <td class="ok">ok, verified, no 403</td><td class="mono">plain-60k.txt</td></tr>
+</table>
+<p>Rungs 3a and 3b are not filter results: they are the same call landing under target because the filler was
+sized by eye and then measured with <code>wc -c</code>. Both are recorded rather than hidden, and they buy two
+more rungs at 41 KB and 31 KB for nothing. The largest argument that landed plain is <b>61,528 bytes</b>, about
+twelve times the 5 KB rung, and it landed on the first attempt.</p>
+
+<h2>4. The credential arms</h2>
+<p>Five shapes in one argument, each on its own labelled line so a bisect could lift one out at a time:
+an address shape on the reserved documentation domain; a sixteen-digit run; an assignment to a name that ends in
+the word for a private value; a bearer token of the three-segment kind; and a two-hundred-character base64 blob.</p>
+<table>
+  <tr><th>Arm</th><th>Content</th><th class="n">Bytes sent</th><th>Argument outcome</th><th>What landed on disk</th></tr>
+  <tr><td>4</td><td>all five shapes, one labelled line each, then neutral filler</td><td class="n">5,892</td>
+      <td class="ok">ok, no 403</td><td>verbatim: zero redaction markers by <code>grep -c</code>, shape lines 70, 48, 74, 110, 220 bytes</td></tr>
+  <tr><td>4b</td><td>the same five shapes inside a padded argument, size and shape at once</td><td class="n">19,144</td>
+      <td class="ok">ok, no 403</td><td>verbatim</td></tr>
+  <tr><td>5</td><td>one shape at a time</td><td class="n">-</td>
+      <td class="mute">not run</td><td class="mute">its condition was "if arm 4 fires"; arm 4 passed</td></tr>
+</table>
+<p>Arm 4 is the one that matters, and the file on disk is the proof that nothing was rewritten in flight: a
+redaction applied to the argument would have to show either a marker or a different byte length on the shape
+lines, and neither is there. Arm 4b closes the obvious objection that a shape might only be redacted once the
+argument is large: at 19,144 bytes the same five shapes landed the same way.</p>
+
+<h2>5. The result side: the same content, read back</h2>
+<table>
+  <tr><th>Shape</th><th>What the result showed</th><th>What the file on disk still holds</th></tr>
+  <tr><td>address shape</td><td>a redaction marker in place of the address</td><td>line 4 still 70 bytes, still the reserved domain</td></tr>
+  <tr><td>bearer token</td><td>head and tail, the middle elided</td><td>line 7 still 110 bytes, the token whole</td></tr>
+  <tr><td>sixteen-digit run</td><td>intact</td><td>intact</td></tr>
+  <tr><td>two-hundred-character base64 blob</td><td>intact</td><td>intact</td></tr>
+</table>
+<p>No 403, no truncation, no refusal. The read returned the content, masked where the harness recognised a shape,
+and the byte lengths on disk were identical before and after it (<code>awk</code> over lines 4 and 7, then
+<code>grep -c</code> for the reserved domain and for the token's tail: one each, both times). So the redaction is
+applied to the copy that travels, not to the file, and a result carrying this content is <b>redacted, not
+refused</b>. That is the safe direction: the run keeps its file and loses only the printed copy.</p>
+
+<h2>6. The answer, three sentences</h2>
+<div class="answer">
+<ol>
+  <li>A large plain argument does not fire: five <code>write_file</code> arguments from 5,322 to 61,528 bytes all
+      landed verbatim with no 403, so size alone stops mattering at least up to sixty kilobytes.</li>
+  <li>Credential-shaped text in an argument does not fire either: an argument of 5,892 bytes carrying an address
+      shape, a sixteen-digit run, an assignment to a private value, a bearer token and a 200-character base64 blob
+      landed with no redaction marker and byte-exact shape lines, and the same five shapes inside 19,144 bytes
+      did the same.</li>
+  <li>A result is redacted, not refused: reading that file back returned the address as a redaction marker and the
+      bearer token's middle elided while the file on disk stayed byte-identical, so neither a large argument nor
+      credential text in a result is the trigger, and the error's own wording - a redaction that would break the
+      JSON of a tool call - is the only reading left standing.</li>
+</ol>
+</div>
+<p class="small">Those three are the row's paste-ready answer. Everything below is why they are safe to paste.</p>
+
+<h2>7. Read against the two pages that came before</h2>
+<p><b>Row 573</b> (<code>docs/reports/provider-filter-shapes-2026-11-28.html:57</code>) holds that two shapes in a
+file are enough to make the provider refuse a request: an address shape, and eleven or more digits in a row.
+That is true of some request - five merges in this repo died on it - but it is not true of a
+<code>write_file</code> argument, which is what arm 4 measured. The shape family is still the right scrub target
+for repo text; it is simply not the thing that decides whether an argument is accepted.</p>
+<p><b>Row 672</b> (<code>docs/reports/docs-shape-trigger-2026-11-28.html:180</code>) is the sharpest evidence in the
+tree that a <i>result</i> can fire: 39 arms in fresh sessions, 15 blocked, 21 passed, on text that scans zero
+under all three shapes. Its conclusion is that the death needs the deep slice out of a long document - the same
+260 lines pass as a file of their own, read from the top, and fail at line 1,380 of a 6,796-line conversion. So
+content is ruled out twice over: by its arms and by this row's.</p>
+<div class="note"><b>What is left standing.</b> Size is not the trigger (61.5 KB in an argument, 3,254 lines in a
+result). Credential text is not the trigger (argument or result, five shapes, two sizes). What both sets of arms
+leave is the <b>shape of the request</b>: a slice cut at a deep offset out of a long document. This row did not
+test that variable and does not claim a mechanism for it - it only removes the two candidates it was sent to test,
+which is what makes the third sentence above true rather than merely unfalsified.</div>
+
+<h2>8. What this page did not do</h2>
+<ul>
+  <li>No version bump. <code>package.json</code> is untouched and the tree stays at 1.198.0: a bump on a docs row
+      is noise on the row, and the last report that bumped to 1.197.9 did it in a branch that never landed.</li>
+  <li>No shape was added to <code>tools/docs-shape-scan.mjs</code> and nothing was scrubbed. The arms found nothing
+      to add a shape for; a fourth detector on this evidence would gate the tree to no effect.</li>
+  <li>No source file was changed. The change is this page, its log, and nothing else.</li>
+  <li>The full suite was started once, as the last step before the pull request, and <b>had to be killed</b>: it was
+      still running at the fifteen-minute cap and the kill landed at 22.7 minutes wall, exit -15, with no
+      pass/fail totals. The tests that did report are the ones this change can affect:
+      <code>node --test test/reports-are-tracked.test.js</code> answered 4 tests, 4 pass, and the scanner answered
+      0 hits on this page. The suite has no verdict for this commit, and none is claimed.</li>
+  <li>The deep-slice variable was not re-tested here; row 672 owns it and its arms are the citation.</li>
+</ul>
+
+<h2>9. Evidence, as run</h2>
+<table>
+  <tr><th>What it proves</th><th>How it was produced</th><th>Answer</th></tr>
+  <tr><td>the five plain rungs landed and were measured</td><td><code>write_file</code> then <code>wc -c</code> on each probe file</td><td>5,322 / 19,120 / 40,973 / 30,888 / 61,528 bytes, zero 403s</td></tr>
+  <tr><td>the shapes landed verbatim, not redacted in flight</td><td><code>grep -c</code> for the two redaction markers, <code>awk length()</code> over the five shape lines</td><td>0 markers; 70, 48, 74, 110, 220 bytes</td></tr>
+  <tr><td>the redaction was display only</td><td>same two checks after the <code>read_file</code>, plus <code>grep -c</code> for the reserved domain and the token tail</td><td>1 and 1, file byte-identical, no 403</td></tr>
+  <tr><td>this page carries no shape itself</td><td><code>node tools/docs-shape-scan.mjs docs/reports/content-filter-argument-bisect-2026-11-29.html</code></td><td>0 hits, nothing to do</td></tr>
+  <tr><td>the tree gate at this base</td><td><code>node tools/docs-shape-scan.mjs docs --check</code></td><td><b>red before this page and after it</b>: 872 hits, 57 justified, <b>815 new</b>, 0 stale, exit 1 - 795 of the new ones in <code>docs/reports/module-surface-seams.json</code>; this page and its log are not among them</td></tr>
+</table>
+
+<h2>10. Where the log lives</h2>
+<p>The evidence file is <code>docs/reports/content-filter-argument-bisect-2026-11-29.log</code>, 28 lines, one
+begin line and one result line per rung. Its first lines name the standing experiment 1 result, its step 3 lines
+record the two under-target attempts rather than hiding them, and its last line records that step 5 was not run
+because its condition was never met.</p>
+<pre>5   STEP 1 begin: write_file plain ~5 KB -&gt; .../plain-5k.txt
+6   STEP 1 result: ok 5322 bytes, no 403, file verified
+7   STEP 2 begin: write_file plain ~20 KB -&gt; plain-20k.txt
+8   STEP 2 result: ok 19120 bytes, no 403, file verified
+13  STEP 3c begin: write_file plain ~60 KB, 40 lines at the 1544 byte line density
+14  STEP 3c result: ok 61528 bytes, no 403, file verified
+22  STEP 4 result: ok 5892 bytes, no 403, all five shapes in one write_file argument
+23  STEP 4 verify: no [EMAIL] and no [PHONE] markers in the written file; shape lines 70, 48, 74, 110, 220 bytes
+25  STEP 4b result: ok 19144 bytes, no 403, so size plus shapes together in one argument does not fire either
+27  STEP 6 result: ... the redaction was display only and no 403 was raised
+28  STEP 5 not run: its condition (step 4 fires) was not met</pre>
+<p class="small">Produced by assistant-3 in worktree <code>experiment-2-on-the-403-a96eae</code> on branch
+<code>wtgui/experiment-2-on-the-403-a96eae</code>. Probe payloads are in scratch and are not committed; the log
+is committed with this page so the quoted lines outlive the scratch directory.</p>
+
+</body>
+</html>
