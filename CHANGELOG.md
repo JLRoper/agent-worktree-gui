@@ -4,16 +4,52 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-819 releases from v0.1.0 (2026-10-20) to v1.202.1 (2026-11-29), 2930 commits between the tags. Every release is anchored by an
+821 releases from v0.1.0 (2026-10-20) to v1.202.3 (2026-11-29), 2943 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.3 — 2026-11-29 · 12 commits
+
+[`7d6efa7`](https://github.com/JLRoper/agent-worktree-gui/commit/7d6efa78067333acfa890e4eae0c168a01e7fb6f) · [compare v1.202.1...v1.202.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.1...v1.202.3)
+
+### Added
+
+- feat(kinds): the assistant's SPAWN cut writes the branch-kind record too ([`7436aac`](https://github.com/JLRoper/agent-worktree-gui/commit/7436aac01e0b9aad14398f51d354aca0f1888fc1))
+- feat(initiatives): a foldable Links section on every initiative, with a required kind ([`1477b8b`](https://github.com/JLRoper/agent-worktree-gui/commit/1477b8bd11806abdc7d31b7deeb7418b607506cb))
+
+### Fixed
+
+- fix(row 733): two machine-shaped reds, and the reload that answered a stale pass (#987) ([`7ce140f`](https://github.com/JLRoper/agent-worktree-gui/commit/7ce140f8ca96cd0d59901a417d218637653b04ab))
+
+### Docs & tests
+
+- docs(kinds): the report's landing section at the rebased base, 1.202.0 over 7ce140f8 ([`5858540`](https://github.com/JLRoper/agent-worktree-gui/commit/58585400abbcc45be52cd7a8fc0eb2f777ad21b3))
+- docs: render the changelog - 818 releases ([`6df4ca3`](https://github.com/JLRoper/agent-worktree-gui/commit/6df4ca3387a34b07b2b61a8ddebaedb6ed7d5bb2))
+- test(links): use a portable file: url in the refusal cases ([`747fc88`](https://github.com/JLRoper/agent-worktree-gui/commit/747fc88971e680509893a5d940925a8f78d658ee))
+- test(links): re-pin the style sheets and the fold selector the new section extends ([`a514210`](https://github.com/JLRoper/agent-worktree-gui/commit/a51421005ceb246b884be0f87c061ffead7c8ebb))
+- docs: render the changelog - 819 releases ([`3736305`](https://github.com/JLRoper/agent-worktree-gui/commit/3736305c168386d9d1be6a581defbe45c35a9ff5))
+- docs: render the changelog - 819 releases ([`65721ef`](https://github.com/JLRoper/agent-worktree-gui/commit/65721ef66ec188696c4fc28c3b60a5e43ef6b50d))
+
+### Other
+
+- chore: 1.202.0 - the version this landing carries ([`a3b5079`](https://github.com/JLRoper/agent-worktree-gui/commit/a3b50799bada63baed4b11a3e6eabac1d50b5947))
+- chore: 1.202.1 - the version this landing carries ([`f2e3724`](https://github.com/JLRoper/agent-worktree-gui/commit/f2e372485442d09828c441ebc913821d65dcc1b5))
+- chore: 1.202.3 - the version this landing carries ([`7d6efa7`](https://github.com/JLRoper/agent-worktree-gui/commit/7d6efa78067333acfa890e4eae0c168a01e7fb6f))
+
+## v1.202.2 — 2026-11-29 · 1 commit
+
+[`40c43f3`](https://github.com/JLRoper/agent-worktree-gui/commit/40c43f30b275e07b648e281d67198d8a00e0f1f6) · [compare v1.202.3...v1.202.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.3...v1.202.2)
+
+### Other
+
+- TASK-743: closed queue rows go to queue-archive.json instead of being dropped at the 200-row cap (#990) ([`40c43f3`](https://github.com/JLRoper/agent-worktree-gui/commit/40c43f30b275e07b648e281d67198d8a00e0f1f6))
 
 ## v1.202.1 — 2026-11-29 · 6 commits
 
