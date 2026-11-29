@@ -4301,6 +4301,363 @@
     </section>`;
   }
 
+  // ---- THE LINKS SECTION (row 742) -------------------------------------------------------------------------------
+  // UNDER the note log and folded by default. A link is a reference the card keeps - the ticket the work started from,
+  // the pull request that ships a slice, the document that explains it - with a title, a description, an http(s) url
+  // and a KIND that is required at creation. THE KIND IS PRE-FILLED, NEVER CHOSEN FOR THE READER: public/core/
+  // link-kind.js classifies the url as it is typed, the four chips show the answer, and the person confirms or changes
+  // it before the row saves. The store refuses a missing or foreign kind by name, so the pre-fill is a convenience and
+  // that refusal is the guard.
+  //
+  // THE SECTION IS INITIATIVE-ONLY, by construction: the pane draws it from the initiative card, and neither the wave
+  // lane nor a queue row has a links list to draw.
+  //
+  // REORDER BY HAND OR BY KEYBOARD. The grip is the mouse's handle (a real drag, with the row following the pointer's
+  // target), and the arrows beside it are the keyboard's - disabled at the two ends, so the first row cannot be moved
+  // up and the last cannot be moved down. Both write the SAME list: the whole section, once each, to the reorder
+  // route (see initLinksSectionHtml's markup and initLinkReorder).
+  const LINK_KIND_FALLBACK = ["ticket", "documentation", "pull request", "unknown"];
+  const LINK_KIND_PLURAL = { ticket: "tickets", documentation: "documentation", "pull request": "pull requests", unknown: "unknown" };
+  const initLinksOpen = new Set(); // initiative ids whose Links section the reader has unfolded - folded until then
+  const initLinkDraft = new Map(); // initiative id -> { title, description, url, kind, touched } - the Add form
+  const initLinkEdit = new Map(); // initiative id -> { linkId, title, description, url, kind } - the one link being amended
+  const initLinkStatus = new Map(); // initiative id -> { text, bad }
+  const initLinkBusy = new Set(); // initiative ids with a link write in flight, so a double press is one write
+  let initLinkArm = ""; // the link id whose Delete has been pressed once and waits for the second
+  let initLinkDrag = ""; // the link id a drag started on, cleared when the drag ends
+
+  const linkKinds = () => (Array.isArray(initDoc?.caps?.linkKinds) && initDoc.caps.linkKinds.length ? initDoc.caps.linkKinds : LINK_KIND_FALLBACK);
+  const linkKindOf = (url) => (globalThis.wtLinkKind && typeof globalThis.wtLinkKind.kindOf === "function" ? globalThis.wtLinkKind.kindOf(url) : "unknown");
+  const linkKindLabel = (kind) => (globalThis.wtLinkKind && typeof globalThis.wtLinkKind.labelOf === "function" ? globalThis.wtLinkKind.labelOf(kind) : String(kind || "unknown"));
+  const linkKindClass = (kind) => `is-${String(kind || "unknown").trim().toLowerCase().replace(/\s+/g, "-")}`;
+  function setLinkStatus(id, text, bad = false) {
+    if (!text) initLinkStatus.delete(String(id));
+    else initLinkStatus.set(String(id), { text: String(text), bad });
+  }
+  // THE FOUR CHIPS, as one radio group. A real input each, so Space picks one and the group is announced as a choice;
+  // the chip is the input's label. `chosen` is the detector's answer on first paint and the person's own answer after
+  // they press one - the two are the same state, which is why "pre-filled" and "confirmed" cannot disagree.
+  function initLinkKindChipsHtml(key, chosen, disabled) {
+    return linkKinds()
+      .map(
+        (kind) =>
+          `<label class="init-link-kind ${linkKindClass(kind)}" title="${esc(`file this as ${linkKindLabel(kind).toLowerCase()}`)}"><input type="radio" name="init-link-kind-${esc(key)}" value="${esc(kind)}" data-init-linkkind="${esc(key)}"${chosen === kind ? " checked" : ""}${disabled ? " disabled" : ""}><span class="chip">${esc(linkKindLabel(kind))}</span></label>`,
+      )
+      .join("");
+  }
+  function initLinkCountLine(links) {
+    const counts = linkKinds()
+      .map((kind) => ({ kind, n: (Array.isArray(links) ? links : []).filter((l) => String(l.kind) === kind).length }))
+      .filter((x) => x.n > 0);
+    if (!counts.length) return "";
+    return counts.map((x) => `${x.n} ${x.n === 1 ? linkKindLabel(x.kind).toLowerCase() : LINK_KIND_PLURAL[x.kind] || linkKindLabel(x.kind).toLowerCase()}`).join(", ");
+  }
+  // ONE LINK, as a row: the grip and the arrows, the kind chip, the title as the anchor (a real href, a new tab and
+  // rel=noopener so the panel keeps its window), the description under it and the two controls the reader owns. The
+  // row being edited becomes the form instead of the words, exactly as a note's row does.
+  function initLinkRowHtml(init, link, index, total) {
+    const editing = initLinkEdit.get(String(init.id))?.linkId === String(link.id);
+    const armed = initLinkArm === String(link.id);
+    const busy = initLinkBusy.has(String(init.id));
+    const title = String(link.title || "");
+    const url = String(link.url || "");
+    const kindLabel = linkKindLabel(link.kind);
+    if (editing) {
+      const e = initLinkEdit.get(String(init.id));
+      const key = `${init.id}|${link.id}`;
+      return `<div class="init-link is-editing" data-init-link="${esc(link.id)}" data-init-link-kind="${esc(link.kind)}" data-init-link-order="${Number(link.order) || index + 1}">
+        <div class="init-linkedit" data-init-linkform="${esc(key)}">
+          <input type="text" class="init-notefield init-linktitle" data-init-linkfield="editTitle" maxlength="${Number(initDoc?.caps?.linkTitle) || 120}" spellcheck="false" aria-label="link title" value="${esc(e.title)}">
+          <input type="text" class="init-notefield init-linkurl" data-init-linkfield="editUrl" maxlength="${Number(initDoc?.caps?.linkUrl) || 2048}" spellcheck="false" aria-label="link url" value="${esc(e.url)}">
+          <input type="text" class="init-notefield init-linkdesc" data-init-linkfield="editDescription" maxlength="${Number(initDoc?.caps?.linkDescription) || 500}" spellcheck="false" aria-label="link description (optional)" value="${esc(e.description)}">
+          <div class="init-link-kinds" role="radiogroup" aria-label="link kind - required">${initLinkKindChipsHtml(key, e.kind, busy)}</div>
+          <div class="init-link-write-row">
+            <button type="button" class="init-mini primary" data-init-linkeditsave="${esc(key)}"${busy ? " disabled" : ""}>Save link</button>
+            <button type="button" class="init-mini" data-init-linkcancel="${esc(init.id)}">Cancel</button>
+            <span class="as-hint">the kind stays required after an edit - changing the url re-detects it</span>
+          </div>
+        </div>
+      </div>`;
+    }
+    return `<div class="init-link" data-init-link="${esc(link.id)}" data-init-link-kind="${esc(link.kind)}" data-init-link-order="${Number(link.order) || index + 1}">
+      <div class="init-link-head">
+        <span class="init-link-grip" draggable="true" data-init-link-grip="${esc(link.id)}" aria-hidden="true" title="drag to reorder - or use the arrows beside it">⠿</span>
+        <span class="chip init-link-chip ${linkKindClass(link.kind)}" data-init-link-chip="${esc(link.kind)}" title="${esc(`${kindLabel} - the kind this link is filed as`)}">${esc(kindLabel)}</span>
+        <a class="init-link-title" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${url} - opens in a new tab`)}">${esc(title)}</a>
+        <span class="init-link-pos as-hint" title="position ${Number(link.order) || index + 1} of ${total}">${Number(link.order) || index + 1}</span>
+        <span class="init-link-arrows">
+          <button type="button" class="init-mini init-link-up" data-init-linkup="${esc(init.id)}|${esc(link.id)}"${index === 0 || busy ? " disabled" : ""} aria-label="${esc(`move ${title} up`)}" title="${index === 0 ? "already first - this is the top of the list" : "move this link up one place - the same write the drag makes"}">↑</button>
+          <button type="button" class="init-mini init-link-down" data-init-linkdown="${esc(init.id)}|${esc(link.id)}"${index === total - 1 || busy ? " disabled" : ""} aria-label="${esc(`move ${title} down`)}" title="${index === total - 1 ? "already last - this is the foot of the list" : "move this link down one place - the same write the drag makes"}">↓</button>
+        </span>
+      </div>
+      ${link.description ? `<p class="init-link-desc">${esc(link.description)}</p>` : ""}
+      <div class="init-link-actions">
+        <button type="button" class="init-mini init-link-edit" data-init-linkedit="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="change this link's title, url, description or kind - the position stays where it is">Edit</button>
+        <button type="button" class="init-mini init-link-del${armed ? " is-armed" : ""}" data-init-linkdel="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="${armed ? "press again and the link is gone" : "remove this link - the first press asks, the second deletes"}">${armed ? "Delete for good?" : "Delete"}</button>
+      </div>
+    </div>`;
+  }
+  // THE SECTION. The head is the fold control (a real button, aria-expanded, the count inside it), the body holds the
+  // ordered list and the Add form. The count by kind is on the head so a folded section still says what it holds - the
+  // same reason the note log keeps its count there.
+  function initLinksSectionHtml(init) {
+    const links = Array.isArray(init.links) ? init.links : [];
+    const count = Number.isFinite(Number(init.linkCount)) ? Number(init.linkCount) : links.length;
+    const caps = initDoc?.caps || {};
+    const capTitle = Number(caps.linkTitle) || 120;
+    const capDescription = Number(caps.linkDescription) || 500;
+    const capUrl = Number(caps.linkUrl) || 2048;
+    const capLinks = Number(caps.links) || 100;
+    const open = initLinksOpen.has(String(init.id));
+    const blocked = initBlocked();
+    const busy = initLinkBusy.has(String(init.id));
+    const status = initLinkStatus.get(String(init.id));
+    const countLine = initLinkCountLine(links);
+    const draft = initLinkDraft.get(String(init.id)) || { title: "", description: "", url: "", kind: "", touched: false };
+    const chosen = draft.kind || linkKindOf(draft.url);
+    const list = links.length
+      ? `<div class="init-links" data-init-links-list="${esc(init.id)}">${links.map((l, at) => initLinkRowHtml(init, l, at, links.length)).join("")}</div>`
+      : `<div class="init-links-empty" data-init-links-empty="${esc(init.id)}">
+          <b>Nothing filed here yet</b>
+          <span>What belongs: the ticket this work started from, the pull request that ships it, the document that explains it. Each row takes a title, the http(s) url, a description, and the kind that says which of the three it is - the url's own kind is detected and you confirm it.</span>
+        </div>`;
+    const bodyId = `init-links-body-${String(init.id)}`;
+    return `<section class="init-linksfold${open ? "" : " is-folded"}" data-init-links="${esc(init.id)}" aria-label="${esc(`links on ${init.title}`)}">
+      <button type="button" class="init-proj init-foldhead init-linkshead" data-init-links-fold="${esc(init.id)}" aria-expanded="${open ? "true" : "false"}" aria-controls="${esc(bodyId)}" title="${open ? "fold the links - the head keeps the count, and a link filed while it is folded only moves the count" : "unfold the links - the list and the Add form come back, and the draft you left is still in it"}">
+        <span class="init-caret" aria-hidden="true">${open ? "▾" : "▸"}</span>
+        <span class="init-sechead-name">Links</span>
+        <span class="chip init-links-count${count ? "" : " is-zero"}" data-init-links-count="${esc(init.id)}" title="${esc(`${count} link${count === 1 ? "" : "s"} on this initiative - the section holds ${capLinks}, and a full section refuses rather than dropping the oldest`)}">${count}</span>
+        <span class="as-hint init-links-note">${open ? countLine || "tickets, pull requests, documents" : `${countLine || "no links yet"} - press to unfold`}</span>
+      </button>
+      <div class="init-linksbody" id="${esc(bodyId)}"${open ? "" : " hidden"}>
+        ${list}
+        ${status ? `<div class="init-link-status${status.bad ? " is-bad" : ""}" role="status">${esc(status.text)}</div>` : ""}
+        <div class="init-linkadd" data-init-linkform="${esc(init.id)}">
+          <div class="init-link-write-row">
+            <input type="text" class="init-notefield init-linktitle" data-init-linkfield="addTitle" maxlength="${capTitle}" spellcheck="false" aria-label="${esc(`title for a link on ${init.title}`)}" placeholder="title - what this points at" value="${esc(draft.title)}"${blocked ? " disabled" : ""}>
+            <input type="text" class="init-notefield init-linkurl" data-init-linkfield="addUrl" maxlength="${capUrl}" spellcheck="false" aria-label="link url - http(s) only" placeholder="https://..." value="${esc(draft.url)}"${blocked ? " disabled" : ""}>
+          </div>
+          <input type="text" class="init-notefield init-linkdesc" data-init-linkfield="addDescription" maxlength="${capDescription}" spellcheck="false" aria-label="link description (optional)" placeholder="description (optional) - why this matters" value="${esc(draft.description)}"${blocked ? " disabled" : ""}>
+          <div class="init-link-kinds" role="radiogroup" aria-label="link kind - required">${initLinkKindChipsHtml(init.id, chosen, blocked || busy)}</div>
+          <div class="init-link-write-row">
+            <button type="button" class="init-mini primary init-linksave" data-init-linksave="${esc(init.id)}"${blocked || busy ? " disabled" : ""} title="file this link - the kind chip is the one that saves, so confirm or change it first">Add link</button>
+            <span class="as-hint init-link-cap" data-init-link-cap>${capTitle} title / ${capDescription} description / ${capUrl} url - kind required, over-cap refused</span>
+          </div>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  // ---- the links section's writes ---------------------------------------------------------------------------------
+  // The four routes the store exposes, answered with the whole document so the tab adopts it rather than re-reading.
+  // A refusal is shown with the STORE's sentence (the caps, the required kind, the non-http url) and nothing is drawn
+  // as if it had saved.
+  async function initLinkSend(method, route, body) {
+    const r = await apiFetch(route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) }, { timeoutMs: 12000 });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(d.error || `HTTP ${r.status}`), { data: d, status: r.status });
+    return d;
+  }
+  function initLinkForm(initId, linkId = null) {
+    const host = as$("as-initiatives");
+    const key = linkId == null ? String(initId) : `${initId}|${linkId}`;
+    return host ? host.querySelector(`[data-init-linkform="${CSS.escape(key)}"]`) : null;
+  }
+  function initLinkValues(initId, linkId = null) {
+    const form = initLinkForm(initId, linkId);
+    const prefix = linkId == null ? "add" : "edit";
+    const val = (which) => (form ? String(form.querySelector(`[data-init-linkfield="${prefix}${which}"]`)?.value ?? "") : "");
+    return {
+      title: val("Title"),
+      url: val("Url"),
+      description: val("Description"),
+      kind: String(form?.querySelector("[data-init-linkkind]:checked")?.value || ""),
+    };
+  }
+  async function initLinkAdd(id) {
+    const init = initById(String(id));
+    if (!init || initLinkBusy.has(String(id))) return;
+    const draft = initLinkDraft.get(String(id)) || {};
+    const live = initLinkValues(id);
+    const values = {
+      title: String(live.title || draft.title || ""),
+      url: String(live.url || draft.url || ""),
+      description: String(live.description !== "" ? live.description : draft.description || ""),
+      kind: String(live.kind || draft.kind || ""),
+    };
+    if (!values.title.trim()) {
+      setLinkStatus(id, "a link needs a title - one line saying what it points at", true);
+      renderAssistantInitiatives(true);
+      return;
+    }
+    if (!values.kind) {
+      setLinkStatus(id, `the kind is required - pick ${linkKinds().join(", ")}; the url's detected kind is pre-filled, and you confirm it`, true);
+      renderAssistantInitiatives(true);
+      return;
+    }
+    initLinkBusy.add(String(id));
+    try {
+      const d = await initLinkSend("POST", `/api/initiatives/${encodeURIComponent(String(id))}/links`, { title: values.title, description: values.description, url: values.url, kind: values.kind });
+      adoptInitiatives(d);
+      initLinkDraft.delete(String(id));
+      initLinkArm = "";
+      const saved = d.link || {};
+      setLinkStatus(
+        id,
+        d.duplicate
+          ? `that url is already in this section as "${String(saved.title || "").slice(0, 60)}" - the row above is the one it kept`
+          : `filed "${String(saved.title || "").slice(0, 60)}" as a ${linkKindLabel(saved.kind).toLowerCase()}`,
+        false,
+      );
+    } catch (err) {
+      setLinkStatus(id, String((err && err.message) || err), true);
+    } finally {
+      initLinkBusy.delete(String(id));
+    }
+    renderAssistantInitiatives(true);
+  }
+  function initLinkEditStart(id, linkId) {
+    const init = initById(String(id));
+    const link = (Array.isArray(init?.links) ? init.links : []).find((l) => String(l.id) === String(linkId));
+    if (!init || !link) return;
+    initLinkEdit.set(String(id), {
+      linkId: String(link.id),
+      title: String(link.title || ""),
+      description: String(link.description || ""),
+      url: String(link.url || ""),
+      kind: String(link.kind || "unknown"),
+    });
+    initLinkArm = "";
+    renderAssistantInitiatives(true);
+  }
+  function initLinkEditCancel(id) {
+    initLinkEdit.delete(String(id));
+    renderAssistantInitiatives(true);
+  }
+  async function initLinkEditSave(id, linkId) {
+    const init = initById(String(id));
+    if (!init || initLinkBusy.has(String(id))) return;
+    const live = initLinkValues(id, linkId);
+    if (!live.kind) {
+      setLinkStatus(id, `the kind is required - pick ${linkKinds().join(", ")}; a link never saves without one`, true);
+      renderAssistantInitiatives(true);
+      return;
+    }
+    initLinkBusy.add(String(id));
+    try {
+      const d = await initLinkSend("PATCH", `/api/initiatives/${encodeURIComponent(String(id))}/links/${encodeURIComponent(String(linkId))}`, {
+        title: live.title,
+        description: live.description,
+        url: live.url,
+        kind: live.kind,
+      });
+      adoptInitiatives(d);
+      initLinkEdit.delete(String(id));
+      setLinkStatus(id, d.changed === false ? "nothing changed on that link" : `saved "${String(d.link?.title || "").slice(0, 60)}"`, false);
+    } catch (err) {
+      setLinkStatus(id, String((err && err.message) || err), true);
+    } finally {
+      initLinkBusy.delete(String(id));
+    }
+    renderAssistantInitiatives(true);
+  }
+  async function initLinkDelete(id, linkId) {
+    if (initLinkBusy.has(String(id))) return;
+    initLinkBusy.add(String(id));
+    try {
+      const d = await initLinkSend("DELETE", `/api/initiatives/${encodeURIComponent(String(id))}/links/${encodeURIComponent(String(linkId))}`, {});
+      adoptInitiatives(d);
+      initLinkArm = "";
+      setLinkStatus(id, `removed "${String(d.deleted?.title || "").slice(0, 60)}" - the rows under it keep their order`, false);
+    } catch (err) {
+      setLinkStatus(id, String((err && err.message) || err), true);
+    } finally {
+      initLinkBusy.delete(String(id));
+    }
+    renderAssistantInitiatives(true);
+  }
+  // ONE REORDER WRITE, shared by the arrows and the drag: the whole section in its new order, once each.
+  async function initLinkReorder(id, ids) {
+    if (initLinkBusy.has(String(id))) return;
+    const before = (Array.isArray(initById(String(id))?.links) ? initById(String(id)).links : []).map((l) => String(l.id));
+    if (before.length !== ids.length || before.every((x, at) => x === ids[at])) return;
+    initLinkBusy.add(String(id));
+    try {
+      const d = await initLinkSend("POST", `/api/initiatives/${encodeURIComponent(String(id))}/links/reorder`, { ids });
+      adoptInitiatives(d);
+      setLinkStatus(id, "the list is in the order you set - every row kept its place in the store", false);
+    } catch (err) {
+      setLinkStatus(id, String((err && err.message) || err), true);
+    } finally {
+      initLinkBusy.delete(String(id));
+    }
+    renderAssistantInitiatives(true);
+  }
+  function initLinkMove(id, linkId, delta) {
+    const links = Array.isArray(initById(String(id))?.links) ? initById(String(id)).links : [];
+    const ids = links.map((l) => String(l.id));
+    const at = ids.indexOf(String(linkId));
+    const to = at + Number(delta);
+    if (at < 0 || to < 0 || to >= ids.length) return;
+    ids.splice(at, 1);
+    ids.splice(to, 0, String(linkId));
+    void initLinkReorder(id, ids);
+  }
+  // THE DRAG. The grip is the handle; the list under it answers the drop. Every event is scoped to the row's own list,
+  // so a drag on one initiative's section can never reorder another's.
+  const initLinkPaneEl = as$("as-initiatives");
+  if (initLinkPaneEl && !initLinkPaneEl.dataset.initLinkDrag) {
+    initLinkPaneEl.dataset.initLinkDrag = "1";
+    const clearLinkDrag = () => {
+      initLinkDrag = "";
+      for (const row of initLinkPaneEl.querySelectorAll(".init-link.is-dragging, .init-link.is-dropover")) row.classList.remove("is-dragging", "is-dropover");
+    };
+    initLinkPaneEl.addEventListener("dragstart", (e) => {
+      const grip = e.target && e.target.closest ? e.target.closest("[data-init-link-grip]") : null;
+      if (!grip) return;
+      initLinkDrag = String(grip.dataset.initLinkGrip || "");
+      const row = grip.closest("[data-init-link]");
+      if (row) row.classList.add("is-dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        try {
+          e.dataTransfer.setData("text/plain", initLinkDrag);
+        } catch {
+          /* a browser that refuses the data still drags, and the id is held in initLinkDrag */
+        }
+      }
+    });
+    initLinkPaneEl.addEventListener("dragover", (e) => {
+      if (!initLinkDrag) return;
+      const row = e.target && e.target.closest ? e.target.closest("[data-init-link]") : null;
+      if (!row || row.classList.contains("is-dragging")) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      for (const other of initLinkPaneEl.querySelectorAll(".init-link.is-dropover")) other.classList.remove("is-dropover");
+      row.classList.add("is-dropover");
+    });
+    initLinkPaneEl.addEventListener("dragend", clearLinkDrag);
+    initLinkPaneEl.addEventListener("drop", (e) => {
+      if (!initLinkDrag) return;
+      const row = e.target && e.target.closest ? e.target.closest("[data-init-link]") : null;
+      const list = row ? row.closest("[data-init-links-list]") : null;
+      if (!row || !list) {
+        clearLinkDrag();
+        return;
+      }
+      e.preventDefault();
+      const id = String(list.dataset.initLinksList || "");
+      const ids = [...list.querySelectorAll("[data-init-link]")].map((r) => String(r.dataset.initLink));
+      const from = ids.indexOf(String(initLinkDrag));
+      const to = ids.indexOf(String(row.dataset.initLink));
+      clearLinkDrag();
+      if (from < 0 || to < 0 || from === to) return;
+      const moved = ids.splice(from, 1)[0];
+      ids.splice(to, 0, moved);
+      void initLinkReorder(id, ids);
+    });
+  }
+
   // ---- the note log's three writes -------------------------------------------------------------------------------
   // ADD APPENDS, EDIT AMENDS, DELETE REMOVES - the three routes lib/initiatives.js exposes, and the answer carries the
   // whole document the next GET would have answered, so the tab adopts it rather than re-reading. The bounds the form
@@ -4552,6 +4909,9 @@
            for: a title and a description say what the work IS, and the notes hold what it LEARNS. It draws the store's
            own fields and nothing else - see initNotesSectionHtml. */ ""}
       ${initNotesSectionHtml(init)}
+      ${/* THE LINKS SECTION (row 742), UNDER the note log and folded by default: the references the initiative keeps,
+           each with a required kind. Initiative-only - no wave and no queue row draws one. */ ""}
+      ${initLinksSectionHtml(init)}
       ${/* THE TWO FOLDS, in the waves lane's own grammar (row 320). A section head with its name, its count and one
            sentence saying what the fold holds, over rows that are cards rather than loose lines. The behaviour is
            untouched: the same data-init-assist-fold / data-init-history-fold attributes, the same aria-expanded, the
@@ -5010,6 +5370,10 @@
     "data-init-up", "data-init-down", "data-init-archive", "data-init-restore", "data-init-filter", "data-init-search",
     "data-init-notesave", "data-init-noteeditsave", "data-init-noteedit", "data-init-notedel", "data-init-notecancel",
     "data-init-notes-fold",
+    // The links section (row 742): its fold, its Add and Save/Cancel, each row's Edit and Delete, and the two arrows -
+    // every control a keyboard reaches keeps its ring across the four-second repaint.
+    "data-init-links-fold", "data-init-linksave", "data-init-linkeditsave", "data-init-linkcancel", "data-init-linkedit",
+    "data-init-linkdel", "data-init-linkup", "data-init-linkdown", "data-init-linkfield", "data-init-linkkind",
     // The tag row, the card's +N chip, the apply picker and the registry editor: a keyboard user pressing one of these
     // keeps the ring when the four-second repaint rebuilds the pane, exactly as the folds above do.
     "data-init-tagtoggle", "data-init-tagmode", "data-init-tagclear", "data-init-tagmgr", "data-init-tags-more",
@@ -5084,6 +5448,7 @@
     "data-init-card-toggle",
     "data-init-fold",
     "data-init-notes-fold",
+    "data-init-links-fold",
     "data-init-assist-fold",
     "data-init-task-fold",
     "data-init-history-fold",
@@ -5993,6 +6358,46 @@
         renderAssistantInitiatives(true);
         return;
       }
+      // THE LINKS SECTION'S CONTROLS (row 742). One block for the six gestures, because they act on the same records
+      // and all answer with the same document: Add files a link, a row's Save amends it, Delete asks once, Edit opens
+      // the row's form, and the two arrows write the order (the drop handler above writes the same list).
+      const linkBtn = e.target && e.target.closest ? e.target.closest("[data-init-linksave], [data-init-linkeditsave], [data-init-linkcancel], [data-init-linkedit], [data-init-linkdel], [data-init-linkup], [data-init-linkdown]") : null;
+      if (linkBtn) {
+        e.preventDefault();
+        if (linkBtn.dataset.initLinksave) {
+          void initLinkAdd(String(linkBtn.dataset.initLinksave));
+          return;
+        }
+        if (linkBtn.dataset.initLinkeditsave) {
+          const [editInit, ...editRest] = String(linkBtn.dataset.initLinkeditsave).split("|");
+          void initLinkEditSave(editInit, editRest.join("|"));
+          return;
+        }
+        if (linkBtn.dataset.initLinkcancel) {
+          initLinkEditCancel(String(linkBtn.dataset.initLinkcancel));
+          return;
+        }
+        if (linkBtn.dataset.initLinkedit) {
+          const [editInit, ...editRest] = String(linkBtn.dataset.initLinkedit).split("|");
+          initLinkEditStart(editInit, editRest.join("|"));
+          return;
+        }
+        if (linkBtn.dataset.initLinkup || linkBtn.dataset.initLinkdown) {
+          const up = Boolean(linkBtn.dataset.initLinkup);
+          const [moveInit, ...moveRest] = String(up ? linkBtn.dataset.initLinkup : linkBtn.dataset.initLinkdown).split("|");
+          initLinkMove(moveInit, moveRest.join("|"), up ? -1 : 1);
+          return;
+        }
+        const [delInit, ...delRest] = String(linkBtn.dataset.initLinkdel || "").split("|");
+        const delLinkId = delRest.join("|");
+        if (initLinkArm === delLinkId) {
+          void initLinkDelete(delInit, delLinkId);
+          return;
+        }
+        initLinkArm = delLinkId;
+        renderAssistantInitiatives(true);
+        return;
+      }
       const kind = wtInitiativeFold.press(e.target, { card, open: cardOpen });
       if (kind === "card") {
         const id = String(card?.dataset.initCard || "");
@@ -6016,7 +6421,7 @@
         return;
       }
       if (kind !== "self") return;
-      const el = e.target.closest("[data-init-fold], [data-init-assist-fold], [data-init-task-fold], [data-init-history-fold], [data-init-notes-fold], [data-init-task-card], [data-init-tasks-more], [data-init-open], [data-init-edit], [data-init-add], [data-init-cancel], [data-init-create], [data-init-save], [data-init-move], [data-init-assistant], [data-init-new], [data-init-refresh], [data-init-about], [data-init-density], [data-wave-add], [data-wave-edit], [data-wave-save], [data-wave-cancel], [data-wave-up], [data-wave-down], [data-wave-del]");
+      const el = e.target.closest("[data-init-fold], [data-init-assist-fold], [data-init-task-fold], [data-init-history-fold], [data-init-notes-fold], [data-init-links-fold], [data-init-task-card], [data-init-tasks-more], [data-init-open], [data-init-edit], [data-init-add], [data-init-cancel], [data-init-create], [data-init-save], [data-init-move], [data-init-assistant], [data-init-new], [data-init-refresh], [data-init-about], [data-init-density], [data-wave-add], [data-wave-edit], [data-wave-save], [data-wave-cancel], [data-wave-up], [data-wave-down], [data-wave-del]");
       if (!el) return;
       // THE WAVE'S OWN CONTROLS (public/core/waves-lane.js). Each one posts a record's fields and repaints from the
       // answer's lane, so the words on the card are always the server's fold. Add opens a form; it never creates a
@@ -6146,6 +6551,16 @@
         holdInitFoldHeader(el);
         if (initNotesOpen.has(id)) initNotesOpen.delete(id);
         else initNotesOpen.add(id);
+        renderAssistantInitiatives(true);
+        return;
+      }
+      // THE LINKS FOLD (row 742). A separate book from the notes' for the same reason: two sections, two folds, and a
+      // press on one must not open the other. Folded until the reader asks, per initiative.
+      if (el.dataset.initLinksFold) {
+        const id = String(el.dataset.initLinksFold);
+        holdInitFoldHeader(el);
+        if (initLinksOpen.has(id)) initLinksOpen.delete(id);
+        else initLinksOpen.add(id);
         renderAssistantInitiatives(true);
         return;
       }
@@ -6322,6 +6737,40 @@
         }
         return;
       }
+      // THE LINK DRAFTS (row 742): the Add form's fields, and the url's DETECTED kind. The detection is a PRE-FILL only
+      // - it moves the checked chip while the reader has not chosen one, and the moment they press a chip their choice
+      // is kept (`touched`). Nothing here saves: the store's refusal is what guards the write.
+      const linkField = e.target.closest ? e.target.closest("[data-init-linkfield]") : null;
+      if (linkField) {
+        const key = String(linkField.closest("[data-init-linkform]")?.dataset.initLinkform || "");
+        const [linkInitId, ...linkRest] = key.split("|");
+        const linkId = linkRest.join("|");
+        const which = String(linkField.dataset.initLinkfield || "");
+        const value = String(linkField.value ?? "");
+        if (linkInitId && linkId) {
+          const edit = initLinkEdit.get(linkInitId);
+          if (edit && edit.linkId === linkId) {
+            if (which === "editTitle") edit.title = value;
+            else if (which === "editUrl") edit.url = value;
+            else if (which === "editDescription") edit.description = value;
+          }
+        } else if (linkInitId) {
+          const draft = initLinkDraft.get(linkInitId) || { title: "", description: "", url: "", kind: "", touched: false };
+          if (which === "addTitle") draft.title = value;
+          else if (which === "addDescription") draft.description = value;
+          else if (which === "addUrl") {
+            draft.url = value;
+            if (!draft.touched) {
+              draft.kind = linkKindOf(value);
+              for (const radio of linkField.closest("[data-init-linkform]")?.querySelectorAll("[data-init-linkkind]") || []) {
+                radio.checked = radio.value === draft.kind;
+              }
+            }
+          }
+          initLinkDraft.set(linkInitId, draft);
+        }
+        return;
+      }
       if (readTagField(e.target.closest("[data-init-tagfield]"))) return;
       const field = e.target.closest("[data-init-field]");
       if (!field) return;
@@ -6330,6 +6779,25 @@
     });
     host.addEventListener("change", (e) => {
       if (readWaveField(e.target.closest("[data-wave-field]"))) return;
+      // THE KIND CHIP THE PERSON PRESSED (row 742). A choice here is the confirmation the section asks for: it is kept
+      // (`touched`), so a later keystroke in the url cannot quietly move it back to the detector's answer.
+      const linkKind = e.target.closest ? e.target.closest("[data-init-linkkind]") : null;
+      if (linkKind) {
+        const key = String(linkKind.dataset.initLinkkind || "");
+        const [linkInitId, ...linkRest] = key.split("|");
+        const linkId = linkRest.join("|");
+        const kind = String(linkKind.value || "");
+        if (linkInitId && linkId) {
+          const edit = initLinkEdit.get(linkInitId);
+          if (edit && edit.linkId === linkId) edit.kind = kind;
+        } else if (linkInitId) {
+          const draft = initLinkDraft.get(linkInitId) || { title: "", description: "", url: "", kind: "", touched: false };
+          draft.kind = kind;
+          draft.touched = true;
+          initLinkDraft.set(linkInitId, draft);
+        }
+        return;
+      }
       // The colour picker is a <select>: some browsers answer it through `change` and not `input`, and a text field
       // answers `change` on its blur - so BOTH listeners go through the same reader, which writes the field's OWN name
       // into the draft. Writing `color` from this branch regardless of the field is how a name once became a colour.

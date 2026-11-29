@@ -103,6 +103,7 @@
     "verify:initiative-chip": "node tools/verify-initiative-chip.mjs",
     "verify:initiative-notes": "node tools/verify-initiative-notes.mjs",
     "verify:initiative-notes-fold": "node tools/verify-initiative-notes-fold.mjs",
+    "verify:initiative-links": "node tools/verify-initiative-links.mjs",
     "verify:initiative-folds": "node tools/verify-initiative-folds.mjs",
     "verify:initiative-tags": "node tools/verify-initiative-tags.mjs",
     "verify:task-refs": "node tools/verify-task-refs.mjs",
