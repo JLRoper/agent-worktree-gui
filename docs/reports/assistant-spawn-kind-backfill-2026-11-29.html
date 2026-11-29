@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seventeen assistant-spawned trees: what the book says, and what only a row may state</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 28px 56px; background: #101418; color: #d7dee6;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1080px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 10px; color: #f2f6fa; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f2f6fa; border-bottom: 1px solid #263140; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: #e6eef6; }
+  p { margin: 10px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1a222b; border: 1px solid #263140; border-radius: 4px; padding: 1px 5px; color: #cfe3f5; }
+  pre { background: #0b1015; border: 1px solid #263140; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; color: #cfe3f5; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 12.8px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #263140; vertical-align: top; }
+  th { color: #93a7bb; font-weight: 600; }
+  .prov { color: #93a7bb; font-size: 13px; margin: 0 0 4px; }
+  .answer { border-left: 3px solid #4a90c2; padding: 6px 0 6px 14px; margin: 18px 0; color: #eaf2f9; }
+  .ok { color: #6fca86; }
+  .bad { color: #e08b8b; }
+  .null { color: #e0c27a; }
+  .num { font-variant-numeric: tabular-nums; }
+  .note { color: #a9bacb; font-size: 13.5px; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+</style>
+</head>
+<body>
+
+<h1>Seventeen assistant-spawned trees: what the book says, and what only a row may state</h1>
+
+<p class="prov">Written in the worktree <code>.worktrees/seventeen-assistant-spawned-trees-carry-2c6232</code> of this
+repository, on <code>wtgui/seventeen-assistant-spawned-trees-carry-2c6232</code>, cut from
+<code>20261129_0824_TASK-746_seventeen-assistant-spaw</code>, which was cut from main at <code>e5f3ffb5</code>
+(version 1.202.3). The branch-parents book, the job store and every assistant queue were read on this host from the
+panel's own state directory, <code>~/.wag/state/</code>; every count below is from those files, from the panel's own
+HTTP route, or from a test run on this tree. The reads are stamped: the enumeration at 13:53Z, the write and its
+read-back at 13:56:54Z.</p>
+
+<div class="answer">
+<p><strong>The step is built and proved; the book will not keep what it writes until the panel runs this build.</strong>
+A re-run of the backfill finds <span class="num">11</span> assistant-spawned trees with no kind, not the 17 the previous
+run measured: the job store that says which trees an assistant SPAWN cut keeps 80 jobs, and its oldest today starts at
+10:15Z, so every job behind the 17 has rotated out. Of the 11, <span class="num">0</span> has a queue row that states a
+kind, so the rule writes 0 kinds and 11 reasons. Four of the 11 are live trees; their records were written at
+13:56:54Z and the panel API read them back with the reason intact. The running panel is 1.201.13, holds the book in
+memory and rewrites the whole file on every cut: a measured write at 13:42:50Z was gone at 13:44:52Z, so the step now
+refuses to write while a panel answers.</p>
+</div>
+
+<h2>1. The rule: a kind comes from a row, or it is not claimed</h2>
+
+<p>The defect the row names is real and it is still being made. A tree cut by the assistant SPAWN path before 1.202.0
+landed sits in the book with a parent and no <code>kind</code>, because that path never asked the kind question
+(<code>lib/jobs.js</code> <code>makeWorktree</code>, <code>plain</code> cuts only). The running panel is 1.201.13, so
+every SPAWN it cuts today adds another one: <code>wtgui/land-a-two-sentence-docs-correction-48e124</code> was cut at
+13:44:54Z with no kind, and <code>wtgui/land-one-report-page-f46ccf</code> at 12:28Z the same way. The backlog is not
+fixed; it grows until the panel runs 1.202.0 or later.</p>
+
+<p><code>lib/branch-kind-backfill.js</code> (<code>backfillPlan</code>, line 130) decides one entry per candidate, and
+its rule is the row's own, written as three pieces of evidence and one refusal:</p>
+
+<table>
+<tr><th>evidence</th><th>what the record gets</th></tr>
+<tr><td>a queue row whose <code>kind</code> field says <code>research</code>, <code>turnover</code> or
+  <code>implementation</code> (the field <code>lib/assistant/queue.js</code> writes at line 298)</td>
+  <td>that kind, as <code>kind</code> AND <code>statedKind</code>, with the row named in <code>by</code>
+  (<code>the branch-kind backfill (row 743 of assistant-3)</code>)</td></tr>
+<tr><td>a SPAWN FROM cut - the job's <code>origin.fromRef</code> names a branch</td>
+  <td>that branch as <code>parent</code>, and nothing about the kind</td></tr>
+<tr><td>anything else</td>
+  <td><code>kind: null</code> plus <code>kindReason</code>: <code>row 743 states no kind, so nothing states what this
+  tree is</code>, or <code>no queue row names this tree, so nothing states what it is</code></td></tr>
+</table>
+
+<p><strong>A branch name is never evidence.</strong> <code>inferKindFromBrief</code> from
+<code>lib/branch-kind.js</code> is deliberately not called: the old version of this step did call it, and would have
+written <code>implementation</code> for every one of these trees because their briefs say "land" and "fix". That is a
+claim nobody made, written into the book the push rule reads. The row says "do not infer", and the code says so in the
+same words.</p>
+
+<p>The record also carries <code>kindReason</code> now (<code>lib/jobs.js</code> <code>rememberParent</code>, line 3381,
+written only when there is no kind at line 3397; read back by <code>loadParents</code> at line 3335), so a null kind is
+not a gap: the record says which evidence was looked for and did not answer.</p>
+
+<h2>2. The eleven, by name</h2>
+
+<p>Read at 13:53Z. "Tree" is whether the directory still exists: a gone tree is counted, named and skipped, because the
+book is a lookup table for live trees (<code>saveParents</code> reads "newest first and capped", 500 entries,
+"not a history") and a record for a directory nobody can open spends a live tree's place on it.</p>
+
+<table>
+<tr><th>branch</th><th>the row that named it</th><th>tree</th><th>result</th></tr>
+<tr><td>wtgui/land-a-two-sentence-docs-correction-48e124</td><td>row 749</td><td class="ok">live</td>
+  <td class="null">kind null - row 749 states no kind, so nothing states what this tree is</td></tr>
+<tr><td>wtgui/the-work-is-finished-and-pushed-it-has-4478f3</td><td>row 743</td><td class="ok">live</td>
+  <td class="null">kind null - row 743 states no kind, so nothing states what this tree is</td></tr>
+<tr><td>wtgui/the-fix-is-done-and-must-not-be-redone-3b655d</td><td>rows 739, 744, 750, 755</td><td class="ok">live</td>
+  <td class="null">kind null - those rows state no kind; parent is the SPAWN FROM branch
+  <code>wtgui/a-charter-line-corrupts-the-charter-040bef</code></td></tr>
+<tr><td>wtgui/execute-worktree-cleanup-release-9c7a2e</td><td>no row</td><td class="ok">live</td>
+  <td class="null">kind null - no queue row names this tree; the book had no record for this tree at all, and the job's
+  <code>fromRef: main</code> is the parent it was written with</td></tr>
+<tr><td>wtgui/land-one-report-page-f46ccf</td><td>row 736</td><td class="bad">gone</td><td>skipped, not written</td></tr>
+<tr><td>wtgui/land-a-cleanup-page-c31b59</td><td>row 741</td><td class="bad">gone</td><td>skipped, not written</td></tr>
+<tr><td>wtgui/this-is-a-port-not-a-release-and-the-row-dd5875</td><td>row 738</td><td class="bad">gone</td>
+  <td>skipped, not written</td></tr>
+<tr><td>wtgui/land-a-proven-charter-fix-whose-pr-is-62d391</td><td>row 739</td><td class="bad">gone</td>
+  <td>skipped, not written</td></tr>
+<tr><td>wtgui/the-defect-is-already-fixed-do-not-touch-f7f14f</td><td>row 745</td><td class="bad">gone</td>
+  <td>skipped, not written</td></tr>
+<tr><td>wtgui/land-a-finished-fix-that-was-never-d07269</td><td>row 743</td><td class="bad">gone</td>
+  <td>skipped, not written</td></tr>
+<tr><td>wtgui/land-a-proven-fix-and-note-why-this-tree-2249c7</td><td>row 739</td><td class="bad">gone</td>
+  <td>skipped, not written</td></tr>
+</table>
+
+<p>The counts at that read:</p>
+
+<pre>assistant-spawned trees with no kind: 11 (0 stated, 11 unstated; 10 paired with a row, 1 without one; 4 live, 7 gone)
+book: 500 records, 140 with no kind
+job store: 80 jobs, 25 assistant spawns (oldest 2026-11-29T10:15:50.954Z, newest 2026-11-29T13:53:39.022Z)
+queues read: 4 files, 605 rows
+already have a kind: 10      out of scope (no assistant SPAWN says it made them): 480</pre>
+
+<h2>3. The seventeen, and why eleven</h2>
+
+<p>The previous run's page (<code>docs/reports/assistant-spawn-kind-record-2026-11-29.html</code>) measured the backlog
+by running the same step, and quoted its own output:</p>
+
+<pre>assistant-spawned trees with no kind: 17 (17 can be recorded, 0 have no parent branch)</pre>
+
+<p>That count is a snapshot of the JOB STORE, not of the book, and the store is a 500-entry book's shorter-lived
+cousin: it keeps 80 jobs, newest first. At 13:53Z its oldest job starts at 10:15:50Z. The 17 were measured at about
+03:57Z, so <strong>every job that vouched for those 17 is gone</strong>, and with it the only evidence that those
+trees were assistant-spawned rather than hand-cut.</p>
+
+<p>The book still holds 140 records with no kind, and this step could be pointed at any of them: "no kind" is exactly
+what it looks for. It does not, because "no kind" is also what a tree the reader cut by hand has, and no row, no
+job record and no field in the book says which of the two a particular record is. Writing a reason for all 140 would
+be the same silent claim as writing a kind for them, one level down. The 480 records the step left out of scope are
+that decision, counted.</p>
+
+<p class="note">One consequence worth stating plainly: the 17 cannot be re-derived from this host as they were. A
+reader who wants them named needs the job store from before it rotated, which no file on this machine keeps.</p>
+
+<h2>4. The live write, and the panel API's read-back</h2>
+
+<p>At 13:56:54Z the step wrote the four live trees through <code>jobs.rememberParent</code>, the panel's one writer of
+this book, and each record is the shape the rule allows: no kind, a stated parent, the step's name, and the reason.</p>
+
+<pre>"tag:4478f3": {"parent":"main","branch":"wtgui/the-work-is-finished-and-pushed-it-has-4478f3",
+  "tree":".../the-work-is-finished-and-pushed-it-has-4478f3","at":"2026-11-29T13:56:54.148Z",
+  "by":"the branch-kind backfill",
+  "kindReason":"row 743 states no kind, so nothing states what this tree is"},
+
+"tag:3b655d": {"parent":"wtgui/a-charter-line-corrupts-the-charter-040bef",
+  "branch":"wtgui/the-fix-is-done-and-must-not-be-redone-3b655d", ... ,
+  "kindReason":"row 739, 744, 750, 755 state no kind, so nothing states what this tree is"},
+
+"tag:9c7a2e": {"parent":"main","branch":"wtgui/execute-worktree-cleanup-release-9c7a2e", ... ,
+  "kindReason":"no queue row names this tree, so nothing states what it is"}
+
+"tag:48e124": {"parent":"main","branch":"wtgui/land-a-two-sentence-docs-correction-48e124", ... ,
+  "kindReason":"row 749 states no kind, so nothing states what this tree is"}</pre>
+
+<p>The new read-only route <code>GET /api/worktree/kind?path=...&amp;branch=...</code>
+(<code>server.js</code>, line 6826) answers the record itself, including the reason. <code>kind-lift</code> could not
+serve as a read: it WRITES <code>lifted: true</code> as a side effect, so looking a tree up with it would quietly
+upgrade the tree. A panel booted from this tree onto the written book answered, at 13:56:54Z:</p>
+
+<pre>{"branch":"wtgui/the-work-is-finished-and-pushed-it-has-4478f3","status":200,"kind":null,
+ "reason":"row 743 states no kind, so nothing states what this tree is","parent":"main",
+ "by":"the branch-kind backfill"}
+{"branch":"wtgui/the-fix-is-done-and-must-not-be-redone-3b655d","status":200,"kind":null,
+ "reason":"row 739, 744, 750, 755 state no kind, so nothing states what this tree is",
+ "parent":"wtgui/a-charter-line-corrupts-the-charter-040bef","by":"the branch-kind backfill"}
+{"branch":"wtgui/execute-worktree-cleanup-release-9c7a2e","status":200,"kind":null,
+ "reason":"no queue row names this tree, so nothing states what it is","parent":"main",
+ "by":"the branch-kind backfill"}
+{"branch":"wtgui/land-a-two-sentence-docs-correction-48e124","status":200,"kind":null,
+ "reason":"row 749 states no kind, so nothing states what this tree is","parent":"main",
+ "by":"the branch-kind backfill"}
+{"branch":"wtgui/land-one-report-page-f46ccf","status":200,"kind":null,"reason":null,
+ "parent":"main","by":null}
+{"branch":"nowhere","status":404}</pre>
+
+<p>The fifth line is the skipped tree: its record is unchanged, with no reason and no <code>by</code>, which is what
+"skip it" means on the wire. The sixth is the absence: a directory nobody recorded is a 404, the same answer
+<code>kind-lift</code> gives an unrecorded tree.</p>
+
+<h2>5. The panel owns this book, and that cost a measured write</h2>
+
+<p>The book is not a file two processes can share. <code>saveParents</code> writes the panel's WHOLE in-memory map over
+the file every time any cut records a parent, so an out-of-process write survives only until the panel cuts again.
+Measured on this run:</p>
+
+<table>
+<tr><th>when (Z)</th><th>what</th><th>the book</th></tr>
+<tr><td>13:42:50</td><td>first <code>--apply</code>, three records written (4478f3, 3b655d, 9c7a2e)</td>
+  <td>the three records are in the file, <code>9c7a2e</code> pointing at execute-worktree-cleanup-release</td></tr>
+<tr><td>13:44:52</td><td>the running panel (1.201.13) cuts
+  <code>land-a-two-sentence-docs-correction-48e124</code> and rewrites the file from its own memory, loaded at boot
+  before the write</td>
+  <td>the three records are gone; <code>9c7a2e</code> is back on
+  <code>wtgui/do-the-release-not-just-the-inventory-9c7a2e</code>; 0 records carry a reason</td></tr>
+<tr><td>13:56:54</td><td>second <code>--apply</code> with the guard's <code>--force</code>, four live trees</td>
+  <td>four records with <code>kindReason</code>; read back through the API in the same second</td></tr>
+</table>
+
+<p>The step therefore reads the panel before writing (<code>tools/backfill-branch-kinds.mjs</code>, line 97) and
+refuses when one answers, naming both builds:</p>
+
+<pre>refusing to write: a panel is answering on http://127.0.0.1:7331 (version 1.201.13); this checkout is 1.202.3.
+The panel holds this book IN MEMORY and writes the whole file on its next cut, so a record written here is lost the
+moment it cuts again.</pre>
+
+<p class="note">Two smaller writes are also avoided: the tool re-reads the file immediately before writing, so a record
+another writer added during the run is not dropped by the whole-file write; and a tree whose directory is gone is never
+written, so the 500-entry cap does not spend a live tree's record on a dead one.</p>
+
+<h2>6. The test, written first</h2>
+
+<p><code>test/backfill-branch-kinds.test.js</code> pins the rule on a fixture book, a fixture queue and a fixture job
+store, all under a temp directory - no test reads the panel's live book, because a reader cutting a tree would turn it
+red. Written before the module existed, it failed with <code>ERR_MODULE_NOT_FOUND</code> for
+<code>lib/branch-kind-backfill.js</code>; then with the module in place, each case's assertion is the rule:</p>
+
+<ul>
+<li>a row that states <code>research</code> writes <code>research</code>, with <code>statedKind</code>, <code>localOnly</code>
+  and a <code>by</code> naming the row (line 90);</li>
+<li>a row that states <code>turnover</code> writes <code>turnover</code>- the row's word is recorded, not re-judged;</li>
+<li>a row that states nothing leaves <code>kind</code> absent and carries the reason naming it;</li>
+<li>a record with a kind already is not touched at all;</li>
+<li>a SPAWN FROM cut keeps the branch it started at as its parent (line 135);</li>
+<li>a tree the book never recorded is written from the job, with that job's <code>fromRef</code> as the parent (line 161);</li>
+<li>a tree whose directory is gone is counted, named and skipped (line 183);</li>
+<li>a second run writes nothing (line 198); a dry run writes nothing and still counts (line 217);</li>
+<li>a backfilled record reads back through <code>GET /api/worktree/kind</code> with its reason, and a stranger is a 404
+  (line 231).</li>
+</ul>
+
+<pre>✔ a fixture book writes only the records its rows state, and every unstated one keeps a null kind and a reason
+✔ a SPAWN FROM cut records the branch it started at as its parent, and a record with no row says so
+✔ a SPAWN cut the book never recorded is written from the job, with its parent and no kind
+✔ a tree that is gone is counted, named and skipped - the book is a lookup table for live trees
+✔ a second run writes nothing: the step never revisits a record it already answered
+✔ dry run: no apply, no write, and the counts still read
+✔ a backfilled record reads back through the panel API, reason included, and a stranger is a 404
+ℹ tests 7  ℹ pass 7  ℹ fail 0  ℹ duration_ms 1017</pre>
+
+<p>The neighbours that share the changed code were run beside it, since <code>rememberParent</code> is the one writer
+every cut uses: <code>test/branch-kind.test.js</code>, <code>test/link-kind.test.js</code> and
+<code>test/spawn-from.test.js</code> together answered <strong>26 tests, 26 pass, 0 fail</strong>, and
+<code>test/spawn-kind.test.js</code> - the record-shape suite from 1.202.0 - answered
+<strong>4 tests, 4 pass, 0 fail</strong>. No full-suite run was made: this branch does not land, and the full suite is
+a pre-PR sweep rather than a check on four files.</p>
+
+<p class="note">A harness note for whoever runs this next: <code>--test-force-exit</code> crashes this file on Windows
+with <code>Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING)</code> after every test has passed, because it
+kills the process while the test panel's child handle is still closing. <code>npm test</code> does not pass that flag;
+the file exits in about a second without it.</p>
+
+<h2>7. What is owed</h2>
+
+<ul>
+<li><strong>The write needs a panel on this build.</strong> The records written at 13:56:54Z are correct and readable
+  today; the next SPAWN cut by the 1.201.13 panel will flatten them exactly as it flattened the 13:42:50Z set. Once the
+  panel serves 1.202.0 or later, run <code>node tools/backfill-branch-kinds.mjs --apply</code> with the panel stopped,
+  or restart the panel first and it will refuse loudly rather than lose the write.</li>
+<li><strong>The backlog grows until then.</strong> Every SPAWN the old build cuts adds one more no-kind record. The
+  step's own count is the measure; 11 at 13:53Z, and 48e124 alone was added at 13:44Z.</li>
+<li><strong>The 17 are not recoverable by name</strong> on this host, for the job-store reason in section 3.</li>
+</ul>
+
+<h2>8. Where this lands</h2>
+
+<p>This tree's branch is merged into <code>20261129_0824_TASK-746_seventeen-assistant-spaw</code> LOCALLY and not
+pushed, by the LANDING line written for this tree: the turnover branch has not landed, so a remote branch of this tree
+would be a branch on the shared remote nobody asked for, and the reader decides when the base lands. There is therefore
+no pull request and no MERGED read-back, and no version bump or tag: the number is chosen when the base itself lands
+(this branch reads 1.202.3, origin/main reads 1.202.9). A record carried by a merge cannot name its own merge commit,
+so the merge oid is in the closing message beside this page.</p>
+
+<p>The files this landing carries: <code>lib/branch-kind-backfill.js</code> (new),
+<code>tools/backfill-branch-kinds.mjs</code> (rewritten to read evidence, and guarded),
+<code>lib/jobs.js</code> (<code>rememberParent</code> and <code>loadParents</code> carry <code>kindReason</code>),
+<code>server.js</code> (<code>GET /api/worktree/kind</code>),
+<code>test/backfill-branch-kinds.test.js</code> (new), and this page.</p>
+
+</body>
+</html>
