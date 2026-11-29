@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>TASK-749's two sentences, and the damaged turnover tree - retired - 2026-11-29</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>TASK-749's two sentences, and the damaged turnover tree - retired</h1>
+<p class="sub">agent-worktree-gui, 2026-11-29. The row asked for the damaged TASK-749 turnover tree to be retired and its one real change landed from a fresh tree. The change - two false sentences in <code>docs/reports/worktree-cleanup-release-2026-11-29.html</code> - is already on <code>main</code>: PR #997 landed exactly that patch at <code>01e1857a</code> before this row ran. This page records the verification, the reason no duplicate correction was pushed, and the retirement of the tree that could not host a worker.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>sentences corrected</span></div>
+  <div class="card"><b>#997</b><span>the PR that corrected them</span></div>
+  <div class="card"><b>14</b><span>staged paths in the damaged tree</span></div>
+  <div class="card"><b>7</b><span>lib files absent from its disk</span></div>
+  <div class="card"><b>3</b><span>commits on its branch</span></div>
+</div>
+
+<div class="note warnbox">
+<b>The premise the row was written on had gone stale.</b> The brief said the correction still had to be applied and landed. Reading <code>origin/main</code> first showed PR #997 (<code>01e1857a</code>, 2026-11-29 08:31) had already replaced both sentences, in the same four-line patch, with the same version bump the damaged branch carried. A pull request from this tree repeating that text would have been empty against <code>main</code>. So the landable work in this tree is this record, and the damaged tree is retired after this page's own landing merges - the order the row set. No claim of a fresh correction is made below, because there was nothing left to correct.
+</div>
+
+<h2>What the row says, and what the repository says</h2>
+<table>
+  <tr><th>the row's statement</th><th>what the repository reads</th></tr>
+  <tr><td>the damaged tree is 3 commits ahead of <code>origin/main</code></td><td><span class="ok">true</span>: <code>git rev-list --left-right --count origin/main...20261129_0824_TASK-749_fix-two-false-sentences</code> reads <code>10 3</code> (10 behind, 3 ahead)</td></tr>
+  <tr><td>its working copy has 14 dirty paths, with 9 tracked lib files deleted on disk</td><td><span class="warn">14 staged paths, but 7 lib files are absent, not 9</span>: <code>lib/jobs.js</code> and <code>lib/jobs/control.js</code> are present and modified in the index; the other 7 named files are gone from the index and the disk (listed below)</td></tr>
+  <tr><td>its entire real content is two sentences plus a 1.202.9 bump</td><td><span class="ok">true</span>: the only page hunk is the two sentences, and <code>package.json</code> moves 1.202.8 to 1.202.9</td></tr>
+  <tr><td>that correction is the fact that the page landed in PR #993 at <code>c22676e7</code> with v1.202.5 anchored there</td><td><span class="ok">true</span>: <code>git merge-base --is-ancestor c22676e7 origin/main</code> exits 0, and the page as landed at <code>c22676e7</code> is blob <code>1856e3f8</code>, which carries both false sentences</td></tr>
+  <tr><td>the correction still needs to be applied here</td><td><span class="bad">false now</span>: PR #997 landed the identical page patch at <code>01e1857a</code>; <code>git diff origin/main 20261129_0824_TASK-749_fix-two-false-sentences -- docs/reports/worktree-cleanup-release-2026-11-29.html</code> prints nothing</td></tr>
+</table>
+
+<h2>The two sentences, before and after</h2>
+<p>Both sentences sit in the same page: one in the opening <code>p.sub</code>, one in the footer. The false claim is that the page was merged locally and never pushed. The true claim names the landing PR and the commit the release tag is anchored on.</p>
+
+<p><b>Sentence 1, line 41, before</b> (page blob <code>1856e3f8</code>, as landed by PR #993):</p>
+<pre>... and held by no live run were removed. Nothing was pushed. No tree outside this repo was touched.</pre>
+<p><b>Sentence 1, line 41, after</b> (page blob <code>54be0171</code>, on <code>main</code> since PR #997):</p>
+<pre>... and held by no live run were removed. The page itself was pushed and landed in PR #993 at c22676e7,
+with v1.202.5 anchored on that commit. No tree outside this repo was touched.</pre>
+
+<p><b>Sentence 2, line 474, before:</b></p>
+<pre>Committed with this branch and merged into 20261129_0611_TASK-741_two-worktrees-still-hold locally, not pushed.</pre>
+<p><b>Sentence 2, line 474, after:</b></p>
+<pre>Committed with this branch and landed on main in PR #993 at c22676e7, with v1.202.5 anchored on that commit.</pre>
+
+<p>The before text was read with <code>git show c22676e7:docs/reports/worktree-cleanup-release-2026-11-29.html | grep -n "Nothing was pushed\|locally, not pushed"</code> and printed lines 41 and 474. The after text was read with the same grep against the working copy at <code>origin/main</code> and against <code>git show 01e1857a:docs/reports/worktree-cleanup-release-2026-11-29.html</code>; neither false phrase occurs, and both corrected phrases occur at lines 41 and 474.</p>
+
+<div class="note">
+<b>Why the damaged branch and PR #997 carry the same patch.</b> <code>git show --format= 01e1857a</code> is two files: the same four changed lines in the page, and <code>package.json</code> 1.202.8 to 1.202.9. <code>git show 2192f1fd</code> (the damaged branch's docs commit) holds the same page hunk, and <code>7fcf90b2</code> holds the same version. PR #997 is that work, landed from another tree; the branch never got a pull request of its own.
+</div>
+
+<h2>The damaged tree, measured without touching it</h2>
+<p>Everything in this section was read with <code>git -C &lt;damaged path&gt; status --porcelain</code>, <code>git rev-list</code>, <code>git diff</code> and <code>ls</code>. No <code>git add</code>, <code>git checkout</code>, <code>git restore</code> or <code>git worktree remove</code> was run in it before this page's landing merged, because its branch is the only record of the change.</p>
+
+<p><b>The branch's three commits.</b></p>
+<pre>6be0f82e Merge branch 'wtgui/fix-two-false-sentences-in-docs-reports-28dfa0' into 20261129_0824_TASK-749_fix-two-false-sentences
+7fcf90b2 chore: 1.202.9 - the version this landing carries
+2192f1fd docs(reports): correct the worktree cleanup page's release state</pre>
+
+<p><b>The 14 staged paths.</b> All 14 are changes in the index, so the tree reads clean to <code>git status --short</code> and would carry them into any checkout that trusted it.</p>
+<pre>M  docs/hosts.md
+D  docs/reports/jobs-port-measure-2026-11-29.html
+D  docs/reports/splits-and-where-they-stand-2026-11-29.html
+D  docs/reports/worktree-cleanup-release-2026-11-29.html
+M  lib/jobs.js
+M  lib/jobs/control.js
+D  lib/jobs/job-record.js
+D  lib/jobs/post-run.js
+D  lib/jobs/restore.js
+D  lib/line-seq.js
+D  lib/live-status.js
+D  lib/run-words.js
+D  lib/steer-vocabulary.js
+M  package.json</pre>
+
+<p><b>The 7 lib files absent from disk</b> (checked one by one with <code>[ -e path ]</code>): <code>lib/jobs/job-record.js</code>, <code>lib/jobs/post-run.js</code>, <code>lib/jobs/restore.js</code>, <code>lib/line-seq.js</code>, <code>lib/live-status.js</code>, <code>lib/run-words.js</code>, <code>lib/steer-vocabulary.js</code>. <code>lib/jobs.js</code> and <code>lib/jobs/control.js</code> are present but modified in the index. The brief counted 9 deleted; the measured split is 7 absent plus 2 modified. Both descriptions agree on the point that matters: the tree is not a place a worker can be put, and its branch, not its working copy, is the record.</p>
+
+<h2>The decision this row made without a card</h2>
+<p>The brief settled the question, so no clarify card was raised for it. The choice, and its reason:</p>
+<ul>
+  <li><b>Do not push a duplicate of the two sentences.</b> They are already on <code>main</code> in PR #997 at <code>01e1857a</code>; a PR carrying them again would diff to nothing against <code>main</code>, and an empty PR cannot be proved to have landed anything.</li>
+  <li><b>Land the record instead.</b> This page is the row's landable artefact: the verification above, the measured state of the damaged tree, and the retirement that its own merge unblocks.</li>
+  <li><b>Retire the tree after the landing, and leave the branch.</b> <code>git worktree remove --force</code> on the path removes the working copy; the branch <code>20261129_0824_TASK-749_fix-two-false-sentences</code> stays as the record, and no other tree is touched.</li>
+</ul>
+
+<h2>The retirement, and the proof it ran</h2>
+<p>The removal is the one step that must follow this page's landing: while this page was being written, the tree still held the only record of the branch's state. Once the landing merges, the row runs exactly one command, from the primary checkout:</p>
+<pre>git worktree remove --force .worktrees/20261129_0824_TASK-749_fix-two-false-sentences</pre>
+<p>Then it reads the state back:</p>
+<pre>git worktree list | grep 20261129_0824          # must print nothing
+git branch --list 20261129_0824_TASK-749_fix-two-false-sentences
+                                                # must still name the branch</pre>
+<p>If the removal is refused, the row says so and stops; the branch and its record stay untouched. The exit code, the empty worktree listing and the surviving branch are reported with the row.</p>
+
+<h2>Proof the page itself is tracked</h2>
+<p><code>.git/info/exclude</code> carries <code>docs/reports/*.html</code>, so a page written here is invisible to <code>git status</code> until it is force-added. The cleanup page this row verified is tracked on <code>main</code>:</p>
+<pre>$ git ls-files docs/reports/worktree-cleanup-release-2026-11-29.html
+docs/reports/worktree-cleanup-release-2026-11-29.html
+$ git rev-parse HEAD:docs/reports/worktree-cleanup-release-2026-11-29.html
+54be0171dabf79f57ba23a4a27b63a04c8194493</pre>
+<p>This page is force-added the same way (<code>git add -f</code>), and <code>test/reports-are-tracked.test.js</code> is the check that would name it if it were not.</p>
+
+<footer>Report written in <code>.worktrees/20261129_0638_TASK-736_one-report-page-no-code</code> on 2026-11-29, from <code>origin/main</code> at <code>28d810cf</code> (changelog render, 832 releases). Every claim above was read from this clone with the command shown beside it; the two sentence texts are quoted from page blobs <code>1856e3f8</code> (before) and <code>54be0171</code> (after).</footer>
+</main>
+</body>
+</html>
