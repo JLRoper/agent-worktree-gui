@@ -1,32 +1,15 @@
 /* public/panes.css
-   The assistant's Worktrees and Bridge sub-tabs.
+   The assistant's Bridge sub-tab and the queue sub-tab's cards.
 
-   The worktrees sub-tab's board cards and its per-project tables, and the Bridge tab's connection, message and
-   policy rows.
+   The Bridge tab's connection, message and policy rows, and the queue sub-tab's cards, its drag, its folded
+   detail and its move picker. The Worktrees sub-tab's groups - its board cards and their per-project tables -
+   now live in public/worktrees.css, loaded immediately before this sheet where those rules sat.
 
    Split out of public/style.css with its rules moved verbatim: the selectors, declarations, comments and
    order below are that file's own text. public/index.html loads the sheets in the order the rules had in
    style.css, so the cascade is unchanged. tools/verify-css-split.mjs proves it rule by rule and pane by
    pane.
    ------------------------------------------------------------------------------------------------ */
-
-/* ---- the worktrees sub-tab: one board project card per project ------------------------------------
-   The card IS the board's `.project` (its background, outline and the `collapsed` body rule), narrowed to the
-   pane: the cards stack with a small gap, the head is the fold handle, and the table keeps its own horizontal
-   scroll so a wide chart is reachable instead of clipped by the card. */
-.as-wtgroups { display: flex; flex-direction: column; gap: 10px; }
-.as-wtgroups > .as-wtgroup { margin-bottom: 0; }
-.as-wtgroups > .as-wtgroup > .project-head {
-  gap: 8px; padding: 7px 10px; cursor: pointer; user-select: none;
-  border-radius: 9px;
-}
-.as-wtgroups > .as-wtgroup:not(.collapsed) > .project-head { border-radius: 9px 9px 0 0; }
-.as-wtgroups > .as-wtgroup > .project-head:hover .chev { color: var(--text); }
-.as-wtgroups .project-head h2 { font-size: 12.5px; }
-.as-wtgroup-count { font-family: var(--mono); font-size: 10.5px; color: var(--dim); }
-.as-wtgroups .wt-scroll { overflow-x: auto; }
-.as-wtgroups tr.row { cursor: pointer; }
-.as-wtgroups tr.row:hover td { background: var(--row-rest-bg, #1a2230); }
 
 /* ---- the Bridge tab: one agent, no worktree, no queue ------------------------------------------------
    Four sections in one pane. The rows are a label/value grid so a path, a pid and a timestamp all line up;
