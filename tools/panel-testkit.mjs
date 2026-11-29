@@ -195,6 +195,11 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
     await new Promise((r) => setTimeout(r, 100));
   }
 
+  // A sandbox that outlives its test runner is a panel nobody is watching: this file is what the pretest sweep
+  // (tools/reap-test-panels.mjs) reads to tell one from the live board. It names the PID, the port the panel
+  // answered on and the moment it started — all three are checked again before anything is killed.
+  await writeFile(path.join(dir, "sandbox.json"), JSON.stringify({ pid: child.pid, port, dir, root, startedAt: new Date().toISOString() }), "utf8");
+
   return {
     base,
     port,

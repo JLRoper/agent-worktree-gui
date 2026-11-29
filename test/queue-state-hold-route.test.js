@@ -166,7 +166,7 @@ test("a park posted with a hold is stored with it and read back through the rout
     const refused = await post(panel.base, { assistantId: "assistant-1", action: "state", id: 2, state: "parked", hold: bad });
     assert.equal(refused.status, 400, `a hold of ${JSON.stringify(bad)} is not a park: ${refused.text.slice(0, 300)}`);
     assert.match(refused.json.error, /hold/);
-    assert.match(refused.json.error, /thread, job, task, path, manual/, "the refusal names every kind a hold may be");
+    assert.match(refused.json.error, /thread, job, task, path, permission, manual/, "the refusal names every kind a hold may be");
   }
   assert.equal(sha(await readFile(queueFile, "utf8")), hashBefore, "every refused park wrote nothing");
 
