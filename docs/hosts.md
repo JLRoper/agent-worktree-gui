@@ -164,6 +164,34 @@ says so: where it disagrees with the mechanical phases about the remote, the doc
 
 A project with no mapping gets a prompt that says no host is mapped, and that PHASE 4's push is not authorised.
 
+## The release tag a landing writes
+
+A version tag is a claim a reader of `main` can follow: `v<version>` must name the annotated commit that first declared
+the number in `package.json`'s history, and that commit must be an ancestor of `main`. `npm run verify:version-tags`
+reads origin's tags rather than this checkout's and refuses a tag whose commit `main` never carried as `off-main`,
+naming the tag, its commit and the branch still holding it (`tools/verify-version-tags.mjs`, the `off-main` finding).
+
+**A SQUASH landing makes a new commit, so the tag must name that commit.** The branch's bump commit is not on `main`:
+GitHub writes one squash commit carrying the branch's tree, and a tag written before the merge names a sha no reader of
+`main` can open. The landing moves the tag after the merge through `tools/release-tag.mjs` (`npm run land:pr` and
+`npm run land` run it before the changelog render), and a landing done by hand runs `node tools/release-tag.mjs --ref
+origin/main`; the move prints where it landed after reading `origin` back.
+
+**A cancelled landing can push a tag and never push its branch.** The claim is the tag: `node tools/version.mjs apply`
+pushes `refs/tags/v<version>` first, because that push is what makes the number unique across lanes, and the branch and
+its pull request come after. A run killed between the two leaves an annotated tag on a commit that neither a branch nor
+`main` carries. That is what put v1.201.14 on `4313a584`, the pre-squash head of PR #987, while `main` landed the squash
+as `7ce140f8`: `git merge-base --is-ancestor 4313a584 origin/main` answered NO. The repair is one tag write and two
+proofs:
+
+    git tag -f -a v1.201.14 7ce140f8 -m "v1.201.14" && git push --force origin v1.201.14
+    git merge-base --is-ancestor v1.201.14 origin/main && echo YES
+    git describe --tags 7ce140f8
+
+Deleting the tag is the other honest disposition, and only for a number `main` never carried; name the branch that held
+it when you do. A tag main never carried and no branch holds is a fossil of a rewritten history, recorded as a note
+rather than a failure.
+
 ## From the page
 
 The project header carries a **host chip** — `host: sefl-bitbucket IT/email-multi`, or `no host` with the reason in its
