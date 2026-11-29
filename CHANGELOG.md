@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.199.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.199.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-802 releases from v0.1.0 (2026-10-20) to v1.199.7 (2026-11-28), 2864 commits between the tags. Every release is anchored by an
+803 releases from v0.1.0 (2026-10-20) to v1.199.8 (2026-11-28), 2872 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.199.8 — 2026-11-28 · 8 commits
+
+[`ae7b610`](https://github.com/JLRoper/agent-worktree-gui/commit/ae7b61079986b321885e0e32b0b0b8f28e3ebc98) · [compare v1.199.7...v1.199.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.7...v1.199.8)
+
+### Docs & tests
+
+- docs: render the changelog - 802 releases ([`0ec7446`](https://github.com/JLRoper/agent-worktree-gui/commit/0ec7446df75a175e9d74fa757105b56a2678db59))
+- docs: the six red files, what each was and what is left ([`3ce00cc`](https://github.com/JLRoper/agent-worktree-gui/commit/3ce00ccbfd4e00d35c2e44cce5ce4233bf6e3ea0))
+
+### Other
+
+- css split: re-pin the rule multiset after five rules landed unpinned ([`c1fc0d9`](https://github.com/JLRoper/agent-worktree-gui/commit/c1fc0d94c9e99061f66ab7072c34dbc916a8d964))
+- initiatives: answer the map and the board under the level they were read at ([`fefe5d6`](https://github.com/JLRoper/agent-worktree-gui/commit/fefe5d686841328d42686787b1486c7fb5226b7a))
+- job settle: prime the board read, not the jobs read ([`4eafde4`](https://github.com/JLRoper/agent-worktree-gui/commit/4eafde46960206aa085933bb0f1c76d0e98df56c))
+- gateway permissions: do not require the checkout's gitignored config.json ([`27323c1`](https://github.com/JLRoper/agent-worktree-gui/commit/27323c1bfed4c5466209d5beec0ab5235b2046bd))
+- queue reattach: wait for the full snapshot before reading its jobs pane ([`9573aeb`](https://github.com/JLRoper/agent-worktree-gui/commit/9573aebb9cb83cf5d194c02c8b8ae957d31208f2))
+- chore: 1.199.8 - the version this landing carries ([`ae7b610`](https://github.com/JLRoper/agent-worktree-gui/commit/ae7b61079986b321885e0e32b0b0b8f28e3ebc98))
 
 ## v1.199.7 — 2026-11-28 · 3 commits
 
