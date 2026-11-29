@@ -4871,6 +4871,8 @@ function applyTreeKind(row, project = null) {
     delete row.branchKindLifted;
     delete row.branchKindPreLiftedBy;
     delete row.branchKindParent;
+    delete row.branchKindStated;
+    delete row.branchKindInferred;
     delete row.turnoverContainer;
     return row;
   }
@@ -4879,6 +4881,11 @@ function applyTreeKind(row, project = null) {
   row.branchKindLifted = rec?.lifted === true;
   row.branchKindPreLiftedBy = rec?.lifted === true && rec.preLiftedBy ? String(rec.preLiftedBy) : null;
   row.branchKindParent = rec?.parent || null;
+  // WHICH HALF OF THE KIND the record holds: the word a row or the reader stated, or the cut's own derivation. The Kind
+  // column draws `kind` either way - a tree the panel can classify is a tree whose push is gated - and these two say
+  // which one it was, so a page can mark a derived kind as derived instead of reading it as somebody's answer.
+  row.branchKindStated = rec?.statedKind ? String(rec.statedKind) : null;
+  row.branchKindInferred = rec?.inferredKind ? String(rec.inferredKind) : null;
   // The container's own branch name, stamped so the page does not have to cross-check the project record for every
   // row it draws; absent on every row that is not one of the project's turnover branches.
   if (container) row.turnoverContainer = String(container.branch || branch);
@@ -6665,7 +6672,18 @@ const server = createServer(async (req, res) => {
           // AWAITED: the kind is part of the record this file IS, and the answer below is what the page draws the new
           // row from. saveParents returns its write for exactly this caller (lib/jobs.js); a cut that answered first
           // was a row whose R or I could be missing for one frame, and a push decided against a record not yet written.
-          await jobs.rememberParent(out.path, out.branch, parentBranch, { kind: plan.kind, lifted: plan.localOnly && body.landing === true });
+          //
+          // THE SAME SHAPE the assistant's SPAWN path writes (lib/jobs.js `makeWorktree`), through the SAME writer: the
+          // kind in force, which half of it the READER stated (`plan.stated`), whether it is local only, and who asked.
+          // Two writers of one book is how the panel and the checkout come to disagree.
+          await jobs.rememberParent(out.path, out.branch, parentBranch, {
+            kind: plan.kind,
+            statedKind: plan.stated ? plan.kind : null,
+            inferredKind: plan.stated ? null : plan.kind,
+            localOnly: Boolean(plan.localOnly),
+            by: `the reader (＋ a child of ${parentBranch} from its row)`,
+            lifted: plan.localOnly && body.landing === true,
+          });
         } catch {
           /* the landing paragraph falls back to git's upstream for this tree; nothing about the cut depends on it */
         }
