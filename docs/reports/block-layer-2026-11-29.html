@@ -65,11 +65,12 @@ where they stood, so a pill's shape, an input surface, an ellipsis row or a stat
 draws it. The 2026-11-28 review left those blocks alone on purpose ("a shared block layer is a bigger decision than
 this cut"); this row takes that decision.
 <br /><br />
-<b>Where it lands.</b> On main, through one pull request from
-<code>20261129_0955_TASK-622_row-implement-plan-row-4</code>, the turnover branch this row was cut from, rebased onto
-<code>origin/main</code> (1.202.15) before the push; the run's report names the pull request and the merge commit. The
-rebase changed no sheet, so every number below, measured at the cut base <code>02c531b2</code>, was re-run at the
-rebased tip and answered the same. The version at the tip is the next patch above main's.
+<b>Where it lands.</b> On main, through one pull request from this tree's landing branch, rebased onto
+<code>origin/main</code> (1.202.22) before the push; the run's report names the pull request and the merge commit. That
+main carries PR #1004's <code>pipeline-window.css</code> (surface 1 of 15), which moved 47 rules and 53 selector
+entries out of <code>pipeline.css</code>. The block layer's own deltas answer the same, and the per-sheet tables below
+name that split so a reader is not comparing the wrong two numbers. The version at the tip is 1.202.23, the next
+patch above main's 1.202.22 that this clone has not already anchored.
 <br /><br />
 <b>What proves it.</b> The rule multiset (0 missing, 0 extra, equal totals, per selector); the cross-sheet cascade
 (4 pairs, 0 winner values changed); the A/B/A browser harness over 10 drawn states and 12 readings (identical digests and byte-identical
@@ -116,13 +117,18 @@ selector with that selector's own specificity).</p>
 <tr><td><code>initiatives.css</code></td><td class="num">488</td><td class="num">485</td><td class="num">3</td></tr>
 <tr><td><code>panes.css</code></td><td class="num">120</td><td class="num">118</td><td class="num">2</td></tr>
 <tr><td><code>queue.css</code></td><td class="num">80</td><td class="num">76</td><td class="num">4</td></tr>
-<tr><td><code>pipeline.css</code></td><td class="num">263</td><td class="num">257</td><td class="num">6</td></tr>
+<tr><td><code>pipeline-window.css</code> (PR #1004)</td><td class="num">0</td><td class="num">47</td><td class="num">gains 47</td></tr>
+<tr><td><code>pipeline.css</code></td><td class="num">263</td><td class="num">210</td><td class="num">6</td></tr>
 <tr><td><code>blocks.css</code> (new)</td><td class="num">0</td><td class="num">37</td><td class="num">gains 37</td></tr>
 <tr><td><code>chart.css</code></td><td class="num">47</td><td class="num">45</td><td class="num">2</td></tr>
-<tr><td><code>core/pipeline-card.css</code></td><td class="num">55</td><td class="num">55</td><td class="num">0</td></tr>
+<tr><td><code>core/pipeline-card.css</code></td><td class="num">51</td><td class="num">51</td><td class="num">0</td></tr>
 <tr><td><code>core/task-card.css</code></td><td class="num">16</td><td class="num">15</td><td class="num">1</td></tr>
 <tr><td><b>total</b></td><td class="num"><b>3,496</b></td><td class="num"><b>3,424</b></td><td class="num"><b>109</b></td></tr>
 </table>
+<p>PR #1004 moved 47 rules out of <code>pipeline.css</code> into <code>pipeline-window.css</code> before this row was
+rebased, so the after column for <code>pipeline.css</code> reads 210 rather than the 257 this table first recorded;
+the six copies this row cut are the difference between 216 and 210. The totals are unaffected: 109 copies became 37
+rules, and the page's rule total falls by 72 either way.</p>
 <p>Two blocks have no single rule: the assistant body rule and the <code>body</code> rule inside
 <code>@media (max-height: 300px)</code> carry identical declarations at different at-rule contexts, so
 <code>blocks.css</code> holds one rule for each (the media one inside its wrapper) rather than a selector list that
@@ -138,7 +144,7 @@ comment left above the next rule is a lie the next lane inherits.</p>
 page can be checked without the skill. Run against the cut base:</p>
 <pre><code>node tools/rules-multiset.mjs . 02c531b2 --expand-selectors --sheets</code></pre>
 <pre><code>base 02c531b2: 20 sheets, 3756 selector entries
-tree: 21 sheets, 3756 selector entries
+tree: 22 sheets, 3756 selector entries
 missing 0, extra 0</code></pre>
 <p>The unit is one entry per selector of a rule's list, which is the exact unit a consolidation preserves: a selector
 list applies each selector with its own specificity, so a rule <code>.a, .b { X }</code> is exactly two entries
@@ -162,12 +168,16 @@ list applies each selector with its own specificity, so a rule <code>.a, .b { X 
 <tr><td><code>initiatives.css</code></td><td class="num">526</td><td class="num">523</td></tr>
 <tr><td><code>panes.css</code></td><td class="num">126</td><td class="num">124</td></tr>
 <tr><td><code>queue.css</code></td><td class="num">87</td><td class="num">83</td></tr>
-<tr><td><code>pipeline.css</code></td><td class="num">287</td><td class="num">281</td></tr>
+<tr><td><code>pipeline-window.css</code></td><td class="num">-</td><td class="num">53</td></tr>
+<tr><td><code>pipeline.css</code></td><td class="num">287</td><td class="num">228</td></tr>
 <tr><td><code>chart.css</code></td><td class="num">49</td><td class="num">47</td></tr>
 <tr><td><code>core/pipeline-card.css</code></td><td class="num">55</td><td class="num">55</td></tr>
 <tr><td><code>core/task-card.css</code></td><td class="num">16</td><td class="num">15</td></tr>
 <tr><td><code>blocks.css</code></td><td class="num">-</td><td class="num">119</td></tr>
 </table>
+<p>The tree column names 22 sheets: the 20 the cut base links, plus <code>blocks.css</code> and PR #1004's
+<code>pipeline-window.css</code>. The 53 entries in <code>pipeline-window.css</code> are #1004's move out of
+<code>pipeline.css</code>, not this row's; the multiset total is unchanged by the split.</p>
 <p>The same tool at rule level reads 3,496 rules before and 3,424 after, 107 "missing" and 35 "extra". That is the
 consolidation's shape and not a lost rule: 109 copies became 37 union rules, and two of the 109 keys come back
 identical (the two at-rule-scoped rules above), so 107 rule keys disappear into union keys and 35 union keys are new.
@@ -217,25 +227,25 @@ card, ghost held replies, turn pager and paste chip (all five seeded by <code>se
 Messages and Bridge panes, and the deliverables, clarify, collisions and permissions popovers, each measured as it was
 opened. That is 10 states and 12 readings: the board at 1160 and at 420, the band, and the nine panes and popovers.
 The band reading is at 1160x280, where <code>@media (max-height: 300px)</code> applies, with a layout probe beside it
-so the zero diff cannot be a block that never applied. The readings measure between 2,996 and 3,492 elements each.</p>
+so the zero diff cannot be a block that never applied. The readings measure between 2,975 and 3,471 elements each.</p>
 <table>
 <tr><th>State</th><th class="num">Width</th><th class="num">Elements</th><th>Digest (old = new = old again)</th><th class="num">Capture bytes</th><th>Capture sha256 (three times)</th><th>Verdict</th></tr>
-<tr><td><code>board</code></td><td class="num">1160</td><td class="num">2996</td><td><code>7e888ad635bdedd7243c9dc673a1a6ddd63b55f9daa213760e53bcd4101d5ec5</code></td><td class="num">134333</td><td><code>3163bf34b79100bb6a4abb6f43f13ed2f76d9b01127e001bf66203b164041498</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>board</code></td><td class="num">420</td><td class="num">2996</td><td><code>9140a5074e1ff595d81c73fc3e704473350b19396628ba41b67529544323e5be</code></td><td class="num">60358</td><td><code>08854211373fe5c784851b7a6f189582a2582fb0be7f53dfd8f01949905bd745</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>band</code></td><td class="num">1160x280</td><td class="num">2996</td><td><code>f4773405dca4b647905a98547a60e043f214a615b28754fb9bd40501713f4ee4</code></td><td class="num">46512</td><td><code>faf8e08e6d9db878cd26bbf4c0df58854c7b482bf4486943073fe431eda14130</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>settings</code></td><td class="num">1160</td><td class="num">2996</td><td><code>3095a77a4e0a225b05770b04d36d0f45b3592f36e096adc83a8372bf70d6c330</code></td><td class="num">169541</td><td><code>66f7870c26c22c5f72904db0c0ffe6efbaea200c8da747828bc3de500c3a8abc</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>initiatives</code></td><td class="num">1160</td><td class="num">3046</td><td><code>4b152389342d1bc513d0f98eb7a002b421c9adec7855de98badda3541e2a064a</code></td><td class="num">156293</td><td><code>68f315e1e8d8122de6661babcb7cfa497551c594a7a98ff610186bdda46f6f57</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>float-settings</code></td><td class="num">1160</td><td class="num">3144</td><td><code>5cffa1397296e312790f6104d01c03b2463ddd7db208515408aae19feeaeb90b</code></td><td class="num">209490</td><td><code>f62c939173f689d2a99f33d31c067350f517c0374de0997fc42752e26319efc7</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>float-messages</code></td><td class="num">1160</td><td class="num">3325</td><td><code>4c9df1f2a8fce8c0535e0a4a38fc9ab05e6b10f42edab2930cb10e79a9fe4311</code></td><td class="num">197897</td><td><code>01866611903e33cbee71095e2ec1f27cdc7d0f4170b592a945cad5300d98ea0d</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>float-bridge</code></td><td class="num">1160</td><td class="num">3433</td><td><code>3b0898ffae38f4306cf16a869966f1758d975e18f43285d31cb85313f55d144d</code></td><td class="num">203176</td><td><code>a02c9de7e96d861cb9f68ba60f54d87b6f5d3dda67932ac24ea1df5c091e27a3</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>deliverables</code></td><td class="num">1160</td><td class="num">3451</td><td><code>53645f6e2758e6ba159e4c8a88c1d0cfc0bcdb464c69fe43ccf616d86801737c</code></td><td class="num">207199</td><td><code>70eccfbc88bbeec4594b360476fae3f605b4919524eb3ca206ba310df3743d92</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>clarify-pop</code></td><td class="num">1160</td><td class="num">3464</td><td><code>ab70ae02fdccb63b0ce21e43274e83891595c5b895d17ade066ea83b816992bb</code></td><td class="num">214915</td><td><code>3b717a0525f8608f28a191fc2ea0a797c06d69ad6acb6939d7347995d4e5d448</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>collisions-pop</code></td><td class="num">1160</td><td class="num">3480</td><td><code>0867cba4d475572e68d8d4049a1938b54beb046a7948326e7d2a3e2bfed641bc</code></td><td class="num">213494</td><td><code>1b45cefa4768570ff3614ee4baacc69c0d98d40613d43d3d28d487f78d138f5c</code></td><td><span class="ok">PASS</span></td></tr>
-<tr><td><code>permissions-pop</code></td><td class="num">1160</td><td class="num">3492</td><td><code>260a95e9b686c3a7b2bf110fdf1b25522c2a1d9df8298d34afeb1ddfec24290b</code></td><td class="num">212568</td><td><code>84ad1df46d3d48d17bf6e40639bc0bab98c9db50193da577b1ddd3240991ef5d</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>board</code></td><td class="num">1160</td><td class="num">2975</td><td><code>8e69ca5b48116b639f8d337ce34f377a294fe5026a60582bad291a5da7763912</code></td><td class="num">133520</td><td><code>4fd30d6aeac53fe3a91bb157a587b98c6ca144f4e4438b5986c5cd5055b76d89</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>board</code></td><td class="num">420</td><td class="num">2975</td><td><code>85b2e50c83ab342efb3fe6a14a4dc0712adbf569f8ac4acf101fbc6ea7062bb0</code></td><td class="num">60328</td><td><code>334e99bbe198a5e7fbfcdedc3ee9de573e658eab947a9c48102daccf4190a6d4</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>band</code></td><td class="num">1160x280</td><td class="num">2975</td><td><code>9446be5e87c7ddc764c6ff200bb574ddc3c316aed6218a83471fdbacf5b44c8d</code></td><td class="num">45820</td><td><code>5c335e3415b54bb7de464922b306e9a4c3f8ca42430c6f4fa48df6fe1b05c93c</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>settings</code></td><td class="num">1160</td><td class="num">2975</td><td><code>a4c87928ea5a55bc6093e627462dfbc1410acd76a90a70cfd7432686b64c14c5</code></td><td class="num">168968</td><td><code>12a20dd44b21537f6188a71210c884a56ba2cc4eb5dade983049ebd4a53a1303</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>initiatives</code></td><td class="num">1160</td><td class="num">3025</td><td><code>35734acaf6a4f87b3c9cec70103236ba4dcf84dcf213b1929b5fb6ca26c7ec07</code></td><td class="num">155403</td><td><code>1dbde571a04121f85e4f6ec5f025656c35683166f9876f304b3e3b96ea95e7ff</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>float-settings</code></td><td class="num">1160</td><td class="num">3123</td><td><code>7fd14ed57081e20186b88724b43b5c0eeee56b9b2c5cce88dbe21edbb33ad235</code></td><td class="num">208612</td><td><code>1ede12a8bda056770086a873b1deb7d2635508a69d6d204c58847dd99e107b3c</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>float-messages</code></td><td class="num">1160</td><td class="num">3304</td><td><code>f7eddd8c7315719ef49c4ef5545a80537f4683cd84ee32b2a81602a5e87d1693</code></td><td class="num">196723</td><td><code>e3f7991f05f0c6f0f082c9ca1a96b76edf273434820ffa67c12eedd3636a5463</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>float-bridge</code></td><td class="num">1160</td><td class="num">3412</td><td><code>45778f1491cf9a492eceb7cc0e3c280e0199174bf3eee37d0993453f1b1fdcf5</code></td><td class="num">202279</td><td><code>93e5abd9354ed1cf207969d0544a384ee825d0897e111e8c7b76ebc5a55a61f5</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>deliverables</code></td><td class="num">1160</td><td class="num">3430</td><td><code>6e7d4d3f3716120114ea0144fce567abec24caf816cc714824f1355ea4fa305e</code></td><td class="num">206222</td><td><code>3eadbd98f60685bb17600ea661b9e51101cd3d24d3909170f3059497c83c1a9c</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>clarify-pop</code></td><td class="num">1160</td><td class="num">3443</td><td><code>67fab836a48a56aeea5e866429cc8ed4ee2e675e79c0f539ba9fcae07ac5f468</code></td><td class="num">213924</td><td><code>41546bcd1a57f79ff0f496e2cc508d542559d8fb69c1490675c025c3e0c39f54</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>collisions-pop</code></td><td class="num">1160</td><td class="num">3459</td><td><code>347412493bc0cd4722125eec603e70be2948618306724b94757f9bb3427cfdd6</code></td><td class="num">212414</td><td><code>ba2c84fa9f9b6cb06449ed2730302c23359b07cec0fcc8a22ab0b4c03a2ea616</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>permissions-pop</code></td><td class="num">1160</td><td class="num">3471</td><td><code>ebd00652b9f4cda9056cdb15e3a4d76c9f458dd7e5113d8f3757ab49fd18f883</code></td><td class="num">211572</td><td><code>99f0015b8a857711741ad1129a5b4e8bc33c563af2c78b2e23d14194073c8024</code></td><td><span class="ok">PASS</span></td></tr>
 </table>
 <figure>
 <img src="block-layer/board-before-1160.png" alt="The page under the cut base's sheets at 1160 px" />
-<figcaption>The cut base's sheet set at 1160 px, measured from the same boot as the capture below. 2,996 elements,
+<figcaption>The cut base's sheet set at 1160 px, measured from the same boot as the capture below. 2,975 elements,
 digest as in the table.</figcaption>
 </figure>
 <figure>
@@ -311,11 +321,11 @@ states. The harness writes three captures per reading (before, after, again) and
 hash.</p>
 
 <h3>The census: what the fixture draws, and what it does not</h3>
-<p><code>blocks.css</code> names 119 selectors. In the final document the run measured, 43 of them matched at least one
-element, and 76 matched none. The census tells the two kinds of gap apart by asking, for each selector that matched
+<p><code>blocks.css</code> names 119 selectors. In the final document the run measured, 42 of them matched at least one
+element, and 77 matched none. The census tells the two kinds of gap apart by asking, for each selector that matched
 nothing, whether an element it could style is on the page at all:</p>
 <ul class="tight">
-<li><b>42 selectors are a state the page can draw but this fixture never sets</b> (for example
+<li><b>43 selectors are a state the page can draw but this fixture never sets</b> (for example
 <code>.chip.good</code> has 32 chips it could style, none of them green, and <code>.pill.done</code> has a console that
 draws pills but no finished turn). Their declarations are proved by the multiset and their selector by the cascade;
 they are not proved by pixels.</li>
@@ -324,23 +334,23 @@ picker, the pipeline window's editor, an artifacts popover, a row's refresh jour
 card, the cleanup result, the cut dialog). Their rules are also proved by the multiset only.</li>
 </ul>
 <p>The list, with the count of elements each could style:</p>
-<pre><code>119 selectors named by public/blocks.css: 43 matched an element, 76 did not.
+<pre><code>119 selectors named by public/blocks.css: 42 matched an element, 77 did not.
 
-A state the page can draw but this fixture never sets (42):
-  .update-chip button  (317 element(s) it could style)
-  .maintenance-actions button  (317 element(s) it could style)
+A state the page can draw but this fixture never sets (43):
+  .update-chip button  (315 element(s) it could style)
+  .maintenance-actions button  (315 element(s) it could style)
   .pipeline-editor input[type="text"]  (96 element(s) it could style)
   td.owner  (90 element(s) it could style)
-  .as-group[data-as-roletop] h4  (35 element(s) it could style)
-  .settings-row button.dirty  (317 element(s) it could style)
-  button.btn-retry:disabled  (317 element(s) it could style)
+  .as-group[data-as-roletop] h4  (32 element(s) it could style)
+  .settings-row button.dirty  (315 element(s) it could style)
+  button.btn-retry:disabled  (315 element(s) it could style)
   .chip.good  (32 element(s) it could style)
   .pill.done  (3 element(s) it could style)
   .pill.failed  (3 element(s) it could style)
   .pill.yolo  (3 element(s) it could style)
   .pill.pill-notrunning.is-failed  (3 element(s) it could style)
-  button.btn-clear-thread:hover  (317 element(s) it could style)
-  button.btn-clear-thread.armed  (317 element(s) it could style)
+  button.btn-clear-thread:hover  (315 element(s) it could style)
+  button.btn-clear-thread.armed  (315 element(s) it could style)
   .ghost-head .ghost-cancel:hover  (2 element(s) it could style)
   .ghost-head .ghost-cancel:focus-visible  (2 element(s) it could style)
   .live-pulse.is-nosignal  (2 element(s) it could style)
@@ -349,25 +359,26 @@ A state the page can draw but this fixture never sets (42):
   .pill.starting  (3 element(s) it could style)
   .pill.pill-notrunning  (3 element(s) it could style)
   .chip.info  (32 element(s) it could style)
-  button.btn-host.is-mapped  (317 element(s) it could style)
-  button.btn-rules.is-open  (317 element(s) it could style)
-  button.btn-turnover.is-open  (317 element(s) it could style)
-  button.btn-board.is-open  (317 element(s) it could style)
+  button.btn-host.is-mapped  (315 element(s) it could style)
+  button.btn-rules.is-open  (315 element(s) it could style)
+  button.btn-turnover.is-open  (315 element(s) it could style)
+  button.btn-board.is-open  (315 element(s) it could style)
   .legend-toggle[aria-expanded="true"]  (2 element(s) it could style)
-  button.kind-mark.kind-research:hover  (317 element(s) it could style)
+  button.kind-mark.kind-research:hover  (315 element(s) it could style)
   .badge.merged  (6 element(s) it could style)
   .as-qpane .as-task-state.is-running  (2 element(s) it could style)
   .as-qpane .pill.pill-running  (3 element(s) it could style)
-  button.pill-complete.is-asked  (317 element(s) it could style)
+  .badge.unmerged  (6 element(s) it could style)
+  button.pill-complete.is-asked  (315 element(s) it could style)
   .as-body:has(.as-subpane[data-subpane="chat"]:not(.hidden))  (13 element(s) it could style)
-  button.pill-reattach  (317 element(s) it could style)
-  button.pill-continue  (317 element(s) it could style)
+  button.pill-reattach  (315 element(s) it could style)
+  button.pill-continue  (315 element(s) it could style)
   .job.maximized .job-body  (3 element(s) it could style)
   .job.maximized .turn  (7 element(s) it could style)
   .as-pane[data-pane^="assistant-"]:not(.hidden)  (13 element(s) it could style)
   #assistant>.as-bar .as-search-q:focus  (1 element(s) it could style)
   .ha-search-q:focus  (1 element(s) it could style)
-  .as-ev span  (1206 element(s) it could style)
+  .as-ev span  (1201 element(s) it could style)
   .as-group[data-as-roletop] h4 .as-hint  (29 element(s) it could style)
 
 An element this fixture never draws (34):
@@ -404,9 +415,10 @@ An element this fixture never draws (34):
   .cut-dialog .cut-kinds
   .as-draft-meta
   .as-row .as-until
-  .pipew-n</code></pre>
+  .pipew-n
+</code></pre>
 <p>Why the fixture was not extended to draw the rest: <code>seedFixture</code> is shared by every harness that proves a sheet move, and its rows are what every one of those pages hashed. Seeding a green chip, a finished pill or a running status ink here would change the document those harnesses measure and leave their quoted digests describing a fixture that no longer exists. The fixture already draws the five states the brief asks a move to be proved on (an approval, a question, ghost held replies, the pager and the paste chip), and the census names every selector it does not draw, one per line, with the count of elements each could style. A state variant that matters for a future move gets its own fixture and its own A/B/A, not a quiet edit to this one.</p>
-<p>This is the honest coverage claim: 12 A/B/A readings over 2,996 to 3,492 elements each prove every element the fixture
+<p>This is the honest coverage claim: 12 A/B/A readings over 2,975 to 3,471 elements each prove every element the fixture
 draws computes the same style under both sheet sets; a state the fixture never sets is a text claim, and it is named
 here rather than folded into the browser verdict.</p>
 
@@ -424,8 +436,8 @@ measurement gap (section 5); the 42 state selectors are in the layer and proved 
 pairs above are the only cascade side effect, named with its reason.</p>
 
 <h2>7. The page's sheet order</h2>
-<p>The page links 21 sheets. <code>blocks.css</code> sits after <code>console-head.css</code> and before
-<code>console-turns.css</code> (load position 6 of 21): after the single-class base rules its state inks have to beat
+<p>The page links 22 sheets. <code>blocks.css</code> sits after <code>console-head.css</code> and before
+<code>console-turns.css</code> (load position 6 of 22): after the single-class base rules its state inks have to beat
 (<code>.sig</code>, <code>.chip</code>, <code>.pill</code>, <code>button</code>, declared in board-table.css and
 chrome.css) and before the first rule that has to beat the settings-row button block (the clarify card's swatch
 radius, console-turns.css). The comment above the link and the sheet's own header say the same thing, so the next lane
@@ -433,11 +445,11 @@ that wonders why the layer is not at an end of the list finds the measurement in
 concatenates or applies anything: every sheet stays a separate fetch, so devtools still names a rule's origin.</p>
 
 <h2>8. The css-split red, and its verdict</h2>
-<p><code>node tools/verify-css-split.mjs --stream</code> reads two claims. THE PIN passes on this tree (19 sheets,
-3,358 rules), and THE ORIGIN half read <code>0 lost, 20 moved to chart.css, 1 edited (2 accepted), 255 borrowed
-from chart.css at the split, 121 added since</code> over 3,283 selector entries. The arithmetic closes:
-3,283 - 20 + 255 + 121 = 3,639 entries, which is what the split sheets hold. The one edit was a rule this row did not
-write:</p>
+<p><code>node tools/verify-css-split.mjs --stream</code> reads two claims. THE PIN passes on this tree (20 sheets,
+3,358 rules; the row's block move re-pinned the sheet counts), and THE ORIGIN half read <code>0 lost, 20 moved to
+chart.css, 0 edited (3 accepted), 255 borrowed from chart.css at the split, 121 added since</code> over 3,283 selector
+entries. The arithmetic closes: 3,283 - 20 + 255 + 121 = 3,639 entries, which is what the split sheets hold. The three
+edits are recorded by name; the one this page is about was a rule this row did not write:</p>
 <pre><code>@container (min-width:1000px) | #as-initiatives .init-card:not(.is-titlecard)
 was  grid-template-areas:"head head" "desc side" "chips side" "waves waves" "notes notes" "assist assist" "hist hist"
 now  grid-template-areas:"head head" "desc side" "chips side" "waves waves" "notes notes" "links links" "assist assist" "hist hist"</code></pre>
@@ -454,9 +466,10 @@ difference is the change row 295 asked for.</p>
 with the landing that made the edit, beside the queue card's agent line and row 650's turnover form. Re-running
 <code>node tools/verify-css-split.mjs --pin</code> writes nothing: <code>git diff</code> on
 <code>tools/css-split-pin.txt</code> prints empty, because the pin already carries the edited rule. The re-pin this
-finding needs is therefore the record, not a new measurement, and no rule was edited to turn the light green. The
-same command now reads <code>0 lost, 20 moved, 0 edited (3 accepted), 255 borrowed, 121 added since</code> and PASS at
-exit 0, and the pin passes at 3,358 rules in 19 sheets.</p>
+finding needs is therefore the record, not a new measurement of the edited rule, and no rule was edited to turn the
+light green; the block move's own re-pin is the sheet-count change, not a change to the rule. The same command now
+reads <code>0 lost, 20 moved, 0 edited (3 accepted), 255 borrowed, 121 added since</code> and PASS at exit 0, and the
+pin passes at 3,358 rules in 20 sheets.</p>
 <p>Against the cut base the same tool read <code>0 lost, 21 moved to chart.css, 1 edited (2 accepted), 254 borrowed,
 120 added since</code>. The two differences either side of the edited rule are the block layer's: one legend rule that
 the board-table cut had moved to chart.css now lives in <code>blocks.css</code> (so it is no longer counted as a move
@@ -469,9 +482,10 @@ this row makes is the A/B/A harness above, which measures one document against t
 <h2>9. The sheet family in one paragraph</h2>
 <p>Before this row the page was one sheet per surface, in the order the rules held inside the one file it came from,
 plus the chart, the block layer's absence and the two shared card sheets. Now it is: <code>base.css</code> for the
-tokens and page resets, <code>chrome.css</code> through <code>chart.css</code> for the surfaces in that same order,
-<code>blocks.css</code> for the declaration blocks two or more of them carried twice, and the two <code>core/</code>
-card sheets for the pages they are shared with. A pill's shape, an input surface, an ellipsis row or a status ink is
+tokens and page resets, <code>chrome.css</code> through <code>chart.css</code> for the surfaces in that same order
+(with <code>pipeline-window.css</code>, PR #1004's surface 1 of 15, standing where the pipeline window's rules used to
+sit inside <code>pipeline.css</code>), <code>blocks.css</code> for the declaration blocks two or more of them carried
+twice, and the two <code>core/</code> card sheets for the pages they are shared with. A pill's shape, an input surface, an ellipsis row or a status ink is
 one rule in one file; a surface rule that is not one of those blocks is still in the sheet that owns its surface.</p>
 
 <h2>10. Reproduce every number</h2>
@@ -483,6 +497,8 @@ node tools/rules-multiset.mjs . 02c531b2
   # the rule-level shape: 3,496 -> 3,424, missing 107, extra 35
 node tools/cascade-pairs.mjs . 02c531b2
   # 4 pairs: 1 unchanged, 3 one-value, 0 changed
+node tools/verify-css-split.mjs --pin
+  # 20 sheets, 3,358 rules; the block layer's own re-pin
 node tools/verify-css-split.mjs --stream
   # THE PIN passes; THE ORIGIN passes with 3 recorded edits, row 295's container query among them
 node tools/verify-block-layer.mjs
