@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>lib/assistant/queue.js, cut 2: the run, the holds and the order - 2026-11-28</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12151a; color: #d7dce3; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 28px 64px; }
+  h1 { font-size: 25px; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 8px; color: #e8edf3; border-bottom: 1px solid #252b33; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: #e8edf3; }
+  p, li { max-width: 84ch; }
+  .sub { color: #8d97a4; margin: 0 0 22px; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+  .fig { background: #181d24; border: 1px solid #262d36; border-radius: 8px; padding: 10px 14px; min-width: 138px; }
+  .fig b { display: block; font-size: 21px; color: #f2f5f8; }
+  .fig span { font-size: 12px; color: #8d97a4; }
+  code { background: #1a2028; border: 1px solid #262d36; border-radius: 4px; padding: 1px 5px; font-size: 13px; color: #cfd8e3; }
+  pre { background: #161b22; border: 1px solid #262d36; border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; color: #c8d1dc; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #252b33; vertical-align: top; }
+  th { color: #9aa5b2; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.n { text-align: right; white-space: nowrap; }
+  code.h { overflow-wrap: anywhere; }
+  .ok { color: #86d39a; }
+  .red { color: #e08484; }
+  .small { font-size: 12.5px; color: #8d97a4; }
+  ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>lib/assistant/queue.js, cut 2: the run, the holds and the order</h1>
+<p class="sub">Queue row #536, branch <code>wtgui/read-row-536-s-detail-and-cut-1-s-own-7fe317</code>, cut on <code>1040083a</code> (the TASK-403 turnover branch with cut 1 merged), 2026-11-28. The second and last cut of the card, as the row ordered; the cut commit is <code>5a50609f</code>.</p>
+
+<div class="figures">
+  <div class="fig"><b>584</b><span>lines moved, all byte-identical</span></div>
+  <div class="fig"><b>73</b><span>exports before and after, added 0</span></div>
+  <div class="fig"><b>869 + 640</b><span>parent + new module, from 1,448</span></div>
+  <div class="fig"><b>81 = 51 + 30</b><span>top-level declarations, partitioned</span></div>
+  <div class="fig"><b>133</b><span>queue's own tests, 132 pass at both ends</span></div>
+</div>
+
+<h2 id="card">1. The card and the cut taken</h2>
+<p>The module-separation report lists <code>lib/assistant/queue.js</code> as entry #12, measured at <code>3bb43694</code>: 1,952 lines, two cuts, 1,291 lines between them. Cut 1 took the read model and the settle into <code>lib/assistant/queue-read.js</code> (<code>8ffa5724</code>). This row takes the second:</p>
+<table>
+  <tr><th>New file</th><th>Card range</th><th class="n">Card lines</th><th>What the card says moves</th><th>This row</th></tr>
+  <tr><td><code>lib/assistant/queue-read.js</code></td><td>1,458 to 1,952</td><td class="n">495</td><td>decorateTasks, laneInfo, queueCounts, queueDigest</td><td>cut 1, <code>8ffa5724</code></td></tr>
+  <tr><td><code>lib/assistant/queue-hold.js</code></td><td>220 to 1,015</td><td class="n">796</td><td>the round, the run, the holds and the order</td><td class="ok">taken here, 584 lines</td></tr>
+</table>
+<p>Both cuts are pure moves behind existing exports: the parent keeps re-exporting every name its importers read, so no import site and no test moved.</p>
+
+<h2 id="range">2. The range, re-measured on this base</h2>
+<p>The card's numbers are a read of <code>3bb43694</code>. On this base the file is <code>1040083a:lib/assistant/queue.js</code>, 1,448 lines after cut 1, and the span was measured again before a line moved. It is <b>213 to 796</b>, not 220 to 1,015:</p>
+<table>
+  <tr><th>Boundary</th><th>Card</th><th>On this base</th><th>What the line is</th></tr>
+  <tr><td>start</td><td>220</td><td>213</td><td><code>// ---- the round a pipeline row is on</code>, the section's own banner comment</td></tr>
+  <tr><td>end</td><td>1,015</td><td>796</td><td><code>staleReason</code>'s closing brace, the last line of the holds</td></tr>
+</table>
+<p>Two things moved the end back by 202 lines, and both are the card disagreeing with itself rather than the base differing:</p>
+<ul>
+  <li><b>The card's end is a marker, not the section.</b> Line 1,015 on the card's base is <code>// ---- the operations a caller may ask for</code> (line 1,000 on this base). The section the card describes ends at <code>staleReason</code>, and the 202 lines between that brace and the marker are <code>pickTask</code>, <code>capTasks</code> and the queue's own store read and write.</li>
+  <li><b>The card's own "Left behind" line keeps them.</b> It reads "the store read and write and the task operations", and its 661-line remainder (<code>1,952 - 495 - 796</code>) only works if that store half moves, which its prose says it does not. The prose is the identity of the cut: <code>queue-hold.js</code> named after the holds must not also own the queue file's I/O. So the span ends where the holds end, 584 lines move, and the parent keeps 869.</li>
+</ul>
+<p>The move itself, one contiguous span:</p>
+<table>
+  <tr><th>Base range (at <code>1040083a</code>)</th><th class="n">Lines</th><th>sha256 of the span</th><th>What it is</th></tr>
+  <tr><td><code>1040083a:lib/assistant/queue.js:213-796</code> (LF blob)</td><td class="n">584</td><td><code class="h">02295896&#55;25d93cc74dc5fa658f2c61d3899a0b4aed924093133e6e147ede40f</code></td><td>the round banner to <code>staleReason</code>'s closing brace, every line of it, as the commit holds it</td></tr>
+  <tr><td>the same span as this checkout wrote it (CRLF)</td><td class="n">584</td><td><code class="h">e784e0743caf12c7ba187c4103d4c6f0cf128307062e47f2&#57;973&#53;52759047fdee</code></td><td>the bytes the move was cut from, and the bytes now inside <code>lib/assistant/queue-hold.js</code></td></tr>
+</table>
+<p>The 30 top-level declarations inside it are <code>roundRuns</code>, <code>jobOfRoundRun</code>, <code>roundLiveness</code>, <code>normRunId</code>, <code>runIdOfJob</code>, <code>normRunTree</code>, <code>runTreeOf</code>, <code>runOfTask</code>, <code>runLiveness</code>, <code>normHold</code>, <code>holdIsTestable</code>, <code>holdTaskId</code>, <code>normLane</code>, <code>normWaveId</code>, <code>normAbandoned</code>, <code>WAVE_ADVANCE_ACTIONS</code>, <code>normWaveAdvance</code>, <code>waveAdvanceOf</code>, <code>normProject</code>, <code>normCarriedKey</code>, <code>TASK_BUCKET</code>, <code>normOrder</code>, <code>orderOf</code>, <code>byQueueOrder</code>, <code>hhmm</code>, <code>safeIsLive</code>, <code>safePermission</code>, <code>resolveHoldPath</code>, <code>holdState</code> and <code>staleReason</code>. In the new file the banner is <code>lib/assistant/queue-hold.js:52</code>, <code>roundRuns</code> at <code>:70</code>, <code>roundLiveness</code> at <code>:121</code>, <code>holdState</code> at <code>:504</code> and <code>staleReason</code> at <code>:624</code>.</p>
+<p class="small">The wave, project and carried-key normalisers sit between the holds and the order and are read by both the holds and the parent's <code>pickTask</code>, so they travel with the section they are written in rather than being left behind a second boundary. Moving them separately would make this cut two moves with a split in the middle, which is what a pure move is not.</p>
+
+<h2 id="seam">3. The seam</h2>
+<p>The parent gained exactly seven lines at <code>lib/assistant/queue.js:61-67</code>:</p>
+<pre><code>lib/assistant/queue.js:61  // The run, hold and order half - which run is carrying a row, what a park is waiting on and where the reader put
+lib/assistant/queue.js:62  // its card - lives in ./queue-hold.js (the second and last cut of the module-separation card for this file). Its 21
+lib/assistant/queue.js:63  // public names are re-exported here so every import site and test keeps reading this path, and the two private
+lib/assistant/queue.js:64  // helpers this module's schema and edits still read (`normLane`, `normOrder`) are imported back rather than
+lib/assistant/queue.js:65  // re-exported, so the public surface is unchanged.
+lib/assistant/queue.js:66  import { TASK_BUCKET, holdState, holdTaskId, normAbandoned, normCarriedKey, normHold, normLane, normOrder, normProject, normRunId, normWaveAdvance, normWaveId } from "./queue-hold.js";
+lib/assistant/queue.js:67  export { TASK_BUCKET, WAVE_ADVANCE_ACTIONS, byQueueOrder, holdIsTestable, holdState, holdTaskId, normAbandoned, normCarriedKey, normHold, normProject, normRunId, normWaveAdvance, normWaveId, orderOf, roundLiveness, roundRuns, runIdOfJob, runLiveness, runOfTask, staleReason, waveAdvanceOf } from "./queue-hold.js";</code></pre>
+<p>The re-export is what keeps every import site unchanged: <code>lib/assistant.js</code>, <code>lib/waves.js</code>, <code>lib/waves-driver.js</code>, <code>lib/task-pipeline-drive.js</code>, <code>lib/turnover-ask.js</code>, <code>lib/round-name-worker.js</code>, <code>lib/assistant/remove.js</code>, <code>lib/task-pipeline-assign.js</code>, <code>routes/initiatives.js</code> and the test files all still read <code>./assistant/queue.js</code>. The 21 names are the public half of the span; <code>pickTask</code>, <code>capTasks</code>, <code>readQueueFile</code> and the rest stay, so nothing else is re-exported.</p>
+<h3>The two names the new file's only importer gains</h3>
+<p><code>normLane</code> and <code>normOrder</code> are private on the parent's surface and are still read there: <code>pickTask</code> reads both (<code>lib/assistant/queue.js:279</code>, <code>:286</code>) and <code>editTask</code> does too (<code>:528</code>, <code>:535</code>). Exporting them from the parent would have grown the 73-name surface, so the new module exports them (<code>lib/assistant/queue-hold.js:640</code>) and the parent imports them back without re-exporting them. They are the only addition this move carries, they are named in the cut's commit message, and they do not appear on <code>queue.js</code>'s surface.</p>
+<h3>Imports that left the parent with their only readers</h3>
+<p><code>existsSync</code> (read by <code>holdState</code>), <code>jobTreePath</code> (read only by <code>normRunTree</code>) and <code>tagOf</code> (read only by <code>holdState</code>) left the parent's import block. <code>liveRunStatus</code> and <code>holdIsLiveStatus</code> left too: they live in <code>lib/assistant/queue-read.js</code> since cut 1, this file now reads them, and the parent reads neither. The parent keeps <code>clip</code> and <code>nowIso</code> from the read model, and <code>reasonOf</code>, the queue-files matchers and the rest of the <code>node:fs</code> block, whose readers all stay.</p>
+<h3>The cycle, and why it is inert</h3>
+<p>The two files import each other, as <code>queue-read.js</code> and <code>queue.js</code> already do: this file reads <code>TASK_HOLD_KINDS</code>, the caps, <code>currentThread</code> and <code>taskThreads</code> from the parent, and the parent reads the operations back. Nothing is read across the seam at module evaluation: every moved declaration is a function or an arrow whose body reads the parent's names, and the only top-level values in the span are the <code>TASK_BUCKET</code> literal. Proved rather than argued: one fresh process importing <code>queue.js</code> first and one importing <code>queue-hold.js</code> first answer the same view (Section 4).</p>
+
+<h2 id="proof">4. Proof</h2>
+<table>
+  <tr><th>Gate</th><th>Result</th></tr>
+  <tr><td>Exported surface of <code>lib/assistant/queue.js</code></td><td class="ok">73 names before and after; added []; removed []; changed [] - every function's own source (<code>String(fn)</code>) and every constant compared name by name</td></tr>
+  <tr><td>The moved span byte-identical</td><td class="ok">sha256 <code class="h">e784e074...</code> over 584 lines, reproduced from inside <code>lib/assistant/queue-hold.js</code>; the LF blob's own span hashes <code class="h">02295896...</code>; the block is absent from the parent</td></tr>
+  <tr><td>Declaration partition</td><td class="ok">81 top-level declarations at the base = 51 in the parent + 30 in the new module; 0 declared in both; 0 missing from both</td></tr>
+  <tr><td><code>node --check</code></td><td class="ok">clean on both files</td></tr>
+  <tr><td>Load order</td><td class="ok">both orders answer the same 2,956-character view: sha256 <code class="h">b10d56c4...</code></td></tr>
+  <tr><td>Behaviour unchanged</td><td class="ok">the same probe against a <code>git archive</code> of this branch's tip answers the same bytes: a queue digest, a hold state, two liveness reads, the lane order, a reorder, a settle and the decorated rows all identical</td></tr>
+  <tr><td>The new file's surface</td><td class="ok">23 names exported: the 21 public moved names plus <code>normLane</code> and <code>normOrder</code></td></tr>
+  <tr><td>Line counts</td><td class="ok"><code>wc -l</code> reads 869 for <code>lib/assistant/queue.js</code> (from 1,448) and 640 for <code>lib/assistant/queue-hold.js</code>. <code>git diff --numstat</code> reads 653 insertions and 592 deletions, of which the whole new file is 640 of the insertions and the rest is the seam and the import and comment lines</td></tr>
+</table>
+<p class="small">Two non-move edits in the parent, both comments: the header's "see the run section below" and "see the hold section" now name <code>./queue-hold.js</code> (<code>lib/assistant/queue.js:18</code>, <code>:26</code>), because the sections they point at moved. The queue-read comment lost the word "four" for the same reason. No code in the parent changed except the import and export lines.</p>
+
+<h2 id="tests">5. Tests</h2>
+<p>Targeted runs only, never the full suite. The head is a <code>git archive</code> of <code>1040083a</code> unpacked in the run's scratch directory, not a second worktree.</p>
+<table>
+  <tr><th>Set</th><th class="n">Tests</th><th class="n">Pass</th><th class="n">Fail</th><th>Reds</th></tr>
+  <tr><td>the queue's own eight files, at the head archive and at the cut</td><td class="n">133</td><td class="n">132</td><td class="n">1</td><td><code>test/queue-state-hold-route.test.js:60</code>, the same one both times</td></tr>
+  <tr><td>four direct importers of the moved names, at the cut</td><td class="n">47</td><td class="n">47</td><td class="n">0</td><td>none (<code>waves-drive</code>, <code>turnover-ask-holds-row</code>, <code>spawn-queue-link</code>, <code>initiatives-route</code>)</td></tr>
+  <tr><td><code>test/junctioned-node-modules.test.js</code>, at the head archive and at the cut</td><td class="n">6</td><td class="n">5</td><td class="n">1</td><td><code>:130</code>, the branch's known red, in code this cut does not touch</td></tr>
+</table>
+<p>The one queue red is the head's, not this cut's: <code>test/queue-state-hold-route.test.js:60</code> asserts that a refusal names the five hold kinds in order and the message now also names <code>permission</code> (<code>:169</code>, <code>expected /thread, job, task, path, manual/</code>). It fails at the head archive and at the cut with the same sentence. <code>test/junctioned-node-modules.test.js:130</code> fails at both ends too, with the same assertion about <code>git worktree remove</code> leaving a tree behind; it imports through <code>lib/worktree-remove.js</code> and never touches the queue's names.</p>
+<p class="small">One wider set was started and cancelled: the 37 test files that name or import <code>assistant/queue</code>, run with <code>--test-concurrency=4</code>, hit the run's own 600-second bound with no <code>tests / pass / fail</code> block, so it answers nothing and its runner and workers were stopped. The selector's <code>test:module lib/assistant/queue.js</code> set is 174 files, which is the suite, and the row forbids the suite. The eight queue files and the four importers are what answers this cut.</p>
+
+<h2 id="left">6. What is left</h2>
+<p>Nothing of the card. Both cuts are taken: <code>queue-read.js</code> (547 lines) holds the read model and the settle, <code>queue-hold.js</code> (640 lines) holds the round, the run, the holds and the order, and <code>lib/assistant/queue.js</code> holds the schema, the caps, the store and the task operations at 869 lines. The parent imports and re-exports across the two seams, so no import site moved in either cut. No version bump and no push: the turnover branch this lands on has not landed.</p>
+
+<h2 id="landing">7. Landing</h2>
+<p>The cut and this page merge locally into <code>20261127_2128_TASK-403_row-403-is-the-complete</code>. Nothing is pushed: that branch has not landed, so a remote branch of this tree would be a branch on the shared remote nobody asked for.</p>
+<p>Pre-flight against the target's tip, re-read before the merge (<code>995b78f1</code> at the time of writing, 14 commits above the cut's base):</p>
+<ul>
+  <li><code>git diff --stat 1040083a..995b78f1 -- lib/assistant/queue.js lib/assistant/queue-read.js</code> prints nothing: the target never touched either file, so the merge cannot drop another row's work.</li>
+  <li>The only drift between the cut's base and the target's tip is one docs page (<code>docs/reports/docs-shape-trigger-2026-11-28.html</code>), and this cut adds <code>lib/assistant/queue-hold.js</code>, which the target does not have.</li>
+  <li>The merge is a <code>--no-ff</code> merge made in the target's own worktree, and the merge commit is the one this row reports. The page does not name it: a page cannot name its own merge, and the row's report carries the sha.</li>
+</ul>
+
+<h2 id="commands">Appendix: the commands</h2>
+<pre><code># the span on the cut's base: line count, then the LF blob's own bytes
+git show 1040083a:lib/assistant/queue.js | wc -l                            # 1448
+git show 1040083a:lib/assistant/queue.js | sed -n '213,796p' | sha256sum    # 02295896...
+
+# the same span as this checkout wrote it (CRLF), from the pre-cut copy kept in the run's scratch
+python -c "import io,hashlib; b=io.open('queue-before.js','rb').read().split(b'\r\n'); s=b'\r\n'.join(b[212:796])+b'\r\n'; print(s.count(b'\r\n'), hashlib.sha256(s).hexdigest())"   # 584 e784e074...
+
+# and the same bytes inside the new file, from the banner to the line before the export note
+python -c "import io,hashlib; b=io.open('lib/assistant/queue-hold.js','rb').read(); s=b.find(b'// ---- the round a pipeline row is on'); e=b.find(b'\r\n// The two private helpers'); print(b[s:e].count(b'\r\n'), hashlib.sha256(b[s:e]).hexdigest())"   # 584 e784e074...
+
+# the surface, before and after, in one fresh process each
+node --input-type=module -e 'const m = await import("./lib/assistant/queue.js"); console.log(Object.keys(m).sort().join(","))'
+
+# both import orders, and the head archive, against one probe
+git archive 1040083a | tar -x -C $SCRATCH/head
+node $SCRATCH/probe3.mjs $SCRATCH/head queue    # b10d56c4...
+node $SCRATCH/probe3.mjs . queue                # b10d56c4...
+node $SCRATCH/probe3.mjs . hold                 # b10d56c4...
+
+# the tests
+node --test test/assistant-queue.test.js test/queue-holds.test.js test/queue-order.test.js test/queue-state-hold-route.test.js test/queue-sweep.test.js test/queue-task-refs.test.js test/queue-thread-trees.test.js test/queue-wave-id.test.js
+node --test test/waves-drive.test.js test/turnover-ask-holds-row.test.js test/spawn-queue-link.test.js test/initiatives-route.test.js
+
+# the landing pre-flight
+git diff --stat 1040083a..995b78f1 -- lib/assistant/queue.js lib/assistant/queue-read.js</code></pre>
+<p class="small">The two sha256 values are the same 584 lines under two line endings: <code>02295896...</code> is the LF blob the commit holds, and <code>e784e074...</code> is the CRLF bytes this checkout writes and the new file carries. Each recipe above names which it hashes.</p>
+</main>
+</body>
+</html>

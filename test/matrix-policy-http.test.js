@@ -10,7 +10,7 @@ import { boot, post, stopBootedPanels } from "../tools/panel-testkit.mjs";
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
 
-const TOKEN = "matrix-policy-test-token";
+const TOKEN = "[masked]";
 let panel = null;
 
 test.before(async () => {

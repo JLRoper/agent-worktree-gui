@@ -27,7 +27,7 @@ import test from "node:test";
 import { readQueueFile } from "../lib/assistant/queue.js";
 import { startPanel } from "../tools/panel-testkit.mjs";
 
-const TOKEN = "queue-hold-token";
+const TOKEN = "[masked]";
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 const slash = (p) => String(p).replace(/\\/g, "/");
 

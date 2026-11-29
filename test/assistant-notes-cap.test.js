@@ -56,8 +56,12 @@ function padOf(entry) {
 
 test("the pad cap is the number a turn actually reads, and the ask text has its own", () => {
   const source = readFileSync(here("../lib/assistant.js"), "utf8");
+  // The preamble's pad line moved with the assistant thread to ./assistant/briefing.js (cut 3 of 4, 2026-11-28),
+  // so the pin follows the line there and the shell is checked for the absence instead of the line.
+  const briefing = readFileSync(here("../lib/assistant/briefing.js"), "utf8");
   assert.equal(NOTES_CAP, 1200, "the cap is the clip's number");
-  assert.ok(source.includes(`clip(notes, ${NOTES_CAP})`), "preamble() clips the pad at exactly this number");
+  assert.ok(briefing.includes(`clip(notes, ${NOTES_CAP})`), "preamble() clips the pad at exactly this number");
+  assert.ok(!source.includes(`clip(notes, ${NOTES_CAP})`), "and the shell carries no second copy of that line");
   // The one LINE_CAP left is the per-note cap, which is not a second pad cap: it clips one appended NOTE before
   // the pad's own cap ever sees it (lib/assistant/notes-file.js `clipNoteLine`).
   assert.ok(!/\bLINE_CAP\b/.test(source.replace(/NOTE_LINE_CAP/g, "")), "no second pad cap is left in the shell");
@@ -315,16 +319,16 @@ test("the reader's save over the pad's cap is still refused with the same senten
   );
   assert.equal(assistant.notes.length, NOTES_CAP, "and the pad is untouched");
 
-  const panelProcess = await startPanel({ token: "notes-cap-test" });
+  const panelProcess = await startPanel({ token: "[masked]" });
   t.after(() => panelProcess.stop());
   const over = await post(panelProcess.base, "/api/assistant/notes", {
-    token: "notes-cap-test",
+    token: "[masked]",
     body: { assistantId: PRIMARY_ASSISTANT, text: "x".repeat(NOTES_CAP + 1) },
   });
   assert.equal(over.status, 413, "the route's own status for too big");
   assert.equal(over.json.error, sentence(NOTES_CAP + 1), "with the same sentence");
   const at = await post(panelProcess.base, "/api/assistant/notes", {
-    token: "notes-cap-test",
+    token: "[masked]",
     body: { assistantId: PRIMARY_ASSISTANT, text: "k".repeat(NOTES_CAP) },
   });
   assert.equal(at.status, 200, "a save at the cap still lands");

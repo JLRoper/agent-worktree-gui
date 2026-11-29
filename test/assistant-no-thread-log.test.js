@@ -15,7 +15,10 @@ import { queueCardsSource } from "../tools/panel-testkit.mjs";
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const page = read("../public/assistant.js");
 const sheet = readStyleSheets();
-const store = read("../lib/assistant.js");
+// The carried actions moved to ./assistant/apply.js as the module-separation card's fourth cut, and the queue
+// journal lines went with them. The source this pins is the parent plus that module, so a line that MOVED is not
+// read as a line that was removed; the removal gate above still reads the page and the sheet alone.
+const store = read("../lib/assistant.js") + read("../lib/assistant/apply.js");
 const cards = queueCardsSource(); // public/queue-cards.js and its cuts, in page order
 
 test("no renderer for a thread log survives in the page or the sheet", () => {

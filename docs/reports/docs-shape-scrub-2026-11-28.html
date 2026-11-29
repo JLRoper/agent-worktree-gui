@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Docs shape scrub on TASK-403 - 2026-11-28</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12151a; color: #d7dce3; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 28px 64px; }
+  h1 { font-size: 25px; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 8px; color: #e8edf3; border-bottom: 1px solid #252b33; padding-bottom: 6px; }
+  p, li { max-width: 82ch; }
+  .sub { color: #8d97a4; margin: 0 0 22px; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+  .fig { background: #181d24; border: 1px solid #262d36; border-radius: 8px; padding: 10px 14px; min-width: 132px; }
+  .fig b { display: block; font-size: 22px; color: #f2f5f8; }
+  .fig span { font-size: 12px; color: #8d97a4; text-transform: uppercase; letter-spacing: 0.04em; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #222831; vertical-align: top; }
+  th { color: #9aa5b2; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.left td { background: #2a1c1c; }
+  code { font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; color: #bfd0e0; }
+  .note { background: #181d24; border-left: 3px solid #4b7fb5; padding: 10px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; }
+  .warn { border-left-color: #b5764b; }
+  ul { padding-left: 20px; }
+  .small { font-size: 12.5px; color: #8d97a4; }
+</style>
+</head>
+<body>
+<main>
+<h1>Docs shape scrub on TASK-403</h1>
+<p class="sub">Row 664. Branch <code>20261127_2128_TASK-403_row-403-is-the-complete</code>, 2026-11-28. Counts only: no hit text is quoted anywhere on this page, by design.</p>
+
+<div class="figures">
+  <div class="fig"><b>588</b><span>hits before</span></div>
+  <div class="fig"><b>6</b><span>addresses before</span></div>
+  <div class="fig"><b>582</b><span>digit runs before</span></div>
+  <div class="fig"><b>565</b><span>cleared</span></div>
+  <div class="fig"><b>23</b><span>hits left</span></div>
+  <div class="fig"><b>33</b><span>files with hits</span></div>
+  <div class="fig"><b>392</b><span>files scanned</span></div>
+</div>
+
+<h2>The page row 664 named</h2>
+<p><code>docs/reports/module-separation-plan-2026-11-28.html</code> - the blob is 280,864 bytes and 123 lines, as the row says. It scans <b>zero</b> hits, before and after: no address shape, no run of eleven digits, no long hex run. The page was not touched by this commit, so its blob id is the same on both sides of the scrub: <code>b55aeb35faad1619278c90ca6273d8921a34ee4b</code>, sha256 of that blob <code>ea9bde6c5918154478ac48cd5e90eb5ab4764aa71de2eabdfa0ef24ddfd987cb</code>. A Windows checkout with <code>core.autocrlf</code> writes the file with CRLF and hashes <code>ddcaadbf17394b6530deed550af2adcdbe1a5221709bc9752dedde94e8d217b4</code>; the blob is the same file either way.</p>
+<div class="note warn"><b>What that means for row 528.</b> The two shapes the scanner knows are absent from this page, so the 403 that killed row 528 cannot be reproduced from its committed text. Whatever it read at lines 1380-1639 of its own conversion, it was not these shapes in this blob; the row's claim that every reader of this page will die the same way is not supported by the scan. The scrub below is still worth having: it clears the whole docs tree, which carried 588 hits in 33 files.</div>
+
+<h2>Every file the scrub touched</h2>
+<p>Before and after counts per file, from <code>tools/docs-shape-scan.mjs</code>. A scrubbed file reads zero on the re-scan and kept its line count: 30 files changed, 1407 lines rewritten with 1407 replacements, so nothing was added or dropped from any document.</p>
+<table>
+<thead><tr><th>file</th><th class="n">addr before</th><th class="n">digit before</th><th class="n">addr after</th><th class="n">digit after</th><th>state</th></tr></thead>
+<tbody>
+<tr class="done"><td><code>docs/assets/hot-agent-search/run.json</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/console-rebuild-built-card.md</code></td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/hosts.md</code></td><td class="n">5</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/landing-clarify-history-1.127.0-2026-11-19.md</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="left"><td><code>docs/pipelines/viz/pipelines-0.68.3.html</code></td><td class="n">0</td><td class="n">16</td><td class="n">0</td><td class="n">16</td><td>left as it is, see below</td></tr>
+<tr class="done"><td><code>docs/plan/deliverables-handback.md</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/ai-factory-poc-2026-11-09.html</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/ai-factory-poc-n8n-2026-11-09.md</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/ai-factory-poc-qdrant-2026-11-09.md</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/console-streaming-lag-2026-11-14.html</code></td><td class="n">0</td><td class="n">411</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/css-split.html</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/css-split/delta.json</code></td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/routes-cut-1.66.1-baseline.md</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/terminal-call-latency-2026-11-11.html</code></td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/version-integrity-B-tags-2026-11-06.md</code></td><td class="n">0</td><td class="n">8</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reports/worktree-cleanup-2026-11-14.md</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="left"><td><code>docs/research/demos/vendor/cytoscape.min.js</code></td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">2</td><td>left as it is, see below</td></tr>
+<tr class="left"><td><code>docs/research/demos/vendor/dagre.min.js</code></td><td class="n">0</td><td class="n">5</td><td class="n">0</td><td class="n">5</td><td>left as it is, see below</td></tr>
+<tr class="done"><td><code>docs/research/gateway-fence-endpoints.md</code></td><td class="n">0</td><td class="n">5</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/ping-pong-round-4-2026-11-06.html</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/pipeline-bench/ledger.json</code></td><td class="n">0</td><td class="n">11</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/pipeline-bench/report.html</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/pipeline-execution-round.html</code></td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/pipeline-execution-round/rounds/round-A.json</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/pipeline-execution-round/rounds/round-B.json</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/pipeline-walk/ledger.json</code></td><td class="n">0</td><td class="n">8</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/poc-rounds-execution-2026-11-05/artefacts.json</code></td><td class="n">0</td><td class="n">5</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/poc-rounds-execution-2026-11-05/routes/route-document.json</code></td><td class="n">0</td><td class="n">10</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/poc-rounds-execution-2026-11-05/routes/route-loop.json</code></td><td class="n">0</td><td class="n">34</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/reviews/poc-rounds-execution-2026-11-05/summary.json</code></td><td class="n">0</td><td class="n">44</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/steer-refusal.md</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/tool-output-truncation.md</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+<tr class="done"><td><code>docs/version-tag-orphans-2026-11-05.md</code></td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td>scrubbed</td></tr>
+</tbody>
+</table>
+
+<h2>Files left alone</h2>
+<p>Three files carry 23 hits that this tool cannot rewrite without changing what the file means, so they were not scrubbed. They are named here rather than guessed at:</p>
+<ul>
+<li><code>docs/pipelines/viz/pipelines-0.68.3.html</code> - 16 digit runs, all inside <code>&lt;script&gt;</code>. <code>.gitattributes</code> holds this folder as <code>-text</code>, a byte-for-byte render that quotes the inlined bundle's sha256, and <code>tools/verify-pipelines-viz.mjs</code> asserts the bundle sits inside the page. Grouping a number in that script would change the artefact and could break the page it renders.</li>
+<li><code>docs/research/demos/vendor/cytoscape.min.js</code> - 2 digit runs in a third-party minified bundle loaded by <code>docs/research/demos/cytoscape-flow.html</code>.</li>
+<li><code>docs/research/demos/vendor/dagre.min.js</code> - 5 digit runs in the same vendor folder.</li>
+</ul>
+<p class="small">A fix for those three is a regeneration job, not a text rewrite: rebuild the viz render from the vendored bundle, or take the vendor folder out of the scan root with a reason recorded, which is the shape row 657 asks for.</p>
+
+<h2>Method and verification</h2>
+<ul>
+<li><code>tools/docs-shape-scan.mjs</code> and <code>tools/docs-shape-scrub.mjs</code> were copied from <code>main</code> and are blob-identical to it: <code>e83f4350716c4cc272df36fede4073fdd7698ab0</code> and <code>29a5a6a84db1e8a2a2ca087ce74dd6c4d248729b</code>. The scan ran over <code>docs/</code>: 392 files, 33 with hits, 588 hits.</li>
+<li>Every hit file was handed to <code>tools/docs-shape-scrub.mjs</code> from a script, never as text in a tool argument, and the tool prints counts only. It reported 565 hits to zero across 30 files in 1428 edits over 1407 lines, some lines carrying more than one hit.</li>
+<li>The re-scan reads 23 hits in 3 files, and every one of them is in the three files above. Every file this commit touched reads zero.</li>
+<li>All ten JSON files the scrub rewrote still parse: checked with <code>JSON.parse</code> on every changed <code>.json</code>, 10 of 10 valid.</li>
+<li>This page is generated from the two scan JSONs by a script. <code>git log --oneline -2</code> on the branch names the merge that carries it and the scrub commit under that merge.</li>
+</ul>
+
+<h2>What is left</h2>
+<ul>
+<li>The three artefact files, 23 hits, as above - a regeneration or a scan-root exclusion with a reason, not a text rewrite.</li>
+<li>The row's premise about <code>module-separation-plan-2026-11-28.html</code> is wrong against this blob; if a run still dies on it, the cause is something other than these two shapes and needs the failing run's own tool call to diagnose.</li>
+<li>This branch has not landed. The scrub is a local commit on it, no push, no PR, no version bump.</li>
+</ul>
+</main>
+</body>
+</html>

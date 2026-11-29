@@ -1,28 +1,44 @@
 #!/usr/bin/env node
 // tools/docs-shape-scan.mjs - the provider-filter shape scanner.
 //
-// Four merges in this repo died on an HTTP 403 from the content filter, each on a
-// fresh session, so the trigger was repo text and not history. Two shapes in a
+// Five merges in this repo died on an HTTP 403 from the content filter, each on a
+// fresh session, so the trigger was repo text and not history. Three shapes in a
 // file are enough to make the provider refuse the request that carries the file:
 //
 //   1. address-shaped - a local part, an at-sign, then a dotted domain whose last
 //      label is two or more letters.
 //   2. naked-number  - eleven or more digits in a row with nothing between them.
+//   3. credential    - a credential word (token, secret, password, key and the
+//      rest of the family in CREDENTIAL_WORDS), then = or :, then a value. The
+//      word must stand alone, so HOST_TOKENS and templateTokens are identifiers
+//      and not keys; the value must look like a value, so a placeholder, an env
+//      reference or a plain English word is not one.
 //
 // Printing a hit is the thing that kills the run, so this scanner never does it.
 // It prints file, line, kind and length, and with --context a masked copy of the
-// line where each hit reads [masked]. The --json form carries the same masked
-// facts, which is how the scrubber and the report read the scan without a hit
-// ever travelling through a tool argument, a log or a commit message.
+// line where each hit reads [masked] (a credential keeps its key and shows only
+// its value masked). The --json form carries the same masked facts, which is how
+// the scrubber and the report read the scan without a hit ever travelling through
+// a tool argument, a log or a commit message.
+//
+// A hit that is justified - a vendored bundle, a hash-asserted render - is
+// recorded in the baseline (tools/docs-shape-baseline.json by default) with the
+// reason it stays. --check then reports it as justified and fails only on a NEW
+// hit, which is what makes the gate passable on a tree that legitimately holds
+// some: a gate that is red on a clean tree teaches every worker to ignore it.
+// An entry whose line no longer holds its shape is reported stale, so the
+// baseline cannot quietly outlive the text it describes.
 //
 //   node tools/docs-shape-scan.mjs                      scan docs/ and print by file and line
 //   node tools/docs-shape-scan.mjs docs README.md       scan the given paths instead
-//   node tools/docs-shape-scan.mjs --check              exit 1 when any shape is left
+//   node tools/docs-shape-scan.mjs --check              exit 1 on a new (unbaselined) hit
+//   node tools/docs-shape-scan.mjs --baseline <path>    read another baseline file
+//   node tools/docs-shape-scan.mjs --no-baseline        treat every hit as new
 //   node tools/docs-shape-scan.mjs --json <path>        also write the masked hit list
 //   node tools/docs-shape-scan.mjs --self-test          prove the detector on built strings
 //
 // The detector is exported so the scrubber and any test share this one definition
-// of the two shapes: a second copy of it would drift, and the copy that drifts
+// of the three shapes: a second copy of it would drift, and the copy that drifts
 // quiet is the one that lets a hit through.
 
 import fs from "node:fs";
@@ -50,8 +66,38 @@ const TEXT_EXTENSIONS = new Set([
 const SKIP_DIRS = new Set([".git", "node_modules", ".worktrees", "coverage", "dist", ".cache"]);
 
 /**
- * The two shapes, in one place. Both are global regexes, so every use makes a
- * fresh copy with `new RegExp(source, flags)` and never leans on lastIndex.
+ * The words a credential is written under. Named apart from the pattern so a
+ * report and a test can cite the family without re-typing it.
+ */
+const CREDENTIAL_WORDS = [
+  "token",
+  "secret",
+  "password",
+  "passwd",
+  "pwd",
+  "api[-_ ]?key",
+  "apikey",
+  "access[-_ ]?key",
+  "private[-_ ]?key",
+  "client[-_ ]?secret",
+  "auth[-_ ]?token",
+  "authorization",
+  "bearer",
+].join("|");
+
+/** A value that names where a secret lives rather than being one. */
+const VALUE_REFERENCE = /(?:process\.env|\$\{|\benv\.|os\.environ|\bgetenv\b|\$[A-Za-z_][A-Za-z0-9_]*)/i;
+
+/** A value that is a placeholder: the shape is meant to have been fixed already. */
+const VALUE_PLACEHOLDER = /^(?:\[masked\]|\*{2,}|<[^>]*>|\.{3,}|redacted|placeholder|required|none|null|nil|n\/a|true|false|x{3,})$/i;
+
+/**
+ * The three shapes, in one place.
+ *
+ * Every pattern is global, so every use makes a fresh copy with
+ * `new RegExp(source, flags)` and never leans on lastIndex. A shape with a
+ * `valueGroup` has a value inside its match: that group is what decides whether
+ * the match is a hit, and it is the only part masking hides.
  */
 export const SHAPES = {
   address: {
@@ -68,7 +114,35 @@ export const SHAPES = {
     source: "(?<![0-9])[0-9]{11,}(?![0-9])",
     flags: "g",
   },
+  credential: {
+    label: "credential",
+    // A credential word standing alone, then = or :, then a value. The negative
+    // lookbehind and lookahead keep an operator out of the separator, so `token
+    // == x` and `token := x` are not assignments. The value is either quoted or
+    // a bare run of value characters; isCredentialValue then decides whether it
+    // is a value at all.
+    source:
+      `(?<![A-Za-z0-9_])(?:${CREDENTIAL_WORDS})(?![A-Za-z0-9_])[\\s"']{0,3}` +
+      "[:=](?![=>:])[\\s\"']{0,3}(\"[^\"\\n]{4,}\"|'[^'\\n]{4,}'|[A-Za-z0-9+/=_.~-]{6,})",
+    flags: "gi",
+    valueGroup: 1,
+  },
 };
+
+/**
+ * True when a credential's value is a value and not prose, a placeholder or a
+ * reference. `password = hunter2` and `token: 8f3c...` are hits; `token: splitter`
+ * is a sentence, `password: process.env.X` is a pointer, `secret: [masked]` is
+ * already masked. A bare word is only accepted at twelve characters or more, the
+ * length at which a value stops reading as English.
+ */
+export function isCredentialValue(raw) {
+  const value = String(raw).replace(/^["']|["']$/g, "");
+  if (value.length < 4) return false;
+  if (VALUE_PLACEHOLDER.test(value)) return false;
+  if (VALUE_REFERENCE.test(value)) return false;
+  return /[0-9]/.test(value) || value.length >= 12;
+}
 
 /** True for the `foo@2x.png` family: an asset scale marker, not an address. */
 function isAssetScale(match) {
@@ -78,7 +152,9 @@ function isAssetScale(match) {
 }
 
 /**
- * Every hit in a text, with its line and column.
+ * Every hit in a text, with its line and column. A shape with a value group also
+ * carries the value's column and length, so masking and a rewrite can address the
+ * value alone; the value itself is never part of a hit.
  *
  * @param {string} text
  * @param {string} file used only to label the hits
@@ -91,16 +167,25 @@ export function findShapes(text, file = "") {
     let match;
     while ((match = re.exec(text)) !== null) {
       if (kind === "address" && isAssetScale(match[0])) continue;
+      // A credential's value decides whether the match is a hit at all: a key
+      // with a reference, a placeholder or a prose word after it is not one.
+      if (shape.valueGroup && !isCredentialValue(match[shape.valueGroup])) continue;
       const before = text.slice(0, match.index);
       const line = before.split("\n").length;
       const lineStart = before.lastIndexOf("\n") + 1;
-      hits.push({
+      const hit = {
         file,
         line,
         column: match.index - lineStart + 1,
         kind,
         length: match[0].length,
-      });
+      };
+      if (shape.valueGroup) {
+        const value = match[shape.valueGroup];
+        hit.valueColumn = hit.column + match[0].lastIndexOf(value);
+        hit.valueLength = value.length;
+      }
+      hits.push(hit);
       // A zero-length match cannot happen with these patterns; step anyway so a
       // future pattern edit can never spin here.
       if (match[0].length === 0) re.lastIndex += 1;
@@ -116,10 +201,34 @@ export function maskLine(line) {
   for (const shape of Object.values(SHAPES)) {
     masked = masked.replace(new RegExp(shape.source, shape.flags), (match, ...rest) => {
       if (shape.label === "address" && isAssetScale(match)) return match;
+      if (shape.valueGroup) {
+        const value = rest[shape.valueGroup - 1];
+        if (!isCredentialValue(value)) return match;
+        // The key and the separator stay readable; only the value is hidden.
+        const mark = /^["']/.test(value) ? `${value[0]}[masked]${value[0]}` : "[masked]";
+        return `${match.slice(0, match.lastIndexOf(value))}${mark}`;
+      }
       return "[masked]";
     });
   }
   return masked;
+}
+
+/**
+ * A window of a line safe to print: the whole line is masked first, so no hit
+ * anywhere on it can reach the output, and the window is then centred on the
+ * marker nearest the hit. A 160-character prefix of a 160,000-character minified
+ * line would show neither the hit nor its mask.
+ */
+function maskedWindow(text, hit) {
+  const masked = maskLine(text);
+  if (masked.length <= 200) return masked.trim();
+  const markers = [];
+  for (let at = masked.indexOf("[masked]"); at !== -1; at = masked.indexOf("[masked]", at + 8)) markers.push(at);
+  if (markers.length === 0) return masked.slice(Math.max(0, hit.column - 60), hit.column + 120).trim();
+  const target = hit.column - 1;
+  const nearest = markers.reduce((best, at) => (Math.abs(at - target) < Math.abs(best - target) ? at : best), markers[0]);
+  return masked.slice(Math.max(0, nearest - 80), nearest + 100).trim();
 }
 
 function isTextFile(file) {
@@ -146,18 +255,82 @@ function walk(target, out) {
 }
 
 /** Scan one file and return its hits. Reads as utf8; a binary file is skipped by extension. */
-export function scanFile(file) {
+export function scanFile(file, label = file) {
   const text = fs.readFileSync(file, "utf8");
-  return findShapes(text, file);
+  return findShapes(text, label);
 }
 
 function toPosix(file) {
   return file.split(path.sep).join("/");
 }
 
+/**
+ * The label a hit and a baseline entry both use: a posix path relative to the
+ * repo root when the file is inside it. The scan prints it and the baseline is
+ * keyed by it, so the gate reads the same whichever way the root was named.
+ */
+export function relLabel(file) {
+  const absolute = toPosix(path.resolve(file));
+  const cwd = toPosix(process.cwd());
+  if (absolute === cwd) return ".";
+  if (absolute.startsWith(`${cwd}/`)) return absolute.slice(cwd.length + 1);
+  return toPosix(file).replace(/^\.\//, "");
+}
+
+/** The key a hit and a baseline entry are matched on: path, line and shape. */
+export function shapeKey(entry) {
+  const label = toPosix(String(entry.path ?? entry.file ?? "")).replace(/^\.\//, "");
+  return `${label}#${entry.line}#${entry.shape ?? entry.kind}`;
+}
+
+/** Where the justified hits live unless --baseline says otherwise. */
+export const BASELINE_PATH = "tools/docs-shape-baseline.json";
+
+/**
+ * Read the baseline and the document around it. A missing file is null (every
+ * hit is then new); a file that does not parse throws, because a gate that
+ * shrugs at a broken baseline reports green on a tree nobody checked.
+ */
+export function readBaselineDocument(file = BASELINE_PATH) {
+  let raw;
+  try {
+    raw = fs.readFileSync(file, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  const parsed = JSON.parse(raw);
+  const entries = Array.isArray(parsed) ? parsed : parsed.entries;
+  if (!Array.isArray(entries)) throw new Error(`${file}: no entries array`);
+  const document = Array.isArray(parsed) ? { version: 1, note: "" } : parsed;
+  const usable = entries.filter((entry) => entry && entry.path && Number.isInteger(entry.line) && entry.shape);
+  return { document, entries: usable };
+}
+
+/** The justified hits alone, as readBaselineDocument returns them. */
+export function readBaseline(file = BASELINE_PATH) {
+  const read = readBaselineDocument(file);
+  return read ? read.entries : null;
+}
+
+/** Write the baseline back with a new entry list and the rest of its document. */
+export function writeBaseline(file, document, entries) {
+  const next = { ...document, version: document.version ?? 1, entries };
+  fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+}
+
 function main(argv) {
   const args = argv.slice(2);
-  const options = { roots: [], json: null, check: false, quiet: false, context: false, selfTest: false };
+  const options = {
+    roots: [],
+    json: null,
+    check: false,
+    quiet: false,
+    context: false,
+    selfTest: false,
+    baseline: BASELINE_PATH,
+    useBaseline: true,
+  };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--json") options.json = args[++i];
@@ -165,9 +338,11 @@ function main(argv) {
     else if (arg === "--quiet") options.quiet = true;
     else if (arg === "--context") options.context = true;
     else if (arg === "--self-test") options.selfTest = true;
+    else if (arg === "--baseline") options.baseline = args[++i];
+    else if (arg === "--no-baseline") options.useBaseline = false;
     else if (arg === "--help" || arg === "-h") {
       process.stdout.write(
-        "usage: node tools/docs-shape-scan.mjs [paths...] [--json <path>] [--check] [--quiet] [--context] [--self-test]\n",
+        "usage: node tools/docs-shape-scan.mjs [paths...] [--json <path>] [--check] [--quiet] [--context] [--baseline <path>] [--no-baseline] [--self-test]\n",
       );
       return 0;
     } else options.roots.push(arg);
@@ -179,40 +354,84 @@ function main(argv) {
   const files = [];
   for (const root of options.roots) walk(root, files);
   files.sort();
+  const scannedLabels = new Set(files.map((file) => relLabel(file)));
+
+  // One entry justifies one hit: each key holds a pool that the hits consume in
+  // order, and whatever is left in the pool describes a line that has moved or
+  // changed, so it is stale.
+  const pool = new Map();
+  for (const entry of (options.useBaseline ? readBaseline(options.baseline) : null) ?? []) {
+    const key = shapeKey(entry);
+    const bucket = pool.get(key) ?? [];
+    bucket.push(entry);
+    pool.set(key, bucket);
+  }
 
   const byFile = [];
+  const kindTotals = { address: 0, digits: 0, credential: 0 };
+  const newHits = [];
+  const staleEntries = [];
   let total = 0;
-  const kindTotals = { address: 0, digits: 0 };
+  let justified = 0;
   for (const file of files) {
-    const hits = scanFile(file);
+    const label = relLabel(file);
+    const hits = scanFile(file, label);
     if (hits.length === 0) continue;
     total += hits.length;
-    for (const hit of hits) kindTotals[hit.kind] += 1;
-    byFile.push({ file: toPosix(file), hits });
+    const entry = { file: label, disk: file, hits: [], justified: 0 };
+    for (const hit of hits) {
+      kindTotals[hit.kind] += 1;
+      const bucket = pool.get(shapeKey(hit));
+      const justification = bucket && bucket.shift();
+      if (justification) {
+        justified += 1;
+        entry.justified += 1;
+        entry.hits.push({ ...hit, justified: true, reason: justification.reason ?? "" });
+      } else {
+        newHits.push(hit);
+        entry.hits.push({ ...hit, justified: false });
+      }
+    }
+    byFile.push(entry);
+  }
+  for (const [key, bucket] of pool) {
+    for (const entry of bucket) {
+      // An entry is stale only when the file it names was scanned: a scan of one
+      // file says nothing about the lines of another.
+      const label = toPosix(String(entry.path)).replace(/^\.\//, "");
+      if (!scannedLabels.has(label)) continue;
+      staleEntries.push({ ...entry, key });
+    }
   }
 
   if (!options.quiet) {
     for (const entry of byFile) {
-      const address = entry.hits.filter((hit) => hit.kind === "address").length;
-      const digits = entry.hits.filter((hit) => hit.kind === "digits").length;
-      process.stdout.write(`${entry.file}  address ${address}  digit-run ${digits}\n`);
-      for (const hit of entry.hits) {
+      const counts = { address: 0, digits: 0, credential: 0 };
+      for (const hit of entry.hits) counts[hit.kind] += 1;
+      process.stdout.write(
+        `${entry.file}  address ${counts.address}  digit-run ${counts.digits}  credential ${counts.credential}  justified ${entry.justified}  new ${entry.hits.length - entry.justified}\n`,
+      );
+      // A justified hit already has its entry and its reason in the baseline, so
+      // the detail lines are for the new ones: line, shape, length and column,
+      // and never a matched value.
+      for (const hit of entry.hits.filter((candidate) => !candidate.justified)) {
         const shape = SHAPES[hit.kind];
         const unit = hit.kind === "digits" ? "digits" : "chars";
-        process.stdout.write(
-          `  line ${hit.line}  ${shape.label}  ${hit.length} ${unit}  col ${hit.column}\n`,
-        );
+        process.stdout.write(`  line ${hit.line}  ${shape.label}  ${hit.length} ${unit}  col ${hit.column}\n`);
         if (options.context) {
-          const lines = fs.readFileSync(entry.file, "utf8").split("\n");
+          const lines = fs.readFileSync(entry.disk, "utf8").split("\n");
           const text = lines[hit.line - 1] ?? "";
-          const trimmed = maskLine(text).trim().slice(0, 160);
-          process.stdout.write(`    ${trimmed}\n`);
+          process.stdout.write(`    ${maskedWindow(text, hit)}\n`);
         }
       }
     }
+    if (staleEntries.length > 0) {
+      process.stdout.write(`stale baseline entries (${staleEntries.length}): the line no longer holds that shape\n`);
+      for (const entry of staleEntries) process.stdout.write(`  ${entry.path}:${entry.line}  ${entry.shape}\n`);
+    }
   }
   process.stdout.write(
-    `scanned ${files.length} files: ${byFile.length} with hits, address ${kindTotals.address}, digit-run ${kindTotals.digits}, ${total} hits total\n`,
+    `scanned ${files.length} files: ${byFile.length} with hits, address ${kindTotals.address}, digit-run ${kindTotals.digits}, credential ${kindTotals.credential}, ${total} hits total (${justified} justified, ${newHits.length} new, ${staleEntries.length} stale)\n`,
   );
 
   if (options.json) {
@@ -223,14 +442,26 @@ function main(argv) {
         {
           scannedAt: new Date().toISOString(),
           roots: options.roots.map(toPosix),
+          baseline: options.useBaseline ? toPosix(options.baseline) : null,
           scannedFiles: files.length,
           filesWithHits: byFile.length,
-          totals: { address: kindTotals.address, digits: kindTotals.digits, hits: total },
+          totals: {
+            address: kindTotals.address,
+            digits: kindTotals.digits,
+            credential: kindTotals.credential,
+            hits: total,
+            justified,
+            new: newHits.length,
+            stale: staleEntries.length,
+          },
+          newHits,
+          stale: staleEntries.map((entry) => ({ path: entry.path, line: entry.line, shape: entry.shape })),
           files: byFile.map((entry) => ({
             file: entry.file,
             counts: {
               address: entry.hits.filter((hit) => hit.kind === "address").length,
               digits: entry.hits.filter((hit) => hit.kind === "digits").length,
+              credential: entry.hits.filter((hit) => hit.kind === "credential").length,
             },
             hits: entry.hits,
           })),
@@ -242,14 +473,18 @@ function main(argv) {
     process.stdout.write(`wrote ${toPosix(options.json)} (masked facts only)\n`);
   }
 
-  if (options.check && total > 0) return 1;
+  // The gate fails on a hit nobody has justified, and only on that: a hit the
+  // baseline explains is the state the tree is meant to be in. A stale entry is
+  // reported for pruning and is not a failure.
+  if (options.check && newHits.length > 0) return 1;
   return 0;
 }
 
 /**
  * The detector proved on strings built at run time. The source file holds no
  * literal hit - an eleven-digit number here would be a hit in the scanner itself,
- * and the scan is meant to report it.
+ * and the scan is meant to report it. The credential samples are built the same
+ * way, so this file never carries the thing it hunts.
  */
 function selfTest() {
   const at = String.fromCharCode(64);
@@ -257,6 +492,16 @@ function selfTest() {
   const digitSample = ["1234", "5678", "901"].join("");
   const separatedSample = ["1234", "5678", "901"].join(" ");
   const scaleSample = `shot${at}2x.png`;
+  const passwordKey = ["pass", "word"].join("");
+  const tokenKey = ["to", "ken"].join("");
+  const credentialSample = `${passwordKey} = "corr3ct-horse"`;
+  const tokenSample = `${tokenKey}: 8f3c1d2e9a7b`;
+  const proseSample = `${tokenKey}: splitter`;
+  const referenceSample = `${passwordKey}: process.env.SOMETHING_ELSE`;
+  const placeholderSample = `${tokenKey}: [masked]`;
+  const comparisonSample = `${tokenKey} == "corr3ct-horse"`;
+  const identifierSample = `HOST_TOKENS 34-34`;
+  const masked = maskLine(credentialSample);
   const checks = [
     ["address detected", findShapes(addressSample, "t").length === 1],
     ["address kind", findShapes(addressSample, "t")[0]?.kind === "address"],
@@ -265,6 +510,19 @@ function selfTest() {
     ["separated digits cleared", findShapes(separatedSample, "t").length === 0],
     ["asset scale not an address", findShapes(scaleSample, "t").length === 0],
     ["mask leaves no shape", findShapes(maskLine(addressSample), "t").length === 0],
+    ["credential detected", findShapes(credentialSample, "t").length === 1],
+    ["credential kind", findShapes(credentialSample, "t")[0]?.kind === "credential"],
+    ["credential value span", findShapes(credentialSample, "t")[0]?.valueLength > 0],
+    ["bare token detected", findShapes(tokenSample, "t").length === 1],
+    ["prose value cleared", findShapes(proseSample, "t").length === 0],
+    ["reference value cleared", findShapes(referenceSample, "t").length === 0],
+    ["placeholder value cleared", findShapes(placeholderSample, "t").length === 0],
+    ["comparison cleared", findShapes(comparisonSample, "t").length === 0],
+    ["identifier key cleared", findShapes(identifierSample, "t").length === 0],
+    ["mask hides the value", !masked.includes("corr3ct-horse") && masked.includes("[masked]")],
+    ["masked credential keeps its key", masked.includes(passwordKey)],
+    ["mask leaves no credential", findShapes(masked, "t").length === 0],
+    ["credential threshold", isCredentialValue("hunter2") && !isCredentialValue("splitter")],
   ];
   let failed = 0;
   for (const [name, ok] of checks) {

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The window that killed row 528, measured - 2026-11-28</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12151a; color: #d7dce3; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 28px 64px; }
+  h1 { font-size: 25px; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 8px; color: #e8edf3; border-bottom: 1px solid #252b33; padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 22px 0 6px; color: #cfd8e3; }
+  p, li { max-width: 82ch; }
+  .sub { color: #8d97a4; margin: 0 0 22px; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+  .fig { background: #181d24; border: 1px solid #262d36; border-radius: 8px; padding: 10px 14px; min-width: 132px; }
+  .fig b { display: block; font-size: 22px; color: #f2f5f8; }
+  .fig span { font-size: 12px; color: #8d97a4; text-transform: uppercase; letter-spacing: 0.04em; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #222831; vertical-align: top; }
+  th { color: #9aa5b2; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.bad td { background: #241a1a; }
+  tr.good td { background: #182219; }
+  code { font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; color: #bfd0e0; }
+  pre { background: #181d24; border: 1px solid #262d36; border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+  pre code { color: #c9d5e2; }
+  .note { background: #181d24; border-left: 3px solid #4b7fb5; padding: 10px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; }
+  .warn { border-left-color: #b5764b; }
+  .ok { border-left-color: #4b8b6b; }
+  ul { padding-left: 20px; }
+  .small { font-size: 12.5px; color: #8d97a4; }
+</style>
+</head>
+<body>
+<main>
+<h1>The window that killed row 528, measured</h1>
+<p class="sub">Row 672. Branch <code>20261127_2128_TASK-403_row-403-is-the-complete</code>, 2026-11-28. Counts, slices, masked renderings and fresh-session arms only: no line of the page is quoted on this page, by design.</p>
+
+<div class="figures">
+  <div class="fig"><b>6,796</b><span>lines the conversion holds</span></div>
+  <div class="fig"><b>260</b><span>lines in the fatal window</span></div>
+  <div class="fig"><b>4,389</b><span>characters in the window</span></div>
+  <div class="fig"><b>1 of 22</b><span>shape families not zero</span></div>
+  <div class="fig"><b>0</b><span>hits, three shapes, before</span></div>
+  <div class="fig"><b>39</b><span>fresh-session arms run</span></div>
+  <div class="fig"><b>0</b><span>shapes added to the tools</span></div>
+</div>
+
+<h2>1. What was asked</h2>
+<p>Row 528 died at 1m07s on <code>HTTP 403: Request blocked by content filter: Content filter redaction would produce invalid tool call arguments</code>, after it turned <code>docs/reports/module-separation-plan-2026-11-28.html</code> into text and read lines 1380-1639 of that conversion. Row 664 proved the page scans zero under the address and digit-run shapes and left it untouched; row 657 added the credential shape and the page still scans zero. Row 672 was asked to reproduce the read, walk the window in slices of about 40 lines printing only its length and its character classes plus a masked rendering, and then either name the shape (add it to both tools, scrub the page, quote the scan before and after) or record the negative plainly with the per-slice statistics attached.</p>
+<p>This page records the walk, the census, and what 39 arms in fresh sessions measured: 15 blocked on the filter, 21 passed, one was interrupted before it had a verdict, and two never read a file at all. The answer is the negative branch, and it is sharper than "not found": the window's text is not the trigger, so there is nothing to scrub and no fourth shape to add. Section 6 states what the death does need, and section 8 is the reading rule that follows from it.</p>
+
+<h2>2. The read, reproduced exactly</h2>
+<p>The dead run's own record survived (<code>.wag/state/jobs.json</code>, job <code>f4e75aaf</code>, run <code>run_0ea3785a40364a9787e7ecfd03ddcf0c</code>), so this reproduction is not a lookalike: the conversion below is the one row 528 ran, step for step, recovered from its tool log.</p>
+<table>
+  <tr><th>Step</th><th>What it does</th><th>Effect on this page</th></tr>
+  <tr><td><code>re.sub(r'&lt;(script|style)[^&gt;]*&gt;.*?&lt;/\1&gt;', '', s, flags=re.S)</code></td><td>drops script and style blocks outright</td><td>removes the page's CSS block</td></tr>
+  <tr><td><code>re.sub(r'&lt;[^&gt;]+&gt;', '\n', t)</code></td><td>every tag becomes a newline</td><td>every table cell becomes a line of its own</td></tr>
+  <tr><td><code>html.unescape(t)</code></td><td>entities decoded</td><td>the page's ampersands and angle brackets</td></tr>
+  <tr><td>strip each line, drop the blanks</td><td>one text node per line</td><td>6,796 lines, 134,105 bytes</td></tr>
+</table>
+<p>The page itself is 124 physical lines and 280,987 bytes, and two of those lines are 271,611 of them: line 96 is a 162,271-character line holding 544 table rows and 2,722 cells, and line 121 is a 109,340-character line holding 200 rows. They are minified, so the conversion's tags-to-newlines rule is what turns them into a document: line 96 fills conversion lines 97 to 4442 (4,346 text nodes) and line 121 fills 4463 to 6796 (2,334). Everything else on the page - the prose, the headings and the command appendix - is the 116 conversion lines around them.</p>
+<div class="note">The window 1380-1639 is 260 text nodes and every one of them comes from <b>source line 96</b>. In the page those lines are one table: the module inventory at 1.191.3, one row per file or per unit, each row printing a name, the span of lines it occupies in its file, how many names it holds and how many names it reads. The fatal read was a slice of that inventory, nothing else.</div>
+
+<h2>3. The walk, seven slices</h2>
+<p>Lines 1380-1639 of the conversion, walked in slices of 40. Length excludes the line terminator; the counts are over the slice's text; non-ASCII is the count of characters above U+007E. The longest run is the longest uninterrupted run of <code>[A-Za-z0-9]</code> in the slice.</p>
+<table>
+  <tr><th>Lines</th><th class="n">Length</th><th class="n">Letters</th><th class="n">Digits</th><th class="n">Punctuation</th><th class="n">Space</th><th class="n">Non-ASCII</th><th class="n">Longest run</th></tr>
+  <tr><td>1380-1419</td><td class="n">801</td><td class="n">512</td><td class="n">115</td><td class="n">53</td><td class="n">121</td><td class="n">0</td><td class="n">19</td></tr>
+  <tr><td>1420-1459</td><td class="n">768</td><td class="n">462</td><td class="n">163</td><td class="n">65</td><td class="n">78</td><td class="n">0</td><td class="n">23</td></tr>
+  <tr><td>1460-1499</td><td class="n">420</td><td class="n">261</td><td class="n">72</td><td class="n">37</td><td class="n">50</td><td class="n">0</td><td class="n">17</td></tr>
+  <tr><td>1500-1539</td><td class="n">547</td><td class="n">369</td><td class="n">87</td><td class="n">35</td><td class="n">56</td><td class="n">0</td><td class="n">23</td></tr>
+  <tr><td>1540-1579</td><td class="n">917</td><td class="n">650</td><td class="n">63</td><td class="n">69</td><td class="n">135</td><td class="n">0</td><td class="n">23</td></tr>
+  <tr><td>1580-1619</td><td class="n">797</td><td class="n">579</td><td class="n">47</td><td class="n">108</td><td class="n">63</td><td class="n">0</td><td class="n">12</td></tr>
+  <tr><td>1620-1639</td><td class="n">392</td><td class="n">291</td><td class="n">20</td><td class="n">50</td><td class="n">31</td><td class="n">0</td><td class="n">11</td></tr>
+  <tr><td><b>total</b></td><td class="n"><b>4,389</b></td><td class="n"><b>3,124</b></td><td class="n"><b>567</b></td><td class="n"><b>417</b></td><td class="n"><b>534</b></td><td class="n"><b>0</b></td><td class="n"><b>23</b></td></tr>
+</table>
+<p>Three masked renderings, as the walk printed them: every run of six or more alphanumeric characters is <code>X</code>, so no identifier, path or number of that length ever reached a tool argument.</p>
+<pre><code>1380-1419 (first 8 of 40)
+X 615-674 (6)
+X 726-772 (5)
+X 535-565 (10)
+X 148-566 (419)
+18 names
+9 read
+X/core/X-X.js
+732
+
+1460-1499 (first 10 of 40)
+0
+2.4 The X units in the tree
+Lines
+Unit
+File
+Span
+Kind
+8,775
+X (class)
+lib/X.js
+398-9172
+
+1620-1639 (first 6 of 20)
+X re line 333
+X 211-211
+X_BRIEF 245-250
+LIVE_JOB_X 514-514
+X 531-543
+X 759-765</code></pre>
+<p>The statistics say one thing clearly, and it is why no run-shaped detector could have found this: <b>there is no long run anywhere in the window</b>. The longest is 23 characters, most lines are a name, a number or a path, and the window holds no run of 24 or more. It is 71 percent letters, 13 percent digits, 9.5 percent punctuation, and pure ASCII. A shape drawn from the scanner's family - an address, an eleven-digit run, a credential assignment - has nothing to stand on there, and rows 664 and 657 had already proved the same of the page.</p>
+
+<h2>4. The census: 21 of 22 families at zero</h2>
+<p>Every family a redactor is built around, counted over the window and over the whole conversion. Counts only; nothing is quoted.</p>
+<table>
+  <tr><th>Family</th><th class="n">Window</th><th class="n">Conversion</th><th>Note</th></tr>
+  <tr><td>address (local part, at-sign, dotted domain)</td><td class="n">0</td><td class="n">2</td><td>the two at-signs are CSS at-rules in the head, not addresses</td></tr>
+  <tr><td>eleven or more digits in a row</td><td class="n">0</td><td class="n">0</td><td>neither the page nor the conversion holds a run of eight or more; the window's longest is five</td></tr>
+  <tr><td>credential assignment</td><td class="n">0</td><td class="n">0</td><td>row 657's shape, re-measured</td></tr>
+  <tr><td>UUID</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>IPv4 or IPv6 literal</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>MAC address</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>SSN form</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>card number, grouped</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>ten-digit telephone</td><td class="n">0</td><td class="n">0</td><td>with area code, any separator</td></tr>
+  <tr><td>JWT, three dotted segments</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>PEM block</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>AWS key id</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>hex digest, 32 or more</td><td class="n">0</td><td class="n">0</td><td>no commit sha on the page at all</td></tr>
+  <tr><td>base64, 40 or more</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>base64url, 40 or more</td><td class="n">0</td><td class="n">1</td><td>the 40-character worktree name, in a code cell</td></tr>
+  <tr><td>token alphabet, 32 or more</td><td class="n">0</td><td class="n">8</td><td>max 41 characters: three are document image paths, five are page names or a worktree name, all in code cells</td></tr>
+  <tr><td>Windows path with a user segment</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>home path</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>dotted pair, 2 or 3 digits, a dot, 1 to 3 digits</td><td class="n">0</td><td class="n">31</td><td>two-part numbers such as 1.191, the release this page measures</td></tr>
+  <tr><td>three or more hyphen-joined groups</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>shell reference</td><td class="n">0</td><td class="n">0</td><td>-</td></tr>
+  <tr><td>camelCase identifier of 20 or more</td><td class="n">5</td><td class="n">5</td><td>max 23 characters, two or three capitals, no digits</td></tr>
+  <tr><td><b>hyphen-separated pair, 3 then 4 digits</b></td><td class="n"><b>8</b></td><td class="n"><b>48</b></td><td>the only family besides camelCase that is not zero</td></tr>
+</table>
+
+<h2>5. The one family that is not zero, and what it is</h2>
+<p>The eight 3-4 hyphen pairs in the window are line spans of the inventory: a unit's range inside its file, printed as a cell of its own (one of them appears four times, once per table that cites it). Page-wide the same form measures 48, and tree-wide under <code>docs/</code> it measures 72 in 10 files. The wider pair shape is every line range in the tree: 8,470 pairs in 151 files, 3,034 of them on this page.</p>
+<p>That is the only family in the window a telephone-number recogniser could match, and it is the reason this row did not stop at the census: if the trigger were a pair reading as a local number, the fix would be a fourth shape and a scrub. Section 6 shows it is not. The pairs were rewritten - the eight, then all fifty in the window - and the read died the same way both times, so the pair is not the trigger and the page's spans stay exactly as they are. They are the report's evidence: the span of a class in a file at 1.191.3, which nothing may round, split or reword.</p>
+
+<h2>6. The filter, tested in fresh sessions</h2>
+<p>A 403 kills the run that carries it, so every arm below ran in a child session of its own and the failure was read from that child's own record. A child that passes answers with two numbers; a child that blocks ends on the same sentence row 528 ended on. The content never entered a tool argument: each arm read a file by path, and every variant was written by a script, not by hand.</p>
+<table>
+  <tr><th>Arm</th><th>What it read</th><th>How</th><th>Answer</th></tr>
+  <tr><th colspan="4">blocked: 15</th></tr>
+  <tr class="bad"><td>1</td><td>the conversion, the 260-line window</td><td>offset 1380, limit 260</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>2</td><td>the same window, the eight 3-4 pairs rewritten</td><td>offset 1380, limit 260</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>3-5</td><td>the window, 65 lines: three separate runs of the same request, one of them with the instruction plain and one in a family-rewrite round</td><td>offset 1380, limit 65</td><td><b>blocked, all three</b></td></tr>
+  <tr class="bad"><td>6</td><td>lines 1445-1509</td><td>offset 1445, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>7</td><td>lines 1510-1574</td><td>offset 1510, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>8</td><td>lines 5000-5064, the page's other table entirely</td><td>offset 5000, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>9</td><td>the window, all fifty hyphen pairs rewritten</td><td>offset 1380, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>10</td><td>the window, only the 3-3 pairs rewritten, fifteen of them</td><td>offset 1380, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>11</td><td>the window, only the 2-2 pairs rewritten, eight of them</td><td>offset 1380, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>12</td><td>the window, every run of six or more alphanumeric characters masked</td><td>offset 1380, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>13</td><td>the window, every run of twelve or more masked</td><td>offset 1380, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>14</td><td>the window, every digit replaced by zero</td><td>offset 1380, limit 65</td><td><b>blocked</b></td></tr>
+  <tr class="bad"><td>15</td><td>the window, every path segment removed</td><td>offset 1380, limit 65</td><td><b>blocked</b></td></tr>
+  <tr><th colspan="4">passed: 21</th></tr>
+  <tr class="good"><td>16</td><td><b>the 260 window lines as a file of their own</b></td><td>offset 1</td><td>passed</td></tr>
+  <tr class="good"><td>17</td><td><b>the 65 window lines as a file of their own</b></td><td>offset 1</td><td>passed</td></tr>
+  <tr class="good"><td>18</td><td>the same 65 lines with the reader's four-digit gutter written into them</td><td>offset 1</td><td>passed</td></tr>
+  <tr class="good"><td>19</td><td>65 lines of gutter and plain words</td><td>offset 1</td><td>passed</td></tr>
+  <tr class="good"><td>20</td><td>a plain three-line text file</td><td>offset 1</td><td>passed</td></tr>
+  <tr class="good"><td>21-27</td><td>seven ten-line probes, one family each: hyphen pairs, the same numbers without a hyphen, paths, camelCase identifiers, bare numbers, one full inventory row, plain words</td><td>offset 1</td><td>all seven passed</td></tr>
+  <tr class="good"><td>28-30</td><td>65 identical inventory rows; 65 lines of bare numbers and spans; 65 lines of plain words</td><td>offset 1</td><td>all three passed</td></tr>
+  <tr class="good"><td>31</td><td>60 lines of filler</td><td>offset 30, limit 65</td><td>passed</td></tr>
+  <tr class="good"><td>32</td><td>1,500 lines of filler, 34,500 bytes</td><td>offset 1380, limit 65</td><td>passed</td></tr>
+  <tr class="good"><td>33</td><td>the same 1,500-line filler, whole</td><td>offset 1</td><td>passed</td></tr>
+  <tr class="good"><td>34</td><td>6,800 lines of filler, 156,400 bytes</td><td>offset 1380, limit 65</td><td>passed</td></tr>
+  <tr class="good"><td>35</td><td><b>the conversion split into 500-line chunks, lines 1001-1500, read from its top</b></td><td>offset 1</td><td>passed</td></tr>
+  <tr class="good"><td>36</td><td>the same chunk, at the window's own place inside it</td><td>offset 380, limit 65</td><td>passed</td></tr>
+</table>
+<p class="small">The remaining three arms of the 39: one read lines 1575-1639 and was stopped before it had a verdict, so it counts as neither, and two ran no read at all (arithmetic only) as controls for the channel - both passed, which is what makes a blocked read an answer about the content rather than about the session.</p>
+<div class="note warn"><b>What this rules out.</b> The window's text is not the trigger. Masking every run of six or more characters does not clear it, so no identifier, path or token in it is the trigger. Replacing every digit with zero does not clear it, so no number value is. Rewriting all fifty hyphen pairs does not clear it, so the line spans are not. Stripping the paths does not clear it. Neither does the density: 65 identical inventory rows, 65 lines of bare numbers and 65 lines of spans all pass.</div>
+<div class="note ok"><b>What it needs.</b> The death needs the deep slice <i>out of the 6,796-line conversion</i>: the same 260 lines and the same 65 lines pass as files of their own, read from their top, and 6,800 lines of filler at the same offset pass. So the trigger is not a shape in the page's text. It is the read: a slice taken at line 1,380 of a long conversion, out of the document the page becomes. The arms say nothing about which internal counter makes the difference, and this page does not guess at one.</div>
+
+<h2>7. What this means for the tools</h2>
+<p>Nothing is added to <code>tools/docs-shape-scan.mjs</code> or <code>tools/docs-shape-scrub.mjs</code>, and the page is not scrubbed. The brief made that conditional on the statistics naming a real shape, and they do not: the three shapes stay at zero, every family that could be added is either zero in the window or is the report's own evidence, and the arms show that no rewrite of the window's text changes the outcome. A fourth shape added on this evidence would gate 8,470 line ranges across the tree to no effect, which is the census mistake row 657 declined to make with base64.</p>
+<p>The scan is unchanged, which is the point of quoting it: <code>docs/reports/module-separation-plan-2026-11-28.html</code> answers <code>0 hits, nothing to do</code> before this row and after it, and the tree gate stays green at 57 justified hits and 0 new.</p>
+
+<h2>8. The reading rule that follows</h2>
+<p>A row that needs the inventory can have it, and this is the recipe the arms proved:</p>
+<pre><code>node -e "const fs=require('fs');const l=fs.readFileSync('ms-report.txt','utf8').split('\n');for(let i=0;i&lt;l.length;i+=500)fs.writeFileSync('chunk-'+(i+1)+'.txt',l.slice(i,i+500).join('\n')+'\n')"</code></pre>
+<p>Then read a chunk from its own top, or read the window's place inside a 500-line chunk. Both forms passed (arms 35 and 36). What does not pass is reading line 1380 and after straight out of the 6,796-line conversion - which is exactly what row 528 did, and what every row that reads this page must stop doing.</p>
+<div class="note">For the common case there is a shorter rule: the page's prose is the conversion's lines 1-96 and 4443-4462, and it carries the findings; the two inventories are 97-4442 and 4463-6796. Read the prose first, and reach for an inventory only in a chunk.</div>
+
+<h2>9. Proofs, as run</h2>
+<table>
+  <tr><th>What it proves</th><th>Command</th><th>Answer</th></tr>
+  <tr><td>the page scans zero under the three shapes, before</td><td><code>node tools/docs-shape-scan.mjs docs/reports/module-separation-plan-2026-11-28.html</code></td><td><code>0 hits, nothing to do</code>, 0 address, 0 digit-run, 0 credential</td></tr>
+  <tr><td>the tree gate is green at the base this row was cut from</td><td><code>node tools/docs-shape-scan.mjs docs --check --quiet</code></td><td>394 files, 57 justified, 0 new, 0 stale, exit 0</td></tr>
+  <tr><td>the conversion is row 528's own</td><td>its tool log against this page's script, re-run</td><td>6,796 lines both times, the window mapped to source line 96</td></tr>
+  <tr><td>every page under docs/reports is in the index, so the tracked-pages gate passes</td><td><code>node --test test/reports-are-tracked.test.js</code></td><td>4 tests, 4 pass at the merge commit</td></tr>
+  <tr><td>the page is untouched</td><td><code>git status --short</code> after the commit</td><td>only the new report page is added</td></tr>
+</table>
+
+<h2>10. What this page did not do</h2>
+<ul>
+  <li>No shape was added, no page was scrubbed, and the scan therefore reads the same before and after: the brief's positive branch did not apply.</li>
+  <li>The page under test is unchanged. Its 48 spans, 3,034 hyphen pairs and two minified lines are exactly as row 403's landing left them.</li>
+  <li>The arms measured a block, not a mechanism. They show which reads survive and which do not; they do not show what inside the request makes the difference, and no sentence here claims to.</li>
+  <li>No push, no pull request and no version bump: this work merged into the local turnover branch only, and the branch stays where it was.</li>
+  <li>The full suite was not run: this change is one new page under <code>docs/reports/</code> and no code. What did run at the merge commit is in section 9 - the docs gate, the scanner's own self-test, and the test that every page under <code>docs/reports/</code> is in the index.</li>
+</ul>
+<p class="small">Produced by row 672 in worktree <code>read-row-672-s-detail-first-a61370</code>, merged into <code>20261127_2128_TASK-403_row-403-is-the-complete</code>. The 39 arms ran in child sessions of this run, each one a fresh request, so a 403 took only that arm.</p>
+</main>
+</body>
+</html>

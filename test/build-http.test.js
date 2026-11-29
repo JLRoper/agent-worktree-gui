@@ -29,7 +29,7 @@ function assetUrls(html) {
 
 let sharedPanel = null;
 test.before(async () => {
-  sharedPanel = await boot({ token: "build-test-token" });
+  sharedPanel = await boot({ token: "[masked]" });
 });
 test.after(async () => {
   if (sharedPanel) await sharedPanel.stop();

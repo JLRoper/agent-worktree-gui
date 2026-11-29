@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 644 - the control-context read out of lib/jobs.js</title>
+<style>
+  :root { --ink:#1c2024; --dim:#5b656e; --line:#d8dde2; --bg:#fbfcfd; --code:#f2f4f6; --ok:#146b3a; --bad:#a12a2a; --accent:#245a8d; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:36px 28px 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.2px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; }
+  p, li { margin: 8px 0; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+        overflow-x: auto; font-size: 12.5px; line-height: 1.5; margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 6px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { background: #eef1f4; font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .note { border-left: 3px solid var(--accent); background: #f3f7fb; padding: 10px 14px; margin: 14px 0; }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; font-size: 14px; margin: 12px 0 4px; }
+  .facts dt { color: var(--dim); }
+  .facts dd { margin: 0; }
+  .hash { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+  footer { margin-top: 42px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 644: the control-context read out of lib/jobs.js</h1>
+<p class="sub">The third cut row 527 left behind. Two cuts are already on this base (J3 the tree record, J2's write half). None of the three remaining cuts can move purely, so this run took the smallest seam that can: <code>controlContext</code>, 58 lines, verbatim, behind the existing Jobs export.</p>
+
+<dl class="facts">
+  <dt>Project</dt><dd>agent-worktree-gui</dd>
+  <dt>Branch</dt><dd>wtgui/read-row-644-s-detail-and-both-585457</dd>
+  <dt>Base</dt><dd>20261127_2128_TASK-403_row-403-is-the-complete at e9338996 (re-read before the merge)</dd>
+  <dt>Cut commit</dt><dd>0b545d1a</dd>
+  <dt>Landing</dt><dd>merged locally into the 403 turnover; nothing pushed, no PR, no version bump</dd>
+</dl>
+
+<h2>1. Which cut, and why the whole one cannot go</h2>
+<p>Row 527 took the 429 backpressure policy out of <code>lib/jobs.js</code>. Two later runs took J3 (the tree record, <code>lib/jobs/tree-record.js</code>) and J2's write half (<code>lib/jobs/persist.js</code>). Three cuts remain, and the predecessors recorded why each whole one is not a pure move. Those reasons still hold on this base; each was re-measured here rather than trusted.</p>
+<table>
+  <tr><th>Cut</th><th>Where it is now</th><th>Why the whole cut cannot move purely</th></tr>
+  <tr>
+    <td>J1 postRun</td>
+    <td><code>create()</code> at lib/jobs.js:3631, 735 lines</td>
+    <td>It derives 40 <code>this.</code> fields before the POST. Extracting it means passing a designed context object in, which is a rewrite of every line that reads one, not a move.</td>
+  </tr>
+  <tr>
+    <td>J2 read half</td>
+    <td><code>load()</code> lib/jobs.js:1382, <code>revive()</code> :7004</td>
+    <td>Both write the module-level <code>lineSeq</code> declared at lib/jobs.js:173. <code>load()</code> folds it at :1434, <code>push()</code> increments it at :1927 and <code>revive()</code> at :7058. An ESM import cannot be assigned, so a move needs an owner object for that binding first - a rewrite.</td>
+  </tr>
+  <tr>
+    <td>J4 steering and stopping</td>
+    <td><code>steer()</code> :6340, <code>approve()</code> :6432, <code>answerQuestion()</code> :6606</td>
+    <td><code>steer()</code> reads six of the seven bindings destructured from <code>globalThis.wtSteerable</code> at lib/jobs.js:133-141 and <code>TERMINAL_RUN</code> (:371); <code>answerQuestion()</code> reads <code>endedRunWord</code> (:439). One module has to own that vocabulary before any of those three can leave.</td>
+  </tr>
+</table>
+<p><strong>The seam that does move.</strong> <code>controlContext</code> is the one member of J4 whose every input is a field on <code>this</code> (<code>api</code>, <code>headers()</code>) or on the job record it is handed (<code>runId</code>, <code>executionGeneration</code>, <code>approval</code>, <code>question</code>). It reads none of the seven steerable bindings and none of <code>TERMINAL_RUN</code>, <code>waitsOf</code> or <code>endedRunWord</code> - verified by grepping the moved range for all ten names and finding no hit. It is 58 lines including its comment, and it is the read both <code>approve()</code> and <code>answerQuestion()</code> call before they post anything, so moving it shrinks the next cut's surface.</p>
+<div class="note">Why not <code>approve()</code> as well, since it also reads none of the contested names? Because the row asks for the smallest seam that can move, and because <code>approve()</code> shares the single-flight ledger (<code>this.approvalAnswers</code>) and the stale-generation retry with <code>answerQuestion()</code>, which does read <code>endedRunWord</code>. Moving <code>approve()</code> alone would leave that pair straddling two modules; moving it with <code>answerQuestion()</code> is not a pure move. <code>controlContext</code> is the piece both of them call, and it stands alone.</div>
+
+<h2>2. What moved, byte for byte</h2>
+<p>The block was sliced out of the committed blob at e9338996 by line number with <code>sed</code> and written into the new module with <code>cat</code> - never retyped. The hash on the left is the block in <code>lib/jobs.js</code> at e9338996; the hash on the right is the same block in <code>lib/jobs/control.js</code> at 0b545d1a. Both were taken from committed blobs, not from a working copy.</p>
+<table>
+  <tr><th>Block</th><th>Base lines</th><th>Lines</th><th>sha256, before</th><th>sha256, after</th></tr>
+  <tr>
+    <td>the <code>controlContext</code> comment and method</td>
+    <td class="num">6421-6478</td>
+    <td class="num">58</td>
+    <td class="hash">4d8a868a4bab8fbc2644b3f02fd327c918158cf300ce3543bcdf6fde45ed28b9</td>
+    <td class="hash">4d8a868a4bab8fbc2644b3f02fd327c918158cf300ce3543bcdf6fde45ed28b9</td>
+  </tr>
+</table>
+<pre>git show e9338996:lib/jobs.js | sed -n '6421,6478p' &gt; before-blob.txt
+git show 0b545d1a:lib/jobs/control.js | sed -n '17,74p' &gt; after-blob.txt
+sha256sum before-blob.txt after-blob.txt     # same 4d8a868a, 58 lines each
+cmp before-blob.txt after-blob.txt &amp;&amp; echo identical
+identical</pre>
+<p>Nothing inside the block changed: no <code>this.</code> was rewritten, no signature changed, no comment was reflowed. The only text in <code>lib/jobs/control.js</code> that is not the moved block is a 12-line module header, one import, the class declaration, its closing brace and two blank lines - 17 lines in all, all of them new.</p>
+
+<h2>3. How it is wired</h2>
+<pre>lib/jobs/control.js:16   export class JobsControl extends JobsPersist {
+lib/jobs/control.js:21     async controlContext(j, kind = "approval") {
+lib/jobs/control.js:14   import { JobsPersist } from "./persist.js";
+lib/jobs.js:616          import { JobsControl } from "./jobs/control.js";
+lib/jobs.js:893          export class Jobs extends JobsControl {  constructor(...</pre>
+<p>The chain is now four modules deep and each one adds a class: <code>Jobs</code> (lib/jobs.js) extends <code>JobsControl</code> (lib/jobs/control.js) extends <code>JobsPersist</code> (lib/jobs/persist.js) extends <code>JobsTreeRecord</code> (lib/jobs/tree-record.js). JavaScript has single inheritance, so the new class sits between Jobs and the store writer rather than beside it. Nothing else in the chain changed: persist.js and tree-record.js were not touched.</p>
+<p>All six call sites still read <code>this.controlContext(...)</code> and resolve through the prototype chain: lib/jobs.js:1106 (the approval reconcile), :6427 (<code>executionGeneration</code>), :6477 and :6504 (<code>approve</code>, including the stale-generation retry), :6630 and :6659 (<code>answerQuestion</code>, kind <code>clarify</code>). No caller changed. <code>lib/jobs.js</code> no longer imports <code>JobsPersist</code> directly - <code>writeFileQueued</code> is the only name it still takes from persist.js - and the new module imports nothing from <code>lib/jobs.js</code>, so there is no cycle: a cycle would be eager here, because the heritage clause reads <code>JobsControl</code> while both modules are being evaluated. Importing the new module first in a fresh process is clean:</p>
+<pre>$ node -e "import('./lib/jobs/control.js').then(m =&gt; console.log(Object.keys(m).sort().join(' ')))"
+JobsControl</pre>
+
+<h2>4. The export surface</h2>
+<p>A dynamic import of <code>lib/jobs.js</code> then a sorted key list, taken before the cut and after it. <code>diff</code> over the two files is empty: 39 names, the same 39, and the dump has the same sha256 (7298601fdfb004825355a493ff2d746288e210293c225f65f3b42c428f7c0f4d). <code>controlContext</code> was never on the public surface, and nothing was re-exported to put it there.</p>
+<pre>$ node -e "import('./lib/jobs.js').then(m =&gt; console.log(Object.keys(m).sort().join('\n')))" &gt; surface.txt
+$ diff surface-before.txt surface-after.txt &amp;&amp; echo empty
+empty</pre>
+<p>The 39 names, sorted: APPROVAL_CHOICE_LABEL CLARIFY_LINKS_BRIEF COLLISION_BRIEF DELIVER_BRIEF GIT_BRIEF Jobs KEEP_JOBS LIVE_JOB_STATUS PAGE_BRIEF RELEASE_BRIEF REPORT_BRIEF RETRY_429_DEFAULTS TERMINAL_BRIEF TESTING_BRIEF WAIT_LETTERS WORKTREE_BRIEF apiConfig approvalHistoryKey clarifyText fmtWait hermesHome isDestructiveAsk isLiveJobStatus liveJobsInTree makeThreadName normaliseAttachments previewRequest questionBaseFor remoteWriteLine retry429DelayMs retry429Settings retryAfterMs runGonePointerLines runRefusal toolGlyph treeOfJob waitsOf worktreeBriefFor writeFileQueued</p>
+
+<h2>5. Proof</h2>
+<table>
+  <tr><th>Check</th><th>Result</th></tr>
+  <tr><td><code>node --check lib/jobs.js</code> (worktree)</td><td class="ok">clean</td></tr>
+  <tr><td><code>node --check lib/jobs/control.js</code> (worktree)</td><td class="ok">clean</td></tr>
+  <tr><td><code>git show 0b545d1a:lib/jobs.js</code> into a file, then <code>node --check</code></td><td class="ok">clean (the committed blob, not just the working copy)</td></tr>
+  <tr><td><code>git show 0b545d1a:lib/jobs/control.js</code> into a file, then <code>node --check</code></td><td class="ok">clean</td></tr>
+  <tr><td>Surface diff, 39 names either side</td><td class="ok">empty</td></tr>
+  <tr><td>Moved block, 58 lines, committed blobs both sides</td><td class="ok">byte-identical, cmp silent, hashes in section 2</td></tr>
+  <tr><td>Focused gate set at the head e9338996</td><td class="ok">104 tests, 104 pass, 0 fail</td></tr>
+  <tr><td>Focused gate set after the cut 0b545d1a</td><td class="ok">104 tests, 104 pass, 0 fail</td></tr>
+  <tr><td>Approval, clarify and steer test set (5 files)</td><td class="ok">36 tests, 36 pass</td></tr>
+  <tr><td>The moved method driven through <code>approve()</code> against a stand-in Runs API</td><td class="ok">PASS, output in section 7</td></tr>
+</table>
+<p>The gate set is <code>node --test --test-concurrency=4 test/job-*.test.js test/gateway-*.test.js test/spawn-*.test.js</code>. Each side was run more than once, and one intermediate run on each side read 104 tests with 103 pass and 1 fail - the same test both times, attributed next.</p>
+<p>One thing to know about the worktree: <code>config.json</code> is gitignored, so a fresh worktree does not carry one and <code>test/gateway-permissions.test.js</code> dies at import with ENOENT. The primary checkout's <code>config.json</code> was copied in for every run on both sides (untracked, ignored, not in any commit).</p>
+
+<h3>The one red, attributed at the head</h3>
+<p>The red is <code>test/job-settle-state-agreement.test.js</code>, "a settled run reads done on /api/jobs AND /api/state, and the turn head says done", failing on <code>AssertionError: the primed board read carries the live status</code>, actual undefined against expected <code>running</code>. It is flaky on this base and it is not this cut's:</p>
+<table>
+  <tr><th>State</th><th>Runs of that one file</th><th>Outcome</th></tr>
+  <tr><td>head e9338996, cut not present</td><td class="num">3</td><td>2 pass, 1 fail (assertion identical)</td></tr>
+  <tr><td>cut 0b545d1a present</td><td class="num">3</td><td>2 pass, 1 fail (assertion identical)</td></tr>
+  <tr><td>first gate run of this session, before any edit</td><td class="num">1</td><td>1 fail (same assertion) - so it predates the move</td></tr>
+</table>
+<p>The cut changes only where <code>controlContext</code> is defined; it does not touch the jobs route, the state fold or the settle write that test drives.</p>
+
+<h2>6. What remains</h2>
+<table>
+  <tr><th>Cut</th><th>Where it is after this cut</th><th>Why it is still open</th></tr>
+  <tr><td>J1 postRun</td><td><code>create</code> lib/jobs.js:3631, 735 lines</td><td>40 <code>this.</code> fields before the POST; needs a context object designed first.</td></tr>
+  <tr><td>J2 read half</td><td><code>load</code> :1382, <code>revive</code> :7004</td><td><code>lineSeq</code> at :173 is written by both, and by <code>push</code> :1926; one owner for that binding has to be chosen. The write half is already in lib/jobs/persist.js.</td></tr>
+  <tr><td>J4 steering and stopping</td><td><code>steer</code> :6340, <code>approve</code> :6432, <code>answerQuestion</code> :6606</td><td>Unchanged by this run: the seven <code>wtSteerable</code> bindings at :133-141, <code>TERMINAL_RUN</code> :371 and <code>endedRunWord</code> :439 still need one owner. <code>controlContext</code> has left the cluster, which is 58 lines less for the next run.</td></tr>
+</table>
+<p>Line numbers in this section are on this branch after the cut (0b545d1a). Sizes are brace-matched method extents, not the gap to the next method.</p>
+
+<h2>7. What actually ran through the moved code</h2>
+<p>The shipped <code>Jobs</code> class was driven against a stand-in Runs API that parks one approval on <code>run_probe1</code> with <code>pending_controls</code> naming prompt <code>p-123</code> and generation 7. <code>jobs.controlContext(j)</code> and then <code>jobs.approve("probe001", "allow")</code> were called, and the probe asserts that the prompt id and generation were read from the run and posted back:</p>
+<pre>controlContext: {"promptId":"p-123","generation":7,"pending":true,"read":true,"gone":false}
+approve: {"ok":true,"choice":"allow","resolved":true}
+posted: [{"choice":"allow","request_id":"p-123","execution_generation":7}]
+answered line: ["⇢ approval answered from the panel: allow"]
+RESULT: PASS - the moved controlContext read pending_controls and approve posted both values</pre>
+<p>The probe lives in the run's scratch directory and is not part of the repo. Its meaning is narrow and worth stating: <code>controlContext</code>, now defined in another module and reached through the chain, performed a real HTTP read of the run, picked the approval control by kind, and handed the two values to <code>approve</code>, which posted them. That is the path the panel's Allow button takes.</p>
+<p>Negative worth recording: <code>tools/verify-approval-expiry.mjs</code> is red on this base with and without the cut, in two different shapes. Without the cut it fails six window assertions ("the card carries the gateway's window: undefined", wanted 60); with the cut it throws <code>tree_busy</code> at <code>startRun</code> because its own first run still holds the tree its second run asks for. Neither verdict is evidence about this move, and the probe above is what this run offers instead.</p>
+
+<h2>8. The landing</h2>
+<p>The branch was merged locally into <code>20261127_2128_TASK-403_row-403-is-the-complete</code> with <code>--no-ff</code>, after re-reading that branch's tip at e9338996. Nothing was pushed, no pull request was opened and the version was not bumped. The 403 turnover is unlanded, so a remote branch of this tree would have been a branch on the shared remote nobody asked for; the reader decides when the turnover lands.</p>
+<p>The branch carries two commits: 0b545d1a (the cut) and the commit that adds this page. The page is force-added because <code>docs/reports/*.html</code> is listed in <code>.git/info/exclude</code>, which is shared by every worktree, so a new page is otherwise untracked and silently left out.</p>
+</main>
+<footer>Row 644 - agent-worktree-gui - the control-context cut of lib/jobs.js. Evidence gathered in the <code>.worktrees/read-row-644-s-detail-and-both-585457</code> worktree, under this project's root, on 2026-11-28.</footer>
+</body>
+</html>

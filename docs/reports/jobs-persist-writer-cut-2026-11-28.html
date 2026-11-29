@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 644 - the store writer out of lib/jobs.js (J2's write half)</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5c6672; --line:#d8dee6; --bg:#fbfcfd; --panel:#ffffff; --accent:#0b5cad; --good:#1d6b3a; --warn:#8a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:0 0 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  header { background:#141a22; color:#eef2f7; padding:28px 32px 22px; }
+  header h1 { margin:0 0 6px; font-size:24px; letter-spacing:.2px; }
+  header p { margin:2px 0; color:#b9c4d1; font-size:13.5px; }
+  main { max-width:960px; margin:0 auto; padding:0 24px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:20px 22px; margin:22px 0; }
+  h2 { font-size:18px; margin:0 0 10px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:18px 0 6px; }
+  p { margin:9px 0; }
+  code, .mono { font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:12.5px; }
+  code { background:#f1f4f8; border:1px solid #e2e8ef; border-radius:4px; padding:1px 4px; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 4px; font-size:13.5px; }
+  th, td { border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top; }
+  th { background:#f3f6fa; font-weight:600; }
+  td.num { text-align:right; white-space:nowrap; }
+  .hash { word-break:break-all; font-size:11.5px; color:#243447; }
+  .ok { color:var(--good); font-weight:600; }
+  .note { color:var(--muted); font-size:13px; }
+  .callout { border-left:4px solid var(--accent); background:#f2f7fc; padding:10px 14px; margin:12px 0; }
+  .warn { border-left-color:#b7791f; background:#fdf7ec; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:4px 0; }
+  footer { max-width:960px; margin:26px auto 0; padding:0 24px; color:var(--muted); font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Row 644 - the store writer out of lib/jobs.js (J2's write half)</h1>
+  <p>Project agent-worktree-gui</p>
+  <p>Branch wtgui/read-row-644-s-detail-and-your-17c7fe</p>
+  <p>Base 20261127_2128_TASK-403_row-403-is-the-complete at f7432d4c (re-read before the merge)</p>
+  <p>Cut commit 2735253d</p>
+  <p>Landing merged locally into the 403 turnover; nothing pushed, no PR, no version bump</p>
+</header>
+<main>
+
+<section>
+  <h2>1. Which cut, and why it was this one</h2>
+  <p>Row 527 moved the 429 backpressure policy to lib/jobs/gateway.js and named four cuts left. J3 (the tree record) is already
+  on this base, so three remained. This run takes one of them: <strong>J2's write half</strong> - schedulePersist, its
+  debounce, KEEP_JOBS and the queued atomic write.</p>
+  <table>
+    <thead><tr><th>Cut</th><th>What it holds</th><th class="num">Lines at f7432d4c</th><th>Why it is not this run</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>J1 postRun</td>
+        <td>the POST and its 429 absorption inside <code>create()</code></td>
+        <td class="num">735</td>
+        <td><code>create()</code> (lib/jobs.js:3779-4513) derives 40 <code>this.</code> fields before the POST (the card measures the POST
+        region at 447 lines with 28 fields on its own base; on this base the whole method is 735 lines). Either way the
+        extraction needs a context object designed and reviewed first, which is a rewrite, not a move.</td>
+      </tr>
+      <tr>
+        <td>J2 persistence</td>
+        <td><code>load</code>, <code>schedulePersist</code>, <code>revive</code>, KEEP_JOBS, the file format</td>
+        <td class="num">228</td>
+        <td>smaller than J4 on paper and not movable as a whole: <code>load()</code> (lib/jobs.js:1433-1498) writes the
+        module-level <code>lineSeq</code> binding that <code>push()</code> and <code>revive()</code> also write, and an ESM
+        import cannot be assigned. <strong>Taken here, its write half only.</strong></td>
+      </tr>
+      <tr>
+        <td>J4 steering and stopping</td>
+        <td><code>steer</code>, <code>controlContext</code>, <code>approve</code>, <code>answerQuestion</code></td>
+        <td class="num">333</td>
+        <td>bigger, and it reads seven bindings destructured from <code>globalThis.wtSteerable</code> at lib/jobs.js:191-200,
+        plus TERMINAL_RUN and <code>endedRunWord</code>, both of which other methods also use. The move has to decide who owns
+        that vocabulary first.</td>
+      </tr>
+    </tbody>
+  </table>
+  <p><strong>What was taken.</strong> The half of J2 that writes the store: <code>schedulePersist()</code>, KEEP_JOBS,
+  <code>writeFileQueued</code> and the atomic-write helpers behind it. <strong>154 lines</strong> in three verbatim blocks.</p>
+  <p><strong>Why it was the safest of the three.</strong> It is the only one whose every input is either a field on
+  <code>this</code> (<code>storePath</code>, <code>jobs</code>, <code>persistTimer</code>) or a name that travels with the block
+  (KEEP_JOBS, <code>writeFileQueued</code>, <code>atomicWrite</code>). Nothing is assigned across the module boundary, no method
+  signature changes, no call site changes, and no line of retained code is edited. J1 needs a designed context object, and J4
+  needs a shared owner for the steerable vocabulary before a single line can move. The write half moves today, purely, and the
+  restore half of J2 stays behind with its blocker written down.</p>
+</section>
+
+<section>
+  <h2>2. What moved, byte for byte</h2>
+  <p>Each block was sliced out of the committed blob by line number at f7432d4c and written into the new module without
+  retyping. The hash on the left is the block in <code>lib/jobs.js</code> at f7432d4c; the hash on the right is the same block
+  in <code>lib/jobs/persist.js</code> at 2735253d. Both were taken from the committed blobs, not from a working copy.</p>
+  <table>
+    <thead><tr><th>Block</th><th>Base lines</th><th class="num">Lines</th><th>sha256, before</th><th>sha256, after</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>the queued atomic write: writeChains, tmpSeq, RENAME_RETRY_MS, RETRYABLE_RENAME, sleep, atomicWrite, writeFileQueued</td>
+        <td class="mono">128-184</td>
+        <td class="num">57</td>
+        <td class="hash">a240b90c139fa3466c63a9a5ac40407f5cdb0a6727f98496c1bcb2ecf976118b</td>
+        <td class="hash">a240b90c139fa3466c63a9a5ac40407f5cdb0a6727f98496c1bcb2ecf976118b</td>
+      </tr>
+      <tr>
+        <td>KEEP_JOBS</td>
+        <td class="mono">211</td>
+        <td class="num">1</td>
+        <td class="hash">334c6a4fd6ec71deeb320bdd31f9d8367c49425b6c454fedc2684c5aa40f3e55</td>
+        <td class="hash">334c6a4fd6ec71deeb320bdd31f9d8367c49425b6c454fedc2684c5aa40f3e55</td>
+      </tr>
+      <tr>
+        <td>schedulePersist</td>
+        <td class="mono">1500-1595</td>
+        <td class="num">96</td>
+        <td class="hash">160420f115998f98d699991ec6d050bd664c20de25a6d5f0e4cf9dff8da1e10a</td>
+        <td class="hash">160420f115998f98d699991ec6d050bd664c20de25a6d5f0e4cf9dff8da1e10a</td>
+      </tr>
+      <tr>
+        <td>the three blocks together</td>
+        <td class="mono">-</td>
+        <td class="num">154</td>
+        <td class="hash">each identical to its own before-hash</td>
+        <td class="hash">cmp silent on all three</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">The only text that changed is outside the three blocks: the <code>node:fs/promises</code> import left
+  lib/jobs.js with the helpers it served, and five seam lines were added (three of comment, one import, one re-export). The
+  moved blocks carry their own comments, indentation and bodies untouched.</p>
+</section>
+
+<section>
+  <h2>3. How it is wired</h2>
+  <p>One heritage clause, one new module, and the store writer reached exactly as before:</p>
+  <ul>
+    <li><code>lib/jobs/persist.js:86</code> - <code>export class JobsPersist extends JobsTreeRecord</code></li>
+    <li><code>lib/jobs/persist.js:87</code> - <code>schedulePersist()</code>, the only method on the class</li>
+    <li><code>lib/jobs/persist.js:41</code> - <code>atomicWrite</code>, unchanged, private to the module</li>
+    <li><code>lib/jobs/persist.js:73</code> and <code>:82</code> - <code>writeFileQueued</code> and KEEP_JOBS, still exported</li>
+    <li><code>lib/jobs.js:612</code> - <code>import { JobsPersist, writeFileQueued } from "./jobs/persist.js";</code></li>
+    <li><code>lib/jobs.js:615</code> - <code>export { KEEP_JOBS, writeFileQueued } from "./jobs/persist.js";</code></li>
+    <li><code>lib/jobs.js:889</code> - <code>export class Jobs extends JobsPersist</code></li>
+  </ul>
+  <p>JavaScript has single inheritance, so the two cuts chain: <code>Jobs</code> extends <code>JobsPersist</code>, which extends
+  <code>JobsTreeRecord</code>. lib/jobs/tree-record.js was not touched, and <code>JobsTreeRecord</code>'s import in lib/jobs.js
+  narrowed to the one name still read there (<code>isArtifactPath</code>, lib/jobs.js:608). Persistence calls nothing on the tree
+  record; the base is the chain, not a dependency.</p>
+  <p>Every caller still reads <code>jobs.schedulePersist()</code> - 18 call sites in lib/jobs.js, plus tests and
+  tools that build a <code>Jobs</code> or an <code>Object.create(Jobs.prototype)</code> harness and reach the method through the
+  chain. No caller changed, and no <code>this.</code> was rewritten.</p>
+  <p>The new module imports nothing from lib/jobs.js, so there is no cycle: a cycle would be eager here, because the heritage
+  clause reads <code>JobsPersist</code> while both modules are being evaluated. Importing the new module first is clean:</p>
+  <p class="mono">$ node -e "import('./lib/jobs/persist.js').then(m =&gt; console.log(Object.keys(m).sort().join(' ')))"<br>
+  JobsPersist KEEP_JOBS writeFileQueued</p>
+</section>
+
+<section>
+  <h2>4. The export surface</h2>
+  <p>A dynamic import of lib/jobs.js, then a sorted key list, taken before the cut and after it. <code>diff</code> over the two
+  files is empty: 39 names, the same 39. KEEP_JOBS and <code>writeFileQueued</code> remain on the surface because
+  test/job-store-atomic.test.js and tools/verify-store-atomic.mjs read them from lib/jobs.js, not from the new module.</p>
+  <p class="mono">$ node -e "import('./lib/jobs.js').then(m =&gt; console.log(Object.keys(m).sort().join('\n')))" &gt; surface.txt<br>
+  $ diff surface-before.txt surface-after.txt &amp;&amp; echo empty<br>
+  empty</p>
+  <p class="note">The 39 names, sorted: APPROVAL_CHOICE_LABEL CLARIFY_LINKS_BRIEF COLLISION_BRIEF DELIVER_BRIEF GIT_BRIEF Jobs
+  KEEP_JOBS LIVE_JOB_STATUS PAGE_BRIEF RELEASE_BRIEF REPORT_BRIEF RETRY_429_DEFAULTS TERMINAL_BRIEF TESTING_BRIEF WAIT_LETTERS
+  WORKTREE_BRIEF apiConfig approvalHistoryKey clarifyText fmtWait hermesHome isDestructiveAsk isLiveJobStatus liveJobsInTree
+  makeThreadName normaliseAttachments previewRequest questionBaseFor remoteWriteLine retry429DelayMs retry429Settings
+  retryAfterMs runGonePointerLines runRefusal toolGlyph treeOfJob waitsOf worktreeBriefFor writeFileQueued</p>
+</section>
+
+<section>
+  <h2>5. Proof</h2>
+  <table>
+    <thead><tr><th>Check</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><code>node --check lib/jobs.js</code> (worktree)</td><td class="ok">clean</td></tr>
+      <tr><td><code>node --check lib/jobs/persist.js</code> (worktree)</td><td class="ok">clean</td></tr>
+      <tr><td><code>git show HEAD:lib/jobs.js</code> into a file, then <code>node --check</code></td><td class="ok">clean (the committed blob, not just the working copy)</td></tr>
+      <tr><td><code>git show HEAD:lib/jobs/persist.js</code> into a file, then <code>node --check</code></td><td class="ok">clean</td></tr>
+      <tr><td>Surface diff, 39 names either side</td><td class="ok">empty</td></tr>
+      <tr><td>Moved blocks, 154 lines extracted from the after-blob and compared with <code>cmp</code></td><td class="ok">all three byte-identical, hashes in section 2</td></tr>
+      <tr><td>Focused gate set at the head f7432d4c</td><td>104 tests, 104 pass, 0 fail</td></tr>
+      <tr><td>Focused gate set after the cut</td><td>104 tests, 104 pass, 0 fail</td></tr>
+      <tr><td>Store writer alone, <code>node --test test/job-store-atomic.test.js</code></td><td class="ok">4 tests, 4 pass</td></tr>
+    </tbody>
+  </table>
+  <p>The gate set is <code>node --test --test-concurrency=4 test/job-*.test.js test/gateway-*.test.js test/spawn-*.test.js</code>.
+  One intermediate run on the cut read 104 tests, 103 pass, 1 fail, and the red was
+  <code>test/job-settle-state-agreement.test.js</code> ("a settled run reads done on /api/jobs AND /api/state"). It was
+  attributed at the head, not assumed: with this cut stashed, the file alone failed 1 of 3 runs at f7432d4c (same assertion,
+  actual undefined against expected running); with the cut in place it passed 3 of 3, and the next full run passed 104 of 104.
+  It is a flaky test that this cut does not touch - the cut changes only how the store file is written.</p>
+  <h3>What actually ran through the moved code</h3>
+  <p><code>test/job-store-atomic.test.js</code> builds a real <code>Jobs</code> over a temp directory, puts 100 cards on it and
+  calls <code>store.schedulePersist()</code>. The test waits for the debounced file, then asserts: the file parses, it holds
+  KEEP_JOBS entries with the newest first, the live map still holds all 100 cards, and no temp file is left beside the store.
+  That is a real save through the moved method, the moved debounce and the moved atomic write, not a stub. The same file also
+  drives <code>writeFileQueued</code> directly for the whole-payload and queue-ordering shapes.</p>
+</section>
+
+<section>
+  <h2>6. The base and the merge</h2>
+  <p>This branch was cut from 20261127_2128_TASK-403_row-403-is-the-complete at f7432d4c, which already carries J3 (the tree
+  record) and the fourth cut of lib/assistant.js. The 403 turnover is unlanded, which is why nothing is pushed: a remote
+  branch of this tree would put work on the shared remote that nobody asked for. The branch was merged locally into the
+  turnover with <code>--no-ff</code>, after re-reading that branch's tip, and the turnover was left where it is - the reader
+  decides when it lands. No push, no pull request, no version bump.</p>
+</section>
+
+<section>
+  <h2>7. What remains</h2>
+  <table>
+    <thead><tr><th>Cut</th><th>Where it is now</th><th>Why it is still open</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>J1 postRun</td>
+        <td>lib/jobs.js:3627 (<code>create</code>, 735 lines)</td>
+        <td>40 <code>this.</code> fields before the POST; needs a context object designed first.</td>
+      </tr>
+      <tr>
+        <td>J2 restore half</td>
+        <td><code>load</code> lib/jobs.js:1378 (66), <code>revive</code> lib/jobs.js:7059 (66)</td>
+        <td><code>load()</code> writes the module-level <code>lineSeq</code> that <code>push()</code> and <code>revive()</code>
+        also write. A pure move needs an owner for that binding first; this run moved the half that has no such binding.</td>
+      </tr>
+      <tr>
+        <td>J4 steering and stopping</td>
+        <td><code>steer</code> lib/jobs.js:6336 (84), <code>controlContext</code> :6425 (54), <code>approve</code> :6487 (113),
+        <code>answerQuestion</code> :6661 (82)</td>
+        <td>the seven <code>wtSteerable</code> bindings (lib/jobs.js:191-200), plus TERMINAL_RUN (lib/jobs.js:431) and
+        <code>endedRunWord</code> (:499), which other methods also read; one owner has to be chosen first.</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">Line numbers in this section are on this branch after the cut (2735253d). Sizes are brace-matched method
+  extents, not the gap to the next method.</p>
+</section>
+
+</main>
+<footer>
+  Row 644 - agent-worktree-gui - the J2 write half of lib/jobs.js. Evidence gathered in the
+  <code>.worktrees/read-row-644-s-detail-and-your-17c7fe</code> worktree, under this project's root, on 2026-11-28.
+</footer>
+</body>
+</html>

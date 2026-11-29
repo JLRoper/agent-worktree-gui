@@ -46,7 +46,7 @@
      "job": "job-1",
      "thread": "walk-ping-pong-1",
      "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "b60c34e0fdff576af5cb5cf1fa47aad23b1845b220127134cce563a65aaeeec6"
+     "sha256": "b60c34e0-fdff576a-f5cb5cf1-fa47aad2-3b1845b2-20127134-cce563a6-5aaeeec6"
     },
     {
      "pipeline": "ping-pong",
@@ -55,7 +55,7 @@
      "job": "job-2",
      "thread": "walk-ping-pong-2",
      "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "5ae3039ddcc1efec1d2f1979e45630444030d032cbee64a678b2b2aa36f6b153"
+     "sha256": "5ae3039d-dcc1efec-1d2f1979-e4563044-4030d032-cbee64a6-78b2b2aa-36f6b153"
     },
     {
      "pipeline": "ping-pong",
@@ -64,7 +64,7 @@
      "job": "job-3",
      "thread": "walk-ping-pong-3",
      "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "dff5dcdbe6260a1f169b17ec80d6bdaffade074be15bba819c9ab27720b42b2e"
+     "sha256": "dff5dcdb-e6260a1f-169b17ec-80d6bdaf-fade074b-e15bba81-9c9ab277-20b42b2e"
     },
     {
      "pipeline": "ping-pong",
@@ -73,7 +73,7 @@
      "job": "job-4",
      "thread": "walk-ping-pong-4",
      "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "a666b29124474332434c3c682db4b24110aee2992487e35b12d6cd4c95d04776"
+     "sha256": "a666b291-24474332-434c3c68-2db4b241-10aee299-2487e35b-12d6cd4c-95d04776"
     },
     {
      "pipeline": "ping-pong",
@@ -82,7 +82,7 @@
      "job": "job-5",
      "thread": "walk-ping-pong-5",
      "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "58c6b95907d50df2ec7d91cd0e56a8206cb24c266afbcda4b878ad25f89a79a9"
+     "sha256": "58c6b959-07d50df2-ec7d91cd-0e56a820-6cb24c26-6afbcda4-b878ad25-f89a79a9"
     },
     {
      "pipeline": "ping-pong",
@@ -91,7 +91,7 @@
      "job": "job-6",
      "thread": "walk-ping-pong-6",
      "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "3c0ee9c367389de4d248335ce79c0a537f6e9d96acd912f0cce9d17e4fd382d0"
+     "sha256": "3c0ee9c3-67389de4-d248335c-e79c0a53-7f6e9d96-acd912f0-cce9d17e-4fd382d0"
     },
     {
      "pipeline": "ping-pong",
@@ -100,7 +100,7 @@
      "job": "job-7",
      "thread": "walk-ping-pong-7",
      "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "a9a600b9f90bd794647c49546b3d35d10d60ae42355f61107b3112bdbf05cd74"
+     "sha256": "a9a600b9-f90bd794-647c4954-6b3d35d1-0d60ae42-355f6110-7b3112bd-bf05cd74"
     },
     {
      "pipeline": "ping-pong",
@@ -109,7 +109,7 @@
      "job": "job-8",
      "thread": "walk-ping-pong-8",
      "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "f7bcff38a1eabea0cfb24bab2b85e803172bcf30e5c4f8e19e1271e6cad76460"
+     "sha256": "f7bcff38-a1eabea0-cfb24bab-2b85e803-172bcf30-e5c4f8e1-9e1271e6-cad76460"
     }
    ],
    "seatVerdicts": [],
@@ -149,7 +149,7 @@
      "artifact": {
       "path": "ledger/ping-pong/draft.md",
       "present": true,
-      "sha256": "b60c34e0fdff576af5cb5cf1fa47aad23b1845b220127134cce563a65aaeeec6"
+      "sha256": "b60c34e0-fdff576a-f5cb5cf1-fa47aad2-3b1845b2-20127134-cce563a6-5aaeeec6"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -169,7 +169,7 @@
      "artifact": {
       "path": "ledger/ping-pong/critique.md",
       "present": true,
-      "sha256": "5ae3039ddcc1efec1d2f1979e45630444030d032cbee64a678b2b2aa36f6b153"
+      "sha256": "5ae3039d-dcc1efec-1d2f1979-e4563044-4030d032-cbee64a6-78b2b2aa-36f6b153"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -189,7 +189,7 @@
      "artifact": {
       "path": "ledger/ping-pong/draft.md",
       "present": true,
-      "sha256": "dff5dcdbe6260a1f169b17ec80d6bdaffade074be15bba819c9ab27720b42b2e"
+      "sha256": "dff5dcdb-e6260a1f-169b17ec-80d6bdaf-fade074b-e15bba81-9c9ab277-20b42b2e"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -209,7 +209,7 @@
      "artifact": {
       "path": "ledger/ping-pong/critique.md",
       "present": true,
-      "sha256": "a666b29124474332434c3c682db4b24110aee2992487e35b12d6cd4c95d04776"
+      "sha256": "a666b291-24474332-434c3c68-2db4b241-10aee299-2487e35b-12d6cd4c-95d04776"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -229,7 +229,7 @@
      "artifact": {
       "path": "ledger/ping-pong/draft.md",
       "present": true,
-      "sha256": "58c6b95907d50df2ec7d91cd0e56a8206cb24c266afbcda4b878ad25f89a79a9"
+      "sha256": "58c6b959-07d50df2-ec7d91cd-0e56a820-6cb24c26-6afbcda4-b878ad25-f89a79a9"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -249,7 +249,7 @@
      "artifact": {
       "path": "ledger/ping-pong/critique.md",
       "present": true,
-      "sha256": "3c0ee9c367389de4d248335ce79c0a537f6e9d96acd912f0cce9d17e4fd382d0"
+      "sha256": "3c0ee9c3-67389de4-d248335c-e79c0a53-7f6e9d96-acd912f0-cce9d17e-4fd382d0"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -269,7 +269,7 @@
      "artifact": {
       "path": "ledger/ping-pong/draft.md",
       "present": true,
-      "sha256": "a9a600b9f90bd794647c49546b3d35d10d60ae42355f61107b3112bdbf05cd74"
+      "sha256": "a9a600b9-f90bd794-647c4954-6b3d35d1-0d60ae42-355f6110-7b3112bd-bf05cd74"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -289,7 +289,7 @@
      "artifact": {
       "path": "ledger/ping-pong/critique.md",
       "present": true,
-      "sha256": "f7bcff38a1eabea0cfb24bab2b85e803172bcf30e5c4f8e19e1271e6cad76460"
+      "sha256": "f7bcff38-a1eabea0-cfb24bab-2b85e803-172bcf30-e5c4f8e1-9e1271e6-cad76460"
      },
      "decision": {
       "trigger": "cap",
@@ -661,7 +661,7 @@
      "job": "job-1",
      "thread": "walk-probe-fix-1",
      "artifact": "ledger/probe-fix/report.md",
-     "sha256": "005b2809fde58b69946ed381f3ede20cc58b20a312d7de13e4d83ed57f28a788"
+     "sha256": "005b2809-fde58b69-946ed381-f3ede20c-c58b20a3-12d7de13-e4d83ed5-7f28a788"
     },
     {
      "pipeline": "probe-fix",
@@ -670,7 +670,7 @@
      "job": "job-2",
      "thread": "walk-probe-fix-2",
      "artifact": "ledger/probe-fix/patch.diff",
-     "sha256": "c1efdbdb7728ffc5e359f3b07a01517173ca8838f233b754679f43a4e52d4984"
+     "sha256": "c1efdbdb-7728ffc5-e359f3b0-7a015171-73ca8838-f233b754-679f43a4-e52d4984"
     }
    ],
    "seatVerdicts": [],
@@ -700,7 +700,7 @@
      "artifact": {
       "path": "ledger/probe-fix/report.md",
       "present": true,
-      "sha256": "005b2809fde58b69946ed381f3ede20cc58b20a312d7de13e4d83ed57f28a788"
+      "sha256": "005b2809-fde58b69-946ed381-f3ede20c-c58b20a3-12d7de13-e4d83ed5-7f28a788"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -720,7 +720,7 @@
      "artifact": {
       "path": "ledger/probe-fix/patch.diff",
       "present": true,
-      "sha256": "c1efdbdb7728ffc5e359f3b07a01517173ca8838f233b754679f43a4e52d4984"
+      "sha256": "c1efdbdb-7728ffc5-e359f3b0-7a015171-73ca8838-f233b754-679f43a4-e52d4984"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -908,7 +908,7 @@
      "job": "job-1",
      "thread": "walk-author-review-revise-1",
      "artifact": "ledger/author-review/manuscript.md",
-     "sha256": "b95ada25d38a631c9f87b8f9b93b94d2557cf72f8853cdaedad43c7c3c7c16b6"
+     "sha256": "b95ada25-d38a631c-9f87b8f9-b93b94d2-557cf72f-8853cdae-dad43c7c-3c7c16b6"
     },
     {
      "pipeline": "author-review-revise",
@@ -917,7 +917,7 @@
      "job": "job-2",
      "thread": "walk-author-review-revise-2",
      "artifact": "ledger/author-review/review.md",
-     "sha256": "dc0228cb6e2d0464d5a08b88dd3ff8106b88f6bc9716af72daca3f249cc36201"
+     "sha256": "dc0228cb-6e2d0464-d5a08b88-dd3ff810-6b88f6bc-9716af72-daca3f24-9cc36201"
     },
     {
      "pipeline": "author-review-revise",
@@ -926,7 +926,7 @@
      "job": "job-3",
      "thread": "walk-author-review-revise-3",
      "artifact": "ledger/author-review/manuscript.md",
-     "sha256": "a4d863efc705388a45f40c19ca83c8a7e7fa31e6ed6638a55bcf3b3a40038e2c"
+     "sha256": "a4d863ef-c705388a-45f40c19-ca83c8a7-e7fa31e6-ed6638a5-5bcf3b3a-40038e2c"
     },
     {
      "pipeline": "author-review-revise",
@@ -935,7 +935,7 @@
      "job": "job-4",
      "thread": "walk-author-review-revise-4",
      "artifact": "ledger/author-review/review.md",
-     "sha256": "2341134a08c508d801e04cd6df6f8da2bc331a92a6107f862de4fe34549504fe"
+     "sha256": "2341134a-08c508d8-01e04cd6-df6f8da2-bc331a92-a6107f86-2de4fe34-549504fe"
     },
     {
      "pipeline": "author-review-revise",
@@ -944,7 +944,7 @@
      "job": "job-5",
      "thread": "walk-author-review-revise-5",
      "artifact": "ledger/author-review/manuscript.md",
-     "sha256": "130d69e2a38006babbc0af98b8869d9357fa5aea1fe577b10b1a68831f9d74ba"
+     "sha256": "130d69e2-a38006ba-bbc0af98-b8869d93-57fa5aea-1fe577b1-0b1a6883-1f9d74ba"
     },
     {
      "pipeline": "author-review-revise",
@@ -953,7 +953,7 @@
      "job": "job-6",
      "thread": "walk-author-review-revise-6",
      "artifact": "ledger/author-review/review.md",
-     "sha256": "5bddf0eeceab27f4b687e9fee7511ee46d76aea68f526e1982105edbf838692d"
+     "sha256": "5bddf0ee-ceab27f4-b687e9fe-e7511ee4-6d76aea6-8f526e19-82105edb-f838692d"
     },
     {
      "pipeline": "author-review-revise",
@@ -962,7 +962,7 @@
      "job": "job-7",
      "thread": "walk-author-review-revise-7",
      "artifact": "ledger/author-review/revision.md",
-     "sha256": "668371d5940dbee176d2e77ccaeeebb4fee27c84b9b0cae78f4115f28889c2d8"
+     "sha256": "668371d5-940dbee1-76d2e77c-caeeebb4-fee27c84-b9b0cae7-8f4115f2-8889c2d8"
     }
    ],
    "seatVerdicts": [
@@ -1017,7 +1017,7 @@
      "artifact": {
       "path": "ledger/author-review/manuscript.md",
       "present": true,
-      "sha256": "b95ada25d38a631c9f87b8f9b93b94d2557cf72f8853cdaedad43c7c3c7c16b6"
+      "sha256": "b95ada25-d38a631c-9f87b8f9-b93b94d2-557cf72f-8853cdae-dad43c7c-3c7c16b6"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1037,7 +1037,7 @@
      "artifact": {
       "path": "ledger/author-review/review.md",
       "present": true,
-      "sha256": "dc0228cb6e2d0464d5a08b88dd3ff8106b88f6bc9716af72daca3f249cc36201"
+      "sha256": "dc0228cb-6e2d0464-d5a08b88-dd3ff810-6b88f6bc-9716af72-daca3f24-9cc36201"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1057,7 +1057,7 @@
      "artifact": {
       "path": "ledger/author-review/manuscript.md",
       "present": true,
-      "sha256": "a4d863efc705388a45f40c19ca83c8a7e7fa31e6ed6638a55bcf3b3a40038e2c"
+      "sha256": "a4d863ef-c705388a-45f40c19-ca83c8a7-e7fa31e6-ed6638a5-5bcf3b3a-40038e2c"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1077,7 +1077,7 @@
      "artifact": {
       "path": "ledger/author-review/review.md",
       "present": true,
-      "sha256": "2341134a08c508d801e04cd6df6f8da2bc331a92a6107f862de4fe34549504fe"
+      "sha256": "2341134a-08c508d8-01e04cd6-df6f8da2-bc331a92-a6107f86-2de4fe34-549504fe"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1097,7 +1097,7 @@
      "artifact": {
       "path": "ledger/author-review/manuscript.md",
       "present": true,
-      "sha256": "130d69e2a38006babbc0af98b8869d9357fa5aea1fe577b10b1a68831f9d74ba"
+      "sha256": "130d69e2-a38006ba-bbc0af98-b8869d93-57fa5aea-1fe577b1-0b1a6883-1f9d74ba"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1117,7 +1117,7 @@
      "artifact": {
       "path": "ledger/author-review/review.md",
       "present": true,
-      "sha256": "5bddf0eeceab27f4b687e9fee7511ee46d76aea68f526e1982105edbf838692d"
+      "sha256": "5bddf0ee-ceab27f4-b687e9fe-e7511ee4-6d76aea6-8f526e19-82105edb-f838692d"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1137,7 +1137,7 @@
      "artifact": {
       "path": "ledger/author-review/revision.md",
       "present": true,
-      "sha256": "668371d5940dbee176d2e77ccaeeebb4fee27c84b9b0cae78f4115f28889c2d8"
+      "sha256": "668371d5-940dbee1-76d2e77c-caeeebb4-fee27c84-b9b0cae7-8f4115f2-8889c2d8"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1478,7 +1478,7 @@
      "job": "job-1",
      "thread": "walk-probe-fix-1",
      "artifact": "ledger/probe-fix/report.md",
-     "sha256": "005b2809fde58b69946ed381f3ede20cc58b20a312d7de13e4d83ed57f28a788"
+     "sha256": "005b2809-fde58b69-946ed381-f3ede20c-c58b20a3-12d7de13-e4d83ed5-7f28a788"
     },
     {
      "pipeline": "probe-fix",
@@ -1487,7 +1487,7 @@
      "job": "job-2",
      "thread": "walk-probe-fix-2",
      "artifact": "ledger/probe-fix/patch.diff",
-     "sha256": "c1efdbdb7728ffc5e359f3b07a01517173ca8838f233b754679f43a4e52d4984"
+     "sha256": "c1efdbdb-7728ffc5-e359f3b0-7a015171-73ca8838-f233b754-679f43a4-e52d4984"
     }
    ],
    "seatVerdicts": [],
@@ -1517,7 +1517,7 @@
      "artifact": {
       "path": "ledger/probe-fix/report.md",
       "present": true,
-      "sha256": "005b2809fde58b69946ed381f3ede20cc58b20a312d7de13e4d83ed57f28a788"
+      "sha256": "005b2809-fde58b69-946ed381-f3ede20c-c58b20a3-12d7de13-e4d83ed5-7f28a788"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1537,7 +1537,7 @@
      "artifact": {
       "path": "ledger/probe-fix/patch.diff",
       "present": true,
-      "sha256": "c1efdbdb7728ffc5e359f3b07a01517173ca8838f233b754679f43a4e52d4984"
+      "sha256": "c1efdbdb-7728ffc5-e359f3b0-7a015171-73ca8838-f233b754-679f43a4-e52d4984"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1766,7 +1766,7 @@
      "job": "job-1",
      "thread": "walk-ping-pong-1",
      "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "b60c34e0fdff576af5cb5cf1fa47aad23b1845b220127134cce563a65aaeeec6"
+     "sha256": "b60c34e0-fdff576a-f5cb5cf1-fa47aad2-3b1845b2-20127134-cce563a6-5aaeeec6"
     },
     {
      "pipeline": "ping-pong",
@@ -1775,7 +1775,7 @@
      "job": "job-2",
      "thread": "walk-ping-pong-2",
      "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "5ae3039ddcc1efec1d2f1979e45630444030d032cbee64a678b2b2aa36f6b153"
+     "sha256": "5ae3039d-dcc1efec-1d2f1979-e4563044-4030d032-cbee64a6-78b2b2aa-36f6b153"
     },
     {
      "pipeline": "ping-pong",
@@ -1784,7 +1784,7 @@
      "job": "job-3",
      "thread": "walk-ping-pong-3",
      "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "dff5dcdbe6260a1f169b17ec80d6bdaffade074be15bba819c9ab27720b42b2e"
+     "sha256": "dff5dcdb-e6260a1f-169b17ec-80d6bdaf-fade074b-e15bba81-9c9ab277-20b42b2e"
     },
     {
      "pipeline": "ping-pong",
@@ -1793,7 +1793,7 @@
      "job": "job-4",
      "thread": "walk-ping-pong-4",
      "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "a666b29124474332434c3c682db4b24110aee2992487e35b12d6cd4c95d04776"
+     "sha256": "a666b291-24474332-434c3c68-2db4b241-10aee299-2487e35b-12d6cd4c-95d04776"
     },
     {
      "pipeline": "ping-pong",
@@ -1802,7 +1802,7 @@
      "job": "job-5",
      "thread": "walk-ping-pong-5",
      "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "58c6b95907d50df2ec7d91cd0e56a8206cb24c266afbcda4b878ad25f89a79a9"
+     "sha256": "58c6b959-07d50df2-ec7d91cd-0e56a820-6cb24c26-6afbcda4-b878ad25-f89a79a9"
     },
     {
      "pipeline": "ping-pong",
@@ -1811,7 +1811,7 @@
      "job": "job-6",
      "thread": "walk-ping-pong-6",
      "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "3c0ee9c367389de4d248335ce79c0a537f6e9d96acd912f0cce9d17e4fd382d0"
+     "sha256": "3c0ee9c3-67389de4-d248335c-e79c0a53-7f6e9d96-acd912f0-cce9d17e-4fd382d0"
     },
     {
      "pipeline": "ping-pong",
@@ -1820,7 +1820,7 @@
      "job": "job-7",
      "thread": "walk-ping-pong-7",
      "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "a9a600b9f90bd794647c49546b3d35d10d60ae42355f61107b3112bdbf05cd74"
+     "sha256": "a9a600b9-f90bd794-647c4954-6b3d35d1-0d60ae42-355f6110-7b3112bd-bf05cd74"
     },
     {
      "pipeline": "ping-pong",
@@ -1829,7 +1829,7 @@
      "job": "job-8",
      "thread": "walk-ping-pong-8",
      "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "f7bcff38a1eabea0cfb24bab2b85e803172bcf30e5c4f8e19e1271e6cad76460"
+     "sha256": "f7bcff38-a1eabea0-cfb24bab-2b85e803-172bcf30-e5c4f8e1-9e1271e6-cad76460"
     }
    ],
    "seatVerdicts": [],
@@ -1869,7 +1869,7 @@
      "artifact": {
       "path": "ledger/ping-pong/draft.md",
       "present": true,
-      "sha256": "b60c34e0fdff576af5cb5cf1fa47aad23b1845b220127134cce563a65aaeeec6"
+      "sha256": "b60c34e0-fdff576a-f5cb5cf1-fa47aad2-3b1845b2-20127134-cce563a6-5aaeeec6"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1889,7 +1889,7 @@
      "artifact": {
       "path": "ledger/ping-pong/critique.md",
       "present": true,
-      "sha256": "5ae3039ddcc1efec1d2f1979e45630444030d032cbee64a678b2b2aa36f6b153"
+      "sha256": "5ae3039d-dcc1efec-1d2f1979-e4563044-4030d032-cbee64a6-78b2b2aa-36f6b153"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1909,7 +1909,7 @@
      "artifact": {
       "path": "ledger/ping-pong/draft.md",
       "present": true,
-      "sha256": "dff5dcdbe6260a1f169b17ec80d6bdaffade074be15bba819c9ab27720b42b2e"
+      "sha256": "dff5dcdb-e6260a1f-169b17ec-80d6bdaf-fade074b-e15bba81-9c9ab277-20b42b2e"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1929,7 +1929,7 @@
      "artifact": {
       "path": "ledger/ping-pong/critique.md",
       "present": true,
-      "sha256": "a666b29124474332434c3c682db4b24110aee2992487e35b12d6cd4c95d04776"
+      "sha256": "a666b291-24474332-434c3c68-2db4b241-10aee299-2487e35b-12d6cd4c-95d04776"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1949,7 +1949,7 @@
      "artifact": {
       "path": "ledger/ping-pong/draft.md",
       "present": true,
-      "sha256": "58c6b95907d50df2ec7d91cd0e56a8206cb24c266afbcda4b878ad25f89a79a9"
+      "sha256": "58c6b959-07d50df2-ec7d91cd-0e56a820-6cb24c26-6afbcda4-b878ad25-f89a79a9"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1969,7 +1969,7 @@
      "artifact": {
       "path": "ledger/ping-pong/critique.md",
       "present": true,
-      "sha256": "3c0ee9c367389de4d248335ce79c0a537f6e9d96acd912f0cce9d17e4fd382d0"
+      "sha256": "3c0ee9c3-67389de4-d248335c-e79c0a53-7f6e9d96-acd912f0-cce9d17e-4fd382d0"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1989,7 +1989,7 @@
      "artifact": {
       "path": "ledger/ping-pong/draft.md",
       "present": true,
-      "sha256": "a9a600b9f90bd794647c49546b3d35d10d60ae42355f61107b3112bdbf05cd74"
+      "sha256": "a9a600b9-f90bd794-647c4954-6b3d35d1-0d60ae42-355f6110-7b3112bd-bf05cd74"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -2009,7 +2009,7 @@
      "artifact": {
       "path": "ledger/ping-pong/critique.md",
       "present": true,
-      "sha256": "f7bcff38a1eabea0cfb24bab2b85e803172bcf30e5c4f8e19e1271e6cad76460"
+      "sha256": "f7bcff38-a1eabea0-cfb24bab-2b85e803-172bcf30-e5c4f8e1-9e1271e6-cad76460"
      },
      "decision": {
       "trigger": "cap",

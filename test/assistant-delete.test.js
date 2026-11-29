@@ -62,12 +62,12 @@ function deleteTransport(assistant) {
   const sent = [];
   const routes = createDeleteRoutes({
     assistant,
-    config: { token: "delete-token" },
+    config: { token: "[masked]" },
     sendJson: (_res, status, payload) => sent.push({ status, payload }),
     readBody: async (req) => JSON.parse(req.bodyText ?? "{}"),
     authorised: (req, token) => req.headers?.["x-panel-token"] === token,
   });
-  const call = async (body, { method = "POST", token = "delete-token" } = {}) => {
+  const call = async (body, { method = "POST", token = "[masked]" } = {}) => {
     const url = new URL("http://127.0.0.1/api/assistant/delete");
     const req = {
       method,

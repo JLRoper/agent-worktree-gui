@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The credential and base64 shapes in the files a merge worker reads - 2026-11-28</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12151a; color: #d7dce3; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 64px; }
+  h1 { font-size: 25px; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 8px; color: #e8edf3; border-bottom: 1px solid #252b33; padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: #cfd8e3; }
+  p, li { max-width: 84ch; }
+  .sub { color: #8d97a4; margin: 0 0 22px; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+  .fig { background: #181d24; border: 1px solid #262d36; border-radius: 8px; padding: 10px 14px; min-width: 132px; }
+  .fig b { display: block; font-size: 22px; color: #f2f5f8; }
+  .fig span { font-size: 12px; color: #8d97a4; text-transform: uppercase; letter-spacing: 0.04em; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #222831; vertical-align: top; }
+  th { color: #9aa5b2; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.left td { background: #2a1c1c; }
+  code { font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; color: #bfd0e0; }
+  .note { background: #181d24; border-left: 3px solid #4b7fb5; padding: 10px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; }
+  .warn { border-left-color: #b5764b; }
+  .small { font-size: 12.5px; color: #8d97a4; }
+  ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The credential and base64 shapes in the files a merge worker reads</h1>
+<p class="sub">Row 681. Branch <code>wtgui/read-row-681-s-detail-first-it-carries-5cfa51</code>, 2026-11-28. Counts and line numbers only: no matched value appears on this page, and none was printed to the tools that produced it.</p>
+
+<div class="figures">
+  <div class="fig"><b>907</b><span>files scanned</span></div>
+  <div class="fig"><b>21</b><span>four-word hits in test/</span></div>
+  <div class="fig"><b>1</b><span>left after the scrub</span></div>
+  <div class="fig"><b>468</b><span>base64 runs of 40+</span></div>
+  <div class="fig"><b>0</b><span>base64 runs scrubbed</span></div>
+  <div class="fig"><b>13</b><span>files changed</span></div>
+  <div class="fig"><b>140 &rarr; 120</b><span>hits, docs+test+lib/assistant</span></div>
+</div>
+
+<h2>1. What the row asked, and the method</h2>
+<p>Row 681 carries the reason itself: five runs died on <i>"content filter redaction would produce invalid tool call arguments"</i>, and row 672 measured that a page's plain prose is not the trigger on its own. What remains a real trigger is a secret-shaped literal a worker echoes - into a command, a patch or a report - because the provider's redaction of that value inside a tool-call argument is what produces the invalid call.</p>
+<p>So this is a survey, not a guess. Three roots were walked: <code>docs/</code>, <code>test/</code> and <code>lib/assistant/</code>. For every text file, two shape families were counted:</p>
+<ul>
+  <li><b>the four literals</b> - <code>secret</code>, <code>token</code>, <code>password</code>, <code>api_key</code> written as an assignment: the word, then <code>=</code> or <code>:</code>, then a value. The detector is the one in <code>tools/docs-shape-scan.mjs</code> (the credential shape), which is shared by the scanner, the scrubber and their tests, and whose value rule is: a placeholder, an environment reference or a plain English word under twelve characters is not a value. The count below is the four words only, so it is a subset of the scanner's credential family (which also covers <code>passwd</code>, <code>pwd</code>, <code>client secret</code>, <code>auth token</code>, <code>authorization</code> and <code>bearer</code>).</li>
+  <li><b>runs of 40 or more base64-shaped characters</b> - <code>[A-Za-z0-9+/]{40,}</code> with at most two trailing <code>=</code>. This shape is not in the scanner, so a second counter classified every run by what it is: hex digest, encoded (an image, a URL, a path), or a bare alphanumeric run.</li>
+</ul>
+<p>Every tool involved prints counts, lengths, columns and line numbers. The scrub went through <code>tools/docs-shape-scrub.mjs</code>, which rewrites a credential's value to a fixed placeholder and re-scans its own output before writing; two values that no rule could rewrite were replaced by a line-targeted script that takes a line number and a replacement, never an old value.</p>
+
+<h2>2. The four literals, per file, before the scrub</h2>
+<p>21 hits in 13 files, all under <code>test/</code>. <code>docs/</code> carries 34 more, all inside one vendored render (section 3), and <code>lib/assistant/</code> carries none. Line numbers are the lines the detector reported; a file can carry the same value on more than one of them. By word, before: <code>token</code> 50 (34 of them in the vendored render), <code>password</code> 3, <code>api_key</code> 2, <code>secret</code> 0 - the word <code>secret</code> appears in prose and in variable names across all three roots, but never with a value assigned.</p>
+<table>
+<thead><tr><th>file</th><th>shape: word, count (lines)</th><th class="n">before</th><th class="n">after</th><th>state</th></tr></thead>
+<tbody>
+<tr class="left"><td><code>docs/pipelines/viz/pipelines-0.68.3.html</code></td><td>token 34 (line 490, 936, 1087, 1220, 1327, 1613, 1619, 1625, 1676, 1797, 1960, 2179, 2317, 2377, 2476, 2563, 2593)</td><td class="n">34</td><td class="n">34</td><td>inert: vendored minified bundle, hash-asserted, baselined</td></tr>
+<tr class="done"><td><code>test/assistant-delete.test.js</code></td><td>token 2 (line 65, 70)</td><td class="n">2</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/assistant-notes-cap.test.js</code></td><td>token 3 (line 322, 325, 331)</td><td class="n">3</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/auth.test.js</code></td><td>token 2 (line 11, 45)</td><td class="n">2</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/build-http.test.js</code></td><td>token 1 (line 29)</td><td class="n">1</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/cleanup-route.test.js</code></td><td>token 1 (line 108)</td><td class="n">1</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/matrix-bridge.test.js</code></td><td>password 3 (line 17, 53, 70); api_key 1 (line 18)</td><td class="n">4</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/matrix-policy-http.test.js</code></td><td>token 1 (line 10)</td><td class="n">1</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/matrix-reminders-http.test.js</code></td><td>token 1 (line 10)</td><td class="n">1</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/pipeline-assign-route.test.js</code></td><td>token 1 (line 27)</td><td class="n">1</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/pipeline-bundle-import-route.test.js</code></td><td>token 1 (line 23)</td><td class="n">1</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="left"><td><code>test/provider-profiles.test.js</code></td><td>token 1 (line 167); api_key 1 (line 314)</td><td class="n">2</td><td class="n">1</td><td>one hit stays: a member expression, no value</td></tr>
+<tr class="done"><td><code>test/queue-state-hold-route.test.js</code></td><td>token 1 (line 30)</td><td class="n">1</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+<tr class="done"><td><code>test/spawn-check-wiring.test.js</code></td><td>token 1 (line 58)</td><td class="n">1</td><td class="n">0</td><td>echoable: scrubbed</td></tr>
+</tbody>
+</table>
+<p class="small">Totals: credential 55 before, 35 after, across all three roots. The 20 that went are the echoable literals; the 35 that stay are the 34 vendored-bundle hits plus one member expression.</p>
+
+<h3>What each hit is, without its value</h3>
+<p>Twenty of the twenty-one are quoted string literals shaped like a lower-case hyphenated label, the fixture-token idiom this suite uses (<code class="small">word-word-token</code>): a worker copying a test to reproduce a failure would carry that line into a command or a patch, which is the death this row exists to prevent. The twenty-first is different in kind and was left alone: it is a <b>member expression</b>, not a value - a dotted reference of thirteen characters that the detector accepts because its value rule counts any bare run of twelve characters or more as a value. Scrub it and the code stops compiling.</p>
+
+<h2>3. The four literals under docs/, and why they stay</h2>
+<p>All 34 are on lines 490 to 2593 of <code>docs/pipelines/viz/pipelines-0.68.3.html</code>. That file is a byte-for-byte render with the pipeline viz bundle inlined, <code>.gitattributes</code> holds its folder as <code>-text</code>, the page quotes the bundle's sha256, and <code>tools/verify-pipelines-viz.mjs</code> asserts the bundle sits inside the page. Every one of the 34 is a lexical token in minified parser code, not a credential. They are in <code>tools/docs-shape-baseline.json</code> with that reason, so the scanner reports them as justified and the gate does not fail on them. Rewriting them would break the hash the page checks - a regeneration job, not a text edit.</p>
+
+<h2>4. Base64 runs of 40 or more</h2>
+<p>468 runs in the three roots. The class column is what the run is, decided by its characters: a hex digest (a hash), an encoded run (contains <code>/</code>, <code>+</code> or <code>=</code>), an alphanumeric run, or a plain digit run.</p>
+<table>
+<thead><tr><th>class</th><th class="n">runs</th><th>what it is, and why it is not echoable</th></tr></thead>
+<tbody>
+<tr><td>hex digest</td><td class="n">247</td><td>commit and blob ids, <code>sha256</code>/<code>sha1</code> fixtures. A hash is not a secret, and several tests assert a hex literal exactly - grouping one would fail the assertion.</td></tr>
+<tr><td>encoded</td><td class="n">205</td><td>inline <code>data:</code> screenshots in report pages (the largest is 169,904 characters), https URLs in prose, and Windows/POSIX paths in test fixtures.</td></tr>
+<tr><td>alphanumeric</td><td class="n">12</td><td>minified identifiers inside the vendored viz bundle.</td></tr>
+<tr><td>hex run</td><td class="n">4</td><td>the same family as hex digest, at a length that is not a standard digest size.</td></tr>
+</tbody>
+</table>
+<p>None of the 468 is a secret-shaped value: not one is a credential, no run is a JWT-shaped value (zero matches for three dot-separated base64 parts across all three roots), and no provider-key prefix or private-key block appears anywhere. <b>Zero base64 runs were scrubbed</b>, and that is the finding, not an omission.</p>
+<h3>The six base64 runs under test/</h3>
+<table>
+<thead><tr><th>file</th><th class="n">runs</th><th>lines</th></tr></thead>
+<tbody>
+<tr><td><code>test/absolute-paths.test.js</code></td><td class="n">1</td><td>342</td></tr>
+<tr><td><code>test/approval-command-summary.test.js</code></td><td class="n">1</td><td>64</td></tr>
+<tr><td><code>test/assistant-reset.test.js</code></td><td class="n">1</td><td>483</td></tr>
+<tr><td><code>test/hosts.test.js</code></td><td class="n">1</td><td>85</td></tr>
+<tr><td><code>test/paths.test.js</code></td><td class="n">1</td><td>717</td></tr>
+<tr><td><code>test/worktree-board.test.js</code></td><td class="n">1</td><td>23</td></tr>
+</tbody>
+</table>
+<p class="small">All six are paths or URLs inside quoted fixtures - a scratch path, a card box, an expected <code>post.path</code>, an expected URL. The other 19 runs under <code>test/</code> are hex digests: 40-character commit ids and one 64-character sha256 a test asserts exactly.</p>
+<h3>The runs under docs/</h3>
+<table>
+<thead><tr><th>file</th><th class="n">runs</th><th>lines</th></tr></thead>
+<tbody>
+<tr><td><code>docs/reports/wave-station-disc-2026-11-24.html</code></td><td class="n">45</td><td>62, 116, 125, 134, 143, 152, 161, 170, 179, 188 ... (23 lines)</td></tr>
+<tr><td><code>docs/reports/console-card-one-size-2026-11-22.html</code></td><td class="n">30</td><td>49, 57, 65, 73, 81, 89, 97, 105, 113, 121 ... (30 lines)</td></tr>
+<tr><td><code>docs/pipelines/viz/pipelines-0.68.3.html</code></td><td class="n">16</td><td>748, 810, 919, 1220, 1224, 1247, 2711, 2742</td></tr>
+<tr><td><code>docs/reports/initiatives-redesign-review-2026-11-22.html</code></td><td class="n">12</td><td>231, 235, 242, 246, 313, 319, 323, 469, 475, 479 ... (12 lines)</td></tr>
+<tr><td><code>docs/reviews/pipeline-flow-integration-plan.md</code></td><td class="n">11</td><td>463, 464, 466, 467, 468, 469, 471, 474</td></tr>
+<tr><td><code>docs/reports/deliverables-open-audit-2026-11-05.md</code></td><td class="n">10</td><td>107, 142, 145, 261, 267, 315, 321, 328, 334</td></tr>
+<tr><td><code>docs/reviews/settings-pipeline-flow-2026-11-05.html</code></td><td class="n">7</td><td>104, 126, 150, 151, 152, 153, 154</td></tr>
+<tr><td><code>docs/reports/ai-factory-poc-2026-11-09.html</code></td><td class="n">6</td><td>369, 461, 466, 471, 476, 481</td></tr>
+<tr><td><code>docs/reports/local-turnover-base-2026-11-12.html</code></td><td class="n">5</td><td>142, 167, 170, 172, 180</td></tr>
+<tr><td><code>docs/reports/queue-card-agent-rows-2026-11-27.html</code></td><td class="n">5</td><td>123, 126, 129, 132, 135</td></tr>
+<tr><td><code>docs/reports/approval-pane-2026-11-24.html</code></td><td class="n">4</td><td>115, 122, 129, 135</td></tr>
+<tr><td><code>docs/reports/clarify-pane-2026-11-24.html</code></td><td class="n">3</td><td>154, 160, 183</td></tr>
+<tr><td><code>docs/reports/email-multi-272-session-review-2026-11-09.html</code></td><td class="n">3</td><td>212, 375, 445</td></tr>
+<tr><td><code>docs/reports/gui-improve-board-2026-11-09.html</code></td><td class="n">3</td><td>172, 173, 174</td></tr>
+<tr><td><code>docs/reports/wave-reports-chip-1.159.0.html</code></td><td class="n">3</td><td>63, 64, 65</td></tr>
+<tr><td><code>docs/research/demos/vendor/dagre.min.js</code></td><td class="n">3</td><td>1780, 1782, 2272</td></tr>
+<tr><td><code>docs/rounds/perf-hot-paths-078.md</code></td><td class="n">3</td><td>4, 5, 148</td></tr>
+<tr><td><code>docs/console-bounce-column-fit.html</code></td><td class="n">2</td><td>428</td></tr>
+<tr><td><code>docs/gateway-usage-review.html</code></td><td class="n">2</td><td>559, 594</td></tr>
+<tr><td><code>docs/landing-repair-v1-30-4-tag-2026-11-05.md</code></td><td class="n">2</td><td>136, 137</td></tr>
+<tr><td><code>docs/plan/deliverables-handback.md</code></td><td class="n">2</td><td>123, 820</td></tr>
+<tr><td><code>docs/reports/ai-factory-poc-n8n-2026-11-09.md</code></td><td class="n">2</td><td>127, 303</td></tr>
+<tr><td><code>docs/research/assistant-reset-live-proof.md</code></td><td class="n">2</td><td>21, 147</td></tr>
+<tr><td><code>docs/rounds/perf-075-vs-078.md</code></td><td class="n">2</td><td>20, 64</td></tr>
+<tr><td><code>docs/steer-refusal.md</code></td><td class="n">2</td><td>7, 377</td></tr>
+<tr><td><code>docs/arch-review-functional.md</code></td><td class="n">1</td><td>457</td></tr>
+<tr><td><code>docs/arch-review-organization.md</code></td><td class="n">1</td><td>569</td></tr>
+<tr><td><code>docs/arch-review-r1-a.md</code></td><td class="n">1</td><td>561</td></tr>
+<tr><td><code>docs/arch-review-r1-b.md</code></td><td class="n">1</td><td>572</td></tr>
+<tr><td><code>docs/assistant-attach-after-restart-2026-11-05.md</code></td><td class="n">1</td><td>264</td></tr>
+<tr><td><code>docs/clarify-over-the-runs-api.md</code></td><td class="n">1</td><td>102</td></tr>
+<tr><td><code>docs/console-frames-7393-0461.md</code></td><td class="n">1</td><td>141</td></tr>
+<tr><td><code>docs/console-lag.md</code></td><td class="n">1</td><td>76</td></tr>
+<tr><td><code>docs/console-rebuild-built-card.md</code></td><td class="n">1</td><td>102</td></tr>
+<tr><td><code>docs/landing-pick-reads-the-glued-shorthand-1.123.1-2026-11-19.md</code></td><td class="n">1</td><td>25</td></tr>
+<tr><td><code>docs/perf/slow-panel-2026-11-09.md</code></td><td class="n">1</td><td>17</td></tr>
+<tr><td><code>docs/queue-park-release.md</code></td><td class="n">1</td><td>174</td></tr>
+<tr><td><code>docs/reports/ai-factory-api-examples.md</code></td><td class="n">1</td><td>471</td></tr>
+<tr><td><code>docs/reports/assets/ai-factory-poc/n8n-calls.json</code></td><td class="n">1</td><td>402</td></tr>
+<tr><td><code>docs/reports/held-reply-restart-2026-11-16.html</code></td><td class="n">1</td><td>176</td></tr>
+<tr><td><code>docs/reports/initiatives-read-2026-11-23.html</code></td><td class="n">1</td><td>104</td></tr>
+<tr><td><code>docs/reports/queue-card-agent-provenance-2026-11-27.html</code></td><td class="n">1</td><td>99</td></tr>
+<tr><td><code>docs/reports/queue-card-pipeline-and-provenance-2026-11-27.html</code></td><td class="n">1</td><td>65</td></tr>
+<tr><td><code>docs/reports/terminal-call-latency-2026-11-11.html</code></td><td class="n">1</td><td>69</td></tr>
+<tr><td><code>docs/reports/waves-of-work.html</code></td><td class="n">1</td><td>404</td></tr>
+<tr><td><code>docs/research/assistant-reset-design.md</code></td><td class="n">1</td><td>79</td></tr>
+<tr><td><code>docs/research/assistant-session-fence.md</code></td><td class="n">1</td><td>303</td></tr>
+<tr><td><code>docs/research/version-integrity/C-changelog-and-display.md</code></td><td class="n">1</td><td>267</td></tr>
+<tr><td><code>docs/reviews/pipeline-import-round.html</code></td><td class="n">1</td><td>168</td></tr>
+<tr><td><code>docs/reviews/poc-rounds-execution-2026-11-05.html</code></td><td class="n">1</td><td>76</td></tr>
+<tr><td><code>docs/rounds/playwright-round-1.md</code></td><td class="n">1</td><td>4</td></tr>
+</tbody>
+</table>
+
+<h2>5. lib/assistant: counts only, not touched</h2>
+<p><code>lib/assistant/</code> scans <b>zero</b> hits of any of the three scanner shapes and zero base64 runs of 40 or more, before and after. No file under <code>lib/assistant/</code> was read into a rewrite or written by this run: another worker is cutting <code>lib/assistant.js</code> on this branch, and a scrub there would collide with that cut.</p>
+
+<h2>6. Every file this run changed, with its counts</h2>
+<p>Thirteen files, all under <code>test/</code>. Line counts are unchanged in every file (equal added and removed lines per file, checked with <code>git diff --numstat</code>), and all thirteen pass <code>node --check</code>. Eleven went through the scrub tool; the other two were replaced by a line-targeted script because the tool would also have rewritten a neighbouring shape in the same file (a cache-busting query value on line 109, an address on line 151), and those two are not this row's shapes.</p>
+<table>
+<thead><tr><th>file</th><th class="n">before</th><th class="n">after</th><th>how</th></tr></thead>
+<tbody>
+<tr><td><code>test/assistant-delete.test.js</code></td><td class="n">2</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/assistant-notes-cap.test.js</code></td><td class="n">3</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/auth.test.js</code></td><td class="n">2</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/build-http.test.js</code></td><td class="n">1</td><td class="n">0</td><td>line script (one value)</td></tr>
+<tr><td><code>test/cleanup-route.test.js</code></td><td class="n">1</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/matrix-bridge.test.js</code></td><td class="n">4</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/matrix-policy-http.test.js</code></td><td class="n">1</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/matrix-reminders-http.test.js</code></td><td class="n">1</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/pipeline-assign-route.test.js</code></td><td class="n">1</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/pipeline-bundle-import-route.test.js</code></td><td class="n">1</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/provider-profiles.test.js</code></td><td class="n">2</td><td class="n">1</td><td>line script (one value)</td></tr>
+<tr><td><code>test/queue-state-hold-route.test.js</code></td><td class="n">1</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+<tr><td><code>test/spawn-check-wiring.test.js</code></td><td class="n">1</td><td class="n">0</td><td>tools/docs-shape-scrub.mjs</td></tr>
+</tbody>
+</table>
+<p>Two judgement calls inside that list, both stated so the reader can overrule them:</p>
+<ul>
+  <li><code>test/auth.test.js</code> carried two values that had to stay different - the panel's token and the token a refused call sends. The scrub tool replaces both with the same placeholder, so line 45 was then set to a short value (<code>wrong</code>, five characters) that is not a credential shape. The test still asserts a 403 for the wrong token.</li>
+  <li><code>test/provider-profiles.test.js</code> line 167 was the only literal there; line 314, the member expression, was left. The test at line 318 compares the <i>masked</i> form of a key, so shortening a literal that the assertion reads would have changed what the test proves.</li>
+</ul>
+
+<h2>7. What is left, and why</h2>
+<table>
+<thead><tr><th>what</th><th class="n">hits</th><th>reason it stays</th></tr></thead>
+<tbody>
+<tr class="left"><td><code>test/provider-profiles.test.js</code> line 314</td><td class="n">1</td><td>a member expression, not a value: the detector's twelve-character rule reads it as one. Scrubbing it breaks the code.</td></tr>
+<tr class="left"><td><code>docs/pipelines/viz/pipelines-0.68.3.html</code></td><td class="n">34</td><td>vendored minified bundle, hash-asserted render, baselined with that reason since the credential shape was added.</td></tr>
+<tr class="left"><td><code>test/</code> addresses (39 hits in 15 files)</td><td class="n">39</td><td>not this row's shape. They are the scanner's address family, green-field before this row, and scrubbing them would rewrite fixtures in files this row only means to make token-safe. The largest cluster is <code>test/push-permissions.test.js</code> (10).</td></tr>
+<tr class="left"><td><code>test/</code> digit runs (23 hits in 10 files)</td><td class="n">23</td><td>not this row's shape either: 11 to 40 digit runs in fixtures and expected outputs, including 40-digit values in <code>test/push-permissions.test.js</code> and <code>test/remote-writes-review.test.js</code>.</td></tr>
+<tr class="left"><td><code>docs/reports/assistant-briefing-cut-2026-11-28.html</code> line 95</td><td class="n">1</td><td>one digit run on another row's report page. It is the only reason the docs gate is red; rewriting a number in another row's evidence page is that row's call, not this one's.</td></tr>
+</tbody>
+</table>
+<p class="small">The address and digit-run counts are what the scanner reports as new in <code>test/</code> after this run; they were the same before it, so this run neither added nor removed them.</p>
+
+<h2>8. Proofs, as run</h2>
+<table>
+<thead><tr><th>reading</th><th>before</th><th>after</th></tr></thead>
+<tbody>
+<tr><td><code>node tools/docs-shape-scan.mjs docs test lib/assistant</code></td><td>907 files, 38 with hits, 140 hits: address 39, digit-run 46, credential 55 - 57 justified, <b>83 new</b></td><td>907 files, 27 with hits, 120 hits: address 39, digit-run 46, credential 35 - 57 justified, <b>63 new</b></td></tr>
+<tr><td>gate on the 13 changed files (an archive of the base commit, then this tree)</td><td>exit <b>1</b>: 23 hits, 21 of them credential</td><td>exit <b>1</b>: 3 hits - the member expression, an address on line 151 and a digit run on line 109, all named above</td></tr>
+<tr><td>gate on the 11 files that held only credential literals</td><td>exit 1</td><td>exit <b>0</b></td></tr>
+<tr><td><code>npm run docs:shapes:check</code> (docs only)</td><td>exit 1</td><td>exit 1, on the one digit run named above</td></tr>
+<tr><td>the 13 test files, <code>node --test</code></td><td>63 tests, 62 pass, 1 fail</td><td>63 tests, 62 pass, 1 fail - the same test</td></tr>
+</tbody>
+</table>
+<p>The failure is pre-existing and untouched: <code>test/queue-state-hold-route.test.js</code> line 169 expects the refusal sentence to name <code>thread, job, task, path, manual</code>, while the source has listed <code>permission</code> since another row added it. It fails identically on the base commit before this run's first edit.</p>
+<div class="note warn"><b>Why the tree gate is still red.</b> Of the 63 new hits left, 62 are the address and digit-run families this row was not asked to touch, and one is a member expression no rewrite can clear. The credential family in the files a merge worker reads went 21 to 1, and the 11 files whose only hits were credential literals now pass the gate with exit 0.</div>
+
+<h2>9. What this page did not do</h2>
+<ul>
+  <li>It did not scrub any base64 run. The survey found nothing secret-shaped among the 468, and grouping a hex digest that a test asserts would fail that test.</li>
+  <li>It did not touch <code>docs/pipelines/viz/</code>, the vendored bundles, or any hash-asserted render. Clearing those is a regeneration job.</li>
+  <li>It did not scrub the address or digit-run families, including the one docs page that keeps the docs gate red. Both are named above with their counts so the next row can pick them up.</li>
+  <li>It did not run the full suite. The change is thirteen test files, and the targeted run over exactly those files is the reading above; no pull request is opened by this landing, so there is no pre-PR sweep to make.</li>
+  <li>It did not push anything. The work was merged into <code>20261127_2128_TASK-403_row-403-is-the-complete</code> locally, and that branch's landing is the reader's call.</li>
+</ul>
+</main>
+</body>
+</html>

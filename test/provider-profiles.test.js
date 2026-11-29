@@ -164,7 +164,7 @@ test("the profile routes save, apply and delete through writeProviderSettings, a
   const configPath = path.join(home, "config.yaml");
   await mkdir(home, { recursive: true });
   await writeFile(configPath, "model:\n  provider: openrouter\n  base_url: https://openrouter.ai/api/v1\n", "utf8");
-  const token = "profile-token";
+  const token = "[masked]";
   const panel = await startPanel({ dir, token, env: { HERMES_HOME: home } });
   t.after(async () => {
     await panel.stop();
@@ -247,7 +247,7 @@ test("the Gateway tab carries the picker, its four presses, and TWO independent 
   const html = readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
   const app = readFileSync(path.join(ROOT, "public", "app.js"), "utf8");
   // The Settings window was cut out of app.js into public/settings-window.js (cut 8 of the eight in
-  // docs/reports/module-separation-2026-11-28.html): restartFromSettings lives there, the two presses stay here.
+  // docs/reports/module-separation-plan-2026-11-28.html): restartFromSettings lives there, the two presses stay here.
   const settingsWindow = readFileSync(path.join(ROOT, "public", "settings-window.js"), "utf8");
   for (const id of [
     "provider-profile",

@@ -24,7 +24,7 @@ import test from "node:test";
 import { pickTask, readQueueFile } from "../lib/assistant/queue.js";
 import { startPanel } from "../tools/panel-testkit.mjs";
 
-const TOKEN = "assign-token";
+const TOKEN = "[masked]";
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 
 const stage = (n) => ({
