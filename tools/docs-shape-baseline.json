@@ -343,6 +343,24 @@
       "line": 3625,
       "shape": "digits",
       "reason": "a numeric literal in the vendored dagre bundle, byte-identical to the upstream release"
+    },
+    {
+      "path": "docs/reports/token-fixture-547-2026-11-28.html",
+      "line": 76,
+      "shape": "credential",
+      "reason": "the report IS about this fixture value: its prose names the value and says why it reads as a test fixture, so masking the snippet would make the page contradict itself, and the value is a documented test fixture rather than a stored secret"
+    },
+    {
+      "path": "docs/reports/token-fixture-547-2026-11-28.html",
+      "line": 78,
+      "shape": "credential",
+      "reason": "the report IS about this fixture value: its prose names the value and says why it reads as a test fixture, so masking the snippet would make the page contradict itself, and the value is a documented test fixture rather than a stored secret"
+    },
+    {
+      "path": "docs/reports/token-fixture-547-2026-11-28.html",
+      "line": 80,
+      "shape": "credential",
+      "reason": "the report IS about this fixture value: its prose names the value and says why it reads as a test fixture, so masking the snippet would make the page contradict itself, and the value is a documented test fixture rather than a stored secret"
     }
   ]
 }

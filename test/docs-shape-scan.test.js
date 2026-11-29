@@ -7,12 +7,16 @@
 // Every sample is built at run time. A literal hit in this file would be a hit in the tree
 // the scanner reports on, which is the defect the scanner exists to find.
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { findShapes, maskLine, scanFile } from "../tools/docs-shape-scan.mjs";
+import { fileURLToPath } from "node:url";
+import { findShapes, generatedDataRule, maskLine, scanFile } from "../tools/docs-shape-scan.mjs";
 import { scrubText } from "../tools/docs-shape-scrub.mjs";
+
+const SCANNER = fileURLToPath(new URL("../tools/docs-shape-scan.mjs", import.meta.url));
 
 /** The at-sign, never written as one so this file holds no address-shaped string. */
 const AT = String.fromCharCode(64);
@@ -96,4 +100,77 @@ test("an address becomes the word at, with the user and the host legible", () =>
   const { text, remaining } = scrubText(`clone over ssh as ${address("git", "host.example.com")}`, "sample.md");
   assert.equal(remaining.length, 0);
   assert.match(text, /ssh as git at host\.example\.com$/);
+});
+
+/**
+ * The generated-data rule: a JSON report a tool writes is fields, not prose, so
+ * it is named as not judged and never counted. The scan still bites on the page
+ * beside it, which is what a rule that only made the gate quiet would not do.
+ */
+test("a generated JSON report is not judged while the page beside it is", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "docs-shapes-generated-"));
+  try {
+    const reports = path.join(dir, "docs", "reports");
+    const assets = path.join(dir, "docs", "assets");
+    await mkdir(reports, { recursive: true });
+    await mkdir(assets, { recursive: true });
+    // A value long enough to be read as a credential value when it is prose.
+    const value = longDigits("1234", "5678", "9012", "3456");
+    const record = `{\n  "token": "${value}"\n}\n`;
+    await writeFile(path.join(reports, "data.json"), record, "utf8");
+    await writeFile(path.join(reports, "page.html"), `<p>token: "${value}"</p>\n`, "utf8");
+    // The same record outside docs/reports is a page the scan still judges.
+    await writeFile(path.join(assets, "data.json"), record, "utf8");
+
+    const run = spawnSync(process.execPath, [SCANNER, "docs", "--no-baseline", "--check"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 1, "the pages beside the report still fail the gate");
+    assert.match(run.stdout, /docs\/reports\/data\.json  not judged  report-json  /, "the skip is printed with its rule");
+    assert.match(run.stdout, /docs\/reports\/page\.html  address 0  digit-run 1  credential 1  justified 0  new 2/);
+    assert.match(run.stdout, /docs\/assets\/data\.json  address 0  digit-run 1  credential 1  justified 0  new 2/);
+    assert.match(run.stdout, /\(2 judged, 1 not judged as generated data\)/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a .json under docs/reports that does not parse is judged like any page", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "docs-shapes-badjson-"));
+  try {
+    const reports = path.join(dir, "docs", "reports");
+    await mkdir(reports, { recursive: true });
+    const value = longDigits("1234", "5678", "9012", "3456");
+    // A half-written report: the parse guard is what keeps it in the scan.
+    await writeFile(path.join(reports, "half.json"), `{"token": "${value}"\n`, "utf8");
+    const run = spawnSync(process.execPath, [SCANNER, "docs", "--no-baseline", "--check"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 1);
+    // Both shapes: the value is long enough to be a credential and a digit run.
+    assert.match(run.stdout, /docs\/reports\/half\.json  address 0  digit-run 1  credential 1  justified 0  new 2/);
+    assert.doesNotMatch(run.stdout, /half\.json  not judged/, "the parse guard keeps a broken report in the scan");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the generated-data rule carries the reason it applies, and no path outside docs/reports", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "docs-shapes-rule-"));
+  try {
+    const reports = path.join(dir, "docs", "reports");
+    const assets = path.join(dir, "docs", "assets");
+    await mkdir(reports, { recursive: true });
+    await mkdir(assets, { recursive: true });
+    await writeFile(path.join(reports, "data.json"), "{}\n", "utf8");
+    await writeFile(path.join(assets, "data.json"), "{}\n", "utf8");
+    const rule = generatedDataRule(path.join(reports, "data.json"));
+    assert.equal(rule?.id, "report-json");
+    assert.match(rule.reason, /machine-generated data/, "the rule records why it exempts");
+    assert.equal(generatedDataRule(path.join(assets, "data.json")), null, "another docs directory is judged");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
