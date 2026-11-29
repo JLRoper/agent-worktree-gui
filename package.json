@@ -39,6 +39,7 @@
     "verify:turnover-policy": "node tools/verify-turnover-policy.mjs",
     "verify:legend": "node tools/verify-legend.mjs",
     "verify:css-split": "node tools/verify-css-split.mjs",
+    "verify:pipeline-window-surface": "node tools/verify-pipeline-window-surface.mjs --control",
     "verify:late-dissolve": "node tools/verify-late-dissolve.mjs",
     "verify:board-table-sheet": "node tools/verify-board-table-sheet.mjs",
     "verify:console-turn-sheet": "node tools/verify-console-turn-sheet.mjs",

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Surface lift 1 of 15: the pipeline window leaves pipeline.css - row 733</title>
+<style>
+  :root { --bg: #0d1117; --panel: #151b24; --line: #26303d; --ink: #e6edf3; --dim: #9aa7b4; --dimmer: #6b7684;
+          --green: #3fb950; --red: #f85149; --amber: #d29922; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 22px 60px; background: var(--bg); color: var(--ink);
+         font: 14px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -.01em; }
+  h2 { margin: 34px 0 10px; font-size: 17px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { margin: 20px 0 6px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+  p, li { color: #cfd8e3; }
+  code { font-family: var(--mono); font-size: 12.5px; background: #1c222c; padding: 1px 5px; border-radius: 4px; color: #c9d6e4; }
+  .sub { color: var(--dim); font-size: 13px; }
+  .verdict { margin: 16px 0 6px; padding: 14px 16px; background: var(--panel);
+             border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 8px; }
+  .note { background: #161d27; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
+  .note h4 { margin: 0 0 4px; font-size: 13px; color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 12.5px; }
+  th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+  blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid #3b4757; background: #12161d; color: #cfd8e3; }
+  pre { background: #161d27; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px; color: #c9d6e4; }
+  ul.tight { margin: 6px 0; padding-left: 20px; }
+  ul.tight li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The pipeline window leaves pipeline.css: the first surface this programme lifts</h1>
+<p class="sub">Row 733, plan row 6. Tree <code>read-row-733-s-detail-first-593f9f</code>, branch
+<code>wtgui/css-surface-pipeline-window-593f9f</code>, rebased onto <code>origin/main</code> at <code>fa64b8ef</code>
+(1.202.15) at push time; the branch was first cut at <code>28d810cf</code> (1.202.14), and the two commits main took
+in between are the changelog render and the 1.202.15 bump, which touch no sheet. Measured on 2026-11-29. One surface, one landing. No rule text was edited, no restyle, and the rule
+stream is the same 3,429 rules before and after.</p>
+
+<div class="verdict">
+<b>Chosen: the pipeline window - its bar, body, stages and assign form.</b> It is the first seam the #5 map names:
+section 8, item 1 is <code>public/assistant.js</code> with 290 private rules outside its owner sheet, and the first
+cut that entry names is "the pipeline window's bar (pipeline.css:28 .pipew-bar, written at assistant.js:7607)".
+Its 48 rule blocks sat in <code>public/pipeline.css</code>, a sheet whose own header names five surfaces. They are
+now <code>public/pipeline-window.css</code>, byte for byte, loaded immediately before <code>pipeline.css</code>.
+The rule stream is identical (18 sheets, 3,429 rules before; 19 sheets, 3,429 rules after; 0 lost, 0 added) and
+the rendered window is identical (73 elements, 58 text runs, two viewports, zero box, text and computed-property
+delta).
+</div>
+
+<h2>1. The choice, quoted from the #5 map</h2>
+<p>The map is <code>docs/reports/module-surface-seams-2026-11-28.html</code> (row 447, card 5 of the Director's
+queue). Section 8 ranks the seams by private rules outside the owner sheet, and its first entry is:</p>
+<blockquote>
+"1. <code>public/assistant.js</code> - four cuts, 290 rules outside its owner" - "9,622 lines, 310 private tokens,
+owner <code>initiatives.css</code> 272 (48.4%). Spans <code>pipeline.css</code> 92, <code>panes.css</code> 70,
+<code>assistant-panes.css</code> 67, <code>assistant.css</code> 45, <code>queue.css</code> 9,
+<code>console.css</code> 3, <code>core/task-card.css</code> 3, <code>chrome.css</code> 1." - "The four cuts are
+already named by the sheets and by the code: <b>the pipeline window's bar (pipeline.css:28 .pipew-bar, written at
+assistant.js:7607)</b>, the Worktrees groups (panes.css:17 .as-wtgroups, written at assistant.js:7372), ..."
+<span class="sub">(<code>module-surface-seams-2026-11-28.html</code>, lines 391-400)</span>
+</blockquote>
+<p><b>Why it is first.</b> The map's ranking is by rules that live outside the module's owner sheet, and
+<code>assistant.js</code> is rank 1 at 290. Within that entry the first cut named is the pipeline window's bar, and
+<code>pipeline.css</code> holds the most of its foreign rules (92) of the eight sheets it spans. So the pipeline
+window is the first surface both by the map's order and by its own count.</p>
+<p>The map also says of this entry "No CSS moves: the sheets are already single-surface, which is why this is four
+code cuts and not a sheet cut." That sentence is about the JavaScript cut: it says the sheets do not need to be
+renamed for assistant.js's code to move. It does not describe <code>pipeline.css</code>, whose own header listed
+five surfaces in one file before this row:</p>
+<blockquote>
+"public/pipeline.css / The pipeline window, the message board and the flow. / The task pipeline window's stages and
+notes, the Messages tab's threads, the Settings hand-off for pipelines and bundles, the pipeline flow and its
+modal, and the run's artifact lane."
+<span class="sub">(<code>public/pipeline.css</code>, lines 1-5 before the lift)</span>
+</blockquote>
+<p>The row therefore makes the boundary the map named a file boundary: the window's rules leave the sheet that held
+five surfaces and get the file its surface names. Nothing else moves.</p>
+
+<h2>2. What moved, exactly</h2>
+<table>
+<tr><th>item</th><th>before</th><th>after</th></tr>
+<tr><td>the window's rules</td><td><code>public/pipeline.css</code> lines 21-81, 61 lines, 48 rule blocks</td><td><code>public/pipeline-window.css</code> lines 11-71, the same 61 lines and 48 rule blocks</td></tr>
+<tr><td>the moved text</td><td colspan="2"><code>sha256 a6c0535ddb1523070a6b38b98a6a4386100a8f50817c728e0f288432e731a338</code> over the 61 lines, in both files (line endings normalised to LF by git)</td></tr>
+<tr><td>the sheet</td><td>263 rule blocks</td><td>215 rule blocks</td></tr>
+<tr><td>the new sheet</td><td>-</td><td>48 rule blocks</td></tr>
+<tr><td>the page's links</td><td>20 sheets</td><td>21 sheets: <code>/pipeline-window.css</code> at <code>public/index.html:42</code>, immediately before <code>/pipeline.css</code> at :43</td></tr>
+<tr><td>the surface list</td><td><code>"pipeline.css": "pipeline window, messages, flow and modal"</code></td><td><code>"pipeline-window.css": "the pipeline window: its bar, body, stages and assign form"</code> and <code>"pipeline.css": "the task row's pipeline chip, the message board and the flow"</code> (<code>tools/css-split-review.mjs:97-98</code>)</td></tr>
+<tr><td>the pin</td><td><code># sheets 18, rules 3429, split sheets 17, split rules 3382</code></td><td><code># sheets 19, rules 3429, split sheets 18, split rules 3382</code> (<code>tools/css-split-pin.txt:5</code>)</td></tr>
+</table>
+<p>Why the new sheet loads before <code>pipeline.css</code> rather than after it: the block sat after the task
+row's four chip rules and before the sheet's remaining 215 rules. Loading it before <code>pipeline.css</code>
+keeps the window's rules before that remainder, so the only cascade pair that changes order is the window against
+the chip. No selector in the chip matches anything inside <code>#pipew</code> (the chip is
+<code>.as-task-pipeline</code> and <code>.as-task-pipe</code>), and no rule outside the window block names a
+<code>.pipew</code> class anywhere in the page. The rendered proof below is what settles it.</p>
+<p>The window's body is written by four functions in <code>public/assistant.js</code>: the bar at
+<code>:7993-7998</code>, a stage row at <code>:7893</code>, the previous-stage line at <code>:7880</code> and the
+assign form at <code>:7936</code>, driven from <code>:7607</code>. Every class those builders emit is in the
+moved block, so the surface and the file now have the same edge.</p>
+
+<h2>3. The rule stream: count and compare</h2>
+<p>Measured by the gate's own parser (<code>tools/verify-css-split.mjs</code>, <code>parseRules</code> and
+<code>measureSheetSet</code>), over each root's own <code>public/index.html</code> and its own sheets. The before
+root is a <code>git archive</code> of <code>origin/main</code> at <code>fa64b8ef</code>; the after root is this
+checkout.</p>
+<table>
+<tr><th>root</th><th class="num">sheets</th><th class="num">rules</th><th class="num">pipeline.css</th><th class="num">pipeline-window.css</th><th class="num">lost</th><th class="num">added</th></tr>
+<tr><td>before, <code>origin/main</code> fa64b8ef</td><td class="num">18</td><td class="num">3,429</td><td class="num">263</td><td class="num">-</td><td class="num">-</td><td class="num">-</td></tr>
+<tr><td>after, this tree</td><td class="num">19</td><td class="num">3,429</td><td class="num">215</td><td class="num">48</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>sorted streams equal</td><td class="num" colspan="5"><span class="ok">true</span> - the multiset of <code>ctx|selector|declarations</code> keys is identical</td></tr>
+</table>
+<p>The pin is re-derived in the same landing because the sheet set changed: it now records 19 sheets and the same
+3,429 rules, with the split subtotal unchanged at 3,382 (chart.css's 47 rules are the one sheet the cut did not
+produce). <code>node --test test/css-split-pin.test.js</code> passes 4 of 4, including the pin-versus-sheets
+assertion and the SURFACES map check against the page's links. <code>mapFindings()</code> answers
+<code>{ok: true, sheets: 21, split: 18, unmapped: [], stale: [], unlabeled: []}</code>.</p>
+
+<div class="note">
+<h4>The gate's other half, named rather than hidden</h4>
+<p><code>node tools/verify-css-split.mjs --stream</code> prints <span class="ok">PASS</span> for the pin ("3,429
+rules in 19 sheets") and <span class="bad">FAIL</span> for the origin half, with the same numbers it printed on
+<code>main</code> before this row touched a file: "0 lost, 21 moved to chart.css, 1 edited (2 accepted), 225
+borrowed from chart.css at the split, 117 added since". That half compares the page against the deleted 1.191.0
+file and has been red since later rows added rules; this row neither caused it nor changes it. The report names it
+because a gate that is red for everyone is a fact the next row has to be able to read.</p>
+</div>
+
+<h2>4. The rendered proof: zero box and text delta on the window</h2>
+<p>The committed harness is <code>tools/verify-pipeline-window-surface.mjs</code>. It boots two fixture panels in
+one browser against the same seeded board: the before root from <code>git archive origin/main</code>, the after
+root from this checkout. In each it opens the real page, waits for the page's own settings paint (a deterministic
+wait on <code>--flash-row</code>, not a longer sleep), writes the pipeline window's own markup into the real
+<code>#pipew-card</code> frame, and measures every element inside <code>#pipew</code>: the border box, every
+computed property, and the client rects of every text run. The markup is the class structure the three builders
+at <code>public/assistant.js:7893</code>, <code>:7936</code> and <code>:7993</code> emit, with fixed text: the
+fixture board carries no pipeline-assigned task, and the surface is CSS, so the stylesheet cannot know who wrote
+the DOM. Both roots get the same markup, byte for byte.</p>
+<table>
+<tr><th>viewport</th><th class="num">elements</th><th class="num">text runs</th><th class="num">boxes differ</th><th class="num">computed properties differ</th><th class="num">text runs differ</th><th class="num">max delta</th></tr>
+<tr><td>1440 x 900</td><td class="num">73</td><td class="num">58</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>1024 x 768</td><td class="num">73</td><td class="num">58</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>control, before against before</td><td class="num">73</td><td class="num">58</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+</table>
+<p>Every computed property is compared, not only the box: a rule that stopped applying, or one that started
+applying, would show as a property present in one root and not the other. The control run boots the same root
+twice and is identical, which is what makes the cross-root zero evidence rather than a harness that cannot tell
+two pages apart. The JSON the run wrote is <code>docs/reports/pipeline-window-surface.json</code>.</p>
+
+<h2>5. What ran</h2>
+<ul class="tight">
+<li><code>npm run verify:pipeline-window-surface</code> and <code>node tools/verify-pipeline-window-surface.mjs --control --json docs/reports/pipeline-window-surface.json</code> - PASS, the table above. The script is the gate's registration; the JSON form is the evidence file.</li>
+<li><code>node tools/verify-css-split.mjs --pin</code> - wrote the 19-sheet pin; <code>--stream</code> reads it back as PASS, and its origin half fails as it already did on main.</li>
+<li><code>node --test test/css-split-pin.test.js</code> - 4 pass, 0 fail.</li>
+<li><code>npm run test:changed</code> - 77 test files, 794 tests, 794 pass, 0 fail, exit 0.</li>
+<li><code>npm test</code> - attempted once and cancelled at the 20-minute cap (this tree's standing rule): 2,777 passes were recorded before the cut, and eight failure lines, none of them this CSS change. <code>test/harness.test.js</code> caught the one real miss - the new live gate had no <code>verify:*</code> script - and passes 5 of 5 after the script was added. <code>test/assistant-attachment-spawn.test.js</code> and <code>test/assistant-to-replay.test.js</code> pass alone. <code>test/rebase-route.test.js</code> fails alone and on a clean <code>origin/main</code> export with the same assertion (<code>ac849eb</code> against <code>8dc32ab</code>), so it is pre-existing. <code>test/land-pr.test.js</code> (618 s) and <code>test/push-guard.test.js</code> failed at file level under the four-way load, and the push-permissions file passed in the focused run.</li>
+</ul>
+
+<h2>6. What this row did not do</h2>
+<p>No rule was edited, added or restyled: the 48 rule blocks are the source file's own text and the pin's total did
+not move. No other surface was lifted; the programme's other fourteen are later rows. No JavaScript changed. The
+one non-CSS edit outside the sheet set is the surface list, which the split's own review gate checks against the
+page, and the pin, which records the sheet set the page links today.</p>
+
+<h2>7. Reproduce</h2>
+<pre>node tools/verify-pipeline-window-surface.mjs --control --json docs/reports/pipeline-window-surface.json
+node tools/verify-css-split.mjs --stream
+node --test test/css-split-pin.test.js</pre>
+<p>The harness needs Playwright; when it is absent it exits 2 and says the browser half did not run, never a pass.
+The before root is exported under the system's temporary directory and removed on the next run.</p>
+
+</main>
+</body>
+</html>
