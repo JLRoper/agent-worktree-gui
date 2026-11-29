@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The shape gate stops judging generated data</title>
+<style>
+  body { margin: 0; padding: 32px 40px 64px; background: #0d1117; color: #d7dee9;
+         font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 1080px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; color: #f0f6ff; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f0f6ff; border-bottom: 1px solid #232b36; padding-bottom: 6px; }
+  p, li { margin: 8px 0; }
+  .sub { color: #8f9bab; font-size: 13px; margin-bottom: 26px; }
+  code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; color: #9fd1ff; }
+  pre { background: #121821; border: 1px solid #232b36; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; color: #c9d4e2; }
+  pre b { color: #ffb4b4; font-weight: 600; }
+  pre i { color: #8be6a8; font-style: normal; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #212936; vertical-align: top; }
+  th { color: #a9b6c6; font-weight: 600; background: #121821; }
+  td.n { text-align: right; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .ok { color: #7ee2a0; } .bad { color: #ff9d9d; } .dim { color: #8f9bab; }
+  .box { border: 1px solid #232b36; border-left: 3px solid #5aa9ff; background: #111823; border-radius: 4px;
+         padding: 12px 16px; margin: 16px 0; }
+  ul { padding-left: 22px; }
+</style>
+</head>
+<body>
+
+<h1>The shape gate stops judging generated data</h1>
+<div class="sub">
+  agent-worktree-gui, branch <code>wtgui/read-row-710-s-detail-first-796c3b</code>, rebased onto
+  <code>origin/main</code> at <code>d5d727ce</code> (package 1.199.11), this landing carries 1.199.12. Measured 2026-11-29 on this tree.
+</div>
+
+<div class="box">
+  <b>The claim.</b> <code>tools/docs-shape-scan.mjs</code> reported 815 new hits at this base and 795 of them were one
+  file, <code>docs/reports/module-surface-seams.json</code>. Those 795 were not defects: the file is a JSON report a
+  tool writes, and its <code>"token"</code> keys name CSS design tokens, not credentials. The scanner now has an
+  explicit rule that says a generated JSON report under <code>docs/reports</code> is data and not prose, prints the
+  file as <code>not judged</code> with the reason on every run, and judges everything else exactly as before. The 20
+  hits that were real were cleared with the repo's own scrubber. The gate reads 0 new and exits 0, a clean page
+  passes, and a page that holds a shape still fails.
+</div>
+
+<h2>1. Measured before any change</h2>
+
+<pre>node tools/docs-shape-scan.mjs docs --check   (at b1cc4c66, before the rebase)
+scanned 485 files: 12 with hits, address 0, digit-run 40, credential 832,
+<i>872 hits total (57 justified, </i><b>815 new</b><i>, 0 stale)</i>
+exit 1</pre>
+
+<p>Per file, exactly as the scanner printed it. The three files with the most new hits are marked.</p>
+
+<table>
+  <tr><th>file</th><th>address</th><th>digit-run</th><th>credential</th><th>justified</th><th>new</th></tr>
+  <tr><td><b>docs/reports/module-surface-seams.json</b></td><td class="n">0</td><td class="n">0</td><td class="n">795</td><td class="n">0</td><td class="n bad">795</td></tr>
+  <tr><td><b>docs/reports/console-gate-band-452.html</b></td><td class="n">0</td><td class="n">8</td><td class="n">0</td><td class="n">0</td><td class="n bad">8</td></tr>
+  <tr><td><b>docs/reports/token-fixture-547-2026-11-28.html</b></td><td class="n">0</td><td class="n">0</td><td class="n">3</td><td class="n">0</td><td class="n bad">3</td></tr>
+  <tr><td>docs/reports/chip-edit-cut-2026-11-28.html</td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">2</td></tr>
+  <tr><td>docs/reports/collisions-cut-book-2026-11-28.html</td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">2</td></tr>
+  <tr><td>docs/reports/wave-lanes-cut-2026-11-28.html</td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">2</td></tr>
+  <tr><td>docs/reports/assistant-briefing-cut-2026-11-28.html</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">1</td></tr>
+  <tr><td>docs/reports/row-631-staged-reversal-audit-2026-11-28.html</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">1</td></tr>
+  <tr><td>docs/reports/task-pipeline-drive-cut-recheck-2026-11-28.html</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">1</td></tr>
+  <tr><td>docs/pipelines/viz/pipelines-0.68.3.html</td><td class="n">0</td><td class="n">16</td><td class="n">34</td><td class="n">50</td><td class="n ok">0</td></tr>
+  <tr><td>docs/research/demos/vendor/cytoscape.min.js</td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">2</td><td class="n ok">0</td></tr>
+  <tr><td>docs/research/demos/vendor/dagre.min.js</td><td class="n">0</td><td class="n">5</td><td class="n">0</td><td class="n">5</td><td class="n ok">0</td></tr>
+</table>
+
+<h2>2. What each class of hit actually is</h2>
+
+<p>The 815 split into four classes. Only one of them is a defect of the text.</p>
+
+<table>
+  <tr><th>class</th><th>hits</th><th>what it is</th><th>defect?</th></tr>
+  <tr>
+    <td>a <code>"token"</code> key in a generated JSON report</td>
+    <td class="n">795</td>
+    <td>the report is written by <code>tools/module-surface-map.mjs</code> at <code>--json</code>
+      (<code>tools/module-surface-map.mjs:676</code>); 2,353 of its lines are <code>"token"</code> fields holding a
+      CSS class name, of which 1,861 are distinct names and 2,350 are kebab-case identifiers such as
+      <code>pulse-dot</code>. The word names a CSS design token. The value is a class name that happened to be twelve
+      characters or longer, which is the length at which <code>isCredentialValue</code> accepts a bare word.</td>
+    <td class="bad">no. It is a file the scanner should not judge</td>
+  </tr>
+  <tr>
+    <td>digits inside a sha256 or sha1 digest</td>
+    <td class="n">13</td>
+    <td>an eleven or more digit run that sits inside a longer hex token, for example a digest quoted as provenance in
+      a landed report. The run is bounded by hex letters on both sides, so it is not a naked number.</td>
+    <td>yes, as the scanner reads text: a real hit, and the scrubber has a digest rewrite for it</td>
+  </tr>
+  <tr>
+    <td>a long decimal fraction of a measured px value</td>
+    <td class="n">8</td>
+    <td>a float printed at full precision in <code>docs/reports/console-gate-band-452.html</code>, thirteen digits
+      after the decimal point, in lines that assert a console band's room at 90 and 110 percent zoom.</td>
+    <td>yes. A real hit, and rounding to six places keeps the measurement</td>
+  </tr>
+  <tr>
+    <td>a credential-shaped snippet in a fixture report</td>
+    <td class="n">3</td>
+    <td><code>docs/reports/token-fixture-547-2026-11-28.html</code> quotes three code lines whose prose above them
+      names the value as a test fixture the row suggested.</td>
+    <td>yes as a shape, but the page's subject is that value</td>
+  </tr>
+</table>
+
+<div class="box">
+  <b>The dominant class is not a defect.</b> 795 of 815 new hits, 97.5 per cent, came from one generated data file
+  whose field name was read as a credential key. The remaining 20 were real hits of the three shapes. Nothing in this
+  change reformats those 20 into silence or adds the JSON file to an allow list.
+</div>
+
+<h2>3. The rule, and the reason beside it</h2>
+
+<p>A path rule with a parse as its guard, in <code>tools/docs-shape-scan.mjs:93</code>, quoted as it stands:</p>
+
+<pre>const GENERATED_DATA_RULES = [
+  {
+    id: "report-json",
+    // docs/reports/&lt;name&gt;.json, whether the scan was handed a relative or an absolute path.
+    pattern: /(^|\/)docs\/reports\/[^/]+\.json$/,
+    reason:
+      <i>"machine-generated data: a tool writes JSON records here, so its lines are fields and not the prose the three shapes describe"</i>,
+  },
+];</pre>
+
+<p><code>generatedDataRule()</code> at <code>tools/docs-shape-scan.mjs:108</code> applies it only when the file also
+parses as JSON. A prose file wearing the name, or a half-written report, is judged like any other text. The rule is
+not a baseline entry: nothing about the file is recorded as justified, and no hit is claimed to have been examined.</p>
+
+<p>The skip is printed on every run, including the summary count, so a reader sees what was left out and why
+(<code>tools/docs-shape-scan.mjs:475</code> and <code>:503</code>):</p>
+
+<pre>docs/reports/module-surface-seams.json  <i>not judged  report-json</i>  machine-generated data: a tool writes JSON records here, so its lines are fields and not the prose the three shapes describe
+scanned 488 files (<i>487 judged, 1 not judged as generated data</i>): 4 with hits, address 0, digit-run 23, credential 37, 60 hits total (60 justified, 0 new, 0 stale)</pre>
+
+<p>The rule is about the file's role, not about the words in it. A JSON file anywhere else is still judged: see
+<code>test/docs-shape-scan.test.js:110</code>, where the same record under <code>docs/assets</code> reports a hit
+while the copy under <code>docs/reports</code> is named as not judged, and <code>:139</code>, where a
+<code>docs/reports</code> JSON that does not parse is still judged.</p>
+
+<h2>4. The 20 that were real, cleared where they were</h2>
+
+<p>They were cleared with the repo's own rewrite tool, <code>tools/docs-shape-scrub.mjs</code>, not by hand and not by
+a baseline entry for the pages. It rewrites only the hit, proves the line holds no shape afterwards, and nothing is
+dropped:</p>
+
+<pre>node tools/docs-shape-scrub.mjs docs/reports/console-gate-band-452.html ... 8 files
+docs/reports/console-gate-band-452.html  8 -&gt; 0  (8 edits: decimal 8)
+docs/reports/chip-edit-cut-2026-11-28.html  2 -&gt; 0  (digest 2)
+docs/reports/collisions-cut-book-2026-11-28.html  2 -&gt; 0  (digest 2)
+docs/reports/assistant-briefing-cut-2026-11-28.html  1 -&gt; 0  (digest 2)
+docs/reports/wave-lanes-cut-2026-11-28.html  2 -&gt; 0  (digest 6)
+docs/reports/row-631-staged-reversal-audit-2026-11-28.html  1 -&gt; 0  (digest 22)
+docs/reports/task-pipeline-drive-cut-recheck-2026-11-28.html  1 -&gt; 0  (digest 1)
+scrubbed 8 files: <i>20 hits -&gt; 0 remaining, 46 edits</i></pre>
+
+<p>Two rewrites, at the line that held the hit. The left column describes the bytes that were there, so this page does
+not carry the shape it is about:</p>
+
+<pre>a measured room printed at thirteen decimal places  -&gt;  room=<i>725.298611</i>   (six places, rounded from the seventh)
+a 64 character digest written as one run            -&gt;  <i>4ac7cc14-18636896-6d1cf64f-eede85fe-6ab3b583-2b3f25cb-6005269c-60fa6560</i></pre>
+
+<p>The decimal is rounded from thirteen places to six, and the digest is grouped in eights so it still reads as one
+identifier: join the groups and the original is recovered. Neither page loses a claim, and both are still checked by
+the gate on every run.</p>
+
+<p>The three fixture snippets were the one case the scrubber could not take: it would have written
+<code>"[masked]"</code> into a page whose own sentence names that value as the fixture, and the page would then
+contradict itself. They are the only baseline entries this change adds, one per hit, at
+<code>tools/docs-shape-baseline.json:348</code>, <code>:354</code> and <code>:360</code>, with the reason that the
+report is about that fixture value and masking it would make the page false. That file is
+<code>tools/docs-shape-baseline.json</code>, not <code>tools/absolute-paths.allow</code>.</p>
+
+<h2>5. After, per file, and the gate's own answers</h2>
+
+<pre>node tools/docs-shape-scan.mjs docs --check
+docs/reports/module-surface-seams.json  not judged  report-json  ...
+docs/pipelines/viz/pipelines-0.68.3.html  address 0  digit-run 16  credential 34  justified 50  new 0
+docs/research/demos/vendor/cytoscape.min.js  address 0  digit-run 2  credential 0  justified 2  new 0
+docs/research/demos/vendor/dagre.min.js  address 0  digit-run 5  credential 0  justified 5  new 0
+docs/reports/token-fixture-547-2026-11-28.html  address 0  digit-run 0  credential 3  justified 3  new 0
+scanned 488 files (487 judged, 1 not judged as generated data): 4 with hits, address 0,
+<i>60 hits total (60 justified, </i><b>0 new</b><i>, 0 stale)</i>
+exit 0</pre>
+
+<p>Before: 872 hits, 815 new, exit 1. After: 60 hits, 0 new, 0 stale, exit 0. The eight pages the scrubber touched
+now report no hits at all; the one credential file left in the output is the fixture page, justified with its three
+reasons.</p>
+
+<table>
+  <tr><th>gate run</th><th>answer</th><th>what it proves</th></tr>
+  <tr>
+    <td><code>node tools/docs-shape-scan.mjs docs --check</code></td>
+    <td class="ok">exit 0, 0 new</td>
+    <td>the whole docs tree is green, and the one skipped file is named</td>
+  </tr>
+  <tr>
+    <td><code>node tools/docs-shape-scan.mjs docs/reports/ai-factory-poc-2026-11-09.html --check</code></td>
+    <td class="ok">exit 0, 0 hits</td>
+    <td>a docs page that genuinely passes still passes, on its own file</td>
+  </tr>
+  <tr>
+    <td><code>node tools/docs-shape-scan.mjs docs/pipelines/viz/pipelines-0.68.3.html --no-baseline --check</code></td>
+    <td class="bad">exit 1, 50 new</td>
+    <td>the detector is untouched: take the baseline away and a page that holds shapes still fails the gate</td>
+  </tr>
+  <tr>
+    <td><code>node --test test/docs-shape-scan.test.js</code></td>
+    <td class="ok">12 pass, 0 fail</td>
+    <td>the rule, its parse guard, its scope outside <code>docs/reports</code>, and the three existing rewrites</td>
+  </tr>
+</table>
+
+<h2>6. What this change does not do</h2>
+
+<ul>
+  <li>It does not add <code>docs/reports/module-surface-seams.json</code> to
+    <code>tools/docs-shape-baseline.json</code>. No hit in that file is called justified; the file is named as data and
+    not read.</li>
+  <li>It does not reformat the 795 hits. The JSON is byte-identical to the base, still the report the tool writes.</li>
+  <li>It does not widen to all JSON. Only <code>docs/reports/&lt;name&gt;.json</code> and only when it parses, so a
+    record under <code>docs/assets</code> or a broken report is judged as before.</li>
+  <li>It does not touch <code>tools/absolute-paths.allow</code>, which row 719 owns.</li>
+</ul>
+
+<p class="dim">Measured by running each command above in this worktree on 2026-11-29, on the branch and base commit above.</p>
+
+</body>
+</html>
