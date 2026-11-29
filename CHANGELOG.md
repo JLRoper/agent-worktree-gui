@@ -4,16 +4,24 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-827 releases from v0.1.0 (2026-10-20) to v1.202.9 (2026-11-29), 2940 commits between the tags. Every release is anchored by an
+828 releases from v0.1.0 (2026-10-20) to v1.202.10 (2026-11-29), 2941 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.10 — 2026-11-29 · 1 commit
+
+[`06c2f31`](https://github.com/JLRoper/agent-worktree-gui/commit/06c2f31b8f4ccbbcdd9c28b710668547bd6f7ec9) · [compare v1.202.9...v1.202.10](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.9...v1.202.10)
+
+### Docs & tests
+
+- docs: render the changelog for 1.202.4 through 1.202.9 (#998) ([`06c2f31`](https://github.com/JLRoper/agent-worktree-gui/commit/06c2f31b8f4ccbbcdd9c28b710668547bd6f7ec9))
 
 ## v1.202.9 — 2026-11-29 · 1 commit
 
