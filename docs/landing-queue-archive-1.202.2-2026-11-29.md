@@ -1,4 +1,4 @@
-# Landing note - the queue archive (1.202.1)
+# Landing note - the queue archive (1.202.2)
 
 ## The trim, quoted
 
@@ -94,4 +94,4 @@ No other suite was run: the change touches `lib/assistant/queue.js` and its own 
 
 ## Landing shape
 
-This tree's LANDING line names the turnover branch `20261129_0522_TASK-743_the-queue-drops-done-row` as the destination, local only, with no push and no pull request: the reader decides when that branch lands. The version is bumped and tagged together (`1.202.1`, tag `v1.202.1`) so `npm run verify:version-tags` stays green, and the tag is not pushed (the bump runs with `--no-claim`).
+This tree's LANDING line names the turnover branch `20261129_0522_TASK-743_the-queue-drops-done-row` as the destination, local only, with no push and no pull request: the reader decides when that branch lands. The version is bumped and tagged together (`1.202.2`, tag `v1.202.2`) so `npm run verify:version-tags` stays green, and the tag is not pushed (the bump runs with `--no-claim`). 1.202.1 was already anchored by another branch when the bump ran, so the bump skipped to 1.202.2.
