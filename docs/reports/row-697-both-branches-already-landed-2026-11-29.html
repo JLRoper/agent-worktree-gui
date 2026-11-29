@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 697 - both branches are on origin and both already landed</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1c1f25;
+    --line: #2c313a;
+    --ink: #e6e8ec;
+    --dim: #9aa3af;
+    --good: #6fcf8b;
+    --warn: #e5b567;
+    --code: #0f1115;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 28px 72px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 38px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 8px; }
+  p { margin: 10px 0; }
+  .sub { color: var(--dim); margin: 0 0 22px; }
+  .tag { display: inline-block; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 1px 9px; margin-right: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; }
+  code { background: var(--code); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.45; }
+  pre code { border: 0; padding: 0; background: none; }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  .dim { color: var(--dim); }
+  ul, ol { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 5px 0; }
+  .verdict { font-weight: 600; }
+  footer { margin-top: 44px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 697 - both branches are on origin and both already landed</h1>
+<p class="sub">Measured 2026-11-29 01:00 EST against <code>origin/main</code> at <code>d5d727ce</code>, package version 1.199.11 (<code>package.json:3</code>).</p>
+
+<div class="card">
+  <p><span class="tag">Correction</span>The row was filed as "re-gate and land the two old local-only branches". The branches are not local-only: both are on origin at the shas the row names, and both were already landed on 2026-11-20. There is nothing to rebase, bump, re-gate, push or land for either of them, and no open pull request existed to close.</p>
+  <p>The row's own ruling - the tree-list cache goes first and the reviewed-chip rides with it - was the order the two pull requests actually merged in: PR #804 at 02:56:10Z, PR #805 at 03:08:24Z, 12 minutes and 14 seconds apart.</p>
+</div>
+
+<h2>1. The claim, and what the repository says</h2>
+<table>
+  <tr><th>Claim in the row</th><th>Measured</th></tr>
+  <tr>
+    <td>The two branches are local-only, so the landing is a private cleanup.</td>
+    <td>Both exist on <code>origin</code>: <code>origin/wtgui/board-the-tree-list-is-cached-so-a-hard-44fb15</code> at <code>a1ca9ad7</code> and <code>origin/wtgui/the-reviewed-chip-becomes-a-toggle-in-68a39e</code> at <code>5f041eeb</code>.</td>
+  </tr>
+  <tr>
+    <td>Both need re-gating, a rebase and a landing.</td>
+    <td>Both were landed: PR <strong>#804</strong> MERGED as <code>08ab8093</code> (cache), PR <strong>#805</strong> MERGED as <code>dcd7960b</code> (chip). Both merge commits are ancestors of <code>origin/main</code>.</td>
+  </tr>
+  <tr>
+    <td>The cache branch "declares 1.126.1" (quoted from an older card).</td>
+    <td>The branch tip declares <strong>1.131.0</strong> (<code>origin/wtgui/board-the-tree-list-is-cached-so-a-hard-44fb15:package.json:3</code>); the chip tip declares <strong>1.132.0</strong>.</td>
+  </tr>
+  <tr>
+    <td>Main is 1.197.7.</td>
+    <td><code>origin/main</code> is <code>d5d727ce</code> at <strong>1.199.11</strong> tonight.</td>
+  </tr>
+</table>
+
+<h2>2. What each branch changes against current main</h2>
+<p>Each measurement is <code>git diff --stat origin/main...&lt;branch&gt;</code>: the three-dot form, so the comparison is against the merge base and only the branch's own work is counted, not main's sixty releases of movement since.</p>
+
+<h3>Cache branch - wtgui/board-the-tree-list-is-cached-so-a-hard-44fb15</h3>
+<pre><code>18 files changed, 1358 insertions(+), 37 deletions(-)
+
+M  lib/paths.js                        M  public/app.js
+M  lib/scheduler.js                    M  public/board-scaffold.js
+M  lib/store.js                        M  public/chart.css
+A  lib/tree-cache.js                   M  public/core/dom-format.js
+M  package.json                       M  public/core/sse.js
+                                     M  public/index.html
+                                     M  public/render-jobs.js
+                                     M  public/render-projects.js
+                                     M  public/settings.js
+M  server.js                          A  test/tree-cache-reconcile.test.js
+                                     A  test/tree-cache.test.js
+                                     A  test/tree-list-row-rule.test.js</code></pre>
+<p>The work is a server-side cache of the last successful tree scan (<code>lib/tree-cache.js</code>, new at 336 lines), a scheduler and store that read and reconcile it, a <code>server.js</code> half that serves it, and a client half that paints the cached list before the first scan replaces it.</p>
+
+<h3>Chip branch - wtgui/the-reviewed-chip-becomes-a-toggle-in-68a39e</h3>
+<pre><code>15 files changed, 656 insertions(+), 42 deletions(-)
+
+M  CHANGELOG.md                        M  lib/chart-columns.js
+A  docs/reports/assets/reviewed-chip-toggle/01-control-open.png
+A  docs/reports/assets/reviewed-chip-toggle/02-chip-on.png
+A  docs/reports/assets/reviewed-chip-toggle/03-chip-off.png
+A  docs/reports/assets/reviewed-chip-toggle/04-after-reload.png
+A  docs/reports/assets/reviewed-chip-toggle/05-chip-on-again.png
+M  docs/using-the-board.md             M  package.json
+M  public/charts.js                    M  public/index.html
+M  public/render-projects.js           M  test/chart-columns.test.js
+M  test/review-lane.test.js            A  tools/verify-reviewed-chip.mjs</code></pre>
+<p>The work makes the amber reviewed mark and its pass in the row's name line one more switch in the chart's column control, stored with the hidden columns, plus the live gate that drives it at 1440x900.</p>
+
+<h2>3. Verdicts</h2>
+
+<div class="card">
+  <p><span class="verdict">Cache branch: superseded - already on main.</span> Landed in its place by PR #804, merge commit <code>08ab8093</code> "The tree list is cached: a boot paints the last successful scan, then replaces it in place" (merged 2026-11-20T02:56:10Z).</p>
+  <p>The branch tip's tree is identical to that merge commit - <code>git diff a1ca9ad7 08ab8093</code> prints nothing, no files, no lines. <code>git cherry origin/main</code> marks all 9 of the branch's commits <code>-</code> (an equivalent patch is already in main), none <code>+</code>. The cache file is still current at main's tip: <code>origin/main:lib/tree-cache.js</code> and <code>origin/wtgui/board-the-tree-list-is-cached-so-a-hard-44fb15:lib/tree-cache.js</code> are the same blob, <code>344bdd2d</code>.</p>
+  <p>Nothing to close and nothing to delete: the pull request is already MERGED, and its content is provably on main by the empty diff above.</p>
+</div>
+
+<div class="card">
+  <p><span class="verdict">Chip branch: superseded - already on main.</span> Landed in its place by PR #805, merge commit <code>dcd7960b</code> "The reviewed chip becomes a switch in the chart's column control" (merged 2026-11-20T03:08:24Z).</p>
+  <p>The branch tip's tree is identical to that merge commit - <code>git diff 5f041eeb dcd7960b</code> is empty. <code>git cherry origin/main</code> marks all 8 commits <code>-</code>. The switch is still on main's tip at <code>origin/main:lib/chart-columns.js:26</code> (<code>CHART_CHIP_IDS = ["reviewed"]</code>), and the gate that drives it is still at <code>origin/main:tools/verify-reviewed-chip.mjs</code>.</p>
+  <p>Main later refined the same control without removing it: <code>0f7703a7</code> at 1.142.0 gave the row's result chip a column of its own, so the two review chips stop crowding the name; <code>lib/chart-columns.js:18-26</code> still declares the reviewed chip as a chip toggle and says so. The branch's last fix - the gate's header naming the npm root without a machine path - reached main as a later edit to the same file, which is why the whole-branch comparison shows only that one line of drift at the landing and none at main's tip.</p>
+  <p>Nothing to close and nothing to delete: the pull request is already MERGED, and its content is provably on main by the empty diff above.</p>
+</div>
+
+<h2>4. Why the row's ruling is not work left over</h2>
+<p>The row ordered the cache first and the chip with it. The record shows that is exactly what happened:</p>
+<table>
+  <tr><th>#</th><th>Branch</th><th>State</th><th>Merged</th><th>Merge commit</th></tr>
+  <tr><td>804</td><td>cache</td><td class="good">MERGED</td><td>2026-11-20T02:56:10Z</td><td><code>08ab8093</code></td></tr>
+  <tr><td>805</td><td>chip</td><td class="good">MERGED</td><td>2026-11-20T03:08:24Z</td><td><code>dcd7960b</code></td></tr>
+</table>
+<p>Both merge commits pass <code>git merge-base --is-ancestor &lt;sha&gt; origin/main</code> today, so neither branch is a claim on future work: each is a record of work already delivered.</p>
+
+<h2>5. What this run changed</h2>
+<ul>
+  <li>The row's detail gained a correction paragraph with the two origin shas, the two merged pull requests and their merge commits, the real declared versions, and <code>origin/main</code>'s tip at read time. It was written through the panel's queue route (<code>POST /api/assistant/queue</code>, action <code>note</code>, append), not by editing a state file.</li>
+  <li>This page records the measurements and the verdicts.</li>
+  <li>Neither branch was rebased, bumped, pushed or landed; no remote branch was deleted.</li>
+</ul>
+
+<h2>6. Reproduce</h2>
+<pre><code>git diff --stat origin/main...origin/wtgui/board-the-tree-list-is-cached-so-a-hard-44fb15
+git diff --stat origin/main...origin/wtgui/the-reviewed-chip-becomes-a-toggle-in-68a39e
+git diff a1ca9ad7 08ab8093
+git diff 5f041eeb dcd7960b
+git cherry origin/main origin/wtgui/board-the-tree-list-is-cached-so-a-hard-44fb15
+git cherry origin/main origin/wtgui/the-reviewed-chip-becomes-a-toggle-in-68a39e
+gh pr view 804 --json state,mergeCommit,mergedAt
+gh pr view 805 --json state,mergeCommit,mergedAt</code></pre>
+
+<footer>
+  Row 697 evidence page. Written 2026-11-29 by assistant-3 in
+  <code>.worktrees/read-row-697-s-detail-first-then-correct-5f0067</code>.
+  Every count and sha above comes from the commands in section 6, run on this tree.
+</footer>
+
+</main>
+</body>
+</html>
