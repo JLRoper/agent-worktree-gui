@@ -94,7 +94,7 @@ import { PermissionsHistory } from "./lib/permissions-history.js";
 // The run's half of the permission history: an approval a RUN is parked on never reaches the CLI transport, so this
 // is what writes it to the store the header's popup reads, and what routes the popup's press back to the run
 // (lib/run-permissions.js).
-import { createRunApprovalBridge, placeOfJob } from "./lib/run-permissions.js";
+import { createRunApprovalBridge, placementLookups, placeOfJob } from "./lib/run-permissions.js";
 import { RemoteWrites, POLICIES, DEFAULT_POLICY, policyFrom, policyForProject, policyLabel, allowPushWithoutAskingFor } from "./lib/remote-writes.js";
 import {
   PUSH_CHOICES,
@@ -1656,7 +1656,7 @@ function approvalWhere(thread) {
   if (!job) return {};
   // ONE placement for both feeds (lib/run-permissions.js `placeOfJob`): a transport request and a run's own request
   // name the same turn, tree and assistant in the same words, because both read the job's own record.
-  const place = placeOfJob(job);
+  const place = placeOfJob(job, placementLookups(jobs));
   return {
     ...place,
     assistantName: place.assistantId ? jobs.assistantNameFor?.(place.assistantId) || "" : "",
@@ -2397,6 +2397,10 @@ jobs.onTurnSettled = (settle) => waveDriver.advanceSettle(settle);
 // split and carries no `assistantId` of its own.
 jobs.assistantNameFor = (id) => assistant.assistants.find((a) => String(a.id) === String(id))?.name || null;
 jobs.assistantIdForThread = (thread) => assistant.assistantIdForThread(thread);
+// The same records answer a PLACEMENT (lib/run-permissions.js `placeOfJob`): a permission record is scoped by the
+// assistant that owns the run's thread or the tree it stands in, so a TO-started run with no stamp of its own is
+// never written unscoped.
+jobs.assistantIdForJob = (j) => assistant.assistantIdForJob(j);
 // WHERE A CUT'S QUESTION GOES. A selection of the third base-ref kind that finds no qualifying branch refuses the cut
 // and asks the reader (lib/turnover-base.js `turnoverBaseQuestion`); this is the card it is asked on - the assistant's
 // own alerts list, at the `question` rule's level, carrying the reason every local branch was refused. A board with no
