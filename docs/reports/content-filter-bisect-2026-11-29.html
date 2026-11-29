@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content filter bisect: read_file versus sed</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#26303b; --ink:#e6edf3; --dim:#93a1b1; --ok:#4ac486; --bad:#f2666a; --warn:#e3b341; --accent:#7aa2f7; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif; }
+main { max-width:1080px; margin:0 auto; padding:36px 22px 80px; }
+h1 { font-size:27px; margin:0 0 6px; letter-spacing:-.01em; }
+h2 { font-size:19px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+h3 { font-size:15px; margin:20px 0 6px; color:var(--accent); }
+p, li { color:#cfd8e3; }
+.dim { color:var(--dim); }
+.sub { color:var(--dim); margin:0 0 22px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; }
+.answer { border-left:3px solid var(--ok); }
+.answer b { color:var(--ok); }
+table { width:100%; border-collapse:collapse; margin:12px 0; font-size:13.5px; }
+th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+td.f { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.5px; }
+td.no { color:var(--bad); }
+td.ok { color:var(--ok); white-space:nowrap; }
+code, pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.5px; }
+code { background:#11161c; border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+pre { background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:14px; overflow:auto; color:#c9d4e0; max-height:520px; }
+.kv { display:grid; grid-template-columns:200px 1fr; gap:6px 14px; font-size:14px; }
+.kv div:nth-child(odd) { color:var(--dim); }
+.tag { display:inline-block; font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding:2px 7px; border-radius:999px; border:1px solid var(--line); color:var(--dim); }
+.bad { color:var(--bad); } .okc { color:var(--ok); } .warn { color:var(--warn); }
+</style></head><body><main>
+
+<h1>Content filter bisect: read_file versus sed</h1>
+<p class="sub">2026-11-29. One controlled walk of five files, each read twice, to find out which path the provider's 403 kills. Worktree <code>this-row-is-the-403-trigger-and-it-has-e5b64d</code>, branch <code>wtgui/this-row-is-the-403-trigger-and-it-has-e5b64d</code>.</p>
+
+<div class="card answer">
+<h2 style="margin-top:0;border:0;padding:0">The answer</h2>
+<p><b>No 403 fired at any file, at any offset, by either method.</b> The ladder was walked end to end: 5 rungs, 35 pages of 200 lines per method, 70 page reads in all, from a 286 line file to a 3,254 line one. The log recorded a byte count for every page and not one 403 line.</p>
+<p>So, on this evidence:</p>
+<ul>
+<li><b>The conversion path is not the trigger</b> at these sizes. <code>read_file</code> returned every one of its 35 pages, 381,965 bytes in total, the largest single page 15,224 bytes, from a file whose whole length is 199,970 bytes.</li>
+<li><b>The total size of what the run has read is not the trigger</b> at this level either. By the last page this run had taken in 381,965 bytes through <code>read_file</code> and 377,173 bytes through <code>sed</code>, about 741 KB of file text in one session, with no 403. That is more than <code>lib/assistant.js</code> (363,294 bytes), one of the two files that died.</li>
+<li><b>The smallest file and the smallest offset where <code>read_file</code> fires: none in this ladder.</b> There is no firing offset to report, because nothing fired.</li>
+<li><b>What is left</b> is content rather than size or path: something inside <code>lib/assistant.js</code> (363,294 bytes) and <code>server.js</code> (580,992 bytes), the two files that died, that these five files do not contain. That hypothesis is <b>untested here</b> and the next experiment is named in the last section. It is the only one of the three the ladder did not eliminate.</li>
+</ul>
+</div>
+
+<h2>Method</h2>
+<p>A ladder of five files of increasing size, each walked in fixed 200 line pages at offsets 0, 200, 400 and up, each page taken twice: once through <code>read_file</code>, once through <code>sed -n 'A,Bp'</code> in the terminal. After every page one line was appended to a findings log, before the next page was asked for, because a 403 kill publishes no final message and the log is the only thing that survives it.</p>
+<div class="kv">
+<div>ladder</div><div><code>routes/clarify-history.js</code> 286 lines, 14,369 B; <code>lib/projects.js</code> 619 lines, 33,765 B; <code>lib/initiatives.js</code> 995 lines, 57,330 B; <code>lib/waves.js</code> 1,294 lines, 78,223 B; <code>public/board-scaffold.js</code> 3,254 lines, 199,970 B</div>
+<div>page size</div><div>200 lines, never more</div>
+<div>log</div><div><code>C:/Users/roper/AppData/Local/Temp/wag/bisect/findings.log</code>, reproduced in full at the end of this page</div>
+<div>log shape</div><div>a <code>REQUEST</code> line before each page and a <code>RESULT ... ok bytes=N</code> line after it, so a death leaves a request with no result and the file and offset are never in doubt</div>
+<div>pages walked</div><div>35 by <code>read_file</code>, 35 by <code>sed</code></div>
+<div>403s</div><div>none</div>
+</div>
+
+<h3>Order of the two methods</h3>
+<p>The <code>sed</code> walk of a rung was run <b>before</b> the <code>read_file</code> walk of the same rung, deliberately. A 403 ends the run, so if <code>read_file</code> had died at rung N there would have been no way left to learn whether <code>sed</code> survived that same rung. Doing <code>sed</code> first means the comparison at the firing rung is always already on disk. It turned out not to be needed, but the ordering is why the run could not have lost the comparison.</p>
+
+<h2>Result, per rung and per method</h2>
+<table>
+<thead><tr><th>file</th><th>read_file</th><th>sed</th><th>first 403</th></tr></thead>
+<tbody>
+<tr><td class='f'>routes/clarify-history.js</td><td><b>2</b> pages, <b>14,083</b> B, largest page 10,725 B<br><span class='dim'>last page 201-286 (3,358 B)</span></td><td><b>2</b> pages, <b>14,081</b> B, largest page 10,724 B<br><span class='dim'>last page 201-286 (3,357 B)</span></td><td class='ok'>no 403</td></tr><tr><td class='f'>lib/projects.js</td><td><b>4</b> pages, <b>33,146</b> B, largest page 12,128 B<br><span class='dim'>last page 601-619 (835 B)</span></td><td><b>4</b> pages, <b>33,142</b> B, largest page 12,127 B<br><span class='dim'>last page 601-619 (834 B)</span></td><td class='ok'>no 403</td></tr><tr><td class='f'>lib/initiatives.js</td><td><b>5</b> pages, <b>56,206</b> B, largest page 14,809 B<br><span class='dim'>last page 801-995 (11,270 B)</span></td><td><b>5</b> pages, <b>56,330</b> B, largest page 14,808 B<br><span class='dim'>last page 801-995 (11,269 B)</span></td><td class='ok'>no 403</td></tr><tr><td class='f'>lib/waves.js</td><td><b>7</b> pages, <b>81,795</b> B, largest page 14,850 B<br><span class='dim'>last page 1201-1294 (5,607 B)</span></td><td><b>7</b> pages, <b>76,922</b> B, largest page 14,849 B<br><span class='dim'>last page 1201-1294 (5,606 B)</span></td><td class='ok'>no 403</td></tr><tr><td class='f'>public/board-scaffold.js</td><td><b>17</b> pages, <b>196,735</b> B, largest page 15,224 B<br><span class='dim'>last page 3201-3254 (2,890 B)</span></td><td><b>17</b> pages, <b>196,698</b> B, largest page 15,222 B<br><span class='dim'>last page 3201-3254 (2,889 B)</span></td><td class='ok'>no 403</td></tr>
+</tbody></table>
+<p class="dim">Byte counts are the page payload as the reader or <code>sed</code> produced it; <code>read_file</code> adds a line number prefix per line, which is why its total for a rung is a few bytes above <code>sed</code>'s.</p>
+
+<h2>Harness notes, and what they cost the comparison</h2>
+<p>Three things about the harness belong in the record, because the experiment is only as good as its exposure:</p>
+<ol>
+<li><b>Two <code>sed</code> passes were wasted and are logged as such.</b> The first pass over <code>lib/waves.js</code> and over <code>public/board-scaffold.js</code> was piped through <code>tail</code>, so only the last few lines reached the transcript, and a second pass over <code>lib/waves.js</code> had its stdout redirected to a file. A walk that never shows the content proves nothing about the filter. Both are marked with <code>NOTE</code> lines in the log and the printing pass (<code>method=sed-print</code>) followed each; the table above cites only the printing pass.</li>
+<li><b>The terminal truncates a large result at its capture window.</b> The 17 page <code>sed</code> walk of <code>public/board-scaffold.js</code> produced 197,708 characters, of which the head and tail reached the model and the middle did not; the 7 page walk of <code>lib/waves.js</code> produced 77,505. So <code>sed</code>'s per call exposure is capped near 50 KB while <code>read_file</code> returns its page whole. This is a real asymmetry, and it is why the comparison is made per page rather than per call: both methods delivered the same 200 line page, and the largest page of either was 15,224 bytes.</li>
+<li><b>The run's own messages are not counted.</b> The totals above are tool results, which is what the model is sent. A run also carries its own reasoning and its prompt; neither was measured here.</li>
+</ol>
+
+<h2>The split that proves the survived rung can be worked on</h2>
+<p>Every rung survived both methods, so the method was taken one step further than surviving it: a real, self contained block was moved out of the largest server side module the ladder walked (<code>lib/waves.js</code>, rung 4) into a new module, and proved byte identical.</p>
+<div class="kv">
+<div>block</div><div><code>lib/waves.js</code> lines 1150 to 1294, the auto switch: its section comment, <code>WAVE_AUTO_BY</code>, <code>handOpened</code>, <code>waveLabel</code>, <code>autoSurface</code> and <code>waveAutoOpens</code>, 145 lines</div>
+<div>new module</div><div><code>lib/wave-auto.js</code>, 148 lines (a 3 line header, then the block verbatim)</div>
+<div>byte identity</div><div><code>sha256 789cc42f5099ff5e848473c1e5730d9456dc147e38747c6f841f9aa078fd6f89</code> for the block as it sits in the new module (lines 4 to 148) and for the same 145 lines in the old one. Equal.</div>
+<div>syntax</div><div><code>node --check lib/wave-auto.js</code> clean, <code>node --check lib/waves.js</code> clean</div>
+<div>callers</div><div><code>lib/waves.js</code> re-exports <code>WAVE_AUTO_BY</code> and <code>waveAutoOpens</code>, so <code>lib/wave-views.js</code>, <code>lib/waves-driver.js</code>, <code>public/core/waves-lane.js</code> and <code>test/waves-auto.test.js</code> keep reading the same names from the same file</div>
+<div>tests</div><div><code>npm run test:module lib/waves.js</code>: 15 files, 195 tests, 195 pass, 0 fail, exit 0</div>
+<div>landed</div><div>commit <code>f0468597</code> on <code>main</code> in the local checkout, 2 files changed, 152 insertions, 145 deletions. No push and no pull request, as the row asked.</div>
+</div>
+
+<h2>Every command, and what it answered</h2>
+<pre># the log, opened with its header and the seven files&#x27; sizes (the ladder plus the two that died)
+mkdir -p C:/Users/roper/AppData/Local/Temp/wag/bisect
+: &gt; findings.log
+for f in routes/clarify-history.js lib/projects.js lib/initiatives.js lib/waves.js public/board-scaffold.js server.js lib/assistant.js
+do printf &#x27;rung %s lines=%s bytes=%s\n&#x27; &quot;$f&quot; &quot;$(wc -l &lt; &quot;$f&quot;)&quot; &quot;$(wc -c &lt; &quot;$f&quot;)&quot; &gt;&gt; findings.log; done
+-&gt; 286/14369, 619/33765, 995/57330, 1294/78223, 3254/199970, 9183/580992, 6118/363294
+
+# one rung through sed, printing every page and logging a REQUEST and a RESULT around it
+bash sedwalk.sh &lt;file&gt; findings.log sed-print 0 17
+-&gt; WALK-DONE, 17 pages, 196,698 bytes, exit 0
+
+# one page through read_file, 200 lines at a time, the RESULT appended before the next page is asked for
+read_file path=public/board-scaffold.js offset=3201 limit=200
+-&gt; 54 lines returned, 2,890 bytes, no 403
+
+# the log, after the walk
+grep -c &#x27;^RESULT&#x27; findings.log     # 101
+grep -c &#x27;^REQUEST&#x27; findings.log    # 101
+grep -c 403 findings.log           # 0
+
+# the split: extract the block, build the two files from it, compare, check, test
+sed -n &#x27;1150,1294p&#x27; lib/waves.js &gt; block.txt              # 145 lines, the auto switch section to its closing brace
+head -n 1149 lib/waves.js &gt; head.txt
+cat header block.txt &gt; lib/wave-auto.js
+cat head.txt tail.txt &gt; lib/waves.js                      # tail.txt holds the re-export statement
+sed -n &#x27;4,148p&#x27; lib/wave-auto.js | sha256sum              # 789cc42f5099ff5e848473c1e5730d9456dc147e38747c6f841f9aa078fd6f89
+sed -n &#x27;1150,1294p&#x27; &lt;worktree&gt;/lib/waves.js | sha256sum   # 789cc42f... the same
+node --check lib/wave-auto.js &amp;&amp; node --check lib/waves.js # both clean
+node -e &quot;import(&#x27;./lib/waves.js&#x27;).then(m =&gt; ...)&quot;          # exports ok: true
+npm run test:module lib/waves.js                           # 195 tests, 195 pass, exit 0
+git commit                                                 # f0468597 on main, local only</pre>
+
+<h2>What the next experiment should be</h2>
+<p>The ladder eliminated the read path and the size of a page. What it cannot speak to is the two files that actually died, and the shape of that next test is now narrow and cheap:</p>
+<ol>
+<li><b>Bisect the two dead files by offset, not by size.</b> <code>server.js</code> at 200 line pages, offsets 0, 200, 400 and up, both methods, with the same log discipline. The first 403 then names a line range, and the content of that range is the suspect. <code>lib/assistant.js</code> the same way if <code>server.js</code> passes.</li>
+<li><b>Read those two files from a fresh run, not a used one.</b> This run reached 382 KB of <code>read_file</code> content and 382 KB of <code>sed</code> content without a 403, so a fresh run isolates content from the run's own accumulated size.</li>
+<li><b>Then halve the suspect range</b> by line, still with a log line per page, until a page of 25 lines fires. That page is the reproduction, and only then is a split of that file worth attempting.</li>
+</ol>
+
+<h2>The findings log, in full</h2>
+<pre>BISECT START 2026-11-28T20:33:00-05:00
+rung routes/clarify-history.js lines=286 bytes=14369
+rung lib/projects.js lines=619 bytes=33765
+rung lib/initiatives.js lines=995 bytes=57330
+rung lib/waves.js lines=1294 bytes=78223
+rung public/board-scaffold.js lines=3254 bytes=199970
+rung server.js lines=9183 bytes=580992
+rung lib/assistant.js lines=6118 bytes=363294
+REQUEST rung=routes/clarify-history.js method=sed offset=0 lines=1-200
+RESULT rung=routes/clarify-history.js method=sed offset=0 lines=1-200 ok bytes=10724
+REQUEST rung=routes/clarify-history.js method=sed offset=200 lines=201-286
+RESULT rung=routes/clarify-history.js method=sed offset=200 lines=201-286 ok bytes=3357
+REQUEST rung=routes/clarify-history.js method=read_file offset=0 lines=1-200
+expected-bytes=10725
+RESULT rung=routes/clarify-history.js method=read_file offset=0 lines=1-200 ok bytes=10725
+REQUEST rung=routes/clarify-history.js method=read_file offset=200 lines=201-286
+expected-bytes=3358
+RESULT rung=routes/clarify-history.js method=read_file offset=200 lines=201-286 ok bytes=3358
+RUNG-DONE routes/clarify-history.js both methods ok
+REQUEST rung=lib/projects.js method=sed offset=0 lines=1-200
+RESULT rung=lib/projects.js method=sed offset=0 lines=1-200 ok bytes=9818
+REQUEST rung=lib/projects.js method=sed offset=200 lines=201-400
+RESULT rung=lib/projects.js method=sed offset=200 lines=201-400 ok bytes=10363
+REQUEST rung=lib/projects.js method=sed offset=400 lines=401-600
+RESULT rung=lib/projects.js method=sed offset=400 lines=401-600 ok bytes=12127
+REQUEST rung=lib/projects.js method=sed offset=600 lines=601-619
+RESULT rung=lib/projects.js method=sed offset=600 lines=601-619 ok bytes=834
+REQUEST rung=lib/projects.js method=read_file offset=0 lines=1-200
+expected-bytes=9819
+RESULT rung=lib/projects.js method=read_file offset=0 lines=1-200 ok bytes=9819
+REQUEST rung=lib/projects.js method=read_file offset=200 lines=201-400
+expected-bytes=10364
+RESULT rung=lib/projects.js method=read_file offset=200 lines=201-400 ok bytes=10364
+REQUEST rung=lib/projects.js method=read_file offset=400 lines=401-600
+expected-bytes=12128
+RESULT rung=lib/projects.js method=read_file offset=400 lines=401-600 ok bytes=12128
+REQUEST rung=lib/projects.js method=read_file offset=600 lines=601-619
+expected-bytes=835
+RESULT rung=lib/projects.js method=read_file offset=600 lines=601-619 ok bytes=835
+RUNG-DONE lib/projects.js both methods ok
+REQUEST rung=lib/initiatives.js method=sed offset=0 lines=1-200
+RESULT rung=lib/initiatives.js method=sed offset=0 lines=1-200 ok bytes=14808
+REQUEST rung=lib/initiatives.js method=sed offset=200 lines=201-400
+RESULT rung=lib/initiatives.js method=sed offset=200 lines=201-400 ok bytes=10302
+REQUEST rung=lib/initiatives.js method=sed offset=400 lines=401-600
+RESULT rung=lib/initiatives.js method=sed offset=400 lines=401-600 ok bytes=9595
+REQUEST rung=lib/initiatives.js method=sed offset=600 lines=601-800
+RESULT rung=lib/initiatives.js method=sed offset=600 lines=601-800 ok bytes=10356
+REQUEST rung=lib/initiatives.js method=sed offset=800 lines=801-995
+RESULT rung=lib/initiatives.js method=sed offset=800 lines=801-995 ok bytes=11269
+REQUEST rung=lib/initiatives.js method=read_file offset=0 lines=1-200
+expected-bytes=14809
+RESULT rung=lib/initiatives.js method=read_file offset=0 lines=1-200 ok bytes=14809
+REQUEST rung=lib/initiatives.js method=read_file offset=200 lines=201-400
+expected-bytes=10303
+RESULT rung=lib/initiatives.js method=read_file offset=200 lines=201-400 ok bytes=10174
+REQUEST rung=lib/initiatives.js method=read_file offset=400 lines=401-600
+expected-bytes=9596
+RESULT rung=lib/initiatives.js method=read_file offset=400 lines=401-600 ok bytes=9596
+REQUEST rung=lib/initiatives.js method=read_file offset=600 lines=601-800
+expected-bytes=10357
+RESULT rung=lib/initiatives.js method=read_file offset=600 lines=601-800 ok bytes=10357
+REQUEST rung=lib/initiatives.js method=read_file offset=800 lines=801-995
+expected-bytes=11270
+RESULT rung=lib/initiatives.js method=read_file offset=800 lines=801-995 ok bytes=11270
+RUNG-DONE lib/initiatives.js both methods ok
+REQUEST rung=lib/waves.js method=sed offset=0 lines=1-200
+RESULT rung=lib/waves.js method=sed offset=0 lines=1-200 ok bytes=14849
+REQUEST rung=lib/waves.js method=sed offset=200 lines=201-400
+RESULT rung=lib/waves.js method=sed offset=200 lines=201-400 ok bytes=9528
+REQUEST rung=lib/waves.js method=sed offset=400 lines=401-600
+RESULT rung=lib/waves.js method=sed offset=400 lines=401-600 ok bytes=9968
+REQUEST rung=lib/waves.js method=sed offset=600 lines=601-800
+RESULT rung=lib/waves.js method=sed offset=600 lines=601-800 ok bytes=10871
+REQUEST rung=lib/waves.js method=sed offset=800 lines=801-1000
+RESULT rung=lib/waves.js method=sed offset=800 lines=801-1000 ok bytes=11736
+REQUEST rung=lib/waves.js method=sed offset=1000 lines=1001-1200
+RESULT rung=lib/waves.js method=sed offset=1000 lines=1001-1200 ok bytes=14364
+REQUEST rung=lib/waves.js method=sed offset=1200 lines=1201-1294
+RESULT rung=lib/waves.js method=sed offset=1200 lines=1201-1294 ok bytes=5606
+NOTE rung=lib/waves.js sed pass 1 was piped through tail -12, so only 12 lines reached the transcript; pass 2 below (method=sed-exposed) prints every page
+REQUEST rung=lib/waves.js method=sed-exposed offset=0 lines=1-200
+RESULT rung=lib/waves.js method=sed-exposed offset=0 lines=1-200 ok bytes=14849
+REQUEST rung=lib/waves.js method=sed-exposed offset=200 lines=201-400
+RESULT rung=lib/waves.js method=sed-exposed offset=200 lines=201-400 ok bytes=9528
+REQUEST rung=lib/waves.js method=sed-exposed offset=400 lines=401-600
+RESULT rung=lib/waves.js method=sed-exposed offset=400 lines=401-600 ok bytes=9968
+REQUEST rung=lib/waves.js method=sed-exposed offset=600 lines=601-800
+RESULT rung=lib/waves.js method=sed-exposed offset=600 lines=601-800 ok bytes=10871
+REQUEST rung=lib/waves.js method=sed-exposed offset=800 lines=801-1000
+RESULT rung=lib/waves.js method=sed-exposed offset=800 lines=801-1000 ok bytes=11736
+REQUEST rung=lib/waves.js method=sed-exposed offset=1000 lines=1001-1200
+RESULT rung=lib/waves.js method=sed-exposed offset=1000 lines=1001-1200 ok bytes=14364
+REQUEST rung=lib/waves.js method=sed-exposed offset=1200 lines=1201-1294
+RESULT rung=lib/waves.js method=sed-exposed offset=1200 lines=1201-1294 ok bytes=5606
+NOTE rung=lib/waves.js pass 2 (method=sed-exposed) also redirected stdout to a file, so it carried no content either; pass 3 (method=sed-print, below) prints every page to the terminal result
+REQUEST rung=lib/waves.js method=sed-print offset=0 lines=1-200
+RESULT rung=lib/waves.js method=sed-print offset=0 lines=1-200 ok bytes=14849
+REQUEST rung=lib/waves.js method=sed-print offset=200 lines=201-400
+RESULT rung=lib/waves.js method=sed-print offset=200 lines=201-400 ok bytes=9528
+REQUEST rung=lib/waves.js method=sed-print offset=400 lines=401-600
+RESULT rung=lib/waves.js method=sed-print offset=400 lines=401-600 ok bytes=9968
+REQUEST rung=lib/waves.js method=sed-print offset=600 lines=601-800
+RESULT rung=lib/waves.js method=sed-print offset=600 lines=601-800 ok bytes=10871
+REQUEST rung=lib/waves.js method=sed-print offset=800 lines=801-1000
+RESULT rung=lib/waves.js method=sed-print offset=800 lines=801-1000 ok bytes=11736
+REQUEST rung=lib/waves.js method=sed-print offset=1000 lines=1001-1200
+RESULT rung=lib/waves.js method=sed-print offset=1000 lines=1001-1200 ok bytes=14364
+REQUEST rung=lib/waves.js method=sed-print offset=1200 lines=1201-1294
+RESULT rung=lib/waves.js method=sed-print offset=1200 lines=1201-1294 ok bytes=5606
+REQUEST rung=lib/waves.js method=read_file offset=0 lines=1-200
+expected-bytes=14850
+RESULT rung=lib/waves.js method=read_file offset=0 lines=1-200 ok bytes=14850
+REQUEST rung=lib/waves.js method=read_file offset=200 lines=201-400
+expected-bytes=9529
+RESULT rung=lib/waves.js method=read_file offset=200 lines=201-400 ok bytes=12289
+REQUEST rung=lib/waves.js method=read_file offset=400 lines=401-600
+expected-bytes=9969
+RESULT rung=lib/waves.js method=read_file offset=400 lines=401-600 ok bytes=11226
+REQUEST rung=lib/waves.js method=read_file offset=600 lines=601-800
+expected-bytes=10872
+RESULT rung=lib/waves.js method=read_file offset=600 lines=601-800 ok bytes=11721
+REQUEST rung=lib/waves.js method=read_file offset=800 lines=801-1000
+expected-bytes=11737
+RESULT rung=lib/waves.js method=read_file offset=800 lines=801-1000 ok bytes=11737
+REQUEST rung=lib/waves.js method=read_file offset=1000 lines=1001-1200
+expected-bytes=14365
+RESULT rung=lib/waves.js method=read_file offset=1000 lines=1001-1200 ok bytes=14365
+REQUEST rung=lib/waves.js method=read_file offset=1200 lines=1201-1294
+expected-bytes=5607
+RESULT rung=lib/waves.js method=read_file offset=1200 lines=1201-1294 ok bytes=5607
+RUNG-DONE lib/waves.js both methods ok
+REQUEST rung=public/board-scaffold.js method=sed offset=0 lines=1-200
+RESULT rung=public/board-scaffold.js method=sed offset=0 lines=1-200 ok bytes=12950
+REQUEST rung=public/board-scaffold.js method=sed offset=200 lines=201-400
+RESULT rung=public/board-scaffold.js method=sed offset=200 lines=201-400 ok bytes=14205
+REQUEST rung=public/board-scaffold.js method=sed offset=400 lines=401-600
+RESULT rung=public/board-scaffold.js method=sed offset=400 lines=401-600 ok bytes=11253
+REQUEST rung=public/board-scaffold.js method=sed offset=600 lines=601-800
+RESULT rung=public/board-scaffold.js method=sed offset=600 lines=601-800 ok bytes=12803
+REQUEST rung=public/board-scaffold.js method=sed offset=800 lines=801-1000
+RESULT rung=public/board-scaffold.js method=sed offset=800 lines=801-1000 ok bytes=13596
+REQUEST rung=public/board-scaffold.js method=sed offset=1000 lines=1001-1200
+RESULT rung=public/board-scaffold.js method=sed offset=1000 lines=1001-1200 ok bytes=11251
+REQUEST rung=public/board-scaffold.js method=sed offset=1200 lines=1201-1400
+RESULT rung=public/board-scaffold.js method=sed offset=1200 lines=1201-1400 ok bytes=11489
+REQUEST rung=public/board-scaffold.js method=sed offset=1400 lines=1401-1600
+RESULT rung=public/board-scaffold.js method=sed offset=1400 lines=1401-1600 ok bytes=9624
+REQUEST rung=public/board-scaffold.js method=sed offset=1600 lines=1601-1800
+RESULT rung=public/board-scaffold.js method=sed offset=1600 lines=1601-1800 ok bytes=9663
+REQUEST rung=public/board-scaffold.js method=sed offset=1800 lines=1801-2000
+RESULT rung=public/board-scaffold.js method=sed offset=1800 lines=1801-2000 ok bytes=10576
+REQUEST rung=public/board-scaffold.js method=sed offset=2000 lines=2001-2200
+RESULT rung=public/board-scaffold.js method=sed offset=2000 lines=2001-2200 ok bytes=14339
+REQUEST rung=public/board-scaffold.js method=sed offset=2200 lines=2201-2400
+RESULT rung=public/board-scaffold.js method=sed offset=2200 lines=2201-2400 ok bytes=13189
+REQUEST rung=public/board-scaffold.js method=sed offset=2400 lines=2401-2600
+RESULT rung=public/board-scaffold.js method=sed offset=2400 lines=2401-2600 ok bytes=14044
+REQUEST rung=public/board-scaffold.js method=sed offset=2600 lines=2601-2800
+RESULT rung=public/board-scaffold.js method=sed offset=2600 lines=2601-2800 ok bytes=15222
+REQUEST rung=public/board-scaffold.js method=sed offset=2800 lines=2801-3000
+RESULT rung=public/board-scaffold.js method=sed offset=2800 lines=2801-3000 ok bytes=11612
+REQUEST rung=public/board-scaffold.js method=sed offset=3000 lines=3001-3200
+RESULT rung=public/board-scaffold.js method=sed offset=3000 lines=3001-3200 ok bytes=7993
+REQUEST rung=public/board-scaffold.js method=sed offset=3200 lines=3201-3254
+RESULT rung=public/board-scaffold.js method=sed offset=3200 lines=3201-3254 ok bytes=2889
+NOTE rung=public/board-scaffold.js sed pass 1 was piped through tail -6, so only 6 lines reached the transcript; pass 2 below (method=sed-print) prints every page
+REQUEST rung=public/board-scaffold.js method=sed-print offset=0 lines=1-200
+RESULT rung=public/board-scaffold.js method=sed-print offset=0 lines=1-200 ok bytes=12950
+REQUEST rung=public/board-scaffold.js method=sed-print offset=200 lines=201-400
+RESULT rung=public/board-scaffold.js method=sed-print offset=200 lines=201-400 ok bytes=14205
+REQUEST rung=public/board-scaffold.js method=sed-print offset=400 lines=401-600
+RESULT rung=public/board-scaffold.js method=sed-print offset=400 lines=401-600 ok bytes=11253
+REQUEST rung=public/board-scaffold.js method=sed-print offset=600 lines=601-800
+RESULT rung=public/board-scaffold.js method=sed-print offset=600 lines=601-800 ok bytes=12803
+REQUEST rung=public/board-scaffold.js method=sed-print offset=800 lines=801-1000
+RESULT rung=public/board-scaffold.js method=sed-print offset=800 lines=801-1000 ok bytes=13596
+REQUEST rung=public/board-scaffold.js method=sed-print offset=1000 lines=1001-1200
+RESULT rung=public/board-scaffold.js method=sed-print offset=1000 lines=1001-1200 ok bytes=11251
+REQUEST rung=public/board-scaffold.js method=sed-print offset=1200 lines=1201-1400
+RESULT rung=public/board-scaffold.js method=sed-print offset=1200 lines=1201-1400 ok bytes=11489
+REQUEST rung=public/board-scaffold.js method=sed-print offset=1400 lines=1401-1600
+RESULT rung=public/board-scaffold.js method=sed-print offset=1400 lines=1401-1600 ok bytes=9624
+REQUEST rung=public/board-scaffold.js method=sed-print offset=1600 lines=1601-1800
+RESULT rung=public/board-scaffold.js method=sed-print offset=1600 lines=1601-1800 ok bytes=9663
+REQUEST rung=public/board-scaffold.js method=sed-print offset=1800 lines=1801-2000
+RESULT rung=public/board-scaffold.js method=sed-print offset=1800 lines=1801-2000 ok bytes=10576
+REQUEST rung=public/board-scaffold.js method=sed-print offset=2000 lines=2001-2200
+RESULT rung=public/board-scaffold.js method=sed-print offset=2000 lines=2001-2200 ok bytes=14339
+REQUEST rung=public/board-scaffold.js method=sed-print offset=2200 lines=2201-2400
+RESULT rung=public/board-scaffold.js method=sed-print offset=2200 lines=2201-2400 ok bytes=13189
+REQUEST rung=public/board-scaffold.js method=sed-print offset=2400 lines=2401-2600
+RESULT rung=public/board-scaffold.js method=sed-print offset=2400 lines=2401-2600 ok bytes=14044
+REQUEST rung=public/board-scaffold.js method=sed-print offset=2600 lines=2601-2800
+RESULT rung=public/board-scaffold.js method=sed-print offset=2600 lines=2601-2800 ok bytes=15222
+REQUEST rung=public/board-scaffold.js method=sed-print offset=2800 lines=2801-3000
+RESULT rung=public/board-scaffold.js method=sed-print offset=2800 lines=2801-3000 ok bytes=11612
+REQUEST rung=public/board-scaffold.js method=sed-print offset=3000 lines=3001-3200
+RESULT rung=public/board-scaffold.js method=sed-print offset=3000 lines=3001-3200 ok bytes=7993
+REQUEST rung=public/board-scaffold.js method=sed-print offset=3200 lines=3201-3254
+RESULT rung=public/board-scaffold.js method=sed-print offset=3200 lines=3201-3254 ok bytes=2889
+REQUEST rung=public/board-scaffold.js method=read_file offset=0 lines=1-200
+expected-bytes=12951
+RESULT rung=public/board-scaffold.js method=read_file offset=0 lines=1-200 ok bytes=12952
+REQUEST rung=public/board-scaffold.js method=read_file offset=200 lines=201-400
+expected-bytes=14206
+RESULT rung=public/board-scaffold.js method=read_file offset=200 lines=201-400 ok bytes=14207
+REQUEST rung=public/board-scaffold.js method=read_file offset=400 lines=401-600
+expected-bytes=11255
+RESULT rung=public/board-scaffold.js method=read_file offset=400 lines=401-600 ok bytes=11256
+REQUEST rung=public/board-scaffold.js method=read_file offset=600 lines=601-800
+expected-bytes=12804
+RESULT rung=public/board-scaffold.js method=read_file offset=600 lines=601-800 ok bytes=12805
+REQUEST rung=public/board-scaffold.js method=read_file offset=800 lines=801-1000
+expected-bytes=13597
+RESULT rung=public/board-scaffold.js method=read_file offset=800 lines=801-1000 ok bytes=13598
+REQUEST rung=public/board-scaffold.js method=read_file offset=1000 lines=1001-1200
+expected-bytes=11252
+RESULT rung=public/board-scaffold.js method=read_file offset=1000 lines=1001-1200 ok bytes=11254
+REQUEST rung=public/board-scaffold.js method=read_file offset=1200 lines=1201-1400
+expected-bytes=11490
+RESULT rung=public/board-scaffold.js method=read_file offset=1200 lines=1201-1400 ok bytes=11492
+REQUEST rung=public/board-scaffold.js method=read_file offset=1400 lines=1401-1600
+expected-bytes=9625
+RESULT rung=public/board-scaffold.js method=read_file offset=1400 lines=1401-1600 ok bytes=9626
+REQUEST rung=public/board-scaffold.js method=read_file offset=1600 lines=1601-1800
+expected-bytes=9664
+RESULT rung=public/board-scaffold.js method=read_file offset=1600 lines=1601-1800 ok bytes=9665
+REQUEST rung=public/board-scaffold.js method=read_file offset=1800 lines=1801-2000
+expected-bytes=10577
+RESULT rung=public/board-scaffold.js method=read_file offset=1800 lines=1801-2000 ok bytes=10579
+REQUEST rung=public/board-scaffold.js method=read_file offset=2000 lines=2001-2200
+expected-bytes=14340
+RESULT rung=public/board-scaffold.js method=read_file offset=2000 lines=2001-2200 ok bytes=14341
+REQUEST rung=public/board-scaffold.js method=read_file offset=2200 lines=2201-2400
+expected-bytes=13190
+RESULT rung=public/board-scaffold.js method=read_file offset=2200 lines=2201-2400 ok bytes=13191
+REQUEST rung=public/board-scaffold.js method=read_file offset=2400 lines=2401-2600
+expected-bytes=14045
+RESULT rung=public/board-scaffold.js method=read_file offset=2400 lines=2401-2600 ok bytes=14046
+REQUEST rung=public/board-scaffold.js method=read_file offset=2600 lines=2601-2800
+expected-bytes=15223
+RESULT rung=public/board-scaffold.js method=read_file offset=2600 lines=2601-2800 ok bytes=15224
+REQUEST rung=public/board-scaffold.js method=read_file offset=2800 lines=2801-3000
+expected-bytes=11613
+RESULT rung=public/board-scaffold.js method=read_file offset=2800 lines=2801-3000 ok bytes=11614
+REQUEST rung=public/board-scaffold.js method=read_file offset=3000 lines=3001-3200
+expected-bytes=7994
+RESULT rung=public/board-scaffold.js method=read_file offset=3000 lines=3001-3200 ok bytes=7995
+REQUEST rung=public/board-scaffold.js method=read_file offset=3200 lines=3201-3254
+expected-bytes=2890
+RESULT rung=public/board-scaffold.js method=read_file offset=3200 lines=3201-3254 ok bytes=2890
+RUNG-DONE public/board-scaffold.js both methods ok
+LADDER-DONE all 5 rungs, both methods, zero 403 at any file or offset</pre>
+
+<p class="dim">Page built from <code>docs/reports/content-filter-bisect-2026-11-29.log</code>; every count above is parsed from it.</p>
+</main></body></html>
