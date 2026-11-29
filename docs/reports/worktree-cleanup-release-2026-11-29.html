@@ -38,7 +38,7 @@
 <main>
 
 <h1>Worktree inventory and release - 44 finished trees removed</h1>
-<p class="sub">agent-worktree-gui, 2026-11-29 06:55. Every worktree in this repo was enumerated with <code>git worktree list --porcelain</code>, joined to the GitHub PR list, and only trees that are clean, fully represented on a MERGED PR, and held by no live run were removed. Nothing was pushed. No tree outside this repo was touched.</p>
+<p class="sub">agent-worktree-gui, 2026-11-29 06:55. Every worktree in this repo was enumerated with <code>git worktree list --porcelain</code>, joined to the GitHub PR list, and only trees that are clean, fully represented on a MERGED PR, and held by no live run were removed. The page itself was pushed and landed in PR #993 at c22676e7, with v1.202.5 anchored on that commit. No tree outside this repo was touched.</p>
 
 <div class="cards">
   <div class="card"><b>183</b><span>worktrees before</span></div>
@@ -471,7 +471,7 @@ git merge-base --is-ancestor &lt;merge&gt; origin/main -> landed, not just close
 git diff &lt;merge&gt; &lt;branch&gt; --name-only  -> files compared byte for byte</pre>
 <p>Per tree, the proof is one of: the branch tip equals the merged PR's head; the branch's cumulative patch-id equals the patch the merge carried; or every file the branch changes is byte-identical at the merge commit. A tree failing all three stayed, even with a merged PR.</p>
 <p>The three trees that left the list on their own were the panel's releases of runs that finished during this read (jobs <code>cc0368a0</code>, <code>f8ef28e7</code> and <code>b2c74016</code>); they are not counted in the 44.</p>
-<footer>Report written by this run in <code>.worktrees/two-worktrees-still-hold-the-pre-rebase-adde05</code> on 2026-11-29 2026-11-29 06:55. The counts are a snapshot: other rows cut and release trees while this page was written. Committed with this branch and merged into <code>20261129_0611_TASK-741_two-worktrees-still-hold</code> locally, not pushed.</footer>
+<footer>Report written by this run in <code>.worktrees/two-worktrees-still-hold-the-pre-rebase-adde05</code> on 2026-11-29 2026-11-29 06:55. The counts are a snapshot: other rows cut and release trees while this page was written. Committed with this branch and landed on <code>main</code> in PR #993 at c22676e7, with v1.202.5 anchored on that commit.</footer>
 </main>
 </body>
 </html>
