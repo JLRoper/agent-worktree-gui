@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.14 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.15 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-832 releases from v0.1.0 (2026-10-20) to v1.202.14 (2026-11-29), 2948 commits between the tags. Every release is anchored by an
+833 releases from v0.1.0 (2026-10-20) to v1.202.15 (2026-11-29), 2951 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.15 — 2026-11-29 · 3 commits
+
+[`1d66163`](https://github.com/JLRoper/agent-worktree-gui/commit/1d66163dba91638cdb561c936c3af1f268d22a32) · [compare v1.202.14...v1.202.15](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.14...v1.202.15)
+
+### Docs & tests
+
+- docs: render the changelog - 832 releases ([`28d810c`](https://github.com/JLRoper/agent-worktree-gui/commit/28d810cf6ddaacae6738e9e7f6fe2b1d01fcd50c))
+- docs(reports): the TASK-749 two sentences are verified on main and its damaged tree is retired ([`956d597`](https://github.com/JLRoper/agent-worktree-gui/commit/956d5972be20b5ec3d01f2856acc6082443ad201))
+
+### Other
+
+- chore: 1.202.15 - the version this landing carries ([`1d66163`](https://github.com/JLRoper/agent-worktree-gui/commit/1d66163dba91638cdb561c936c3af1f268d22a32))
 
 ## v1.202.14 — 2026-11-29 · 2 commits
 
