@@ -170,7 +170,7 @@ import { MatrixPolicyStore, matrixPolicyTemplate } from "./lib/matrix-policy.js"
 // `apply` refuses those keys before it touches the file).
 import { MatrixRemindersStore } from "./lib/matrix-reminders.js";
 import { clarifyWindowSeconds, approvalWindowSeconds } from "./lib/hermes-config.js";
-import { hermesSessionTail, activityStats } from "./lib/activity.js";
+import { hermesSessionTail, activityStats, hermesStoreRead } from "./lib/activity.js";
 import { createMemoryWatch, HIGH_WATER_BYTES } from "./lib/memory-watch.js";
 import { Assistant, ASSISTANT_THREAD, ElementChannel, createBridgeChannel } from "./lib/assistant.js";
 // The page's held reply, made durable: state/held-replies.json. The store owns the record and the claim; server.js
@@ -240,7 +240,6 @@ import { MAINTENANCE_PATH, createMaintenanceRoutes } from "./routes/maintenance.
 // of the loader, mounted with the two reads because all three answer about the one file.
 import { createPipelineBundleImportRoutes } from "./lib/pipeline-bundle-import.js";
 import { childTranscript, collectPrompt, subagentsFor, subagentRoster } from "./lib/subagents.js";
-import { thinkingFor } from "./lib/thinking.js";
 import { modelCatalogue, refreshModelCatalogue } from "./lib/hermes-models.js";
 import { createSpawn } from "./lib/features/spawn.js";
 // What a failed gateway probe MEANS: one sentence, keyed on whether there was a status code, a transport
@@ -7809,13 +7808,20 @@ const server = createServer(async (req, res) => {
       const from = Number(url.searchParams.get("from"));
       const to = Number(url.searchParams.get("to"));
       // `error` rides along so the card can tell "the store could not be read" from "this turn recorded nothing":
-      // an empty `blocks` on a failed read would blank a live block that has text (see lib/thinking.js).
-      const read = thinkingFor(thread, {
-        dbPath: path.join(hermesHome(), "state.db"),
-        from: Number.isFinite(from) ? from : null,
-        to: Number.isFinite(to) && to > 0 ? to : null,
-      });
-      return sendJson(res, 200, { thread, blocks: read.blocks, error: read.error });
+      // an empty `blocks` on a failed read would blank a live block that has text (see lib/thinking.js). The read
+      // itself runs in the SQLite worker (lib/activity.js): DatabaseSync blocks the HTTP loop, and this route is
+      // polled once a second per live reasoning card.
+      let read;
+      try {
+        read = await hermesStoreRead("thinking", path.join(hermesHome(), "state.db"), {
+          sessionId: thread,
+          from: Number.isFinite(from) ? from : null,
+          to: Number.isFinite(to) && to > 0 ? to : null,
+        });
+      } catch (e) {
+        read = { blocks: [], error: String(e?.message || e) };
+      }
+      return sendJson(res, 200, { thread, blocks: read?.blocks || [], error: read?.error || null });
     }
 
     if (route === "/api/tool-results" && req.method === "GET") {
@@ -7834,14 +7840,19 @@ const server = createServer(async (req, res) => {
       const index = rowParam === null ? null : Math.max(0, Number(rowParam) || 0);
       const full = url.searchParams.get("full") === "1";
       if (!thread || !tool) return sendJson(res, 400, { error: "thread and tool are required" });
-      const { toolResults } = await import("./lib/tool-results.js");
       // `full=1` reads the row exactly as it was stored (maxChars 0 = no cap); without it the store reader's own
-      // 6,000-character display cap applies to every row of the array.
-      const results = toolResults({
-        dbPath: path.join(hermesHome(), "state.db"), sessionId: thread, tool, from, to, limit, index,
-        ...(full ? { maxChars: 0 } : {}),
-      });
-      return sendJson(res, 200, { thread, tool, results });
+      // 6,000-character display cap applies to every row of the array. The read runs in the SQLite worker: this
+      // route is polled for every open tool group and DatabaseSync blocks the HTTP loop.
+      let results = [];
+      try {
+        results = await hermesStoreRead("tool-results", path.join(hermesHome(), "state.db"), {
+          sessionId: thread, tool, from, to, limit, index,
+          ...(full ? { maxChars: 0 } : {}),
+        });
+      } catch {
+        // a store the worker cannot open is an empty fold, not a 500 on a poll (the console keeps its preview)
+      }
+      return sendJson(res, 200, { thread, tool, results: Array.isArray(results) ? results : [] });
     }
 
     if (route === "/api/subagents/collect" && req.method === "GET") {
