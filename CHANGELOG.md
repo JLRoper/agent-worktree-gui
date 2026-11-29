@@ -4,16 +4,69 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.9 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-821 releases from v0.1.0 (2026-10-20) to v1.202.3 (2026-11-29), 2932 commits between the tags. Every release is anchored by an
+827 releases from v0.1.0 (2026-10-20) to v1.202.9 (2026-11-29), 2940 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.9 — 2026-11-29 · 1 commit
+
+[`01e1857`](https://github.com/JLRoper/agent-worktree-gui/commit/01e1857af2794da116fd080b50bd06e3bbc906ba) · [compare v1.202.8...v1.202.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.8...v1.202.9)
+
+### Docs & tests
+
+- docs(reports): the worktree cleanup page's release state - PR #993 and v1.202.5 (#997) ([`01e1857`](https://github.com/JLRoper/agent-worktree-gui/commit/01e1857af2794da116fd080b50bd06e3bbc906ba))
+
+## v1.202.8 — 2026-11-29 · 1 commit
+
+[`f8c8c7e`](https://github.com/JLRoper/agent-worktree-gui/commit/f8c8c7eb5f13c65e73f47e7ec3eaaea99a4cc28e) · [compare v1.202.7...v1.202.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.7...v1.202.8)
+
+### Docs & tests
+
+- docs(reports): row 736 - the splits page re-measured after #994 landed (1.202.8) (#996) ([`f8c8c7e`](https://github.com/JLRoper/agent-worktree-gui/commit/f8c8c7eb5f13c65e73f47e7ec3eaaea99a4cc28e))
+
+## v1.202.7 — 2026-11-29 · 2 commits
+
+[`790976d`](https://github.com/JLRoper/agent-worktree-gui/commit/790976dadbc94b59e933f27930d45044ca822d5a) · [compare v1.202.6...v1.202.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.6...v1.202.7)
+
+### Docs & tests
+
+- docs(reports): the port page's own arithmetic - 718 removed and 43 added in lib/jobs.js, net 675 ([`c389fa7`](https://github.com/JLRoper/agent-worktree-gui/commit/c389fa7c27f90e2844a38cd83b14e73c771b1007))
+
+### Other
+
+- wtgui/land one report page f46ccf (#995) ([`790976d`](https://github.com/JLRoper/agent-worktree-gui/commit/790976dadbc94b59e933f27930d45044ca822d5a))
+
+## v1.202.6 — 2026-11-29 · 1 commit
+
+[`182424c`](https://github.com/JLRoper/agent-worktree-gui/commit/182424cd955621af2a3762ad79e2f2dfa5e497f0) · [compare v1.202.5...v1.202.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.5...v1.202.6)
+
+### Changed
+
+- refactor(panel): port row 644's job extractions onto main - 10 cuts, lib/jobs.js 7,285 to 6,610 (#994) ([`182424c`](https://github.com/JLRoper/agent-worktree-gui/commit/182424cd955621af2a3762ad79e2f2dfa5e497f0))
+
+## v1.202.5 — 2026-11-29 · 1 commit
+
+[`c22676e`](https://github.com/JLRoper/agent-worktree-gui/commit/c22676e7ecf95b14dc27f2f0b1a7e2bd6caa9083) · [compare v1.202.4...v1.202.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.4...v1.202.5)
+
+### Docs & tests
+
+- docs(reports): worktree cleanup release - 44 trees released against merged PRs, 138 survivors with reasons (row 741) (#993) ([`c22676e`](https://github.com/JLRoper/agent-worktree-gui/commit/c22676e7ecf95b14dc27f2f0b1a7e2bd6caa9083))
+
+## v1.202.4 — 2026-11-29 · 2 commits
+
+[`788f753`](https://github.com/JLRoper/agent-worktree-gui/commit/788f753be4370d81f57eb223a9b57beaa4426bfa) · [compare v1.202.3...v1.202.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.3...v1.202.4)
+
+### Docs & tests
+
+- docs: render the changelog - 821 releases ([`e5f3ffb`](https://github.com/JLRoper/agent-worktree-gui/commit/e5f3ffb5f89890493c9885364b3bdccd1ed4ea55))
+- docs(hosts): the release tag a landing writes, and the cancelled landing that leaves one (row 745) (#992) ([`788f753`](https://github.com/JLRoper/agent-worktree-gui/commit/788f753be4370d81f57eb223a9b57beaa4426bfa))
 
 ## v1.202.3 — 2026-11-29 · 1 commit
 
