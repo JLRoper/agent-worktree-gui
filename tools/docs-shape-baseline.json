@@ -361,6 +361,78 @@
       "line": 80,
       "shape": "credential",
       "reason": "the report IS about this fixture value: its prose names the value and says why it reads as a test fixture, so masking the snippet would make the page contradict itself, and the value is a documented test fixture rather than a stored secret"
+    },
+    {
+      "path": "docs/reports/block-layer-2026-11-29.html",
+      "line": 223,
+      "shape": "digits",
+      "reason": "a sha256 digest quoted in the A/B/A table; the page claim is that these hashes are equal, and eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer-2026-11-29.html",
+      "line": 223,
+      "shape": "digits",
+      "reason": "a sha256 digest quoted in the A/B/A table; the page claim is that these hashes are equal, and eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer-2026-11-29.html",
+      "line": 228,
+      "shape": "digits",
+      "reason": "a sha256 digest quoted in the A/B/A table; the page claim is that these hashes are equal, and eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 835,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 836,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 841,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 842,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 847,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 848,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 972,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 978,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
+    },
+    {
+      "path": "docs/reports/block-layer/numbers.json",
+      "line": 984,
+      "shape": "digits",
+      "reason": "a sha256 digest the block-layer harness writes as its own evidence; eleven digits inside a hex digest are not a number"
     }
   ]
 }

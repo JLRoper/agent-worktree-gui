@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The block layer: the repeated idiom blocks, written once - plan row 4</title>
+<style>
+  :root { --bg: #0d1117; --panel: #151b24; --line: #26303d; --ink: #e6edf3; --dim: #9aa7b4; --dimmer: #6b7684;
+          --green: #3fb950; --red: #f85149; --amber: #d29922; --violet: #a371f7; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 22px 60px; background: var(--bg); color: var(--ink);
+         font: 14px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 25px; letter-spacing: -.01em; }
+  h2 { margin: 34px 0 10px; font-size: 17px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { margin: 18px 0 6px; font-size: 14px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+  p, li { color: #cfd8e3; }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  code { background: #1c222c; padding: 1px 5px; border-radius: 4px; color: #c9d6e4; }
+  pre { background: #11161d; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  .sub { color: var(--dim); font-size: 13px; }
+  .verdict { margin: 16px 0 6px; padding: 14px 16px; background: var(--panel);
+             border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 8px; }
+  .verdict b { color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+  .warn { color: var(--amber); }
+  .note { background: #161d27; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
+  .note h4 { margin: 0 0 4px; font-size: 13px; color: #fff; }
+  figure { margin: 14px 0 8px; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--dimmer); font-size: 12px; margin-top: 5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  ul.tight { margin: 6px 0; padding-left: 20px; }
+  ul.tight li { margin: 3px 0; }
+  .kv { display: grid; grid-template-columns: 200px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--dim); }
+  .small { font-size: 12px; color: var(--dimmer); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The block layer: 36 repeated idiom blocks, written once</h1>
+<p class="sub">Plan row 4 from the Director's queue. Tree <code>row-implement-plan-row-4-from-the-61f3a5</code>, cut from
+<code>20261129_0955_TASK-622_row-implement-plan-row-4</code> at <code>02c531b2</code> (package version 1.202.10).
+Every number below was measured in this tree on 2026-11-29; section 10 gives the command that produces each one.</p>
+
+<div class="verdict">
+<b>What changed.</b> One new sheet, <code>public/blocks.css</code> (37 rules, 119 selectors, 139 declarations, 8,545
+bytes), holds the 36 declaration blocks of three or more declarations that two or more surface sheets carried twice:
+109 copies across 17 sheets. Each block is written once, under the union of the selectors that read it; the rule body
+is a source sheet's own text and the selector text is the occurrences' own text joined into one list. 109 rule blocks
+left the 17 sheets and no declaration was edited: <code>tools/rules-multiset.mjs --expand-selectors</code> reads
+3,756 selector entries before and 3,756 after, with 0 missing and 0 extra.
+<br /><br />
+<b>Why.</b> The 1.191.0 split moved every rule of the one panel sheet verbatim and left the duplicated idiom blocks
+where they stood, so a pill's shape, an input surface, an ellipsis row or a status ink was written once per sheet that
+draws it. The 2026-11-28 review left those blocks alone on purpose ("a shared block layer is a bigger decision than
+this cut"); this row takes that decision.
+<br /><br />
+<b>Where it landed.</b> Merged into <code>20261129_0955_TASK-622_row-implement-plan-row-4</code> locally, with the
+merge's own commit named in the run's report; the branch is not pushed and no pull request exists, because that parent
+has not landed and a remote branch of a child of an unpublished branch is a branch nobody asked for. No version is
+bumped for the same reason: the row's number is spent at push time, and there is no push.
+<br /><br />
+<b>What proves it.</b> The rule multiset (0 missing, 0 extra, equal totals, per selector); the cross-sheet cascade
+(4 pairs, 0 winner values changed); the A/B/A browser harness over 10 drawn states and 12 readings (identical digests and byte-identical
+captures, at 1160 and at 420 plus the max-height band); and the sheet-reading tests (35 files, 390 cases, 390 pass).
+</div>
+
+<h2>1. The brief checked against the tree before anything moved</h2>
+<p>The brief quotes the 2026-11-28 review: 41 substantial repeated blocks, measured at <code>db287788</code> (1.191.0),
+the landing that dissolved <code>public/style.css</code> into 19 per-surface sheets. That file no longer exists, so the
+number cannot be re-measured against it: today's page links 20 sheets and holds 36 such blocks, measured with
+<code>tools/css-split-review.mjs --static</code>. The difference is four landings, each measured here with the same
+parser:</p>
+<table>
+<tr><th>Revision</th><th>Version</th><th class="num">Sheets</th><th class="num">Rules</th><th class="num">Blocks (3+ decls)</th><th class="num">Copies</th><th>What it did</th></tr>
+<tr><td><code>db287788</code></td><td>1.191.0</td><td class="num">22</td><td class="num">3,337</td><td class="num">41</td><td class="num">125</td><td>the 19-sheet split: <code>public/style.css</code> dissolved, every rule verbatim. The plan's number.</td></tr>
+<tr><td><code>a4cb193d</code></td><td>1.193.0</td><td class="num">22</td><td class="num">3,337</td><td class="num">40</td><td class="num">123</td><td>the sheet moves: the cut dialog to overlays, the board table's cells to board-table, the console composer and head to their own sheets.</td></tr>
+<tr><td><code>d704f040</code></td><td>1.197.0</td><td class="num">20</td><td class="num">3,388</td><td class="num">34</td><td class="num">105</td><td>late.css dissolved into the sheets that own its surfaces.</td></tr>
+<tr><td><code>02c531b2</code></td><td>1.202.10</td><td class="num">20</td><td class="num">3,496</td><td class="num">36</td><td class="num">109</td><td>this row's cut base: later landings (the turnover cuts, settings and initiatives features) added two blocks back.</td></tr>
+</table>
+<p>So the plan's 41 is not wrong, it is the 1.191.0 tree; the two landings the brief names (the 19-sheet split and the
+1.193.0 moves) account for the first step of the difference, and two later landings account for the rest. Everything
+below measures the tree at <code>02c531b2</code>, the cut base, not the plan's file.</p>
+
+<h2>2. What moved, per sheet</h2>
+<p>The 36 blocks were 109 rule blocks. Each one was cut from its sheet and its declarations were written once in
+<code>public/blocks.css</code>; the selector text of every occurrence was joined into the rule's selector list, so an
+element that matched a copy matches the same declarations with the same specificity (a selector list applies each
+selector with that selector's own specificity).</p>
+<table>
+<tr><th>Sheet</th><th class="num">Rules before</th><th class="num">Rules after</th><th class="num">Copies cut</th></tr>
+<tr><td><code>base.css</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td></tr>
+<tr><td><code>chrome.css</code></td><td class="num">72</td><td class="num">68</td><td class="num">4</td></tr>
+<tr><td><code>settings.css</code></td><td class="num">300</td><td class="num">293</td><td class="num">7</td></tr>
+<tr><td><code>board-table.css</code></td><td class="num">822</td><td class="num">791</td><td class="num">31</td></tr>
+<tr><td><code>console.css</code></td><td class="num">377</td><td class="num">358</td><td class="num">19</td></tr>
+<tr><td><code>console-head.css</code></td><td class="num">65</td><td class="num">54</td><td class="num">11</td></tr>
+<tr><td><code>console-turns.css</code></td><td class="num">213</td><td class="num">209</td><td class="num">4</td></tr>
+<tr><td><code>model-menu.css</code></td><td class="num">29</td><td class="num">28</td><td class="num">1</td></tr>
+<tr><td><code>overlays.css</code></td><td class="num">69</td><td class="num">67</td><td class="num">2</td></tr>
+<tr><td><code>utilities.css</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td></tr>
+<tr><td><code>assistant.css</code></td><td class="num">111</td><td class="num">108</td><td class="num">3</td></tr>
+<tr><td><code>feedback.css</code></td><td class="num">226</td><td class="num">225</td><td class="num">1</td></tr>
+<tr><td><code>assistant-panes.css</code></td><td class="num">126</td><td class="num">118</td><td class="num">8</td></tr>
+<tr><td><code>initiatives.css</code></td><td class="num">488</td><td class="num">485</td><td class="num">3</td></tr>
+<tr><td><code>panes.css</code></td><td class="num">120</td><td class="num">118</td><td class="num">2</td></tr>
+<tr><td><code>queue.css</code></td><td class="num">80</td><td class="num">76</td><td class="num">4</td></tr>
+<tr><td><code>pipeline.css</code></td><td class="num">263</td><td class="num">257</td><td class="num">6</td></tr>
+<tr><td><code>blocks.css</code> (new)</td><td class="num">0</td><td class="num">37</td><td class="num">gains 37</td></tr>
+<tr><td><code>chart.css</code></td><td class="num">47</td><td class="num">45</td><td class="num">2</td></tr>
+<tr><td><code>core/pipeline-card.css</code></td><td class="num">55</td><td class="num">55</td><td class="num">0</td></tr>
+<tr><td><code>core/task-card.css</code></td><td class="num">16</td><td class="num">15</td><td class="num">1</td></tr>
+<tr><td><b>total</b></td><td class="num"><b>3,496</b></td><td class="num"><b>3,424</b></td><td class="num"><b>109</b></td></tr>
+</table>
+<p>Two blocks have no single rule: the assistant body rule and the <code>body</code> rule inside
+<code>@media (max-height: 300px)</code> carry identical declarations at different at-rule contexts, so
+<code>blocks.css</code> holds one rule for each (the media one inside its wrapper) rather than a selector list that
+would apply at every height. That is the one idiom this layer scopes instead of merging, and it is the source of the
+37 rules and the two rules the multiset reads back with identical keys.</p>
+<p>Comments: each cut rule's own comment stayed in its sheet where it still explains the control, and five comments
+that described a moved rule were reworded in place to point at the block layer (the table cells' "by CLASS" note, the
+console head's meta ellipsis, the staged pipeline chip, the three status inks and the Role group's heading), because a
+comment left above the next rule is a lie the next lane inherits.</p>
+
+<h2>3. The multiset: the claim the move is proved by</h2>
+<p><code>tools/rules-multiset.mjs</code> is the css-surface-split skill's script, committed into the repository so this
+page can be checked without the skill. Run against the cut base:</p>
+<pre><code>node tools/rules-multiset.mjs . 02c531b2 --expand-selectors --sheets</code></pre>
+<pre><code>base 02c531b2: 20 sheets, 3756 selector entries
+tree: 21 sheets, 3756 selector entries
+missing 0, extra 0</code></pre>
+<p>The unit is one entry per selector of a rule's list, which is the exact unit a consolidation preserves: a selector
+list applies each selector with its own specificity, so a rule <code>.a, .b { X }</code> is exactly two entries
+<code>.a { X }</code> and <code>.b { X }</code> for the question "did every selector keep its block". Equal totals,
+0 missing and 0 extra is the claim. Per sheet, before and after:</p>
+<table>
+<tr><th>Sheet</th><th class="num">Base entries</th><th class="num">Tree entries</th></tr>
+<tr><td><code>base.css</code></td><td class="num">16</td><td class="num">16</td></tr>
+<tr><td><code>chrome.css</code></td><td class="num">81</td><td class="num">77</td></tr>
+<tr><td><code>settings.css</code></td><td class="num">312</td><td class="num">303</td></tr>
+<tr><td><code>board-table.css</code></td><td class="num">898</td><td class="num">862</td></tr>
+<tr><td><code>console.css</code></td><td class="num">410</td><td class="num">391</td></tr>
+<tr><td><code>console-head.css</code></td><td class="num">70</td><td class="num">57</td></tr>
+<tr><td><code>console-turns.css</code></td><td class="num">220</td><td class="num">215</td></tr>
+<tr><td><code>model-menu.css</code></td><td class="num">30</td><td class="num">29</td></tr>
+<tr><td><code>overlays.css</code></td><td class="num">72</td><td class="num">70</td></tr>
+<tr><td><code>utilities.css</code></td><td class="num">8</td><td class="num">8</td></tr>
+<tr><td><code>assistant.css</code></td><td class="num">125</td><td class="num">122</td></tr>
+<tr><td><code>feedback.css</code></td><td class="num">235</td><td class="num">234</td></tr>
+<tr><td><code>assistant-panes.css</code></td><td class="num">133</td><td class="num">125</td></tr>
+<tr><td><code>initiatives.css</code></td><td class="num">526</td><td class="num">523</td></tr>
+<tr><td><code>panes.css</code></td><td class="num">126</td><td class="num">124</td></tr>
+<tr><td><code>queue.css</code></td><td class="num">87</td><td class="num">83</td></tr>
+<tr><td><code>pipeline.css</code></td><td class="num">287</td><td class="num">281</td></tr>
+<tr><td><code>chart.css</code></td><td class="num">49</td><td class="num">47</td></tr>
+<tr><td><code>core/pipeline-card.css</code></td><td class="num">55</td><td class="num">55</td></tr>
+<tr><td><code>core/task-card.css</code></td><td class="num">16</td><td class="num">15</td></tr>
+<tr><td><code>blocks.css</code></td><td class="num">-</td><td class="num">119</td></tr>
+</table>
+<p>The same tool at rule level reads 3,496 rules before and 3,424 after, 107 "missing" and 35 "extra". That is the
+consolidation's shape and not a lost rule: 109 copies became 37 union rules, and two of the 109 keys come back
+identical (the two at-rule-scoped rules above), so 107 rule keys disappear into union keys and 35 union keys are new.
+The selector-expanded reading is the one that proves every declaration and every selector survived; the rule-level
+reading is the structural number (109 copies, 37 rules, -72).</p>
+
+<h2>4. The cascade: what moved, and why no winner's value did</h2>
+<p><code>tools/cascade-pairs.mjs</code> ranks every declaration that two or more sheets set on the same selector by
+<code>!important</code>, then load order, then the rule's position in its sheet, and compares the winner before and
+after. At the cut base the page had one cross-sheet pair; after the move it has four, and none of them changed a
+winner's value:</p>
+<table>
+<tr><th>Selector, property</th><th>Before</th><th>After</th><th>Verdict</th></tr>
+<tr><td><code>.jl-think .think-dot</code> { animation }</td><td><code>pipeline.css</code> none, sheets console.css + pipeline.css</td><td><code>pipeline.css</code> none, the same two sheets</td><td class="ok">same</td></tr>
+<tr><td><code>td.owner</code> { overflow }</td><td><code>board-table.css</code> hidden, board-table.css only</td><td><code>board-table.css</code> hidden, sheets board-table.css + blocks.css</td><td class="ok">one value</td></tr>
+<tr><td><code>td.kind</code> { overflow }</td><td><code>board-table.css</code> hidden, board-table.css only</td><td><code>board-table.css</code> hidden, sheets board-table.css + blocks.css</td><td class="ok">one value</td></tr>
+<tr><td><code>td.kind</code> { white-space }</td><td><code>board-table.css</code> nowrap, board-table.css only</td><td><code>board-table.css</code> nowrap, sheets board-table.css + blocks.css</td><td class="ok">one value</td></tr>
+</table>
+<p>The tool's verdict line: <code>4 cross-sheet pair(s): 1 unchanged, 3 newly cross-sheet with one value on every
+sheet, 0 changed</code>.</p>
+<p>The three that became cross-sheet are one idiom: the table cells' ellipsis row. <code>board-table.css</code> keeps
+<code>td.kind { overflow: hidden; white-space: nowrap }</code> and <code>td.owner { overflow: hidden }</code> as its own
+rules, and the block layer's union rule names the same cells. Before the move both declarations sat in one sheet (an
+intra-sheet tie, which the pair count does not see); after it, the tie is cross-sheet. Every sheet on both sides sets
+one and the same value (hidden, hidden, nowrap), so load order cannot decide any of them: a pair with one value on
+every sheet cannot change a computed style, and the browser proof below agrees element for element. The claim this
+page makes is therefore the skill's own: no pair's winning VALUE moved. The winning sheet moved for those three and
+that is stated rather than hidden.</p>
+<p>The layer's index was not a taste, it was measured. <code>public/index.html</code> links it after
+<code>console-head.css</code> and before <code>console-turns.css</code>. Two earlier indexes failed the browser proof,
+and the harness named the elements and the property each time: after <code>base.css</code>, 15 <code>span.sig</code>
+elements lost their state ink to the later single-class <code>.sig</code> rule (<code>-webkit-text-fill-color</code>);
+after the two core card sheets, 5 clarifier swatch buttons took the settings-row button block's 6px radius over
+<code>.q-swatches button</code>'s 50%. At the accepted index both groups compute what they computed at the base, and
+no other group moved.</p>
+
+<h2>5. The browser proof</h2>
+<p><code>tools/verify-block-layer.mjs</code> is the repository's A/B/A harness for this move, built in the shape of
+<code>verify-console-turn-sheet.mjs</code> (the same measurement function, the same one-boot two-sheet-sets design): it
+boots the page once from this tree, loads the cut base's 20 sheets as a second, initially disabled set of style
+elements at the same place in <code>&lt;head&gt;</code>, and reads A (base), B (this tree), A again for every state and
+width. Every reading pauses each CSS animation at its first frame, blurs the active element and clears the selection,
+and resets every scroller; every capture is compared byte for byte with the other two.</p>
+<p>States, in the order they were opened and measured: the settled board with the console's approval card, question
+card, ghost held replies, turn pager and paste chip (all five seeded by <code>seedFixture(home, { turnStates: true
+})</code> and the page's own paste path); then the settings drawer, the initiatives tab, the assistant's Settings,
+Messages and Bridge panes, and the deliverables, clarify, collisions and permissions popovers, each measured as it was
+opened. That is 10 states and 12 readings: the board at 1160 and at 420, the band, and the nine panes and popovers.
+The band reading is at 1160x280, where <code>@media (max-height: 300px)</code> applies, with a layout probe beside it
+so the zero diff cannot be a block that never applied. The readings measure between 2,996 and 3,492 elements each.</p>
+<table>
+<tr><th>State</th><th class="num">Width</th><th class="num">Elements</th><th>Digest (old = new = old again)</th><th class="num">Capture bytes</th><th>Capture sha256 (three times)</th><th>Verdict</th></tr>
+<tr><td><code>board</code></td><td class="num">1160</td><td class="num">2996</td><td><code>7e888ad635bdedd7243c9dc673a1a6ddd63b55f9daa213760e53bcd4101d5ec5</code></td><td class="num">134333</td><td><code>3163bf34b79100bb6a4abb6f43f13ed2f76d9b01127e001bf66203b164041498</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>board</code></td><td class="num">420</td><td class="num">2996</td><td><code>9140a5074e1ff595d81c73fc3e704473350b19396628ba41b67529544323e5be</code></td><td class="num">60358</td><td><code>08854211373fe5c784851b7a6f189582a2582fb0be7f53dfd8f01949905bd745</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>band</code></td><td class="num">1160x280</td><td class="num">2996</td><td><code>f4773405dca4b647905a98547a60e043f214a615b28754fb9bd40501713f4ee4</code></td><td class="num">46512</td><td><code>faf8e08e6d9db878cd26bbf4c0df58854c7b482bf4486943073fe431eda14130</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>settings</code></td><td class="num">1160</td><td class="num">2996</td><td><code>3095a77a4e0a225b05770b04d36d0f45b3592f36e096adc83a8372bf70d6c330</code></td><td class="num">169541</td><td><code>66f7870c26c22c5f72904db0c0ffe6efbaea200c8da747828bc3de500c3a8abc</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>initiatives</code></td><td class="num">1160</td><td class="num">3046</td><td><code>4b152389342d1bc513d0f98eb7a002b421c9adec7855de98badda3541e2a064a</code></td><td class="num">156293</td><td><code>68f315e1e8d8122de6661babcb7cfa497551c594a7a98ff610186bdda46f6f57</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>float-settings</code></td><td class="num">1160</td><td class="num">3144</td><td><code>5cffa1397296e312790f6104d01c03b2463ddd7db208515408aae19feeaeb90b</code></td><td class="num">209490</td><td><code>f62c939173f689d2a99f33d31c067350f517c0374de0997fc42752e26319efc7</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>float-messages</code></td><td class="num">1160</td><td class="num">3325</td><td><code>4c9df1f2a8fce8c0535e0a4a38fc9ab05e6b10f42edab2930cb10e79a9fe4311</code></td><td class="num">197897</td><td><code>01866611903e33cbee71095e2ec1f27cdc7d0f4170b592a945cad5300d98ea0d</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>float-bridge</code></td><td class="num">1160</td><td class="num">3433</td><td><code>3b0898ffae38f4306cf16a869966f1758d975e18f43285d31cb85313f55d144d</code></td><td class="num">203176</td><td><code>a02c9de7e96d861cb9f68ba60f54d87b6f5d3dda67932ac24ea1df5c091e27a3</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>deliverables</code></td><td class="num">1160</td><td class="num">3451</td><td><code>53645f6e2758e6ba159e4c8a88c1d0cfc0bcdb464c69fe43ccf616d86801737c</code></td><td class="num">207199</td><td><code>70eccfbc88bbeec4594b360476fae3f605b4919524eb3ca206ba310df3743d92</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>clarify-pop</code></td><td class="num">1160</td><td class="num">3464</td><td><code>ab70ae02fdccb63b0ce21e43274e83891595c5b895d17ade066ea83b816992bb</code></td><td class="num">214915</td><td><code>3b717a0525f8608f28a191fc2ea0a797c06d69ad6acb6939d7347995d4e5d448</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>collisions-pop</code></td><td class="num">1160</td><td class="num">3480</td><td><code>0867cba4d475572e68d8d4049a1938b54beb046a7948326e7d2a3e2bfed641bc</code></td><td class="num">213494</td><td><code>1b45cefa4768570ff3614ee4baacc69c0d98d40613d43d3d28d487f78d138f5c</code></td><td><span class="ok">PASS</span></td></tr>
+<tr><td><code>permissions-pop</code></td><td class="num">1160</td><td class="num">3492</td><td><code>260a95e9b686c3a7b2bf110fdf1b25522c2a1d9df8298d34afeb1ddfec24290b</code></td><td class="num">212568</td><td><code>84ad1df46d3d48d17bf6e40639bc0bab98c9db50193da577b1ddd3240991ef5d</code></td><td><span class="ok">PASS</span></td></tr>
+</table>
+<figure>
+<img src="block-layer/board-before-1160.png" alt="The page under the cut base's sheets at 1160 px" />
+<figcaption>The cut base's sheet set at 1160 px, measured from the same boot as the capture below. 2,996 elements,
+digest as in the table.</figcaption>
+</figure>
+<figure>
+<img src="block-layer/board-after-1160.png" alt="The page under this tree's sheets at 1160 px" />
+<figcaption>This tree's sheet set at the same scroll position and the same instant. The digests are equal and these
+two files are the same bytes.</figcaption>
+</figure>
+<div class="two">
+<figure>
+<img src="block-layer/board-before-420.png" alt="The page under the cut base's sheets at 420 px" />
+<figcaption>Base, 420 px.</figcaption>
+</figure>
+<figure>
+<img src="block-layer/board-after-420.png" alt="The page under this tree's sheets at 420 px" />
+<figcaption>This tree, 420 px. Same bytes as the base capture beside it.</figcaption>
+</figure>
+</div>
+<div class="two">
+<figure>
+<img src="block-layer/band-before-1160x280.png" alt="The page in the 300 px band under the cut base's sheets" />
+<figcaption>The band at 1160x280, base sheets.</figcaption>
+</figure>
+<figure>
+<img src="block-layer/band-after-1160x280.png" alt="The page in the 300 px band under this tree's sheets" />
+<figcaption>The band, this tree. The layout probe read <code>display: flex</code>,
+<code>flex-direction: column</code>, <code>overflow: hidden</code>, <code>matchMedia: true</code> on both sheet
+sets.</figcaption>
+</figure>
+</div>
+<div class="two">
+<figure>
+<img src="block-layer/settings-before-1160.png" alt="The settings drawer under the cut base's sheets" />
+<figcaption>The settings drawer, base sheets.</figcaption>
+</figure>
+<figure>
+<img src="block-layer/settings-after-1160.png" alt="The settings drawer under this tree's sheets" />
+<figcaption>The settings drawer, this tree.</figcaption>
+</figure>
+</div>
+<div class="two">
+<figure>
+<img src="block-layer/initiatives-before-1160.png" alt="The initiatives tab under the cut base's sheets" />
+<figcaption>The initiatives tab, base sheets.</figcaption>
+</figure>
+<figure>
+<img src="block-layer/initiatives-after-1160.png" alt="The initiatives tab under this tree's sheets" />
+<figcaption>The initiatives tab, this tree.</figcaption>
+</figure>
+</div>
+<div class="two">
+<figure>
+<img src="block-layer/float-settings-before-1160.png" alt="The assistant's Settings pane under the cut base's sheets" />
+<figcaption>The assistant's Settings pane, base sheets.</figcaption>
+</figure>
+<figure>
+<img src="block-layer/float-settings-after-1160.png" alt="The assistant's Settings pane under this tree's sheets" />
+<figcaption>The assistant's Settings pane, this tree.</figcaption>
+</figure>
+</div>
+<div class="two">
+<figure>
+<img src="block-layer/float-bridge-before-1160.png" alt="The Bridge tab under the cut base's sheets" />
+<figcaption>The Bridge tab, base sheets.</figcaption>
+</figure>
+<figure>
+<img src="block-layer/float-bridge-after-1160.png" alt="The Bridge tab under this tree's sheets" />
+<figcaption>The Bridge tab, this tree.</figcaption>
+</figure>
+</div>
+<p class="small">The commits carry the board pair at both widths, the band pair, and the pairs for four of the pane
+states. The harness writes three captures per reading (before, after, again) and this page quotes all three hashes from
+<code>numbers.json</code>; only the before and after images are committed, because the again image's proof is its
+hash.</p>
+
+<h3>The census: what the fixture draws, and what it does not</h3>
+<p><code>blocks.css</code> names 119 selectors. In the final document the run measured, 43 of them matched at least one
+element, and 76 matched none. The census tells the two kinds of gap apart by asking, for each selector that matched
+nothing, whether an element it could style is on the page at all:</p>
+<ul class="tight">
+<li><b>42 selectors are a state the page can draw but this fixture never sets</b> (for example
+<code>.chip.good</code> has 32 chips it could style, none of them green, and <code>.pill.done</code> has a console that
+draws pills but no finished turn). Their declarations are proved by the multiset and their selector by the cascade;
+they are not proved by pixels.</li>
+<li><b>34 selectors name an element this fixture never draws at all</b>, most of them in panes outside it (the model
+picker, the pipeline window's editor, an artifacts popover, a row's refresh journal, session rows, the compact task
+card, the cleanup result, the cut dialog). Their rules are also proved by the multiset only.</li>
+</ul>
+<p>The list, with the count of elements each could style:</p>
+<pre><code>119 selectors named by public/blocks.css: 43 matched an element, 76 did not.
+
+A state the page can draw but this fixture never sets (42):
+  .update-chip button  (317 element(s) it could style)
+  .maintenance-actions button  (317 element(s) it could style)
+  .pipeline-editor input[type="text"]  (96 element(s) it could style)
+  td.owner  (90 element(s) it could style)
+  .as-group[data-as-roletop] h4  (35 element(s) it could style)
+  .settings-row button.dirty  (317 element(s) it could style)
+  button.btn-retry:disabled  (317 element(s) it could style)
+  .chip.good  (32 element(s) it could style)
+  .pill.done  (3 element(s) it could style)
+  .pill.failed  (3 element(s) it could style)
+  .pill.yolo  (3 element(s) it could style)
+  .pill.pill-notrunning.is-failed  (3 element(s) it could style)
+  button.btn-clear-thread:hover  (317 element(s) it could style)
+  button.btn-clear-thread.armed  (317 element(s) it could style)
+  .ghost-head .ghost-cancel:hover  (2 element(s) it could style)
+  .ghost-head .ghost-cancel:focus-visible  (2 element(s) it could style)
+  .live-pulse.is-nosignal  (2 element(s) it could style)
+  .stuck-chip.is-quiet  (1 element(s) it could style)
+  .pill.running  (3 element(s) it could style)
+  .pill.starting  (3 element(s) it could style)
+  .pill.pill-notrunning  (3 element(s) it could style)
+  .chip.info  (32 element(s) it could style)
+  button.btn-host.is-mapped  (317 element(s) it could style)
+  button.btn-rules.is-open  (317 element(s) it could style)
+  button.btn-turnover.is-open  (317 element(s) it could style)
+  button.btn-board.is-open  (317 element(s) it could style)
+  .legend-toggle[aria-expanded="true"]  (2 element(s) it could style)
+  button.kind-mark.kind-research:hover  (317 element(s) it could style)
+  .badge.merged  (6 element(s) it could style)
+  .as-qpane .as-task-state.is-running  (2 element(s) it could style)
+  .as-qpane .pill.pill-running  (3 element(s) it could style)
+  button.pill-complete.is-asked  (317 element(s) it could style)
+  .as-body:has(.as-subpane[data-subpane="chat"]:not(.hidden))  (13 element(s) it could style)
+  button.pill-reattach  (317 element(s) it could style)
+  button.pill-continue  (317 element(s) it could style)
+  .job.maximized .job-body  (3 element(s) it could style)
+  .job.maximized .turn  (7 element(s) it could style)
+  .as-pane[data-pane^="assistant-"]:not(.hidden)  (13 element(s) it could style)
+  #assistant>.as-bar .as-search-q:focus  (1 element(s) it could style)
+  .ha-search-q:focus  (1 element(s) it could style)
+  .as-ev span  (1206 element(s) it could style)
+  .as-group[data-as-roletop] h4 .as-hint  (29 element(s) it could style)
+
+An element this fixture never draws (34):
+  tr.detail>td>.detail-inner>.refresh-journal .rj-line
+  #as-initiatives .init-tasks .as-task-agent.is-none
+  .maintenance-head
+  .model-pop-shared .model-item
+  .session-row .session-when
+  .session-row .session-id
+  .job-head .job-when
+  .btn-revive:disabled
+  .btn-fix-first:disabled
+  .rw-record.is-deny
+  .turn-approval-done.is-deny
+  .rw-record-text
+  .pv-text
+  .as-task.is-compact .as-task-title
+  .pv-status.is-run
+  .stuck-chip.is-reaped
+  .pv-status.is-failed
+  .pv-status.is-interrupted
+  .pipeline-chip[data-pipeline-stage]
+  .board-form .board-body
+  #as-initiatives .wave-field
+  .cleanup-form .cleanup-drop-all-result
+  .co-pop .co-pair
+  .as-qrepair:hover
+  .as-qpane .as-task-state.is-stale
+  tr.detail .codelist
+  button.pill-reattach .pill-again
+  button.pill-continue .pill-again
+  .deliver-pop .dl-title
+  #as-initiatives .wave-lane-name
+  .cut-dialog .cut-kinds
+  .as-draft-meta
+  .as-row .as-until
+  .pipew-n</code></pre>
+<p>This is the honest coverage claim: 12 A/B/A readings over 2,996 to 3,492 elements each prove every element the fixture
+draws computes the same style under both sheet sets; a state the fixture never sets is a text claim, and it is named
+here rather than folded into the browser verdict.</p>
+
+<h2>6. The layer's own measure, and the page's</h2>
+<div class="kv">
+<div>Layer size</div><div>37 rules, 119 selectors, 139 declarations, 8,545 bytes, 195 lines</div>
+<div>Largest union</div><div>10 selectors in one rule (the status inks); median 2 selectors per rule</div>
+<div>Page rules</div><div>3,496 before, 3,424 after (-72: 109 copies became 37 rules)</div>
+<div>Duplication, substantial</div><div>36 blocks of 3+ declarations before, 0 after</div>
+<div>Duplication, all</div><div>171 repeated blocks before, 135 after; the 135 that remain are one- and two-declaration idioms (97 of them one declaration), which the review tool classes as shared idioms rather than copied component shapes</div>
+<div>Repeated selectors</div><div>16 before, 19 after: a selector that two rules in one sheet named can become cross-sheet when one copy leaves for the layer</div>
+</div>
+<p>What cannot move and why: the 34 selectors with no element in the fixture are not a placement question, they are a
+measurement gap (section 5); the 42 state selectors are in the layer and proved by text; and the three same-value
+pairs above are the only cascade side effect, named with its reason.</p>
+
+<h2>7. The page's sheet order</h2>
+<p>The page links 21 sheets. <code>blocks.css</code> sits after <code>console-head.css</code> and before
+<code>console-turns.css</code> (load position 6 of 21): after the single-class base rules its state inks have to beat
+(<code>.sig</code>, <code>.chip</code>, <code>.pill</code>, <code>button</code>, declared in board-table.css and
+chrome.css) and before the first rule that has to beat the settings-row button block (the clarify card's swatch
+radius, console-turns.css). The comment above the link and the sheet's own header say the same thing, so the next lane
+that wonders why the layer is not at an end of the list finds the measurement instead of a preference. Nothing imports,
+concatenates or applies anything: every sheet stays a separate fetch, so devtools still names a rule's origin.</p>
+
+<h2>8. What is still red</h2>
+<p><code>node tools/verify-css-split.mjs --stream</code> reads two claims. THE PIN passes on this tree (19 sheets,
+3,358 rules; re-pinned in this row, and the pin's per-sheet lines all read 0 lost, 0 added). THE ORIGIN half fails on
+ONE rule, and it failed on the same rule at the cut base:</p>
+<pre><code>edited @container (min-width:1000px)|#as-initiatives .init-card:not(.is-titlecard)|display:grid;...</code></pre>
+<p>Base reading, with the same tool: <code>0 lost, 21 moved to chart.css, 1 edited (2 accepted), 254 borrowed from
+chart.css at the split, 120 added since</code>, over 3,283 selector entries. This tree:
+<code>0 lost, 20 moved, 1 edited (2 accepted), 255 borrowed, 121 added since</code>, over 3,283 entries, and the
+arithmetic closes (3,283 - 20 + 255 + 121 = 3,639 entries; the split sheets hold 3,639). The one edited rule is the
+initiatives card's container query, it is not this row's, and the two differences either side of it are the block
+layer's: one legend rule that the board-table cut had moved to chart.css now lives in <code>blocks.css</code> (so it is
+no longer counted as a move out), and two chart rules and one core-task-card rule now live there too, which the origin
+half counts as split-sheet entries. Red before, red now, same finding, same rule.</p>
+<p>HALF B of that gate (the six-pane layout delta) is not used and was not run to a verdict: its own header says the
+counterfactual expired, because its before root restores the 3,061-rule file into a page of 3,358. The browser claim
+this row makes is the A/B/A harness above, which measures one document against two sheet sets instead of two boots.</p>
+
+<h2>9. The sheet family in one paragraph</h2>
+<p>Before this row the page was one sheet per surface, in the order the rules held inside the one file it came from,
+plus the chart, the block layer's absence and the two shared card sheets. Now it is: <code>base.css</code> for the
+tokens and page resets, <code>chrome.css</code> through <code>chart.css</code> for the surfaces in that same order,
+<code>blocks.css</code> for the declaration blocks two or more of them carried twice, and the two <code>core/</code>
+card sheets for the pages they are shared with. A pill's shape, an input surface, an ellipsis row or a status ink is
+one rule in one file; a surface rule that is not one of those blocks is still in the sheet that owns its surface.</p>
+
+<h2>10. Reproduce every number</h2>
+<pre><code>node tools/css-split-review.mjs --static
+  # MAP, INVENTORY, DUPLICATION, CATCH-ALL, CASCADE; the 36 substantial blocks at 02c531b2
+node tools/rules-multiset.mjs . 02c531b2 --expand-selectors --sheets
+  # 3,756 = 3,756 selector entries, missing 0, extra 0
+node tools/rules-multiset.mjs . 02c531b2
+  # the rule-level shape: 3,496 -> 3,424, missing 107, extra 35
+node tools/cascade-pairs.mjs . 02c531b2
+  # 4 pairs: 1 unchanged, 3 one-value, 0 changed
+node tools/verify-css-split.mjs --stream
+  # THE PIN passes; THE ORIGIN fails on the one pre-existing edited rule
+node tools/verify-block-layer.mjs
+  # the A/B/A run, 10 states and 12 readings, writes docs/reports/block-layer/numbers.json and the captures
+node --test --test-concurrency=4 $FILES
+  # the sheet-reading set: every test file under test/ that names a .css file (35 files, 390 cases)</code></pre>
+<p class="small">The captures' byte counts and hashes are in <code>docs/reports/block-layer/numbers.json</code>, which
+the harness writes; the committed images are the board pair at 1160 and at 420, the band, and one capture per pane and
+popover state. Report written 2026-11-29 in the row's own tree.</p>
+
+</main>
+</body>
+</html>
