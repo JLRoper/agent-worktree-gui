@@ -534,6 +534,23 @@ I for the two local kinds (press R or I to lift that tree), and the chart hangs 
 from - so a container's research and implementation trees sit one indent under it. `Settings > Repo > Worktree kinds`
 explains the same three in the panel.
 
+**Every cut writes the same record, the assistant's SPAWN included.** One writer (`lib/jobs.js` `rememberParent`) is
+called by the reader's cut route, by `makeWorktree` (which the assistant's spawner reaches through `Jobs.create`) and by
+the container cut, and the entry it writes carries the tree's branch, the branch it was cut from, the kind **in force**,
+which half of that kind was **stated** (`statedKind`, `null` when nobody said a word), the **inferred** kind when the
+cut derived it, `localOnly`, and `by` - who asked for the cut. A `SPAWN FROM` cut is pinned to a named ref and used to
+skip the kind question entirely, which is why its tree read "-" in the Kind column and its push met no recorded kind; it
+now derives the kind from its brief like any other cut, and one pinned to a landing branch (main) is recorded lifted,
+because that line's own paragraph already says the work lands on the remote.
+
+**A queue row can state what tree its work needs.** The row's optional `kind` (`research` or `implementation`, the two
+kinds a cut can make) is read when its SPAWN cuts and recorded as the stated kind; a row that says nothing records
+`statedKind: null` and leaves the word to the derivation, so no default ever reads as somebody's answer. Turnover is
+the container's kind and is recorded by the container's own cut, never borrowed by a child. Trees cut before this rule
+are **not** backfilled on their own: `node tools/backfill-branch-kinds.mjs` prints how many assistant-spawned trees have
+no kind and what it would write (a dry run), and `--apply` writes them through the same writer with `statedKind: null`
+and a `by` that names the backfill.
+
 ### Agents
 
 The **New agent** card starts one Hermes agent in its own worktree and streams the turn live. An agent

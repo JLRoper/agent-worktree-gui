@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>An assistant-spawned tree now records what it is, at the cut</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 28px 56px; background: #101418; color: #d7dee6;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1080px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 10px; color: #f2f6fa; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f2f6fa; border-bottom: 1px solid #263140; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: #e6eef6; }
+  p { margin: 10px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1a222b; border: 1px solid #263140; border-radius: 4px; padding: 1px 5px; color: #cfe3f5; }
+  pre { background: #0b1015; border: 1px solid #263140; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; color: #cfe3f5; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 12.8px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #263140; vertical-align: top; }
+  th { color: #93a7bb; font-weight: 600; }
+  .prov { color: #93a7bb; font-size: 13px; margin: 0 0 4px; }
+  .answer { border-left: 3px solid #4a90c2; padding: 6px 0 6px 14px; margin: 18px 0; color: #eaf2f9; }
+  .ok { color: #6fca86; }
+  .bad { color: #e08b8b; }
+  .num { font-variant-numeric: tabular-nums; }
+  .note { color: #a9bacb; font-size: 13.5px; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+</style>
+</head>
+<body>
+
+<h1>An assistant-spawned tree now records what it is, at the cut</h1>
+<p class="prov">Written in the worktree <code>.worktrees/an-assistant-spawned-tree-carries-no-9ac8cd</code> of this repository
+on <code>wtgui/an-assistant-spawned-tree-carries-no-9ac8cd</code>, cut from
+<code>20261129_0357_TASK-740_an-assistant-spawned-tre</code>, which was cut from <code>main</code> at
+<code>1d61e819</code> (version 1.201.13). The branch-parents book and the job store were read on this host from the
+panel's own state directory, <code>~/.wag/state/</code>; every count below is from those files or from a test run on
+this tree, and the test output is quoted rather than summarised.</p>
+
+<p class="answer"><strong>The cut now stamps the record on the assistant path too.</strong> A SPAWN-cut tree is in
+<code>~/.wag/state/branch-parents.json</code> with its branch, the branch it was cut from, the kind in force, which half
+of that kind was stated, whether it is local only, and who asked for the cut. The record is written by the same function
+the reader's cut calls, so the panel's Kind column, the push rule and
+<code>POST /api/worktree/kind-lift</code> read one book, written one way. Trees cut before this landing are
+<strong>not</strong> backfilled: 17 of them sit in that book with no kind, and the backfill is a named step the reader can
+run (<code>node tools/backfill-branch-kinds.mjs</code>, dry run unless <code>--apply</code>).</p>
+
+<h2>1. The defect, measured before the change</h2>
+
+<p>Three live trees cut by assistant SPAWNs were named on the row that asked for this work:
+<code>read-row-733-s-detail-first</code>, <code>read-row-735-s-detail-first</code> and
+<code>two-report-branches-are-unlanded</code>. Reading the book on this host:</p>
+
+<pre>records 500
+tag:2e335d | wtgui/this-tree-starts-at-the-branch-that-2e335d | parent= wtgui/read-row-733-s-detail-first-593f9f | kind= undefined
+tag:593f9f | wtgui/read-row-733-s-detail-first-593f9f            | parent= main                                        | kind= null
+tag:27ba15 | wtgui/two-report-branches-are-unlanded-and-27ba15    | parent= main                                        | kind= null</pre>
+
+<p class="note">The book is capped at 500 entries (<code>lib/jobs.js</code> <code>saveParents</code>, <code>slice(0, 500)</code>),
+so the count alone says nothing; the three rows above are the evidence. Two things are wrong in them, and they have
+different causes:</p>
+
+<ul>
+  <li><strong>No kind, because a pinned cut never asked the kind question.</strong> In <code>lib/jobs.js</code>
+  <code>makeWorktree</code>, the kind plan was computed only for a "plain" cut:
+  <code>const plain = !pinned &amp;&amp; !asked &amp;&amp; !round &amp;&amp; !given</code>. A
+  <code>SPAWN FROM &lt;ref&gt;</code> line is a PINNED cut (<code>namedStartRefOf</code>), so
+  <code>planCut</code> was never called and <code>cutKind</code> stayed <code>{kind: null, localOnly: false}</code>. The
+  record was written with a parent and no kind, which is why the Kind column read "-" for it.</li>
+  <li><strong>The shape was short of the facts the page and the push rule need.</strong> The writer carried
+  <code>{parent, branch, tree, at, kind, lifted, preLiftedBy}</code>: nothing said whether the kind was the row's own word
+  or the derivation's, nothing carried <code>localOnly</code>, and nothing named who asked for the cut.</li>
+  <li><strong>And where no parent could be named, nothing was written at all</strong> - a cut from a detached HEAD has no
+  branch to record - which is the state <code>POST /api/worktree/kind-lift</code> answers with
+  <code>404 no branch-parents record ... nothing to lift</code> (<code>server.js</code>, the
+  <code>if (!rec) return sendJson(res, 404, ...)</code> line in the kind-lift route).</li>
+</ul>
+
+<h2>2. Where each cut writes, in one line each</h2>
+
+<table>
+  <tr><th>cut path</th><th>where the record is written</th></tr>
+  <tr>
+    <td>the reader's cut (<code>POST /api/worktree/child</code>)</td>
+    <td><code>server.js:6668</code>: the route's <code>cutAll</code> calls
+    <code>jobs.rememberParent(out.path, out.branch, parentBranch, {...})</code> after
+    <code>cutChildWorktree</code> returns, with the plan <code>planCut</code> made before anything was cut.</td>
+  </tr>
+  <tr>
+    <td>the assistant's SPAWN (<code>lib/features/spawn.js</code> <code>assistantSpawnRun</code>)</td>
+    <td><code>lib/jobs.js:3174</code>, inside <code>makeWorktree</code>, which <code>Jobs.create</code> reaches from the
+    spawner's <code>jobs.create({...})</code>: one call to the same <code>rememberParent</code>, after
+    <code>git worktree add</code> succeeds.</td>
+  </tr>
+</table>
+
+<p>So the assistant path already reached the writer - it just arrived with no kind and a short record. The change is not a
+second writer: it is the kind plan being asked on that path (<code>lib/jobs.js:2978</code>, <code>kindCut</code>), the
+record carrying the shape below, and a source for the row's own word.</p>
+
+<h2>3. What the record holds now</h2>
+
+<table>
+  <tr><th>field</th><th>what it is</th></tr>
+  <tr><td><code>parent</code>, <code>branch</code>, <code>tree</code>, <code>at</code></td><td>unchanged: what the tree was cut from, its own branch, its directory, and when.</td></tr>
+  <tr><td><code>kind</code></td><td>the kind in force - what the Kind column draws and what <code>lib/push-permissions.js</code> gates a push on.</td></tr>
+  <tr><td><code>statedKind</code></td><td>the word the row (or the reader) itself said, or <code>null</code>. <code>null</code> here is a fact, not a gap: nothing was claimed.</td></tr>
+  <tr><td><code>inferredKind</code></td><td>the cut's own derivation from the brief, present only when nothing was stated.</td></tr>
+  <tr><td><code>localOnly</code></td><td>whether that kind is local only, read off the one list that decides it (<code>LOCAL_ONLY_TREE_KINDS</code>).</td></tr>
+  <tr><td><code>by</code></td><td>who asked for the cut: <code>the assistant's SPAWN (row N) for assistant-3</code>, or <code>the reader (＋ a child of ...)</code>.</td></tr>
+  <tr><td><code>lifted</code>, <code>preLiftedBy</code></td><td>unchanged: the reader's lift, and the row a SPAWN pre-lifted.</td></tr>
+</table>
+
+<p>One writer, extended: <code>lib/jobs.js</code> <code>rememberParent</code>. Both cut paths and the container cut
+(<code>cutTurnoverTreeFor</code>) pass the same options; <code>loadParents</code> reads them back, so a restart keeps them.
+<code>server.js</code> <code>applyTreeKind</code> stamps <code>branchKindStated</code> and <code>branchKindInferred</code>
+on each row, so a page can mark a derived kind as derived without reading the book.</p>
+
+<p><strong>The one place the paragraph had to follow the record.</strong> A cut pinned to a LANDING branch
+(<code>SPAWN FROM main</code>) is the line itself saying the tree lands on the remote - the panel's paragraph for that cut
+already says "push it and open a pull request" - so the record carries the same answer a row-carrying SPAWN carries
+(<code>lifted</code>, with <code>preLiftedBy: "SPAWN FROM main"</code>), and the paragraph keeps the parent's landing case
+instead of a local-only refusal that would contradict the line. A kind the ROW stated is never lifted by this rule.
+<code>test/spawn-from.test.js</code>'s landing-branch case is unchanged by it, and its first case now reads: a docs brief
+pinned to <code>feature/roll-up</code> is a RESEARCH tree, so the worker is told not to merge into that branch - one
+answer on the record and in the paragraph, which is the whole point.</p>
+
+<h2>4. The kind comes from the row, or it is not claimed</h2>
+
+<p>A queue row can now say what tree its work needs: the optional <code>kind</code> field
+(<code>lib/assistant/queue.js:298</code> in the schema, <code>:145</code> <code>normTaskKind</code> narrowing it to the
+vocabulary in <code>lib/branch-kind.js</code> <code>BRANCH_KINDS</code>, and the <code>edit</code> door beside
+<code>lane</code>). The chain is short and has no second reading:</p>
+
+<ol>
+  <li><code>lib/assistant.js:5060</code> (<code>startSpawn</code>) reads the row the SPAWN names and puts its
+  <code>kind</code> on the spec - the one place every way of starting a worker passes through (line, card, route).</li>
+  <li><code>lib/features/spawn.js:474</code> passes it as <code>kind</code> with <code>kindCut: true</code> and a
+  <code>cutBy</code> that names the SPAWN, the row and the assistant.</li>
+  <li><code>lib/jobs.js</code> <code>makeWorktree</code> asks <code>planCut</code> with that word as the stated kind, and
+  writes <code>statedKind</code> / <code>inferredKind</code> from <code>plan.stated</code>.</li>
+</ol>
+
+<p><strong>A row that says nothing records <code>statedKind: null</code> and lets the derivation answer</strong> - it never
+gets a default that would read as truth. A row that says a word a cut cannot answer (a misspelling, or
+<code>turnover</code>) is read as no answer: <code>lib/branch-kind.js</code> says a cut makes a child and a child is never
+the feature container, so <code>turnover</code> is recorded by the container's own cut
+(<code>planTurnoverContainer</code>, through the same writer) and never borrowed by a child.</p>
+
+<h2>5. The test, before and after</h2>
+
+<p>Written first: <code>test/spawn-kind.test.js</code>, four cases over the real harvest, the real spawner, the real
+<code>Jobs.create</code>/<code>makeWorktree</code> and a real repository, plus one case over the real panel's HTTP routes
+(<code>POST /api/worktree/child</code>, <code>POST /api/worktree/kind-lift</code>) with the book pointed into a sandbox.</p>
+
+<p>On the base tree (no source change), all four were red. The first failure of each, quoted:</p>
+
+<pre>✖ a SPAWN-cut tree records the kind its row stated, and the lift finds it
+  AssertionError: the record says the word was the ROW's, not the derivation's
+  + actual - expected
+  + undefined
+  - 'research'                                  (test/spawn-kind.test.js:152)
+
+✖ a row that states no kind records statedKind: null and leaves the word to the cut's own derivation
+  AssertionError: the row states nothing
+  + undefined  - null                           (test/spawn-kind.test.js:169)
+
+✖ a SPAWN FROM cut records the branch it was cut from, with a kind, so the lift can work
+  AssertionError: the cut answers the kind question even though it is pinned to a named ref
+  + undefined  - 'research'                     (test/spawn-kind.test.js:190)
+
+✖ the non-assistant cut still writes exactly one record, with the same shape
+  AssertionError: the route's own kind is the stated one
+  + undefined  - 'research'                     (test/spawn-kind.test.js:233)</pre>
+
+<p>After the change, on this tree:</p>
+
+<pre>✔ a SPAWN-cut tree records the kind its row stated, and the lift finds it (4617.8585ms)
+✔ a row that states no kind records statedKind: null and leaves the word to the cut's own derivation (12747.1601ms)
+✔ a SPAWN FROM cut records the branch it was cut from, with a kind, so the lift can work (13832.2835ms)
+✔ the non-assistant cut still writes exactly one record, with the same shape (23737.6732ms)</pre>
+
+<p>The four claims, each one a way this could look right and be wrong:</p>
+
+<ul>
+  <li>a SPAWN-cut tree <strong>has a record</strong>, with <code>parent</code>, <code>kind</code>, <code>statedKind</code>,
+  <code>localOnly</code> and <code>by</code>, and <code>jobs.liftKind</code> - the function the route turns into 200 - finds
+  it;</li>
+  <li>the kind <strong>reads what the row said</strong> (<code>research</code> stated, no <code>inferredKind</code>), and a
+  row with no word records <code>statedKind: null</code> plus <code>inferredKind: implementation</code> for a brief that
+  names code;</li>
+  <li><code>SPAWN FROM feature/roll-up</code> <strong>records that branch as the parent</strong>, at the commit git resolved,
+  with a kind, so the lift works on a pinned cut too;</li>
+  <li>the non-assistant route writes <strong>exactly one</strong> record per tree (the sandbox book is read and counted, not
+  trusted), it carries the stated shape, <code>kind-lift</code> answers <strong>200</strong> for it, and a directory nobody
+  recorded still answers <strong>404</strong>.</li>
+</ul>
+
+<h2>6. What stays blank, and the named step</h2>
+
+<p>Nothing is backfilled on its own. The book on this host holds <strong>17 assistant-spawned trees with no kind</strong>,
+found by the step itself, which reads the job store and writes nothing unless told to:</p>
+
+<pre>branch-parents book: ~/.wag/state/branch-parents.json
+assistant-spawned trees with no kind: 17 (17 can be recorded, 0 have no parent branch)
+  record without a kind: wtgui/this-tree-starts-at-the-branch-that-2e335d -> parent wtgui/read-row-733-s-detail-first-593f9f | implementation (derived)
+  record without a kind: wtgui/read-row-733-s-detail-first-593f9f -> parent main | implementation (derived)
+  record without a kind: wtgui/two-report-branches-are-unlanded-and-27ba15 -> parent main | implementation (derived)
+  ... (10 shown of 17)
+this was a DRY RUN - nothing was written. Re-run with --apply to record these through lib/jobs.js rememberParent.</pre>
+
+<p><strong>The step, by name:</strong></p>
+
+<pre>node tools/backfill-branch-kinds.mjs              # the count, the trees, and what it would write - writes nothing
+node tools/backfill-branch-kinds.mjs --apply      # writes them through lib/jobs.js rememberParent</pre>
+
+<p>It touches only an <code>assistant-spawn</code> tree whose record has no kind, leaves hand-cut trees and turnover
+containers alone, and writes <code>statedKind: null</code> plus <code>inferredKind</code> with a <code>by</code> that
+names the backfill - a later reader can tell a backfilled record from a cut's. A tree whose parent branch cannot be named
+is counted and named, never given an invented parent.</p>
+
+<h2>7. Where this lands</h2>
+
+<p>On <code>main</code> through <code>land:pr</code>, at version 1.202.0, over the base <code>7ce140f8</code>
+(1.201.14). The files this landing carries are <code>lib/jobs.js</code>, <code>lib/features/spawn.js</code>,
+<code>lib/assistant.js</code>, <code>lib/assistant/queue.js</code>, <code>server.js</code>, <code>README.md</code>,
+<code>tools/backfill-branch-kinds.mjs</code>, <code>test/spawn-kind.test.js</code>,
+<code>test/spawn-from.test.js</code> and this page.
+The record on <code>origin/main</code> is proved by running <code>test/spawn-kind.test.js</code> from a checkout of the
+merged tip, not by this paragraph.</p>
+
+<p class="note"><strong>Two results that are not this branch's.</strong> <code>lib/jobs.test.js</code> reports
+<code>RESULT: 3 FAILED of 59</code> on this tree and the identical three on the base sha <code>1d61e819</code> exported
+with <code>git archive</code> - inherited, not introduced. <code>test/child-route.test.js</code> passed alone from this
+tree and timed out inside one combined run at 111 s (the panel was slow under load); it was re-run on its own, green.</p>
+
+</body>
+</html>

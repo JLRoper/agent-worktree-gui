@@ -220,11 +220,17 @@ test("a SPAWN FROM cuts at the named branch and records it as the cut parent, wi
   assert.equal(stored.parentSha, p.repo.rollUpSha);
   assert.equal(job.origin?.fromRef, "feature/roll-up", "the origin names what was asked for");
 
-  // The worker is told where the work goes: the parent's own case (not a landing branch, so a LOCAL roll-up).
+  // The worker is told where the work goes: the tree is a RESEARCH tree (the brief is docs, so lib/branch-kind.js
+  // `planCut` reads it as research, and a research tree merges into nothing) - and the cut still landed at the named
+  // branch's commit, which is what this case is about.
   const brief = p.gw.posts.at(-1)?.input || "";
   assert.match(brief, /LANDING:/);
-  assert.match(brief, /cut from `feature\/roll-up`/);
-  assert.match(brief, /merging .* into `feature\/roll-up` LOCALLY and do not push/);
+  assert.match(brief, /This is a research tree/);
+  assert.match(brief, /Do not merge it into any branch, do not push it and do not open a pull request/);
+  assert.doesNotMatch(brief, /merging .* into `feature\/roll-up` LOCALLY/, "a research tree does not roll up");
+  // The record says the same thing the paragraph does: one answer, read by the panel and by the worker.
+  const kindRec = p.jobs.treeKindFor({ tree: job.cwd, branch: job.branch });
+  assert.equal(kindRec?.kind, "research", "the tree that was cut is a research tree on its record");
   // The journal says which parent it cut from, so the assistant reading its own wake can find it.
   assert.ok(p.assistant.journal.some((e) => e.kind === "spawned" && /new worktree in demo from feature\/roll-up/.test(e.text)), "the journal names the parent");
 });
