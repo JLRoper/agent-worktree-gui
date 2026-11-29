@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.199.12 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.199.13 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-806 releases from v0.1.0 (2026-10-20) to v1.199.12 (2026-11-29), 2885 commits between the tags. Every release is anchored by an
+807 releases from v0.1.0 (2026-10-20) to v1.199.13 (2026-11-29), 2889 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.199.13 — 2026-11-29 · 4 commits
+
+[`3f15f23`](https://github.com/JLRoper/agent-worktree-gui/commit/3f15f2348059f555859608cb5a5b37aa9caf58f8) · [compare v1.199.12...v1.199.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.12...v1.199.13)
+
+### Docs & tests
+
+- docs: row 697 - both branches are on origin and both already merged (1.199.12) ([`644adf0`](https://github.com/JLRoper/agent-worktree-gui/commit/644adf0401b17c30ed5c1a53f947764e32c6fcb9))
+- docs: render the changelog - 806 releases ([`8420538`](https://github.com/JLRoper/agent-worktree-gui/commit/84205386549e7c8ee5111734d74032bd5d83796e))
+
+### Other
+
+- Triage three paths reds and pin the junction guard to git 2.56.1 ([`5a69f4d`](https://github.com/JLRoper/agent-worktree-gui/commit/5a69f4dc79b3f0601353a2f1bd2b6623167f98e3))
+- chore: 1.199.13 - the version this landing carries ([`3f15f23`](https://github.com/JLRoper/agent-worktree-gui/commit/3f15f2348059f555859608cb5a5b37aa9caf58f8))
 
 ## v1.199.12 — 2026-11-29 · 4 commits
 
