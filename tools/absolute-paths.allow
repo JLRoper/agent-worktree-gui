@@ -126,6 +126,7 @@ test/pr-cell.test.js | 3 | fixture: the tree the test builds or asserts on, name
 test/project-event.test.js | 2 | fixture: a drive path the test compares against — it builds its own temp tree instead of opening one
 test/push-guard.test.js | 2 | fixture: a drive path the test compares against — it builds its own temp tree instead of opening one
 test/queue-sweep.test.js | 2 | fixture: a drive path the test compares against — it builds its own temp tree instead of opening one
+test/reap-test-panels.test.js | 5 | fixture: the JSON-escaped Windows command line the process-ownership proof parses; test input, not a path the repo opens
 test/refresh-row.test.js | 3 | fixture: the tree the test builds or asserts on, named by hand so the comparison is readable
 test/release-request.test.js | 13 | fixture: the tree the test builds or asserts on, named by hand so the comparison is readable
 test/remote-writes-review.test.js | 3 | fixture: a drive path the test compares against — it builds its own temp tree instead of opening one
