@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.15 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.16 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-833 releases from v0.1.0 (2026-10-20) to v1.202.15 (2026-11-29), 2951 commits between the tags. Every release is anchored by an
+834 releases from v0.1.0 (2026-10-20) to v1.202.16 (2026-11-29), 2953 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.16 — 2026-11-29 · 2 commits
+
+[`c76ac37`](https://github.com/JLRoper/agent-worktree-gui/commit/c76ac37930db4a223a2b3efac8b421b22d030e59) · [compare v1.202.15...v1.202.16](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.15...v1.202.16)
+
+### Changed
+
+- refactor(css): the pipeline window gets its own sheet (surface 1 of 15) (#1004) ([`c76ac37`](https://github.com/JLRoper/agent-worktree-gui/commit/c76ac37930db4a223a2b3efac8b421b22d030e59))
+
+### Docs & tests
+
+- docs: render the changelog - 833 releases ([`fa64b8e`](https://github.com/JLRoper/agent-worktree-gui/commit/fa64b8efa05643450e337ccb407f294fe78c8134))
 
 ## v1.202.15 — 2026-11-29 · 3 commits
 
