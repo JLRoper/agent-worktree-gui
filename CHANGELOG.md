@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.199.10 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.199.11 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-804 releases from v0.1.0 (2026-10-20) to v1.199.10 (2026-11-29), 2875 commits between the tags. Every release is anchored by an
+805 releases from v0.1.0 (2026-10-20) to v1.199.11 (2026-11-29), 2881 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.199.11 — 2026-11-29 · 6 commits
+
+[`db43fb1`](https://github.com/JLRoper/agent-worktree-gui/commit/db43fb1061958b6506d9d4e8d8b8a0b826293f1f) · [compare v1.199.10...v1.199.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.10...v1.199.11)
+
+### Docs & tests
+
+- docs: render the changelog - 804 releases ([`b2e0a61`](https://github.com/JLRoper/agent-worktree-gui/commit/b2e0a614351b775f300318707c146edaeea55d70))
+- docs: prove three stale trees held nothing of their own before removing them ([`0371fe1`](https://github.com/JLRoper/agent-worktree-gui/commit/0371fe1202f1d373dde0b0a3ef5bcc5fe7e3dfa5))
+- docs: drop machine-specific paths from the stale release page ([`541f2e9`](https://github.com/JLRoper/agent-worktree-gui/commit/541f2e947ddf28826888883a99af6cd81cf877fe))
+- docs: restore the command block the path edit had flattened ([`c54e06c`](https://github.com/JLRoper/agent-worktree-gui/commit/c54e06c0bbdd4a169cc28a30d99cf60e11117c6d))
+- docs: name the one test the release ran and what it answered ([`73e5ae2`](https://github.com/JLRoper/agent-worktree-gui/commit/73e5ae24b69d16ca42e41c2aacc713fec1bf9804))
+
+### Other
+
+- chore: 1.199.11 - the version this landing carries ([`db43fb1`](https://github.com/JLRoper/agent-worktree-gui/commit/db43fb1061958b6506d9d4e8d8b8a0b826293f1f))
 
 ## v1.199.10 — 2026-11-29 · 3 commits
 
