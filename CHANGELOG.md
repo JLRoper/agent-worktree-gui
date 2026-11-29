@@ -4,16 +4,26 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.199.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.199.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-796 releases from v0.1.0 (2026-10-20) to v1.199.1 (2026-11-28), 2844 commits between the tags. Every release is anchored by an
+797 releases from v0.1.0 (2026-10-20) to v1.199.2 (2026-11-28), 2847 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.199.2 — 2026-11-28 · 3 commits
+
+[`23fda6e`](https://github.com/JLRoper/agent-worktree-gui/commit/23fda6ec0fdfe2ba31ae0446adbd7a27705683bf) · [compare v1.199.1...v1.199.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.1...v1.199.2)
+
+### Docs & tests
+
+- docs: render the changelog - 796 releases ([`b346d4f`](https://github.com/JLRoper/agent-worktree-gui/commit/b346d4f38bdfb009a06e557de027d35de6eb6577))
+- docs: initiatives-and-waves - the two lists, the id hazard, the member key and a carding example ([`4f1b5cd`](https://github.com/JLRoper/agent-worktree-gui/commit/4f1b5cdf8e0db570da0a77154668738ea500c62d))
+- docs: AGENTS.md - the eight rules with their API calls, and the 1.199.2 bump ([`23fda6e`](https://github.com/JLRoper/agent-worktree-gui/commit/23fda6ec0fdfe2ba31ae0446adbd7a27705683bf))
 
 ## v1.199.1 — 2026-11-28 · 3 commits
 
