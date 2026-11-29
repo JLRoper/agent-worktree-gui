@@ -12,7 +12,7 @@
 // recycled PID is therefore not enough: the port and the start time are re-checked against the live process. On POSIX
 // the process's own cwd must still be the sandbox. Anything unproven is left alone and said so.
 //
-// Run it as the test suite's pretest step:
+// Run it as test:full's first step:
 //
 //   node tools/reap-test-panels.mjs            # report and kill
 //   node tools/reap-test-panels.mjs --dry-run  # report only
