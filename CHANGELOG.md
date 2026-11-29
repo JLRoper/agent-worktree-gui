@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.199.8 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.199.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-803 releases from v0.1.0 (2026-10-20) to v1.199.8 (2026-11-28), 2872 commits between the tags. Every release is anchored by an
+804 releases from v0.1.0 (2026-10-20) to v1.199.10 (2026-11-29), 2875 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.199.10 — 2026-11-29 · 3 commits
+
+[`517ee67`](https://github.com/JLRoper/agent-worktree-gui/commit/517ee67785cdfd8c49b0a01f75c8fe454cfcbc11) · [compare v1.199.8...v1.199.10](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.8...v1.199.10)
+
+### Fixed
+
+- fix: the bisect page says scratch, and the allow list drops both entries ([`42c84b2`](https://github.com/JLRoper/agent-worktree-gui/commit/42c84b2bcbe5ec5e81638ce86c4a3b02b522225a))
+
+### Docs & tests
+
+- docs: render the changelog - 803 releases ([`b1cc4c6`](https://github.com/JLRoper/agent-worktree-gui/commit/b1cc4c66f4c59fa168f0657bfa3ff2fedbfd4cc8))
+
+### Other
+
+- chore: 1.199.10 - the version this landing carries ([`517ee67`](https://github.com/JLRoper/agent-worktree-gui/commit/517ee67785cdfd8c49b0a01f75c8fe454cfcbc11))
 
 ## v1.199.8 — 2026-11-28 · 8 commits
 
