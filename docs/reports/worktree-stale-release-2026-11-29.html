@@ -157,6 +157,8 @@ git branch -D wtgui/three-landed-trees-ask-to-be-released-373fec # was 26977923<
 All three removes returned with no <code>--force</code> and no refusal, each directory was gone immediately
 after, and each <code>git branch -D</code> reported the sha it deleted. <code>-D</code> rather than <code>-d</code> is
 deliberate: a squash-merged branch is never an ancestor of main, so <code>-d</code> refuses it forever.
+The only test this run executed was the focused reports-are-tracked check, 4 of 4 passing - the gate that
+every page on disk under <code>docs/reports</code> is in the index, which this page had to satisfy to be kept.
 </p>
 <div class="tablewrap">
 <table>
