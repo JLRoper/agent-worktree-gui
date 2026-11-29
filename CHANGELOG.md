@@ -11,7 +11,7 @@ Pass that version here and read only what came after it:
 npm run changelog -- --since v0.80.0
 ```
 
-820 releases from v0.1.0 (2026-10-20) to v1.202.3 (2026-11-29), 2942 commits between the tags. Every release is anchored by an
+821 releases from v0.1.0 (2026-10-20) to v1.202.3 (2026-11-29), 2943 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
 
@@ -42,6 +42,14 @@ bump has no tag, or when a version tag names a commit main never carried.
 - chore: 1.202.0 - the version this landing carries ([`a3b5079`](https://github.com/JLRoper/agent-worktree-gui/commit/a3b50799bada63baed4b11a3e6eabac1d50b5947))
 - chore: 1.202.1 - the version this landing carries ([`f2e3724`](https://github.com/JLRoper/agent-worktree-gui/commit/f2e372485442d09828c441ebc913821d65dcc1b5))
 - chore: 1.202.3 - the version this landing carries ([`7d6efa7`](https://github.com/JLRoper/agent-worktree-gui/commit/7d6efa78067333acfa890e4eae0c168a01e7fb6f))
+
+## v1.202.2 — 2026-11-29 · 1 commit
+
+[`40c43f3`](https://github.com/JLRoper/agent-worktree-gui/commit/40c43f30b275e07b648e281d67198d8a00e0f1f6) · [compare v1.202.3...v1.202.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.3...v1.202.2)
+
+### Other
+
+- TASK-743: closed queue rows go to queue-archive.json instead of being dropped at the 200-row cap (#990) ([`40c43f3`](https://github.com/JLRoper/agent-worktree-gui/commit/40c43f30b275e07b648e281d67198d8a00e0f1f6))
 
 ## v1.202.1 — 2026-11-29 · 6 commits
 
