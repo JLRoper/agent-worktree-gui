@@ -28,7 +28,7 @@
 //   node tools/test-changed.mjs                 # vs origin/main, run what names the diff
 //   node tools/test-changed.mjs --list          # print the set, run nothing
 //   node tools/test-changed.mjs --base HEAD~3   # a different base
-//   node tools/test-changed.mjs --all           # the full suite (the same command as npm test)
+//   node tools/test-changed.mjs --all           # the full suite (the same command as npm run test:full)
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
@@ -88,7 +88,7 @@ console.log(`test:changed - ${shown.size} changed file${shown.size === 1 ? "" : 
 for (const p of [...shown].sort().slice(0, 20)) console.log(`  ${p}`);
 if (shown.size > 20) console.log(`  ... and ${shown.size - 20} more`);
 if (!picked.length) {
-  console.log(`test:changed - no test names or imports any of them. That is a sentence, not a pass: run npm test if the change is broad.`);
+  console.log(`test:changed - no test names or imports any of them. That is a sentence, not a pass: run npm run test:full if the change is broad.`);
   process.exit(0);
 }
 const byImportOnly = byImport;

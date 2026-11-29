@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>npm test refuses - the suite is test:full, and every worker is told the gate - 2026-11-29</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>npm test refuses - the suite is test:full, and every worker is told the gate</h1>
+<p class="sub">agent-worktree-gui, 2026-11-29. Branch <code>wtgui/guard-the-full-suite-and-tell-every-527579</code>, cut from
+<code>20261129_1426_TASK-768_guard-the-full-suite-and</code>. The work is committed on the branch and merged into that base
+locally; nothing was pushed, no tag was made and no pull request was opened, because the base has not landed.</p>
+
+<div class="cards">
+  <div class="card"><b>0.55 s</b><span>the guard's own refusal, three runs</span></div>
+  <div class="card"><b>1</b><span>the exit code npm test returns</span></div>
+  <div class="card"><b>498</b><span>test files the suite runs</span></div>
+  <div class="card"><b>209</b><span>files test:changed selects for this diff</span></div>
+  <div class="card"><b>7</b><span>batch 1 failures, none this branch's</span></div>
+  <div class="card"><b>0</b><span>pushes, tags and pull requests</span></div>
+</div>
+
+<h2>What changed</h2>
+<p>Three things, and one move that made the first of them fast:</p>
+<ul>
+  <li><b><code>npm test</code> is now a refusal.</b> <code>package.json:205</code> points <code>test</code> at
+  <code>tools/test-guard.mjs</code>, which prints the gate list below and exits 1 unless <code>WTGUI_FULL_SUITE=1</code>.
+  <code>package.json:206</code> is the real suite at <code>test:full</code>: the leaked-panel reaper first, then
+  <code>node --test --test-concurrency=4 --test-timeout=600000 test/*.test.js</code>.</li>
+  <li><b>The reaper moved out of <code>pretest</code>.</b> It used to run before every <code>npm test</code>, and on this
+  host it measured 16.0 s on the first run and 7.3 s on a later one. npm runs a <code>pretest</code> hook BEFORE the
+  guard, so leaving it there would have spent that time on every refusal. It is now <code>test:full</code>'s first step,
+  and <code>test/harness.test.js</code> asserts no <code>pretest</code> script exists.</li>
+  <li><b>One line in the prompt composer and one in AGENTS.md.</b> <code>lib/jobs.js:273</code> is the added gate line;
+  <code>lib/jobs.js:274</code> replaces the old "save the full suite for one final sweep: npm test" sentence with
+  <code>test:full</code>, because <code>npm test</code> would now refuse. <code>AGENTS.md:43</code> carries the matching
+  line beside the batched-gate paragraph.</li>
+</ul>
+
+<h2>The refusal, quoted</h2>
+<pre>&gt; agent-worktree-gui@1.202.23 test
+&gt; node tools/test-guard.mjs
+
+npm test refused: the full suite is not a turn's gate here.
+
+  npm run test:changed     the tests whose text or imports reach this tree's diff
+  npm run test:fast        the same set under its short name
+  npm run test:batch1      one quarter of the suite, bounded (batches 1 to 4)
+  npm run test:batch2
+  npm run test:batch3
+  npm run test:batch4      npm run test:batches runs all four in order
+
+Plus the row's own `verify:&lt;surface&gt;` gate. The whole suite is `npm run test:full`, and it runs only when the
+row asks for it: `WTGUI_FULL_SUITE=1 npm test` is the same run for a shell that only knows npm test.
+
+EXIT=1</pre>
+<p>The same refusal is what the regression test pins: <code>test/test-guard.test.js</code> spawns the guard with the
+variable unset, asserts exit 1, asserts the refusal names all six commands, and asserts node's own reporter never
+printed a <code># tests</code> block, so no test file started. It also runs the guard with a stub npm CLI in
+<code>npm_execpath</code> and asserts the guard asks for <code>run test:full</code> and passes its exit code through.</p>
+
+<h2>The clock, measured honestly</h2>
+<p>The guard itself does no git read, no process probe and no child spawn on the refusal path. The numbers below are
+wall clock on this Windows host, where process creation is not free:</p>
+<table>
+  <tr><th>invocation</th><th>measured wall</th><th>what dominates</th></tr>
+  <tr><td><code>node tools/test-guard.mjs</code></td><td class="ok">0.642 s, 0.553 s, 0.549 s</td><td>node's own startup; the refusal work is the message and the exit code</td></tr>
+  <tr><td><code>node &lt;npm&gt;/bin/npm-cli.js test</code></td><td>1.882 s, 3.038 s</td><td>npm's startup plus one node boot for the script</td></tr>
+  <tr><td><code>npm test</code> through git-bash's npm shim</td><td>17.326 s</td><td>the shim runs node three times before the CLI starts: <code>npm --version</code> through it measured 13.0 s and 14.5 s against 1.1 s for the CLI directly</td></tr>
+</table>
+<p class="note warnbox">Read plainly: the guard's own refusal is 0.55 to 0.64 s, under the one-second mark. The full
+<code>npm test</code> invocation is not, on this host, because npm's launcher alone costs more than a second here
+(the git-bash shim costs fourteen). What the change guarantees is that nothing on the refusal path is the suite: no
+reaper, no git, no test process. On a host where node and npm start in tens of milliseconds, the whole invocation
+lands under a second.</p>
+
+<h2>The prompt line, proved in a freshly composed prompt</h2>
+<p><code>lib/jobs.js:273</code> is the one added line. It reaches a worker through the testing paragraph the panel
+appends to every tree run whose <code>package.json</code> carries <code>test:changed</code> and <code>test:module</code>
+(<code>testingBriefFor</code>, <code>lib/jobs.js:354</code>). The proof is not the constant: a probe built one worker
+run through the real <code>Jobs.create</code> path against a stub runs API, and read the POSTed body back. The
+TESTING block it carried, byte for byte:</p>
+<pre>TESTING - the full suite is one node process per test file and takes minutes, so do not run it to answer "did I break what I touched".
+While you work, run the focused set: `npm run test:changed` runs the tests whose text names the files in this tree's diff, plus the tests whose imports reach them. `npm run test:changed -- --list` prints the set without running it.
+For one cut, name the file you changed: `npm run test:module lib/the-file.js` runs the tests that name or import that file.
+Your gate is `npm run test:changed` plus the row's `verify:&lt;surface&gt;`; `npm run test:batch&lt;N&gt;` when the row names a batch; never `npm test` unless the row asks for the full suite.
+`npm test` refuses by design; the suite is `npm run test:full`, once, when the row asks for it, and say in your report what you ran and what it answered.</pre>
+<p>The probe printed PASS for each needle it looked for (<code>npm run test:changed</code>,
+<code>verify:&lt;surface&gt;</code>, <code>test:batch&lt;N&gt;</code>, <code>never `npm test`</code>,
+<code>npm run test:full</code>) and the body measured 12,565 bytes. The same claims are pinned in
+<code>test/testing-brief.test.js:153</code> to <code>:157</code>, which asserts them against the body a real
+<code>Jobs.create</code> POSTs, not against the constant. That file's fourth case is the other direction: a tree whose
+<code>package.json</code> lacks the scripts hears nothing.</p>
+
+<h2>The gate this branch ran</h2>
+<p><code>npm run test:changed -- --list</code> named 10 changed files and 209 test files that name or import the diff
+(202 by name, 7 by import). That is the hub-module case: <code>lib/jobs.js</code> is named by most of the assistant
+tests, so the focused set is nearly half the suite.</p>
+<table>
+  <tr><th>run</th><th>files</th><th>tests</th><th>pass</th><th>fail</th><th>exit</th><th>wall</th></tr>
+  <tr><td>the four files that read package.json or compose the prompt: <code>test-guard</code>, <code>harness</code>, <code>testing-brief</code>, <code>test-batches</code></td><td>4</td><td>21</td><td>21</td><td>0</td><td>0</td><td>about 70 s</td></tr>
+  <tr><td>batch 1 of the four-batch gate, <code>test/absolute-paths.test.js</code> to <code>test/initiatives-store.test.js</code></td><td>209</td><td>1,895</td><td>1,883</td><td>7</td><td>1</td><td>782.0 s</td></tr>
+  <tr><td>batch 2 (started, then cancelled at the 15-minute mark with the run)</td><td>61</td><td>-</td><td>-</td><td>-</td><td>-</td><td>cancelled</td></tr>
+  <tr><td>batches 3 and 4</td><td>228</td><td>-</td><td>-</td><td>-</td><td>-</td><td>not run</td></tr>
+</table>
+<p>The 7 batch-1 failures were all in assistant spawn paths, and every one is a timing flake on this machine, not
+this branch's:</p>
+<table>
+  <tr><th>test file</th><th>batch 1</th><th>alone, this branch</th><th>alone, a clean origin/main export</th></tr>
+  <tr><td><code>test/assistant-attachment-spawn.test.js</code></td><td>4 fail</td><td>1 fail, then 5 pass</td><td>1 fail (the same test)</td></tr>
+  <tr><td><code>test/assistant-hard-restart.test.js</code></td><td>file failed</td><td>6 pass</td><td>-</td></tr>
+  <tr><td><code>test/assistant-message-attachments.test.js</code></td><td>1 fail</td><td>1 fail, then 5 pass twice</td><td>5 pass</td></tr>
+  <tr><td><code>test/clarify-reask.test.js</code></td><td>1 fail</td><td>1 fail, then 8 pass</td><td>8 pass</td></tr>
+</table>
+<p>Each failure is a 20-second wait in the test expiring ("the SPAWN line started a child", "the receiving turn's
+SPAWN line started a worker"), and the same tests pass on a second run with no code change. The base export fails
+the same attachment test on its own, so the red is the host under load, not the diff. The batches run with eight
+files at a time; several other agents were running suites on this machine at the same time.</p>
+<p class="note">What was NOT run: <code>npm run test:full</code> end to end, and batches 2 to 4. The repository's own
+measurement (tools/test-batches.mjs header) says the whole suite in one process stalls on this machine, and the
+four-batch gate is its landing gate; this run cancelled the gate at the 15-minute standing limit once batch 1 had
+completed. The <code>test:full</code> chain itself was exercised with the same command shape over one file: reaper,
+then the node runner, exit 0.</p>
+
+<h2>The landing</h2>
+<p>The LANDING block names a local merge and a hold: merge <code>wtgui/guard-the-full-suite-and-tell-every-527579</code>
+into <code>20261129_1426_TASK-768_guard-the-full-suite-and</code> locally, do not push, because that base has not
+landed. It also says the push is not a permission question: remote writes are allowed here, and the rule above decides.
+That block is the specific instruction for this tree, and it outranks the body's PR recipe, which is written for a
+tree whose base has landed. So the landing is:</p>
+<ul>
+  <li>the work committed on the branch, and <code>git merge --no-ff</code> into the base from the base's own worktree,
+  with no remote ref, no tag and no pull request;</li>
+  <li>no version bump and no tag: a withheld landing has neither, and the number is chosen when the base itself lands;</li>
+  <li>the closing message names the merge oid, the base tip it produced, and the branch tip it joined.</li>
+</ul>
+
+<footer>
+Measured on the tree this page was written in. Commands: <code>npm test</code>, <code>node tools/test-guard.mjs</code>,
+<code>node &lt;npm&gt;/bin/npm-cli.js test</code>, <code>node tools/test-batches.mjs all</code>,
+<code>node --test --test-force-exit &lt;file&gt;</code>, <code>npm run test:changed -- --list</code>, and the composed-prompt
+probe kept outside the tree in the run's scratch directory. The regression file is
+<code>test/test-guard.test.js</code>; the guard is <code>tools/test-guard.mjs</code>.
+</footer>
+
+</main>
+</body>
+</html>
