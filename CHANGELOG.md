@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.24 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.25 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-840 releases from v0.1.0 (2026-10-20) to v1.202.24 (2026-11-29), 2978 commits between the tags. Every release is anchored by an
+841 releases from v0.1.0 (2026-10-20) to v1.202.25 (2026-11-29), 2982 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.25 — 2026-11-29 · 4 commits
+
+[`fdced07`](https://github.com/JLRoper/agent-worktree-gui/commit/fdced073d24b231a48df5a76f7939d46e3141ba3) · [compare v1.202.24...v1.202.25](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.24...v1.202.25)
+
+### Docs & tests
+
+- docs: render the changelog - 840 releases ([`60706ab`](https://github.com/JLRoper/agent-worktree-gui/commit/60706ab4d72c429b59462e0b5261cab53972792e))
+
+### Other
+
+- Draw each thread line with its own run and state ([`4985d56`](https://github.com/JLRoper/agent-worktree-gui/commit/4985d56729a34b1d64c9ff1c11fc40e595b73299))
+- Pin the two-thread row on a fixture and a real page ([`a46537c`](https://github.com/JLRoper/agent-worktree-gui/commit/a46537c5e1c4c40214c5057f1b98b421632f9b5b))
+- chore: 1.202.25 - the version this landing carries ([`fdced07`](https://github.com/JLRoper/agent-worktree-gui/commit/fdced073d24b231a48df5a76f7939d46e3141ba3))
 
 ## v1.202.24 — 2026-11-29 · 4 commits
 
