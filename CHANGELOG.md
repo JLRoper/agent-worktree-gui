@@ -4,16 +4,38 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.22 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.23 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-838 releases from v0.1.0 (2026-10-20) to v1.202.22 (2026-11-29), 2965 commits between the tags. Every release is anchored by an
+839 releases from v0.1.0 (2026-10-20) to v1.202.23 (2026-11-29), 2974 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.23 — 2026-11-29 · 9 commits
+
+[`d35b389`](https://github.com/JLRoper/agent-worktree-gui/commit/d35b38974f83151cfb4b1012032a8f025f376444) · [compare v1.202.22...v1.202.23](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.22...v1.202.23)
+
+### Changed
+
+- refactor(css): one block layer for the idiom blocks two or more sheets carried ([`34bf34d`](https://github.com/JLRoper/agent-worktree-gui/commit/34bf34d06e9037a637d18aa1aca0baf6952bfd02))
+
+### Docs & tests
+
+- docs: render the changelog - 838 releases ([`2068af2`](https://github.com/JLRoper/agent-worktree-gui/commit/2068af279c4b7030ea6807aba3ea2d64cb96db3b))
+- test(css): the block layer's own proof - multiset, cascade pairs, A/B/A ([`29af47d`](https://github.com/JLRoper/agent-worktree-gui/commit/29af47daef9f7744c0f1583201983824930e754b))
+- docs(reports): the block layer's evidence - 36 blocks, 0 missing, 0 extra ([`22ab0a6`](https://github.com/JLRoper/agent-worktree-gui/commit/22ab0a6110ab6458fea945617669c4923ed4266d))
+- docs(reports): the cascade table names the sheet that wins after the move, not the one that won before ([`a0adba4`](https://github.com/JLRoper/agent-worktree-gui/commit/a0adba4a43cdd5b250c73498b051b13fbfc087f6))
+- docs(reports): the census says why the shared fixture was not extended ([`07781ed`](https://github.com/JLRoper/agent-worktree-gui/commit/07781edd7d8a1988aaa802f583a1af013d6d00f1))
+- test(css): the links fold's wide-card row is a recorded edit, not a lost rule ([`06c542d`](https://github.com/JLRoper/agent-worktree-gui/commit/06c542d7b51d9d8083d253bc042a1ebbe24d69d5))
+- docs(reports): re-measure the block layer over #1004's pipeline sheet ([`55c680f`](https://github.com/JLRoper/agent-worktree-gui/commit/55c680fb2e2b1ac79ce7bc212db06b97204939b3))
+
+### Other
+
+- chore: 1.202.23 - the version this landing carries ([`d35b389`](https://github.com/JLRoper/agent-worktree-gui/commit/d35b38974f83151cfb4b1012032a8f025f376444))
 
 ## v1.202.22 — 2026-11-29 · 3 commits
 
