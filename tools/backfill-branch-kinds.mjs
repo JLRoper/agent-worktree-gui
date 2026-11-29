@@ -111,6 +111,11 @@ const jobs = new Jobs({
 });
 if (jobs.titleSweep) clearInterval(jobs.titleSweep);
 
+// The plan was computed from the read above; `rememberParent` writes the WHOLE in-memory map, so a record another
+// writer added between that read and this write would be dropped. Re-read the file immediately before writing: the
+// window is milliseconds instead of the whole run.
+if (apply) jobs.treeParents = jobs.loadParents();
+
 const treeExists = (p) => {
   try {
     return Boolean(p) && existsSync(p);
