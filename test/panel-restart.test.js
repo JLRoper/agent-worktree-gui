@@ -51,7 +51,6 @@ function runHelper({ parentPid, port, dir, env = {}, graceful = false }) {
   const argv = [HELPER, SERVER, pidFile, path.join(logs, "server.out.log"), path.join(logs, "server.err.log"), String(parentPid), String(port), "127.0.0.1"];
   // The word lib/restart.js passes when the panel asked to exit: only then is there a flush window to wait out.
   if (graceful) argv.push("graceful");
-  const started = Date.now();
   let launchedAt = null;
   const child = spawn(
     process.execPath,
@@ -84,7 +83,7 @@ function runHelper({ parentPid, port, dir, env = {}, graceful = false }) {
   child.stdout.on("data", take);
   child.stderr.on("data", take);
   const exited = new Promise((resolve) => child.once("exit", (code) => resolve(code)));
-  return { child, pidFile, out: () => out.join(""), exited, started, launchedAt: () => launchedAt };
+  return { child, pidFile, out: () => out.join(""), exited, launchedAt: () => launchedAt };
 }
 
 // The pid the helper was told to wait for, after it is gone: a process that ran and exited, as the outgoing panel
@@ -138,30 +137,29 @@ test("with no graceful shutdown asked for, a bounce takes the port at once inste
   // The measured bounce at 04:30:43Z: 20 s of blind waiting for a pid nobody had asked to leave, then a kill,
   // then a bind. The wait protects nothing but the panel's own JSON stores, so with no shutdown requested there
   // is nothing to flush and the helper takes the port at once. The default flush window is left at 2000 ms in
-  // this case (the env var is emptied), so a helper that still blind-waited would miss the 3 s mark by far.
+  // this case (the env var is emptied), so a helper that still blind-waited would spend it before killing.
   //
   // "Takes the port" is the moment the old holder is gone - the replacement's own boot (a server.js start) is
   // seconds on any machine and is not what this boundary is about.
+  //
+  // The mark is the LOG LINE the no-wait branch prints, not a clock: a stopwatch started at spawn() charged this
+  // path for node's boot, which is 3876 ms on a loaded box and 6995 ms on a quiet archive of main for the same
+  // code, so a 3 s mark made the red a property of the machine. Two text facts are the branch itself, and both
+  // hold regardless of load: the helper's own take-the-port line (printed only on the no-wait path, and now
+  // carrying its own elapsed), and the ABSENCE of the flush-window line - the outgoing panel is alive throughout
+  // this test, so a helper that waited would have spent the 2 s and logged it.
   const old = await boot({ keep: true });
   const helper = runHelper({ parentPid: old.pid, port: old.port, dir: old.dir, env: { HERMES_PANEL_RESTART_WAIT_MS: "" } });
   let replacement = 0;
-  let goneAt = null;
-  const watch = (async () => {
-    while (goneAt === null && Date.now() - helper.started < 20_000) {
-      if (!pidAlive(old.pid)) { goneAt = Date.now() - helper.started; break; }
-      await new Promise((r) => setTimeout(r, 25));
-    }
-  })();
   try {
     await helper.exited;
-    await watch;
     replacement = pidIn(helper.pidFile);
 
-    assert.ok(goneAt !== null && goneAt < 3000, `the outgoing panel let go of the port at ${goneAt}ms, not after a 20 s wait`);
+    assert.match(helper.out(), /no graceful shutdown was asked for - took the port at once \(.*?, \d+ms\)/, "the log says the helper took the port at once, with its own elapsed");
+    assert.ok(await waitForPidGone(old.pid, { timeoutMs: 20_000, stepMs: 25 }), `the outgoing panel (pid ${old.pid}) let go of the port`);
     assert.ok(helper.launchedAt(), "the helper launched the replacement");
     assert.equal(pidAlive(old.pid), false, "the outgoing panel is gone");
-    assert.match(helper.out(), /no graceful shutdown was asked for - took the port at once/, "and the log says which path it took");
-    assert.doesNotMatch(helper.out(), /still running \d+s after the restart was asked for/, "nothing was waited out");
+    assert.doesNotMatch(helper.out(), /still running \d+s after the restart was asked for/, "nothing was waited out - the outgoing panel was alive, so a helper that waited would have logged it");
     assert.equal(pidAlive(replacement), true, "the replacement is running");
     assert.equal((await fetch(`${old.base}/api/health`)).ok, true, "the port answers again");
     assert.deepEqual(await listenerPids(old.port), [replacement], "the replacement is the only listener");
