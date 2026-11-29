@@ -101,7 +101,7 @@ test("POST refuses a missing kind, a foreign kind and a non-http url - by name, 
   const foreign = await send("POST", `/api/initiatives/${initId}/links`, { title: "an epic", url: PR, kind: "epic" });
   assert.equal(foreign.status, 400, foreign.text);
   assert.match(foreign.json.error, /kind is required/);
-  const badUrl = await send("POST", `/api/initiatives/${initId}/links`, { title: "a file", url: "file:///C:/secrets.txt", kind: "documentation" });
+  const badUrl = await send("POST", `/api/initiatives/${initId}/links`, { title: "a file", url: "file:///etc/passwd", kind: "documentation" });
   assert.equal(badUrl.status, 400, badUrl.text);
   assert.match(badUrl.json.error, /http\(s\)/);
   assert.equal(linksOf(initId).length, 1, "only the first link is in the store");
