@@ -84,6 +84,15 @@ export function selectDue(sandboxes, { now = Date.now(), maxAgeMs = DEFAULT_MAX_
   );
 }
 
+// The pure selection for a sandbox whose recorded pid is gone: old enough and not alive. It has no process to prove;
+// the caller removes its directory (the testkit's own temp dir), never a process. A recycled pid stays alive and is
+// handled by selectDue/ownedByProof instead, where nothing is touched unless the live process proves it is a panel.
+export function selectDead(sandboxes, { now = Date.now(), maxAgeMs = DEFAULT_MAX_AGE_MS, alive = () => true } = {}) {
+  return (Array.isArray(sandboxes) ? sandboxes : []).filter(
+    (s) => s && Number.isFinite(s.startedAtMs) && now - s.startedAtMs >= maxAgeMs && !alive(s.pid),
+  );
+}
+
 function sandboxDirs(tmp = os.tmpdir()) {
   const out = [];
   let entries = [];
@@ -180,16 +189,39 @@ function main(argv = process.argv.slice(2)) {
   const found = dirs.map(readSandbox).filter(Boolean);
   const now = Date.now();
   const old = found.filter((s) => now - s.startedAtMs >= DEFAULT_MAX_AGE_MS);
+  if (!old.length) {
+    if (!quiet) console.log(`reap-test-panels: no sandbox older than ${Math.round(DEFAULT_MAX_AGE_MS / 60000)} min (${found.length} sandbox file(s) seen)`);
+    return;
+  }
+
+  // A dead sandbox has no process to prove and no runner left to stop: its directory is the testkit's own, old, and
+  // nothing can be writing to it. Remove it. A recycled pid is alive and goes down the unproven path below instead.
+  const dead = selectDead(old, { now, alive: isAlive });
+  let removed = 0;
+  for (const s of dead) {
+    if (dryRun) {
+      console.log(`would remove dead sandbox ${s.dir} (pid ${s.pid})`);
+      continue;
+    }
+    try {
+      rmSync(s.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      removed += 1;
+      console.log(`removed dead sandbox ${s.dir} (pid ${s.pid})`);
+    } catch (e) {
+      console.log(`could not remove ${s.dir} (${String((e && e.message) || e)})`);
+    }
+  }
+
   const alive = old.filter((s) => isAlive(s.pid));
   if (!alive.length) {
-    if (!quiet) console.log(`reap-test-panels: no sandbox older than ${Math.round(DEFAULT_MAX_AGE_MS / 60000)} min (${found.length} sandbox file(s) seen)`);
+    if (!quiet) console.log(`reap-test-panels: ${dead.length ? `${dead.length} dead sandbox dir(s) ${dryRun ? "would be removed" : `removed (${removed})`}; ` : ""}no live sandbox older than ${Math.round(DEFAULT_MAX_AGE_MS / 60000)} min`);
     return;
   }
   const proof = process.platform === "win32" ? probeWindows(alive.map((s) => s.pid)) : probePosix(alive.map((s) => s.pid));
   const due = selectDue(alive, { now, alive: isAlive, owns: (s) => ownedByProof(s, proof.get(s.pid)) });
   const unknown = alive.filter((s) => !due.includes(s));
   if (!due.length) {
-    if (!quiet) console.log(`reap-test-panels: ${unknown.length} old sandbox panel(s) left alone — the live process did not prove it was one`);
+    if (!quiet) console.log(`reap-test-panels: ${dead.length ? `${dead.length} dead sandbox dir(s) ${dryRun ? "would be removed" : `removed (${removed})`}; ` : ""}${unknown.length} old sandbox panel(s) left alone — the live process did not prove it was one`);
     return;
   }
   for (const s of due) {

@@ -5,14 +5,15 @@
 //   * ownership is re-proven against the live process — the command line, the port the panel answered on, and a
 //     creation time close to the file's start — so a recycled PID is not enough;
 //   * POSIX proves it by the process cwd instead of a port;
-//   * a young sandbox, a dead PID and an unproven one are all left alone.
+//   * a young sandbox and an unproven one are left alone; a dead one's own temp directory is removed (no process to
+//     kill, and nothing can be writing to it).
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { DEFAULT_MAX_AGE_MS, ownedByProof, readSandbox, selectDue } from "../tools/reap-test-panels.mjs";
+import { DEFAULT_MAX_AGE_MS, ownedByProof, readSandbox, selectDead, selectDue } from "../tools/reap-test-panels.mjs";
 
 const NOW = Date.parse("2026-11-29T06:00:00.000Z");
 const OLD = new Date(NOW - DEFAULT_MAX_AGE_MS - 60_000).toISOString();
@@ -76,4 +77,12 @@ test("the selection leaves young, dead and unproven sandboxes alone", () => {
     owns: (s) => s.pid !== 4,
   });
   assert.deepEqual(due.map((s) => s.pid), [1]);
+});
+
+test("a dead sandbox is due for its directory to be removed; a live or young one is not", () => {
+  const oldDead = sandbox({ pid: 9 });
+  const oldAlive = sandbox({ pid: 10 });
+  const youngDead = sandbox({ pid: 11, startedAt: new Date(NOW).toISOString(), startedAtMs: NOW });
+  const dead = selectDead([oldDead, oldAlive, youngDead], { now: NOW, alive: (pid) => pid === 10 });
+  assert.deepEqual(dead.map((s) => s.pid), [9]);
 });
