@@ -4,95 +4,193 @@
 // Nothing runs this at boot and nothing calls it from the panel. It is a step the reader asks for, by name, and it is a
 // DRY RUN until told otherwise:
 //
-//     node tools/backfill-branch-kinds.mjs            # what it would write, and how many trees it leaves alone
-//     node tools/backfill-branch-kinds.mjs --apply    # write it, through the panel's own writer
+//     node tools/backfill-branch-kinds.mjs                 # what it would write, and why, without writing
+//     node tools/backfill-branch-kinds.mjs --apply         # write it, through the panel's own writer
+//     node tools/backfill-branch-kinds.mjs --json          # the same read, machine-readable, for a report page
 //
-// WHAT IT TOUCHES, and what it refuses to touch:
+// WHAT IT WRITES, and what it refuses to write:
 //
-//   * only a tree an assistant SPAWN cut (a job whose `origin.kind` is `assistant-spawn`), never a hand-cut tree, never
-//     a turnover container, never a tree the reader is working in now;
-//   * only a record with NO kind. A record that already says `kind` is left exactly as it is, whatever wrote it;
-//   * it writes the DERIVED kind and says so: `statedKind: null` (no row ever said a word here - inventing one is
-//     what this whole rule exists to prevent), `inferredKind` the derivation's answer, and `by` naming the backfill,
-//     so a later reader can tell a backfilled record from a cut's;
-//   * a tree with no parent branch (a cut from a detached HEAD) is NOT written: `rememberParent` needs a parent, and a
-//     record with a made-up one would be worse than the blank it replaces. Those are counted and named instead.
+//   * only a tree an assistant SPAWN cut (a job whose `origin.kind` is `assistant-spawn`): a hand-cut tree, a turnover
+//     container and a record that already says what it is are all left exactly as they are;
+//   * a KIND only where a queue row STATES one - the row's own `kind` field (lib/assistant/queue.js). A branch name is
+//     never evidence, and nothing is derived: `lib/branch-kind.js inferKindFromBrief` is deliberately not called;
+//   * the SPAWN FROM branch as the PARENT, when the job names one;
+//   * `kind: null` WITH A REASON beside it everywhere else - a record with no kind and no reason reads as a gap, and the
+//     reason names the evidence that was looked for and did not answer.
 //
-// The write goes through lib/jobs.js `rememberParent`, the same writer both cut paths use: this file is a caller, not a
-// second writer of the book.
-import { existsSync, readFileSync } from "node:fs";
+// The decision lives in lib/branch-kind-backfill.js (pure, and pinned by test/backfill-branch-kinds.test.js); this file
+// is the reader of the panel's stores and the caller of `lib/jobs.js rememberParent`, the one writer of the book.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Jobs } from "../lib/jobs.js";
-import { planCut } from "../lib/branch-kind.js";
+import { runBackfill } from "../lib/branch-kind-backfill.js";
 import { resolveConfigPath, statePaths } from "../lib/paths.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const apply = process.argv.includes("--apply");
-const show = Math.max(1, Number((process.argv.find((a) => a.startsWith("--show=")) || "--show=10").split("=")[1]) || 10);
+const argv = process.argv.slice(2);
+const apply = argv.includes("--apply");
+const asJson = argv.includes("--json");
+const force = argv.includes("--force");
+const show = Math.max(1, Number((argv.find((a) => a.startsWith("--show=")) || "--show=40").split("=")[1]) || 40);
 
-const norm = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-
-const cfgPath = resolveConfigPath({ here: ROOT });
-let config = {};
-if (existsSync(cfgPath)) {
+const readJson = (file) => {
   try {
-    config = JSON.parse(readFileSync(cfgPath, "utf8"));
+    return JSON.parse(readFileSync(file, "utf8"));
   } catch {
-    config = {};
+    return null;
+  }
+};
+
+const cfgPath = resolveConfigPath({ here: ROOT }).path;
+const config = (cfgPath && existsSync(cfgPath) ? readJson(cfgPath) : null) || {};
+const paths = statePaths(config);
+
+const book = readJson(paths.branchParentsFile) || {};
+const jobsDoc = readJson(paths.jobsFile);
+const jobList = Array.isArray(jobsDoc) ? jobsDoc : (jobsDoc && Array.isArray(jobsDoc.jobs) ? jobsDoc.jobs : []);
+
+// Every assistant's queue, live and archived: a row the 200-row cap dropped is still the row that spawned a tree, and
+// the archive is where the panel put it (lib/assistant/queue.js `queueArchivePathOf`). Both are read; the live file
+// wins only in the sense that it is read first.
+const assistantsDir = path.join(paths.stateDir, "assistants");
+const rows = [];
+const queueFiles = [];
+if (existsSync(assistantsDir)) {
+  for (const name of readdirSync(assistantsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)) {
+    for (const file of ["queue.json", "queue-archive.json"]) {
+      const full = path.join(assistantsDir, name, file);
+      if (!existsSync(full)) continue;
+      const doc = readJson(full);
+      const tasks = Array.isArray(doc) ? doc : (doc && Array.isArray(doc.tasks) ? doc.tasks : []);
+      if (!tasks.length) continue;
+      queueFiles.push(full);
+      for (const task of tasks) rows.push({ assistant: name, file, task });
+    }
   }
 }
-const paths = statePaths(config);
-const jobs = new Jobs({ config: { ...config, jobsFile: paths.jobsFile, branchParentsFile: paths.branchParentsFile }, onEvent: () => {}, onLog: () => {} });
 
-const rows = [];
-const seen = new Set();
-for (const job of jobs.jobs.values()) {
-  if (String(job.origin?.kind || "") !== "assistant-spawn") continue;
-  const tree = String(job.worktreePath || job.cwd || "").trim();
-  const branch = String(job.branch || "").trim();
-  if (!tree || !branch) continue;
-  const key = `${norm(tree)}|${branch}`;
-  if (seen.has(key)) continue;
-  seen.add(key);
-  const rec = jobs.treeKindFor({ tree, branch });
-  if (rec && rec.kind) continue;
-  const parent = String(rec?.parent || job.origin?.fromRef || job.parent || "").trim();
-  const plan = planCut({ project: job.origin?.project || job.project || "", parent, mainBranch: job.mainBranch || null, brief: String(job.prompt || "") });
-  rows.push({ tree, branch, parent, plan, recorded: Boolean(rec) });
+const spawnJobs = jobList.filter((j) => String(j?.origin?.kind || "") === "assistant-spawn");
+const startedAt = (j) => String(j?.startedAt || j?.createdAt || j?.at || "");
+const stamp = spawnJobs.map(startedAt).filter(Boolean).sort();
+
+// A RUNNING PANEL OWNS THIS BOOK IN MEMORY. `saveParents` writes its whole in-memory map over the file on every cut, so
+// a record written here is gone the moment the panel cuts its next tree - measured: three records written at 13:42:50
+// were flattened at 13:44:52 by another row's SPAWN. The step therefore refuses to write while a panel answers, unless
+// told `--force`, and says which build is listening so a reader can see why the two disagree.
+const panelPort = Number(config.port) > 0 ? Number(config.port) : 7331;
+const panelUrl = `http://127.0.0.1:${panelPort}`;
+async function livePanel() {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 900);
+    const res = await fetch(`${panelUrl}/api/state`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const body = await res.json();
+    return { version: String(body?.settings?.version || "unknown") };
+  } catch {
+    return null;
+  }
+}
+const panel = await livePanel();
+const thisBuild = (readJson(path.join(ROOT, "package.json")) || {}).version || "unknown";
+if (apply && panel && !force) {
+  console.error(`refusing to write: a panel is answering on ${panelUrl} (version ${panel.version}); this checkout is ${thisBuild}.`);
+  console.error("The panel holds this book IN MEMORY and writes the whole file on its next cut, so a record written here is lost the moment it cuts again.");
+  console.error("Stop the panel (or restart it onto this build) and run this again, or pass --force to write a record the running panel may flatten.");
+  process.exit(1);
 }
 
-const withParent = rows.filter((r) => r.parent);
-const orphan = rows.filter((r) => !r.parent);
+// The panel's own writer, and the book it reads: the same Jobs the panel boots with, pointed at the same files.
+const jobs = new Jobs({
+  config: { ...config, jobsFile: paths.jobsFile, branchParentsFile: paths.branchParentsFile },
+  onEvent: () => {},
+  onLog: () => {},
+});
+if (jobs.titleSweep) clearInterval(jobs.titleSweep);
+
+// The plan was computed from the read above; `rememberParent` writes the WHOLE in-memory map, so a record another
+// writer added between that read and this write would be dropped. Re-read the file immediately before writing: the
+// window is milliseconds instead of the whole run.
+if (apply) jobs.treeParents = jobs.loadParents();
+
+const treeExists = (p) => {
+  try {
+    return Boolean(p) && existsSync(p);
+  } catch {
+    return false;
+  }
+};
+
+const out = await runBackfill({
+  book,
+  rows,
+  jobs: jobList,
+  treeExists,
+  apply,
+  // `rememberParent` is the one writer of the book: this file is a caller, not a second author.
+  write: (rec) => jobs.rememberParent(rec.tree, rec.branch, rec.parent, rec),
+});
+if (jobs.titleSweep) clearInterval(jobs.titleSweep);
+
+const entries = out.entries.map((e) => ({ ...e, verified: e.exists ? "panel API" : "tree is gone, not read" }));
+const counts = { ...out.counts, withRow: entries.filter((e) => e.rowIds.length).length, withoutRow: entries.filter((e) => !e.rowIds.length).length };
+
+const bookNoKind = Object.values(book).filter((r) => r && typeof r === "object" && !String(r.kind || "").trim()).length;
+
+if (asJson) {
+  process.stdout.write(
+    `${JSON.stringify(
+      {
+        book: paths.branchParentsFile,
+        jobsFile: paths.jobsFile,
+        queueFiles,
+        store: {
+          jobs: jobList.length,
+          assistantSpawn: spawnJobs.length,
+          oldestJobAt: stamp[0] || null,
+          newestJobAt: stamp[stamp.length - 1] || null,
+          bookRecords: Object.keys(book).length,
+          bookNoKind: Object.values(book).filter((r) => r && typeof r === "object" && !String(r.kind || "").trim()).length,
+        },
+        applied: apply,
+        panel,
+        thisBuild,
+        counts,
+        entries,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  process.exit(0);
+}
 
 console.log(`branch-parents book: ${paths.branchParentsFile}`);
-console.log(`assistant-spawned trees with no kind: ${rows.length} (${withParent.length} can be recorded, ${orphan.length} have no parent branch)`);
-for (const r of withParent.slice(0, show)) {
-  console.log(`  ${r.recorded ? "record without a kind" : "no record at all"}: ${r.branch} -> parent ${r.parent} | ${r.plan.kind} (${r.plan.stated ? "stated" : "derived"})`);
+console.log(`book: ${Object.keys(book).length} records, ${bookNoKind} with no kind`);
+console.log(`job store: ${jobList.length} jobs, ${spawnJobs.length} assistant spawns (oldest ${stamp[0] || "none"}, newest ${stamp[stamp.length - 1] || "none"})`);
+console.log(`queues read: ${queueFiles.length} files, ${rows.length} rows`);
+console.log("");
+console.log(`assistant-spawned trees with no kind: ${counts.candidates} (${counts.stated} stated, ${counts.unstated} unstated; ${counts.withRow} paired with a row, ${counts.withoutRow} without one; ${counts.writeable} live, ${counts.gone} gone)`);
+for (const e of entries.slice(0, show)) {
+  const row = e.rowIds.length ? `row ${e.rowIds.join(", ")}` : "no row";
+  const kind = !e.exists ? "SKIP " : e.kind ? `WRITE ${e.kind}` : "NULL ";
+  console.log(`  ${kind}  ${e.branch}  <- ${row}${e.exists ? "" : "  (tree is gone, not written)"}`);
+  if (!e.kind) console.log(`          ${e.kindReason}`);
+  if (e.kind) console.log(`          statedKind ${e.statedKind}, localOnly ${e.localOnly}, by ${e.by}`);
 }
-for (const r of orphan.slice(0, show)) {
-  console.log(`  no parent branch, left blank: ${r.branch}`);
-}
-if (!rows.length) {
-  console.log("nothing to backfill: every assistant-spawned tree in this book already says what it is");
+if (entries.length > show) console.log(`  ... (${entries.length - show} more; --show=${entries.length} to list them all)`);
+
+if (!counts.candidates) {
+  console.log("nothing to backfill: every assistant-spawned tree in this book already says what it is, or says why not");
   process.exit(0);
 }
 if (!apply) {
-  console.log("this was a DRY RUN - nothing was written. Re-run with --apply to record these through lib/jobs.js rememberParent.");
+  console.log("");
+  console.log(`this was a DRY RUN - nothing was written. Re-run with --apply to record these through lib/jobs.js rememberParent.`);
   process.exit(0);
 }
-
-let wrote = 0;
-for (const r of withParent) {
-  await jobs.rememberParent(r.tree, r.branch, r.parent, {
-    kind: r.plan.kind,
-    // NOTHING WAS STATED: this is a derivation, and the record says so rather than lending it a row's authority.
-    statedKind: null,
-    inferredKind: r.plan.kind,
-    localOnly: Boolean(r.plan.localOnly),
-    by: "the branch-kind backfill (derived from the SPAWN's own brief)",
-  });
-  wrote += 1;
-}
-console.log(`wrote ${wrote} record${wrote === 1 ? "" : "s"}; left ${orphan.length} tree${orphan.length === 1 ? "" : "s"} blank for want of a parent branch`);
+console.log("");
+console.log(`wrote ${counts.wrote} record${counts.wrote === 1 ? "" : "s"}${counts.failed.length ? `, ${counts.failed.length} failed: ${JSON.stringify(counts.failed)}` : ""}`);
