@@ -34,6 +34,9 @@ import { heldBack, failed as hostFailed, answered as hostAnswered, looksLikeHost
 import { Store } from "./lib/store.js";
 import { TreeCache } from "./lib/tree-cache.js";
 import { Scheduler, yieldToLoop } from "./lib/scheduler.js";
+// The interactive-traffic signal: every /api request except the stream is counted while it is on the loop, and the
+// scheduler's heavy-scan gate reads it so background scans stand aside for the page (lib/interactive-traffic.js).
+import { countsAsInteractive, interactiveTraffic } from "./lib/interactive-traffic.js";
 import { ProjectRegistry, projectsOf } from "./lib/projects.js";
 // isLiveJobStatus is main's: the 429 hold asks whether a card's run is live before it re-arms the timer.
 // previewRequest is not: this commit moves both previewRequest call sites into lib/features/spawn.js, so
@@ -897,6 +900,8 @@ let scheduler = new Scheduler({
   // A pass that enumerated every project's tree list just finished. The page's one row rule is gated on it (a card may
   // fall to the unattached list only after a completed scan), so it is pushed the moment it happens.
   onScanComplete: (info) => broadcastTreeList(info),
+  // What the page has on the loop right now (lib/interactive-traffic.js): the heavy-scan admission gate reads it.
+  traffic: interactiveTraffic,
 });
 
 // The one settings save that cannot be a plain write: the General tab's worker count replaces the scan pool while
@@ -5315,7 +5320,21 @@ const server = createServer(async (req, res) => {
   // `debug` line; at or above it, one `warn` and a slot in the ring /api/diagnostics serves.
   // `/api/stream` is excluded — it is a long-lived attach, not a request taking minutes.
   const reqStartedAt = process.hrtime.bigint();
+  // The same exclusion is the scheduler's signal (lib/interactive-traffic.js): every /api request except the stream
+  // counts while it is in flight, so a heavy scan can stand aside. Static assets never count - the page waiting on the
+  // board is the /api read, not the CSS it already has. `close` is the second end for a request that never finishes
+  // (a client that goes away); the guard makes finish+close one decrement.
+  const interactiveRequest = countsAsInteractive(route);
+  let interactivePending = interactiveRequest;
+  const endInteractiveRequest = () => {
+    if (!interactivePending) return;
+    interactivePending = false;
+    interactiveTraffic.markRequestEnd();
+  };
+  if (interactiveRequest) interactiveTraffic.markRequestStart();
+  res.once("close", endInteractiveRequest);
   res.once("finish", () => {
+    endInteractiveRequest();
     if (route === "/api/stream") return;
     const ms = Number(process.hrtime.bigint() - reqStartedAt) / 1e6;
     if (ms >= config.logging.slowRequestMs) {
@@ -5374,6 +5393,10 @@ const server = createServer(async (req, res) => {
         loopLag: loopLag.stats(),
         syncPhases: syncTiming.stats(),
         scanQueue: pool.stats(),
+        // The two halves of the yield: what the page has waiting on the loop right now, and what the heavy-scan gate
+        // did about it (deferred attempts, attempts admitted by the aging rule, heavy scans holding a slot).
+        interactive: interactiveTraffic.snapshot(),
+        scanYield: scheduler.scanYieldStats(),
         snapshot: snapshotCache.stats(),
         board: boardCache.stats(),
         slowRequests: { thresholdMs: config.logging.slowRequestMs, kept: slowRequests.length, recent: slowRequests.slice(-10) },
@@ -8783,6 +8806,7 @@ const server = createServer(async (req, res) => {
           // its completion gate. Missing these here is how a reloaded panel would stop writing the file.
           onRowRead: () => treeCache.schedule(store),
           onScanComplete: (info) => broadcastTreeList(info),
+          traffic: interactiveTraffic,
         });
         await registry.refresh();
         await scheduler.start();
