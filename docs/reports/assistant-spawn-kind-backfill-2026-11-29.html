@@ -282,9 +282,10 @@ the file exits in about a second without it.</p>
 <p>This tree's branch is merged into <code>20261129_0824_TASK-746_seventeen-assistant-spaw</code> LOCALLY and not
 pushed, by the LANDING line written for this tree: the turnover branch has not landed, so a remote branch of this tree
 would be a branch on the shared remote nobody asked for, and the reader decides when the base lands. There is therefore
-no pull request and no MERGED read-back, and no version bump or tag: the number is chosen when the base itself lands
-(this branch reads 1.202.3, origin/main reads 1.202.9). A record carried by a merge cannot name its own merge commit,
-so the merge oid is in the closing message beside this page.</p>
+no pull request and no MERGED read-back, and no version bump or tag: the number is chosen when the base itself lands.
+This branch reads 1.202.3; origin/main read 1.202.9 when the enumeration was taken and had moved to 1.202.10 while this
+run was in flight, so the pair is a moving reading, not a claim about where this work lands. A record carried by a merge
+cannot name its own merge commit, so the merge oid is in the closing message beside this page.</p>
 
 <p>The files this landing carries: <code>lib/branch-kind-backfill.js</code> (new),
 <code>tools/backfill-branch-kinds.mjs</code> (rewritten to read evidence, and guarded),
