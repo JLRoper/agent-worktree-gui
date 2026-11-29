@@ -372,9 +372,18 @@ test("config.json's malformed JSON is a reason, not a policy guess", async () =>
 // A sandbox panel booted on its own PANEL_CONFIG used to have the CHECKOUT's policy reported back to it, because
 // lib/gateway-permissions.js derived the path itself (`path.resolve(HERE, "..", "config.json")`) while the rest of
 // the server asked lib/paths.js. These boot real servers, so they fail on that second copy of the rule.
+//
+// THE CHECKOUT MAY NOT CARRY config.json AT ALL: the file is gitignored (see .gitignore), so a fresh worktree, a CI
+// clone and every sandbox have none, and reading it at import time failed the whole file with ENOENT before a single
+// assertion ran - measured as 0 pass / 3 fail on origin/main. It is read only where it exists; the one test that needs
+// the checkout's own file asks for it and says why it cannot run without it.
 const checkoutConfigPath = path.join(ROOT, "config.json");
-const checkoutText = readFileSync(checkoutConfigPath, "utf8");
-const checkoutPolicy = policyFrom(JSON.parse(checkoutText).remoteBranchPolicy);
+const checkoutText = existsSync(checkoutConfigPath) ? readFileSync(checkoutConfigPath, "utf8") : null;
+const checkoutPolicy = checkoutText ? policyFrom(JSON.parse(checkoutText).remoteBranchPolicy) : null;
+const noCheckoutConfig =
+  checkoutText === null
+    ? "this checkout carries no config.json (the file is gitignored), so there is no checkout-only policy to read"
+    : false;
 const policyOf = (body) => (body?.sources || []).find((source) => source.key === "remoteBranchPolicy");
 const readPolicyRoute = async (panel) =>
   policyOf(await (await fetch(`${panel.base}/api/settings/permissions`)).json());
@@ -431,7 +440,7 @@ test("the checkout's policy is never shown to a panel booted on its own config.j
   }
 });
 
-test("a default boot, with no PANEL_CONFIG, still reads the checkout's config.json", async () => {
+test("a default boot, with no PANEL_CONFIG, still reads the checkout's config.json", { skip: noCheckoutConfig }, async () => {
   // The default install listens on config.json's own port (7331), which the reader's panel already holds, so this
   // asserts the rule the boot applies rather than binding a second listener on that port: the resolution the server
   // performs, then the read of the file it names. `home` is a throwaway profile with no moved config to find.
