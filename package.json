@@ -42,6 +42,7 @@
     "verify:late-dissolve": "node tools/verify-late-dissolve.mjs",
     "verify:board-table-sheet": "node tools/verify-board-table-sheet.mjs",
     "verify:console-turn-sheet": "node tools/verify-console-turn-sheet.mjs",
+    "verify:block-layer": "node tools/verify-block-layer.mjs",
     "review:css-split": "node tools/css-split-review.mjs",
     "verify:store-atomic": "node tools/verify-store-atomic.mjs",
     "verify:assistant-command-card": "node tools/verify-assistant-command-card.mjs",
