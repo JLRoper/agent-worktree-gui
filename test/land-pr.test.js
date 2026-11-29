@@ -31,6 +31,11 @@ test("parseArgs takes a number, a URL or nothing, and refuses the rest", () => {
   assert.equal(opt.base, "trunk");
   assert.equal(opt.check, true);
   assert.equal(opt.gh, "fake.mjs");
+  assert.equal(opt.method, "rebase", "the default route is a rebase");
+  // The landing prompt's own command: `npm run land:pr -- <n> --squash --admin` must parse as the reader wrote it.
+  const squash = parseArgs(["412", "--squash", "--admin"]);
+  assert.equal(squash.method, "squash");
+  assert.equal(squash.admin, true);
   assert.throws(() => parseArgs(["--nope"]), /unknown argument/);
 });
 
@@ -72,6 +77,13 @@ const ok = {
 test("landPrPlan merges only a checkout it could then render, and every refusal names the reason", () => {
   assert.equal(landPrPlan(ok).action, "merge");
   assert.match(landPrPlan(ok).why, /--rebase --admin/);
+  // A squash route is named as itself, and its conflict fix is a merge of the base into the branch, not a rebase:
+  // the two leave different history, so one route's instructions must not be printed for the other.
+  assert.match(landPrPlan({ ...ok, method: "squash" }).why, /would be merged with --squash --admin/);
+  assert.match(
+    landPrPlan({ ...ok, method: "squash", pr: { ...ok.pr, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" } }).why,
+    /merge main into the branch, push it and run this again/,
+  );
   // The verdict carries GitHub's own two fields, so a reader of --check sees what was read, not only the answer.
   assert.match(landPrPlan(ok).why, /mergeable MERGEABLE, mergeStateStatus CLEAN/);
 
@@ -524,6 +536,33 @@ test("a squash that did not carry the branch is refused before the checkout move
     assert.equal(git(box.work, ["rev-parse", "HEAD"]), before);
     assert.equal(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), "# Changelog\n");
     assert.equal(box.calls().filter((l) => l.startsWith("pr merge")).length, 2);
+  } finally {
+    box.done();
+  }
+});
+
+// The landing prompt's command, run as written: a squash is the route the reader asked for, so it is asked for
+// FIRST and no rebase is tried behind it. The fake host below makes one squash commit whose tree is the branch's,
+// which is what the tool must prove before it moves the checkout or renders.
+test("--squash lands the PR as one squash commit, with the admin bypass, and never tries the rebase first", () => {
+  const box = sandbox();
+  try {
+    const branchTree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
+    const before = git(box.work, ["rev-parse", "main"]);
+    const r = box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), ["pr merge 7 --squash --admin"], text);
+    assert.match(text, /land-pr: PR #7 is MERGED - merge commit [0-9a-f]{7} via squash/);
+    assert.match(text, /the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/);
+    assert.match(text, /changelog --check reads current - 2 releases/);
+    assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
+
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), branchTree, "the squash carried the branch whole");
+    assert.equal(git(box.work, ["rev-list", "--parents", "-n1", merged]).split(" ").length, 2, "one parent, so a squash not a merge");
+    assert.notEqual(git(box.work, ["rev-parse", "HEAD"]), before, "the primary checkout moved to the landed tip");
   } finally {
     box.done();
   }

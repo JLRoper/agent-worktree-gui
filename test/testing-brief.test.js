@@ -1,11 +1,12 @@
 // The TESTING paragraph - the half of "focused testing is the default" that reaches the WORKER.
 //
 // A command nobody told the model about is one it will not run, so the brief has to say it: run the focused set while
-// you work, save the full suite for ONE final sweep before the pull request. This file pins the paragraph against
-// four claims:
+// you work, name the row's own gate, and run the whole suite only when the row asks for it. This file pins the
+// paragraph against four claims:
 //
 //   1. a tree whose package.json carries `test:changed` and `test:module` is handed the paragraph, it names both
-//      commands and `npm test`, and the focused instruction comes BEFORE the final sweep (the order is the rule);
+//      commands, the row's gate and the suite command, and the focused instruction comes BEFORE the suite (the
+//      order is the rule);
 //   2. a tree whose package.json does not carry them is handed nothing: the panel starts workers in projects that
 //      are not this one, and a brief naming a command the tree lacks is a lie;
 //   3. the assistant's own turn (`anchorCwd: false`) is not briefed to run a suite: it has no tree;
@@ -32,7 +33,8 @@ const git = (dir, args) => runGit(dir, args);
 const commit = (dir, message = "work") => git(dir, ["commit", "-q", "--allow-empty", "-m", message]);
 
 const SCRIPTS = {
-  test: "node --test --test-concurrency=4 test/*.test.js",
+  test: "node tools/test-guard.mjs",
+  "test:full": "node --test --test-concurrency=4 test/*.test.js",
   "test:changed": "node tools/test-changed.mjs",
   "test:module": "node tools/test-module.mjs",
 };
@@ -127,7 +129,7 @@ function makeJobs(dir, url) {
   return jobs;
 }
 
-test("a worker is told to run the focused set while it works and the suite once before the PR", async (t) => {
+test("a worker is told the focused set and its gate while it works, and the suite only when the row asks", async (t) => {
   const stub = await stubGateway();
   const repo = makeRepo();
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-testing-jobs-"));
@@ -146,14 +148,20 @@ test("a worker is told to run the focused set while it works and the suite once 
   assert.match(body, /TESTING - the full suite is one node process per test file/, "the paragraph is in the brief");
   assert.match(body, /While you work, run the focused set: `npm run test:changed`/, "the focused command is named");
   assert.match(body, /`npm run test:module lib\/the-file\.js`/, "the one-file command is named with its argument");
-  assert.match(body, /`npm test`, once/, "the full suite is named as a one-time sweep");
-  assert.match(body, /ONE final sweep before the pull request/, "and it is placed before the PR, not during the work");
+  // The row's gate, in the prompt's own words: focused plus the surface, a batch when the row names one, and no
+  // flat `npm test`. This is the line the reader asked every worker to read.
+  assert.match(body, /Your gate is `npm run test:changed` plus the row's `verify:<surface>`/, "the gate line is in the brief");
+  assert.match(body, /`npm run test:batch<N>` when the row names a batch/, "a batch is named for the rows that order one");
+  assert.match(body, /never `npm test` unless the row asks for the full suite/, "the flat suite is refused by name");
+  assert.match(body, /the suite is `npm run test:full`, once, when the row asks for it/, "the suite command is named");
+  assert.match(body, /`npm test` refuses by design/, "and the refusal is stated, not implied");
 
-  // The ORDER is the instruction: focused first, the sweep last. A brief that named them in the other order would be
+  // The ORDER is the instruction: focused first, the suite last. A brief that named them in the other order would be
   // telling the worker to run the whole suite first, which is the cost this paragraph exists to remove.
   const focused = body.indexOf("While you work, run the focused set");
-  const sweepAt = body.indexOf("ONE final sweep before the pull request");
-  assert.ok(focused > -1 && sweepAt > focused, "the focused set comes before the final sweep");
+  const gateAt = body.indexOf("Your gate is");
+  const suiteAt = body.indexOf("the suite is `npm run test:full`");
+  assert.ok(focused > -1 && gateAt > focused && suiteAt > gateAt, "the focused set comes before the gate and the suite");
 
   // …and it rides beside the other paragraphs, not inside one: the TODO block's own text carries no TESTING line.
   assert.doesNotMatch(TESTING_BRIEF, /^TODO\b/m);
@@ -198,8 +206,13 @@ test("the paragraph names commands this repo's package.json actually ships", () 
   const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.equal(typeof pkg.scripts?.["test:changed"], "string", "package.json has test:changed");
   assert.equal(typeof pkg.scripts?.["test:module"], "string", "package.json has test:module");
-  assert.equal(typeof pkg.scripts?.test, "string", "package.json has test");
+  assert.equal(typeof pkg.scripts?.["test:batch1"], "string", "package.json has test:batch1");
+  assert.equal(typeof pkg.scripts?.["test:full"], "string", "package.json has test:full");
+  assert.match(pkg.scripts.test, /tools\/test-guard\.mjs/, "and npm test is the refusal, not the suite");
   assert.match(TESTING_BRIEF, /npm run test:changed/);
   assert.match(TESTING_BRIEF, /npm run test:module/);
-  assert.match(TESTING_BRIEF, /`npm test`/);
+  assert.match(TESTING_BRIEF, /verify:<surface>/);
+  assert.match(TESTING_BRIEF, /test:batch<N>/);
+  assert.match(TESTING_BRIEF, /npm run test:full/);
+  assert.match(TESTING_BRIEF, /never `npm test`/);
 });

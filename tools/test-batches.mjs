@@ -51,7 +51,7 @@ export const DEFAULT_CONCURRENCY = 8;
 
 export const slash = (p) => String(p).replace(/\\/g, "/");
 
-// Every test file this repo's suite runs: test/*.test.js, the same set package.json's `test` script globs.
+// Every test file this repo's suite runs: test/*.test.js, the same set package.json's `test:full` script globs.
 export function testFilesOnDisk(root = ROOT) {
   return readdirSync(path.join(root, "test"))
     .filter((f) => /\.test\.js$/.test(f))

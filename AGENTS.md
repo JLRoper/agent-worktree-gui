@@ -40,7 +40,7 @@ has read it.
 | POST /api/assistant/queue | a card: edit, and wave to join or leave |
 | POST /api/initiatives/move | a tree: action add or remove |
 
-The batched gate: `npm run test:batches` runs the suite as four bounded `node --test --test-force-exit` batches from `tools/test-batches.mjs`, and `npm run test:batch1` through `test:batch4` run one batch each.
+The batched gate: `npm run test:batches` runs the suite as four bounded `node --test --test-force-exit` batches from `tools/test-batches.mjs`, and `npm run test:batch1` through `test:batch4` run one batch each. The gate is `npm run test:changed` plus the row's `verify:<surface>`; `npm run test:batch<N>` when the row names a batch; never `npm test` unless the row asks for the full suite, and then `npm run test:full` (`npm test` refuses and exits 1).
 
 ## Long version
 

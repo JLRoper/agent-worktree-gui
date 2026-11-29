@@ -79,13 +79,19 @@ function gitHas(root, rev) {
 // ---------- the pure half: what is this landing ----------
 
 export function parseArgs(argv) {
-  const opt = { pr: null, base: "main", remote: null, check: false, fetch: true, gh: null, help: false };
+  const opt = { pr: null, base: "main", remote: null, check: false, fetch: true, gh: null, help: false, method: "rebase", admin: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--check") opt.check = true;
     else if (a === "--base") opt.base = String(argv[(i += 1)] || "");
     else if (a === "--remote") opt.remote = String(argv[(i += 1)] || "");
     else if (a === "--no-fetch") opt.fetch = false;
+    // The landing prompt names the route it wants: `npm run land:pr -- <n> --squash --admin`. Every merge this
+    // command makes already carries --admin, and the flag is accepted so that prompt runs as written instead of
+    // failing on a second spelling of the same bypass. --rebase is the default and is accepted for symmetry.
+    else if (a === "--squash") opt.method = "squash";
+    else if (a === "--rebase") opt.method = "rebase";
+    else if (a === "--admin") opt.admin = true;
     // A test seam, not a feature: the suite answers for gh with a script, so the orchestration (which gh
     // arguments, in which order, against which checkout) is proved without a live pull request.
     else if (a === "--gh-script") opt.gh = String(argv[(i += 1)] || "");
@@ -144,7 +150,15 @@ export function readPullRequest(json) {
 // touched. `tracked` is the count of TRACKED changes in the primary checkout: an untracked file cannot enter a
 // one-file commit (tools/land.mjs stages CHANGELOG.md and refuses when the index holds anything else), but a
 // modified tracked file means the tree the render would describe is not the tree HEAD says it is.
-export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines = [] }) {
+export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines = [], method = "rebase" }) {
+  // The route the caller asked for, named in every message that offers one: a squash and a rebase leave different
+  // history, and the fix for a CONFLICTING branch differs too (a squash route merges the base INTO the branch; a
+  // rebase route replays it, which is what GitHub's own rebase would produce).
+  const via = method === "squash" ? "--squash --admin" : "--rebase --admin";
+  const clearConflict =
+    method === "squash"
+      ? `merge ${base} into the branch, push it and run this again`
+      : `rebase it onto ${base}, force-push and run this again`;
   if (!pr || !pr.state) {
     return { action: "refuse", why: "gh did not report a pull request - nothing to land" };
   }
@@ -172,8 +186,8 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
         action: "refuse",
         why:
           blocked.value === "CONFLICTING"
-            ? `PR #${pr.number} is CONFLICTING against ${base} (mergeable CONFLICTING) - GitHub cannot merge it until the branch is rebased onto ${base}; rebase, force-push and run this again`
-            : `PR #${pr.number} is DIRTY against ${base} (mergeStateStatus DIRTY) - GitHub reads the branch as carrying conflicts; rebase it onto ${base}, force-push and run this again`,
+            ? `PR #${pr.number} is CONFLICTING against ${base} (mergeable CONFLICTING) - GitHub cannot merge it until the branch carries ${base}: ${clearConflict}`
+            : `PR #${pr.number} is DIRTY against ${base} (mergeStateStatus DIRTY) - GitHub reads the branch as carrying conflicts: ${clearConflict}`,
       };
     }
   }
@@ -202,7 +216,7 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
   const { mergeable, mergeStateStatus } = mergeRead(pr);
   return {
     action: "merge",
-    why: `PR #${pr.number} would be merged with --rebase --admin (mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}), the primary checkout fast-forwarded ${behind || 0} commit${behind === 1 ? "" : "s"}, and the changelog rendered at the merged tip`,
+    why: `PR #${pr.number} would be merged with ${via} (mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}), the primary checkout fast-forwarded ${behind || 0} commit${behind === 1 ? "" : "s"}, and the changelog rendered at the merged tip`,
   };
 }
 
@@ -276,9 +290,9 @@ export function trackedChanges(root) {
 // ---------- the CLI ----------
 
 const USAGE = [
-  "node tools/land-pr.mjs [<pr>] [--base main] [--remote origin] [--check] [--no-fetch] [--gh-script <file>]",
-  "  land and render in one step: merge the PR (--rebase --admin), fast-forward the primary checkout, move the",
-  "  release's tag onto the commit the merge produced, render CHANGELOG.md at the merged tip through",
+  "node tools/land-pr.mjs [<pr>] [--base main] [--remote origin] [--check] [--squash] [--no-fetch] [--gh-script <file>]",
+  "  land and render in one step: merge the PR (--rebase --admin, or --squash --admin with --squash), fast-forward",
+  "  the primary checkout, move the release's tag onto the commit the merge produced, render CHANGELOG.md at the merged tip through",
   "  tools/land.mjs's incremental path, and confirm the check.",
   "  <pr>        the pull request number or URL; omit it for the pull request of the current branch",
   "  --check     judge only: read the PR, GitHub's mergeable/mergeStateStatus and the primary checkout, say what",
@@ -380,7 +394,7 @@ function main(argv) {
   const ahead = remoteKnown ? Number(git(primary, ["rev-list", "--count", `${baseRef}..HEAD`]) || 0) : 0;
   const behind = remoteKnown ? Number(git(primary, ["rev-list", "--count", `HEAD..${baseRef}`]) || 0) : 0;
 
-  const plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines });
+  const plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
 
   if (opt.check) {
     const read = mergeRead(pr);
@@ -399,38 +413,52 @@ function main(argv) {
 
   let mergedVia = null;
   if (plan.action === "merge") {
-    try {
-      gh(["pr", "merge", String(pr.number), "--rebase", "--admin"]);
-      mergedVia = "rebase";
-    } catch (e) {
-      const said = String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error");
-      if (!rebaseRefused(said)) {
-        console.error(`land-pr: the merge was refused - ${said}`);
+    if (opt.method === "squash") {
+      // The route the landing prompt names. A squash has no refused-then-fallback shape: it is the mode the reader
+      // asked for, so a refusal is reported as a refusal and nothing is retried behind their back.
+      try {
+        gh(["pr", "merge", String(pr.number), "--squash", "--admin"]);
+        mergedVia = "squash";
+      } catch (e) {
+        const said = String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error");
+        console.error(`land-pr: the squash merge was refused - ${said}`);
         console.error("land-pr: nothing was fast-forwarded and nothing was rendered; the tip is unchanged and the render is still owed.");
         return 1;
       }
-      console.log(`land-pr: GitHub refused the rebase merge - ${said}`);
-      // A merge that took anyway (a racing landing, or an error after the merge) reads MERGED here, and a squash
-      // would then be refused as already merged. Ask before falling back.
-      let now = null;
+    } else {
       try {
-        now = ghView(gh, String(pr.number));
-      } catch {
-        now = null;
-      }
-      if (now && now.merged) {
+        gh(["pr", "merge", String(pr.number), "--rebase", "--admin"]);
         mergedVia = "rebase";
-      } else {
-        console.log(
-          "land-pr: falling back to --squash --admin - GitHub squashes the branch into one commit, and the merged tree is proved against the branch tip below",
-        );
-        try {
-          gh(["pr", "merge", String(pr.number), "--squash", "--admin"]);
-          mergedVia = "squash";
-        } catch (e2) {
-          console.error(`land-pr: the squash merge was refused too - ${String((e2.stderr || e2.message || "").trim().split("\n").slice(-2).join(" ") || "unknown error")}`);
+      } catch (e) {
+        const said = String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error");
+        if (!rebaseRefused(said)) {
+          console.error(`land-pr: the merge was refused - ${said}`);
           console.error("land-pr: nothing was fast-forwarded and nothing was rendered; the tip is unchanged and the render is still owed.");
           return 1;
+        }
+        console.log(`land-pr: GitHub refused the rebase merge - ${said}`);
+        // A merge that took anyway (a racing landing, or an error after the merge) reads MERGED here, and a squash
+        // would then be refused as already merged. Ask before falling back.
+        let now = null;
+        try {
+          now = ghView(gh, String(pr.number));
+        } catch {
+          now = null;
+        }
+        if (now && now.merged) {
+          mergedVia = "rebase";
+        } else {
+          console.log(
+            "land-pr: falling back to --squash --admin - GitHub squashes the branch into one commit, and the merged tree is proved against the branch tip below",
+          );
+          try {
+            gh(["pr", "merge", String(pr.number), "--squash", "--admin"]);
+            mergedVia = "squash";
+          } catch (e2) {
+            console.error(`land-pr: the squash merge was refused too - ${String((e2.stderr || e2.message || "").trim().split("\n").slice(-2).join(" ") || "unknown error")}`);
+            console.error("land-pr: nothing was fast-forwarded and nothing was rendered; the tip is unchanged and the render is still owed.");
+            return 1;
+          }
         }
       }
     }

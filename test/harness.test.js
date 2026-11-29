@@ -22,12 +22,20 @@ test("the project stays zero-dependency and ESM", () => {
   assert.deepEqual(pkg.dependencies ?? {}, {}, "no runtime dependencies: the panel runs from a bare clone");
 });
 
-test("npm test is the node:test runner, not a framework", () => {
+test("npm test is a refusal, and the node:test runner is test:full", () => {
   assert.equal(typeof pkg.scripts?.test, "string", "package.json has a test script");
-  assert.match(pkg.scripts.test, /node --test/, "the runner is Node's built-in, so no install is needed");
+  // `npm test` is the gate a turn meets by habit, and what it must do is REFUSE the suite: the runner moved to
+  // test:full (tools/test-guard.mjs states which commands a turn may run instead, and exits 1).
+  assert.match(pkg.scripts.test, /tools\/test-guard\.mjs/, "npm test is the guard that refuses the full suite");
+  assert.equal(typeof pkg.scripts?.["test:full"], "string", "package.json has test:full, the real suite");
+  assert.match(pkg.scripts["test:full"], /node --test/, "the runner is Node's built-in, so no install is needed");
   // A bare `node --test` discovers every matching file under the checkout, including a nested
   // worktree's copy of this suite; scoping the target is what keeps one checkout to one run.
-  assert.match(pkg.scripts.test, /test\/\*\.test\.js/, "the target is this project's test directory, not a bare scan");
+  assert.match(pkg.scripts["test:full"], /test\/\*\.test\.js/, "the target is this project's test directory, not a bare scan");
+  // The reaper must be test:full's first step, never a pretest hook: npm runs pretest BEFORE the guard, and the
+  // sweep costs ~16 s on this host, which is the whole point of the refusal being immediate.
+  assert.equal(pkg.scripts.pretest, undefined, "a pretest hook would spend the reaper's seconds before the refusal");
+  assert.match(pkg.scripts["test:full"], /tools\/reap-test-panels\.mjs/, "the suite still reaps leaked test panels first");
 });
 
 test("the harness boots a real server and can stop it", async (t) => {
