@@ -181,9 +181,9 @@ winner's value:</p>
 <table>
 <tr><th>Selector, property</th><th>Before</th><th>After</th><th>Verdict</th></tr>
 <tr><td><code>.jl-think .think-dot</code> { animation }</td><td><code>pipeline.css</code> none, sheets console.css + pipeline.css</td><td><code>pipeline.css</code> none, the same two sheets</td><td class="ok">same</td></tr>
-<tr><td><code>td.owner</code> { overflow }</td><td><code>board-table.css</code> hidden, board-table.css only</td><td><code>board-table.css</code> hidden, sheets board-table.css + blocks.css</td><td class="ok">one value</td></tr>
-<tr><td><code>td.kind</code> { overflow }</td><td><code>board-table.css</code> hidden, board-table.css only</td><td><code>board-table.css</code> hidden, sheets board-table.css + blocks.css</td><td class="ok">one value</td></tr>
-<tr><td><code>td.kind</code> { white-space }</td><td><code>board-table.css</code> nowrap, board-table.css only</td><td><code>board-table.css</code> nowrap, sheets board-table.css + blocks.css</td><td class="ok">one value</td></tr>
+<tr><td><code>td.owner</code> { overflow }</td><td><code>board-table.css</code> hidden, board-table.css only</td><td><code>blocks.css</code> hidden (the same value), sheets blocks.css + board-table.css</td><td class="ok">one value</td></tr>
+<tr><td><code>td.kind</code> { overflow }</td><td><code>board-table.css</code> hidden, board-table.css only</td><td><code>blocks.css</code> hidden (the same value), sheets blocks.css + board-table.css</td><td class="ok">one value</td></tr>
+<tr><td><code>td.kind</code> { white-space }</td><td><code>board-table.css</code> nowrap, board-table.css only</td><td><code>blocks.css</code> nowrap (the same value), sheets blocks.css + board-table.css</td><td class="ok">one value</td></tr>
 </table>
 <p>The tool's verdict line: <code>4 cross-sheet pair(s): 1 unchanged, 3 newly cross-sheet with one value on every
 sheet, 0 changed</code>.</p>
