@@ -1,0 +1,1123 @@
+{
+ "old": "02c531b2",
+ "widths": [
+  "1160",
+  "420",
+  "1160x280"
+ ],
+ "states": [
+  {
+   "id": "board",
+   "drawn": {
+    "approval": 1,
+    "question": 2,
+    "ghosts": 2,
+    "pager": 1,
+    "chips": 1
+   }
+  },
+  {
+   "id": "settings",
+   "drawn": {
+    "rows": 146,
+    "selects": 24,
+    "inputs": 6,
+    "maintenance": 0
+   }
+  },
+  {
+   "id": "initiatives",
+   "drawn": {
+    "lanes": 0,
+    "cards": 1,
+    "tasks": 0
+   }
+  },
+  {
+   "id": "float-settings",
+   "drawn": {
+    "roletop": 0,
+    "hints": 6,
+    "hardrestart": 1
+   }
+  },
+  {
+   "id": "float-messages",
+   "drawn": {
+    "messages": 17,
+    "meta": 18
+   }
+  },
+  {
+   "id": "float-bridge",
+   "drawn": {
+    "code": 1,
+    "hint": 6
+   }
+  },
+  {
+   "id": "deliverables",
+   "drawn": {
+    "titles": 0,
+    "agents": 0
+   }
+  },
+  {
+   "id": "clarify-pop",
+   "drawn": {
+    "rows": 0,
+    "foot": 1
+   }
+  },
+  {
+   "id": "collisions-pop",
+   "drawn": {
+    "pairs": 0
+   }
+  },
+  {
+   "id": "permissions-pop",
+   "drawn": {
+    "foot": 1
+   }
+  }
+ ],
+ "census": {
+  ".brand": 1,
+  ".reply-row": 3,
+  "#btn-hot": 1,
+  "#btn-deliver": 1,
+  ".btn-assistant": 1,
+  ".btn-aggressive": 1,
+  ".update-chip button": 0,
+  ".maintenance-actions button": 0,
+  ".settings-row button": 31,
+  ".settings-row select": 24,
+  ".settings-row input[type=\"url\"]": 1,
+  ".settings-row input[type=\"password\"]": 1,
+  ".settings-row input[type=\"text\"]": 4,
+  ".pipeline-editor input[type=\"text\"]": 0,
+  ".prompt-section-name": 45,
+  "td.name": 6,
+  "td.branch": 6,
+  "td.owner": 0,
+  "td.pr": 6,
+  "td.verdict": 6,
+  "td.kind": 6,
+  "tr.detail>td>.detail-inner>.refresh-journal .rj-line": 0,
+  "#as-initiatives .init-tasks .as-task-agent.is-none": 0,
+  ".maintenance-head": 0,
+  ".model-pop-shared .model-item": 0,
+  ".as-group[data-as-roletop] h4": 0,
+  ".settings-row button.dirty": 0,
+  ".as-group button[data-as-hardrestart-go]": 1,
+  ".project-head[data-toggle-project] .chev": 2,
+  ".project-head[data-toggle-fixed] .chev": 2,
+  ".root-head .chev": 1,
+  ".job-head .chev": 3,
+  ".root-head .chips": 1,
+  ".chips": 7,
+  ".ta-actions": 1,
+  ".session-row .session-when": 0,
+  ".session-row .session-id": 0,
+  ".job-head .job-when": 0,
+  ".btn-revive:disabled": 0,
+  "button.btn-retry:disabled": 0,
+  ".btn-fix-first:disabled": 0,
+  ".rw-record.is-deny": 0,
+  ".turn-approval-done.is-deny": 0,
+  ".rw-record-text": 0,
+  ".pv-text": 0,
+  ".as-task.is-compact .as-task-title": 0,
+  ".chip.good": 0,
+  ".sig-port": 4,
+  ".live-pulse.is-stream": 2,
+  ".pill.done": 0,
+  ".pv-status.is-run": 0,
+  ".pill.pill-running": 2,
+  ".chip.bad": 3,
+  ".stuck-chip.is-reaped": 0,
+  ".pill.failed": 0,
+  ".pill.yolo": 0,
+  ".pv-status.is-failed": 0,
+  ".pill.pill-notrunning.is-failed": 0,
+  "button.btn-clear-thread:hover": 0,
+  "button.btn-clear-thread.armed": 0,
+  ".ghost-head .ghost-cancel:hover": 0,
+  ".ghost-head .ghost-cancel:focus-visible": 0,
+  ".chip.warn": 3,
+  ".sig-board": 4,
+  ".live-pulse.is-nosignal": 0,
+  ".stuck-chip.is-quiet": 0,
+  ".pv-status.is-interrupted": 0,
+  ".pill.running": 0,
+  ".pill.starting": 0,
+  ".pill.pill-notrunning": 0,
+  ".chip.info": 0,
+  "button.btn-host.is-mapped": 0,
+  "button.btn-rules.is-open": 0,
+  "button.btn-turnover.is-open": 0,
+  "button.btn-board.is-open": 0,
+  ".sig-files": 7,
+  ".pipeline-chip[data-pipeline-stage]": 0,
+  ".legend-toggle[aria-expanded=\"true\"]": 0,
+  ".board-form .board-body": 0,
+  "#as-initiatives .wave-field": 0,
+  ".cleanup-form .cleanup-drop-all-result": 0,
+  ".co-pop .co-pair": 0,
+  "button.kind-mark.kind-research:hover": 0,
+  ".as-qrepair:hover": 0,
+  ".badge.merged": 0,
+  ".as-qpane .as-task-state.is-running": 0,
+  ".as-qpane .pill.pill-running": 0,
+  ".badge.unmerged": 3,
+  ".as-qpane .as-task-state.is-stale": 0,
+  ".sig-panel-done": 1,
+  "button.pill-complete.is-asked": 0,
+  "tr.detail .codelist": 0,
+  "td.nextread .next-num": 6,
+  ".as-body:has(.as-subpane[data-subpane=\"chat\"]:not(.hidden))": 0,
+  "body": 1,
+  "button.pill-reattach": 0,
+  "button.pill-continue": 0,
+  "button.pill-reattach .pill-again": 0,
+  "button.pill-continue .pill-again": 0,
+  ".job.maximized .job-body": 0,
+  ".as-subpane[data-subpane=\"chat\"]>.job>.job-body": 1,
+  ".job.maximized .turn": 0,
+  ".as-pane[data-pane^=\"assistant-\"]:not(.hidden)": 0,
+  ".job-head>span.mono.dim": 3,
+  ".deliver-pop .dl-title": 0,
+  "#as-initiatives .wave-lane-name": 0,
+  ".tq-choices": 2,
+  ".cut-dialog .cut-kinds": 0,
+  "#assistant>.as-bar .as-search-q:focus": 0,
+  ".ha-search-q:focus": 0,
+  ".as-ev span": 0,
+  ".as-msg-meta span": 18,
+  ".as-charter-path": 1,
+  ".as-bridge-v code": 1,
+  ".as-draft-meta": 0,
+  ".as-row .as-until": 0,
+  ".pipew-n": 0,
+  ".as-group[data-as-roletop] h4 .as-hint": 0,
+  ".as-bridge-sec h5 .as-hint": 6
+ },
+ "censusRows": [
+  {
+   "sel": ".brand",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".reply-row",
+   "matches": 3,
+   "baseMatches": 3
+  },
+  {
+   "sel": "#btn-hot",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": "#btn-deliver",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".btn-assistant",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".btn-aggressive",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".update-chip button",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".maintenance-actions button",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".settings-row button",
+   "matches": 31,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".settings-row select",
+   "matches": 24,
+   "baseMatches": 33
+  },
+  {
+   "sel": ".settings-row input[type=\"url\"]",
+   "matches": 1,
+   "baseMatches": 96
+  },
+  {
+   "sel": ".settings-row input[type=\"password\"]",
+   "matches": 1,
+   "baseMatches": 96
+  },
+  {
+   "sel": ".settings-row input[type=\"text\"]",
+   "matches": 4,
+   "baseMatches": 96
+  },
+  {
+   "sel": ".pipeline-editor input[type=\"text\"]",
+   "matches": 0,
+   "baseMatches": 96
+  },
+  {
+   "sel": ".prompt-section-name",
+   "matches": 45,
+   "baseMatches": 45
+  },
+  {
+   "sel": "td.name",
+   "matches": 6,
+   "baseMatches": 90
+  },
+  {
+   "sel": "td.branch",
+   "matches": 6,
+   "baseMatches": 90
+  },
+  {
+   "sel": "td.owner",
+   "matches": 0,
+   "baseMatches": 90
+  },
+  {
+   "sel": "td.pr",
+   "matches": 6,
+   "baseMatches": 90
+  },
+  {
+   "sel": "td.verdict",
+   "matches": 6,
+   "baseMatches": 90
+  },
+  {
+   "sel": "td.kind",
+   "matches": 6,
+   "baseMatches": 90
+  },
+  {
+   "sel": "tr.detail>td>.detail-inner>.refresh-journal .rj-line",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": "#as-initiatives .init-tasks .as-task-agent.is-none",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".maintenance-head",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".model-pop-shared .model-item",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".as-group[data-as-roletop] h4",
+   "matches": 0,
+   "baseMatches": 35
+  },
+  {
+   "sel": ".settings-row button.dirty",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".as-group button[data-as-hardrestart-go]",
+   "matches": 1,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".project-head[data-toggle-project] .chev",
+   "matches": 2,
+   "baseMatches": 33
+  },
+  {
+   "sel": ".project-head[data-toggle-fixed] .chev",
+   "matches": 2,
+   "baseMatches": 33
+  },
+  {
+   "sel": ".root-head .chev",
+   "matches": 1,
+   "baseMatches": 33
+  },
+  {
+   "sel": ".job-head .chev",
+   "matches": 3,
+   "baseMatches": 33
+  },
+  {
+   "sel": ".root-head .chips",
+   "matches": 1,
+   "baseMatches": 7
+  },
+  {
+   "sel": ".chips",
+   "matches": 7,
+   "baseMatches": 7
+  },
+  {
+   "sel": ".ta-actions",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".session-row .session-when",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".session-row .session-id",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".job-head .job-when",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".btn-revive:disabled",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": "button.btn-retry:disabled",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".btn-fix-first:disabled",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".rw-record.is-deny",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".turn-approval-done.is-deny",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".rw-record-text",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".pv-text",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".as-task.is-compact .as-task-title",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".chip.good",
+   "matches": 0,
+   "baseMatches": 32
+  },
+  {
+   "sel": ".sig-port",
+   "matches": 4,
+   "baseMatches": 4
+  },
+  {
+   "sel": ".live-pulse.is-stream",
+   "matches": 2,
+   "baseMatches": 2
+  },
+  {
+   "sel": ".pill.done",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".pv-status.is-run",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".pill.pill-running",
+   "matches": 2,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".chip.bad",
+   "matches": 3,
+   "baseMatches": 32
+  },
+  {
+   "sel": ".stuck-chip.is-reaped",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".pill.failed",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".pill.yolo",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".pv-status.is-failed",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".pill.pill-notrunning.is-failed",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": "button.btn-clear-thread:hover",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": "button.btn-clear-thread.armed",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".ghost-head .ghost-cancel:hover",
+   "matches": 0,
+   "baseMatches": 2
+  },
+  {
+   "sel": ".ghost-head .ghost-cancel:focus-visible",
+   "matches": 0,
+   "baseMatches": 2
+  },
+  {
+   "sel": ".chip.warn",
+   "matches": 3,
+   "baseMatches": 32
+  },
+  {
+   "sel": ".sig-board",
+   "matches": 4,
+   "baseMatches": 4
+  },
+  {
+   "sel": ".live-pulse.is-nosignal",
+   "matches": 0,
+   "baseMatches": 2
+  },
+  {
+   "sel": ".stuck-chip.is-quiet",
+   "matches": 0,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".pv-status.is-interrupted",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".pill.running",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".pill.starting",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".pill.pill-notrunning",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".chip.info",
+   "matches": 0,
+   "baseMatches": 32
+  },
+  {
+   "sel": "button.btn-host.is-mapped",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": "button.btn-rules.is-open",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": "button.btn-turnover.is-open",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": "button.btn-board.is-open",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".sig-files",
+   "matches": 7,
+   "baseMatches": 7
+  },
+  {
+   "sel": ".pipeline-chip[data-pipeline-stage]",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".legend-toggle[aria-expanded=\"true\"]",
+   "matches": 0,
+   "baseMatches": 2
+  },
+  {
+   "sel": ".board-form .board-body",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": "#as-initiatives .wave-field",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".cleanup-form .cleanup-drop-all-result",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".co-pop .co-pair",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": "button.kind-mark.kind-research:hover",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": ".as-qrepair:hover",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".badge.merged",
+   "matches": 0,
+   "baseMatches": 6
+  },
+  {
+   "sel": ".as-qpane .as-task-state.is-running",
+   "matches": 0,
+   "baseMatches": 2
+  },
+  {
+   "sel": ".as-qpane .pill.pill-running",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".badge.unmerged",
+   "matches": 3,
+   "baseMatches": 6
+  },
+  {
+   "sel": ".as-qpane .as-task-state.is-stale",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".sig-panel-done",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": "button.pill-complete.is-asked",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": "tr.detail .codelist",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": "td.nextread .next-num",
+   "matches": 6,
+   "baseMatches": 6
+  },
+  {
+   "sel": ".as-body:has(.as-subpane[data-subpane=\"chat\"]:not(.hidden))",
+   "matches": 0,
+   "baseMatches": 13
+  },
+  {
+   "sel": "body",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": "button.pill-reattach",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": "button.pill-continue",
+   "matches": 0,
+   "baseMatches": 317
+  },
+  {
+   "sel": "button.pill-reattach .pill-again",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": "button.pill-continue .pill-again",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".job.maximized .job-body",
+   "matches": 0,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".as-subpane[data-subpane=\"chat\"]>.job>.job-body",
+   "matches": 1,
+   "baseMatches": 3
+  },
+  {
+   "sel": ".job.maximized .turn",
+   "matches": 0,
+   "baseMatches": 7
+  },
+  {
+   "sel": ".as-pane[data-pane^=\"assistant-\"]:not(.hidden)",
+   "matches": 0,
+   "baseMatches": 13
+  },
+  {
+   "sel": ".job-head>span.mono.dim",
+   "matches": 3,
+   "baseMatches": 1206
+  },
+  {
+   "sel": ".deliver-pop .dl-title",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": "#as-initiatives .wave-lane-name",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".tq-choices",
+   "matches": 2,
+   "baseMatches": 2
+  },
+  {
+   "sel": ".cut-dialog .cut-kinds",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": "#assistant>.as-bar .as-search-q:focus",
+   "matches": 0,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".ha-search-q:focus",
+   "matches": 0,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".as-ev span",
+   "matches": 0,
+   "baseMatches": 1206
+  },
+  {
+   "sel": ".as-msg-meta span",
+   "matches": 18,
+   "baseMatches": 1206
+  },
+  {
+   "sel": ".as-charter-path",
+   "matches": 1,
+   "baseMatches": 1
+  },
+  {
+   "sel": ".as-bridge-v code",
+   "matches": 1,
+   "baseMatches": 62
+  },
+  {
+   "sel": ".as-draft-meta",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".as-row .as-until",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".pipew-n",
+   "matches": 0,
+   "baseMatches": 0
+  },
+  {
+   "sel": ".as-group[data-as-roletop] h4 .as-hint",
+   "matches": 0,
+   "baseMatches": 29
+  },
+  {
+   "sel": ".as-bridge-sec h5 .as-hint",
+   "matches": 6,
+   "baseMatches": 29
+  }
+ ],
+ "readings": [
+  {
+   "state": "board",
+   "width": "1160",
+   "old": {
+    "elements": 2996,
+    "digest": "7e888ad635bdedd7243c9dc673a1a6ddd63b55f9daa213760e53bcd4101d5ec5",
+    "capture": "3163bf34b79100bb6a4abb6f43f13ed2f76d9b01127e001bf66203b164041498",
+    "bytes": 134333
+   },
+   "now": {
+    "elements": 2996,
+    "digest": "7e888ad635bdedd7243c9dc673a1a6ddd63b55f9daa213760e53bcd4101d5ec5",
+    "capture": "3163bf34b79100bb6a4abb6f43f13ed2f76d9b01127e001bf66203b164041498",
+    "bytes": 134333
+   },
+   "again": {
+    "elements": 2996,
+    "digest": "7e888ad635bdedd7243c9dc673a1a6ddd63b55f9daa213760e53bcd4101d5ec5",
+    "capture": "3163bf34b79100bb6a4abb6f43f13ed2f76d9b01127e001bf66203b164041498",
+    "bytes": 134333
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "board",
+   "width": "420",
+   "old": {
+    "elements": 2996,
+    "digest": "9140a5074e1ff595d81c73fc3e704473350b19396628ba41b67529544323e5be",
+    "capture": "08854211373fe5c784851b7a6f189582a2582fb0be7f53dfd8f01949905bd745",
+    "bytes": 60358
+   },
+   "now": {
+    "elements": 2996,
+    "digest": "9140a5074e1ff595d81c73fc3e704473350b19396628ba41b67529544323e5be",
+    "capture": "08854211373fe5c784851b7a6f189582a2582fb0be7f53dfd8f01949905bd745",
+    "bytes": 60358
+   },
+   "again": {
+    "elements": 2996,
+    "digest": "9140a5074e1ff595d81c73fc3e704473350b19396628ba41b67529544323e5be",
+    "capture": "08854211373fe5c784851b7a6f189582a2582fb0be7f53dfd8f01949905bd745",
+    "bytes": 60358
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "band",
+   "width": "1160x280",
+   "old": {
+    "elements": 2996,
+    "digest": "f4773405dca4b647905a98547a60e043f214a615b28754fb9bd40501713f4ee4",
+    "capture": "faf8e08e6d9db878cd26bbf4c0df58854c7b482bf4486943073fe431eda14130",
+    "bytes": 46512
+   },
+   "now": {
+    "elements": 2996,
+    "digest": "f4773405dca4b647905a98547a60e043f214a615b28754fb9bd40501713f4ee4",
+    "capture": "faf8e08e6d9db878cd26bbf4c0df58854c7b482bf4486943073fe431eda14130",
+    "bytes": 46512
+   },
+   "again": {
+    "elements": 2996,
+    "digest": "f4773405dca4b647905a98547a60e043f214a615b28754fb9bd40501713f4ee4",
+    "capture": "faf8e08e6d9db878cd26bbf4c0df58854c7b482bf4486943073fe431eda14130",
+    "bytes": 46512
+   },
+   "layout": {
+    "height": 280,
+    "display": "flex",
+    "direction": "column",
+    "overflow": "hidden",
+    "media": true
+   },
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "settings",
+   "width": "1160",
+   "old": {
+    "elements": 2996,
+    "digest": "3095a77a4e0a225b05770b04d36d0f45b3592f36e096adc83a8372bf70d6c330",
+    "capture": "66f7870c26c22c5f72904db0c0ffe6efbaea200c8da747828bc3de500c3a8abc",
+    "bytes": 169541
+   },
+   "now": {
+    "elements": 2996,
+    "digest": "3095a77a4e0a225b05770b04d36d0f45b3592f36e096adc83a8372bf70d6c330",
+    "capture": "66f7870c26c22c5f72904db0c0ffe6efbaea200c8da747828bc3de500c3a8abc",
+    "bytes": 169541
+   },
+   "again": {
+    "elements": 2996,
+    "digest": "3095a77a4e0a225b05770b04d36d0f45b3592f36e096adc83a8372bf70d6c330",
+    "capture": "66f7870c26c22c5f72904db0c0ffe6efbaea200c8da747828bc3de500c3a8abc",
+    "bytes": 169541
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "initiatives",
+   "width": "1160",
+   "old": {
+    "elements": 3046,
+    "digest": "4b152389342d1bc513d0f98eb7a002b421c9adec7855de98badda3541e2a064a",
+    "capture": "68f315e1e8d8122de6661babcb7cfa497551c594a7a98ff610186bdda46f6f57",
+    "bytes": 156293
+   },
+   "now": {
+    "elements": 3046,
+    "digest": "4b152389342d1bc513d0f98eb7a002b421c9adec7855de98badda3541e2a064a",
+    "capture": "68f315e1e8d8122de6661babcb7cfa497551c594a7a98ff610186bdda46f6f57",
+    "bytes": 156293
+   },
+   "again": {
+    "elements": 3046,
+    "digest": "4b152389342d1bc513d0f98eb7a002b421c9adec7855de98badda3541e2a064a",
+    "capture": "68f315e1e8d8122de6661babcb7cfa497551c594a7a98ff610186bdda46f6f57",
+    "bytes": 156293
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "float-settings",
+   "width": "1160",
+   "old": {
+    "elements": 3144,
+    "digest": "5cffa1397296e312790f6104d01c03b2463ddd7db208515408aae19feeaeb90b",
+    "capture": "f62c939173f689d2a99f33d31c067350f517c0374de0997fc42752e26319efc7",
+    "bytes": 209490
+   },
+   "now": {
+    "elements": 3144,
+    "digest": "5cffa1397296e312790f6104d01c03b2463ddd7db208515408aae19feeaeb90b",
+    "capture": "f62c939173f689d2a99f33d31c067350f517c0374de0997fc42752e26319efc7",
+    "bytes": 209490
+   },
+   "again": {
+    "elements": 3144,
+    "digest": "5cffa1397296e312790f6104d01c03b2463ddd7db208515408aae19feeaeb90b",
+    "capture": "f62c939173f689d2a99f33d31c067350f517c0374de0997fc42752e26319efc7",
+    "bytes": 209490
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "float-messages",
+   "width": "1160",
+   "old": {
+    "elements": 3325,
+    "digest": "4c9df1f2a8fce8c0535e0a4a38fc9ab05e6b10f42edab2930cb10e79a9fe4311",
+    "capture": "01866611903e33cbee71095e2ec1f27cdc7d0f4170b592a945cad5300d98ea0d",
+    "bytes": 197897
+   },
+   "now": {
+    "elements": 3325,
+    "digest": "4c9df1f2a8fce8c0535e0a4a38fc9ab05e6b10f42edab2930cb10e79a9fe4311",
+    "capture": "01866611903e33cbee71095e2ec1f27cdc7d0f4170b592a945cad5300d98ea0d",
+    "bytes": 197897
+   },
+   "again": {
+    "elements": 3325,
+    "digest": "4c9df1f2a8fce8c0535e0a4a38fc9ab05e6b10f42edab2930cb10e79a9fe4311",
+    "capture": "01866611903e33cbee71095e2ec1f27cdc7d0f4170b592a945cad5300d98ea0d",
+    "bytes": 197897
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "float-bridge",
+   "width": "1160",
+   "old": {
+    "elements": 3433,
+    "digest": "3b0898ffae38f4306cf16a869966f1758d975e18f43285d31cb85313f55d144d",
+    "capture": "a02c9de7e96d861cb9f68ba60f54d87b6f5d3dda67932ac24ea1df5c091e27a3",
+    "bytes": 203176
+   },
+   "now": {
+    "elements": 3433,
+    "digest": "3b0898ffae38f4306cf16a869966f1758d975e18f43285d31cb85313f55d144d",
+    "capture": "a02c9de7e96d861cb9f68ba60f54d87b6f5d3dda67932ac24ea1df5c091e27a3",
+    "bytes": 203176
+   },
+   "again": {
+    "elements": 3433,
+    "digest": "3b0898ffae38f4306cf16a869966f1758d975e18f43285d31cb85313f55d144d",
+    "capture": "a02c9de7e96d861cb9f68ba60f54d87b6f5d3dda67932ac24ea1df5c091e27a3",
+    "bytes": 203176
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "deliverables",
+   "width": "1160",
+   "old": {
+    "elements": 3451,
+    "digest": "53645f6e2758e6ba159e4c8a88c1d0cfc0bcdb464c69fe43ccf616d86801737c",
+    "capture": "70eccfbc88bbeec4594b360476fae3f605b4919524eb3ca206ba310df3743d92",
+    "bytes": 207199
+   },
+   "now": {
+    "elements": 3451,
+    "digest": "53645f6e2758e6ba159e4c8a88c1d0cfc0bcdb464c69fe43ccf616d86801737c",
+    "capture": "70eccfbc88bbeec4594b360476fae3f605b4919524eb3ca206ba310df3743d92",
+    "bytes": 207199
+   },
+   "again": {
+    "elements": 3451,
+    "digest": "53645f6e2758e6ba159e4c8a88c1d0cfc0bcdb464c69fe43ccf616d86801737c",
+    "capture": "70eccfbc88bbeec4594b360476fae3f605b4919524eb3ca206ba310df3743d92",
+    "bytes": 207199
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "clarify-pop",
+   "width": "1160",
+   "old": {
+    "elements": 3464,
+    "digest": "ab70ae02fdccb63b0ce21e43274e83891595c5b895d17ade066ea83b816992bb",
+    "capture": "3b717a0525f8608f28a191fc2ea0a797c06d69ad6acb6939d7347995d4e5d448",
+    "bytes": 214915
+   },
+   "now": {
+    "elements": 3464,
+    "digest": "ab70ae02fdccb63b0ce21e43274e83891595c5b895d17ade066ea83b816992bb",
+    "capture": "3b717a0525f8608f28a191fc2ea0a797c06d69ad6acb6939d7347995d4e5d448",
+    "bytes": 214915
+   },
+   "again": {
+    "elements": 3464,
+    "digest": "ab70ae02fdccb63b0ce21e43274e83891595c5b895d17ade066ea83b816992bb",
+    "capture": "3b717a0525f8608f28a191fc2ea0a797c06d69ad6acb6939d7347995d4e5d448",
+    "bytes": 214915
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "collisions-pop",
+   "width": "1160",
+   "old": {
+    "elements": 3480,
+    "digest": "0867cba4d475572e68d8d4049a1938b54beb046a7948326e7d2a3e2bfed641bc",
+    "capture": "1b45cefa4768570ff3614ee4baacc69c0d98d40613d43d3d28d487f78d138f5c",
+    "bytes": 213494
+   },
+   "now": {
+    "elements": 3480,
+    "digest": "0867cba4d475572e68d8d4049a1938b54beb046a7948326e7d2a3e2bfed641bc",
+    "capture": "1b45cefa4768570ff3614ee4baacc69c0d98d40613d43d3d28d487f78d138f5c",
+    "bytes": 213494
+   },
+   "again": {
+    "elements": 3480,
+    "digest": "0867cba4d475572e68d8d4049a1938b54beb046a7948326e7d2a3e2bfed641bc",
+    "capture": "1b45cefa4768570ff3614ee4baacc69c0d98d40613d43d3d28d487f78d138f5c",
+    "bytes": 213494
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  },
+  {
+   "state": "permissions-pop",
+   "width": "1160",
+   "old": {
+    "elements": 3492,
+    "digest": "260a95e9b686c3a7b2bf110fdf1b25522c2a1d9df8298d34afeb1ddfec24290b",
+    "capture": "84ad1df46d3d48d17bf6e40639bc0bab98c9db50193da577b1ddd3240991ef5d",
+    "bytes": 212568
+   },
+   "now": {
+    "elements": 3492,
+    "digest": "260a95e9b686c3a7b2bf110fdf1b25522c2a1d9df8298d34afeb1ddfec24290b",
+    "capture": "84ad1df46d3d48d17bf6e40639bc0bab98c9db50193da577b1ddd3240991ef5d",
+    "bytes": 212568
+   },
+   "again": {
+    "elements": 3492,
+    "digest": "260a95e9b686c3a7b2bf110fdf1b25522c2a1d9df8298d34afeb1ddfec24290b",
+    "capture": "84ad1df46d3d48d17bf6e40639bc0bab98c9db50193da577b1ddd3240991ef5d",
+    "bytes": 212568
+   },
+   "layout": null,
+   "settleOk": true,
+   "captureOk": true,
+   "diff": []
+  }
+ ]
+}
