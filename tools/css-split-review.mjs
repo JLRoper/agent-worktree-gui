@@ -94,7 +94,8 @@ export const SURFACES = {
   "initiatives.css": "the initiatives tab",
   "panes.css": "the assistant's Worktrees and Bridge sub-tabs",
   "queue.css": "the queue cards and the assistant queue pane",
-  "pipeline.css": "pipeline window, messages, flow and modal",
+  "pipeline-window.css": "the pipeline window: its bar, body, stages and assign form",
+  "pipeline.css": "the task row's pipeline chip, the message board and the flow",
   "chart.css": "the age column and the legend",
 };
 

@@ -1,0 +1,49 @@
+{
+ "before": "origin/main",
+ "after": ".",
+ "rows": [
+  {
+   "view": "1440x900",
+   "elements": 73,
+   "boxDiffer": [],
+   "styleDiffer": [],
+   "textDiffer": [],
+   "missing": [],
+   "extra": [],
+   "clean": true
+  },
+  {
+   "view": "1024x768",
+   "elements": 73,
+   "boxDiffer": [],
+   "styleDiffer": [],
+   "textDiffer": [],
+   "missing": [],
+   "extra": [],
+   "clean": true
+  }
+ ],
+ "worst": 0,
+ "control": [
+  {
+   "view": "1440x900",
+   "elements": 73,
+   "boxDiffer": [],
+   "styleDiffer": [],
+   "textDiffer": [],
+   "missing": [],
+   "extra": [],
+   "clean": true
+  },
+  {
+   "view": "1024x768",
+   "elements": 73,
+   "boxDiffer": [],
+   "styleDiffer": [],
+   "textDiffer": [],
+   "missing": [],
+   "extra": [],
+   "clean": true
+  }
+ ]
+}
