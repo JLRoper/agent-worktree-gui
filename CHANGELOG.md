@@ -4,16 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.199.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.199.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-798 releases from v0.1.0 (2026-10-20) to v1.199.3 (2026-11-28), 2851 commits between the tags. Every release is anchored by an
+799 releases from v0.1.0 (2026-10-20) to v1.199.4 (2026-11-28), 2856 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.199.4 — 2026-11-28 · 5 commits
+
+[`d5722a1`](https://github.com/JLRoper/agent-worktree-gui/commit/d5722a12f72656c769babe561947d17158753b79) · [compare v1.199.3...v1.199.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.3...v1.199.4)
+
+### Docs & tests
+
+- docs: render the changelog - 798 releases ([`cccfb20`](https://github.com/JLRoper/agent-worktree-gui/commit/cccfb201c95468b71d31a049b438d65692982b38))
+- docs: the 403 bisect report, five rungs read twice and nothing fired ([`f1a3288`](https://github.com/JLRoper/agent-worktree-gui/commit/f1a328850b287656136ce9773a6a69cbd591fa57))
+- docs: describe the bisect log's place instead of naming one machine's folder ([`f3d3452`](https://github.com/JLRoper/agent-worktree-gui/commit/f3d3452a88fc412956759f1d1ba048b62ea5be57))
+
+### Other
+
+- chore: allow the bisect page's scratch paths, which record where the run measured ([`34d27f2`](https://github.com/JLRoper/agent-worktree-gui/commit/34d27f29316db3682db7f85be7d1b974b7d06277))
+- chore: 1.199.4 - the version this landing carries ([`d5722a1`](https://github.com/JLRoper/agent-worktree-gui/commit/d5722a12f72656c769babe561947d17158753b79))
 
 ## v1.199.3 — 2026-11-28 · 4 commits
 
