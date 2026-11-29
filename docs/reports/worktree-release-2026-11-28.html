@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Release log - three landed trees, one pre-rebase hazard - 2026-11-28</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.tree{ min-width:210px; overflow-wrap:anywhere; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Release log: three landed trees, one pre-rebase hazard</h1>
+<p class="sub">Project <code>agent-worktree-gui</code>. Base <code>origin/main</code> at <code>83bb6f77</code>, measured 2026-11-29T04:24Z. Run branch <code>wtgui/three-landed-trees-ask-to-be-released-373fec</code>.</p>
+
+<div class="cards">
+  <div class="card"><b>4</b><span>trees in the order</span></div>
+  <div class="card"><b>1</b><span>live tree removed</span></div>
+  <div class="card"><b>2</b><span>already gone from disk</span></div>
+  <div class="card"><b>1</b><span>empty husk left busy</span></div>
+  <div class="card"><b>156 &rarr; 155</b><span>registered worktrees</span></div>
+  <div class="card"><b>278 &rarr; 277</b><span>local branches</span></div>
+  <div class="card"><b>546</b><span>remote heads, unchanged</span></div>
+</div>
+
+<h2>1. What was measured for each row</h2>
+<table>
+<thead><tr><th>#</th><th>tree</th><th>state on disk</th><th>own commits</th><th>PR</th><th>merged sha</th><th>action</th></tr></thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td class="tree"><code>.worktrees/one-landing-done-properly-on-an-existing-a4b808</code></td>
+  <td>empty directory: 0 entries, no <code>.git</code> file, not in <code>git worktree list</code>, no local branch, no remote head</td>
+  <td>n/a, no tip</td>
+  <td>none names this branch; the brief's #966 is row 4's PR (see section 3)</td>
+  <td>n/a, the cited sha belongs to row 4</td>
+  <td><span class="warn">rmdir refused: Device or resource busy. Empty husk left in place.</span></td>
+</tr>
+<tr>
+  <td>2</td>
+  <td class="tree"><code>.worktrees/one-line-one-commit-landed-properly-1c7a00</code></td>
+  <td>path absent, not registered, no local branch, no remote head</td>
+  <td>n/a, no tip</td>
+  <td>#968 <span class="ok">MERGED</span></td>
+  <td>3bfd9ac8</td>
+  <td>nothing to remove: already released before this run</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td class="tree"><code>.worktrees/a-small-test-first-fix-in-the-permission-59feec</code></td>
+  <td>path absent, not registered, no local branch, no remote head</td>
+  <td>n/a, no tip</td>
+  <td>#969 <span class="ok">MERGED</span></td>
+  <td>dbe24058</td>
+  <td>nothing to remove: already released before this run</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td class="tree"><code>.worktrees/two-documentation-files-and-the-reader-10a9db</code></td>
+  <td>registered worktree, clean, branch <code>wtgui/two-documentation-files-and-the-reader-10a9db</code> at d9c28e71</td>
+  <td>2 (<code>87b8e665</code>, <code>d9c28e71</code>)</td>
+  <td>#966 <span class="ok">MERGED</span></td>
+  <td>23fda6ec</td>
+  <td><span class="ok">worktree removed, branch deleted with -D</span></td>
+</tr>
+</tbody>
+</table>
+
+<h2>2. The hazard, proved before the delete</h2>
+<p>The checkout sat at <code>d9c28e71</code>, the pre-rebase pair. The PR head and main carry <code>bb640556</code>, the rebased pair, landed as <code>23fda6ec</code>. The two sides touch the same files, so a commit or push from the stale checkout would resurrect the pre-rebase pair and take <code>package.json</code> back to 1.198.1.</p>
+
+<table>
+<thead><tr><th>check</th><th>command</th><th>result</th></tr></thead>
+<tbody>
+<tr><td>own commits</td><td><code>git rev-list --count origin/main..HEAD</code></td><td><b>2</b> (<code>87b8e665</code>, <code>d9c28e71</code>)</td></tr>
+<tr><td>tracked dirt</td><td><code>git status --porcelain --untracked-files=all</code></td><td class="ok">empty</td></tr>
+<tr><td>ignored files</td><td><code>git status --porcelain --ignored=matching</code></td><td class="ok">empty: no .env, no local secret, no node_modules</td></tr>
+<tr><td>stashes</td><td><code>git stash list</code></td><td>13 repo-wide entries, <b>0 on this branch</b>. The newest is on row 405's branch and its diff is also saved in scratch. A worktree removal and a branch delete do not touch <code>refs/stash</code>, so no stash was at risk either way.</td></tr>
+<tr><td>docs content</td><td><code>git diff --stat HEAD main -- AGENTS.md docs/initiatives-and-waves.md</code></td><td class="ok">empty: both files are byte-identical to main</td></tr>
+<tr><td>version drift</td><td><code>git show HEAD:package.json</code> vs <code>main:package.json</code> (<code>package.json:3</code>)</td><td class="bad">1.198.1 vs 1.199.4, the only differing path and the whole hazard</td></tr>
+<tr><td>landing</td><td><code>gh pr view 966 --json state,mergeCommit,headRefOid,commits</code></td><td>MERGED, merge <code>23fda6ec</code>, head <code>bb640556</code>, commits <code>19c17a30</code> and <code>bb640556</code></td></tr>
+<tr><td>remote copy</td><td><code>git ls-remote --heads origin refs/heads/wtgui/two-documentation-files-and-the-reader-10a9db</code></td><td><code>bb640556</code>, untouched by the local delete</td></tr>
+</tbody>
+</table>
+
+<div class="note">
+The pair's own patch touches three paths: <code>AGENTS.md</code>, <code>docs/initiatives-and-waves.md</code> and <code>package.json</code>. Two of the three are already on main unchanged. The third differs only in the version line. So the two commits carry no content that main lacks, and removing the checkout cannot move the version backwards. Committing from it would have.
+</div>
+
+<pre>git worktree remove .worktrees/two-documentation-files-and-the-reader-10a9db
+  exit 0, unregistered, path gone
+git branch -D wtgui/two-documentation-files-and-the-reader-10a9db
+  Deleted branch wtgui/two-documentation-files-and-the-reader-10a9db (was d9c28e71).</pre>
+
+<p>Recorded before the delete: tip <code>d9c28e71</code>, dated 2026-11-28. Restore while the object survives:
+<code>git branch wtgui/two-documentation-files-and-the-reader-10a9db d9c28e71</code>. <code>gc.pruneExpire</code> is unset, so that window is git's default of about two weeks. The remote branch at <code>bb640556</code> is independent of the local ref.</p>
+
+<h2>3. Where the brief's columns did not match the repository</h2>
+<ul>
+  <li><b>Row 1's PR cell is row 4's PR.</b> #966's head ref is <code>wtgui/two-documentation-files-and-the-reader-10a9db</code> and its title is "docs: AGENTS.md and docs/initiatives-and-waves.md - the eight initiative and wave rules". No PR in the repository names <code>wtgui/one-landing-done-properly-on-an-existing-a4b808</code>, and no local or remote branch by that name exists. The directory is empty (0 entries, created 22:56), so there was nothing to prove beyond that.</li>
+  <li><b>Rows 2 and 3 were already released.</b> Both paths are absent and neither branch exists locally or on origin. Their merge commits are ancestors of main (<code>git merge-base --is-ancestor</code> passes for 3bfd9ac8 and dbe24058), so this run deleted nothing for them.</li>
+  <li><b>The one row that was live was the hazard.</b> It was the only registered worktree of the four and the only branch this run could delete.</li>
+  <li><b>The empty husk stayed.</b> <code>rmdir</code> answered <code>Device or resource busy</code>; it holds 0 entries, so nothing is lost by leaving it. It is not a registered worktree and no branch points at it. The panel can remove it when the handle is released.</li>
+</ul>
+
+<h2>4. Scope proof</h2>
+<ul>
+  <li>Registered worktrees 156 before, 155 after. Local branches 278 before, 277 after. <code>.worktrees</code> directories 181 before, 180 after.</li>
+  <li>Remote heads 546 before, 546 after. No remote branch was deleted; this run made no remote write for any of the four rows.</li>
+  <li><code>main:package.json</code> read 1.199.4 before and after. Main did not move.</li>
+  <li>Live jobs at the moment of the write: 3, none at any of the four paths.</li>
+  <li>No tree outside the four was read for removal or touched. Every other worktree in this project keeps its recorded reason.</li>
+  <li>No test run: the row says a release needs none. The path scanner is run on the commit instead, because a new <code>docs/reports</code> page can red the gate on its own.</li>
+</ul>
+
+<footer>Release log for run <code>wtgui/three-landed-trees-ask-to-be-released-373fec</code>. Counts are from the commands quoted above, run at 2026-11-29T04:24Z. No machine folder is named in this page.</footer>
+
+</main>
+</body>
+</html>
