@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Stale checkout release - three pre-rebase trees removed - 2026-11-29</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.tree{ min-width:230px; overflow-wrap:anywhere; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Stale checkout release - three pre-rebase trees removed</h1>
+<p class="sub">agent-worktree-gui, 2026-11-29. Read-only proof first, removal second. Nothing was landed, no test suite was run, and no tree outside the four named here was touched.</p>
+
+<div class="cards">
+  <div class="card"><b>4</b><span>trees named by the landing run</span></div>
+  <div class="card"><b>3</b><span>removed, branch deleted with -D</span></div>
+  <div class="card"><b>1</b><span>already gone before this run</span></div>
+  <div class="card"><b>0</b><span>left in place for holding unique work</span></div>
+  <div class="card"><b>158 to 155</b><span>worktrees</span></div>
+  <div class="card"><b>280 to 277</b><span>local branches</span></div>
+</div>
+
+<h2>The hazard, in one paragraph</h2>
+<p>
+A landing squash-merges a branch and rewrites it, so the branch a checkout was cut from no longer exists at
+that name. A checkout still holding the pre-rebase head looks healthy - clean status, one or two commits,
+a branch name that still resolves - and any commit or push made from it re-publishes history that main has
+already replaced. The three trees below were each in exactly that state: one or two commits that main does
+not carry by sha, and no local changes on top.
+</p>
+
+<h2>The four trees</h2>
+<div class="tablewrap">
+<table>
+  <colgroup><col style="width:20%"><col style="width:13%"><col style="width:11%"><col style="width:14%"><col style="width:18%"><col style="width:24%"></colgroup>
+  <tr>
+    <th>Tree under .worktrees/</th>
+    <th>Held</th>
+    <th>Commits not on main</th>
+    <th>Porcelain / stash naming it</th>
+    <th>PR that carried it</th>
+    <th>On main, and what happened</th>
+  </tr>
+  <tr>
+    <td class="tree">read-row-680-s-detail-first-9e24f6</td>
+    <td><code>fe2b55c1</code> pre-rebase head</td>
+    <td>1</td>
+    <td>empty / none</td>
+    <td>#959 <span class="ok">MERGED</span>, merge <code>d7f880e3</code></td>
+    <td>Report blob identical on main: <code>docs/reports/worktree-cleanup-2026-11-28-1559.html</code> is <code>96d6bd52</code> on both. <span class="ok">Removed</span>, branch deleted.</td>
+  </tr>
+  <tr>
+    <td class="tree">unblock-worktree-creation-in-c-638385</td>
+    <td><code>6ae43851</code> pre-rebase head</td>
+    <td>2</td>
+    <td>empty / none</td>
+    <td>#794 <span class="ok">MERGED</span>, merge <code>ee7e8646</code> (ancestor of origin/main)</td>
+    <td>Report landed as <code>f95e7d08</code>; main's copy carries a later 3-line correction (file paths after the assistant.js split). <code>package.json</code> differs only by version, 1.121.2 against main's 1.199.8. <span class="ok">Removed</span>, branch deleted.</td>
+  </tr>
+  <tr>
+    <td class="tree">three-landed-trees-ask-to-be-released-373fec</td>
+    <td><code>26977923</code>, head of the merged PR</td>
+    <td>1</td>
+    <td>empty / none</td>
+    <td>#970 <span class="ok">MERGED</span>, merge <code>597f84c7</code> (ancestor of origin/main)</td>
+    <td>Report blob identical on main: <code>docs/reports/worktree-release-2026-11-28.html</code> is <code>1f2f3564</code> on both. <code>package.json</code> differs only by version, 1.199.5 against 1.199.8. <span class="ok">Removed</span>, branch deleted.</td>
+  </tr>
+  <tr>
+    <td class="tree">three-prs-are-open-and-all-three-are-260bc9</td>
+    <td>nothing - absent</td>
+    <td>n/a</td>
+    <td>no directory, no branch</td>
+    <td>none found (no PR ever opened under that head)</td>
+    <td>Already gone before this run: the landing run released it. Nothing to remove.</td>
+  </tr>
+</table>
+</div>
+
+<h2>How each claim was proved</h2>
+<p>
+Every row above is the output of a bounded command, run in the tree itself rather than in a checkout of
+main. The proof for one tree, in the order the brief asked for it:
+</p>
+<pre>git -C .worktrees/&lt;tree&gt; rev-list --count origin/main..HEAD     # 1 or 2
+git -C .worktrees/&lt;tree&gt; status --porcelain                      # empty
+git -C .worktrees/&lt;tree&gt; stash list                              # shared stash ref, see below
+gh pr list --state all --head wtgui/&lt;tree&gt; --json number,state,mergeCommit
+git merge-base --is-ancestor &lt;merged-sha&gt; origin/main             # exit 0
+git rev-parse &lt;head&gt;:&lt;path&gt;  vs  git rev-parse origin/main:&lt;path&gt; # blob identity
+git diff &lt;head&gt;:&lt;file&gt; origin/main:&lt;file&gt;                        # only where blobs differ</pre>
+
+<p>
+The two blob comparisons that came back identical prove the landed content is byte-for-byte what the tree
+held. The two that differed are the interesting ones, and both were read rather than assumed:
+</p>
+<ul>
+  <li>
+    <code>longpath-worktree-unblock-2026-11-19.html</code> differs by 3 insertions and 3 deletions, all inside one
+    table of code locations. Main's copy names <code>lib/assistant/queue-ops.js:1096</code> and
+    <code>lib/assistant/queue-ops.js:1103</code> where the branch's names <code>lib/assistant.js:2150</code> and
+    <code>lib/assistant.js:2157</code>, and says so in the cell text ("this was <code>lib/assistant.js:2150</code> before
+    the assistant.js split"). Main's copy is the branch's copy plus a later correction - not a fork, and not work
+    that only the branch holds.
+  </li>
+  <li>
+    Both <code>package.json</code> diffs are the version line, and nothing else in either direction: 1.121.2 and
+    1.199.5 against main's 1.199.8. The unblock tree's file additionally lacks the three <code>docs:shapes</code>
+    scripts, which main gained after that landing, so every remaining line is main-side and newer.
+  </li>
+</ul>
+
+<h2>Stashes: the list is shared, and nothing was lost</h2>
+<p>
+<code>git stash list</code> reads one ref, <code>refs/stash</code>, in the common git directory, so all worktrees of this
+clone print the same 13 entries. None of the 13 begins "On wtgui/read-row-680-s-detail-first-9e24f6", "On
+wtgui/unblock-worktree-creation-in-c-638385", "On wtgui/three-landed-trees-ask-to-be-released-373fec" or "On
+wtgui/three-prs-are-open-and-all-three-are-260bc9", so none of the four held a stash of its own. The entries
+that do exist name other branches and other work, and they live in the common directory: removing a worktree
+cannot touch them, and all 13 are still listed after the three removals.
+</p>
+
+<h2>What was run, and the counts</h2>
+<pre>git worktree remove C:/ProjectDevelopment/agent-worktree-gui/.worktrees/read-row-680-s-detail-first-9e24f6
+git branch -D wtgui/read-row-680-s-detail-first-9e24f6          # was fe2b55c1
+git worktree remove C:/ProjectDevelopment/agent-worktree-gui/.worktrees/unblock-worktree-creation-in-c-638385
+git branch -D wtgui/unblock-worktree-creation-in-c-638385       # was 6ae43851
+git worktree remove C:/ProjectDevelopment/agent-worktree-gui/.worktrees/three-landed-trees-ask-to-be-released-373fec
+git branch -D wtgui/three-landed-trees-ask-to-be-released-373fec # was 26977923</pre>
+<p>
+All three removes returned with no <code>--force</code> and no refusal, each directory was gone immediately
+after, and each <code>git branch -D</code> reported the sha it deleted. <code>-D</code> rather than <code>-d</code> is
+deliberate: a squash-merged branch is never an ancestor of main, so <code>-d</code> refuses it forever.
+</p>
+<div class="tablewrap">
+<table>
+  <colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
+  <tr><th>Reading</th><th>Worktrees</th><th>Branches</th><th>When</th></tr>
+  <tr><td>first look, before any proof</td><td>157</td><td>279</td><td>start of this run</td></tr>
+  <tr><td>immediately before removal</td><td>158</td><td>280</td><td>a-gate-was-widened-tonight-to-land-a-be6cb5 was cut by another run mid-proof</td></tr>
+  <tr><td>after the three removals</td><td>155</td><td>277</td><td>this run</td></tr>
+</table>
+</div>
+<p>
+The middle row is not an error: this project is live, and another run cut a worktree while the proof was
+being gathered. The arithmetic is exact on the removal pair - 158 minus 3 and 280 minus 3 - which is what the
+"before and after" of a release should show.
+</p>
+
+<h2>What was deliberately not done</h2>
+<ul>
+  <li>No test suite. Nothing in this run changed code; the change is this page and a version bump.</li>
+  <li>No push from any of the three trees, and no commit made in them: they were read and removed, never written to.</li>
+  <li>No tree outside the four named here was touched, including the one that appeared mid-run.</li>
+  <li>No <code>git worktree prune</code>: <code>prune --dry-run</code> was empty, so there was no stale admin entry to clear.</li>
+  <li>Nothing was restarted.</li>
+</ul>
+
+<div class="note warnbox">
+<p>
+<strong>The two shas are now unreferenced.</strong> <code>fe2b55c1</code> and <code>26977923</code> lost their last
+ref with the branch deletes, and <code>6ae43851</code> with the third. Their content is on main as shown above,
+so nothing was lost, but the objects themselves stay in this clone only until the object store is pruned.
+Both shas are written down here and in the pull request, which is what keeps them findable.
+</p>
+</div>
+
+<footer>
+Written from commands run in C:/ProjectDevelopment/agent-worktree-gui on 2026-11-29. Every
+figure above is a command output quoted in place; the page carries no server dependency and opens from disk.
+</footer>
+
+</main>
+</body>
+</html>
