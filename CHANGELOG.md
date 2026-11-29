@@ -4,16 +4,48 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.10 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.13 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-828 releases from v0.1.0 (2026-10-20) to v1.202.10 (2026-11-29), 2941 commits between the tags. Every release is anchored by an
+831 releases from v0.1.0 (2026-10-20) to v1.202.13 (2026-11-29), 2946 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.13 — 2026-11-29 · 2 commits
+
+[`3563b9b`](https://github.com/JLRoper/agent-worktree-gui/commit/3563b9b6df1a3ed3854869fbc17668df864fd559) · [compare v1.202.12...v1.202.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.12...v1.202.13)
+
+### Fixed
+
+- fix(test): reap a dead sandbox's own directory too ([`c1b1dc8`](https://github.com/JLRoper/agent-worktree-gui/commit/c1b1dc8213260879981f082f9ec2055243b1918d))
+
+### Other
+
+- chore: 1.202.13 - the version this landing carries ([`3563b9b`](https://github.com/JLRoper/agent-worktree-gui/commit/3563b9b6df1a3ed3854869fbc17668df864fd559))
+
+## v1.202.12 — 2026-11-29 · 1 commit
+
+[`e6216e6`](https://github.com/JLRoper/agent-worktree-gui/commit/e6216e66ff93643a103c035f7d5cebde17cb7118) · [compare v1.202.11...v1.202.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.11...v1.202.12)
+
+### Added
+
+- feat(kind): backfill a pre-rule tree's record only where a row states its kind (#1000) ([`e6216e6`](https://github.com/JLRoper/agent-worktree-gui/commit/e6216e66ff93643a103c035f7d5cebde17cb7118))
+
+## v1.202.11 — 2026-11-29 · 2 commits
+
+[`3b38684`](https://github.com/JLRoper/agent-worktree-gui/commit/3b3868453e652bd8082dd340b769b2b60f61433d) · [compare v1.202.10...v1.202.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.10...v1.202.11)
+
+### Added
+
+- feat(test): the suite runs as four bounded batches, and each is its own gate (#999) ([`3b38684`](https://github.com/JLRoper/agent-worktree-gui/commit/3b3868453e652bd8082dd340b769b2b60f61433d))
+
+### Docs & tests
+
+- docs: render the changelog - 828 releases ([`02c531b`](https://github.com/JLRoper/agent-worktree-gui/commit/02c531b23c81d13a6a99aceee04812110e9f6953))
 
 ## v1.202.10 — 2026-11-29 · 1 commit
 
