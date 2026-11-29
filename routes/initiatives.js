@@ -159,12 +159,12 @@ export function createInitiativesRoutes({
   // The members' rows, flattened EXACTLY as initiativesView builds them, so the evidence keys and the fold's member
   // keys are the same strings. Each row goes into the queue read and the evidence read unchanged; `waveMemberKey`
   // reads the task's own id and worktree, never the assistant it came from.
-  const waveTasks = () => {
+  const waveTasks = (queueContext = null) => {
     const out = [];
     for (const rec of Array.isArray(assistant?.assistants) ? assistant.assistants : []) {
       let view = null;
       try {
-        view = typeof assistant?.queueView === "function" ? assistant.queueView(rec.id) : null;
+        view = typeof assistant?.queueView === "function" ? assistant.queueView(rec.id, queueContext) : null;
       } catch {
         view = null; // its own pane reports the error; a wave read must not fail because one queue did
       }
@@ -190,7 +190,10 @@ export function createInitiativesRoutes({
   // `view` is async because the gates are a live read. It answers the whole document the tab draws; every caller
   // awaits it, so a POST's answer carries the same lane the next GET would.
   const view = async () => {
-    const tasks = timeSync("queues", () => waveTasks());
+    // One queue context for the whole answer: waveTasks and the fold's queueFor both ask for every assistant's queue,
+    // and queueView without a context rebuilds the jobs summary and the row index for each of them.
+    const queueContext = typeof assistant?.queueContext === "function" ? assistant.queueContext() : null;
+    const tasks = timeSync("queues", () => waveTasks(queueContext));
     // Every wave this answer will fold: its gates are what decide which members owe an evidence read, and every
     // artefact path a `file-exists` gate names is read once for the whole answer.
     const records = timeSync("gate-paths", () => (typeof initiatives?.initiativeList === "function" ? initiatives.initiativeList() : []).flatMap((init) => (waves && typeof waves.wavesFor === "function" ? waves.wavesFor(init.id) : [])));
@@ -208,7 +211,7 @@ export function createInitiativesRoutes({
         projectForPath,
         rowFor,
         assistants: Array.isArray(assistant?.assistants) ? assistant.assistants : [],
-        queueFor: (id) => (typeof assistant?.queueView === "function" ? assistant.queueView(id) : null),
+        queueFor: (id) => (typeof assistant?.queueView === "function" ? assistant.queueView(id, queueContext) : null),
         ownerLabel: (rec) => (typeof assistant?.roleLabelOf === "function" ? assistant.roleLabelOf(rec) : ""),
         tier: tierOf(),
         waves,

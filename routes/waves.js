@@ -97,14 +97,16 @@ export function waveTemplateLookup(bundleFile) {
   };
 }
 
-/** One line per assistant's queue rows, flattened. A queue that cannot be read is an empty one FOR THIS READ. */
-export function queueRows(assistant) {
+/** One line per assistant's queue rows, flattened. A queue that cannot be read is an empty one FOR THIS READ.
+ *  A caller that already has a queue context passes it in: queueView(id, context) shares the jobs summary and the
+ *  row index, instead of rebuilding them once per assistant. */
+export function queueRows(assistant, queueContext = null) {
   const out = [];
   const assistants = Array.isArray(assistant?.assistants) ? assistant.assistants : [];
   for (const rec of assistants) {
     let view = null;
     try {
-      view = typeof assistant?.queueView === "function" ? assistant.queueView(rec.id) : null;
+      view = typeof assistant?.queueView === "function" ? assistant.queueView(rec.id, queueContext) : null;
     } catch {
       view = null; // its own pane reports the error; a wave read must not fail because one queue did
     }
@@ -169,7 +171,10 @@ export function createWavesRoutes({
   // has already 409'd by the time this runs, and GET draws the 409 in its own shape.
   const laneView = async (initiativeId) => {
     const status = waves.statusOf();
-    const tasks = timeSync("queues", () => queueRows(assistant));
+    // One queue context for the whole lane: the fold below asks for every assistant's queue, and queueView without a
+    // context rebuilds the jobs summary and the row index for each of them.
+    const queueContext = typeof assistant?.queueContext === "function" ? assistant.queueContext() : null;
+    const tasks = timeSync("queues", () => queueRows(assistant, queueContext));
     // The wave records THIS answer folds. Their gates decide both halves of the read: the artefact paths a
     // `file-exists` gate names, and which members owe an evidence read at all.
     const records = timeSync("gate-paths", () => waves.wavesFor(initiativeId));
@@ -552,7 +557,8 @@ export function createWavesRoutes({
       }
       // How many task rows still name the id. The route counts the same queues the read folds, and the delete itself
       // touched none of them: membership is the task's own field, and rewriting a queue is a second writer.
-      const members = queueRows(assistant).filter((task) => String(task?.waveId ?? "") === id).length;
+      const queueContext = typeof assistant?.queueContext === "function" ? assistant.queueContext() : null;
+      const members = queueRows(assistant, queueContext).filter((task) => String(task?.waveId ?? "") === id).length;
       log(`waves: "${out.wave.title}" (${id}) removed from ${initiativeId} by ${by}, not asked (tier ${tier}); ${members} task row${members === 1 ? "" : "s"} still name it`);
       sendJson(res, 200, { ok: true, asked: false, changed: true, members, wave: out.wave, ...(await laneView(initiativeId)) });
       return true;
