@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.202.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-818 releases from v0.1.0 (2026-10-20) to v1.202.0 (2026-11-29), 2924 commits between the tags. Every release is anchored by an
+819 releases from v0.1.0 (2026-10-20) to v1.202.1 (2026-11-29), 2926 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.202.1 — 2026-11-29 · 2 commits
+
+[`4471a6c`](https://github.com/JLRoper/agent-worktree-gui/commit/4471a6ca3438ad4ede95c8045c60dbe15761886f) · [compare v1.202.0...v1.202.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.0...v1.202.1)
+
+### Fixed
+
+- fix: a charter append writes its own text once, and a full charter refuses it ([`198510b`](https://github.com/JLRoper/agent-worktree-gui/commit/198510b95ae7716e6772dc79bf81ac11988fd216))
+
+### Other
+
+- chore: 1.202.1 - the version this landing carries ([`4471a6c`](https://github.com/JLRoper/agent-worktree-gui/commit/4471a6ca3438ad4ede95c8045c60dbe15761886f))
 
 ## v1.202.0 — 2026-11-29 · 2 commits
 
