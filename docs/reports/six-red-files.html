@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six red files on main - triage and landing 1.199.5</title>
+<style>
+  :root { --ink:#1d2127; --muted:#5b6472; --line:#d9dde3; --bg:#fbfaf7; --card:#fff; --good:#1c6b3c; --bad:#a3271f; --warn:#8a5a00; --chip:#f0ede6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 32px 22px 64px; }
+  h1 { font-size: 26px; line-height:1.25; margin: 0 0 6px; letter-spacing:-.2px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color:var(--muted); font-size: 13.5px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 12.5px; }
+  code { background: var(--chip); padding: 1px 5px; border-radius: 3px; overflow-wrap:anywhere; }
+  .verdict { background: var(--card); border:1px solid var(--line); border-left: 5px solid var(--good); border-radius:6px; padding: 14px 18px; margin: 18px 0 8px; }
+  .verdict p { margin: 5px 0; }
+  .verdict b { font-weight: 650; }
+  table { width:100%; border-collapse: collapse; margin: 12px 0 4px; background: var(--card); }
+  th, td { border:1px solid var(--line); padding: 7px 9px; text-align:left; vertical-align: top; }
+  th { background:#f4f2ec; font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  td.num { white-space: nowrap; font-family: "Cascadia Mono", Consolas, monospace; font-size:12.5px; }
+  td.file code { font-size: 12px; }
+  .ok { color: var(--good); font-weight:600; }
+  .red { color: var(--bad); font-weight:600; }
+  .warn { color: var(--warn); font-weight:600; }
+  .tag { display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--muted); white-space:nowrap; }
+  .tag.defect { border-color:#e0b8b4; color:var(--bad); background:#fdf2f1; }
+  .tag.fixture { border-color:#cfd8c2; color:var(--good); background:#f4f8ef; }
+  .tag.person { border-color:#e6d3a8; color:var(--warn); background:#fdf7e8; }
+  pre.cmd { background:#20242a; color:#e8eaed; padding: 10px 12px; border-radius:5px; overflow-x:auto; font-size:12.5px; white-space:pre-wrap; }
+  ul { margin: 6px 0 6px 20px; padding:0; }
+  li { margin: 4px 0; }
+  .note { color: var(--muted); font-size: 13px; }
+  @media print { body { background:#fff; } main { padding:0; } .verdict, table { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Six red files on main: what each one was, and what is left</h1>
+<p class="sub">Branch <code>wtgui/six-files-are-red-on-main-and-have-been-3bad85</code>, based on <code>origin/main</code> at
+<code>ee7e8646</code>. Counts are <code>node --test &lt;file&gt;</code> run on that file alone, before and after, at the
+branch tip. No full-suite run was made.</p>
+
+<div class="verdict">
+  <p><b>Five of the six are green alone.</b> Two were fixture problems, two were harness problems, and one was a real
+  defect in the panel: the Initiatives tab answered a memo that was keyed by the wave store and not by the permission
+  tier, and an answered question resumed its write outside the prefix that drops that memo.</p>
+  <p><b>One is left red on purpose:</b> <code>test/junctioned-node-modules.test.js</code>. It measures what the host's
+  own git does to a worktree whose <code>node_modules</code> is a junction, and git 2.56.1 no longer does what the test
+  says it does. Re-pinning that measurement is a decision about whether the hazard the guards exist for still exists,
+  and it needs a person.</p>
+  <p><b>Version drift:</b> the brief expected <code>main</code> at 1.199.2 and a 1.199.3 bump. <code>b346d4f3</code>
+  exists and is an ancestor of this branch, but <code>main</code> moved repeatedly while this run was working: to
+  <code>83bb6f77</code> (1.199.4), then through 1.199.5 and 1.199.6, and to <code>ee7e8646</code> (1.199.7). The branch
+  is rebased onto <code>ee7e8646</code> and this landing carries <code>1.199.8</code>.</p>
+</div>
+
+<h2>The six, before and after</h2>
+<table>
+  <colgroup><col style="width:29%"><col style="width:15%"><col style="width:14%"><col style="width:14%"><col style="width:28%"></colgroup>
+  <thead><tr><th>File, run alone</th><th>Before</th><th>Kind</th><th>After</th><th>Commit</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="file"><code>test/css-split-pin.test.js</code></td>
+      <td class="num">3 pass / 1 fail</td>
+      <td><span class="tag fixture">stale fixture</span></td>
+      <td class="num ok">4 / 0</td>
+      <td class="mono">1d45d3f1</td>
+    </tr>
+    <tr>
+      <td class="file"><code>test/initiative-tier-route.test.js</code></td>
+      <td class="num">4 pass / 3 fail</td>
+      <td><span class="tag defect">real defect</span></td>
+      <td class="num ok">7 / 0</td>
+      <td class="mono">affe1946</td>
+    </tr>
+    <tr>
+      <td class="file"><code>test/job-settle-state-agreement.test.js</code></td>
+      <td class="num">1 pass / 1 fail</td>
+      <td><span class="tag fixture">stale fixture</span></td>
+      <td class="num ok">2 / 0, three runs</td>
+      <td class="mono">55534b3b</td>
+    </tr>
+    <tr>
+      <td class="file"><code>test/junctioned-node-modules.test.js</code></td>
+      <td class="num">5 pass / 1 fail</td>
+      <td><span class="tag person">needs a person</span></td>
+      <td class="num red">5 / 1, unchanged</td>
+      <td class="mono">none</td>
+    </tr>
+    <tr>
+      <td class="file"><code>test/gateway-permissions.test.js</code></td>
+      <td class="num">0, file fails to load</td>
+      <td><span class="tag fixture">harness defect</span></td>
+      <td class="num ok">15 / 0, 1 skipped</td>
+      <td class="mono">b3d94db1</td>
+    </tr>
+    <tr>
+      <td class="file"><code>test/assistant-queue-reattach.test.js</code></td>
+      <td class="num">13 pass / 1 fail</td>
+      <td><span class="tag fixture">stale fixture</span></td>
+      <td class="num ok">14 / 0</td>
+      <td class="mono">58c360ca</td>
+    </tr>
+  </tbody>
+</table>
+<p class="note">The brief's numbers were 3/3, 4/7, 1/3, 5/3, 0/3 and 13/1. The measured baselines differ where the
+runner counts subtests differently and where a file dies before its tests are counted: <code>gateway-permissions</code>
+reports one file-level failure, not three test failures, and <code>job-settle</code> holds two tests, not four.
+<code>css-split-pin</code> had one real failure at HEAD, not three.</p>
+
+<h2>1. test/css-split-pin.test.js - stale fixture (the pin)</h2>
+<p>The gate compares the committed pin (<code>tools/css-split-pin.txt</code>) with the rule multiset the sheets hold
+today. It reported <b>0 lost, 5 added</b>: the pin held 3375 rules, the page 3380. The five added rules are real CSS
+that landed after the pin was written:</p>
+<ul>
+  <li><code>board-table.css</code> - <code>.kind-mark.kind-unknown</code></li>
+  <li><code>queue.css</code> - <code>.as-qpane .as-task-note.is-stale</code></li>
+  <li><code>queue.css</code> - <code>.as-qrepair</code> and <code>.as-qrepair:hover</code></li>
+</ul>
+<p>Fixed by re-measuring with the only writer of that file, <code>node tools/verify-css-split.mjs --pin</code>. The
+test's three canaries (a deleted rule fails and is named, a renamed sheet fails the SURFACES map by both names, a
+truncated pin is refused) all still pass, so the pin is a live gate rather than a green light wired to nothing.</p>
+
+<h2>2. test/initiative-tier-route.test.js - real defect</h2>
+<p>All three failures were one defect read through three routes. The Initiatives tab is answered from a memo
+(<code>routes/initiatives.js</code>, <code>cachedView</code>) whose key was the wave store's file, status and stamp -
+the permission tier was folded into the document but not into the key. So after the settings select saved
+<code>own</code>, the next <code>GET /api/initiatives</code> still answered a document folded at <code>all</code>.</p>
+<p>The second half: a create, edit or detach that ASKS is written by the resume closure parked on the question, and
+that closure runs from <code>POST /api/remote-write/answer</code> in <code>server.js</code> - outside the initiatives
+prefix, so it never reached the <code>dropView()</code> at the head of every POST there. An answered change read back
+the map from before it, which is what <code>treeCount 1 !== 0</code> and the missing created initiative were.</p>
+<h3>What changed</h3>
+<ul>
+  <li><code>routes/initiatives.js</code>: the memo entry carries the tier it was folded at, and a read under another
+  tier is answered by a build. A document written before the field existed rebuilds once, the way the wave key already
+  behaves.</li>
+  <li><code>routes/initiatives.js</code>: the hook every write calls is wrapped to drop the memo, so a resumed write
+  and an unasked one cannot differ.</li>
+  <li><code>routes/settings.js</code>, <code>server.js</code>: a tier save drops the board text as well as the
+  generation (<code>dropBoardText</code>), because <code>/api/state</code> answers the last built text while a rebuild
+  runs - and during the boot pass it answers the BOARD frame, which has its own cache. Both texts are dropped; the
+  first attempt dropped one and the settings select still read the old level.</li>
+</ul>
+
+<h2>3. test/job-settle-state-agreement.test.js - stale fixture (the prime)</h2>
+<p>The failing assertion was the PRECONDITION at <code>job-settle-state-agreement.test.js:163</code>, not the settle.
+The loop waited for <code>GET /api/jobs</code> to read <code>running</code>, which reads the job store directly, and
+then took one <code>GET /api/state</code>. That route answers the last built text while a rebuild runs behind it
+(<code>snapshotText</code>'s stale-while-revalidate), so the first board read after a spawn can still be the text from
+before the card existed - which is the <code>undefined status</code> four runs spent a paragraph on.</p>
+<p>The loop now waits for the board read itself to carry the live card. That is what priming means, and the settle
+assertions below it are untouched: after the terminal event, both reads must agree on <code>done</code> and on
+<code>endedAt</code>. Three consecutive runs: 2 pass / 0 fail each.</p>
+
+<h2>4. test/junctioned-node-modules.test.js - left red, needs a person</h2>
+<p>This file's first test measures what plain <code>git worktree remove</code> does to a tree whose
+<code>node_modules</code> is a junction onto the primary checkout's own. It asserts the old hazard: git exits 0, says
+nothing, <b>removes the tree</b>, and <b>empties the primary's node_modules</b> through the link.</p>
+<p>Measured on this host with the same fixture the test builds:</p>
+<table>
+  <colgroup><col style="width:52%"><col style="width:48%"></colgroup>
+  <thead><tr><th>Measured, git 2.56.1.windows.1</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td><code>git worktree remove</code> exit status</td><td class="num">0</td></tr>
+    <tr><td>stdout and stderr</td><td class="mono">empty, empty</td></tr>
+    <tr><td>the worktree git records</td><td class="num red">still listed? no - the record is dropped</td></tr>
+    <tr><td>the tree directory on disk</td><td class="num red">still there</td></tr>
+    <tr><td>the junction itself</td><td class="num">still there</td></tr>
+    <tr><td>the primary's node_modules</td><td class="num ok">5 of 5 files intact</td></tr>
+  </tbody>
+</table>
+<p>So today's git does not walk through the junction and does not empty the primary - it refuses to delete the tree,
+says nothing, and drops its record, leaving an orphan directory. The test's <code>exists(tree) === false</code>
+assertion is false on this host, and the hazard it documents is no longer what the tool does. The guards in
+<code>lib/steward.js</code> still unlink the link first and remove the tree, and their own tests pass.</p>
+<p class="warn">Left red deliberately. The decision this needs is whether to re-pin the measurement to today's git
+(and say the hazard is historical, for older gits) or to retire the claim - and that is a judgement about why the
+guards exist, not a fixture edit a landing run should make on its own.</p>
+
+<h2>5. test/gateway-permissions.test.js - harness defect</h2>
+<p>The whole file failed to load: <code>ENOENT ... config.json</code> at <code>test/gateway-permissions.test.js:376</code>,
+before a single test ran. The file is gitignored (<code>.gitignore</code> line 26), so a fresh worktree, a CI clone and
+every sandbox carry none - exactly the checkout this run was given. A test that reads it at import time is red on
+every machine that has never run the panel.</p>
+<p>It is now read only where it exists, and the one test that asserts the checkout's own policy
+(<code>a default boot, with no PANEL_CONFIG, still reads the checkout's config.json</code>) skips with that sentence
+rather than failing. 15 pass / 0 fail / 1 skipped alone.</p>
+
+<h2>6. test/assistant-queue-reattach.test.js - stale fixture (a single read)</h2>
+<p><code>Cannot read properties of undefined (reading 'find')</code>: the test took one <code>GET /api/state</code>
+right after a row appeared, and while the boot pass is still walking the fleet that route answers the BOARD frame
+(<code>routes/state.js</code>), which carries no <code>jobs</code> pane at all. The sibling test in the same file already
+polls for the card; this one now does too. 14 pass / 0 fail alone.</p>
+
+<h2>Proving it</h2>
+<p>Each file was run on its own before and after, and the counts above are the runner's own
+<code>pass</code>/<code>fail</code> lines. The full suite was not run: one attempt on this host reached
+1829 pass / 17 fail and hung on a live child, so a full run is a hang, not a gate. The focused set
+(<code>npm run test:changed</code>, 76 files that name or import the changed ones) was run instead:</p>
+<table>
+  <colgroup><col style="width:62%"><col style="width:38%"></colgroup>
+  <thead><tr><th>Focused set, 76 files</th><th>Count</th></tr></thead>
+  <tbody>
+    <tr><td>tests</td><td class="num">1009</td></tr>
+    <tr><td>pass</td><td class="num ok">1004</td></tr>
+    <tr><td>fail</td><td class="num red">4</td></tr>
+    <tr><td>skipped</td><td class="num">1</td></tr>
+  </tbody>
+</table>
+<p>Of the four failures, one is <code>test/junctioned-node-modules.test.js</code>, left red above. The other three are
+in <code>test/paths.test.js</code> and <code>test/paths-http.test.js</code> and are <b>pre-existing on main</b>: the same
+three fail in a clean <code>git archive</code> of <code>origin/main</code> at <code>83bb6f77</code>, with none of this
+branch's changes in it (37 pass / 3 fail on those two files there). They are outside the six this run was scoped to and
+are named here so nobody has to rediscover them.</p>
+
+<h2>What is left</h2>
+<ul>
+  <li><code>test/junctioned-node-modules.test.js</code> needs a person's judgement, as above. It is the only red file
+  of the six.</li>
+  <li>Three more reds on main, out of scope here and proven at <code>origin/main</code> before this branch:
+  <code>test/paths.test.js:221</code>, <code>test/paths.test.js:728</code> and
+  <code>test/paths-http.test.js:153</code>.</li>
+  <li>The pin's canaries and the initiative tier's route tests are the two places to re-read when either file changes:
+  they are the tests that would have caught these defects, and one of them now carries the tier in its key.</li>
+</ul>
+
+<p class="note">Sources read for this page: <code>test/*.test.js</code> at the commits named, <code>routes/initiatives.js</code>,
+<code>routes/initiatives-write.js</code>, <code>routes/settings.js</code>, <code>routes/state.js</code>,
+<code>lib/initiative-permissions.js</code>, <code>lib/snapshot-cache.js</code>, <code>server.js</code>, and
+<code>tools/verify-css-split.mjs</code>.</p>
+
+</main>
+</body>
+</html>
