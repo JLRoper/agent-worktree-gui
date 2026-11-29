@@ -38,7 +38,6 @@ td.age .age-num.dimmer { color: var(--dimmer); }
 /* Next read is the ring and its figure on one line: "4s" beside the ring IS the cell, so it never wraps. */
 td.nextread { white-space: nowrap; }
 td.nextread button.poll-btn { margin-right: 4px; }
-td.nextread .next-num { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
 td.nextread .next-num.late { color: var(--amber); }
 
 .age-num { color: var(--dimmer); font-family: var(--mono); font-size: 11px; display: inline-block; }
@@ -97,7 +96,6 @@ td.nextread .next-num.late { color: var(--amber); }
 }
 .legend-toggle:hover { color: var(--text); border-color: #4a5568; background: #262b34; }
 .legend-toggle:focus-visible { outline: 2px solid #7fb2e8; outline-offset: 1px; }
-.legend-toggle[aria-expanded="true"] { color: #9ecbff; border-color: #1c3a56; background: var(--blue-bg); }
 .legend-q {
   display: inline-grid;
   place-items: center;

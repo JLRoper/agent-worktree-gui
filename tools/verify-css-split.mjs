@@ -14,11 +14,14 @@
 //             pages hold 3,321 rules today against that file's 3,061 - so it could not say whether a row had
 //             changed a rule. See "THE PIN" below for the arithmetic that accounts for the difference.
 //
-//   THE ORIGIN every rule of the pre-split file is still on the page or in chart.css today, exactly once, and
-//             unedited but for the recorded edit; a rule the split borrowed from chart.css at that commit is the
-//             cross-sheet move and passes, and a rule a later row added is reported rather than refused. This half
-//             reads the pre-split file and that commit's chart.css out of git and compares them as a multiset, so a
-//             move between sheets passes and a dropped, duplicated or edited rule fails with the rule named.
+//   THE ORIGIN every (selector, declaration block) entry of the pre-split file is still on the page or in chart.css
+//             today, exactly once, and unedited but for the recorded edit; a rule the split borrowed from chart.css at
+//             that commit is the cross-sheet move and passes, and a rule a later row added is reported rather than
+//             refused. This half reads the pre-split file and that commit's chart.css out of git and compares them as
+//             a multiset, so a move between sheets passes and a dropped, duplicated or edited rule fails with the rule
+//             named. The unit is one entry per selector (originKeys): a selector list applies each selector with its
+//             own specificity, so `.a,.b { X }` is exactly two entries, and that is the unit the block layer's union
+//             rules (public/blocks.css) preserve. The rule-level pin stays the unit that proves nothing moved since.
 //
 // HALF B - the six panes. A stylesheet move is defined by what the browser computes, not by what the text says, so
 // this half builds a before root from HEAD with the cut undone (the pre-split sheet restored, the split sheets
@@ -150,6 +153,51 @@ export function parseRules(text) {
 
 export const ruleKey = (r) => `${r.ctx}|${r.sel}|${r.decls}`;
 
+// Split a selector list on its top-level commas: a list inside :is(), :not() or an attribute selector is one
+// selector, not three. Every other character is kept exactly.
+function splitSelectorList(sel) {
+  const out = [];
+  let depth = 0;
+  let quote = null;
+  let buf = "";
+  for (let i = 0; i < sel.length; i += 1) {
+    const ch = sel[i];
+    if (quote) {
+      buf += ch;
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      buf += ch;
+      continue;
+    }
+    if (ch === "(" || ch === "[") depth += 1;
+    else if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
+    if (ch === "," && depth === 0) {
+      out.push(buf.trim());
+      buf = "";
+      continue;
+    }
+    buf += ch;
+  }
+  out.push(buf.trim());
+  return out.filter(Boolean);
+}
+
+// The ORIGIN half's unit: one entry per selector of a rule, with the rule's context and declarations. A selector
+// list applies each of its selectors with that selector's own specificity, so a rule `.a,.b { X }` is exactly two
+// entries `.a { X }` and `.b { X }` for the question "did every selector keep its block". That is the unit a
+// consolidation (public/blocks.css) preserves, and the rule-level pin stays the unit that proves nothing moved
+// since the pin was written.
+export function originKeys(rules) {
+  const keys = [];
+  for (const r of rules) {
+    for (const sel of splitSelectorList(r.sel)) keys.push(`${r.ctx}|${sel}|${r.decls}`);
+  }
+  return keys;
+}
+
 // ---------------------------------------------------------------------------------------------
 // THE PIN: the measured multiset of the sheets that exist today
 // ---------------------------------------------------------------------------------------------
@@ -174,10 +222,10 @@ export const ruleKey = (r) => `${r.ctx}|${r.sel}|${r.decls}`;
 
 const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\s*split rules\s+(\d+)\s*$/;
 
-// `measure` is [{ sheet, keys, ... }] in load order. chart.css is the one sheet here the cut did not produce, so the
-// split subtotal counts it out.
+// `measure` is [{ sheet, keys, ... }] in load order. chart.css and blocks.css are the two sheets here the cut did
+// not produce (the chart predates the split, the block layer came after it), so the split subtotal counts them out.
 export function pinText(measure) {
-  const split = measure.filter((m) => m.sheet !== "chart.css");
+  const split = measure.filter((m) => m.sheet !== "chart.css" && m.sheet !== "blocks.css");
   const rules = measure.reduce((a, m) => a + m.keys.length, 0);
   const splitRules = split.reduce((a, m) => a + m.keys.length, 0);
   const out = [
@@ -220,7 +268,7 @@ export function parsePin(text) {
     bySheet.get(current).push(raw);
   }
   const rules = [...bySheet.values()].reduce((a, keys) => a + keys.length, 0);
-  const split = [...bySheet.entries()].filter(([name]) => name !== "chart.css");
+  const split = [...bySheet.entries()].filter(([name]) => name !== "chart.css" && name !== "blocks.css");
   const splitRules = split.reduce((a, [, keys]) => a + keys.length, 0);
   const disagree =
     meta.sheets !== bySheet.size || meta.rules !== rules || meta.splitSheets !== split.length || meta.splitRules !== splitRules;
@@ -430,13 +478,13 @@ function halfStream() {
   line();
 
   // ---- THE ORIGIN ---------------------------------------------------------------------------
-  // Provenance: every rule the one sheet held is still on the page or in chart.css today, exactly once. This is the
-  // half that accounts for the pin's 3,321 against the deleted file's 3,061, and it is what refuses a rule that
-  // leaves BOTH the sheets and chart.css.
+  // Provenance: every (selector, declaration block) entry the one sheet held is still on the page or in chart.css
+  // today, exactly once. This is the half that accounts for the pin against the deleted file, and it is what refuses
+  // a rule that leaves BOTH the sheets and chart.css.
   line("  THE ORIGIN");
-  line(`  the deleted file    ${oldRules.length} rules; the ${sheets.length} split sheets today hold ${newRules.length}`);
-  const oldKeys = oldRules.map(ruleKey);
-  const newKeys = newRules.map(ruleKey);
+  line(`  the deleted file    ${oldRules.length} rules (${originKeys(oldRules).length} selector entries); the ${sheets.length} split sheets today hold ${newRules.length} rules (${originKeys(newRules).length} selector entries)`);
+  const oldKeys = originKeys(oldRules);
+  const newKeys = originKeys(newRules);
   const delta = multisetDelta(oldKeys, newKeys);
 
   // A lost rule and an added rule with the same selector and at-rule context is one EDITED rule, not two unrelated
@@ -486,7 +534,7 @@ function halfStream() {
   // Rules the sheets took from chart.css are the cross-sheet move, and they pass: each copy of a borrowed rule in the
   // sheets spends one copy of it in chart.css at the split's commit, so a duplicated borrow still fails.
   const borrowable = new Map();
-  for (const k of chartRules.map(ruleKey)) borrowable.set(k, (borrowable.get(k) || 0) + 1);
+  for (const k of originKeys(chartRules)) borrowable.set(k, (borrowable.get(k) || 0) + 1);
   const unattributed = [];
   for (const k of addedLeft) {
     const n = borrowable.get(k) || 0;
@@ -499,7 +547,7 @@ function halfStream() {
   // rules into chart.css, and while this half pinned the deleted file it read every one of them as lost. Spend one
   // copy of each lost rule against chart.css as it is TODAY, and name the move in the count.
   const chartNow = new Map();
-  for (const k of chartToday.map(ruleKey)) chartNow.set(k, (chartNow.get(k) || 0) + 1);
+  for (const k of originKeys(chartToday)) chartNow.set(k, (chartNow.get(k) || 0) + 1);
   const movedOut = [];
   const gone = [];
   for (const k of lostLeft) {
@@ -535,12 +583,14 @@ function halfStream() {
   line("  rule order          not a claim here: a cross-sheet move reorders rules, and both claims above are multisets");
   const bytes = perSheet.reduce((a, s) => a + s.bytes, 0);
   line(`  sheet bytes         ${bytes} (old file ${Buffer.byteLength(oldText)})`);
-  line(`  accounted           ${oldRules.length} - ${movedOut.length} moved to chart.css + ${borrowed} borrowed at the split + ${addedSince} added since = ${oldRules.length - movedOut.length + borrowed + addedSince} rules, the pin's ${measuredSplitRules}`);
+  line(`  accounted           ${oldKeys.length} - ${movedOut.length} moved to chart.css + ${borrowed} borrowed at the split + ${addedSince} added since = ${oldKeys.length - movedOut.length + borrowed + addedSince} selector entries, the ${newKeys.length} the sheets hold`);
   line();
   return {
     rev,
     oldRules: oldRules.length,
+    oldEntries: oldKeys.length,
     newRules: newRules.length,
+    newEntries: newKeys.length,
     sheets: perSheet,
     pin: { meta: pin.meta, ok: pinDelta.ok, lost: pinDelta.lost.length, added: pinDelta.added.length },
     borrowed,

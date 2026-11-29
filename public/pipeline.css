@@ -50,7 +50,6 @@
 /* The current stage is the one thing the reader came for: a lit left edge, a warmer card, and the only row carrying the
    elapsed number. Everything else is context for it. */
 .pipew-stage.is-current { border-color: #365a8c; background: #16202c; box-shadow: inset 2px 0 0 #8fb8ff; opacity: 1; }
-.pipew-n { font-family: var(--mono); font-size: 10px; color: var(--dimmer); }
 .pipew-name { font-weight: 600; min-width: 0; }
 .pipew-pos { font-family: var(--mono); font-size: 9.5px; color: var(--dimmer); white-space: nowrap; }
 /* The row is a three-column grid — the ordinal, the title, the position — and every line UNDER the title is placed by
@@ -100,14 +99,11 @@ body.pipew-open { overflow: hidden; }
    the transcript is the only scroller, and the composer sits at the foot of the panel at every size. Scoped to
    .as-subpane[data-subpane="chat"] — the board keeps its natural card height, and Alerts/Watches/Pad keep scrolling as before, as does
    Settings once Chat is put away. */
-.as-body:has(.as-subpane[data-subpane="chat"]:not(.hidden)) { display: flex; flex-direction: column; overflow: hidden; }
 /* The session's pane and the Chat pane inside it are pass-through boxes: each fills its parent, so the card under
    them claims the float exactly as it did when Chat was a direct child of the body. */
-.as-pane[data-pane^="assistant-"]:not(.hidden) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .as-subpane[data-subpane="chat"]:not(.hidden) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .as-subpane[data-subpane="chat"] > .job { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .as-subpane[data-subpane="chat"] > .job > .job-head { flex: none; }
-.as-subpane[data-subpane="chat"] > .job > .job-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
 /* A spacer before the turns, so a conversation shorter than the panel starts at its foot instead of leaving
    dead panel under the last line. It is a flex item with no content: it takes exactly the free room, and 0
    when the transcript overflows (shrink 0, basis 0), so a tall conversation still scrolls from its first
@@ -230,10 +226,6 @@ body.pipew-open { overflow: hidden; }
 .as-msg-more { margin-top: 3px; border: 0; background: none; color: #8fb8ff; font-size: 10.5px; cursor: pointer; padding: 0; }
 .as-msg-more:hover { text-decoration: underline; }
 .as-msg-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-.as-msg-meta span {
-  font-family: var(--mono); font-size: 10px; color: var(--dimmer);
-  border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
-}
 .as-msg-meta b { color: var(--text); font-weight: 400; }
 .as-msg-report { display: flex; align-items: center; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
 .as-msg-path {
@@ -254,7 +246,6 @@ body.pipew-open { overflow: hidden; }
 .pipeline-row.bad .settings-unit { color: #ff9a9a; }
 .pipeline-editor { margin-top: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
 .pipeline-editor .settings-row { flex-wrap: wrap; }
-.pipeline-editor input[type="text"] { flex: 1; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: 12px var(--mono); }
 .pipeline-editor textarea { flex: 1; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: 12px var(--mono); resize: vertical; }
 .pipeline-stage { padding: 6px 0; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 6px; }
 .pipeline-stage:first-child { border-top: none; }

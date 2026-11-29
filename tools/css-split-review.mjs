@@ -63,13 +63,13 @@ const num = (v) => (typeof v === "number" ? v.toLocaleString("en-US") : v);
 // The sheets, in the order the page applies them
 // ---------------------------------------------------------------------------------------------
 
-// Every local sheet public/index.html loads, in load order. chart.css and the two core/ card sheets
+// Every local sheet public/index.html loads, in load order. chart.css, blocks.css and the two core/ card sheets
 // were never part of the one panel sheet; they are still in the order because the cascade measurement needs the
 // whole list, but a "split sheet" is one of the sheets the cut produced and the page still links. The list is
 // parsed from the page by tools/style-sheets.mjs, so a sheet added there is reviewed without an edit here, and
 // the SURFACES map below is checked against it (mapFindings).
 export function stylesheetsInLoadOrder(root = ROOT) {
-  return styleSheetFiles({ root }).map((href) => ({ href, split: !(href === "chart.css" || href.startsWith("core/")) }));
+  return styleSheetFiles({ root }).map((href) => ({ href, split: !(href === "chart.css" || href === "blocks.css" || href.startsWith("core/")) }));
 }
 
 // The surface each sheet owns, as the split's own reports name it. THE MAP IS CHECKED AGAINST THE PAGE: a live
@@ -79,6 +79,7 @@ export function stylesheetsInLoadOrder(root = ROOT) {
 // sheets that exist today - not the list the cut produced in 1.191.0.
 export const SURFACES = {
   "base.css": "tokens and page resets",
+  "blocks.css": "the shared idiom blocks two or more surface sheets carried, each written once",
   "chrome.css": "header and status strip",
   "settings.css": "Settings drawer and its tabs",
   "board-table.css": "the board table, its rows, controls, chips and strips",
@@ -383,8 +384,9 @@ function duplication(sheets) {
 // public/base.css is classified rule by rule: a rule that is a token, a reset or a page element is not a
 // surface rule, and there are no others. public/late.css is GONE - row 446 dissolved it - and the four
 // blocks it held at the 1.191.0 split are checked against the sheet that owns each surface today: the
-// sliver window against the three sheets its rules split into, the cut dialog against overlays.css, the
-// legend against chart.css, and the search popovers' drag/grip chrome against assistant.css.
+// sliver window against the sheets its rules split into (public/blocks.css took the body rule of its
+// max-height band, because that block is the assistant body rule's idiom), the cut dialog against
+// overlays.css, the legend against chart.css, and the search popovers' drag/grip chrome against assistant.css.
 const BASE_RULE_KIND = (sel) => {
   if (sel === ":root") return "token";
   if (sel === "*" || /^\*::?-(webkit|moz)-/.test(sel)) return "reset";
@@ -397,7 +399,7 @@ const DISSOLVED_BLOCKS = [
   {
     id: "sliver",
     label: "the sliver window: the page column, the header and the board",
-    home: ["chrome.css", "board-table.css", "assistant.css"],
+    home: ["chrome.css", "board-table.css", "assistant.css", "blocks.css"],
     test: (r) => r.ctx.some((c) => /@media\s*\(max-height:\s*300px\)/i.test(c)),
   },
   {
@@ -565,7 +567,7 @@ function printStatic(result) {
 
   line("MAP");
   if (map.ok) {
-    line(`  ${map.live.length} sheets the page links: ${map.split.length} the cut produced, plus chart.css and the two core/ cards; every one the cut produced has a surface`);
+    line(`  ${map.live.length} sheets the page links: ${map.split.length} the cut produced, plus chart.css, blocks.css and the two core/ cards; every one the cut produced has a surface`);
   } else {
     line(`  FAIL  map: ${map.unmapped.length} sheet(s) with no surface, ${map.stale.length} entry(ies) naming a sheet that is gone, ${map.unlabeled.length} with an empty label`);
     for (const name of map.unmapped) line(`    unmapped   ${name}`);

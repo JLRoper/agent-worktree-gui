@@ -30,7 +30,6 @@
 /* The head keeps its gap and its order: marker, id, state, title. The title is the only thing that gives: one line,
    ellipsis, and the whole title still in title= for the hover and for the copy. */
 .as-task.is-compact .as-task-head { gap: 6px; }
-.as-task.is-compact .as-task-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .as-task.is-compact .as-task-state { flex: 0 0 auto; }
 
 /* The facts line: the agent's thread on the left, when it last moved on the right, on ONE line. The queue pane's own

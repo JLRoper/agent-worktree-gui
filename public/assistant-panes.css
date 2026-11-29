@@ -23,7 +23,6 @@
   background: #0d121a; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px;
 }
 .ha-search-q::placeholder { color: var(--dimmer); }
-.ha-search-q:focus { outline: none; border-color: #3b6ea8; background: #0b1017; }
 .ha-search-pop .as-search-n { flex: 0 0 auto; font-size: 10px; color: var(--dim); white-space: nowrap; }
 .ha-search-pop .as-search-n.is-capped { color: #e3b341; }
 .ha-search-pop .as-search-n[hidden] { display: none; }
@@ -149,17 +148,12 @@
 .as-alert h4 { margin: 4px 0 2px; font-size: 12.5px; font-weight: 600; }
 .as-detail { font-size: 11.5px; color: var(--dim); line-height: 1.4; }
 .as-ev { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.as-ev span {
-  font-family: var(--mono); font-size: 10px; color: var(--dimmer);
-  border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
-}
 .as-ev b { color: var(--text); font-weight: 400; }
 .as-actions { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; align-items: center; }
 .as-actions .as-err { color: var(--red); font-size: 11px; }
 /* The charter is a file rather than a field: the box is the whole document, so it gets the room, and the
    path above it is the click-through the reader checks before trusting what is in it. */
 .as-charter-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 6px; }
-.as-charter-path { font-family: var(--mono); font-size: 10.5px; color: var(--dim); word-break: break-all; }
 .as-charter-meta .as-hint.is-bad { color: var(--amber); }
 .as-charter-box { min-height: 240px; font-size: 11px; line-height: 1.5; }
 .as-charter-box[readonly] { opacity: .6; }
@@ -175,13 +169,11 @@
 .as-ask.is-bad b { color: #ffd7d2; }
 .as-draft-wrap { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
 .as-draft { min-height: 56px; }
-.as-draft-meta { font-family: var(--mono); font-size: 10px; color: var(--dimmer); }
 .as-draft-meta.is-none { color: var(--amber); }
 
 .as-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 6px; background: var(--card); font-size: 12px; }
 .as-row .as-thread { max-width: 40%; }
 .as-row .as-what { flex: 1; min-width: 0; }
-.as-row .as-until { font-family: var(--mono); font-size: 10px; color: var(--dimmer); }
 /* A watch's deadline: how long is left, over a bar that empties as it runs out. The bar is the same fact as the
    number, read at a glance from across the desk; the last fifth turns amber, then red. */
 .as-watch-timer { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: 0 0 auto; min-width: 78px; }
@@ -215,10 +207,9 @@
    group's heading edge and its box takes the rest of the row. Without this the select keeps its intrinsic width and
    the top line reads as an afterthought beside the groups below it. */
 .as-group .as-line label.as-role-field select { width: 100%; }
-/* The Role group's count rides its heading, the way the Bridge sections' headings carry theirs: the h4's uppercase
-   belongs to the heading, so the hint drops back to sentence case on the same baseline. */
-.as-group[data-as-roletop] h4 { display: flex; align-items: baseline; gap: 8px; }
-.as-group[data-as-roletop] h4 .as-hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+/* The Role group's count rides its heading, the way the Bridge sections' headings carry theirs. That baseline row
+   is the block layer's (public/blocks.css, with the maintenance head and the model item), and so is the hint's
+   type. */
 /* The role editor's remit box has no inline label to sit beside (it is a two-row textarea under the name), so it
    carries a caption of its own: the group's sentence explains the field, the caption names it. */
 .as-group .as-role-caption { display: block; font-size: 10.5px; color: var(--dim); margin: 2px 0 4px; }
@@ -232,7 +223,6 @@
    what keeps a flex row from painting a hidden button — an author `display` beats the UA's [hidden] rule. The confirm
    press carries the same amber as the Settings drawer's armed Clean scratch, so "this is the one that acts" reads alike. */
 .as-group .as-line [hidden] { display: none; }
-.as-group button[data-as-hardrestart-go] { border-color: #6b4d16; background: var(--amber-bg); color: #ffd479; }
 /* The delete pair is the destructive one: the first press asks, the second does it. Both read red so the
    difference from Hard restart (amber, keeps every file) is visible before the first press. */
 .as-group.as-delete { border-color: #5a2a2a; }
