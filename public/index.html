@@ -1436,6 +1436,11 @@
        Initiatives tab's worktree list (assistant.js). Published on globalThis as `wtBranchLink`;
        test/branch-link.test.js imports this same file. Loaded before app.js and assistant.js. -->
   <script src="/core/branch-link.js"></script>
+  <!-- A LINK'S KIND, from its url: the one classifier the Links section's pre-fill uses, and the four words its chips
+       are drawn with (public/core/link-kind.js). Published on globalThis as `wtLinkKind`; the store is still the guard
+       that refuses a missing or foreign kind, and test/link-kind.test.js imports this same file. Loaded before
+       assistant.js, which pre-fills the Add-link form from it. -->
+  <script src="/core/link-kind.js"></script>
   <!-- How fast a run's output reaches the reader's eyes: the word pacer (a paragraph typing out) and the line gate
        (whole lines walking into a console), both driven from app.js by the two Settings > Display rows. Published
        on globalThis as `wtType`; test/type-stream.test.js imports this same file. -->

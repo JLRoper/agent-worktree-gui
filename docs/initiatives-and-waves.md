@@ -71,6 +71,13 @@ The creator of a card decides its wave. When no better answer exists, use the in
 
 Cutting a child worktree from a row, and rolling it back into its parent, is a different feature with its own rules: [child-worktrees-and-rollups.md](child-worktrees-and-rollups.md). This page does not repeat it.
 
+## The links on an initiative
+
+Each initiative carries its own ordered Links section, under its notes: the ticket the work started from, the pull
+request that ships a slice, the document that explains it, each with a title, an http(s) url, a description and a
+kind (ticket, documentation, pull request or unknown). `unknown` is a prompt to fix the url, not a resting place:
+a link filed there is asking the reader to say what it is, and the next person to open the card has to answer it.
+
 ## Who reads AGENTS.md
 
 This repository's AGENTS.md is not loaded automatically. A worker reads it only when its brief names it: the per-run cwd patch that would put AGENTS.md in the worker's working directory is unapplied, and native injection is unproven. Do not assume a worker has read these rules, and put the one rule the brief depends on into the brief itself.
