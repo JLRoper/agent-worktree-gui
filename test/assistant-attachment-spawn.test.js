@@ -216,6 +216,14 @@ async function panel(t) {
     for (const j of jobs.jobs.values()) {
       for (const key of ["timer", "textTimer", "reasoningTimer"]) if (j[key]) clearTimeout(j[key]);
       for (const key of ["poller", "statsTimer"]) if (j[key]) clearInterval(j[key]);
+      // A card still live at teardown keeps its `follow` loop retrying a gateway this hook is about to close, and
+      // each attempt re-arms a status poll, so the process never went quiet: that was this file's 17-minute linger.
+      // Abort the stream the way `settle` does, and the loop ends with the test instead of with the process.
+      try {
+        j.ctrl?.abort?.();
+      } catch {
+        /* a settled run has nothing to abort */
+      }
     }
     await gw.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
@@ -383,6 +391,10 @@ test("a turn with no attachments produces the child input it always produced", a
     ownerPath: p.tree,
     origin: { kind: "assistant-spawn" },
   });
+  // The second comparison run is a REAL run in the stub: let it finish before the test ends. A card left running at
+  // teardown keeps its follow loop retrying a gateway the after hook is about to close, and that loop is what held
+  // this file's process for minutes after its last test had passed.
+  await p.settled(viaAbsent.id);
   const fold = (text, id) => String(text || "").split(id).join("<job>");
   assert.equal(
     fold(p.gw.inputs.get(viaOption.thread), viaOption.id),
