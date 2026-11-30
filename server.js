@@ -581,7 +581,7 @@ async function loadConfig() {
   // visible scans run before a hidden one is forced through. All optional so an existing config.json keeps its
   // behaviour with these defaults.
   cfg.scanQueueMax = Math.max(1, Math.floor(Number(cfg.scanQueueMax) || 64));
-  cfg.scanQueuePerProject = Math.max(1, Math.floor(Number(cfg.scanQueuePerProject) || 2));
+  cfg.scanQueuePerProject = Math.max(1, Math.floor(Number(cfg.scanQueuePerProject) || 4));
   cfg.scanStarvationMs = Math.max(1, Number(cfg.scanStarvationMs) || 30000);
   cfg.scanFairnessWindow = Math.max(1, Math.floor(Number(cfg.scanFairnessWindow) || 3));
   cfg.scanDeferRetryMs = Math.max(1, Number(cfg.scanDeferRetryMs) || 5000);
