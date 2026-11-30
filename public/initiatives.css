@@ -1530,12 +1530,20 @@
    caret, the name, the count on the head are the notes' own. What is new is the row: a grip, the kind chip, the title
    as the anchor, the position and the two arrows, and the description under them. */
 #as-initiatives .init-linksfold { min-width: 0; margin-top: var(--tab-s4); border-top: 1px solid var(--tab-line); padding-top: var(--tab-s3); }
+/* THE HEAD ROW IS TWO CONTROLS: the fold (the whole head) and the Add press that draws the form. The fold keeps every
+   pixel it had - it is the row, and Add is a capsule at its right end - so the section reads as one line whether the
+   form is out or not (row 831). */
+#as-initiatives .init-linksheadrow { display: flex; align-items: center; gap: var(--tab-s2); margin: 0 0 var(--tab-s2); }
 #as-initiatives .init-linksfold .init-linkshead {
+  flex: 1 1 auto;
+  min-width: 0;
   gap: var(--tab-s2);
-  margin: 0 0 var(--tab-s2);
+  margin: 0;
   padding: 0 var(--tab-s2) 0 0;
   border-radius: var(--tab-r2);
 }
+#as-initiatives .init-linkaddpress { flex: 0 0 auto; }
+#as-initiatives .init-linkaddpress[aria-expanded="true"] { color: var(--tab-ink); border-color: var(--tab-line-strong); }
 #as-initiatives .init-linkshead .init-caret { color: var(--tab-ink-3); }
 #as-initiatives .init-linkshead .init-sechead-name { flex: 0 0 auto; font-weight: 600; font-size: 12px; color: var(--tab-ink); }
 #as-initiatives .init-linkshead .init-links-count { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
