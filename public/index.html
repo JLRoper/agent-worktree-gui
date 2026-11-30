@@ -1554,17 +1554,25 @@
         document.body.append(bar);
       };
       const report = (why, control = "This control") => {
-        console.error(
-          `[panel] ${control.toUpperCase()} is dead on this page: it was loaded from build ${loaded} and the panel is serving a different build now. ${why} Reload to pick up the new app.js.`,
-        );
+        // Ask which build the panel serves BEFORE naming a stale build: the old reporter logged "serving a different
+        // build now" and then printed the same hash twice (loaded d832…, serves d832…). The control's own error on the
+        // build being served is a real app error, not a stale tab, and it must not offer a reload that cannot help.
         fetch("/api/build", { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .then((d) => {
             const served = (d && (d.version || d.build)) || "unknown";
-            console.error(`[panel] stale page: loaded build ${loaded}, the panel serves ${served} — reload to pick up the new app.js.`);
+            if (!served || served === loaded) {
+              console.error(`[panel] ${control.toUpperCase()} threw on build ${loaded}, which is the build the panel is serving: ${why}`);
+              return;
+            }
+            console.error(
+              `[panel] ${control.toUpperCase()} is dead on this page: it was loaded from build ${loaded} and the panel is serving ${served}. ${why} Reload to pick up the new app.js.`,
+            );
             offer(served, control);
           })
-          .catch(() => offer("unknown", control));
+          .catch(() => {
+            console.error(`[panel] ${control.toUpperCase()} threw on build ${loaded}; /api/build did not answer: ${why}`);
+          });
       };
       // Capture phase, so a page whose app.js DID wire the button is never touched: the guard returns before the
       // button's own bubble listener runs. `stopPropagation` on the dead path keeps a half-built old handler from
