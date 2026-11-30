@@ -166,7 +166,7 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   assert.equal(auto.status, 200, `the auto-cut must answer 200: ${auto.text.slice(0, 400)}`);
   assert.ok(auto.json.container, "the answer names the container it cut");
   assert.equal(auto.json.parent, auto.json.container.branch, "the child's parent is the container, not main");
-  assert.match(auto.json.container.branch, /^[0-9]{8}_[0-9]{4}_KEY-[0-9]+_fix-the-seam$/, "the feature's branch carries the derived ticket and the cut's words");
+  assert.match(auto.json.container.branch, /^[0-9]{8}_[0-9]{4}_KEY-[0-9]+_fixSeam$/, "the feature's branch carries the derived ticket and the cut's phrase");
   assert.equal(existsSync(auto.json.container.path), true, "two trees: the container exists");
   assert.equal(existsSync(auto.json.path), true, "two trees: the child exists");
   assert.equal(git(auto.json.path, ["rev-parse", "HEAD"]), git(mainTree, ["rev-parse", "HEAD"]), "the child starts at the container's tip");
@@ -188,7 +188,7 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   assert.equal(parked.status, 202, `the press parks: ${parked.text.slice(0, 300)}`);
   assert.equal(parked.json.asked, true);
   assert.ok(parked.json.id, "the card is a real request");
-  assert.match(parked.json.branch, /^[0-9]{8}_[0-9]{4}_TASK-42_fix-the-other-seam$/, "the card names the branch it will make");
+  assert.match(parked.json.branch, /^[0-9]{8}_[0-9]{4}_fixOtherSeam$/, "the card names the branch it will make: the stamp and the phrase, a row key dropping the TASK half");
   assert.equal(existsSync(path.join(repo, ".worktrees", path.basename(parked.json.branch))), false, "nothing is cut before the answer");
 
   const answer = await post(panel.base, "/api/approvals/answer", { body: { id: parked.json.id, choice: "once" } });

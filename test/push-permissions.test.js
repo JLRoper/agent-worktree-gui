@@ -226,12 +226,38 @@ test("the legacy keys migrate on read — deny, allow, and the old per-project s
 });
 
 test("the name gate is one rule, and the generated hook greps the same pattern the resolver compiled", async () => {
-  assert.equal(BRANCH_NAME_GATE_PATTERN, "^[0-9]{8}_[0-9]{4}_[A-Z][A-Z0-9]+-[0-9]+_[a-z0-9._-]+$", "the portable ERE the hook can grep");
+  // The pattern is built from lib/tree-slug.js PHRASE_SOURCE, so it reads as one portable ERE: the stamp, an
+  // optional ticket, then either the phrase or the LEGACY hyphenated slug. Written out here so a change to the
+  // shape is a visible change to this test, not a silent one.
+  assert.equal(
+    BRANCH_NAME_GATE_PATTERN,
+    "^[0-9]{8}_[0-9]{4}_([A-Z][A-Z0-9]+-[0-9]+_)?([a-z][A-Za-z0-9]{0,39}|[A-Z][A-Z0-9]+-[0-9]+_[a-z0-9._-]+)$",
+    "the portable ERE the hook can grep",
+  );
   assert.equal(branchNamePassesGate("main"), true);
   assert.equal(branchNamePassesGate("master"), true);
+  // BOTH NEW SHAPES: a row's phrase alone, and a real ticket in front of the phrase.
+  assert.equal(branchNamePassesGate("20261130_0912_menuSsoToggle"), true, "a row key: the timestamp and the phrase");
+  assert.equal(branchNamePassesGate("20261130_0912_DMR-39015_menuSsoToggle"), true, "a ticket key keeps its id");
+  assert.equal(branchNamePassesGate("refs/heads/20261130_0912_menuSsoToggle"), true, "a full ref is the same branch");
+  // …and the LEGACY shape months of live branches carry still passes, or a live turnover branch would be refused.
   assert.equal(branchNamePassesGate("20261102_1431_ABC-1234_fix_login_redirect"), true);
   assert.equal(branchNamePassesGate("refs/heads/20261102_1431_ABC-1234_fix_login_redirect"), true, "a full ref is the same branch");
-  for (const bad of ["wtgui/replace-the-push-permiss-588511", "20261102_1431_abc-1234_fix", "20261102_1431_ABC-1234_Fix", "2026_1431_ABC-1234_fix", "feature/x", ""]) {
+  for (const bad of [
+    "wtgui/replace-the-push-permiss-588511",
+    "20261102_1431_abc-1234_fix",
+    "20261102_1431_ABC-1234_Fix",
+    "2026_1431_ABC-1234_fix",
+    "feature/x",
+    // NO PHRASE, and not a legacy name either: the stamp and a ticket with nothing after it, the stamp alone, a
+    // phrase that starts with a capital, and a hyphenated tail that is neither a phrase nor a legacy ticket name.
+    "20261130_0912_",
+    "20261130_0912_DMR-39015",
+    "20261130_0912_DMR-39015_",
+    "20261130_0912_MenuSsoToggle",
+    "20261130_0912_menu-sso",
+    "",
+  ]) {
     assert.equal(branchNamePassesGate(bad), false, bad);
   }
   // The permission matrix the card and the guard both read.

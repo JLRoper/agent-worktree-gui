@@ -205,9 +205,20 @@ test("a cut's feature container is reused, cut or asked for by the project's pol
   assert.equal(turnoverTicketFrom("menu sso"), turnoverTicketFrom("menu sso"), "and the same feature keeps it");
   assert.equal(turnoverSlugFrom("Fix the seam!"), "fix-the-seam");
   assert.equal(turnoverSlugFrom("   "), "work");
+  // A ROW KEY (the panel's own queue row): the timestamp and the phrase, and no ticket half, because `TASK-186`
+  // says only what the row already is.
   const name = turnoverNameFor({ key: "task 186", name: "Fix the seam", at });
-  assert.equal(name, "20261126_1800_TASK-186_fix-the-seam");
+  assert.equal(name, "20261126_1800_fixSeam");
   assert.equal(isTurnoverBranchName(name), true, "the name is one the turnover predicate recognises");
+  // A REAL TICKET: the id a reader outside this board can look up stays in front of the phrase.
+  const ticketed = turnoverNameFor({ key: "DMR-39015", name: "Fix the seam", at });
+  assert.equal(ticketed, "20261126_1800_DMR-39015_fixSeam");
+  assert.equal(isTurnoverBranchName(ticketed), true);
+  // The timestamp is the part the resolver, the cleanup pass and land:one order by, so it survives both shapes.
+  assert.equal(name.slice(0, 13), "20261126_1800");
+  assert.equal(ticketed.slice(0, 13), "20261126_1800");
+  // A key with no words of its own still answers a legal name: the phrase falls back to the key's own text.
+  assert.match(turnoverNameFor({ key: "task 7", at }), /^20261126_1800_task7$/);
 
   // reuse: the branch the project already files under this task or initiative key.
   const filed = { turnoverBranches: [{ branch: "20261101_0900_TASK-7_old", key: "task 7" }], turnoverPolicy: "one-per-feature" };

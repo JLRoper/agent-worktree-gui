@@ -36,7 +36,7 @@ feature has to be built in: the data model first, because everything else is a r
       "id": "branch",
       "title": "Name the branch",
       "prompt": "Rename this tree's branch to {{branchName}} and nothing else…",
-      "exit": { "check": "branch-name", "pattern": "^\\d{8}_\\d{4}_[A-Z][A-Z0-9]+-\\d+_[a-z0-9._-]+$", "branch": "{{branch}}" }
+      "exit": { "check": "branch-name", "pattern": "^[0-9]{8}_[0-9]{4}_([A-Z][A-Z0-9]+-[0-9]+_)?([a-z][A-Za-z0-9]{0,39}|[A-Z][A-Z0-9]+-[0-9]+_[a-z0-9._-]+)$", "branch": "{{branch}}" }
     }
   ],
   "next": null
@@ -309,7 +309,7 @@ Two details are load-bearing and belong in the stage's own prompt, not in a gene
 
 | # | stage | the prompt says | the exit |
 |---|---|---|---|
-| 1 | `branch` | rename the tree's branch to `YYYYMMDD_HHMM_<TICKET>_<desc>` — the cut's own local time, the ticket id from the work, `<desc>` lowercase words joined by `_` | `branch-name` with the pattern in §1.1 |
+| 1 | `branch` | rename the tree's branch to a turnover name — `YYYYMMDD_HHMM_<phrase>` for the panel's own row, `YYYYMMDD_HHMM_<TICKET>_<phrase>` for a real ticket: the cut's own local time, then the phrase the work was named with (one camelCase token, lib/tree-slug.js) | `branch-name` with the pattern in §1.1 |
 | 2 | `push` | `git push origin {{branch}}` (never `{{main}}`) | `pushed` |
 | 3 | `pr` | `POST {base}/rest/api/1.0/projects/{{projectKey}}/repos/{{repoSlug}}/pull-requests`, `fromRef` `refs/heads/{{branch}}`, `toRef` `refs/heads/{{main}}`, title `Java Code Review for <repo> <branch>`, reviewers exactly `[Code Review - Java]`, four-section description | `pr-open` + `pr-head` + `reviewers-exact` |
 | 4 | `wait` | read the activities; answer what is there, otherwise say nothing has arrived and end the turn (§6) | `pr-comments` or `pr-approved` |
