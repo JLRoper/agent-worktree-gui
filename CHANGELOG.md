@@ -4,16 +4,25 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.203.39 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.203.40 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-873 releases from v0.1.0 (2026-10-20) to v1.203.39 (2026-11-30), 3062 commits between the tags. Every release is anchored by an
+874 releases from v0.1.0 (2026-10-20) to v1.203.40 (2026-11-30), 3064 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.203.40 — 2026-11-30 · 2 commits
+
+[`b8c9a00`](https://github.com/JLRoper/agent-worktree-gui/commit/b8c9a003d4f2d3d8694bf4e1772afa1873987fe1) · [compare v1.203.39...v1.203.40](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.39...v1.203.40)
+
+### Docs & tests
+
+- docs: render the changelog - 873 releases ([`1ffffc1`](https://github.com/JLRoper/agent-worktree-gui/commit/1ffffc19552ee397af4f6c678f00f4a55d58bc07))
+- test(turnover-ask): repin the branch name to the phrase-only shape PR #1029 ships (1.203.40) (#1045) ([`b8c9a00`](https://github.com/JLRoper/agent-worktree-gui/commit/b8c9a003d4f2d3d8694bf4e1772afa1873987fe1))
 
 ## v1.203.39 — 2026-11-30 · 2 commits
 
