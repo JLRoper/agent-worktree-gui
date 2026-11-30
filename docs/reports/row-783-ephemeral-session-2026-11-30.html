@@ -120,6 +120,18 @@ GET    /api/sessions?limit=200          -&gt; the probe session is gone from the
   <li>A job can also be marked from the route (<code>POST /api/assistant/spawn</code> takes the whole spec), because that route is how a card press and an external caller start the same run. Nothing else was asked of any worker.</li>
 </ul>
 
+<h2>The gate</h2>
+<p>The project's recorded fast gate is <code>npm run test:changed</code>. Its own runner cannot finish on this host, at this base or any other: the set it selects includes <code>test/assistant-attachment-spawn.test.js</code>, whose five tests all pass and whose process then never exits (measured at <code class="sha">bd31e195</code> in an export: same five passes, then the runner reports the file failed at the 150 s bound it was given). So the same file list was run with <code>node --test --test-concurrency=4 --test-timeout=600000 --test-force-exit</code> over the 219 files the gate names:</p>
+<pre>tests 2010 · pass 1994 · fail 12 · cancelled 0   (at 50629e87, before the two assertion updates below)</pre>
+<p>Of the 12 reds, 8 are test names and 4 are whole-file teardown failures. Each was re-run on its own:</p>
+<table>
+  <tr><th>red</th><th>verdict</th></tr>
+  <tr><td>"the grammar offers QUEUE/MESSAGE only to the Director ..." and "`FROM &lt;ref&gt;` is read off a SPAWN line ..."</td><td><b class="bad">mine</b>: both pin the prompt's SPAWN shapes verbatim, and the marker changed them. Updated to <code>SPAWN [EPHEMERAL] [&lt;task id&gt;]</code> and <code>SPAWN [EPHEMERAL] FROM &lt;parent ref&gt;</code>; both files re-run: 22 tests, 22 pass.</td></tr>
+  <tr><td>backfill-branch-kinds, child-tree (the settle kills its helpers), roles, assistant-rename, assistant-carry-key</td><td>pass alone at this tree: load-related, not a defect</td></tr>
+  <tr><td>maintenance, todo-tail, prompt-budget (7/7 tests pass, then a libuv <code>UV_HANDLE_CLOSING</code> abort at exit), reasoning-runs, worktree-assistant</td><td><b class="warn">inherited</b>: exported to <code class="sha">bd31e195</code> and run there, with the identical pass/fail counts</td></tr>
+</table>
+<p>Nothing else was run: the full suite is not this row's gate, and the two files with updated assertions are the only files touched after the run above.</p>
+
 <h2>Where this lands</h2>
 <p>One pull request from <code>wtgui/row-783-read-its-full-detail-in-wag-1849d9</code> to <code>origin/main</code>, landed with the repo's own tool (<code>npm run land:pr -- &lt;n&gt; --squash --admin</code>, or <code>tools/land-one.mjs</code>, which does fetch, bump, tag, push, PR, land:pr and the read-back in one run) and read back as MERGED. The squash commit is written on the row's card; a page cannot name the sha of the merge that carries it, because that sha is computed from this tree's tip.</p>
 <p class="note">The tree was cut from <code>20261129_2052_TASK-783_row-783-read-its-full-de</code>, whose tip was exactly <code>origin/main</code> at <code class="sha">bd31e195</code> - so the base had in fact landed, and the row's own landing instruction (one PR to main, squash plus admin) is what this run follows. The generated landing paragraph's "merge into the parent locally and push nothing" case does not apply to a parent that IS main's tip; row 785 is the change that makes the paragraph say so.</p>

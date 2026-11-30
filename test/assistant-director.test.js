@@ -424,7 +424,8 @@ test("the grammar offers QUEUE/MESSAGE only to the Director and withholds SPAWN 
 
   const manager = actionGrammar({ spawn: "auto" }).join("\n");
   assert.match(manager, /^TO <thread>/m);
-  assert.match(manager, /^SPAWN \[<task id>\]/m);
+  // The ONE marker queue row 783 added, on the shape it belongs to: a SPAWN that leaves no session behind.
+  assert.match(manager, /^SPAWN \[EPHEMERAL\] \[<task id>\]/m);
   assert.doesNotMatch(manager, /^QUEUE /m);
   assert.doesNotMatch(manager, /^MESSAGE /m);
 });
