@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>test:changed on a wide diff - one argv of 42,813 chars becomes runs that fit (row 798)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>test:changed on a wide diff: one argv becomes runs that fit</h1>
+<p class="sub">agent-worktree-gui, row 798, written 2026-11-30T03:32Z against base <code>2a063518</code> (1.203.8) with the fix on <code>wtgui/row-798-read-its-full-detail-in-wag-de16fb</code> (the tip at the time of writing). The page records what was measured, in the order it was measured; every number below is a line a command printed.</p>
+
+<div class="cards">
+  <div class="card"><b>42,813</b><span>argv chars the row measured for 294 test files</span></div>
+  <div class="card"><b>32,767</b><span>the Windows command-line ceiling CreateProcess enforces</span></div>
+  <div class="card"><b>29,903</b><span>chars in the widest run this fix builds (238 files)</span></div>
+  <div class="card"><b>2</b><span>runs the real 294-file selection now takes</span></div>
+</div>
+
+<h2>The defect</h2>
+<p>
+<code>npm run test:changed</code> picked the tests a diff reaches and handed all of them to one
+<code>node --test</code> argv. A command line has a ceiling, and on Windows it is 32,767 characters for the whole
+line. The row's opening measurement (row-785's landing, 2026-11-30): <strong>294 test files, one argv of 42,813
+characters</strong>, so node refused the spawn with <code>ENAMETOOLONG</code> and the gate exited 1 having started
+nothing. The same gate on 150 files (21,789 characters) spawned fine, which is why the defect only appeared on the
+widest landings - the ones that need a fast set most.
+</p>
+<p>
+Reproduced in this tree from the same diff, without touching another run's checkout: row-785's branch changes 14
+files, and a parentless base (<code>26ad0918</code>) that carries those 14 paths changed makes
+<code>git diff --name-only</code> answer exactly that set. Against it the selector picks the same count the row
+measured:
+</p>
+<pre>test:changed - 14 changed files against 26ad091803a5d332eacb51544dafd9e9fb1a9892:
+test:changed - 294 test files name or import the diff (287 by name, 7 by import):
+test:changed - the set is 36856 argv chars; 2 runs within 30000: 238 + 56 files</pre>
+<p>
+36,856 here against the row's 42,813: the per-path cost is the tree's absolute root, and row-785's worktree path is
+longer than this one's. Both are past the ceiling, and the same 294 test files are selected.
+</p>
+
+<h2>The fix</h2>
+<p>
+The set is unchanged - it is the honest answer to "which tests does this diff reach". What changes is how it is
+handed to the runner:
+</p>
+<ul>
+  <li><code>tools/test-runs.mjs:14</code> - one budget: 30,000 characters on Windows (under the 32,767 ceiling, with
+  room for the executable path, the runner flags and quoting), 200,000 elsewhere.</li>
+  <li><code>tools/test-runs.mjs:26</code> - <code>planRuns(files, { limit })</code> packs the selector's order into
+  runs that each fit. A path longer than the budget still lands in a run of its own, so a refusal is reported by name
+  instead of dropping a file.</li>
+  <li><code>tools/test-changed.mjs:115</code> - <code>--list</code> prints the plan, so the split is visible without
+  running anything.</li>
+  <li><code>tools/test-changed.mjs:126</code> - every run is one <code>node --test</code>; later runs still execute
+  after a red, and <code>tools/test-changed.mjs:151</code> prints <strong>one</strong> summary while
+  <code>tools/test-changed.mjs:152</code> returns <strong>one</strong> exit code for the whole set.</li>
+  <li><code>tools/test-changed.mjs:139</code> - a run that cannot start is named
+  (<code>batch 2/3 did not start: ENAMETOOLONG</code>) instead of leaving a bare <code>exit ?</code>.</li>
+</ul>
+<p>
+<code>--argv-limit &lt;chars&gt;</code> packs at a smaller budget. It is how the split is proved on a small diff, and
+it is the knob a platform with a tighter line would use.
+</p>
+
+<h2>Evidence</h2>
+<table>
+  <colgroup><col style="width:30%"><col style="width:40%"><col style="width:30%"></colgroup>
+  <tr><th>Reading</th><th>Command</th><th>Answer</th></tr>
+  <tr>
+    <td>the ceiling, before any fix</td>
+    <td><code>spawnSync(node, ["--test", ...294 paths])</code> in a 294-file fixture repo</td>
+    <td class="bad">status null, <code>error.code ENAMETOOLONG</code>, argv 36,211 chars</td>
+  </tr>
+  <tr>
+    <td>the old tool on the same fixture</td>
+    <td><code>node tools/test-changed.mjs</code> (2a063518's copy, the one before this fix)</td>
+    <td class="bad"><code>294 file(s), 0.0s, exit ?</code>, process exit 1</td>
+  </tr>
+  <tr>
+    <td>the new tool on the same fixture</td>
+    <td><code>node tools/test-changed.mjs</code> (this branch's copy)</td>
+    <td class="ok"><code>294 file(s), 2 batches, 37.5s, exit 0</code></td>
+  </tr>
+  <tr>
+    <td>the real 294-file selection</td>
+    <td><code>npm run test:changed -- --base 26ad0918 --list</code></td>
+    <td class="ok">294 files, two runs: 238 + 56, widest run 29,903 chars</td>
+  </tr>
+  <tr>
+    <td>the real 294-file selection, end to end</td>
+    <td><code>node tools/test-changed.mjs --base 26ad0918</code></td>
+    <td class="ok">2 batches (238 + 56), 2,603 pass, 546.3s, <code>294 file(s), 2 batches, 2 failed, 546.3s, exit 1</code></td>
+  </tr>
+  <tr>
+    <td>the small diff, one run</td>
+    <td><code>npm run test:changed</code> in this worktree</td>
+    <td class="ok">3 files, 1 batch, 24 cases pass, 11.1s, exit 0</td>
+  </tr>
+  <tr>
+    <td>the split forced on a small diff</td>
+    <td><code>npm run test:changed -- --argv-limit 120</code></td>
+    <td class="ok">3 batches, 14 + 6 + 4 cases, one summary, exit 0</td>
+  </tr>
+  <tr>
+    <td>a red in the middle batch</td>
+    <td>3-file fixture, middle test fails, <code>--argv-limit 80</code></td>
+    <td class="ok">all 3 batches ran; <code>3 file(s), 3 batches, 1 failed, 0.7s, exit 1</code></td>
+  </tr>
+  <tr>
+    <td>the packing rule</td>
+    <td><code>node --test test/test-changed.test.js</code></td>
+    <td class="ok">6 cases pass, including 294 real paths packed twice over without a drop</td>
+  </tr>
+</table>
+
+<h2>The ten reds the wide run reports, and who owns them</h2>
+<p>
+The 294-file run answers <code>2 failed batches, exit 1</code> - 2,603 tests pass and 10 fail, in seven files, none
+of which this diff touches. Attribution, in the order it was measured:
+</p>
+<ul>
+  <li><strong>Eight of the ten are inherited.</strong> <code>test/board-lookups.test.js</code> (3),
+  <code>test/cleanup-chip.test.js</code> (1), <code>test/scan-roots.test.js</code> (1) and
+  <code>test/worktree-assistant.test.js</code> (3) fail with the same counts when run alone at this tip
+  <em>and</em> when run alone from a <code>git archive 2a063518</code> export: 3, 1, 1, 3 both times.</li>
+  <li><strong>Two are load flakes.</strong> <code>test/assistant-message-attachments.test.js</code> fails on an
+  <code>EPERM</code> while removing its own temp directory, and <code>test/project-gate.test.js:503</code> fails on a
+  config save; both pass alone at the same tip (5/5 and 14/14).</li>
+</ul>
+<p>
+That is the point of the fix: before it, the gate started nothing and printed <code>exit ?</code>; now it runs the
+whole 294-file selection in 546.3 seconds and returns the suite's own answer, with the reds visible in the batch that
+holds them.
+</p>
+
+<div class="note">
+<p>
+<strong>The fixture is a fixture, not the suite.</strong> The 294-file fixture above holds 294 real test file names
+with trivial bodies, at an absolute path length close to this tree's, so the spawn path and the argv size are the
+real thing and the wall time is not. It is there to show the old copy failing and the new copy succeeding on the
+same 36,211-character argv; the real 294-test run in this tree is the row above it.
+</p>
+</div>
+
+<h2>What was not done</h2>
+<ul>
+  <li>No push: the base branch <code>20261129_2216_TASK-798_row-798-read-its-full-de</code> has not landed, so this
+  work was merged into it locally and nothing was created on the remote.</li>
+  <li>No full suite (<code>npm run test:full</code>): this is a child row and the full suite belongs to the turnover
+  parent's landing. The 294-file run above is the wide proof; the test files that run does not select were not run.</li>
+  <li>No change to <code>tools/test-select.mjs</code>: the set was never the problem.</li>
+</ul>
+
+<h2>Where this lands</h2>
+<p>
+The fix commit on <code>wtgui/row-798-read-its-full-detail-in-wag-de16fb</code> (with this page in it) is merged
+with <code>--no-ff</code> into <code>20261129_2216_TASK-798_row-798-read-its-full-de</code> locally; the merge sha
+is in the run's final message. No pull request exists for it and no remote branch was created, because the parent is
+unlanded and the reader decides when it moves.
+</p>
+<p>
+<strong>The base has moved since the cut, and this page keeps its first reading.</strong> The branch and its parent
+are cut from <code>2a063518</code> (1.203.8). Main landed the boot perf change and <code>chore: 1.203.11</code> while
+this row ran, so <code>origin/main</code> read <code>df3e63e7</code> (1.203.11) at the end. Nothing was merged from
+that main: the parent's own landing decides what main it meets, and a gate re-run above a new main is that landing's
+reading, not this one.
+</p>
+
+<footer>
+Written from commands run in the row's worktree
+(<code>.worktrees/row-798-read-its-full-detail-in-wag-de16fb</code>) on 2026-11-30. Fixture repositories and logs live
+under the run's scratch directory, outside this tree; the page carries no server dependency and opens from disk.
+</footer>
+
+</main>
+</body>
+</html>
