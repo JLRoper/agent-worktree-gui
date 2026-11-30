@@ -130,7 +130,7 @@ GET    /api/sessions?limit=200          -&gt; the probe session is gone from the
   <tr><td>backfill-branch-kinds, child-tree (the settle kills its helpers), roles, assistant-rename, assistant-carry-key</td><td>pass alone at this tree: load-related, not a defect</td></tr>
   <tr><td>maintenance, todo-tail, prompt-budget (7/7 tests pass, then a libuv <code>UV_HANDLE_CLOSING</code> abort at exit), reasoning-runs, worktree-assistant</td><td><b class="warn">inherited</b>: exported to <code class="sha">bd31e195</code> and run there, with the identical pass/fail counts</td></tr>
 </table>
-<p>Nothing else was run: the full suite is not this row's gate, and the two files with updated assertions are the only files touched after the run above.</p>
+<p>Nothing else was run: the full suite is not this row's gate. After the run above, the two assertion files were updated to the marker's shape, one sample path was taken out of the new test (the pre-push gate forbids a drive path in a line this change adds), and the branch was caught up to <code>origin/main</code> at <code class="sha">69efd7b</code> before it landed - none of those changes a line of the module.</p>
 
 <h2>Where this lands</h2>
 <p>One pull request from <code>wtgui/row-783-read-its-full-detail-in-wag-1849d9</code> to <code>origin/main</code>, landed with the repo's own tool (<code>npm run land:pr -- &lt;n&gt; --squash --admin</code>, or <code>tools/land-one.mjs</code>, which does fetch, bump, tag, push, PR, land:pr and the read-back in one run) and read back as MERGED. The squash commit is written on the row's card; a page cannot name the sha of the merge that carries it, because that sha is computed from this tree's tip.</p>
