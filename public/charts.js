@@ -223,11 +223,13 @@ function toggleShowOld(project) {
 const CHART_COLUMNS = [
   // The worktree column's floor is the NAME's, not its buttons'. It was 170 while the collision counts chip sat in the
   // same line: 170 held the ▶, the lock, the ✎, the marks, the ✓ Reviewed press and the chip, and the name lived off
-  // whatever was left. The chip is gone, but the line still carries those controls (191px measured) plus the 24px
-  // diamond, so the name needs the room the pillar used to hold. 320 is that: the strip's own controls, a readable
-  // name and the diamond, measured at 1440x900. A longer name still ellipsises, and the count of pairs no longer
-  // moves this number.
-  { id: "name", label: "Worktree", min: 320, give: 0.35 },
+  // whatever was left. The chip is gone, but the line still carries those controls plus the 24px diamond and the ∅
+  // parent-gap mark, so the name needs the room the pillar used to hold. 368 is that, measured at 1440x900 on the
+  // row-chips fixture: the rest of the line - the lead, ▶, ✎, lock, ∅, diamond, amber mark and ✓ Reviewed press,
+  // with their gaps - takes 265.5px of the 345px the cell's padding leaves, and 368 keeps 80px of name inside the
+  // floor: the gate's 60px readable-prefix bar with room to spare. At 320 the same line left the name 45px of its
+  // 91px and read "…". A longer name still ellipsises, and the count of pairs no longer moves this number.
+  { id: "name", label: "Worktree", min: 368, give: 0.35 },
   // THE SECOND REVIEW CELL (see CHART_CHIPS below for the first). A row can carry two review chips, and both in the
   // name line crowded the name out: this one - the row's result chip, `resultChipHtml` in public/board-scaffold.js,
   // printing the delivery's first clause, its age and "reviewed" - owns a CELL of its own, immediately to the right of
