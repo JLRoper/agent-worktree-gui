@@ -503,7 +503,8 @@ until it is opened. Unfolded, it reads top to bottom as three things, in the ord
 Every tree the panel cuts records **one of three kinds** beside its parent, at the cut (`lib/branch-kind.js`,
 `logs/branch-parents.json`), and the kind decides where its work goes:
 
-- **turnover** - the FEATURE CONTAINER. The tree standing ON a turnover branch (`YYYYMMDD_HHMM_<TICKET>_<desc>`), cut
+- **turnover** - the FEATURE CONTAINER. The tree standing ON a turnover branch (`YYYYMMDD_HHMM_<phrase>`, or
+  `YYYYMMDD_HHMM_<TICKET>_<phrase>` for a real ticket), cut
   from the project's base under the project's `turnoverPolicy`. Research and implementation trees are cut from it and
   an implementation's work merges back into it locally. How the container itself lands is the project's own rule: the
   panel does not invent a push or a pull request for it.

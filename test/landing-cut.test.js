@@ -100,14 +100,14 @@ test("2. a landing cut makes its own turnover branch keyed to its task id, and t
   const first = await jobs.makeWorktree(r.dir, "land the landing cut", { project: "demo", turnoverKey: "task 402", mainBranch: "main" });
   assert.equal(first.kind, "implementation", "the brief's landing verb made it a landing cut");
   assert.ok(first.container, "the cut made the container itself, with no card");
-  assert.match(first.container.branch, /^20261126_1800_TASK-402_/, "the branch is keyed to the task id");
+  assert.match(first.container.branch, /^20261126_1800_landLandingCut$/, "the branch is the cut's minute and the phrase - a row key drops the TASK half");
   assert.equal(first.parentName, first.container.branch, "the child is cut from its own turnover branch, not from main");
   assert.equal(r.git("rev-parse", "--verify", "--quiet", `refs/heads/${first.container.branch}`).length, 40, "the branch exists locally");
   assert.equal(project.turnoverBranches.length, 1, "the cut filed the branch under its key");
 
   const second = await jobs.makeWorktree(r.dir, "land the other row", { project: "demo", turnoverKey: "task 403", mainBranch: "main" });
   assert.ok(second.container);
-  assert.match(second.container.branch, /^20261126_1800_TASK-403_/, "a second key gets its own branch");
+  assert.match(second.container.branch, /^20261126_1800_landOtherRow$/, "a second key gets its own branch");
   assert.notEqual(second.container.branch, first.container.branch, "one key never borrows the other's branch");
   assert.equal(project.turnoverBranches.length, 2, "the registry accumulates, one entry per key, never overwritten");
   assert.deepEqual(

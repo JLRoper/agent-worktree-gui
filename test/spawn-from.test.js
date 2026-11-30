@@ -69,7 +69,7 @@ test("`FROM <ref>` is read off a SPAWN line and the prompt offers the shape", ()
 
   // The prompt has to offer the shape: a line it is not told about is a line the panel drops without a word.
   const grammar = actionGrammar({ spawn: "auto" }).join("\n");
-  assert.match(grammar, /^SPAWN \[EPHEMERAL\] FROM <parent ref>/m);
+  assert.match(grammar, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] FROM <parent ref>/m);
   assert.match(grammar, /refuses the line and cuts nothing/);
 });
 

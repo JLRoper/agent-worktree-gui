@@ -422,7 +422,8 @@ a tree cut for this project **starts**, and the field behind it has three kinds:
 | local turnover branch - ask if none exist | the local branch the panel finds at cut time. | the same local-only rule, plus how the branch was found and that the child is rolled back by fast-forward. |
 
 The third kind names nothing because there is nothing to name yet: the panel resolves it at the cut, and a branch is a
-candidate only when **three things are true together** - its name is the turnover shape `YYYYMMDD_HHMM_<KEY>_<slug>`, a
+candidate only when **three things are true together** - its name is a turnover shape (`YYYYMMDD_HHMM_<phrase>`,
+`YYYYMMDD_HHMM_<TICKET>_<phrase>`, or the legacy `YYYYMMDD_HHMM_<KEY>_<slug>`), a
 remote carries a branch of that name, and it is **not** an ancestor of `main` or `master`. Each one alone is a
 different wrong answer: a merged branch is publishable-looking but landed, an unpushed branch has the right name and no
 copy anywhere else, and a feature branch is pushed and unmerged but is not turnover work. When no branch qualifies the

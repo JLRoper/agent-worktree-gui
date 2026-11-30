@@ -10618,7 +10618,7 @@ function pushControlsHtml(name) {
     : "";
   return (
     `<span class="push-controls" data-push-controls="${esc(name)}">` +
-    `<label class="push-field" title="${esc("a branch that does not exist on the remote yet. allow-name-gate lets one through without asking only when its name is main/master or YYYYMMDD_HHMM_<TICKET>_<desc>.")}">new <select class="push-select" data-push-project="${esc(name)}" data-push-kind="new"${dis}>${pushOptionsHtml(p?.newBranches)}</select></label>` +
+    `<label class="push-field" title="${esc("a branch that does not exist on the remote yet. allow-name-gate lets one through without asking only when its name is main/master or a turnover name (YYYYMMDD_HHMM_<phrase>, or YYYYMMDD_HHMM_<TICKET>_<phrase>).")}">new <select class="push-select" data-push-project="${esc(name)}" data-push-kind="new"${dis}>${pushOptionsHtml(p?.newBranches)}</select></label>` +
     `<label class="push-field" title="${esc("a branch the remote already carries. this is also the control a landing merge's push of the base branch meets.")}">existing <select class="push-select" data-push-project="${esc(name)}" data-push-kind="existing"${dis}>${pushOptionsHtml(p?.existingBranches)}</select></label>` +
     note +
     `</span>`
@@ -10702,7 +10702,7 @@ function paintPushPermissions(note = "", bad = false) {
   if (help) {
     help.textContent = bad
       ? `NOT SAVED — ${note}. The server still holds the values below.`
-      : `${note ? `${note} · ` : ""}allow-name-gate passes main/master or YYYYMMDD_HHMM_<TICKET>_<desc>; anything else asks. never refuses with no box and beats every other value, force-override included.`;
+      : `${note ? `${note} · ` : ""}allow-name-gate passes main/master or a turnover name (YYYYMMDD_HHMM_<phrase>, or YYYYMMDD_HHMM_<TICKET>_<phrase>); anything else asks. never refuses with no box and beats every other value, force-override included.`;
     help.classList.toggle("bad", Boolean(bad));
   }
   if (!holder) return;

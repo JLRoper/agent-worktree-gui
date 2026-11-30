@@ -149,7 +149,9 @@ test("2. an implementation cut with a main parent auto-cuts the feature's turnov
 
   assert.equal(made.kind, "implementation", "the child is the implementation tree");
   assert.ok(made.container, "the answer names the container it made");
-  assert.match(made.container.branch, /^20261126_1800_TASK-186_/i, "the container's name carries the key and the cut's minute");
+  // The container's name is the cut's minute and the PHRASE the brief gave it (row 796): a row key drops the TASK
+  // half, so the container reads `20261126_1800_<phrase>` rather than restating the queue row.
+  assert.equal(made.container.branch, "20261126_1800_fixPushGateLibPushPermissionsJs", "the container's name carries the cut's minute and phrase");
   assert.equal(isTurnoverBranch(made.container.branch), true, "the made branch is a turnover branch");
   assert.equal(made.parentName, made.container.branch, "the child's parent is the container, not main");
   assert.equal(existsSync(made.container.path), true, "two trees: the container's");
@@ -185,7 +187,7 @@ test("3. a landing cut makes its own turnover branch under ask, with no card", a
   const made = await jobs.makeWorktree(r.dir, "fix the permission card", { project: "demo", turnoverKey: "task 7", mainBranch: "main" });
   assert.equal(made.kind, "implementation");
   assert.ok(made.container, "the cut made the container itself");
-  assert.match(made.container.branch, /^20261126_1800_TASK-7_/i, "the container's name carries the key");
+  assert.equal(made.container.branch, "20261126_1800_fixPermissionCard", "the container's name is the cut's minute and the brief's phrase - a row key drops the TASK half");
   assert.equal(made.parentName, made.container.branch, "the child is cut from the container");
   assert.equal(asked.length, 0, "no permission card was raised");
   assert.equal(existsSync(made.container.path), true, "the container's tree stands");
@@ -388,4 +390,29 @@ test("8. the Kind column names the container, the local kinds, and what an upgra
   assert.match(branchless, /kind-unknown/, "a row with no branch is still answered, not blank");
   assert.match(branchless, /carries no branch and no kind record/, "with the reason its case earns");
   assert.notEqual(kindMarkHtml({ branchKind: "bogus", project: "demo", path: "/w/z", branch: "x" }), "", "an unknown kind string is unknown, not blank");
+});
+
+// ---- 9. the phrase (row 796): the directory and the branch carry the SAME name ------------------------------------
+test("9. a tree cut with a phrase is named for it, and a child of a turnover inherits the family's phrase", async (t) => {
+  const r = repo(t);
+  const jobs = jobsAt(r.dir);
+  // A SPAWN's phrase names the tree: the directory is <phrase>-<tag> and the branch is wtgui/<phrase>-<tag>, with the
+  // same phrase on both halves - a directory and a branch that disagree is the drift this name exists to prevent.
+  const made = await jobs.makeWorktree(r.dir, "a brief that says nothing about the name", { project: "demo", phrase: "menuSsoToggle", mainBranch: "main" });
+  const dir = path.basename(made.path);
+  assert.match(dir, /^menuSsoToggle-[0-9a-f]{6}$/, "the directory is <phrase>-<tag>");
+  assert.equal(made.branch, `wtgui/${dir}`, "the branch is wtgui/<phrase>-<tag> - the same phrase, one tag");
+  assert.equal(existsSync(made.path), true, "the tree stands where the name says");
+
+  // A child of a turnover INHERITS the parent's phrase: its own brief says nothing about the family, and the branch it
+  // is cut from is the name it takes.
+  r.git("branch", "20261129_1430_DMR-39015_menuSsoToggle");
+  const child = await jobs.makeWorktree(r.dir, "read the notes and answer the question", {
+    project: "demo",
+    from: "20261129_1430_DMR-39015_menuSsoToggle",
+    mainBranch: "main",
+  });
+  assert.match(path.basename(child.path), /^menuSsoToggle-[0-9a-f]{6}$/, "the child's directory carries the parent's phrase");
+  assert.equal(child.branch, `wtgui/${path.basename(child.path)}`, "and so does its branch");
+  assert.equal(child.parentName, "20261129_1430_DMR-39015_menuSsoToggle", "the child is cut from the turnover, not from main");
 });

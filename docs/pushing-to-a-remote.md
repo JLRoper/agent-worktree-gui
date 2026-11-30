@@ -84,7 +84,7 @@ for an **EXISTING** branch. The pair is what decides whether a push goes through
 | value | meaning |
 |---|---|
 | `allow-all` | the push goes through without asking. |
-| `allow-name-gate` | the push goes through without asking ONLY when the branch name passes the gate the hook already enforces: `main`/`master`, or `YYYYMMDD_HHMM_<TICKET>_<desc>`. A name that fails the gate parks on the permission box. |
+| `allow-name-gate` | the push goes through without asking ONLY when the branch name passes the gate the hook already enforces: `main`/`master`, or a turnover name - `YYYYMMDD_HHMM_<phrase>`, `YYYYMMDD_HHMM_<TICKET>_<phrase>`, or the legacy `YYYYMMDD_HHMM_<TICKET>_<slug>`. A name that fails the gate parks on the permission box. |
 | `always-ask` (default) | the push parks on the reader's permission box. |
 | `never` | refused outright, and the box is not offered. **Absolute**: it beats the project's own value, the repository's value, a force-override, and the legacy keys. |
 
@@ -102,7 +102,10 @@ force-override owns it, and `POST /api/settings/push-project` answers 409 for th
 
 `lib/push-permissions.js` is the whole model: the four values, `repoKeyForRemoteUrl`, `resolvePushPermissions`,
 `branchNamePassesGate` and the `BRANCH_NAME_GATE_PATTERN` constant. `lib/push-guard.js` writes that exact pattern into
-the guard's `namegate` file, so the hook's `grep -E` and the resolver's `RegExp` are one rule rather than two.
+the guard's `namegate` file, so the hook's `grep -E` and the resolver's `RegExp` are one rule rather than two, and
+`lib/turnover-base.js` compiles the same constant for the turnover-name test. The phrase itself is
+`PHRASE_SOURCE` in `lib/tree-slug.js` - one camelCase token, lower-case first letter, letters and digits only, at most
+40 characters - so a name a SPAWN accepts is a name this gate publishes, and a branch with no phrase is refused.
 
 **Migration, on read.** An install that only ever knew the old keys keeps its meaning, and the file is not rewritten:
 

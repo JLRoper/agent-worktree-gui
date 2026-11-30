@@ -70,6 +70,34 @@ function namingHarness({ ledger, project = { name: "demo", path: "/repo/demo" },
 // =============================================================================================
 // the decisions
 // =============================================================================================
+test("a tree cut with a phrase is named for good: a settled session title never renames it (row 796)", async () => {
+  const { ledger } = freshLedger();
+  const tree = "/repo/demo/.worktrees/menuSsoToggle-4b5c6d";
+  const key = treeKey({ project: "demo", path: tree });
+  // The cut recorded the phrase - the one moment it is known. The record is a CUT record, so the old rule would have
+  // let the next settled title take the name.
+  ledger.claimCut(key, { name: "menuSsoToggle-4b5c6d", cutRun: "run-cut", tag: "4b5c6d", by: "run run-cut (t)", at: new Date().toISOString(), phrase: "menuSsoToggle", phrased: true });
+  assert.equal(namingState(ledger.get(key)), "cut", "the tree is still waiting for a name in the ledger's terms");
+  const refusal = autoNameRefusal(ledger.get(key), "run-cut");
+  assert.match(refusal, /cut with the phrase `menuSsoToggle`/, "and the automatic half is refused BY the phrase");
+
+  // A settled run with a title that describes the work: the path asks, and the rename is never called.
+  const { naming, calls } = namingHarness({ ledger, title: "Fix the delete button" });
+  const out = await naming.consider({ id: "run-cut", thread: "t", worktreePath: tree, status: "done", title: "Fix the delete button" });
+  assert.equal(calls.length, 0, "no rename was attempted");
+  assert.match(out.skipped, /cut with the phrase/, "and the skip says why");
+
+  // A LEGACY tree keeps its behaviour: a cut with no phrase is still renamed once, by its settled title.
+  const legacyTree = "/repo/demo/.worktrees/land-the-export-7a8b9c";
+  const legacyKey = treeKey({ project: "demo", path: legacyTree });
+  ledger.claimCut(legacyKey, { name: "land-the-export-7a8b9c", cutRun: "run-legacy", tag: "7a8b9c", by: "run run-legacy (t)", at: new Date().toISOString() });
+  assert.equal(autoNameRefusal(ledger.get(legacyKey), "run-legacy"), null, "a legacy cut still has its one name to give");
+  const again = namingHarness({ ledger, title: "Fix the export button" });
+  const renamed = await again.naming.consider({ id: "run-legacy", thread: "t2", worktreePath: legacyTree, status: "done", title: "Fix the export button" });
+  assert.equal(again.calls.length, 1, "the legacy tree is renamed as it always was");
+  assert.equal(renamed.ok, true);
+});
+
 test("a name already taken spends the automatic half's one chance instead of retrying it", async () => {
   const { ledger } = freshLedger();
   const tree = "/repo/demo/.worktrees/land-the-export-4b5c6d";

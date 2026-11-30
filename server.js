@@ -4873,7 +4873,7 @@ void treeNamesReady
 // recorded as this run's to name, and if git then fails the record is handed back. Injected here because the ledger
 // and the project registry are this file's, and lib/jobs.js must stay usable without either.
 jobs.naming = {
-  cut: ({ repoDir, path: tree, branch, tag, run, thread }) => {
+  cut: ({ repoDir, path: tree, branch, tag, run, thread, phrase = null, phrased = false }) => {
     const project = registry.projects.find((p) => normPathKey(p.path) === normPathKey(repoDir));
     if (!project?.name) return null; // not a project the panel watches: discovery will seed it instead
     const key = treeKey({ project: project.name, path: tree, branch });
@@ -4882,6 +4882,10 @@ jobs.naming = {
       dir: path.basename(tree),
       branch: branch || null,
       tag: tag || tagOf(tree) || null,
+      // The phrase the tree was NAMED with (row 796), when its cut had one: a phrased tree's name is settled at the
+      // cut, and the automatic session-title rename reads this record to refuse it.
+      phrase: phrase || null,
+      phrased: phrased === true,
       by: `run ${run || "?"} (${thread || "?"})`,
       how: "cut by this panel — its one name is the run's to give",
       at: new Date().toISOString(),

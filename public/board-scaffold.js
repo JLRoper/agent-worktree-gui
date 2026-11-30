@@ -708,7 +708,7 @@ function turnoverKindSentence(name) {
   const branch = entries[0]?.branch || "";
   const label = turnoverKindLabel(kind);
   if (kind === "local-turnover") {
-    return `kind ${label}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`;
+    return `kind ${label}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<phrase>, YYYYMMDD_HHMM_<TICKET>_<phrase>, or the legacy YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`;
   }
   // ONE BRANCH PER INITIATIVE. A keyed list is not a list of interchangeable parents: a cut starts from the branch filed
   // under the initiative it NAMES, and one that names nothing is refused rather than starting from the first entry.
