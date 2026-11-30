@@ -20,8 +20,24 @@ everyone to ignore the chip if it accused that run.
 
 ## The box
 
-`lib/watchdog.js` `landingBoxOf(job, now)` answers one question: is this live landing past `LANDING_BOX_MINUTES`
-(15) without evidence that it pushed? The evidence is a tool call the run actually made:
+`lib/watchdog.js` `landingBoxOf(job, now)` answers one question: is this live landing IDLE past its box without
+evidence that it pushed? The box is the gate the brief declares:
+
+| the brief | the box |
+|---|---|
+| a mechanical landing (`land:one`, `land:pr`, the panel's merge prompt) - it runs no tests | **15 minutes** |
+| a brief that names `npm run test:full` (or the full suite) as a gate it will run | **45 minutes** |
+| a brief that names `npm run test:changed` as a gate it will run | **45 minutes** |
+
+The gate is read from a positive command, never from a mention. The panel's merge prompt names `test:changed` and
+`test:full` in its FORBIDDEN and refusal paragraphs ("FORBIDDEN during the landing ... test:changed", "never run it
+from a landing"), and it stays a fifteen-minute landing: a line that forbids the gate declares nothing.
+
+A tool call in flight is NOT an idle landing. `lib/jobs.js` records every start in `inflight` and clears it on the
+completion, so while one is out the run is inside the call - the gate, a build, the push itself - and the box
+answers null. The card's silence there is the call's, not the landing's.
+
+The evidence that a landing pushed is a tool call the run actually made:
 
 - `git push` (the branch and its tag)
 - `gh pr create` (the branch was pushed to open it)
@@ -37,16 +53,20 @@ A settled run is not judged at all.
 
 ## What the reader sees
 
-At minute 15 the job summary carries `landingBox` and the card draws a chip beside the stuck-turn chip:
+Past its box, an idle job summary carries `landingBox` and the card draws a chip beside the stuck-turn chip:
 
     landing 16m · re-issue with land:one
 
-The chip's tooltip carries the whole sentence, including the repair that the box names on the card:
+The chip's tooltip carries the whole sentence, including the box that was judged, why it is that long, and the
+repair the box names on the card:
 
-> cancel this run and re-issue it mechanically with land:one - one command fetches, bumps above main, pushes the
-> branch and its tag in one push, opens one PR and lands it, and runs no tests
+> this landing is 46m in and idle - no tool call is out - and it has not pushed (the box is 45 minutes: the brief
+> declares test:full). Cancel this run and re-issue it mechanically with land:one - one command fetches, bumps above
+> main, pushes the branch and its tag in one push, opens one PR and lands it, and runs no tests
 
-The repair is the deliverable. A chip that only says "late" makes the reader diagnose what the panel already knows.
+The chip is only ever drawn for a genuinely idle landing, and `boxMinutes` is the box that landing was judged
+against, so a 45-minute gate landing does not read as a 15-minute one. The repair is the deliverable: a chip that
+only says "late" makes the reader diagnose what the panel already knows.
 
 ## What the watchdog does not do
 
@@ -67,14 +87,20 @@ the brief forbids.
 
 ## Proving it
 
-`test/watchdog.test.js` is the row's own proof, in two fixtures:
+`test/watchdog.test.js` is the row's own proof, in two fixtures and then the four cases row #825 named:
 
 1. the panel's merge prompt at 3 minutes, no push: `landingBoxOf` answers null and the card draws no chip;
 2. the same job at 16 minutes: the flag is `landing-unpushed`, `minutes` is 16, `boxMinutes` is 15, and the repair
-   sentence names `cancel ... land:one`.
+   sentence names `cancel ... land:one`;
+3. an IDLE landing at 16 minutes is flagged, `gate` null and `idle` true;
+4. a test call in flight at 20 minutes is not flagged - and the same record with the call finished is, so the answer
+   is the call's and not the clock's;
+5. a full-suite landing at 20 minutes (and at 44) is not flagged, and its box is 45 with `gate: "test:full"`;
+6. a mechanical landing at 16 minutes still flags at fifteen.
 
 The file also pins the false positives that would make the box noise: a generic worker brief, a local-only merge
-prompt, a settled run, a 429 hold, and a call that merely greps for `land:one`. Run it with:
+prompt, a settled run, a 429 hold, the merge prompt's FORBIDDEN paragraph (which names both gate commands and must
+declare neither), and a call that merely greps for `land:one`. Run it with:
 
     node --test test/watchdog.test.js
 
