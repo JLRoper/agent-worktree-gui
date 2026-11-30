@@ -128,12 +128,11 @@ test("the plain chord refuses Shift, so a press cannot reach both bars", () => {
   const shiftedFirst = js.slice(js.indexOf("if (!e.repeat && e.ctrlKey && e.shiftKey"));
   // The Hot Agent branch comes first and returns, and it demands Shift.
   assert.match(shiftedFirst, /if \(!e\.repeat && e\.ctrlKey && e\.shiftKey && !e\.altKey && !e\.metaKey/);
-  const called = shiftedFirst.slice(0, 700);
+  const called = shiftedFirst.slice(0, 900);
   assert.ok(called.includes("openHotSearch();"), "the shifted branch opens the Hot Agent search");
-  assert.ok(
-    called.indexOf("openHotSearch();") < called.indexOf("return;"),
-    "and returns, so the press never reaches the plain chord below it",
-  );
+  const opened = called.indexOf("openHotSearch();");
+  assert.ok(called.indexOf("return;", opened) > opened, "and returns, so the press never reaches the plain chord below it");
+  assert.ok(called.includes('if (!headerButtonOn("ha-search-open")) return;'), "the branch also honours the header switch before it opens anything");
   // The turn search's branch then refuses every shifted press - not merely "ignores" it.
   const turnBranch = js.slice(js.indexOf("Ctrl+Q is the search box's own key"));
   assert.match(turnBranch, /e\.ctrlKey && !e\.altKey && !e\.metaKey && !e\.shiftKey/);
