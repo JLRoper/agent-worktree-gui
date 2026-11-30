@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 803 - the landing chip's refresh path, and the three red tests that were a harness gap - agent-worktree-gui v1.203.22</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1040px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 803 - the landing chip's refresh path, and the three red tests that were a harness gap</h1>
+<p class="sub">agent-worktree-gui v1.203.22, branch <code>wtgui/testBoardLookupsTestJsFails3TestsMain-1f2731</code> cut from <code>20261130_0021_testBoardLookupsTestJsFails3TestsMain</code> at <code>e8e86d70</code>, measured 2026-11-30. The row asked for a function the page never wrote. The page wrote it, at <code>public/board-scaffold.js:1488</code>; the three failures were the test's own slice, and main already carried the stub that turned it green. This change keeps the three tests as they were, proves the chip's refresh on the shipped body and on a booted panel, and makes a call to a function nobody wrote fail as a source defect instead of a ReferenceError.</p>
+
+<div class="cards">
+  <div class="card"><b>17/20</b><span>at the row's reproduction point, 2a063518</span></div>
+  <div class="card"><b>20/20</b><span>at e8e86d70, main when this run started</span></div>
+  <div class="card"><b>21/21</b><span><code>test/board-lookups.test.js</code> after this change</span></div>
+  <div class="card"><b>0</b><span>chip refreshers the page does not define</span></div>
+  <div class="card"><b>6/6</b><span>booted-panel checks</span></div>
+  <div class="card"><b>101/101</b><span><code>verify:row-chips</code></span></div>
+</div>
+
+<h2>1. What the row said</h2>
+<p>The row's detail, verbatim on the two claims that decide the work:</p>
+<pre>"On main at e8e86d70, node --test test/board-lookups.test.js fails 3 tests with ReferenceError:
+refreshLandingChip is not defined, thrown inside the evaluated public source at refreshChips
+(test/board-lookups.test.js:246-248)" ... "The landing-policy work added a call to a function
+nobody defines, so the landing chip's refresh path is broken at runtime, not only in the test."</pre>
+<p>The first sentence was true at the commit the row's reproduction actually used (<code>2a063518</code>), and false at <code>e8e86d70</code>. The second sentence is false at both: the function is defined, and the page has always been able to refresh the chip.</p>
+
+<h2>2. Where the definition is, and why the page was never broken</h2>
+<p>The landing chip's refresher is <code>public/board-scaffold.js:1488</code>:</p>
+<pre>function refreshLandingChip(name) {
+  const el = projectNode("data-landing-chip", name);
+  if (!el) return;
+  if (el.dataset.landingSig === landingChipSig(name)) return;
+  el.outerHTML = landingChipHtml(name);
+}</pre>
+<p>and <code>refreshChips</code> calls it at <code>public/board/project-order.js:522</code>, one line after the gate chip's. The page loads classic scripts, not modules, so every top-level <code>function</code> is a page-wide binding: the file order is <code>board/project-order.js</code> (<code>public/index.html:1662</code>), then <code>board-scaffold.js</code> (<code>:1710</code>), then <code>app.js</code> (<code>:1773</code>), and nothing calls <code>refreshChips</code> while the scripts are still being parsed. <code>git show 2a063518:public/board-scaffold.js | grep -n "function refreshLandingChip"</code> answers <code>1488</code> too, so the function was there on the commit the three failures were reproduced against.</p>
+
+<h2>3. What the three failures actually were</h2>
+<p><code>test/board-lookups.test.js</code> builds one string from the page's classic scripts and evaluates a named slice of it in a <code>vm</code> context. The counts-strip tests evaluate <code>refreshChips</code> and its counts helpers only; the other six chip refreshers on the same line live in <code>board-scaffold.js</code> and are stubbed. That list was kept by hand. PR #1021 added <code>refreshLandingChip(name)</code> to <code>refreshChips</code> without adding the stub, so the slice threw <code>ReferenceError: refreshLandingChip is not defined</code> on its seventh chip - from the harness, not from the page.</p>
+<div class="note warnbox">
+<p><b>The row's line numbers were the test's, not the page's.</b> <code>test/board-lookups.test.js:246-248</code> is inside the <code>vm.runInContext(names.map(grab).join("\n"), chips)</code> call and the stub assignments, not inside <code>refreshChips</code>'s body. That is the shape of a missing stub, and it is why the failure read as a missing function.</p>
+</div>
+
+<h2>4. What <code>e8e86d70</code> already carried</h2>
+<p>Commit <code>6291c626</code> (2026-11-29 23:43) added the landing stub beside the others, and it is an ancestor of <code>e8e86d70</code>. Two pristine exports, no working tree, no edit:</p>
+<table>
+  <tr><th>export</th><th>command</th><th>answer</th></tr>
+  <tr><td><code>2a063518</code> (the row's reproduction)</td><td><code>git archive 2a063518 | tar -x -C base &amp;&amp; node --test test/board-lookups.test.js</code></td><td class="bad">tests 20, pass 17, fail 3 - the three ReferenceErrors</td></tr>
+  <tr><td><code>e8e86d70</code> (main when this run started)</td><td><code>git archive e8e86d70 | tar -x -C head &amp;&amp; node --test test/board-lookups.test.js</code></td><td class="ok">tests 20, pass 20, fail 0</td></tr>
+</table>
+<p>So the row's premise was stale by the time this tree was cut: main was green, and the three tests had not been weakened - the stub list is the harness's isolation, and every assertion the three tests make is unchanged.</p>
+
+<h2>5. What this change does</h2>
+<p><b><code>test/board-lookups.test.js</code>.</b> The stubs are one named table (<code>chipStubs</code>, <code>:206</code>), and a new test (<code>:218</code>) reads the call sites out of <code>refreshChips</code>'s own body and asserts two separate things:</p>
+<ul>
+  <li>every chip refresher it calls is a top-level <code>function</code> in the page's classic scripts - a name nobody wrote is a source defect, and no stub can stand in for it;</li>
+  <li>every one of those names is either grabbed and measured by this file or stubbed in the table - a new chip on the line fails with a sentence naming it, not a ReferenceError.</li>
+</ul>
+<p>The check was proved against a broken source, not only a green one. Renaming the definition in a throwaway export and running the file:</p>
+<pre><span class="bad">not ok 21 - every chip refreshChips repaints is defined by the page, and decided by this harness</span>
+  AssertionError: refreshChips calls refreshLandingChip(), and the page's classic scripts define it:
+  a function nobody wrote is not a harness gap
+tests 21, pass 20, fail 1</pre>
+<p>Exactly one failure, carrying the sentence that names the function - and the three counts-strip tests stayed green, because the harness's island is not the source's. That is the split the row asked for.</p>
+<p><b><code>test/landing-policy.test.js</code>.</b> A new test (<code>:447</code>) drives the shipped <code>refreshLandingChip</code> from the landing region's own slice, with only <code>projectNode</code> faked:</p>
+<table>
+  <tr><th>record</th><th>chip before</th><th>what the refresh did</th></tr>
+  <tr><td><code>landingMode: "pr-only"</code>, <code>landingSource: "default"</code></td><td><code>landingSig = "pr-only|default||0|0"</code></td><td class="ok">no write - the signature did not move</td></tr>
+  <tr><td><code>landingMode: "self-merge"</code>, source project</td><td>the same node</td><td class="ok">one swap, <code>class="btn-landing is-self"</code>, <code>data-landing-sig="self-merge|project||0|0"</code></td></tr>
+  <tr><td>no chip in the page</td><td><code>projectNode</code> answers <code>null</code></td><td class="ok">a no-op, not a throw</td></tr>
+</table>
+
+<h2>6. The chip on a booted panel</h2>
+<p>A real panel (<code>tools/panel-testkit.mjs</code>) over a one-project git fixture, opened in headless Chromium at 1440x900, the board painted and the project's head line carrying <code>[data-landing-chip="alpha"]</code>. Six checks, six passes, no page error:</p>
+<table>
+  <tr><th>check</th><th>measured</th></tr>
+  <tr><td><code>typeof window.refreshLandingChip</code></td><td class="ok">"function" (bare and on <code>window</code>)</td></tr>
+  <tr><td>the chip painted in the head line</td><td class="ok"><code>landing: pr-only</code>, <code>class="btn-landing"</code></td></tr>
+  <tr><td>an unchanged refresh</td><td class="ok">the same DOM node, same signature, no write</td></tr>
+  <tr><td>a self-merge snapshot</td><td class="ok"><code>self-merge|repo|github/JLRoper|1|0</code>, <code>btn-landing is-self</code>, one node</td></tr>
+  <tr><td>a pr-only snapshot</td><td class="ok"><code>pr-only|project|github/JLRoper|1|0</code>, <code>btn-landing</code>, one node</td></tr>
+  <tr><td>page errors naming the chip</td><td class="ok">0</td></tr>
+</table>
+<p>The chip's own unit-level caching is the same contract the rules chip and the board chip are held to in <code>test/board-lookups.test.js</code>, so the file's "each chip's caching is measured on its own" comment is now true for the landing chip as well.</p>
+
+<h2>7. Commands run, and what they answered</h2>
+<pre>node --test test/board-lookups.test.js        tests 21, pass 21, fail 0
+node --test test/landing-policy.test.js       tests 11, pass 11, fail 0
+npm run test:changed                          3 file(s), 34 tests, 34 pass, exit 0
+npm run verify:row-chips                      101 checks, 0 failed, 0 page errors
+node --test (a fresh git archive of the commit)
+  test/board-lookups.test.js                  tests 21, pass 21, fail 0
+  test/landing-policy.test.js                 tests 11, pass 11, fail 0</pre>
+
+<h2>8. Files touched</h2>
+<table>
+  <tr><th>file</th><th>why</th></tr>
+  <tr><td><code>test/board-lookups.test.js</code></td><td>the stub table, the definition / decision test, and the comment that names the real cause</td></tr>
+  <tr><td><code>test/landing-policy.test.js</code></td><td>the shipped <code>refreshLandingChip</code> driven against a fake node</td></tr>
+  <tr><td><code>docs/reports/row-803-landing-chip-refresh-2026-11-30.html</code></td><td>this page</td></tr>
+</table>
+<p>No production file changed: there was no production defect. The version bump and the tag are left to the landing that carries this branch, because the LANDING rule for this run says the turnover branch has not landed and must not be pushed; this branch is merged into <code>20261130_0021_testBoardLookupsTestJsFails3TestsMain</code> locally, and the row names that merge commit.</p>
+
+<footer>Row 803, agent-worktree-gui v1.203.22 at <code>e8e86d70</code>, measured in the row's own worktree <code>testBoardLookupsTestJsFails3TestsMain-1f2731</code>. Line citations are to this branch's tree.</footer>
+
+</main>
+</body>
+</html>
