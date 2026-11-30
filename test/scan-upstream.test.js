@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { scanWorktree } from "../lib/scan.js";
+import { forgetScanCaches, scanWorktree } from "../lib/scan.js";
 import { syncState } from "../lib/sync-state.js";
 import { git } from "../tools/panel-testkit.mjs";
 
@@ -69,6 +69,10 @@ test("main moving on changes the count against main and NOT the count against th
   commit(p("other"), "main-moves.txt");
   git(p("other"), "push", "-q", "origin", "main");
   git(p("project"), "fetch", "-q", "--prune", "origin");
+  // The count against main is cached by ref name and head sha inside a 30 s TTL (lib/scan.js), and this fixture
+  // knows the base moved: drop the cache the way a caller that fetched would, or the scan answers the pre-fetch
+  // count. test/scan-cache.test.js pins both halves of that contract.
+  forgetScanCaches();
   const row = await scan();
   assert.deepEqual([row.upstreamAhead, row.upstreamBehind], [0, 0], "level with its own copy");
   assert.deepEqual([row.ahead, row.behind], [2, 1], "two commits main lacks, one commit it has that this branch lacks");
