@@ -6,6 +6,10 @@
 // out what a stuck landing needs. These fixtures are the proof the row asks for: a landing at 3 minutes draws
 // nothing, the same landing at 16 minutes draws the flag with the repair sentence.
 //
+// Row #825 added the two cases the first version got wrong, and both are pinned here: a tool call in flight is not
+// an idle landing (no flag), and the box is the gate the brief declares - 45 minutes when it names the full suite or
+// the changed set it will run, 15 for a mechanical landing that runs no tests.
+//
 // The chip is run out of the page with no browser, the way test/watchdog-turn-chip.test.js runs the turn chip.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,8 +18,11 @@ import { Jobs } from "../lib/jobs.js";
 import { mergePrompt } from "../lib/merge-prompt.js";
 import {
   LANDING_BOX_MINUTES,
+  LANDING_GATE_MINUTES,
   LANDING_REPAIR,
+  declaredGate,
   hasPushed,
+  hasToolInFlight,
   isLandingPrompt,
   isLocalOnlyBrief,
   isPushCall,
@@ -92,6 +99,83 @@ test("the same landing at 16 minutes is flagged, with the repair named", () => {
 test("the boundary is minute 15: 14 draws nothing, 15 flags", () => {
   assert.equal(landingBoxOf(landingJob(14), now), null);
   assert.ok(landingBoxOf(landingJob(15), now), "at minute 15 the box has run out");
+});
+
+// ---- row #825: a healthy landing was flagged because its gate was running ---------------------------------
+// The box is a MECHANICAL landing's fifteen minutes. A landing that is inside a tool call, or whose brief declares
+// a gate it will run, is not the shape the box was measured on. These four fixtures are the row's own cases.
+const FULL_SUITE_BRIEF =
+  "Row #825 - run `npm run test:full` once, then push the branch and open a pull request against main, merge it " +
+  "with --squash --admin.";
+const CHANGED_GATE_BRIEF =
+  "Row #825 - your gate is `npm run test:changed`, then push the branch and open a pull request against main.";
+
+test("row #825 case 1: an idle landing at 16 minutes is flagged", () => {
+  const job = landingJob(16, { inflight: [] });
+  assert.equal(hasToolInFlight(job), false, "the fixture has no call out");
+  const box = landingBoxOf(job, now);
+  assert.ok(box, "an idle mechanical landing past fifteen minutes is the box's own case");
+  assert.equal(box.state, "landing-unpushed");
+  assert.equal(box.boxMinutes, LANDING_BOX_MINUTES);
+  assert.equal(box.gate, null, "a mechanical landing declares no gate");
+  assert.equal(box.idle, true, "the flag is only sent for an idle landing");
+});
+
+test("row #825 case 2: a test call in flight at 20 minutes is not flagged", () => {
+  const running = landingJob(20, {
+    inflight: [{ tool: "terminal", at: Number(now), id: "call-1", call: "npm run test:changed" }],
+  });
+  assert.equal(hasToolInFlight(running), true);
+  assert.equal(landingBoxOf(running, now), null, "the call is the gate running, not an idle landing");
+  // The same record with the call finished IS flagged, so the answer above is the call's and not the clock's.
+  assert.ok(landingBoxOf({ ...running, inflight: [] }, now), "a mechanical landing idle at 20 minutes is in the box");
+});
+
+test("row #825 case 3: a full-suite landing at 20 minutes is not flagged, and its box is 45", () => {
+  assert.equal(declaredGate(FULL_SUITE_BRIEF), "test:full");
+  const job = landingJob(20, { label: null, prompt: FULL_SUITE_BRIEF });
+  assert.equal(landingBoxOf(job, now), null, "the gate the brief declares moves the box to 45 minutes");
+  assert.equal(landingBoxOf({ ...job, startedAt: ago(44) }, now), null, "still inside the gate box at 44 minutes");
+  const late = landingBoxOf({ ...job, startedAt: ago(46) }, now);
+  assert.ok(late, "past 45 minutes idle and un-pushed is flagged");
+  assert.equal(late.boxMinutes, LANDING_GATE_MINUTES);
+  assert.equal(LANDING_GATE_MINUTES, 45, "the gate box is forty-five minutes");
+  assert.equal(late.gate, "test:full", "the flag names the gate the brief declared");
+});
+
+test("row #825: a brief that declares the changed set gets the same 45-minute box", () => {
+  assert.equal(declaredGate(CHANGED_GATE_BRIEF), "test:changed");
+  const job = landingJob(20, { label: null, prompt: CHANGED_GATE_BRIEF });
+  assert.equal(landingBoxOf(job, now), null);
+  const late = landingBoxOf({ ...job, startedAt: ago(46) }, now);
+  assert.ok(late);
+  assert.equal(late.boxMinutes, LANDING_GATE_MINUTES);
+  assert.equal(late.gate, "test:changed");
+});
+
+test("row #825 case 4: a mechanical landing at 16 minutes flags at fifteen", () => {
+  const job = landingJob(16, { inflight: [], toolTimings: [] });
+  const box = landingBoxOf(job, now);
+  assert.ok(box, "the panel's merge prompt runs no tests, so it keeps the fifteen-minute box");
+  assert.equal(box.boxMinutes, LANDING_BOX_MINUTES);
+  assert.equal(box.gate, null);
+});
+
+test("the merge prompt's FORBIDDEN paragraph is not a declared gate", () => {
+  // The prompt names both commands, and both mentions are refusals: reading them as a gate would hand every
+  // mechanical landing 45 minutes and never flag one.
+  assert.match(LANDING_PROMPT, /FORBIDDEN during the landing/);
+  assert.match(LANDING_PROMPT, /test:changed/);
+  assert.match(LANDING_PROMPT, /test:full/);
+  assert.equal(declaredGate(LANDING_PROMPT), null);
+  assert.equal(landingBoxOf(landingJob(16), now).boxMinutes, LANDING_BOX_MINUTES);
+});
+
+test("a line that forbids the gate declares nothing, however the command is spelled", () => {
+  assert.equal(declaredGate("Do not run `npm run test:full` from a landing."), null);
+  assert.equal(declaredGate("Never run npm run test:changed here."), null);
+  assert.equal(declaredGate("Your gate is `npm run test:changed`."), "test:changed");
+  assert.equal(declaredGate("run the full suite once, then push the branch and open a pull request"), "test:full");
 });
 
 test("a push in the run's own call record clears the box", () => {
@@ -230,6 +314,25 @@ test("the sweep emits a flag once, and once more when a push clears it", () => {
   assert.equal(fake.landingFlagged.size, 0);
 });
 
+test("the sweep holds the flag while a tool is out, and does not announce the same landing twice", () => {
+  const job = landingJob(16);
+  const emitted = [];
+  const fake = { jobs: new Map([[job.id, job]]), landingFlagged: new Set(), emit: (j) => emitted.push(j.id) };
+  const sweep = Jobs.prototype.sweepLandingBoxes;
+  sweep.call(fake, { now });
+  assert.equal(emitted.length, 1);
+  // The gate starts: the card's summary already carries landingBox null, so the sweep spends no second repaint.
+  job.inflight = [{ tool: "terminal", at: Number(now), id: "call-1", call: "npm run test:changed" }];
+  const held = sweep.call(fake, { now });
+  assert.equal(held.length, 0);
+  assert.equal(emitted.length, 1, "a call in flight is not a clear");
+  assert.equal(fake.landingFlagged.has(job.id), true, "the record is held while the call is out");
+  // The call ends, the landing is still idle and un-pushed: the same flag is not announced a second time.
+  job.inflight = [];
+  sweep.call(fake, { now });
+  assert.equal(emitted.length, 1, "the landing is flagged once, not once per tool call");
+});
+
 // ---- the chip on the card ---------------------------------------------------------------------
 const page = readFileSync(new URL("../public/board/conversation.js", import.meta.url), "utf8");
 const start = page.indexOf("// ---- the landing time box chip");
@@ -250,8 +353,20 @@ test("the card chip names the age and the repair, and carries the whole sentence
   assert.match(html, /data-landing-box="unpushed"/);
   const title = /title="([^"]*)"/.exec(html)[1];
   assert.match(title, /has not pushed/);
+  assert.match(title, /idle - no tool call is out/, "the chip only claims a genuinely idle landing");
   assert.match(title, /the box is 15 minutes/);
   assert.match(title, /Cancel this run and re-issue it mechanically with land:one/);
+});
+
+test("a gate landing's chip names the 45-minute box and the gate it read", () => {
+  const prompt = "Row #825 - run `npm run test:full` once, then push the branch and open a pull request against main.";
+  const box = landingBoxOf(landingJob(46, { label: null, prompt }), now);
+  assert.ok(box);
+  const html = landingBoxChipHtml({ landingBox: box });
+  const text = html.replace(/<[^>]*>/g, "");
+  assert.match(text, /landing 46m/);
+  const title = /title="([^"]*)"/.exec(html)[1];
+  assert.match(title, /the box is 45 minutes: the brief declares test:full/);
 });
 
 test("no flag draws no chip, and the chip refuses a foreign state", () => {
