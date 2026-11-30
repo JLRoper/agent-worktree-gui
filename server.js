@@ -1143,12 +1143,16 @@ function snapshotTextFresh() {
 // section or a row, so the stream sends this first (lib/http/transport.js) and the page can be clicked while the
 // full snapshot is still being built.
 function boardSnapshot() {
-  return {
+  // The owner overlay rides the BOARD frame too. The first paint is built straight from the store's rows, and without
+  // this a row the reader just handed to Assistant #2 read #1 until the full snapshot landed behind it — the page
+  // reads the board frame first, and test/worktree-assistant.test.js reads it on purpose. Same helper the full
+  // snapshot uses.
+  return withAssistantOwners({
     ...store.snapshot({ settings: settingsOut() }),
     treeList: treeListInfo(),
     hosts: { ...hosts.state(), projects: Object.fromEntries(registry.projects.map((p) => [p.name, hosts.view(p)])) },
     scanRoots: config.scanRoots || [],
-  };
+  });
 }
 
 function boardText() {
@@ -1204,8 +1208,11 @@ function rebaseRowPrints(snapshotValue) {
 }
 
 function broadcastSnapshot() {
-  // Invalidate BEFORE building: this frame follows a write, and snapshot() must reflect it.
-  invalidateSnapshot();
+  // Invalidate and DROP both memoised texts BEFORE building: this frame follows a write, and snapshot() must
+  // reflect it. The drop is load-bearing for the pollers: the stale-while path answered the pre-write value to the
+  // first /api/state read after the press (the worktree owner read Assistant #1 while the store held #2 and the
+  // route answered #2). A write that changes a drawn value belongs here, not on a bare broadcast.
+  dropBoardText();
   // The object is built even when no tab is attached, and that is load-bearing: the decorators (todos, collisions,
   // initiatives, descriptions, the live agents) write onto the store's own row objects, and the BOARD frame - the
   // fast first paint, built from those same rows - is where the page first reads them. Skipping the build here left a
@@ -6361,7 +6368,6 @@ const server = createServer(async (req, res) => {
       const fields = ownerFields(rec);
       const what = row.name || path.basename(String(row.path || ""));
       log(`owner ${projectName}: ${what} -> ${fields.name} (${fields.label || "no role label"}, ${rec.id})`);
-      // A settings-like write: every open board redraws the row's bullet list and column from this snapshot.
       broadcastSnapshot();
       return sendJson(res, 200, {
         ok: true,
