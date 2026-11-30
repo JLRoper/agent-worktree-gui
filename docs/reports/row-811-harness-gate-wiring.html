@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 811 - the snapshot-worker gate is wired and the harness is green - 2026-11-29</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 811: the snapshot-worker gate is wired and the harness is green</h1>
+<p class="sub">First measured on 2026-11-29 at version 1.203.15, base commit 61e6f242 (also the tree of <code>origin/main</code>), branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code>, cut from the local lane <code>20261129_2315_TASK-811_row-811-read-its-full-de</code> at the same sha.</p>
+<p class="sub">Reopened by the manager: the fix had landed locally only and <code>origin/main</code> did not carry it. The reopened run re-read main at <code>9f818440</code> (1.203.16, 855 releases), caught the branch up in <code>64b0d2f7</code>, and opened PR #1027. Main then moved to <code>004cfae6</code> (1.203.18, 856 releases); the branch was caught up again in <code>a976a511</code> and lands version 1.203.20, the next free patch above main. The first reading below is kept as it was measured; the readings in order are in the Landing section.</p>
+
+<div class="cards">
+  <div class="card"><b>4 / 1</b><span>harness before the fix (pass / fail)</span></div>
+  <div class="card"><b>5 / 0</b><span>harness after the fix, in the worktree</span></div>
+  <div class="card"><b>5 / 0</b><span>harness on a fresh archive export</span></div>
+  <div class="card"><b>4 / 1</b><span>harness on the broken export (deliberate red)</span></div>
+  <div class="card"><b>102</b><span>LIVE GATE declarations the harness checks</span></div>
+  <div class="card"><b>4</b><span>checks inside the wired snapshot-worker gate</span></div>
+</div>
+
+<h2>What was wrong</h2>
+<p><code>tools/verify-snapshot-worker.mjs</code> declares <code>// HARNESS: LIVE GATE</code> in its header (<code>tools/verify-snapshot-worker.mjs:6</code>), and no script in <code>package.json</code> ran it. The harness contract test (<code>test/harness.test.js:77</code>) walks every file under <code>tools/</code> and <code>harness/</code>, reads that declaration, and requires a <code>verify:*</code> script whose command names the file. The gate was therefore a rumour: red or green, nothing in the repo invoked it.</p>
+<p>The failure was main's own, not this tree's. A bare checkout at 61e6f242 answered 4 pass, 1 fail, with the assertion at <code>test/harness.test.js:96</code> naming <code>tools/verify-snapshot-worker.mjs</code> as a LIVE GATE no script runs. The row detail records the same 4 / 1 from a whole-tree <code>git archive</code> export of 971a4a19, so the red is main's own rather than this tree's.</p>
+
+<h2>The fix</h2>
+<p>Commit <code>c52a21a8</code> adds one script to <code>package.json:40</code>:</p>
+<pre>    "verify:snapshot-worker": "node tools/verify-snapshot-worker.mjs",</pre>
+<p>The harness test and its gate list are untouched. The file was not retired: it runs a real browser round-trip against a live panel (<code>tools/verify-snapshot-worker.mjs:42</code> asks the panel for <code>/core/snapshot-parse-worker.js</code> and expects a 200 carrying <code>JSON.parse</code>; <code>tools/verify-snapshot-worker.mjs:46</code> constructs a Worker in Chromium and posts <code>{id: 7, text: ...}</code> through it). Wiring it is the honest half of the row's choice; dropping the marker would have retired a working gate to hide a red.</p>
+
+<h2>Proof</h2>
+<table>
+  <thead><tr><th>Read</th><th>Where</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td>Harness before the fix</td><td>worktree, branch tip at 61e6f242</td><td class="bad">tests 5, pass 4, fail 1, assertion at <code>test/harness.test.js:96</code> names <code>tools/verify-snapshot-worker.mjs</code></td></tr>
+    <tr><td>Harness after the fix</td><td>worktree at <code>c52a21a8</code></td><td class="ok">tests 5, pass 5, fail 0</td></tr>
+    <tr><td>Harness on a fresh checkout</td><td><code>git archive c52a21a8</code> extracted to a clean scratch directory</td><td class="ok">tests 5, pass 5, fail 0; <code>node tools/verify.mjs --list</code> reads 102 LIVE GATE declarations, all registered</td></tr>
+    <tr><td>Deliberately broken gate still fails</td><td>same export with the <code>verify:snapshot-worker</code> line deleted from <code>package.json</code></td><td class="bad">tests 5, pass 4, fail 1, the same assertion at <code>test/harness.test.js:96</code></td></tr>
+    <tr><td>The wired gate really runs</td><td><code>npm run verify:snapshot-worker</code> on the branch</td><td class="ok">PASS: the worker file serves (status 200), it is the parse worker, the worker answers the frame's id, the parsed value round-trips. RESULT: PASS, 4 checks, 0 failed</td></tr>
+  </tbody>
+</table>
+<p>The broken-export read is the point of the contract: removing the registration turns the harness red again, so the green above is the gate being wired, not the check being weakened or emptied. The fleet count of 102 comes from the runner's own <code>--list</code>, which reads the declarations the harness also reads.</p>
+
+<h2>Reproduction</h2>
+<pre>cd &lt;this worktree&gt;
+node --test test/harness.test.js
+npm run verify:snapshot-worker
+
+# fresh checkout, same answer
+git archive HEAD | tar -x -C &lt;scratch&gt;/fresh
+cd &lt;scratch&gt;/fresh &amp;&amp; node --test test/harness.test.js
+
+# deliberate red: delete the script line, then the same command
+sed -i '/verify:snapshot-worker/d' &lt;scratch&gt;/fresh/package.json
+node --test test/harness.test.js</pre>
+
+<h2>Landing</h2>
+<h3>First run: local merge only</h3>
+<p>The LANDING block for this tree ordered a LOCAL merge into <code>20261129_2315_TASK-811_row-811-read-its-full-de</code> and no push, because that lane had not landed and a remote branch of this tree would be a branch on the shared remote nobody asked for. The first run therefore committed on the branch, merged the branch into the lane locally with <code>--no-ff</code> at <code>bf691728</code> (lane tip <code>aa84cd5b</code>), pushed nothing, opened no PR, spent no version and created no tag. <code>origin/main</code> stayed at 61e6f242.</p>
+<div class="note warnbox">
+<p>Withheld by the first run on purpose: the branch push, the pull request, the squash-and-admin merge and the release tag, under the LANDING rule that says no while the lane is unlanded.</p>
+</div>
+
+<h3>Reopened run: land it on origin/main</h3>
+<p>The manager reopened row 811 because the fix had landed locally only and <code>origin/main</code> did not carry it. The reopened brief orders the landing on main: one PR, squash plus admin, then <code>npm run land:pr</code>, with the version set above main and the tag pushed. Main moved twice while the PR was open, so each reading is kept in the order it was taken.</p>
+<table>
+  <thead><tr><th>Read</th><th>Where</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td>Reopened run, first main read</td><td><code>origin/main</code></td><td><code>9f818440</code>, version 1.203.16, 855 releases</td></tr>
+    <tr><td>First catch-up merge</td><td>branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code></td><td><code>64b0d2f7</code>, no conflict; package.json kept main's 1.203.16 and the snapshot-worker line</td></tr>
+    <tr><td>First version set</td><td>package.json at the branch tip</td><td class="warn">1.203.17, above main's 1.203.16; PR #1027 opened and the branch and tag pushed</td></tr>
+    <tr><td>Reopened run, second main read</td><td><code>origin/main</code> while PR #1027 was open</td><td><code>004cfae6</code>, version 1.203.18, 856 releases; PR read CONFLICTING/DIRTY on package.json</td></tr>
+    <tr><td>Second catch-up merge</td><td>branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code></td><td><code>a976a511</code>; package.json resolved to main's 1.203.18 and the snapshot-worker line kept; the spent v1.203.17 tag deleted locally and on origin</td></tr>
+    <tr><td>Final version set</td><td>package.json at the branch tip</td><td class="ok">1.203.20, above main's 1.203.18; v1.203.19 was already claimed on origin, so the next free patch is 1.203.20 (<code>29b17c14</code>)</td></tr>
+    <tr><td>Harness at the caught-up tip</td><td>this worktree, <code>node --test test/harness.test.js</code></td><td class="ok">tests 5, pass 5, fail 0</td></tr>
+    <tr><td>Pull request</td><td>GitHub, base <code>main</code></td><td>#1027, one PR, squash plus admin</td></tr>
+    <tr><td>Release tag</td><td><code>refs/tags/v1.203.20</code></td><td>annotated at the commit that declares 1.203.20; <code>land:pr</code> moves it onto the merged commit and pushes it</td></tr>
+  </tbody>
+</table>
+<p>What the moves changed: the first reading measured 1.203.15, the reopened run first measured 1.203.16, and main now reads 1.203.18 at 004cfae6, so the landing takes 1.203.20. The 1.203.17 tag was an artifact of the superseded first push and is deleted; 1.203.19 belongs to another lane that already claimed it on origin. The harness counts did not change. The lane is left where it is: its local tip is <code>aa84cd5b</code> and it already carries the branch merge <code>bf691728</code>; nothing was pushed for the lane.</p>
+
+<h2>What this does not claim</h2>
+<ul>
+  <li>The first run spent no version and opened no pull request; the version bump, the pull request and the release tag belong to the reopened run described above.</li>
+  <li>The page does not carry the merge commit or the tag's object sha: a page committed on the branch that a squash merge carries cannot contain the sha of the commit that carries it. The run's closing message names both.</li>
+  <li>The full suite was not run; the row's gate is the focused set plus the harness file, and this page quotes only what was run.</li>
+</ul>
+</main>
+</body>
+</html>
