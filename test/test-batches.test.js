@@ -12,7 +12,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { BATCH_COUNT, BOUNDARIES, batchCommand, planBatches, testFilesOnDisk } from "../tools/test-batches.mjs";
+import { BATCH_COUNT, BOUNDARIES, NO_FORCE_EXIT, batchCommand, planBatches, safeCommand, testFilesOnDisk } from "../tools/test-batches.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const packageJson = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -57,21 +57,30 @@ test("the boundaries are strictly increasing filenames in test/*.test.js", () =>
   for (const cut of BOUNDARIES) assert.match(cut, /^test\/[a-z0-9-]+\.test\.js$/);
 });
 
-test("each batch runs node --test --test-force-exit with exactly its own files", () => {
+test("each batch runs its forced files with --test-force-exit and its network files without", () => {
   const plan = planBatches(ROOT);
+  const rel = (f) => f.replace(/\\/g, "/").replace(`${ROOT.replace(/\\/g, "/")}/`, "");
   for (const b of plan) {
-    const run = batchCommand(b.batch, plan);
-    assert.equal(run.cmd, process.execPath);
-    assert.equal(run.args[0], "--test");
-    assert.ok(run.args.includes("--test-force-exit"), `batch ${b.batch} does not force exit`);
-    const files = run.args.filter((a) => a.endsWith(".test.js"));
-    assert.deepEqual(
-      files.map((f) => f.replace(/\\/g, "/").replace(`${ROOT.replace(/\\/g, "/")}/`, "")),
-      b.files,
-      `batch ${b.batch} does not run exactly its own files`,
-    );
-    // An empty batch would be a gate that reads green and ran nothing.
-    assert.ok(b.files.length > 0, `batch ${b.batch} is empty`);
+    const forced = batchCommand(b.batch, plan);
+    const safe = safeCommand(b.batch, plan);
+    const wantForce = b.files.filter((f) => !NO_FORCE_EXIT.has(f));
+    const wantSafe = b.files.filter((f) => NO_FORCE_EXIT.has(f));
+    if (wantForce.length) {
+      assert.equal(forced.skipped, undefined, `batch ${b.batch} has forced files but no command`);
+      assert.ok(forced.args.includes("--test-force-exit"), `batch ${b.batch} does not force exit its forced half`);
+      assert.deepEqual(forced.args.filter((a) => a.endsWith(".test.js")).map(rel), wantForce, `batch ${b.batch} forced half is not exactly its files`);
+    } else {
+      assert.equal(forced.skipped, true, `batch ${b.batch} has no forced files but built a command`);
+    }
+    if (wantSafe.length) {
+      assert.equal(safe.skipped, undefined, `batch ${b.batch} has network files but no command`);
+      assert.ok(!safe.args.includes("--test-force-exit"), `batch ${b.batch} forces the network half`);
+      assert.deepEqual(safe.args.filter((a) => a.endsWith(".test.js")).map(rel), wantSafe, `batch ${b.batch} network half is not exactly its files`);
+    } else {
+      assert.equal(safe.skipped, true, `batch ${b.batch} has no network files but built a command`);
+    }
+    assert.deepEqual([...forced.files, ...safe.files].sort(), b.files, `batch ${b.batch} does not cover its own files`);
+    assert.ok(forced.files.length + safe.files.length > 0, `batch ${b.batch} is empty`);
   }
 });
 
