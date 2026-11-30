@@ -1,76 +1,93 @@
-# One job, one tree: what a cut does when the task is already in hand
+# One job, one tree: the ROW or the PHRASE decides
 
-A `SPAWN` line names a job, not a directory. Until this rule the panel answered every one of them the same way -
-cut a worktree - so a job that was already in hand got a second tree, a second branch and a second card, and
-neither card could see the other. Measured on this board: `convert-built-in-ladder-pipelines-to-pdl-f76189` and
-`convert-all-seven-built-efe600` were two trees for one job.
+A `SPAWN` line names a job, not a directory. Before this rule the panel asked whether an unfinished tree's task
+text overlapped the new brief, and placed the run there when the words looked close enough. On 2026-11-30 that
+rule was measured three times in one hour: a `SPAWN AS <phrase>` line was placed in ANOTHER row's tree because the
+two briefs shared the words admin, agent, card, detail, fix and json, while the spelled phrase never cut a tree.
+Row 828's worker edited row 797's branch twice and row 818's landed branch once.
 
-Two changes, one rule each.
+The reuse key is the **ROW** or the **PHRASE**, and nothing else.
 
-## 1. The cut reuses an unfinished tree whose task overlaps
+## 1. The ROW: a row that already had a tree
 
-Before `jobs.create` makes a tree, `lib/features/spawn.js` asks `lib/spawn-reuse.js` whether the project already
-holds the tree this job belongs in. The answer is a recommendation, and the cut only takes it under three
-conditions:
+A queue row records the tree its work went to (`row.worktree`, written by `linkTaskRun` when the run starts). A
+later SPAWN carrying the same row - a re-issue after a dead run, or a second dispatch - runs in **that tree**,
+whatever its directory is called and whatever a new brief says. The tree is looked up on the board and in the job
+store, so a row whose tree the scanner has not reached yet is still found.
 
-- **the same project** - a tree of another project is another job;
-- **unfinished** - its branch is not the project's main, the board does not read it as `MERGED`, and it is
-  either ahead of main, dirty, or has a run standing in it. A tree whose work already landed is a tree to sweep,
-  not a place for the next job;
-- **the same task** - at least three shared meaningful words and at least 60% of the smaller task's words
-  (`lib/spawn-reuse.js`, `REUSE_MIN_SHARED` / `REUSE_MIN_SCORE`). The tree's task text is its own name - which is
-  the task's words, see below - plus the prompts of the runs that stood in it, so a tree cut before this rule
-  existed still overlaps on its run's prompt.
+This is the disruption case the board already documents (`docs/using-the-board.md`, "Worktree reuse"): the run
+that was cut off is restarted in the same tree, with its work still there. The no-clean-tree exemption a re-issue
+after a DEAD run gets (`lib/jobs.js` `create`) is unchanged; a key that names a tree with no such exemption is
+refused by the fitness gate (section 3) rather than silently reused.
 
-When all three hold, the run starts in that tree (`existing: true`) and the card says which tree it reused and
-the words that tied them:
+## 2. The PHRASE: the exact directory it names
 
-    reused the unfinished tree <path> (<branch>) instead of cutting a second one - its branch is unmerged
-    and it already carries this task (convert, built, ladder, pipeline, pdl)
+`SPAWN AS <phrase>` names ONE directory: `<phrase>-<tag>`, where the tag is the six-hex identity every cut draws
+(`lib/jobs.js makeWorktree`). The matcher looks for that exact directory name among the board's rows and the job
+store's trees. A match is the tree the phrase names; no word of the brief is consulted.
 
-**A `SPAWN IN` the caller wrote is never overridden.** The rule only answers the question a plain `SPAWN` asks:
-which tree should this job run in.
+- A phrase that names a usable tree runs there (`existing: true`).
+- A phrase that names **no tree in this project** cuts one, named by the phrase. That is the first dispatch under a
+  new phrase, and it is why the phrase is a placement rule rather than a rename.
+- The store lookup is what makes a second dispatch safe in the seconds before the scan sees the first tree: the
+  just-cut tree is already on the job record, so the same phrase cannot cut a twin.
 
-**A tree a live run holds is never shared.** One worker per tree is enforced in `lib/jobs.js`, so a held tree is
-reported rather than used: a second tree is cut, and the card says so, naming the tree it would have reused and
-why it could not:
+## 3. A key that names a tree a worker cannot use is a REFUSAL
 
-    a second tree was cut: <path> (<branch>) already carries this task (its branch is unmerged, 1 commit ahead)
-    and reuse was possible, but a run is live in that tree - one worker per tree
+Cutting a second tree under the same key is the duplication this rule exists to stop, so the cut stops and the
+sentence names **which rule refused** and why:
 
-The note is pushed onto the card as a console line (`lib/jobs.js` `opts.note`) and the origin record carries
-`reused` or `reuseBlocked`, so the fact survives a reload with the rest of the card.
+    the ROW rule refused to cut a second tree: row #828 already had the tree <path> (<branch>), and its branch
+    has landed (MERGED (2 commits)). The row's work is on main - close or requeue the row before another cut...
 
-A spawner built without rows - a tool, a unit test - has nothing to compare against and cuts exactly as before.
+    the PHRASE rule refused to cut a second tree: the phrase `spawnPhraseCut` already names the tree <path>
+    (<branch>), and a live run holds it (job 5962 on thread ...). Wait for job 5962 ... to end (or steer it),
+    then re-issue...
 
-## 2. A freshly cut tree is named after the task's title, in whole words
+The obstacles are the four the panel already knows: a landed branch, a live run holding the tree, a per-round
+review branch (a coder/reviewer pair's second tree), and a tree the fitness gate refuses (uncommitted files, or a
+base main has left far behind). The refusal is raised on a card by `lib/assistant.js`, the same way a held or
+unfit tree already was, and nothing is cut: no tree, no job, no thread.
 
-`lib/tree-slug.js` gives the cut its name. The title is the prompt's first sentence (the line a reader would put
-on a card), and the slug is cut BETWEEN words at 40 characters:
+A row whose recorded directory is not a worktree of this project any more (the checkout, another project, a tree
+that was released, or a path nothing on the board or in the store shows) is not a tree the row **has**. The cut
+says so on the card and falls through to the phrase, or to a fresh tree.
 
-| prompt | tree |
-|---|---|
-| `Convert built-in ladder pipelines to PDL. Then convert the rest.` | `convert-built-in-ladder-pipelines-to-pdl-<tag>` |
-| `Convert all seven built-in ladder pipelines to PDL` | `convert-all-seven-built-in-ladder-<tag>` |
+## The two keys, in order
 
-The old cut took the first 24 characters of the prompt and cut inside a word; the rename took 40 and also cut
-inside one. So one job could be spelled `convert-all-seven-built-efe600` by the cut and
-`convert-built-in-ladder-pipelines-to-pdl-f76189` by the rename - two rules, two spellings, and neither joinable
-to the other. The rename path (`server.js` `worktreeDirName`) now uses the same function, so a tree cut for a
-task and a tree renamed after it are spelled the same way.
+The ROW is asked first, because a row's own work is the safest place for its next dispatch. The PHRASE is the
+fallback when the row records no tree. A phrase spelled for a row that already has a tree does not override that
+tree: the row's record is the work, and the phrase is the name a fresh cut would carry.
 
-A caller holding a better title - a queue row's own words - passes `title` to `jobs.makeWorktree` or
-`jobs.create`, and that is the name the tree gets.
+## What left
+
+`taskWords`, `taskOverlap`, `REUSE_MIN_SHARED` and `REUSE_MIN_SCORE` are gone. The threshold was a judgement over
+ordinary English, and the measured defect is that ordinary English is shared by every pair of panel briefs. The
+brief is still accepted by `reuseDecision` as `task` so a caller cannot mistake its absence for a rule; the
+function documents that it is never read.
 
 ## The proof
 
-`test/spawn-reuse.test.js` drives the real spawner into a real `git worktree` and a stub gateway:
+`test/spawn-reuse.test.js` has a pure half and an integration half.
 
-1. a second `SPAWN` naming an overlapping task runs in the first tree - one directory under `.worktrees`, the
-   run posted into that directory, and the card saying it was reused;
-2. the same second `SPAWN` with a live run holding that tree cuts its own tree and the card says reuse was possible,
-   naming the tree;
-3. a cut from a task title is named in whole words, and two tasks for one job get two readable, different names.
+Pure (`reuseDecision`, no git):
 
-On the parent commit the first two fail exactly as the bug did (`existing` false, no note on the card), which is
-the red half of the record.
+1. three briefs built from the measured words (admin, agent, card, detail, fix, json), against three trees whose
+   names and prompts contain the same words: none of them reuses, and `reuseKeyPaths` names no tree to measure;
+2. the same row re-issued, beside a tree whose words overlap the brief: the row's own tree is the answer;
+3. a phrase that names an exact directory reuses it; a phrase that names nothing cuts one;
+4. a phrase that names a landed tree is refused by the PHRASE rule, and a row whose tree landed is refused by the
+   ROW rule;
+5. a live run in the row's tree is refused by the ROW rule, naming the job and thread; a tree the fitness gate
+   refuses is refused by the key that named it, not silently cut around;
+6. a store record of a phrase's tree is enough before the board has a row, and a row whose recorded tree is gone
+   falls through to the phrase.
+
+Integration (the real spawner, a real `git worktree` and a stub gateway):
+
+7. a queue row carrying a recorded tree, re-issued: the run lands in that tree and no second tree is cut;
+8. two `SPAWN AS spawnPhraseCut` dispatches: the first cuts `spawnPhraseCut-<tag>`, the second, with no board row
+   and the first run settled, reuses that tree from the store.
+
+On the parent commit the first dispatch of a phrase and the row re-issue both cut a second tree, which is the red
+half of the record.

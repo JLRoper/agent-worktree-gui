@@ -71,6 +71,26 @@ export function configureRepo(repo, { name = "Test", email = DEFAULT_EMAIL } = {
   );
 }
 
+// The POSIX shell Git itself runs a hook with. `sh` is not on a plain PowerShell PATH on Windows
+// (Git keeps it under usr/bin, which only Git's own hook runner puts on PATH), so a test that
+// hand-runs a hook borrows Git's shell; without this it gets ENOENT and reports an empty exit 1.
+let gitShPath = null;
+export function gitSh() {
+  if (gitShPath) return gitShPath;
+  try {
+    execFileSync("sh", ["-c", "exit 0"], { stdio: "ignore", windowsHide: true });
+    return (gitShPath = "sh");
+  } catch {}
+  try {
+    const execPath = execFileSync("git", ["--exec-path"], { encoding: "utf8", windowsHide: true }).trim();
+    for (const rel of ["../../../usr/bin/sh.exe", "../../../bin/sh.exe"]) {
+      const candidate = path.resolve(execPath, rel);
+      if (existsSync(candidate)) return (gitShPath = candidate);
+    }
+  } catch {}
+  return (gitShPath = "sh");
+}
+
 // Ask the OS for a port that is free right now, then let go of it. The gap between close and the
 // server's listen is a few milliseconds; a collision fails the boot with EADDRINUSE and the helper
 // reports it instead of hanging.

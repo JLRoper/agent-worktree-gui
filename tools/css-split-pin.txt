@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3381, split sheets 19, split rules 3299
+# sheets 21, rules 3384, split sheets 19, split rules 3302
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2605,18 +2605,21 @@
 |#as-initiatives .init-linkadd .init-linktitle|flex:2 1 200px;
 |#as-initiatives .init-linkadd .init-linkurl|flex:3 1 240px;font-family:var(--tab-font-mono);
 |#as-initiatives .init-linkadd,#as-initiatives .init-linkedit|display:flex;flex-direction:column;gap:var(--tab-s2);margin-top:var(--tab-s2);padding:var(--tab-s2);border:1px solid var(--tab-line);border-radius:var(--tab-r3);background:var(--tab-sunken);
+|#as-initiatives .init-linkaddpress[aria-expanded="true"]|color:var(--tab-ink);border-color:var(--tab-line-strong);
+|#as-initiatives .init-linkaddpress|flex:0 0 auto;
 |#as-initiatives .init-linkdesc|flex:1 1 100%;width:100%;
 |#as-initiatives .init-linkedit|margin-top:0;background:transparent;border-color:var(--tab-line-strong);
 |#as-initiatives .init-links-empty b|display:block;margin-bottom:var(--tab-s1);color:var(--tab-ink-2);font-size:12px;font-weight:600;
 |#as-initiatives .init-links-empty|margin:0 0 var(--tab-s2);padding:var(--tab-s3);border:1px dashed var(--tab-line);border-radius:var(--tab-r3);background:var(--tab-sunken);color:var(--tab-ink-3);font-size:var(--tab-fs-body);line-height:1.55;
 |#as-initiatives .init-links-note|flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--tab-fs-meta);color:var(--tab-ink-3);
 |#as-initiatives .init-linksfold .init-linksbody[hidden]|display:none;
-|#as-initiatives .init-linksfold .init-linkshead|gap:var(--tab-s2);margin:0 0 var(--tab-s2);padding:0 var(--tab-s2) 0 0;border-radius:var(--tab-r2);
+|#as-initiatives .init-linksfold .init-linkshead|flex:1 1 auto;min-width:0;gap:var(--tab-s2);margin:0;padding:0 var(--tab-s2) 0 0;border-radius:var(--tab-r2);
 |#as-initiatives .init-linksfold|min-width:0;margin-top:var(--tab-s4);border-top:1px solid var(--tab-line);padding-top:var(--tab-s3);
 |#as-initiatives .init-linkshead .init-caret|color:var(--tab-ink-3);
 |#as-initiatives .init-linkshead .init-links-count|flex:0 0 auto;font-variant-numeric:tabular-nums;
 |#as-initiatives .init-linkshead .init-sechead-name|flex:0 0 auto;font-weight:600;font-size:12px;color:var(--tab-ink);
 |#as-initiatives .init-linkshead:hover .init-links-note|color:var(--tab-ink-2);
+|#as-initiatives .init-linksheadrow|display:flex;align-items:center;gap:var(--tab-s2);margin:0 0 var(--tab-s2);
 |#as-initiatives .init-links|display:flex;flex-direction:column;min-width:0;
 |#as-initiatives .init-link|display:flex;flex-direction:column;gap:var(--tab-s1);min-width:0;padding:var(--tab-s2) var(--tab-s2) var(--tab-s2) var(--tab-s2);border-left:2px solid var(--tab-line-strong);border-bottom:1px solid var(--tab-line);
 |#as-initiatives .init-meta .as-help|margin:0;max-width:68ch;font-size:var(--tab-fs-meta);line-height:1.5;color:var(--tab-ink-3);

@@ -313,7 +313,7 @@ test("a coder and a reviewer hold two trees on one lineage without either being 
   assert.match(stage.reason, /this tree is the reviewer's in a stage loop with the coder's tree /);
   assert.match(stage.reason, /round 1 anchored at 1a2b3c4/);
   assert.match(stage.reason, /neither is the other's duplicate/);
-  assert.doesNotMatch(pre.body.reason || "", /reused the unfinished tree/, "a stage pair is not reported as a reuse of the coder's tree");
+  assert.doesNotMatch(pre.body.reason || "", /reused the tree/, "a stage pair is not reported as a reuse of the coder's tree");
 
   // And the coder's tree is not told it is the reviewer either.
   const coderPre = await ask(p, { tree: p.trees.coder });

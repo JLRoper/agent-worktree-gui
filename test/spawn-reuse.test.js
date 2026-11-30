@@ -1,20 +1,17 @@
-// One job, one tree.
+// One job, one tree: the ROW or the PHRASE, never words shared between two briefs.
 //
-// A SPAWN names a job, not a directory, and the panel used to cut a tree for it every time. Two trees for one
-// job is the failure this file pins: measured on this board, `convert-built-in-ladder-pipelines-to-pdl-f76189`
-// and `convert-all-seven-built-efe600` were cut for the same work, and neither card could see the other.
+// A SPAWN names a job, not a directory. The rule this file pins was measured on 2026-11-30: three `SPAWN AS`
+// lines were placed in OTHER rows' trees because the briefs shared the words admin, agent, card, detail, fix and
+// json, while the spelled phrase never cut a tree. Row 828's worker edited row 797's branch twice and row 818's
+// landed branch once. A shared word is not a key; a row and a phrase are.
 //
-// The proof is driven through the REAL spawner (lib/features/spawn.js `assistantSpawnRun` -> lib/jobs.js
-// `create` -> a real `git worktree add`), so what is asserted is a tree on disk and a run posted into it, not a
-// flag set by the test:
+// The pure half drives `reuseDecision` with no git at all: three overlapping briefs, a re-issued row, a phrase
+// that names a tree, a phrase that names nothing, a landed tree, a held tree and an unfit tree. The integration
+// half drives the REAL spawner (lib/features/spawn.js `assistantSpawnRun` -> lib/jobs.js `create` -> a real
+// `git worktree add`) through the two placements that matter:
 //
-//   1. a second SPAWN whose task overlaps a free, unmerged tree runs IN that tree (`existing: true`, no second
-//      directory) and the card says it was reused;
-//   2. when a live run holds that tree, a second tree IS cut - the one-worker-per-tree rule - and the card says
-//      reuse was possible and names the tree it would have been;
-//   3. a freshly cut tree is named after the task's TITLE in whole words, so two tasks for one job cannot read as
-//      two unrelated trees: `convert-built-in-ladder-pipelines-to-pdl` and `convert-all-seven-built-in-ladder`,
-//      never a name cut inside a word.
+//   1. a queue row re-issued runs in the tree the ROW itself records, even when another tree's words overlap it;
+//   2. a `SPAWN AS <phrase>` whose tree is only in the job store (the scan has not seen it yet) reuses that tree.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -26,10 +23,184 @@ import { Jobs } from "../lib/jobs.js";
 import { Assistant } from "../lib/assistant.js";
 import { createSpawn } from "../lib/features/spawn.js";
 import { taskTitle, treeSlug } from "../lib/tree-slug.js";
+import { phraseTreeName, reuseDecision, reuseKeyPaths, REUSE_RULES } from "../lib/spawn-reuse.js";
+import { addTask, writeQueueFile } from "../lib/assistant/queue.js";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
 
-// ---- a stub gateway: it records every run it is asked to start, and never finishes one -------------------
+// ---- the pure half: a project, three trees and job summaries --------------------------------------------
+const PROJECT = { name: "demo", path: "/repos/demo", mainBranch: "main" };
+const treeRow = (name, tag, extra = {}) => ({
+  path: `/repos/demo/.worktrees/${name}-${tag}`,
+  branch: `wtgui/${name}-${tag}`,
+  verdict: "UNMERGED (2 commits)",
+  ahead: 2,
+  dirty: 0,
+  untracked: 0,
+  project: "demo",
+  ...extra,
+});
+const jobIn = (tree, extra = {}) => ({
+  id: `job-${String(tree.path).split("/").pop()}`,
+  status: "done",
+  cwd: tree.path,
+  worktreePath: tree.path,
+  branch: tree.branch,
+  prompt: "work already done in this tree",
+  ...extra,
+});
+
+// The three briefs from the measured defect: every pair shares the ordinary English a matcher used to call a task.
+const GENERIC = ["admin", "agent", "card", "detail", "fix", "json"];
+const BRIEFS = [
+  "Fix the admin agent card detail json in the panel",
+  "The agent card detail fix for json admin",
+  "Admin detail json: fix the agent card",
+];
+const THREE = [
+  treeRow("fix-admin-agent-card", "aaa111"),
+  treeRow("fix-agent-card-detail", "bbb222"),
+  treeRow("json-admin-detail-fix", "ccc333"),
+];
+
+// ---------------------------------------------------------------------------------------------
+// 1. three briefs that share generic words reuse nothing
+// ---------------------------------------------------------------------------------------------
+test("three briefs that share generic words reuse nothing, because neither a row nor a phrase names a tree", () => {
+  const jobs = THREE.map((tree) => jobIn(tree, { prompt: `fix the admin agent card detail json in ${tree.branch}` }));
+  for (const brief of BRIEFS) {
+    const decision = reuseDecision({ task: brief, rows: THREE, jobs, project: PROJECT, mainBranch: "main" });
+    assert.equal(decision.reuse, null, `no tree may be reused for: ${brief}`);
+    assert.equal(decision.refusal, null, "and nothing is refused: the cut is free to make a fresh tree");
+    assert.equal(decision.note, "", "and the card says nothing about a reuse that did not happen");
+  }
+  assert.deepEqual(reuseKeyPaths({ rows: THREE, jobs, project: PROJECT }), [], "no key, no tree measured");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 2. the same row re-issued reuses its own tree, not the tree whose words overlap
+// ---------------------------------------------------------------------------------------------
+test("the same row re-issued reuses the tree the row records, never a tree whose words overlap", () => {
+  const mine = treeRow("row828OnMain", "78d7f9");
+  const other = THREE[1];
+  const rows = [other, mine];
+  const jobs = [jobIn(other, { prompt: "fix the admin agent card detail json" })];
+
+  const decision = reuseDecision({ task: BRIEFS[0], row: { id: 828, worktree: mine.path }, rows, jobs, project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.rule, REUSE_RULES.ROW);
+  assert.equal(decision.reuse?.path, mine.path, "the row's own tree, not the overlapping one");
+  assert.equal(decision.reuse?.branch, mine.branch);
+  assert.match(decision.note, /reused the tree row #828 already had/);
+  assert.match(decision.note, /a second tree was not cut/);
+
+  // The phrase is a FALLBACK, not an override: a spelled phrase names no tree here, and the row's tree still wins.
+  const withPhrase = reuseDecision({ task: BRIEFS[0], phrase: "spawnPhraseCut", row: { id: 828, worktree: mine.path }, rows, jobs, project: PROJECT, mainBranch: "main" });
+  assert.equal(withPhrase.reuse?.path, mine.path);
+  assert.equal(withPhrase.rule, REUSE_RULES.ROW);
+});
+
+// ---------------------------------------------------------------------------------------------
+// 3. the phrase names one exact directory; names none means a fresh cut
+// ---------------------------------------------------------------------------------------------
+test("a phrase reuses the exact directory it names, and a phrase that names no tree is a fresh cut", () => {
+  const mine = treeRow("spawnPhraseCut", "983d11");
+  const rows = [mine];
+  assert.match("spawnPhraseCut-983d11", phraseTreeName("spawnPhraseCut"));
+  assert.equal(phraseTreeName("spawn phrase"), null, "a phrase is one camelCase token");
+
+  const reuse = reuseDecision({ phrase: "spawnPhraseCut", rows, project: PROJECT, mainBranch: "main" });
+  assert.equal(reuse.rule, REUSE_RULES.PHRASE);
+  assert.equal(reuse.reuse?.path, mine.path);
+  assert.match(reuse.note, /reused the tree the phrase `spawnPhraseCut` already names/);
+
+  const fresh = reuseDecision({ phrase: "spawnPhraseCut", rows: [treeRow("anotherTask", "abc999")], project: PROJECT, mainBranch: "main" });
+  assert.equal(fresh.reuse, null);
+  assert.equal(fresh.refusal, null);
+  assert.equal(fresh.note, "", "a phrase that names no tree cuts one, and says nothing");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 4. a key that names a landed tree is refused BY NAME, and the sentence says which rule
+// ---------------------------------------------------------------------------------------------
+test("a phrase that names a landed tree is refused by the PHRASE rule", () => {
+  const landed = treeRow("spawnPhraseCut", "983d11", { verdict: "MERGED (3 commits)", ahead: 0 });
+  const decision = reuseDecision({ phrase: "spawnPhraseCut", rows: [landed], project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.reuse, null);
+  assert.equal(decision.refusal?.rule, REUSE_RULES.PHRASE);
+  assert.equal(decision.refusal?.code, "reuse_phrase_landed");
+  assert.match(decision.refusal.reason, /PHRASE rule refused/);
+  assert.match(decision.refusal.reason, /has landed/);
+  assert.match(decision.refusal.remedy, /one phrase names one tree/);
+});
+
+test("a row whose own tree has landed is refused by the ROW rule", () => {
+  const landed = treeRow("row828OnMain", "78d7f9", { verdict: "MERGED (1 commit)", ahead: 0 });
+  const decision = reuseDecision({ row: { id: 828, worktree: landed.path }, rows: [landed], project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.reuse, null);
+  assert.equal(decision.refusal?.rule, REUSE_RULES.ROW);
+  assert.equal(decision.refusal?.code, "reuse_row_landed");
+  assert.match(decision.refusal.reason, /ROW rule refused/);
+  assert.match(decision.refusal.remedy, /close or requeue the row/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// 5. a tree that cannot take a worker is a refusal, not a silent second tree
+// ---------------------------------------------------------------------------------------------
+test("a live run in the row's tree is refused by the ROW rule, naming the holder", () => {
+  const mine = treeRow("row828OnMain", "78d7f9");
+  const jobs = [jobIn(mine, { id: "job-5962", status: "running", thread: "thread-abc" })];
+  const decision = reuseDecision({ row: { id: 828, worktree: mine.path }, rows: [mine], jobs, project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.reuse, null);
+  assert.equal(decision.refusal?.code, "reuse_row_held");
+  assert.match(decision.refusal.reason, /ROW rule refused/);
+  assert.match(decision.refusal.reason, /job-5962 on thread thread-abc/);
+  assert.match(decision.refusal.remedy, /wait for/);
+});
+
+test("a tree the fitness gate refuses is a refusal by the key that named it, not a fresh cut", () => {
+  const mine = treeRow("spawnPhraseCut", "983d11");
+  const decision = reuseDecision({
+    phrase: "spawnPhraseCut",
+    rows: [mine],
+    project: PROJECT,
+    mainBranch: "main",
+    unfit: () => "3 uncommitted files",
+  });
+  assert.equal(decision.reuse, null);
+  assert.equal(decision.refusal?.rule, REUSE_RULES.PHRASE);
+  assert.equal(decision.refusal?.code, "reuse_phrase_unfit");
+  assert.match(decision.refusal.reason, /PHRASE rule refused/);
+  assert.match(decision.refusal.reason, /3 uncommitted files/);
+  assert.match(decision.refusal.remedy, /commit or discard/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// 6. the store's own record of the phrase's tree is enough (the scan has not seen it yet)
+// ---------------------------------------------------------------------------------------------
+test("the store record of a phrase's tree is enough to reuse it before the board has a row", () => {
+  const justCut = { path: "/repos/demo/.worktrees/spawnPhraseCut-abc123", branch: "wtgui/spawnPhraseCut-abc123" };
+  const jobs = [jobIn(justCut, { id: "job-1", status: "done" })];
+  const decision = reuseDecision({ phrase: "spawnPhraseCut", rows: [], jobs, project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.rule, REUSE_RULES.PHRASE);
+  assert.equal(decision.reuse?.path, justCut.path);
+  assert.deepEqual(reuseKeyPaths({ phrase: "spawnPhraseCut", rows: [], jobs }), [justCut.path]);
+});
+
+test("a row whose recorded tree is gone falls through to the phrase instead of blocking the cut", () => {
+  const mine = treeRow("spawnPhraseCut", "983d11");
+  const decision = reuseDecision({
+    phrase: "spawnPhraseCut",
+    row: { id: 830, worktree: "/repos/demo/.worktrees/removed-old-abcdef" },
+    rows: [mine],
+    project: PROJECT,
+    mainBranch: "main",
+  });
+  assert.equal(decision.reuse?.path, mine.path, "the phrase's tree still places the work");
+  assert.equal(decision.rule, REUSE_RULES.PHRASE);
+  assert.match(decision.note, /no longer on the board or in the job store/);
+});
+
+// ---- the integration half: the REAL spawner ----------------------------------------------------------------
 async function stubGateway() {
   const posts = [];
   const server = createServer((req, res) => {
@@ -69,7 +240,6 @@ async function stubGateway() {
   };
 }
 
-// ---- a repository, and one tree of it already cut and carrying a commit -----------------------------------
 function repo(dir) {
   const tree = slash(path.join(dir, "demo"));
   mkdirSync(tree, { recursive: true });
@@ -92,13 +262,13 @@ function cutTree(r, name, tag) {
   const dir = slash(path.join(r.tree, ".worktrees", `${name}-${tag}`));
   const branch = `wtgui/${name}-${tag}`;
   r.git("worktree", "add", "-q", "-b", branch, dir);
-  writeFileSync(path.join(dir, "ladder.txt"), "work\n");
+  writeFileSync(path.join(dir, "work.txt"), "work\n");
   r.git("-C", dir, "add", "-A");
-  r.git("-C", dir, "commit", "-q", "-m", "the ladder, converted");
+  r.git("-C", dir, "commit", "-q", "-m", "the work");
   return {
     dir,
     branch,
-    row: { path: dir, branch, verdict: "UNMERGED (1 commit)", ahead: 1, dirty: 0, untracked: 0, live: false },
+    row: { path: dir, branch, verdict: "UNMERGED (1 commit)", ahead: 1, dirty: 0, untracked: 0, live: false, project: "demo" },
   };
 }
 
@@ -138,93 +308,102 @@ async function panel(t) {
   });
 
   const record = (job) => jobs.jobs.get(job.id);
-  const hold = (job) => {
+  // End a run in the store without pretending the gateway did: the gateway is a stub, and what the matcher reads is
+  // the panel's own record. Its timers are cleared so a poll cannot put the card back to running.
+  const settle = (job) => {
     const rec = record(job);
-    if (rec) rec.status = "running";
+    if (!rec) return rec;
+    for (const timer of [rec.timer, rec.poller, rec.textTimer, rec.statsTimer]) {
+      clearTimeout(timer);
+      clearInterval(timer);
+    }
+    rec.status = "done";
     return rec;
   };
   const trees = () => readdirSync(path.join(r.tree, ".worktrees")).sort();
   const cardText = (job) => (record(job)?.lines || []).map((l) => String(l.text || "")).join("\n");
-  return { dir, gw, r, project, rows, jobs, assistant, record, hold, trees, cardText };
+  return { dir, gw, r, project, rows, jobs, assistant, record, settle, trees, cardText };
 }
 
-const FIRST = "convert-built-in-ladder-pipelines-to-pdl";
-const SECOND = "convert-all-seven-built-in-ladder-pipelines";
-
 // ---------------------------------------------------------------------------------------------
-// 1. a second SPAWN for an overlapping task lands in the first tree, and the card says so
+// 7. a re-issued queue row runs in the tree the row itself records
 // ---------------------------------------------------------------------------------------------
-
-test("a second SPAWN naming an overlapping task runs in the tree the first one already has", async (t) => {
+test("a spawn for a re-issued row runs in the tree the row records, not in a tree its brief overlaps", async (t) => {
   const p = await panel(t);
-  const first = cutTree(p.r, FIRST, "f76189");
-  p.rows.push(first.row);
+  const mine = cutTree(p.r, "row828OnMain", "78d7f9");
+  const other = cutTree(p.r, "fix-agent-card-detail", "bbb222");
+  p.rows.push(mine.row, other.row);
+  // The other tree is what the OLD matcher would have picked: its name is the brief's own words. It stays untouched,
+  // and nothing in the brief may pull the worker into it.
+  const rec = p.assistant.assistantRecord("assistant-1");
+  assert.ok(rec, "the primary assistant record");
+  const file = p.assistant.queuePathOf(rec);
+  const added = addTask([], { title: "Unattached agents card re-expands on a hard refresh", worktree: mine.dir, project: "demo" }, { nextId: 828 });
+  writeQueueFile(file, added.tasks, added.nextId);
 
-  const job = await p.assistant.startSpawn({ project: "demo", prompt: "Convert all seven built-in ladder pipelines to PDL" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ taskId: 828, project: "demo", prompt: "Fix the admin agent card detail json in the panel" }, { source: "assistant" });
+  const made = p.record(job);
 
-  const rec = p.record(job);
-  assert.equal(rec.existing, true, "the run was attached to a tree instead of cutting one");
-  assert.equal(slash(rec.cwd), first.dir, "and the tree it attached to is the one that already carries the task");
-  assert.equal(slash(rec.ownerPath), first.dir);
-  assert.deepEqual(p.trees(), [`${FIRST}-f76189`], "no second tree was cut");
-  assert.equal(p.gw.posts.length, 1);
-  assert.equal(slash(p.gw.posts[0].cwd), first.dir, "the worker was posted into that tree, not the project checkout");
-
-  assert.match(p.cardText(job), /reused the unfinished tree/, "the card says the tree was reused");
-  assert.ok(p.cardText(job).includes(first.dir), `the card names the tree: ${p.cardText(job)}`);
-  assert.ok(p.cardText(job).includes(first.branch), "and its branch");
-  assert.equal(rec.origin.reused?.path, first.dir, "the origin record carries the reuse, not only the console text");
-  assert.ok(rec.origin.reused.shared.includes("pipeline"), "the shared words are the task's own");
-  assert.ok(rec.origin.reused.shared.includes("convert"));
+  assert.equal(made.existing, true, "the run attached to a tree rather than cutting one");
+  assert.equal(slash(made.cwd), mine.dir, "the tree the ROW records");
+  assert.equal(slash(made.ownerPath), mine.dir);
+  assert.equal(p.trees().length, 2, "no second tree was cut");
+  assert.equal(slash(p.gw.posts.at(-1).cwd), mine.dir, "the worker was posted into that tree");
+  assert.match(p.cardText(job), /reused the tree row #828 already had/);
+  assert.ok(p.cardText(job).includes(mine.dir), "and the card names it");
+  assert.equal(made.origin.reused?.path, mine.dir);
+  assert.equal(made.origin.reused?.rule, "row");
 });
 
 // ---------------------------------------------------------------------------------------------
-// 2. the tree a live run holds is reported, and a second tree is cut rather than sharing it
+// 8. a phrase whose tree is only in the store reuses it (no board row yet)
 // ---------------------------------------------------------------------------------------------
-
-test("a SPAWN for an overlapping task cuts its own tree when the first one is held, and says reuse was possible", async (t) => {
+test("a SPAWN AS phrase reuses the tree the store shows under its own name, before the scan sees it", async (t) => {
   const p = await panel(t);
-  const first = cutTree(p.r, FIRST, "f76189");
-  p.rows.push(first.row);
+  const first = await p.assistant.startSpawn({ project: "demo", prompt: "Cut the phrase tree", phrase: "spawnPhraseCut" }, { source: "assistant" });
+  const cut = p.record(first);
+  const tree = slash(cut.worktreePath);
+  assert.match(path.basename(tree), /^spawnPhraseCut-[0-9a-f]{6}$/, "the first cut is named by the phrase");
 
-  // The same job, started into the tree it already has: a live run, held open.
-  const held = await p.assistant.startSpawn(
-    { existing: true, target: first.dir, prompt: "Convert built-in ladder pipelines to PDL" },
-    { source: "assistant" },
-  );
-  p.hold(held);
-  const asked = p.gw.posts.length;
+  // The run is over; the store still shows the tree, and the board has no row for it yet.
+  p.settle(first);
+  assert.equal(p.rows.length, 0, "no scanned row names the tree");
 
-  const job = await p.assistant.startSpawn({ project: "demo", prompt: "Convert all seven built-in ladder pipelines to PDL" }, { source: "assistant" });
-  const rec = p.record(job);
+  const second = await p.assistant.startSpawn({ project: "demo", prompt: "The same phrase, a second dispatch", phrase: "spawnPhraseCut" }, { source: "assistant" });
+  const made = p.record(second);
 
-  assert.equal(rec.existing, false, "the held tree was not shared - one worker per tree");
-  assert.equal(p.trees().length, 2, "a second tree was cut");
-  assert.notEqual(slash(rec.worktreePath), first.dir);
-  assert.ok(slash(rec.worktreePath).startsWith(`${p.r.tree}/.worktrees/`), "and it is a tree of this project");
-  assert.equal(p.gw.posts.length, asked + 1);
-
-  const card = p.cardText(job);
-  assert.match(card, /a second tree was cut/, "the card says a second tree was cut");
-  assert.match(card, /reuse was possible/, "and that reuse was possible");
-  assert.ok(card.includes(first.dir), `naming the tree that already carries the task: ${card}`);
-  assert.equal(rec.origin.reuseBlocked?.path, first.dir);
-
-  // The held tree is untouched by the second run.
-  assert.equal(slash(p.record(held).cwd), first.dir);
+  assert.equal(made.existing, true, "the phrase's own tree was reused");
+  assert.equal(slash(made.cwd), tree);
+  assert.equal(p.trees().length, 1, "no second tree was cut");
+  assert.match(p.cardText(second), /reused the tree the phrase `spawnPhraseCut` already names/);
+  assert.ok(p.cardText(second).includes(tree));
+  assert.equal(made.origin.reused?.path, tree);
+  assert.equal(made.origin.reused?.rule, "phrase");
 });
 
 // ---------------------------------------------------------------------------------------------
-// 3. a fresh tree is named after the task's title, in whole words
+// 9. a phrase that names nothing cuts one, under the phrase
 // ---------------------------------------------------------------------------------------------
+test("a SPAWN AS phrase that names no tree cuts one, named by the phrase", async (t) => {
+  const p = await panel(t);
+  const job = await p.assistant.startSpawn({ project: "demo", prompt: "A brand new phrase", phrase: "spawnPhraseCut" }, { source: "assistant" });
+  const rec = p.record(job);
+  assert.equal(rec.existing, false);
+  assert.match(path.basename(slash(rec.worktreePath)), /^spawnPhraseCut-[0-9a-f]{6}$/);
+  assert.equal(p.trees().length, 1);
+  assert.doesNotMatch(p.cardText(job), /reused the tree/, "nothing was reused");
+});
 
+// ---------------------------------------------------------------------------------------------
+// 10. a fresh tree is named after the task's title, in whole words
+// ---------------------------------------------------------------------------------------------
 test("a tree cut from a task title is named in whole, readable words", async (t) => {
   const p = await panel(t);
   const a = await p.jobs.makeWorktree(p.r.tree, "Convert built-in ladder pipelines to PDL. Then convert the rest of the ladders.");
   const b = await p.jobs.makeWorktree(p.r.tree, "Convert all seven built-in ladder pipelines to PDL");
   const dirOf = (made) => path.basename(made.path).replace(/-[0-9a-f]{6}$/, "");
 
-  assert.equal(dirOf(a), FIRST, "the cut name is the task's title, to the end of the first sentence");
+  assert.equal(dirOf(a), "convert-built-in-ladder-pipelines-to-pdl", "the cut name is the task's title, to the end of the first sentence");
   assert.equal(dirOf(b), "convert-all-seven-built-in-ladder", "the longer title is cut between words, at the budget");
   assert.notEqual(dirOf(a), dirOf(b), "two tasks for one job cannot read as one truncated name");
 
@@ -235,8 +414,6 @@ test("a tree cut from a task title is named in whole, readable words", async (t)
     assert.ok(name.length <= 40, `the name stays inside the budget: ${name}`);
   }
 
-  // A caller holding a better title names the tree with it (a queue row's own words), and the branch and the
-  // directory agree.
   const made = await p.jobs.makeWorktree(p.r.tree, "the rendered stage prompt, which is boilerplate", { title: "Port the flavour roster" });
   assert.equal(path.basename(made.path).replace(/-[0-9a-f]{6}$/, ""), "port-the-flavour-roster");
   assert.equal(made.branch, `wtgui/${path.basename(made.path)}`);
@@ -247,6 +424,6 @@ test("the title is the prompt's first sentence, and a dotted token is never spli
   assert.equal(taskTitle("LANDING: cut the tree\n\nmore words"), "LANDING: cut the tree");
   assert.equal(taskTitle("Fix lib/jobs.js: the cut"), "Fix lib/jobs.js: the cut", "a dotted file name is not a sentence end");
   assert.equal(taskTitle("  ## Fix the cut  "), "Fix the cut");
-  assert.equal(treeSlug("Convert built-in ladder pipelines to PDL"), FIRST);
+  assert.equal(treeSlug("Convert built-in ladder pipelines to PDL"), "convert-built-in-ladder-pipelines-to-pdl");
   assert.equal(treeSlug(""), "agent");
 });

@@ -4318,6 +4318,36 @@
   const initLinkBusy = new Set(); // initiative ids with a link write in flight, so a double press is one write
   let initLinkArm = ""; // the link id whose Delete has been pressed once and waits for the second
   let initLinkDrag = ""; // the link id a drag started on, cleared when the drag ends
+  let initLinkAddOpen = []; // the initiative ids whose Add form the reader opened - the form is NOT drawn until then
+
+  // THE ADD FORM'S BOOK (public/core/link-add.js). The module owns the two presses and the save's close; this file owns
+  // the array and the caret. A page that somehow loaded assistant.js without the module still draws the form closed
+  // and still toggles it (the fallback is the same rule), rather than throwing on the first card.
+  const linkAddRule = () => (globalThis.wtLinkAdd && typeof globalThis.wtLinkAdd.press === "function" ? globalThis.wtLinkAdd : null);
+  function initLinkAddShown(id) {
+    const api = linkAddRule();
+    return api && typeof api.isOpen === "function" ? api.isOpen(initLinkAddOpen, id) : initLinkAddOpen.map(String).includes(String(id));
+  }
+  function initLinkAddPress(id) {
+    const api = linkAddRule();
+    if (api && typeof api.press === "function") {
+      const next = api.press(initLinkAddOpen, id);
+      initLinkAddOpen = Array.isArray(next.ids) ? next.ids : [];
+      return String(next.focus || "") === String(id);
+    }
+    const key = String(id);
+    if (initLinkAddOpen.map(String).includes(key)) {
+      initLinkAddOpen = initLinkAddOpen.filter((x) => String(x) !== key);
+      return false;
+    }
+    initLinkAddOpen = [...initLinkAddOpen, key];
+    return true;
+  }
+  function initLinkAddClose(id) {
+    const api = linkAddRule();
+    initLinkAddOpen = api && typeof api.close === "function" ? api.close(initLinkAddOpen, id) : initLinkAddOpen.filter((x) => String(x) !== String(id));
+  }
+  const initLinkCardChip = (init) => (globalThis.wtLinkAdd && typeof globalThis.wtLinkAdd.cardChip === "function" ? globalThis.wtLinkAdd.cardChip(init) : null);
 
   const linkKinds = () => (Array.isArray(initDoc?.caps?.linkKinds) && initDoc.caps.linkKinds.length ? initDoc.caps.linkKinds : LINK_KIND_FALLBACK);
   const linkKindOf = (url) => (globalThis.wtLinkKind && typeof globalThis.wtLinkKind.kindOf === "function" ? globalThis.wtLinkKind.kindOf(url) : "unknown");
@@ -4415,17 +4445,12 @@
           <span>What belongs: the ticket this work started from, the pull request that ships it, the document that explains it. Each row takes a title, the http(s) url, a description, and the kind that says which of the three it is - the url's own kind is detected and you confirm it.</span>
         </div>`;
     const bodyId = `init-links-body-${String(init.id)}`;
-    return `<section class="init-linksfold${open ? "" : " is-folded"}" data-init-links="${esc(init.id)}" aria-label="${esc(`links on ${init.title}`)}">
-      <button type="button" class="init-proj init-foldhead init-linkshead" data-init-links-fold="${esc(init.id)}" aria-expanded="${open ? "true" : "false"}" aria-controls="${esc(bodyId)}" title="${open ? "fold the links - the head keeps the count, and a link filed while it is folded only moves the count" : "unfold the links - the list and the Add form come back, and the draft you left is still in it"}">
-        <span class="init-caret" aria-hidden="true">${open ? "▾" : "▸"}</span>
-        <span class="init-sechead-name">Links</span>
-        <span class="chip init-links-count${count ? "" : " is-zero"}" data-init-links-count="${esc(init.id)}" title="${esc(`${count} link${count === 1 ? "" : "s"} on this initiative - the section holds ${capLinks}, and a full section refuses rather than dropping the oldest`)}">${count}</span>
-        <span class="as-hint init-links-note">${open ? countLine || "tickets, pull requests, documents" : `${countLine || "no links yet"} - press to unfold`}</span>
-      </button>
-      <div class="init-linksbody" id="${esc(bodyId)}"${open ? "" : " hidden"}>
-        ${list}
-        ${status ? `<div class="init-link-status${status.bad ? " is-bad" : ""}" role="status">${esc(status.text)}</div>` : ""}
-        <div class="init-linkadd" data-init-linkform="${esc(init.id)}">
+    const formId = `init-linkadd-${String(init.id)}`;
+    const addOpen = initLinkAddShown(init.id);
+    // THE ADD FORM IS A DISCLOSURE, NOT THE SECTION'S PERMANENT FURNITURE (row 831). The Links head carries the way in:
+    // one press on Add draws the form under the list and puts the caret in its title, a second press closes it, and a
+    // save closes it too - the section's own head still opens the section without a form nobody asked for.
+    const addForm = `<div class="init-linkadd" id="${esc(formId)}" data-init-linkform="${esc(init.id)}">
           <div class="init-link-write-row">
             <input type="text" class="init-notefield init-linktitle" data-init-linkfield="addTitle" maxlength="${capTitle}" spellcheck="false" aria-label="${esc(`title for a link on ${init.title}`)}" placeholder="title - what this points at" value="${esc(draft.title)}"${blocked ? " disabled" : ""}>
             <input type="text" class="init-notefield init-linkurl" data-init-linkfield="addUrl" maxlength="${capUrl}" spellcheck="false" aria-label="link url - http(s) only" placeholder="https://..." value="${esc(draft.url)}"${blocked ? " disabled" : ""}>
@@ -4436,7 +4461,21 @@
             <button type="button" class="init-mini primary init-linksave" data-init-linksave="${esc(init.id)}"${blocked || busy ? " disabled" : ""} title="file this link - the kind chip is the one that saves, so confirm or change it first">Add link</button>
             <span class="as-hint init-link-cap" data-init-link-cap>${capTitle} title / ${capDescription} description / ${capUrl} url - kind required, over-cap refused</span>
           </div>
-        </div>
+        </div>`;
+    return `<section class="init-linksfold${open ? "" : " is-folded"}" data-init-links="${esc(init.id)}" aria-label="${esc(`links on ${init.title}`)}">
+      <div class="init-linksheadrow">
+        <button type="button" class="init-proj init-foldhead init-linkshead" data-init-links-fold="${esc(init.id)}" aria-expanded="${open ? "true" : "false"}" aria-controls="${esc(bodyId)}" title="${open ? "fold the links - the head keeps the count, and a link filed while it is folded only moves the count" : "unfold the links - the list comes back, and the draft you left is still in it"}">
+          <span class="init-caret" aria-hidden="true">${open ? "▾" : "▸"}</span>
+          <span class="init-sechead-name">Links</span>
+          <span class="chip init-links-count${count ? "" : " is-zero"}" data-init-links-count="${esc(init.id)}" title="${esc(`${count} link${count === 1 ? "" : "s"} on this initiative - the section holds ${capLinks}, and a full section refuses rather than dropping the oldest`)}">${count}</span>
+          <span class="as-hint init-links-note">${open ? countLine || "tickets, pull requests, documents" : `${countLine || "no links yet"} - press to unfold`}</span>
+        </button>
+        <button type="button" class="init-mini init-linkaddpress${addOpen ? " is-open" : ""}" data-init-linkaddpress="${esc(init.id)}" aria-expanded="${addOpen ? "true" : "false"}"${blocked ? " disabled" : ""} title="${blocked ? "filing a link is refused on this card - your tier, or the store, says no writes" : addOpen ? "close the Add form - a saved link closes it too, and the draft you leave stays here" : "file a link on this initiative - this press draws the form and puts the caret in its title"}">${addOpen ? "Close" : "Add"}</button>
+      </div>
+      <div class="init-linksbody" id="${esc(bodyId)}"${open ? "" : " hidden"}>
+        ${list}
+        ${status ? `<div class="init-link-status${status.bad ? " is-bad" : ""}" role="status">${esc(status.text)}</div>` : ""}
+        ${addOpen ? addForm : ""}
       </div>
     </section>`;
   }
@@ -4455,6 +4494,12 @@
     const host = as$("as-initiatives");
     const key = linkId == null ? String(initId) : `${initId}|${linkId}`;
     return host ? host.querySelector(`[data-init-linkform="${CSS.escape(key)}"]`) : null;
+  }
+  // The Add form's title: the field the Add press puts the caret in. A function, not a selector at the call site, so
+  // the focused field and the drawn form are the same initiative's by construction.
+  function initLinkAddTitle(initId) {
+    const form = initLinkForm(initId);
+    return form ? form.querySelector('[data-init-linkfield="addTitle"]') : null;
   }
   function initLinkValues(initId, linkId = null) {
     const form = initLinkForm(initId, linkId);
@@ -4494,6 +4539,10 @@
       adoptInitiatives(d);
       initLinkDraft.delete(String(id));
       initLinkArm = "";
+      // A SAVED LINK CLOSES THE FORM (public/core/link-add.js `close`). The status line under the list carries the
+      // answer, so the reader still reads what was filed; a duplicate is not a save - the section kept the earlier row,
+      // and the form stays open on the words that need changing.
+      if (!d.duplicate) initLinkAddClose(id);
       const saved = d.link || {};
       setLinkStatus(
         id,
@@ -4850,6 +4899,11 @@
     // only on the title card is what made the title slide left by their width on the press that unfolded it.
     const glyphHtml = `<span class="init-glyph" aria-hidden="true"${route.dots.length ? ` title="${esc(route.title)}"` : ""}>${route.dots.map((d) => `<i class="${d.tone}${d.current ? " is-current" : ""}"></i>`).join("")}</span>`;
     const statusHtml = `<span class="init-status ${route.tone}" data-init-status="${esc(init.id)}" title="${esc(route.title)}">${esc(route.label)}</span>`;
+    // THE LINK COUNT ON THE MINIMIZED CARD (row 831). A folded card is a ledger row, not a way into the Links section,
+    // so the section's count travels up to the counts sentence beside the projects, the worktrees and the assistants -
+    // otherwise a reader has to unfold the card to learn that the work keeps three references. Drawn at zero too, like
+    // its three neighbours: a row that grew a chip on the first link would shift sideways under the reader.
+    const linkChip = !open ? initLinkCardChip(init) : null;
     // THE CARD'S THEME COLOUR (Ctrl+click its dot or its title, public/core/theme-hue.js): the class and the variable
     // are carried by the markup so a repaint, a poll or a reload keeps the hue the reader chose; the dots keep their
     // own colours because their colours ARE each wave's state.
@@ -4871,6 +4925,7 @@
         <span class="chip" title="${init.projectCount} project${init.projectCount === 1 ? "" : "s"} this initiative spans">${init.projectCount} project${init.projectCount === 1 ? "" : "s"}</span>
         <span class="chip" title="${init.treeCount} worktree${init.treeCount === 1 ? "" : "s"} behind this piece of work">${init.treeCount} worktree${init.treeCount === 1 ? "" : "s"}</span>
         <span class="chip" title="${init.assistantCount} assistant${init.assistantCount === 1 ? "" : "s"} have worked on this initiative's worktrees">${init.assistantCount} assistant${init.assistantCount === 1 ? "" : "s"}</span>
+        ${linkChip ? `<span class="chip init-linkcount${linkChip.zero ? " is-zero" : ""}" data-init-linkcount="${esc(init.id)}" title="${esc(linkChip.title)}">${esc(linkChip.text)}</span>` : ""}
         ${statusHtml}
         ${initTagChipsHtml(init, open)}
         ${init.updatedAt ? `<span class="as-hint init-meta">edited ${esc(relTime(init.updatedAt))} ago${init.updatedBy && init.updatedBy !== "reader" ? ` by ${esc(init.updatedBy)}` : ""}</span>` : ""}
@@ -5367,6 +5422,7 @@
     // every control a keyboard reaches keeps its ring across the four-second repaint.
     "data-init-links-fold", "data-init-linksave", "data-init-linkeditsave", "data-init-linkcancel", "data-init-linkedit",
     "data-init-linkdel", "data-init-linkup", "data-init-linkdown", "data-init-linkfield", "data-init-linkkind",
+    "data-init-linkaddpress",
     // The tag row, the card's +N chip, the apply picker and the registry editor: a keyboard user pressing one of these
     // keeps the ring when the four-second repaint rebuilds the pane, exactly as the folds above do.
     "data-init-tagtoggle", "data-init-tagmode", "data-init-tagclear", "data-init-tagmgr", "data-init-tags-more",
@@ -5442,6 +5498,7 @@
     "data-init-fold",
     "data-init-notes-fold",
     "data-init-links-fold",
+    "data-init-linkaddpress",
     "data-init-assist-fold",
     "data-init-task-fold",
     "data-init-history-fold",
@@ -6414,7 +6471,7 @@
         return;
       }
       if (kind !== "self") return;
-      const el = e.target.closest("[data-init-fold], [data-init-assist-fold], [data-init-task-fold], [data-init-history-fold], [data-init-notes-fold], [data-init-links-fold], [data-init-task-card], [data-init-tasks-more], [data-init-open], [data-init-edit], [data-init-add], [data-init-cancel], [data-init-create], [data-init-save], [data-init-move], [data-init-assistant], [data-init-new], [data-init-refresh], [data-init-about], [data-init-density], [data-wave-add], [data-wave-edit], [data-wave-save], [data-wave-cancel], [data-wave-up], [data-wave-down], [data-wave-del]");
+      const el = e.target.closest("[data-init-fold], [data-init-assist-fold], [data-init-task-fold], [data-init-history-fold], [data-init-notes-fold], [data-init-links-fold], [data-init-linkaddpress], [data-init-task-card], [data-init-tasks-more], [data-init-open], [data-init-edit], [data-init-add], [data-init-cancel], [data-init-create], [data-init-save], [data-init-move], [data-init-assistant], [data-init-new], [data-init-refresh], [data-init-about], [data-init-density], [data-wave-add], [data-wave-edit], [data-wave-save], [data-wave-cancel], [data-wave-up], [data-wave-down], [data-wave-del]");
       if (!el) return;
       // THE WAVE'S OWN CONTROLS (public/core/waves-lane.js). Each one posts a record's fields and repaints from the
       // answer's lane, so the words on the card are always the server's fold. Add opens a form; it never creates a
@@ -6545,6 +6602,18 @@
         if (initNotesOpen.has(id)) initNotesOpen.delete(id);
         else initNotesOpen.add(id);
         renderAssistantInitiatives(true);
+        return;
+      }
+      // THE LINKS HEAD'S ADD BUTTON (row 831). One press draws the Add form and puts the caret in its title; a second
+      // press closes it. Pressed on a folded section, the same press opens the section first - the reader asked to file
+      // a link, and a form inside a hidden body would be a press that did nothing. The draft is kept either way.
+      if (el.dataset.initLinkaddpress) {
+        const id = String(el.dataset.initLinkaddpress);
+        holdInitFoldHeader(el);
+        initLinksOpen.add(id); // a Set, so this is "make sure the section is open" - pressed while folded, it opens too
+        const focus = initLinkAddPress(id);
+        renderAssistantInitiatives(true);
+        if (focus) initLinkAddTitle(id)?.focus();
         return;
       }
       // THE LINKS FOLD (row 742). A separate book from the notes' for the same reason: two sections, two folds, and a
