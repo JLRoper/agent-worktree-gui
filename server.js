@@ -1345,17 +1345,15 @@ store.onEvent((evt) => {
   // scope. The broadcast below carries the frame to whoever IS attached.
   if (typeof invalidateSnapshot === "function") invalidateSnapshot();
   if (!clients.size) return;
-  // NOTHING goes on the wire while the boot pass is still walking the fleet (`bootPassFinishedAt`
-  // is 0 until its finally, see the boot sequence at the end of this file). A boot boards ~400
-  // trees and each one was its own `row` frame, so a page open through a restart drew the board
-  // four hundred times - a placeRow over a 30k-node page per frame - while the loop was also
-  // pausing for seconds inside the pass: the reader's "the page does not respond every time we
-  // restart". The page now hears nothing until the boot's own broadcastSnapshot() hands it the
-  // finished board once, and steady-state frames resume from that moment. The invalidation above
-  // still runs, so a plain /api/state poll during the boot reads fresh rows; the withheld count is
-  // kept for /api/diagnostics. Guarded like the globals above: the extraction test evals this body
+  // During the boot pass (`bootPassFinishedAt` is 0 until its finally) only ROW frames are withheld: a boot boards
+  // ~400 trees and each row was its own frame, so a page open through a restart drew the board four hundred times
+  // (placeRow over a 30k-node page) while the loop paused inside the pass. Everything else (job, jobline, assistant,
+  // approval, settings, …) flows; the 2026-11-30 trace showed the page idle 89 % of a 37 s boot waiting on a silence
+  // that was only meant to stop the redraw storm. The early snapshot after the first boot project with rows and the
+  // final one in the finally give the page the board. A plain /api/state poll during the boot reads fresh rows; the
+  // withheld count stays in /api/diagnostics. Guarded like the globals above: the extraction test evals this body
   // with a minimal scope.
-  if (typeof bootPassFinishedAt === "number" && bootPassFinishedAt === 0) {
+  if (typeof bootPassFinishedAt === "number" && bootPassFinishedAt === 0 && evt?.type === "row") {
     if (typeof streamMetrics === "object" && streamMetrics) streamMetrics.bootSuppressed = (streamMetrics.bootSuppressed || 0) + 1;
     return;
   }
@@ -9356,6 +9354,15 @@ try {
   }
   for (const p of registry.projects) store.ensureProject(p);
   if (!config.defaultCwd) config.defaultCwd = registry.projects[0]?.path || process.cwd();
+  // One early board, after the first boot project with rows: the reader gets a partial board while the rest scans,
+  // instead of waiting for the full pass. The final broadcastSnapshot in the finally is still the complete board;
+  // this only draws sooner (the trace's 37 s silence was the thing the reader felt).
+  let bootSliceSnapshotSent = false;
+  scheduler.onBootSlice = () => {
+    if (bootSliceSnapshotSent) return;
+    bootSliceSnapshotSent = true;
+    broadcastSnapshot();
+  };
   await scheduler.start();
   // The heap sentinel starts with the board, not with module load: it must never run while `jobs` and the route
   // maps are still in their temporal dead zone. One unref'd 30s timer; it warns once and never acts.
