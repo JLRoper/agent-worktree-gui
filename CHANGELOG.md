@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.203.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.203.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-846 releases from v0.1.0 (2026-10-20) to v1.203.3 (2026-11-29), 2999 commits between the tags. Every release is anchored by an
+847 releases from v0.1.0 (2026-10-20) to v1.203.5 (2026-11-29), 3001 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.203.5 — 2026-11-29 · 2 commits
+
+[`d1a223d`](https://github.com/JLRoper/agent-worktree-gui/commit/d1a223d69d8f7b10776cb5ceb0f41ed7e4c51826) · [compare v1.203.3...v1.203.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.3...v1.203.5)
+
+### Docs & tests
+
+- docs: render the changelog - 846 releases ([`69efd7b`](https://github.com/JLRoper/agent-worktree-gui/commit/69efd7bbcdea9cac36424524bf5b37ae1c3a1172))
+
+### Other
+
+- An ephemeral run deletes its own session at the gateway when it settles (#1017) ([`d1a223d`](https://github.com/JLRoper/agent-worktree-gui/commit/d1a223d69d8f7b10776cb5ceb0f41ed7e4c51826))
 
 ## v1.203.3 — 2026-11-29 · 4 commits
 
