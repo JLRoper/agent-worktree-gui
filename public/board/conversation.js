@@ -980,9 +980,14 @@ function renderConversation(thread, { scroll = false, card = null } = {}) {
   // transcript off its foot even when the gap is under a line (console-grip.js end -> noteCardBodyScroll(body, 0)), and
   // a rebuild that measured only the DOM read that gap as "on the foot", scrolled it away, and took the corner with
   // it: 8 px after the hand let go, measured at 820x1080 from a 140px start. An unrecorded body is measured as before.
-  const bodyAtBottom = prevBody
-    ? prevBody._atBottom !== false && prevBody.scrollHeight - prevBody.scrollTop - prevBody.clientHeight < 32
-    : true;
+  // A LATCHED pane is at its foot whatever the old node's record says: the reader armed it with a submit, and a
+  // rebuild in the middle of the answer is not the reader leaving (board/conversation.js, the follow latch).
+  const latchedTail = followTailOn(thread);
+  const bodyAtBottom = latchedTail
+    ? true
+    : prevBody
+      ? prevBody._atBottom !== false && prevBody.scrollHeight - prevBody.scrollTop - prevBody.clientHeight < 32
+      : true;
   const pageY = window.scrollY;
   const typing = captureTyping(el);
   // A rebuild replaces the card node, which drops any selection standing in its readout; record it and put it back.
@@ -1018,6 +1023,9 @@ function renderConversation(thread, { scroll = false, card = null } = {}) {
   applySubConsoleScrolls(fresh, { follow: scroll });
   const body = fresh.querySelector(".job-body");
   if (body) {
+    // A rebuilt card is a fresh node: carry the latch onto it, or the pane the reader armed would follow the turn
+    // that rebuilt it once and then fall back to "nobody touched me".
+    body._followLatch = latchedTail && isCardScrollport(body);
     setScroll(body, bodyAtBottom ? body.scrollHeight : Math.min(bodyTop, Math.max(0, body.scrollHeight - body.clientHeight)));
     // …and the answer travels with the new node: `_atBottom` is what `stickCardBodySoon` reads before it lets an
     // arriving line carry the body down, and a fresh node would otherwise say "following" for a reader parked up
@@ -1033,3 +1041,126 @@ function renderConversation(thread, { scroll = false, card = null } = {}) {
   // that asked for the reply box puts the caret back here, once the new card is in the document.
   applyPendingFocus();
 }
+
+// ---- the follow latch -------------------------------------------------------------------------------------------
+// The reader's report: type into a session's input, submit, and the answer arrives below the window. The pane
+// followed its foot only while its own scroll record said the reader was at it - and a submit is the moment the
+// reader says "I am here". From then on the pane keeps its foot: every arriving turn, the composer growing and the
+// pane being resized re-pin it, until the reader scrolls back up past the tail band or leaves the session.
+//
+// ONE PURE FUNCTION DECIDES, and the DOM hook only carries out its answer. `followTailNext` reads nothing: no DOM, no
+// `state`, no clock. A unit test evaluates this body out of this file (test/session-follow-latch.test.js), and every
+// render path that wants to move the pane asks the hook instead of writing a scrollTop of its own.
+//
+//   submit   a press of Enter, Send, Steer or Queue from the composer - arm on the session's own thread, and pin
+//   turn     a line or a turn arrived, or the card was rebuilt - pin while armed, never arm
+//   grow     the composer grew, or the pane was resized - pin while armed
+//   scroll   the reader's own scroll - let go once they are up past the band, and only then
+//   jump     the jump-to-latest chip under the newest turn - arm and pin
+//   session  another session (or another tree's chat) is on screen now - a latch belongs to the session it was armed
+//            in, so it clears instead of following a transcript the reader has left
+const FOLLOW_TAIL_PX = 8;
+
+function followTailNext(latch, event, { thread = null, gap = 0 } = {}) {
+  const on = Boolean(latch && latch.on);
+  const held = latch && latch.thread ? String(latch.thread) : "";
+  const who = thread ? String(thread) : held || null;
+  const ev = String(event || "");
+  // An arriving line, a composer growth or a scroll in ANOTHER thread is not this pane's: the record is untouched,
+  // which is what keeps a board full of bodies from clearing the one latch the reader armed.
+  if (held && who && held !== who && (ev === "turn" || ev === "grow" || ev === "scroll")) return { on, thread: held };
+  if (ev === "session") return { on: false, thread: who };
+  if (ev === "submit" || ev === "jump") return { on: true, thread: who };
+  if (ev === "scroll") {
+    // A pane that is not armed stays as it is: scrolling down to the foot is not the reader asking for a latch.
+    if (!on) return { on: false, thread: who };
+    return { on: (Number(gap) || 0) <= FOLLOW_TAIL_PX, thread: who };
+  }
+  if (ev === "turn" || ev === "grow") return { on, thread: who };
+  return { on, thread: who };
+}
+
+// The thread a card body is drawn for, read from the markup the pane is in.
+function followTailThreadOf(body) {
+  const card = body && typeof body.closest === "function" ? body.closest(".job[data-thread]") : null;
+  return (card && card.dataset.thread) || null;
+}
+
+// Is this thread's pane latched? The page's record is the truth; a rebuilt node is marked from it.
+function followTailOn(thread) {
+  const latch = state.followTail;
+  if (!latch || !latch.on) return false;
+  const held = latch.thread ? String(latch.thread) : "";
+  return !thread || !held || held === String(thread);
+}
+
+// The session pane a thread is drawn in, if it has one: the docked Chat pane or a maximized card. A board card's
+// `.job-body` is `overflow: visible`, has nothing to scroll, and answers null.
+function followTailBodyFor(thread) {
+  if (!thread || typeof document === "undefined" || typeof CSS === "undefined") return null;
+  for (const card of document.querySelectorAll(`.job[data-thread="${CSS.escape(String(thread))}"]`)) {
+    const body = card.querySelector(".job-body");
+    if (body && isCardScrollport(body)) return body;
+  }
+  return null;
+}
+
+// Put the pane on its foot. `setScroll` is the console's writer, so the box records where the panel put it and the
+// scroll handler cannot read the panel's own write as the reader leaving (`selfScrolled`).
+function followTailPin(body) {
+  if (!isCardScrollport(body)) return false;
+  if (typeof cardBodyHeld === "function" && cardBodyHeld(body)) return false;
+  body._atBottom = true;
+  setScroll(body, body.scrollHeight);
+  const chip = cardTailConsole(body);
+  if (chip) paintToBottom(chip);
+  return true;
+}
+
+// THE ONE WRITER. Ask the rule, keep its answer, mark the node, paint the chip, and move the pane when it says follow.
+// Nothing else in the page writes a latch or a pin of its own.
+function followTailEvent(body, event, { thread = null, gap = 0 } = {}) {
+  const who = thread || followTailThreadOf(body);
+  const next = followTailNext(state.followTail, event, { thread: who, gap });
+  state.followTail = next;
+  // Only the pane the record names carries the latch: a foreign body is not marked and not moved.
+  const mine = !who || !next.thread || String(next.thread) === String(who);
+  if (body) body._followLatch = Boolean(next.on && mine);
+  if (body && next.on && mine && event !== "scroll") followTailPin(body);
+  return next;
+}
+
+// A press from the composer. The reply box is drawn inside the card body, so the pane the reader is looking at is the
+// one their press is in; a card with no session pane (a board card, not maximized) has nothing to latch.
+function followTailSubmit(thread, box) {
+  const body = (box && typeof cardBodyOf === "function" ? cardBodyOf(box) : null) || followTailBodyFor(thread);
+  return body ? followTailEvent(body, "submit", { thread }) : null;
+}
+
+// The reader's own scroll on a session pane. Above the band they have taken it over and the latch lets go; at the
+// foot it was already on. Only a latched pane answers at all, so an untouched card pays one comparison.
+function followTailScroll(body) {
+  if (!body) return null;
+  const thread = followTailThreadOf(body);
+  if (!followTailOn(thread)) return null;
+  const gap = body.scrollHeight - body.scrollTop - body.clientHeight;
+  return followTailEvent(body, "scroll", { thread, gap });
+}
+
+// The pane has started showing another session, or another tree's chat. Clear the latch there, including the flag the
+// old node carries, so coming back starts untouched rather than following from the reader's old press.
+function followTailShow(thread) {
+  const held = state.followTail && state.followTail.thread ? String(state.followTail.thread) : "";
+  const now = thread ? String(thread) : null;
+  if (held === (now || "")) return state.followTail;
+  if (held && typeof document !== "undefined" && typeof CSS !== "undefined") {
+    for (const card of document.querySelectorAll(`.job[data-thread="${CSS.escape(held)}"]`)) {
+      const was = card.querySelector(".job-body");
+      if (was) was._followLatch = false;
+    }
+  }
+  state.followTail = followTailNext(state.followTail, "session", { thread: now });
+  return state.followTail;
+}
+// ---- end the follow latch
+
