@@ -912,6 +912,14 @@ pairs with its own results, so a second run of the same tool later in the turn s
 first run's. A call the store has nothing for says `no output recorded for this call` — or `no output in the session
 store yet` while the turn is still running.
 
+**Submitting a reply latches the session pane to its foot.** In the docked Chat pane and in a maximized card the
+transcript itself scrolls, and a send (Enter, Send reply, Steer turn or Queue reply) is the moment you say you are
+there: the answer is followed into view even when you had scrolled up to read before typing, and every turn that
+arrives after it is followed too - including a composer that grows to another line or a window that is resized.
+Scrolling up past about a line lets go, so reading history is not fought, and the `↓` chip re-arms it. Switching to
+another session, or pulling out another tree's chat, clears it. A pane nobody has touched is never moved by any of
+this.
+
 **Every tool result is one folded box with one read control.** Whatever a call returned — a shell transcript, a
 search, a file, a skill, a diff — sits under its `↳ tool · 3.27s` line. The header names the tool or file, counts its
 lines and says `click to read`; a diff also says what it adds and removes (`patch · …/package.json +3 −2`). Clicking
