@@ -281,6 +281,7 @@ docs/reports/deliver-frame-cut-2026-11-28.html | 1 | record: the row-521 page qu
 docs/reports/jobs-cut-429-policy-2026-11-28.html | 2 | record: the row-539 page quotes the scratch checkout its 429 run used, twice (the path and its JSON spelling), and main carries that page as it was written
 docs/reports/landing-cut-2026-11-28.html | 2 | record: the page names the scratch base and the row-402 worktree its landing was measured in, and main carries that page as it was written
 docs/reports/lane-every-claimed-file-2026-11-28.html | 1 | record: the page's own elided sample shows the shape of a checkout path, and main carries that page as it was written
+docs/reports/menu-push-guard-wiring-2026-11-30.html | 14 | record: the page names the three Menu trees it wired, the readback each answers and the guard hook's sha256 on this machine, and main carries that page as it was written
 docs/reports/module-surface-seams-2026-11-28.html | 1 | record: the surface report names the worktree its map was measured in, and main carries that page as it was written
 docs/reports/module-surface-seams.json | 1 | record: the same measurement's JSON records the root it was taken in, which is what makes every row in it re-readable
 docs/reports/row-570-three-gaps-2026-11-28.html | 1 | record: the page's re-run block names the worktree its commands ran in, and main carries that page as it was written
