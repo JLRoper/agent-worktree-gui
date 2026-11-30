@@ -46,6 +46,11 @@ body.focus-mode .topbar {
    (measured: 654.25 -> 660.84 on one extra digit, 588.28 -> 660.84 when the pool clause first arrived). Growing the
    group instead of the line means the line can say anything and the buttons do not move. */
 .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+/* A header button switched off in Settings > General is ABSENT, not grey: the element's own display rule (a flex row
+   for several of them) outranks the browser's [hidden] style, so without this line a hidden control would still take
+   its place AND its flex gap. `!important` is the one word that keeps a switched-off button out of the bar whatever
+   sheet later gives it a display; no rule in this sheet wants a [hidden] child of .controls to be visible. */
+.topbar .controls > [hidden] { display: none !important; }
 .meta { color: var(--dim); font-size: 12px; font-family: var(--mono); }
 /* The status line takes the row's free space and ellipsizes when there is none, so its own length is never a layout
    input for the buttons after it. `font-variant-numeric` keeps the digits from jittering inside the box. */

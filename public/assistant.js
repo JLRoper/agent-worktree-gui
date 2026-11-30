@@ -45,7 +45,6 @@
   // shrunk is still a console, so this is the floor the gesture keeps rather than a number the box reports.
   const FLOAT_OUT_MIN = 34;
 
-  const SEEN_KEY = "wm.assistantSeenAt";
   // ---- the float's two rows: what it remembers, and how it is painted -----------------------------
   const VIEW_KEY = "wm.assistantView";
   // The one-tab record this replaced: a reader who left the float on "chat" or "settings" is moved onto the new
@@ -327,28 +326,12 @@
       /* not fatal */
     }
   }
-  function seenAt() {
-    try {
-      return Number(localStorage.getItem(SEEN_KEY) || 0) || 0;
-    } catch {
-      return 0;
-    }
-  }
-  function markSeen() {
-    try {
-      localStorage.setItem(SEEN_KEY, String(Date.now()));
-    } catch {
-      /* not fatal */
-    }
-  }
-
   // The assistant's own fields on the shared state object. app.js reads assistantThread in three places
   // (the board excludes it, the reply route is chosen by it, and a missing card is repainted into the float).
   state.assistant = state.assistant || null;
   state.assistantThread = state.assistantThread || "panel-assistant";
   state.assistantOpen = state.assistantOpen ?? readFlag(OPEN_KEY, false);
   state.assistantView = state.assistantView || readView();
-  state.assistantSeenAt = state.assistantSeenAt ?? seenAt();
   // The width the reader last dragged the rail to. Nothing else about the rail is remembered: it is docked, so there
   // is no position to restore and no size but the column's width. The float has its own record, `assistantFloat`, and
   // the two are kept apart on purpose — a mode switch is not a reason to lose either one.
@@ -1828,8 +1811,6 @@
     if (btn) btn.classList.toggle("is-on", state.assistantOpen);
     if (state.assistantOpen) {
       applyFrame(true);
-      state.assistantSeenAt = Date.now();
-      markSeen();
       // Opening the float is opening Settings from the reader's point of view: a pair armed before it closed is one
       // Enter away from clearing a conversation, so it starts at rest.
       hardRestartArmed.clear();
@@ -1838,7 +1819,7 @@
       // queues. Opening the float asks once (throttled and single-flight, see public/queue-cards.js): the chat is
       // already on screen, and the answer repaints it a moment later if it placed anything.
       void ensureTaskIndex();
-      paintAssistantBadge();
+      paintAssistantButton();
       pinChatToBottom(true);
     }
     else {
@@ -1885,7 +1866,7 @@
           .filter(Boolean),
       ),
     ];
-    paintAssistantBadge();
+    paintAssistantButton();
     paintSpawnStrip();
     paintAggressive();
     // The card has to exist even while the float is closed: app.js's renderConversation finds it by thread
@@ -1910,30 +1891,22 @@
     return Date.now() - (Date.parse(a.at) || Date.now());
   }
 
-  // Two counts, because they are two different facts: N things need a look, and of those M are SPAWN cards —
-  // workers that have NOT started. The second number is the one the reader missed while four cards sat open
-  // behind a single badge, and it turns amber once the oldest is past the two minutes the server escalates on.
-  // The spawn badge itself is painted by `paintSpawnBadge` (one writer for one element).
-  function paintAssistantBadge() {
+  // ONE COUNT LIVES ON THIS BUTTON: the spawn badge, for cards waiting on a click, painted by `paintSpawnBadge`
+  // (one writer for one element). The old alert count and its writer were removed on the reader's request: the
+  // header no longer repeats the Alerts tab's number, and the button's only warning is the spawn badge's own
+  // amber/red state. The function is kept as the button's one paint so the title and the `is-hot` mark still
+  // follow the same list the badge does.
+  function paintAssistantButton() {
     const btn = as$("btn-assistant");
-    const badge = as$("assistant-badge");
-    if (!btn || !badge) return;
-    // The header's number is the SELECTED assistant's number: the same scope that fills its Alerts pane (and its All
-    // toggle) fills this badge, so a reader on #2 is told about #2's notices and not handed a count of everyone's.
-    const plain = alertsInScope(state.assistant?.alerts || []).filter((a) => !a.spawn);
-    const n = plain.length;
-    badge.hidden = n === 0;
-    badge.textContent = n > 99 ? "99+" : String(n);
+    if (!btn) return;
     const cards = spawnCards();
     const m = cards.length;
     const oldest = cards.reduce((t, a) => Math.min(t, Date.parse(a.at) || Date.now()), Date.now());
     const late = m > 0 && Date.now() - oldest >= SPAWN_WATCH_MS;
-    const newest = plain.reduce((t, a) => Math.max(t, Date.parse(a.at) || 0), 0);
-    btn.classList.toggle("is-hot", (n > 0 && newest > (state.assistantSeenAt || 0)) || late);
-    const spawnWords = m ? ` — ${m} of them ${m === 1 ? "is a spawn card" : "are spawn cards"} waiting for a click, so nothing has started` : "";
-    btn.title = n
-      ? `assistant — ${n} thing${n === 1 ? "" : "s"} on the board need${n === 1 ? "s" : ""} a look${spawnWords} (A or Ctrl+Shift+A)`
-      : "assistant — watches the agents on this board, notices loops and stalls, and drafts answers to a worker's questions (A or Ctrl+Shift+A)";
+    btn.classList.toggle("is-hot", late);
+    btn.title = m
+      ? `assistant - ${m} spawn card${m === 1 ? "" : "s"} waiting for a click, so nothing has started${late ? " (the oldest is past its window)" : ""} (A or Ctrl+Shift+A)`
+      : "assistant - watches the agents on this board, notices loops and stalls, and drafts answers to a worker's questions (A or Ctrl+Shift+A)";
     paintSpawnBadge();
   }
 
@@ -2086,7 +2059,7 @@
     } finally {
       if (button) button.disabled = false;
       paintSpawnStrip();
-      paintAssistantBadge();
+      paintAssistantButton();
     }
   }
 
@@ -2724,6 +2697,14 @@
     const multi = Boolean(a.multiSelect) && choices.length > 0;
     const picks = parkedPicks.get(a.id) || new Set();
     const canSend = Boolean((draft?.text || "").trim()) || (multi && picks.size > 0);
+    // The last answer is not a direction: "Doesn't matter" lets the reader answer without preferring either
+    // offered choice. It posts its own literal value through the same parked-question route a choice takes, and it
+    // is never a denial - `deny` belongs to the permission box and keeps meaning deny there.
+    const noPref = (typeof wtClarifyChoice !== "undefined" && wtClarifyChoice && wtClarifyChoice.NO_PREFERENCE) || "Doesn't matter";
+    const noPrefChoice =
+      parked && choices.length
+        ? `<button type="button" class="as-qchoice is-any" data-as-qchoice="${esc(a.id)}" data-choice="${esc(noPref)}" title="answer without choosing either direction - the run is told that the answer carries no preference, and it is not a denial">${esc(noPref)}</button>`
+        : "";
     const parkedChoices = parked && choices.length
       ? multi
         ? `<div class="as-choices is-multi">${choices
@@ -2731,13 +2712,13 @@
               (c, i) =>
                 `<label class="as-qcheck${picks.has(i) ? " on" : ""}"><input type="checkbox" data-as-qpick="${esc(a.id)}" data-qindex="${i}"${picks.has(i) ? " checked" : ""}><span>${esc(stripRecommended(c))}</span></label>`,
             )
-            .join("")}</div>`
+            .join("")}${noPrefChoice}</div>`
         : `<div class="as-choices">${choices
             .map(
               (c) =>
                 `<button type="button" data-as-qchoice="${esc(a.id)}" data-choice="${esc(c)}" title="send this answer — the agent carries on with it">${esc(stripRecommended(c))}</button>`,
             )
-            .join("")}</div>`
+            .join("")}${noPrefChoice}</div>`
       : "";
     // A spawn card is the one alert with a real side effect: one button, and it cuts a worktree. It gets its
     // own action row so "Dismiss" cannot be mistaken for "not now, but keep the prompt".
@@ -8733,7 +8714,7 @@
       else alertAll.delete(forId);
       if (forId === selectedSessionId()) {
         renderAssistant();
-        paintAssistantBadge();
+        paintAssistantButton();
       }
       renderAssistantAlerts(true, forId);
       return;
@@ -9891,6 +9872,8 @@
     // last one. Unlike Ctrl+Q it is honoured from a composer: the chord is explicit - nobody types it by accident -
     // and the popover never touches the reply's text.
     if (!e.repeat && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && (e.key === "q" || e.key === "Q" || e.code === "KeyQ")) {
+      // A hidden Hot Agent search button owns no chord: the switch is the same one the paint and the Settings row read.
+      if (!headerButtonOn("ha-search-open")) return;
       e.preventDefault();
       e.stopPropagation();
       openHotSearch();
@@ -9923,6 +9906,8 @@
       return;
     }
     if (e.ctrlKey && e.shiftKey && !e.altKey && (e.key === "A" || e.key === "a")) {
+      // The Assistant entry is hidden: neither of its chords may open the float it no longer draws.
+      if (!headerButtonOn("btn-assistant")) return;
       e.preventDefault();
       toggleAssistant();
       return;
@@ -9946,6 +9931,8 @@
       !inTextField(e.target) &&
       !inTextField(document.activeElement)
     ) {
+      // Same switch as the button: a hidden Assistant entry does not answer a bare A either.
+      if (!headerButtonOn("btn-assistant")) return;
       e.preventDefault();
       toggleAssistant(true);
       return;
@@ -9981,7 +9968,7 @@
     el.hidden = !state.assistantOpen;
     as$("btn-assistant")?.classList.toggle("is-on", state.assistantOpen);
     applyFrame(true);
-    paintAssistantBadge();
+    paintAssistantButton();
     paintAggressive();
     // The header's search box: one listener set for the life of the page. Wired before the first render so a
     // restored frame that is already open can be typed into at once.

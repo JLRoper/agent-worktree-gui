@@ -11,8 +11,8 @@
 //     draft card and the command-audit card all name their assistant instead of relying on absence;
 //   · a legacy record (written before the split, no stamp at all) is resolved at READ time from its thread, with #1
 //     as the fallback, and the store is never rewritten — the legacy list stays exactly what it was;
-//   · the Alerts tab, its two counts, the header badge and the spawn strip are filtered to the assistant the reader
-//     picked, and "All assistants" (the default) hides nothing.
+//   · the Alerts tab, its two counts, the header spawn badge and the spawn strip are filtered to the assistant the
+//     reader picked, and "All assistants" (the default) hides nothing.
 //
 // The last section drives the shipped renderers out of public/assistant.js with `sliceBetween`, because "a #3 tab does
 // not show #2's alert" is a claim about the HTML and not about the store.
@@ -177,7 +177,7 @@ function alertsPane({ alerts, who = "assistant-1", watches = [], serverCards = n
   // One pane per assistant: the ids are the page's own scheme (as-alerts, as-alerts-2, …), which is what paneIdFor
   // builds — a pane is filled for the assistant whose tab holds it, never for "the" assistant.
   for (const id of ["assistant-1", "assistant-2", "assistant-3"]) hosts.set(`as-alerts${id === "assistant-1" ? "" : `-${id.replace(/^assistant-/, "")}`}`, el());
-  for (const id of ["assistant-badge", "btn-assistant", "assistant-spawn-badge", "spawn-strip"]) hosts.set(id, el());
+  for (const id of ["btn-assistant", "assistant-spawn-badge", "spawn-strip"]) hosts.set(id, el());
   const paneIdFor = (id, sub) => (id === PRIMARY_ASSISTANT ? `as-${sub}` : `as-${sub}-${String(id).replace(/^assistant-/, "")}`);
   const state = {
     assistant: {
@@ -210,7 +210,7 @@ function alertsPane({ alerts, who = "assistant-1", watches = [], serverCards = n
     `${REGION}
 return {
   renderAssistantAlerts,
-  paintAssistantBadge,
+  paintAssistantButton,
   paintSpawnBadge,
   paintSpawnStrip,
   alertCounts,
@@ -244,7 +244,6 @@ return {
     pane: (id = who) => hosts.get(paneIdFor(id, "alerts")),
     host: hosts.get(paneIdFor(who, "alerts")),
     strip: hosts.get("spawn-strip"),
-    badge: hosts.get("assistant-badge"),
     spawnBadge: hosts.get("assistant-spawn-badge"),
   };
 }
@@ -327,15 +326,41 @@ test("a legacy unowned alert lands under its thread's owner, not under #1 by def
   assert.doesNotMatch(forOne.pane("assistant-1").innerHTML, /OLD-THREE/, "and stays off #3's");
 });
 
-test("the counts and the header badge follow the selected assistant, and the board's spawn strip never narrows", () => {
-  // #2 is the session on screen: the alert count, the watch badge and the header badge are #2's numbers.
+test("a parked question's choices end with Doesn't matter, drawn last and never as a denial", () => {
+  const parked = [
+    {
+      id: "q1",
+      key: "question|q1",
+      rule: "question",
+      severity: "warn",
+      title: "A question that offers two directions",
+      at: iso(1_000),
+      status: "open",
+      parked: true,
+      requestId: "p-q1",
+      thread: "wtgui-worker-1",
+      assistantId: "assistant-1",
+      choices: ["Finish: land it (Recommended)", "Ask: keep going"],
+    },
+  ];
+  const p = alertsPane({ alerts: parked, who: "assistant-1" });
+  p.api.renderAssistantAlerts(true, "assistant-1");
+  const block = /<div class="as-choices">([\s\S]*?)<\/div>/.exec(p.pane().innerHTML);
+  assert.ok(block, "the parked question draws its choices");
+  const values = [...block[1].matchAll(/data-choice="([^"]*)"/g)].map((m) => m[1].replace(/&#39;/g, "'"));
+  assert.deepEqual(values, ["Finish: land it (Recommended)", "Ask: keep going", "Doesn't matter"], "the no-preference answer is drawn last");
+  assert.match(block[1], /class="as-qchoice is-any"/, "and in its own shape, not a proposed direction's");
+  assert.doesNotMatch(block[1], /data-choice="deny"/, "it is not a denial and reuses no approval choice");
+});
+
+test("the counts follow the selected assistant, and the board's spawn strip never narrows", () => {
+  // #2 is the session on screen: the alert count and the watch badge are #2's numbers.
   const p = alertsPane({ alerts: ALERTS, who: "assistant-2" });
   assert.deepEqual(p.api.alertCounts(ALERTS, "assistant-2"), { notices: 1, cards: 1 }, "#2's count is #2's notice and card");
   assert.equal(p.api.alertScopeOf(), "assistant-2", "the selected assistant is the scope");
-  p.api.paintAssistantBadge();
+  p.api.paintAssistantButton();
   p.api.paintSpawnBadge();
   p.api.paintSpawnStrip();
-  assert.equal(p.badge.textContent, "1", "the header badge counts #2's notices, not everyone's");
   assert.match(p.spawnBadge.title, /spawn card/, "the spawn badge is read at the same scope");
   // The strip is the BOARD's: every assistant's waiting card, whatever session the float is showing. Narrowing it to
   // the tab would be how a #3 card goes missing again.
@@ -346,8 +371,6 @@ test("the counts and the header badge follow the selected assistant, and the boa
   // Selecting All from #2's pane widens #2's numbers to the board — the same scope the pane is drawn at.
   p.api.widen("assistant-2");
   assert.deepEqual(p.api.alertCounts(ALERTS, "assistant-2"), { notices: 3, cards: 1 }, "All counts every assistant's");
-  p.api.paintAssistantBadge();
-  assert.equal(p.badge.textContent, "3", "the header badge goes to the whole board with it");
   p.api.narrow("assistant-2");
   assert.equal(p.api.alertCounts(ALERTS, "assistant-2").notices, 1, "and back to #2's own with the toggle off");
 });

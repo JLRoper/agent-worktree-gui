@@ -106,7 +106,8 @@ test("the header draws the count and the bulk press, and the page loads the lane
   const paint = sliceBetween(app, "function paintReviewChip()", "function paintReviewTable()");
   assert.match(paint, /wtReviewLane\.count\(state\.rows\.values\(\)\)/, "the count is over the rows, not the store");
   assert.match(paint, /badge\.hidden = n === 0/, "zero is the quiet state");
-  assert.match(paint, /all\.hidden = !\(on && n > 0\)/, "the bulk press is offered only where it can act");
+  assert.match(paint, /all\.hidden = !headerButtonOn\("btn-review-all"\) \|\| !\(on && n > 0\)/, "the bulk press is offered only where it can act and only while its switch is on");
+  assert.match(paint, /btn\.hidden = !headerButtonOn\("btn-review"\)/, "the Review button itself follows its General switch");
 });
 
 test("the Review control is the header's ONE count of these rows, and its copy says so", () => {

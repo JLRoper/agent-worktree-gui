@@ -2450,6 +2450,15 @@ function questionPrompt(turn, copy = "") {
       <span class="tq-box" aria-hidden="true"></span>${questionHead(c)}</button>`,
     )
     .join("");
+  // THE ONE ANSWER THAT IS NOT A DIRECTION. A reader who has no preference between the offered labels gets their
+  // own option, drawn LAST and in its own dashed shape so it cannot be read as one of the proposed directions or
+  // as a denial: its value is the literal label, posted to the same answer route a choice takes, and the clarify
+  // store records that value verbatim. Free-text questions offer no choices to prefer, so they draw nothing extra.
+  const noPrefLabel = (typeof wtClarifyChoice !== "undefined" && wtClarifyChoice && wtClarifyChoice.NO_PREFERENCE) || "Doesn't matter";
+  const noPrefRow = choices.length
+    ? `<button type="button" class="tq-choice is-any" data-qanswer="${esc(turn.id)}" data-qcopy="${esc(copy)}" data-qrequest="${esc(q.requestId || "")}" data-qvalue="${esc(noPrefLabel)}"${shut ? " disabled" : ""} title="answer without choosing either direction - the run is told that the answer carries no preference, and it is not a denial">
+      <span class="tq-box" aria-hidden="true"></span>${esc(noPrefLabel)}</button>`
+    : "";
   // A question with no choices has nothing to answer with except words, so the typed box always stays for
   // it; with choices, Settings can take the box away, and a multi-select question then keeps a bare Send
   // button (it would otherwise be unanswerable).
@@ -2505,7 +2514,7 @@ function questionPrompt(turn, copy = "") {
     ${questionShape(q)}
     ${relativeNote}
     ${questionLinks(q)}
-    ${rows ? `<div class="tq-choices${multi ? " is-multi" : ""}">${rows}</div>` : ""}
+    ${rows ? `<div class="tq-choices${multi ? " is-multi" : ""}">${rows}${noPrefRow}</div>` : ""}
     <div class="tq-note mono${sending ? " is-sending" : ""}" data-qnote="${esc(note)}">${esc(sending ? "sending your answer, one moment..." : note)}</div>
     ${answerRow}
     ${clock}
@@ -8586,6 +8595,10 @@ function paintReviewChip() {
   const label = $("review-label");
   const all = $("btn-review-all");
   const on = reviewModeOn();
+  // The General switch decides whether the lane's controls exist at all; the count and the filter decide the rest.
+  // Off is absent (no button, no gap), and the companion "Mark all" goes with it: a control that clears a lane the
+  // reader has switched out of the header is a control with nothing to act on.
+  btn.hidden = !headerButtonOn("btn-review");
   if (badge) {
     badge.hidden = n === 0;
     badge.textContent = String(n);
@@ -8598,7 +8611,7 @@ function paintReviewChip() {
     ? `Review — ${n} finished row${n === 1 ? "" : "s"} whose result you have not checked yet. This is the header's one count of results to read. ${on ? "The table is filtered to them now: click to show everything again." : "Click to filter the table to exactly these rows."} Each row carries an amber ▣ — not the yellow lock and not the blue turnover mark — with ✓ Reviewed beside it, and a one-line result chip: the first clause of the run's summary, its age and whether it has been checked. The chip opens the card behind it — the whole summary, the report as a real link, and its next steps as chips — without adding a line to the row. Mark all reviewed clears the batch in one press.`
     : `Review — nothing is waiting for a check: no finished row on this board has a result you have not seen. This is the header's one count of results to read${on ? "; the filter is on, so the table is showing nothing - click to show every row again" : ""}. A row lands here when a run ends with something to read, and leaves when you press ✓ Reviewed.`;
   if (all) {
-    all.hidden = !(on && n > 0);
+    all.hidden = !headerButtonOn("btn-review-all") || !(on && n > 0);
     all.textContent = `Mark all ${n} reviewed`;
   }
 }
@@ -9004,6 +9017,66 @@ try {
   /* a page with no Settings drawer still paints the header from the same default */
 }
 
+// ---- the header's OTHER buttons: one switch each, Settings excluded ---------------------------------------------
+// Every topbar control except Settings (and the Active agents bolt, whose switch already exists above) is drawn
+// only while its own switch says so. The keys and defaults live in public/core/header-buttons.js so the paint and
+// the row cannot disagree; this block paints the rows, applies the switches at load, and follows every press.
+// OFF IS ABSENT: the element gets `hidden`, public/chrome.css drops it from the flex row and its gap with it, and
+// the shortcut branches below ask the same module before they act. A hidden control the reader cannot see must not
+// still answer a chord.
+function paintHeaderButtonSettings() {
+  for (const spec of wtHeaderButtons.BUTTONS) {
+    const box = document.getElementById(`general-header-${spec.key}`);
+    if (box) box.checked = wtHeaderButtons.on(spec.id);
+  }
+}
+
+function applyHeaderButtons() {
+  try {
+    wtHeaderButtons.apply(localStorage, document);
+  } catch {
+    // A browser that refuses storage still owes the reader the panel's own default rather than an uncaught throw.
+    wtHeaderButtons.apply(null, document);
+  }
+}
+
+document.addEventListener("change", (e) => {
+  const box = e.target && e.target.closest ? e.target.closest("[data-header-toggle]") : null;
+  if (!box) return;
+  const id = box.dataset.headerToggle;
+  const spec = wtHeaderButtons.spec(id);
+  if (!spec) return;
+  const on = wtHeaderButtons.write(localStorage, id, box.checked);
+  // Hiding Review while its filter is on would leave the table narrowed by a button nobody can reach: return the
+  // board to every row first, in the same press.
+  if (id === "btn-review" && !on && reviewModeOn()) {
+    state.reviewMode = false;
+    paintReviewTable();
+  }
+  // A popup whose button has just left the header is closed with it, so the reader is not left with a floating
+  // panel and no visible control that owns it. Only the popovers whose close function is on this page are named.
+  if (!on) {
+    try {
+      if (id === "btn-deliver" && typeof closeDeliverPop === "function") closeDeliverPop();
+      if (id === "btn-clarify" && typeof clarifyHistoryClose === "function") clarifyHistoryClose();
+      if (id === "btn-collisions" && typeof collisionHistoryClose === "function") collisionHistoryClose();
+      if (id === "btn-permissions" && typeof permissionsHistoryClose === "function") permissionsHistoryClose();
+    } catch {
+      /* a popup that was never open has nothing to close */
+    }
+  }
+  applyHeaderButtons();
+  if (typeof paintReviewChip === "function") paintReviewChip(); // Review and Mark all reviewed are painter-managed
+  showBanner(`${spec.label}: ${on ? "shown in the floating header" : "hidden from the floating header"}`);
+});
+
+try {
+  paintHeaderButtonSettings();
+  applyHeaderButtons();
+} catch {
+  /* a page with no Settings drawer still paints the header from the same defaults */
+}
+
 document.addEventListener("keydown", (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   // Ctrl+, opens Settings even if the button is out of reach (a host shell can eat pointer events).
@@ -9113,11 +9186,12 @@ function textEntryFocused(el) {
 }
 
 // D is the list's key: no modifiers, no e.repeat (holding the key must not race the toggle), and a caret in ANY
-// text field owns the keystroke.
+// text field owns the keystroke. It is also gated on the Deliverables switch: a hidden button owns no chord.
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key !== "d" && e.key !== "D") return;
   if (e.repeat) return;
+  if (!headerButtonOn("btn-deliver")) return;
   if (textEntryFocused(document.activeElement)) return;
   e.preventDefault();
   toggleDeliverPop();
