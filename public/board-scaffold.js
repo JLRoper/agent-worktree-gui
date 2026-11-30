@@ -38,6 +38,11 @@
 //                        tree cut for this project starts from and rolls back into, beside the kind it is read from
 //                        and the policy that decides a new one is added - each control's sentence is drawn from the
 //                        stored kind and from the route's own labels, never from whether the branch field is full
+//   the gate             gateChipHtml, refreshGateChip, gateBarHtml, gateBarOpen, gateSummary, gateLine,
+//                        toggleGateBar, closeGateBar, addGateVerify, dropGateVerify, gateVerifyTyped and
+//                        saveProjectGate: the head line's fifth chip, and the bar that records the fast command, the
+//                        verify list and the full-suite policy this project's workers are briefed with - the candidates
+//                        come from the route's own read of the checkout, and nothing in the bar runs anything
 //   the row's detail     gitSubHtml (one folded file strip), DESC_SENTENCE_BREAK and descLines (the description as
 //                        bullets), refreshClock (the refresh journal's wall clock) and detailHtml, the whole
 //                        tr.detail block: merge state, description, TODO, liveness, the agent slots and the idle
@@ -1030,6 +1035,344 @@ async function saveProjectTurnoverPolicy(name, value) {
   }
 }
 
+// ---- the gate chip ----------------------------------------------------------------------------------------------
+// A project's own GATE, recorded on its config.json row (lib/project-gate.js): the fast command its workers run while
+// they work, the verify list a row's surface is checked with, and whether the full suite belongs to a turnover landing
+// only. The chip says all three at a glance and opens an editor for exactly those three fields. NOTHING HERE RUNS
+// ANYTHING: the record is what the prompt composer reads, and the bar only writes it.
+//
+// It is drawn at "not set" too, like the rules chip: the control that gives a project its first gate has to be findable
+// on a project that has none. `none` is the reader's explicit answer and reads differently from "not set", because a
+// worker is told the difference: no block means the panel's default testing paragraph stands, and an empty block means
+// this project records no gate at all.
+const GATE_FALLBACK_POLICIES = ["turnover-only", "any-row", "never"];
+const GATE_FALLBACK_POLICY = "turnover-only";
+const GATE_POLICY_FALLBACK_LABELS = {
+  "turnover-only": "turnover landings only",
+  "any-row": "any row that asks",
+  never: "never",
+};
+
+function gatePolicies() {
+  const list = Array.isArray(state.gatePolicies) ? state.gatePolicies.filter(Boolean).map(String) : [];
+  return list.length ? list : GATE_FALLBACK_POLICIES;
+}
+
+function gateDefaultPolicy() {
+  const read = String(state.gateDefaultPolicy || "").trim();
+  return gatePolicies().includes(read) ? read : GATE_FALLBACK_POLICY;
+}
+
+function gatePolicyLabel(id) {
+  const key = String(id || "").trim();
+  return String(state.gatePolicyLabels?.[key] || GATE_POLICY_FALLBACK_LABELS[key] || key || "");
+}
+
+// The page's copy of the record: the snapshot carries lib/projects.js's normalized block, and the bar's read carries
+// the same shape. The coercion below is for a tab that was open while the server changed under it, not a second
+// normalizer: an unknown policy falls to the panel's default, and junk reads as not recorded.
+function gateOf(name) {
+  const raw = state.projects.get(name)?.gate;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const policy = String(raw.fullPolicy || "").trim().toLowerCase();
+  return {
+    fast: String(raw.fast || "").trim(),
+    verify: Array.isArray(raw.verify) ? raw.verify.map((v) => String(v || "").trim()).filter(Boolean) : [],
+    full: String(raw.full || "").trim(),
+    fullPolicy: gatePolicies().includes(policy) ? policy : gateDefaultPolicy(),
+  };
+}
+
+function gateIsNone(gate) {
+  return Boolean(gate) && !gate.fast && !gate.verify.length && !gate.full;
+}
+
+// The command without its runner, for the chip: `npm run test:changed` reads as `test:changed`, `gradle test` as
+// `test`. The FULL command stays in the title and the bar, so shortening the pill never hides what will be briefed.
+function gateCommandShort(command) {
+  const cmd = String(command || "").replace(/\s+/g, " ").trim();
+  if (!cmd) return "";
+  const node = /^(?:npm|pnpm|yarn)\s+run\s+(\S+)$/.exec(cmd);
+  if (node) return node[1];
+  const gradle = /^(?:\.\/)?(?:gradlew|gradle)\s+(\S+)$/.exec(cmd);
+  if (gradle) return gradle[1];
+  const maven = /^(?:\.\/)?(?:mvnw|mvn)(?:\s+-[^\s]+)*\s+(\S+)$/.exec(cmd);
+  if (maven) return maven[1];
+  const make = /^make\s+(\S+)$/.exec(cmd);
+  if (make) return make[1];
+  return cmd.length > 40 ? `${cmd.slice(0, 39)}…` : cmd;
+}
+
+function gatePolicyShort(id) {
+  const key = gatePolicies().includes(String(id || "").trim()) ? String(id).trim() : gateDefaultPolicy();
+  if (key === "turnover-only") return "turnover only";
+  if (key === "any-row") return "any row";
+  return key;
+}
+
+function gateSummary(name) {
+  const gate = gateOf(name);
+  if (!gate) return "not set";
+  if (gateIsNone(gate)) return "none";
+  const fast = gate.fast ? gateCommandShort(gate.fast) : "none";
+  const names = gate.verify.map((v) => gateCommandShort(v).replace(/^verify:/, ""));
+  const verify = !names.length
+    ? ""
+    : names.length <= 2
+      ? ` / verify ${names.join(",")}`
+      : ` / verify ${names.slice(0, 2).join(",")} +${names.length - 2}`;
+  const full = gate.full ? gateCommandShort(gate.full) : "none";
+  return `fast ${fast}${verify} / full ${full} - ${gatePolicyShort(gate.fullPolicy)}`;
+}
+
+function gateTitle(name) {
+  const gate = gateOf(name);
+  if (!gate) {
+    return (
+      `no gate is recorded for ${name}, so its workers read the panel's default testing paragraph. ` +
+      "Click to record the fast gate, the verify list and the full-suite policy - nothing here is ever run."
+    );
+  }
+  if (gateIsNone(gate)) {
+    return (
+      `${name} records that it has NO gate: no fast test, no verify script and no full-suite command. Its workers are ` +
+      "told that. Click to change it - nothing here is ever run."
+    );
+  }
+  const fast = gate.fast ? `\`${gate.fast}\`` : "none";
+  const verify = gate.verify.length ? gate.verify.map((v) => `\`${v}\``).join(", ") : "none";
+  const full = gate.full ? `\`${gate.full}\`` : "none";
+  return (
+    `fast gate: ${fast}. verify list: ${verify}. full suite: ${full} - ${gatePolicyLabel(gate.fullPolicy)}. ` +
+    "This chip only records what the worker's brief says; nothing here is ever run. Click to edit."
+  );
+}
+
+function gateLine(name) {
+  const gate = gateOf(name);
+  if (!gate) return `no gate is recorded for ${name} - the detected candidates are below; press save to record them`;
+  return `gate: ${gateSummary(name)} - edit below, then press save`;
+}
+
+function gateBarOpen(name) {
+  return barsOf(name).includes("gate");
+}
+
+function gateChipSig(name) {
+  const gate = gateOf(name);
+  return `${gate ? `${gate.fast}|${gate.verify.join(",")}|${gate.full}|${gate.fullPolicy}` : "-"}|${gateBarOpen(name) ? "1" : "0"}`;
+}
+
+function gateChipHtml(name) {
+  const open = gateBarOpen(name);
+  const set = Boolean(gateOf(name));
+  const label = `gate: ${gateSummary(name)}`;
+  return `<button type="button" class="btn-gate${set ? " has-gate" : ""}${open ? " is-open" : ""}" data-gate-chip="${esc(name)}" data-gate-project="${esc(name)}" data-gate-sig="${esc(gateChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(label)}" title="${esc(gateTitle(name))}">gate: ${esc(gateSummary(name))}</button>`;
+}
+
+function refreshGateChip(name) {
+  const el = projectNode("data-gate-chip", name);
+  if (!el) return;
+  if (el.dataset.gateSig === gateChipSig(name)) return;
+  el.outerHTML = gateChipHtml(name);
+}
+
+// The candidates the read brought: complete commands, each with the short name it is drawn by. The three fields all
+// offer the whole list ("none" always first) because a reader may keep a verify script as the fast gate; the ROLE only
+// decides what is preselected.
+function gateCandidates() {
+  return Array.isArray(state.gateCandidates) ? state.gateCandidates.filter((c) => c && typeof c.command === "string" && c.command) : [];
+}
+
+function gateOptions(current) {
+  const want = String(current || "").trim();
+  const out = [`<option value=""${want ? "" : " selected"}>none</option>`];
+  const seen = new Set([""]);
+  for (const c of gateCandidates()) {
+    if (seen.has(c.command)) continue;
+    seen.add(c.command);
+    const label = String(c.label || gateCommandShort(c.command) || c.command);
+    out.push(`<option value="${esc(c.command)}"${c.command === want ? " selected" : ""} title="${esc(c.command)}">${esc(label)}</option>`);
+  }
+  // A recorded command the detector no longer offers stays selectable, selected: opening the editor and pressing save
+  // must not silently drop a script that was renamed or removed from the build file.
+  if (want && !seen.has(want)) out.push(`<option value="${esc(want)}" selected title="${esc(want)}">${esc(gateCommandShort(want))} (recorded)</option>`);
+  return out.join("");
+}
+
+function gateVerifyRowHtml(name, value, i, busy) {
+  return `<span class="gate-row" data-gate-row="${i}">
+        <select class="gate-select" data-gate-verify="${esc(name)}" data-gate-index="${i}" aria-label="verify command ${i + 1} for ${esc(name)}"${busy}>${gateOptions(value)}</select>
+        <button type="button" class="gate-drop" data-gate-drop="${esc(name)}" data-gate-index="${i}" title="drop this verify row from the save - nothing is written until you press save"${busy}>✕</button>
+      </span>`;
+}
+
+function gateDetectionHint() {
+  const det = state.gateDetected;
+  if (!det || !det.kind) return "no package.json, build.gradle, pom.xml or Makefile in this checkout - the only candidate is none";
+  return `detected from ${det.file} (${det.kind}) - a candidate is recorded as the command the brief will name`;
+}
+
+function gateBarHtml(name) {
+  if (!gateBarOpen(name)) return "";
+  const bar = state.gateBar?.project === name ? state.gateBar : null;
+  const gate = gateOf(name);
+  const suggested = state.gateDetected?.suggested || {};
+  const fast = gate ? gate.fast : String(suggested.fast || "");
+  const full = gate ? gate.full : String(suggested.full || "");
+  const policy = gate ? gate.fullPolicy : gateDefaultPolicy();
+  const rows = Array.isArray(bar?.verify) ? bar.verify : gate ? gate.verify : [];
+  const busy = bar?.busy ? " disabled" : "";
+  const verifyRows = (rows.length ? rows : [""]).map((value, i) => gateVerifyRowHtml(name, value, i, busy)).join("");
+  const policies = gatePolicies()
+    .map((id) => `<option value="${esc(id)}"${policy === id ? " selected" : ""} title="${esc(gatePolicyLabel(id))}">${esc(gatePolicyLabel(id))}</option>`)
+    .join("");
+  return `<div class="host-form gate-form" data-gate-bar="${esc(name)}">
+      <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-gate-status>${esc(bar?.line || gateLine(name))}</span>
+      <span class="gate-body">
+        <label class="gate-field" title="the command a worker in this project runs while it works - the fast gate">fast <select class="gate-select" data-gate-fast="${esc(name)}" aria-label="the fast gate for ${esc(name)}"${busy}>${gateOptions(fast)}</select></label>
+      </span>
+      <span class="gate-body">
+        <span class="gate-field gate-verify-field" title="the commands this project calls its verify list, one per surface - a worker runs the one its row names">verify</span>
+        <span class="gate-list" data-gate-rows="${esc(name)}">${verifyRows}</span>
+        <button type="button" data-gate-add="${esc(name)}" title="add an empty verify row to this save - nothing is written until you press save"${busy}>add verify</button>
+      </span>
+      <span class="gate-body">
+        <label class="gate-field" title="the full-suite command, or none when the project has no suite worth naming">full <select class="gate-select" data-gate-full="${esc(name)}" aria-label="the full-suite command for ${esc(name)}"${busy}>${gateOptions(full)}</select></label>
+        <label class="gate-field" title="when the full suite may run: a turnover landing only, a row that asks for it, or never - this is what the brief says">policy <select class="gate-select" data-gate-policy="${esc(name)}" aria-label="the full-suite policy for ${esc(name)}"${busy}>${policies}</select></label>
+      </span>
+      <span class="gate-body">
+        <button type="button" data-gate-save="${esc(name)}" title="store the fast gate, the whole verify list and the full-suite policy on this project's config.json row - nothing is run"${busy}>save</button>
+        <button type="button" data-gate-close="${esc(name)}" title="close the gate bar">close</button>
+      </span>
+      <span class="mono dimmer gate-hint">${esc(gateDetectionHint())}</span>
+    </div>`;
+}
+
+async function toggleGateBar(name) {
+  if (gateBarOpen(name)) {
+    closeGateBar(name);
+    return;
+  }
+  const saved = gateOf(name);
+  state.gateBar = { project: name, line: gateLine(name), busy: false, error: false, verify: saved ? saved.verify.slice() : [] };
+  state.gateCandidates = [];
+  state.gateDetected = null;
+  openBar(name, "gate");
+  repaintBars(name);
+  refreshGateChip(name);
+  try {
+    const res = await apiFetch(`/api/project-gate?project=${encodeURIComponent(name)}`);
+    const out = await res.json().catch(() => ({}));
+    if (state.gateBar?.project !== name) return;
+    if (!res.ok) {
+      state.gateBar = { ...state.gateBar, busy: false, error: true, line: out.error || `could not read the project gate (HTTP ${res.status})` };
+      repaintBar(name, "gate");
+      return;
+    }
+    // The policies and their words come from the read, never a second copy here: a policy the server stops offering
+    // disappears from the page the next time a bar opens, and the two cannot describe the same id differently.
+    if (Array.isArray(out.policies) && out.policies.length) state.gatePolicies = out.policies.map(String);
+    if (out.policyLabels && typeof out.policyLabels === "object") state.gatePolicyLabels = { ...out.policyLabels };
+    if (out.defaultPolicy) state.gateDefaultPolicy = String(out.defaultPolicy);
+    if (Number.isFinite(Number(out.maxChars))) state.gateCaps = { maxChars: Number(out.maxChars) };
+    if (Number.isFinite(Number(out.verifyMax))) state.gateCaps = { ...(state.gateCaps || {}), verifyMax: Number(out.verifyMax) };
+    state.gateCandidates = Array.isArray(out.detection?.commands) ? out.detection.commands : [];
+    state.gateDetected = out.detection || null;
+    const p = state.projects.get(name);
+    if (p) p.gate = out.gate && typeof out.gate === "object" ? out.gate : null;
+    const gate = gateOf(name);
+    const draft = gate ? gate.verify.slice() : Array.isArray(out.detection?.suggested?.verify) ? out.detection.suggested.verify.slice() : [];
+    state.gateBar = { project: name, line: gateLine(name), busy: false, error: false, verify: draft };
+    repaintBar(name, "gate");
+    refreshGateChip(name);
+  } catch (e) {
+    if (state.gateBar?.project !== name) return;
+    state.gateBar = { ...state.gateBar, busy: false, error: true, line: `could not read the project gate: ${e.message}` };
+    repaintBar(name, "gate");
+  }
+}
+
+function closeGateBar(name) {
+  if (state.gateBar?.project === name) state.gateBar = null;
+  closeBar(name, "gate");
+  repaintBars(name);
+  refreshGateChip(name);
+}
+
+// What the reader selected, read BEFORE the repaint that shows "saving": a paint rebuilds the rows from state, so
+// reading them afterwards would save the values the bar was drawn with, not the ones on screen.
+function gateVerifyTyped(name) {
+  const out = [];
+  for (const el of document.querySelectorAll("[data-gate-verify]")) {
+    if (String(el.dataset.gateVerify || "") !== String(name)) continue;
+    const command = String(el.value || "").replace(/\s+/g, " ").trim();
+    if (command) out.push(command);
+  }
+  return out;
+}
+
+function gateFieldTyped(name, attr) {
+  for (const el of document.querySelectorAll(`[${attr}]`)) {
+    if (String(el.dataset[attr.replace("data-", "").replace(/-([a-z])/g, (_, c) => c.toUpperCase())] || "") === String(name)) return String(el.value || "").trim();
+  }
+  return "";
+}
+
+function addGateVerify(name) {
+  const typed = gateVerifyTyped(name);
+  const bar = state.gateBar?.project === name ? state.gateBar : { project: name };
+  state.gateBar = { ...bar, verify: [...typed, ""] };
+  repaintBar(name, "gate");
+}
+
+function dropGateVerify(name, index) {
+  const typed = gateVerifyTyped(name);
+  const at = Number(index);
+  if (Number.isFinite(at) && at >= 0) typed.splice(at, 1);
+  state.gateBar = { ...(state.gateBar?.project === name ? state.gateBar : { project: name }), verify: typed };
+  repaintBar(name, "gate");
+}
+
+async function saveProjectGate(name) {
+  const fast = gateFieldTyped(name, "data-gate-fast");
+  const full = gateFieldTyped(name, "data-gate-full");
+  const policy = gateFieldTyped(name, "data-gate-policy") || gateDefaultPolicy();
+  const verify = gateVerifyTyped(name);
+  const bar = state.gateBar?.project === name ? state.gateBar : { project: name };
+  state.gateBar = { ...bar, busy: true, error: false, line: "saving..." };
+  repaintBar(name, "gate");
+  try {
+    const res = await apiFetch(
+      "/api/project-gate",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: name, gate: { fast, verify, full, fullPolicy: policy } }) },
+      { timeoutMs: 20000 },
+    );
+    const out = await res.json().catch(() => ({}));
+    if (state.gateBar?.project !== name) return false;
+    if (!res.ok) {
+      // The route's own sentence, verbatim, and the editor keeps every row the reader selected.
+      state.gateBar = { ...state.gateBar, busy: false, error: true, line: out.error || `could not save the project gate (HTTP ${res.status})` };
+      repaintBar(name, "gate");
+      return false;
+    }
+    const p = state.projects.get(name);
+    if (p) p.gate = out.gate && typeof out.gate === "object" ? out.gate : null;
+    const gate = gateOf(name);
+    state.gateBar = { project: name, busy: false, error: false, line: `gate saved: ${out.gateLabel || gateSummary(name)}`, verify: gate ? gate.verify.slice() : [] };
+    repaintBar(name, "gate");
+    refreshGateChip(name);
+    return true;
+  } catch (e) {
+    if (state.gateBar?.project !== name) return false;
+    state.gateBar = { ...state.gateBar, busy: false, error: true, line: `could not save the project gate: ${e.message}` };
+    repaintBar(name, "gate");
+    return false;
+  }
+}
+
+// ---- end the gate chip -----------------------------------------------------------------------------------------
+
 // ---- a project's board: the chip, and the claims it opens ------------------------------------------------------
 // The repo's own coordination board is `.agentboard/{PID}.json` at the checkout root (lib/activity.js
 // boardEntries): one file per claim, alive while its PID is in the process list. The server summarises it on the
@@ -1608,13 +1951,14 @@ function closeBar(name, kind) {
   setBarOrder(name, barsOf(name).filter((k) => k !== kind));
 }
 
-// One bar's markup and the attribute that finds its node, by kind. Three kinds now share the strip, so the two
+// One bar's markup and the attribute that finds its node, by kind. Six kinds now share the strip, so the two
 // places that used to spell the pair out in a ternary chain (`projectBarsHtml` and `repaintBar`) ask these instead:
 // a fourth kind is one line here, in both, and cannot be added to one and forgotten in the other.
 function barHtml(name, kind) {
   if (kind === "host") return hostPanelHtml(name);
   if (kind === "rules") return rulesBarHtml(name);
   if (kind === "turnover") return turnoverBarHtml(name);
+  if (kind === "gate") return gateBarHtml(name);
   if (kind === "board") return boardBarHtml(name);
   if (kind === "cleanup") return cleanupBarHtml(name);
   return "";
@@ -1624,6 +1968,7 @@ function barSelector(kind) {
   if (kind === "host") return "[data-host-form]";
   if (kind === "rules") return "[data-rules-bar]";
   if (kind === "turnover") return "[data-turnover-bar]";
+  if (kind === "gate") return "[data-gate-bar]";
   if (kind === "cleanup") return "[data-cleanup-bar]";
   return "[data-board-bar]";
 }

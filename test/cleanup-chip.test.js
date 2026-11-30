@@ -101,17 +101,22 @@ const PLAN = {
   droppable: 1,
 };
 
-test("the chip is drawn beside host, rules, turnover and board, and is in the same repaint path", () => {
+test("the chip is drawn beside host, rules, turnover, gate and board, and is in the same repaint path", () => {
   // The drop-all button is drawn immediately BEFORE the cleanup chip, because the chip is the last pill of the line
   // (test/e2e/cleanup-chip.spec.mjs asserts that), and a control that drops everything belongs beside the control
-  // that reads the plan rather than at a screen's remove from it.
+  // that reads the plan rather than at a screen's remove from it. The gate chip arrived in row 769 between turnover
+  // and board, so the pill order is now host, rules, turnover, gate, board, drop-all, cleanup.
   assert.match(
     projects,
-    /\$\{hostChipHtml\(name\)\}\$\{rulesChipHtml\(name\)\}\$\{turnoverChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml\(name\)\}\$\{cleanupChipHtml\(name\)\}/,
+    /\$\{hostChipHtml\(name\)\}\$\{rulesChipHtml\(name\)\}\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml\(name\)\}\$\{cleanupChipHtml\(name\)\}/,
   );
   // ...and refreshChips (the strip's repaint) is where the chip's own phase is redrawn, the way the other four are;
-  // the drop-all button beside it is redrawn from the same call, so the two can never show two different plans.
-  assert.match(projects, /refreshTurnoverChip\(name\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*refreshCleanupUi\(name\);/);
+  // the drop-all button beside it is redrawn from the same call, so the two can never show two different plans. The
+  // gate chip's refresh sits between turnover's and cleanup's, and the order is asserted rather than the spacing.
+  const at = (needle) => projects.indexOf(needle);
+  assert.ok(at("refreshTurnoverChip(name);") > 0, "the turnover chip is refreshed here");
+  assert.ok(at("refreshTurnoverChip(name);") < at("refreshGateChip(name);"), "the gate chip follows turnover");
+  assert.ok(at("refreshGateChip(name);") < at("refreshCleanupUi(name);"), "and the cleanup chip follows the gate");
 });
 
 test("the pill is the board chip's pill: same padding, mono size, radius and left gap", () => {

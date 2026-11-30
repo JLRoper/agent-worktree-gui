@@ -1530,6 +1530,45 @@ button.btn-turnover:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 
 .turnover-form .turnover-policy .turnover-select { max-width: 480px; }
 .turnover-form .turnover-hint { white-space: normal; }
 
+/* ---- the gate chip, and the editor it opens in the same grey strip ------------------------------------------- */
+/* The sixth chip of the second head line, between turnover: (where work rolls up) and board: (who claims the repo
+   now): "gate: fast test:changed / verify ui,api / full test:full - turnover only" is what this project's workers are
+   briefed to run. Same pillow as the five beside it, so the line reads as one row of facts; green once a gate is
+   recorded, because a recorded gate is the fact that stops a worker guessing a suite, and blue while its bar is open.
+   It is drawn at "not set" too, so the control that gives a project its first gate is findable. */
+button.btn-gate {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font: 10.5px/1.6 var(--mono);
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #20242c;
+  color: var(--dimmer);
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 520px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.btn-gate.has-gate { color: #9fd7b4; border-color: #2b4736; }
+button.btn-gate:hover { color: var(--text); border-color: #3a4250; }
+button.btn-gate:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1px; }
+
+/* The editor is a column like the turnover bar: the fast gate, then the verify list (one select per row and the ✕
+   that drops it from the save), then the full-suite command and its policy, then save and close. */
+.gate-form { flex-direction: column; align-items: stretch; gap: 6px; }
+.gate-form .host-line { max-width: none; min-width: 0; }
+.gate-form .gate-body { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.gate-form .gate-field { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.gate-form .gate-verify-field { align-self: flex-start; }
+.gate-form .gate-select { max-width: 340px; min-width: 0; }
+.gate-form .gate-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 0 1 auto; }
+.gate-form .gate-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.gate-form .gate-row .gate-select { flex: 1 1 auto; max-width: 420px; }
+.gate-form .gate-drop { flex: 0 0 auto; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--line); background: #20242c; color: var(--dimmer); cursor: pointer; }
+.gate-form .gate-drop:hover { color: var(--text); border-color: #5a3030; }
+.gate-form .gate-hint { white-space: normal; }
+
 /* ---- the board chip, and the claims it opens in the same grey strip ------------------------------------------- */
 /* The third chip of the second head line, after host: (where the links come from) and rules: (what a worker here is
    told): "board: N" is how many of the repo's .agentboard claims name a live PID. Same pillow as the other two, so

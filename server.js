@@ -121,6 +121,11 @@ import { installGuard, uninstallGuard, guardState, refreshGuardFiles, normTree }
 import { projectRulesRow, rulesFrom, validateRules } from "./lib/project-rules.js";
 // The rules prefix: the read the chip and the rules bar draw, and the one save that replaces a project's list.
 import { RULES_PATH, createProjectRulesRoutes } from "./routes/project-rules.js";
+// A project's own GATE: the fast command, the verify list and the full-suite policy its workers are briefed with.
+// The record's shape, validation and detection live with the module; the file write lives here; the wire shape is
+// its own route.
+import { detectGate, gateFrom, projectGateRow, validateGate } from "./lib/project-gate.js";
+import { GATE_PATH, createProjectGateRoutes } from "./routes/project-gate.js";
 // The initiatives: the big pieces of work, keyed by tree path in a side store beside the locks (lib/initiatives.js),
 // overlaid onto the board's rows on every read, and moved only through the permission box.
 import { Initiatives, normTreePath } from "./lib/initiatives.js";
@@ -2071,6 +2076,46 @@ async function setProjectRules(name, value, { by = "reader" } = {}) {
   return { ok: true, project: name, rules };
 }
 
+// ONE PROJECT'S GATE, replaced as one block: the fast command, the verify list and the full-suite policy. The same
+// four-place write `setProjectRules` performs, because the same readers have to agree immediately: the file (what a
+// restart boots), the in-memory config (what the prompt composer reads on the next run), the registry's record (what
+// `/api/project-gate` and the bar answer from), and the store's project record (what the snapshot carries, and what
+// `patchProject` broadcasts as a `project` event so every other tab repaints the section its chip sits in).
+//
+// The block is written even when all three fields are empty: an empty block is the reader's EXPLICIT "this project
+// has no gate", and removing the key would silently turn that answer back into "not recorded yet".
+async function setProjectGate(name, gate, { by = "reader" } = {}) {
+  const project = (registry.projects || []).find((p) => p.name === name) || null;
+  if (!project) return { status: 404, error: `unknown project: ${name || "(none)"} - the gate belongs to a project on this board` };
+  const checked = validateGate(gate);
+  if (checked.error) return { status: 400, error: checked.error, gate: gateFrom(project) };
+  const raw = await readPanelConfigFile();
+  if (!Array.isArray(raw.projects)) raw.projects = [];
+  const at = raw.projects.findIndex((p) => p && p.name === name);
+  const existing = at >= 0 ? raw.projects[at] : null;
+  const entry = projectGateRow(existing, name, checked.gate);
+  if (at >= 0) raw.projects[at] = entry;
+  else raw.projects.push(entry);
+  try {
+    await writeConfigAtomic(`${JSON.stringify(raw, null, 2)}\n`);
+  } catch (e) {
+    return { status: 500, error: `could not write the gate: ${String((e && e.message) || e)}`, gate: gateFrom(project) };
+  }
+  if (!Array.isArray(config.projects)) config.projects = [];
+  let live = config.projects.find((p) => p && p.name === name) || null;
+  if (!live) {
+    live = { name };
+    config.projects.push(live);
+  }
+  // A copy rather than the request's object: the caller's body is not the panel's record.
+  live.gate = { ...entry.gate, verify: entry.gate.verify.slice() };
+  const saved = { ...entry.gate, verify: entry.gate.verify.slice() };
+  project.gate = saved;
+  store.patchProject(name, { gate: { ...saved, verify: saved.verify.slice() } });
+  log(`project gate: ${name} -> fast ${saved.fast || "(none)"} | verify ${saved.verify.length} | full ${saved.full || "(none)"} (${saved.fullPolicy}) (by ${by})`);
+  return { ok: true, project: name, gate: saved };
+}
+
 // ONE PROJECT'S TURNOVER BRANCHES, their policy, set or cleared. The same four-place write `setProjectRules`
 // performs, because the same three readers have to agree immediately: the file (what a restart boots), the in-memory
 // config (what the next cut asks `jobs.turnoverBranchFor`), the registry's record (what `/api/project-turnover` and
@@ -2631,6 +2676,11 @@ const PREFIX_MOUNTS = [
   // bar, and replaced wholesale by the one save. The writer owns config.json and the live records, so it stays here
   // and travels in; the module owns the paths, the status codes and the wire shape.
   { prefix: RULES_PATH, handles: createProjectRulesRoutes({ getConfig: () => config, registry, setProjectRules, sendJson, readBody, authorised }) },
+  // The gate prefix (routes/project-gate.js): a project's fast gate, verify list and full-suite policy, read for the
+  // header's chip and the gate bar, and replaced as one block by the one save. The writer owns config.json and the
+  // live records, so it stays here and travels in; the module owns the path, the status codes, the wire shape and the
+  // candidate detection.
+  { prefix: GATE_PATH, handles: createProjectGateRoutes({ getConfig: () => config, registry, setProjectGate, sendJson, readBody, authorised, detectGate }) },
   // The initiatives prefix (routes/initiatives.js): the tab's one read, the create and the title/description edit that
   // a reader or an assistant may make freely, and the move that parks a permission question and writes the store only
   // when the reader answers. The store, the board's rows and the queue are this file's, so they travel in beside the
@@ -2839,6 +2889,18 @@ setInterval(() => {
       log(
         `stall reaper: ${reaped.length} run(s) went quiet past their budget and were stopped (${reaped
           .map((j) => `${j.id}: ${j.reaped?.quietSeconds || "?"}s quiet`)
+          .join(", ")})`,
+      );
+    })
+    // The landing time box (lib/watchdog.js): flag, on the card, a live landing that has not pushed by minute 15,
+    // and name the mechanical repair. It emits only when a flag appears or clears, so a quiet landing is not
+    // repainted every 15 seconds. Nothing is stopped here: the kill stays the manager's.
+    .then(() => {
+      const flagged = jobs.sweepLandingBoxes();
+      if (!flagged.length) return;
+      log(
+        `landing box: ${flagged.length} landing(s) past the box without a push (${flagged
+          .map((j) => `${j.id}: ${j.label || j.thread}`)
           .join(", ")})`,
       );
     })
