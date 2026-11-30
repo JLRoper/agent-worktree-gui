@@ -14,10 +14,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { Jobs } from "../lib/jobs.js";
 import { TodoLists } from "../lib/todos.js";
 import { git } from "../tools/panel-testkit.mjs";
+import { closeActivityWorkers } from "../lib/activity.js";
+
+// The batched gate force-exits; a worker thread started transitively would be torn down mid-close and libuv asserts on
+// Windows. Close the activity workers after the file.
+after(closeActivityWorkers);
 
 const slash = (p) => String(p || "").replace(/\\/g, "/");
 

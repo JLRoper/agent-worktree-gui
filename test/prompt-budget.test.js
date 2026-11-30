@@ -10,12 +10,17 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { Assistant } from "../lib/assistant.js";
 import { writeQueueFile } from "../lib/assistant/queue.js";
 import { CHARTER_MAX_CHARS } from "../lib/charter.js";
 import { PROMPT_CAP } from "../lib/assistant/profile.js";
 import { RULE_BRIEFING_CHARS, RULE_BRIEFING_MAX } from "../lib/assistant/rules.js";
+import { closeActivityWorkers } from "../lib/activity.js";
+
+// The batched gate force-exits; the Assistant's session reads start the SQLite activity workers, and tearing a worker
+// down mid-close makes libuv assert `!(handle->flags & UV_HANDLE_CLOSING)` on Windows. Close them after the file.
+after(closeActivityWorkers);
 import { startPanel } from "../tools/panel-testkit.mjs";
 import {
   NOTES_BRIEFING_CHARS,
