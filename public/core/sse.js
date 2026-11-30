@@ -54,6 +54,44 @@ function projectEventIsNew(cur, patch) {
   return false;
 }
 
+// The full snapshot is a few MB of JSON. Parsing it on the main thread was 1.2 s in the 2026-11-30 boot trace; the
+// parse runs in a worker, and the row frames that arrive while it works are queued and replayed after it applies.
+let snapshotWorker = null;
+let snapshotSeq = 0;
+const snapshotPending = new Map();
+function parseSnapshotOffThread(text) {
+  if (typeof Worker !== "function") return null;
+  try {
+    if (!snapshotWorker) {
+      snapshotWorker = new Worker("/core/snapshot-parse-worker.js");
+      snapshotWorker.onmessage = (e) => {
+        const p = snapshotPending.get(e.data && e.data.id);
+        if (!p) return;
+        snapshotPending.delete(e.data.id);
+        if (e.data.error) p.reject(new Error(e.data.error));
+        else p.resolve(e.data.value);
+      };
+      snapshotWorker.onerror = () => {
+        for (const p of snapshotPending.values()) p.reject(new Error("snapshot parse worker failed"));
+        snapshotPending.clear();
+        try {
+          snapshotWorker.terminate();
+        } catch {
+          /* already gone */
+        }
+        snapshotWorker = null;
+      };
+    }
+    const id = ++snapshotSeq;
+    return new Promise((resolve, reject) => {
+      snapshotPending.set(id, { resolve, reject });
+      snapshotWorker.postMessage({ id, text });
+    });
+  } catch {
+    return null;
+  }
+}
+
 function connect({ waitForSnapshot = false } = {}) {
   if (state.es) state.es.close();
   // `shape=delta` is the page telling the server what it can apply: after the board frame, send only the rows and
@@ -63,6 +101,8 @@ function connect({ waitForSnapshot = false } = {}) {
   const es = new EventSource("/api/stream?shape=delta");
   state.es = es;
   state.awaitingStreamSnapshot = true;
+  state.snapshotParsing = false;
+  state.snapshotQueue = [];
   let finishInitial = () => {};
   const initialSnapshot = waitForSnapshot ? new Promise((resolve) => {
     const timer = setTimeout(() => resolve(false), 10000);
@@ -94,19 +134,60 @@ function connect({ waitForSnapshot = false } = {}) {
   });
   es.addEventListener("snapshot", (e) => {
     if (state.es !== es || state.paused) return;
-    const d = JSON.parse(e.data);
-    state.lastEventAt = Date.now();
-    applySnapshot(d.data ? d.data : d);
-    state.lastSnapshotAt = Date.now();
-    state.snapshotGeneration += 1;
-    state.awaitingStreamSnapshot = false;
-    // The panel's held replies, read once the page has a snapshot: a hold written by a tab that is gone (or by the
-    // panel before this one loaded) belongs back on its card, and a hold the panel settled while this tab was away
-    // must not be offered again. Idempotent, and a no-op after the first answer.
-    if (typeof loadHeldReplies === "function") void loadHeldReplies();
-    finishInitial(true);
+    const raw = e.data;
+    const apply = (d) => {
+      state.lastEventAt = Date.now();
+      applySnapshot(d.data ? d.data : d);
+      state.lastSnapshotAt = Date.now();
+      state.snapshotGeneration += 1;
+      state.awaitingStreamSnapshot = false;
+      // The panel's held replies, read once the page has a snapshot: a hold written by a tab that is gone (or by the
+      // panel before this one loaded) belongs back on its card, and a hold the panel settled while this tab was away
+      // must not be offered again. Idempotent, and a no-op after the first answer.
+      if (typeof loadHeldReplies === "function") void loadHeldReplies();
+      finishInitial(true);
+    };
+    const offThread = raw.length > 512 * 1024 ? parseSnapshotOffThread(raw) : null;
+    if (!offThread) {
+      apply(JSON.parse(raw));
+      return;
+    }
+    // A big frame: parse it in the worker and hold the row frames that arrive meanwhile, then replay them in order
+    // after the snapshot has applied. The board frame is already drawn, so the page stays usable.
+    state.snapshotParsing = true;
+    offThread
+      .then((d) => {
+        if (state.es === es && !state.paused) apply(d);
+      })
+      .catch(() => {
+        if (state.es !== es || state.paused) return;
+        try {
+          apply(JSON.parse(raw));
+        } catch {
+          /* a malformed snapshot is the server's to fix; the next one replaces it */
+        }
+      })
+      .finally(() => {
+        if (state.es !== es) return;
+        state.snapshotParsing = false;
+        const queued = state.snapshotQueue.splice(0);
+        for (const item of queued) {
+          try {
+            const evt = JSON.parse(item);
+            state.events += 1;
+            state.lastEventAt = Date.now();
+            queueRow(evt.project, evt.row, { flash: evt.changed !== false && !evt.livenessOnly });
+          } catch {
+            /* one bad queued frame does not stop the rest */
+          }
+        }
+      });
   });
   es.addEventListener("row", (e) => {
+    if (state.snapshotParsing) {
+      state.snapshotQueue.push(e.data);
+      return;
+    }
     const evt = JSON.parse(e.data);
     state.events += 1;
     state.lastEventAt = Date.now();
