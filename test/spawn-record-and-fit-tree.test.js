@@ -24,6 +24,7 @@ import { Assistant, ASSISTANT_THREAD } from "../lib/assistant.js";
 import { createSpawn } from "../lib/features/spawn.js";
 import { ParentBook } from "../lib/parents.js";
 import { TRIVIAL_BEHIND } from "../lib/spawn-check.js";
+import { addTask, writeQueueFile } from "../lib/assistant/queue.js";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
 const turn = (id, line, thread = ASSISTANT_THREAD) => ({
@@ -354,10 +355,10 @@ test("a plain SPAWN on a project whose turnover branch has landed cuts from main
 });
 
 // ---------------------------------------------------------------------------------------------
-// 5. the incident itself: a plain SPAWN whose only overlapping tree is dirty cuts FRESH and says why
+// 5. the incident itself, under the ROW key: a row re-issued into a dirty tree is refused, not duplicated
 // ---------------------------------------------------------------------------------------------
 
-test("a plain SPAWN does not reuse an overlapping tree that is dirty: it cuts fresh and names the tree it skipped", async (t) => {
+test("a row re-issued into a dirty tree is refused by the ROW rule, and no second tree is cut", async (t) => {
   const p = await panel(t);
   const slug = "convert-built-in-ladder-pipelines-to-pdl";
   const dir = slash(path.join(p.repo.tree, ".worktrees", `${slug}-abc123`));
@@ -370,15 +371,29 @@ test("a plain SPAWN does not reuse an overlapping tree that is dirty: it cuts fr
   // The row the scanner would write: one commit of its own, one uncommitted file, no live run.
   p.rows.push({ path: dir, branch, project: "demo", verdict: "UNMERGED (1 commit)", ahead: 1, dirty: 1, untracked: 0, live: false });
 
-  const job = await p.assistant.startSpawn({ project: "demo", prompt: "Convert all seven built-in ladder pipelines to PDL" }, { source: "assistant" });
-  const rec = p.recordOf(job);
-  assert.equal(rec.existing, false, "the dirty tree was NOT reused");
-  assert.equal(p.trees().length, 2, "a fresh tree was cut beside it");
-  assert.notEqual(slash(rec.worktreePath), dir, "and it is not the dirty tree");
+  // The queue row records that tree. The ROW key names it, and the fitness gate says it cannot take a worker.
+  const id = 830;
+  const holder = p.assistant.assistantRecord("assistant-1");
+  assert.ok(holder, "the primary assistant record");
+  const file = p.assistant.queuePathOf(holder);
+  const added = addTask([], { title: "Convert all seven built-in ladder pipelines to PDL", worktree: dir, project: "demo" }, { nextId: id });
+  writeQueueFile(file, added.tasks, added.nextId);
 
-  const card = (rec.lines || []).map((l) => String(l.text || "")).join("\n");
-  assert.match(card, /reuse was NOT used for 1 unfinished tree/, `the card says why reuse was skipped: ${card}`);
-  assert.ok(card.includes(dir), "naming the tree it skipped");
-  assert.match(card, /uncommitted files?/);
-  assert.equal(rec.origin?.reused, undefined, "the origin records no reuse, because there was none");
+  await assert.rejects(
+    () => p.assistant.startSpawn({ taskId: id, project: "demo", prompt: "Convert all seven built-in ladder pipelines to PDL" }, { source: "assistant" }),
+    (e) => {
+      assert.equal(e.check, "reuse", "the spawner's own reuse refusal");
+      assert.match(e.message, /ROW rule refused/);
+      assert.match(e.message, /1 uncommitted file/);
+      assert.ok(e.message.includes(dir), "the sentence names the tree");
+      return true;
+    },
+  );
+  assert.equal(p.trees().length, 1, "no second tree was cut beside the dirty one");
+  assert.equal(p.gw.posts.length, 0, "and no run was started");
+
+  const card = p.assistant.alerts.find((a) => a.key === `spawn-refused|task-${id}`);
+  assert.ok(card, "the refusal is on a card, not only in a journal line");
+  assert.match(String(card.detail || ""), /ROW rule refused/);
+  assert.ok(String(card.detail || "").includes(dir));
 });
