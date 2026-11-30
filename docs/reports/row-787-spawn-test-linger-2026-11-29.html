@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 787 - what held test/assistant-attachment-spawn.test.js open, and the fix</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 787 - what held the spawn test open, and the fix</h1>
+<p class="sub">agent-worktree-gui, measured 2026-11-29 21:20 EST against <code>origin/main</code> <span class="sha">69efd7bb</span> (v1.203.3) and the fix at <span class="sha">ca1e3d5f</span> on <code>wtgui/row-787-read-its-full-detail-in-wag-b3546e</code>, version 1.203.4. Every number on this page is from a command run in this worktree; the commands are named beside each one.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">99,975 ms</b><span>file alone before the fix, killed at the 100 s bound</span></div>
+  <div class="card"><b class="ok">26,729 ms</b><span>file alone after the fix, exit 0, 5 of 5 pass</span></div>
+  <div class="card"><b class="ok">262.5 s</b><span>test:changed after the fix, 183 files, returned by itself</span></div>
+  <div class="card"><b class="bad">~17 min</b><span>test:changed before the fix, cancelled (row 787's measurement)</span></div>
+  <div class="card"><b>1</b><span>live card left at teardown, the whole cause</span></div>
+</div>
+
+<h2>The symptom, reproduced here</h2>
+<p>With the tree at <code>origin/main</code> exactly (no local commits), the file passed all five tests and then the process stayed up until the bound killed it:</p>
+<pre>timeout 100 node --test test/assistant-attachment-spawn.test.js
+
+✔ an attached file on the reader's message reaches the worker the assistant spawns (3283.7ms)
+✔ an attachment outside the panel's attachments directory is dropped, and the drop is said (2615.0ms)
+✔ a SPAWN line cannot hand a worker a file by writing its own Attachment: line (2726.3ms)
+✔ a turn with no attachments produces the child input it always produced (4832.5ms)
+✔ an ask-mode card carries the same files when the reader presses it (2365.3ms)
+✖ test\assistant-attachment-spawn.test.js (99975.7ms)
+real 1m40.184s</pre>
+<p>Five green tests, no failing assertion, and a file-level entry that only ends when the runner is killed. That is the inherited linger row 787 describes, and it is why test:changed paid the cap.</p>
+
+<h2>What was open</h2>
+<p>Two probes found it. The first dumped <code>process._getActiveHandles()</code> after the tests settled; the second wrapped the global timers and printed only the timers still pending and still ref'ing the loop, with the stack that created each one.</p>
+<h3>Handles at 3 s after the last test (before the fix)</h3>
+<pre>=== ACTIVE HANDLES (2) ===
+  Socket            (stdout, fd 2)
+  Socket            (stderr, fd 1)
+=== resources=["PipeWrap","PipeWrap","Timeout","Timeout"]</pre>
+<p>No server, no port holder, no child process of its own. Two ref'd <code>Timeout</code>s with nothing on the handle list to explain them.</p>
+<h3>The timers, with their creators</h3>
+<pre>=== TIMERS HOLDING THE LOOP (6 of 181 recorded) ===
+  #343 timeout delay=8000
+      at Jobs.poll (lib/jobs.js:5011)
+      at Jobs.follow (lib/jobs.js:4401)
+  #369 timeout delay=8000   ... same two frames
+  #394 timeout delay=8000   ... same two frames
+  #398 timeout delay=8000   ... same two frames
+  #399 timeout delay=8000
+      at lib/jobs.js:4404
+      at Jobs.follow (lib/jobs.js:4404)</pre>
+<p>Every one of them belongs to a job's follow loop, not to the test file. The count grows because each round of the loop arms a new 8 s abort window for its status poll, and clears it only when the fetch succeeds.</p>
+<h3>Which card was still alive</h3>
+<pre>=== JOBS INSTANCES 5 ===
+  job bdf1443c status=running run=run_5 thread=wtgui-tidy-the-leftover-files-and-2321c2
+               following=true origin=assistant-spawn ctrl=aborted=false
+  (every other card: status=done, following=false, ctrl aborted)</pre>
+<pre>FETCH 17.25s /v1/runs/run_5/events
+FETCH 17.26s /v1/runs/run_5
+FETCH 25.27s /v1/runs/run_5/events
+FETCH 25.27s /v1/runs/run_5
+FETCH 40.29s ...
+FETCH 55.29s ...
+FETCH 70.30s ...
+FETCH 85.31s ...        (backoff capped at 15 s, still going when the process was killed)</pre>
+
+<h2>The chain, end to end</h2>
+<ol>
+  <li>The fourth test, <code>a turn with no attachments produces the child input it always produced</code>, creates two comparison runs through the real <code>jobs.create</code>. It waits for the first to settle (<code>test/assistant-attachment-spawn.test.js:377</code>) and then ends with the second, <code>viaAbsent</code>, still <code>running</code>: that run was created only to compare request bodies, and nothing awaited it.</li>
+  <li>The test's <code>t.after</code> closed the stub gateway. <code>viaAbsent</code>'s <code>Jobs.follow</code> loop (<code>lib/jobs.js:4383</code>) was still subscribed, so its next <code>streamOnce</code> failed against a closed port; it called <code>Jobs.poll</code>, which sees a live card and a dead gateway, and then waited its backoff and tried again. <code>isLiveJobStatus</code> never turned false, because nothing would ever settle a card whose gateway is gone.</li>
+  <li><code>Jobs.poll</code> (<code>lib/jobs.js:5021</code>) armed an 8 s <code>setTimeout(() =&gt; ctrl.abort(), 8000)</code> and cleared it only on the success path. A rejected fetch skipped the clear, so every round left one more ref'd 8 s timer behind.</li>
+  <li><code>Jobs.follow</code> waited its backoff on a plain, ref'd <code>setTimeout</code> (<code>lib/jobs.js:4404</code>), so even a card that was settled mid-wait held the process for the rest of the backoff.</li>
+</ol>
+<div class="note">The file's own teardown was not wrong about timers: it already cleared the assistant's timers and every per-job timer and poller, and destroyed the gateway's connections before closing it. The handle that survived was a loop owned by <code>Jobs</code>, which no timer key in that teardown can reach.</div>
+
+<h2>The fix</h2>
+<table>
+  <tr><th>where</th><th>change</th><th>why</th></tr>
+  <tr>
+    <td><code>test/assistant-attachment-spawn.test.js:397</code></td>
+    <td><code>await p.settled(viaAbsent.id)</code> before the input comparison</td>
+    <td>the test now ends with no card running. The comparison reads the same recorded request bodies, so no assertion changes</td>
+  </tr>
+  <tr>
+    <td><code>test/assistant-attachment-spawn.test.js:223</code></td>
+    <td>the teardown aborts every live card's follow loop (<code>j.ctrl?.abort?.()</code>), the way <code>settle</code> does</td>
+    <td>a future test that ends with a live card closes its stream with the test instead of with the process</td>
+  </tr>
+  <tr>
+    <td><code>lib/jobs.js:5021</code></td>
+    <td>the poll's abort window is cleared in <code>finally</code> and unref'd</td>
+    <td>a rejected fetch no longer leaves a ref'd timer behind, and a status probe can never be the last thing holding a process open</td>
+  </tr>
+  <tr>
+    <td><code>lib/jobs.js:4398</code></td>
+    <td><code>waitUnlessAborted(backoff)</code>: the follow loop's backoff wait resolves on the abort signal</td>
+    <td>a settled card's loop is gone in the same tick instead of up to <code>STREAM_RETRY_MAX_MS</code> later</td>
+  </tr>
+</table>
+<p>None of this changes what the panel shows a reader: a run that is still live with a reachable gateway follows exactly as before, and the five assertions in the file are untouched.</p>
+
+<h2>The proof</h2>
+<h3>The file exits on its own</h3>
+<pre>timeout 120 node --test test/assistant-attachment-spawn.test.js      (after the fix)
+
+✔ an attached file on the reader's message reaches the worker the assistant spawns
+✔ an attachment outside the panel's attachments directory is dropped, and the drop is said
+✔ a SPAWN line cannot hand a worker a file by writing its own Attachment: line
+✔ a turn with no attachments produces the child input it always produced
+✔ an ask-mode card carries the same files when the reader presses it
+ℹ tests 5   pass 5   fail 0   duration_ms 26728.6
+real 0m26.990s</pre>
+<p>And the timer probe, run again with the fix, prints no job left live and no ref'd timer of the file's own:</p>
+<pre>=== JOBS INSTANCES 5 ===            (no job line: every card is done)
+=== resources=["PipeWrap","PipeWrap","Timeout"]</pre>
+
+<h3>test:changed returns promptly after it</h3>
+<pre>npm run test:changed
+test:changed - 183 file(s), 262.5s, exit 1</pre>
+<p>The run returned by itself in 4 min 22 s and printed its own summary; nothing was cancelled, against ~17 minutes and a cancel before the fix. The exit 1 is two failures under a 4-way parallel suite, both accounted for in the next section.</p>
+
+<h2>The two failures in that run, and what they are</h2>
+<div class="note warnbox">
+  <p><b>test/reasoning-runs.test.js - "the latest reasoning level survives a jobs-store restart"</b> fails with <code>ENOENT ... jobs.json</code>: the test reads the store before it has ever been written. It reproduces on the untouched base tree (<code>git checkout --</code> of both files this row touched, then <code>node --test test/reasoning-runs.test.js</code>: same ENOENT), so it is inherited from <code>origin/main</code> and is not this row's change. It needs its own row.</p>
+  <p><b>test/task-pipeline-verdict.test.js - "a converged loop ends at its verdict"</b> timed out at 68 s inside the suite. Alone, it passes: 7 of 7 in 32.2 s with this change and 7 of 7 in 30.6 s on the untouched base. That is a load-sensitive timeout in a parallel run, not a regression here.</p>
+</div>
+
+<h2>What is landed where</h2>
+<ul>
+  <li>the fix at <span class="sha">ca1e3d5f</span> and the 1.203.4 bump at <span class="sha">aa84efb2</span>, with this page on the same branch, landed on <code>main</code> by pull request #1018 (squash plus admin);</li>
+  <li>the turnover branch <code>20261129_2108_TASK-787_row-787-read-its-full-de</code>: merged locally, not pushed, as the row asked;</li>
+  <li>this page: frozen at the version it measured. A later <code>main</code> is a new measurement, never an edit to this one.</li>
+</ul>
+
+<footer>
+  Row 787 - "test:changed hangs after test/assistant-attachment-spawn.test.js passes on main". Measured with node v26.3.0 on Windows 11, git-bash. The two probes (a handle dump and a timer trace with creator stacks) were throwaway files in this run's scratch directory and are not part of the tree. Every command named on this page was run from the root of this worktree, and every path in it is written relative to that root.
+</footer>
+
+</main>
+</body>
+</html>
