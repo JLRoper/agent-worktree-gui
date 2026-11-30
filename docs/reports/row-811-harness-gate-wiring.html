@@ -33,7 +33,7 @@
 <main>
 <h1>Row 811: the snapshot-worker gate is wired and the harness is green</h1>
 <p class="sub">First measured on 2026-11-29 at version 1.203.15, base commit 61e6f242 (also the tree of <code>origin/main</code>), branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code>, cut from the local lane <code>20261129_2315_TASK-811_row-811-read-its-full-de</code> at the same sha.</p>
-<p class="sub">Reopened by the manager: the fix had landed locally only and <code>origin/main</code> did not carry it. The reopened run re-read main at <code>9f818440</code> (1.203.16, 855 releases), caught the branch up in <code>64b0d2f7</code>, and lands version 1.203.17 through PR #1027. The first reading below is kept as it was measured; the second reading is in the Landing section.</p>
+<p class="sub">Reopened by the manager: the fix had landed locally only and <code>origin/main</code> did not carry it. The reopened run re-read main at <code>9f818440</code> (1.203.16, 855 releases), caught the branch up in <code>64b0d2f7</code>, and opened PR #1027. Main then moved to <code>004cfae6</code> (1.203.18, 856 releases); the branch was caught up again in <code>a976a511</code> and lands version 1.203.20, the next free patch above main. The first reading below is kept as it was measured; the readings in order are in the Landing section.</p>
 
 <div class="cards">
   <div class="card"><b>4 / 1</b><span>harness before the fix (pass / fail)</span></div>
@@ -87,19 +87,22 @@ node --test test/harness.test.js</pre>
 </div>
 
 <h3>Reopened run: land it on origin/main</h3>
-<p>The manager reopened row 811 because the fix had landed locally only and <code>origin/main</code> did not carry it. The reopened brief orders the landing on main: one PR, squash plus admin, then <code>npm run land:pr</code>, with the version set above main and the tag pushed.</p>
+<p>The manager reopened row 811 because the fix had landed locally only and <code>origin/main</code> did not carry it. The reopened brief orders the landing on main: one PR, squash plus admin, then <code>npm run land:pr</code>, with the version set above main and the tag pushed. Main moved twice while the PR was open, so each reading is kept in the order it was taken.</p>
 <table>
   <thead><tr><th>Read</th><th>Where</th><th>Answer</th></tr></thead>
   <tbody>
-    <tr><td>Main at the landing</td><td><code>origin/main</code></td><td><code>9f818440</code>, version 1.203.16, 855 releases</td></tr>
-    <tr><td>Catch-up merge</td><td>branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code></td><td><code>64b0d2f7</code>, no conflict; package.json kept main's 1.203.16 and the snapshot-worker line</td></tr>
-    <tr><td>Version set</td><td>package.json at the branch tip</td><td class="ok">1.203.17, above main's 1.203.16</td></tr>
+    <tr><td>Reopened run, first main read</td><td><code>origin/main</code></td><td><code>9f818440</code>, version 1.203.16, 855 releases</td></tr>
+    <tr><td>First catch-up merge</td><td>branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code></td><td><code>64b0d2f7</code>, no conflict; package.json kept main's 1.203.16 and the snapshot-worker line</td></tr>
+    <tr><td>First version set</td><td>package.json at the branch tip</td><td class="warn">1.203.17, above main's 1.203.16; PR #1027 opened and the branch and tag pushed</td></tr>
+    <tr><td>Reopened run, second main read</td><td><code>origin/main</code> while PR #1027 was open</td><td><code>004cfae6</code>, version 1.203.18, 856 releases; PR read CONFLICTING/DIRTY on package.json</td></tr>
+    <tr><td>Second catch-up merge</td><td>branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code></td><td><code>a976a511</code>; package.json resolved to main's 1.203.18 and the snapshot-worker line kept; the spent v1.203.17 tag deleted locally and on origin</td></tr>
+    <tr><td>Final version set</td><td>package.json at the branch tip</td><td class="ok">1.203.20, above main's 1.203.18; v1.203.19 was already claimed on origin, so the next free patch is 1.203.20 (<code>29b17c14</code>)</td></tr>
     <tr><td>Harness at the caught-up tip</td><td>this worktree, <code>node --test test/harness.test.js</code></td><td class="ok">tests 5, pass 5, fail 0</td></tr>
     <tr><td>Pull request</td><td>GitHub, base <code>main</code></td><td>#1027, one PR, squash plus admin</td></tr>
-    <tr><td>Release tag</td><td><code>refs/tags/v1.203.17</code></td><td>annotated at the commit that declares 1.203.17; <code>land:pr</code> moves it onto the merged commit and pushes it</td></tr>
+    <tr><td>Release tag</td><td><code>refs/tags/v1.203.20</code></td><td>annotated at the commit that declares 1.203.20; <code>land:pr</code> moves it onto the merged commit and pushes it</td></tr>
   </tbody>
 </table>
-<p>The numbering changed because main moved: the first reading measured 1.203.15, and main now reads 1.203.16 at 9f818440, so the landing takes 1.203.17. The harness counts did not change. The lane is left where it is: its local tip is <code>aa84cd5b</code> and it already carries the branch merge <code>bf691728</code>; nothing was pushed for the lane.</p>
+<p>What the moves changed: the first reading measured 1.203.15, the reopened run first measured 1.203.16, and main now reads 1.203.18 at 004cfae6, so the landing takes 1.203.20. The 1.203.17 tag was an artifact of the superseded first push and is deleted; 1.203.19 belongs to another lane that already claimed it on origin. The harness counts did not change. The lane is left where it is: its local tip is <code>aa84cd5b</code> and it already carries the branch merge <code>bf691728</code>; nothing was pushed for the lane.</p>
 
 <h2>What this does not claim</h2>
 <ul>
