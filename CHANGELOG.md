@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.203.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.203.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-845 releases from v0.1.0 (2026-10-20) to v1.203.2 (2026-11-29), 2995 commits between the tags. Every release is anchored by an
+846 releases from v0.1.0 (2026-10-20) to v1.203.3 (2026-11-29), 2999 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.203.3 — 2026-11-29 · 4 commits
+
+[`1294385`](https://github.com/JLRoper/agent-worktree-gui/commit/1294385ad0d513848778618367c3673ce95ba709) · [compare v1.203.2...v1.203.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.2...v1.203.3)
+
+### Fixed
+
+- fix(spawn): refuse a row whose live run is under another thread ([`35ca662`](https://github.com/JLRoper/agent-worktree-gui/commit/35ca6626871b526e29ec81e7a951edbe62e2a001))
+- fix(spawn): name the row check and match the title slug ([`b3b5532`](https://github.com/JLRoper/agent-worktree-gui/commit/b3b55323d7236cb1e5ab54073a9e996a547f7639))
+
+### Docs & tests
+
+- docs: render the changelog - 845 releases ([`bd31e19`](https://github.com/JLRoper/agent-worktree-gui/commit/bd31e1950a0c4ad111fb62cf0ae6730f8a5f1d4f))
+
+### Other
+
+- chore: 1.203.3 - the version this landing carries ([`1294385`](https://github.com/JLRoper/agent-worktree-gui/commit/1294385ad0d513848778618367c3673ce95ba709))
 
 ## v1.203.2 — 2026-11-29 · 3 commits
 
