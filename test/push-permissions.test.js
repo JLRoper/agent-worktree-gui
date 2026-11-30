@@ -292,12 +292,21 @@ test("the name gate is one rule, and the generated hook greps the same pattern t
       try {
         // cwd is the fixture repo, as git runs a hook: the hook reads `git rev-parse --show-toplevel` for its
         // message, and a run from this checkout would name the wrong tree in it.
-        return { code: 0, out: execFileSync("sh", [path.join(paths.dir, "pre-push")], { cwd: repo, input: line, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }) };
+        // The hook path goes to sh with forward slashes: a Windows backslash path makes dirname see no slash at all and
+        // the hook then reads its panel/policy/gate files from the wrong dir (the real git hands the hook a POSIX path).
+        return { code: 0, out: execFileSync("sh", [path.join(paths.dir, "pre-push").replace(/\\/g, "/")], { cwd: repo, input: line, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }) };
       } catch (e) {
         return { code: e.status ?? 1, out: `${e.stdout || ""}${e.stderr || ""}` };
       }
     };
-    assert.equal(run("20261102_1431_ABC-1234_fix_login", ZERO).code, 0, "a new branch that passes the gate goes through without asking");
+    const passing = run("20261102_1431_ABC-1234_fix_login", ZERO);
+    assert.equal(
+      passing.code,
+      0,
+      `a new branch that passes the gate goes through without asking
+--- hook ---
+${passing.out}`,
+    );
     const failing = run("wtgui/some-work", ZERO);
     assert.equal(failing.code, 1, "a new branch that fails the gate parks on the panel");
     assert.match(failing.out, /permission box|did not answer/, "…and it asked, it did not refuse outright");
@@ -496,7 +505,12 @@ test("POST /api/settings/push-project round-trips one kind through config.json a
       assert.equal((await post(panel.base, "/api/settings/push-project", { body: { project: "nope", kind: "new", value: "never" } })).status, 404);
     });
   } finally {
-    await rm(board.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    try {
+      await rm(board.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      // A scan's git child can hold a repo for a moment after the panel stops; a temp dir the OS clears is not a
+      // test failure.
+    }
   }
 });
 
@@ -543,7 +557,12 @@ test("POST /api/settings/push-project names a project the file does not know, an
       assert.equal(state.settings.pushPermissions.projects[LATE].newBranches, "allow-all", "/api/state answers it too");
     });
   } finally {
-    await rm(board.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    try {
+      await rm(board.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      // A scan's git child can hold a repo for a moment after the panel stops; a temp dir the OS clears is not a
+      // test failure.
+    }
   }
 });
 
@@ -577,7 +596,12 @@ test("allow-push resolves a worktree of a project to that project's controls", a
       assert.equal(fromCheckout.newSource, "project");
     });
   } finally {
-    await rm(board.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    try {
+      await rm(board.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      // A scan's git child can hold a repo for a moment after the panel stops; a temp dir the OS clears is not a
+      // test failure.
+    }
   }
 });
 
@@ -618,7 +642,12 @@ test("a NAME-only row still resolves after the panel boots the config the route 
       await second.stop();
     }
   } finally {
-    await rm(board.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    try {
+      await rm(board.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      // A scan's git child can hold a repo for a moment after the panel stops; a temp dir the OS clears is not a
+      // test failure.
+    }
   }
 });
 
@@ -673,7 +702,12 @@ test("POST /api/settings/push-repo writes the repository defaults and its force-
       assert.equal((await post(panel.base, "/api/settings/push-repo", { body: { repo: "other", force: "yes" } })).status, 400);
     });
   } finally {
-    await rm(board.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    try {
+      await rm(board.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      // A scan's git child can hold a repo for a moment after the panel stops; a temp dir the OS clears is not a
+      // test failure.
+    }
   }
 });
 
@@ -701,7 +735,12 @@ test("the legacy config keys are read, mapped, and left on disk", async (t) => {
       assert.equal("pushNewBranches" in written.projects.find((p) => p.name === "it-app"), false);
     });
   } finally {
-    await rm(board.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    try {
+      await rm(board.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      // A scan's git child can hold a repo for a moment after the panel stops; a temp dir the OS clears is not a
+      // test failure.
+    }
   }
 });
 

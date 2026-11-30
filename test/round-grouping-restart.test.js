@@ -46,7 +46,16 @@ async function roundRows(panel, dir) {
 
 test("a round's grouping and its names both survive a full panel restart, from the queue record alone", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "wag-round-restart-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(async () => {
+    // The file-level after stops the panels, but a per-test hook runs first: a scan's git child can still hold a
+    // repo, so stop the registry here and tolerate a locked temp dir the OS will clear.
+    await stopBootedPanels();
+    try {
+      await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      /* a locked temp dir is the OS's to clear */
+    }
+  });
   const repos = path.join(dir, "repos");
   const repo = path.join(repos, "demo");
   await mkdir(repo, { recursive: true });
