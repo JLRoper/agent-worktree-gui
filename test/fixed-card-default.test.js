@@ -25,6 +25,8 @@ const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8"
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const region = sliceRegion(source, "the fixed cards' default fold", "the fixed cards' default fold");
 const toggleSource = sliceBetween(source, "function toggleFixed(name) {", "// Opening a project is the reader's own promotion signal");
+const everythingSource = sliceBetween(source, "function setEverythingOpen(open) {", "function toggleEverything()");
+const revealSource = sliceBetween(source, "function revealCard(id) {", "// Aiming the spawn card must also SHOW it");
 
 const FIXED_CARDS = ["newagent", "agents"];
 
@@ -55,6 +57,7 @@ function load({ collapsed = [], chosen = [] } = {}) {
   });
   vm.runInContext(region, context);
   vm.runInContext(toggleSource, context);
+  vm.runInContext(revealSource, context);
   const run = (code) => vm.runInContext(code, context);
   return { state, stored, run, html };
 }
@@ -127,4 +130,92 @@ test("only the card's own head writes the choice, and the shipped markup paints 
   assert.ok(agents > 0, "#agents ships with the fixed-collapsed class");
   assert.ok(newagent > 0 && !/class="project fixed-collapsed" id="newagent"/.test(html), "#newagent keeps its shipped open default");
   assert.match(html, /data-toggle-fixed="agents" title="expand this card"/);
+});
+
+// Row 828: the Unattached agents card reopened on a hard reload (and on a panel restart, which reloads the page).
+// The cause was the global Expand all: it emptied `wm.collapsedFixed` for the two fixed cards, but a chosen open
+// written by an earlier click on the card's head survived, and the load pass honours a choice - so that one card came
+// back open on every reload while the rest of the board returned to its folds. The gesture now forgets the choice.
+test("the global Expand all forgets a chosen open, so the next load takes the shipped default", () => {
+  // 1. The reader clicked the card's head open once: the choice is stored beside the fold.
+  const first = load();
+  first.run("defaultFixedCollapse()");
+  first.run("toggleFixed('agents')");
+  assert.deepEqual(JSON.parse(first.stored["wm.fixedChosen"]), ["agents"]);
+
+  // 2. A later Expand all empties the fold store for the fixed cards and then forgets the choice, exactly as
+  //    setEverythingOpen does (the slice of it below is asserted to carry the call).
+  const gesture = load({
+    collapsed: JSON.parse(first.stored["wm.collapsedFixed"]),
+    chosen: JSON.parse(first.stored["wm.fixedChosen"]),
+  });
+  gesture.run("defaultFixedCollapse()");
+  gesture.run("for (const id of FIXED_CARDS) state.collapsedFixed.delete(id)");
+  gesture.run("saveCollapsedFixed()");
+  assert.equal(gesture.run("forgetFixedChosen()"), true);
+  assert.deepEqual(JSON.parse(gesture.stored["wm.collapsedFixed"] || "[]"), []);
+  assert.deepEqual(JSON.parse(gesture.stored["wm.fixedChosen"] || "[]"), []);
+
+  // 3. The next load - a hard reload, or the reload a restarted panel makes - is the shipped default again.
+  const again = load({
+    collapsed: JSON.parse(gesture.stored["wm.collapsedFixed"] || "[]"),
+    chosen: JSON.parse(gesture.stored["wm.fixedChosen"] || "[]"),
+  });
+  again.run("defaultFixedCollapse()");
+  assert.equal(again.state.collapsedFixed.has("agents"), true, "#agents is minimized again");
+  assert.equal(again.run("fixedCardStartsCollapsed('agents', state.collapsedFixed, state.fixedChosen)"), true);
+
+  // The two fixed cards are the whole of the gesture's write: a project's fold is untouched by this pass.
+  assert.equal(gesture.run("forgetFixedChosen()"), false, "nothing left to forget");
+  assert.equal(gesture.stored["wm.fixedChosen"] === undefined || gesture.stored["wm.fixedChosen"] === "[]", true);
+});
+
+test("setEverythingOpen calls the pass that forgets the fixed cards' choice", () => {
+  assert.match(everythingSource, /forgetFixedChosen\(\)/, "Expand all / Collapse all both forget the choice");
+  // One call covers both directions: it sits after the if/else that writes the two fixed cards' fold.
+  const call = everythingSource.indexOf("forgetFixedChosen()");
+  assert.ok(call > everythingSource.indexOf("state.collapsedFixed.delete(id)"), "after the expand branch");
+  assert.ok(call > everythingSource.indexOf("state.collapsedFixed.add(id)"), "after the collapse branch");
+});
+
+// The second trigger is the agent link (row 828): the reader folded the card, then followed one link into it, and
+// that visit's open outvoted the fold on every reload after it. A visit forgets the card's own marker, so the fold
+// (or the shipped default) is what the next load takes.
+test("the agent link opens the card for the visit and forgets that card's choice", () => {
+  const { state, stored, run } = load({ collapsed: ["agents"], chosen: ["agents"] });
+  run("revealCard('agents')");
+  assert.equal(state.collapsedFixed.has("agents"), false, "the visit opened it");
+  assert.deepEqual([...state.fixedChosen], [], "and left no chosen open behind");
+  assert.deepEqual(JSON.parse(stored["wm.fixedChosen"]), []);
+
+  // A reload now takes the shipped default, not the older choice.
+  const again = load({
+    collapsed: JSON.parse(stored["wm.collapsedFixed"] || "[]"),
+    chosen: JSON.parse(stored["wm.fixedChosen"] || "[]"),
+  });
+  again.run("defaultFixedCollapse()");
+  assert.equal(again.state.collapsedFixed.has("agents"), true);
+
+  // The card is the only one touched: the other fixed card's record is left alone.
+  const other = load({ collapsed: ["agents", "newagent"], chosen: ["newagent"] });
+  other.run("revealCard('agents')");
+  assert.deepEqual([...other.state.fixedChosen], ["newagent"]);
+
+  // The wiring: the call sits after the fold write, so a link cannot forget the marker and then have the old fold
+  // re-saved over it.
+  assert.ok(revealSource.indexOf("forgetFixedChosen(id)") > revealSource.indexOf("saveCollapsedFixed()"));
+});
+
+test("forgetFixedChosen takes one card or the whole pair", () => {
+  const one = load({ chosen: ["agents", "newagent"] });
+  assert.equal(one.run("forgetFixedChosen('agents')"), true);
+  assert.deepEqual([...one.state.fixedChosen], ["newagent"]);
+
+  const both = load({ chosen: ["agents", "newagent"] });
+  assert.equal(both.run("forgetFixedChosen()"), true);
+  assert.deepEqual([...both.state.fixedChosen], []);
+
+  const none = load({ chosen: [] });
+  assert.equal(none.run("forgetFixedChosen()"), false);
+  assert.equal(none.stored["wm.fixedChosen"] === undefined || none.stored["wm.fixedChosen"] === "[]", true, "nothing written when nothing was recorded");
 });

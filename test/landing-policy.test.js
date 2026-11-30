@@ -299,7 +299,7 @@ const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "ut
 const css = readStyleSheets();
 const landingCode = sliceRegion(scaffold, "the landing chip");
 
-function uiHarness({ records = {}, selects = {}, answer = () => ({ ok: true, status: 200, body: {} }) } = {}) {
+function uiHarness({ records = {}, selects = {}, answer = () => ({ ok: true, status: 200, body: {} }), projectNode = () => null } = {}) {
   const seen = { fetches: [] };
   const state = {
     projects: new Map(Object.entries(records).map(([name, rec]) => [name, { name, ...rec }])),
@@ -320,11 +320,11 @@ function uiHarness({ records = {}, selects = {}, answer = () => ({ ok: true, sta
   };
   const api = new Function(
     "state", "esc", "projectNode", "barsOf", "openBar", "closeBar", "repaintBars", "repaintBar", "apiFetch", "document", "gateFieldTyped",
-    `${landingCode}\nreturn { landingOf, landingChipHtml, landingBarHtml, landingSummary, landingTitle, landingLine, landingModes, landingSentence, landingBarOpen, toggleLandingBar, closeLandingBar, saveProjectLanding };`,
+    `${landingCode}\nreturn { landingOf, landingChipSig, landingChipHtml, refreshLandingChip, landingBarHtml, landingSummary, landingTitle, landingLine, landingModes, landingSentence, landingBarOpen, toggleLandingBar, closeLandingBar, saveProjectLanding };`,
   )(
     state,
     esc,
-    () => null,
+    projectNode,
     (name) => [...(state.bars.get(name) || [])],
     (name, kind) => state.bars.set(name, [...(state.bars.get(name) || []).filter((k) => k !== kind), kind]),
     (name) => state.bars.set(name, (state.bars.get(name) || []).filter((k) => k !== "landing")),
@@ -442,6 +442,30 @@ test("the chip is in the project's head line, its press is wired, and the pill i
   assert.match(css, /button\.btn-landing\s*\{[^}]*padding: 1px 7px;[^}]*font: 10\.5px\/1\.6 var\(--mono\);[^}]*border-radius: 9px;/s, "the chip is the same pillow as the gate's");
   assert.match(css, /button\.btn-landing\.is-self\s*\{/);
   assert.match(css, /button\.btn-landing\.is-open/);
+});
+
+test("a snapshot repaints the landing chip only when its signature moved, and a chip that is not there is no error", () => {
+  // `refreshChips` reaches for `refreshLandingChip` on every snapshot, so this is the chip's own refresh path driven
+  // against the shipped body. `projectNode` is the only thing faked: the node comes back from it, and only a moved
+  // signature may rewrite it - the contract the rules and board chips are held to in test/board-lookups.test.js.
+  let chip = { dataset: { landingSig: "pr-only|default||0|0" }, outerHTML: null };
+  const { api, state } = uiHarness({
+    records: { acme: { landingMode: "pr-only", landingSource: "default" } },
+    projectNode: () => chip,
+  });
+  assert.equal(api.landingChipSig("acme"), "pr-only|default||0|0", "the signature the chip carries is the one the page computes");
+  api.refreshLandingChip("acme");
+  assert.equal(chip.outerHTML, null, "a chip whose mode and source did not move is not rewritten");
+
+  // The mode moved (a save in another tab arrives on the snapshot): one swap, and the new node is the self-merge chip.
+  state.projects.set("acme", { name: "acme", landingMode: "self-merge", landingSource: "project" });
+  api.refreshLandingChip("acme");
+  assert.match(chip.outerHTML, /class="btn-landing is-self"/, "the new chip is drawn for the mode in force");
+  assert.match(chip.outerHTML, /data-landing-sig="self-merge\|project\|\|0\|0"/, "and it carries the signature that stops the next refresh from rewriting it");
+
+  // The section was rebuilt and this project has no chip: a snapshot is a no-op, not a throw.
+  chip = null;
+  api.refreshLandingChip("acme");
 });
 
 // ---- 5: the round trip through a real panel ---------------------------------------------------------------------

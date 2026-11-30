@@ -7,6 +7,8 @@
 //   * the SEFL HTTPS origin is fetched with git's `insteadOf` rewrite (the other hosts untouched);
 //   * a success clears the failure stamp and a later failure re-arms it.
 import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { Scheduler } from "../lib/scheduler.js";
@@ -29,7 +31,7 @@ function harness({ fail = true } = {}) {
   return { fake, calls, patches };
 }
 
-const project = { name: "proj", path: "C:/tmp/proj", remote: "origin" };
+const project = { name: "proj", path: join(tmpdir(), "proj"), remote: "origin" };
 
 test("a failed fetch is not dialled again inside the cadence, and the Fetch button still probes", async () => {
   const { fake, calls, patches } = harness();

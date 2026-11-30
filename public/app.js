@@ -1135,6 +1135,24 @@ function defaultFixedCollapse() {
   if (changed) saveCollapsedFixed();
   return changed;
 }
+
+// The global Expand all / Collapse all (and Ctrl+], which is the same function) is a moment's gesture over the WHOLE
+// board, not a fold decision about one card. It draws the two fixed cards the way it draws everything else, and it
+// records no chosen open for them. `wm.fixedChosen` is the reader's own click on that card's head; a stored "open"
+// left standing after a gesture is what reopened the Unattached agents card on the next load (row 828): Expand all
+// emptied `wm.collapsedFixed`, the chosen marker still said open, the default pass honours a choice, and every hard
+// reload and panel restart then came back with that one card open while the rest of the board returned to its folds.
+// Forgetting the marker puts the card back on the shipped default, which is what the gesture promises.
+//
+// The same rule covers the one other pass that opens a fixed card by itself: `revealCard` (a link to an agent inside
+// the card) opens it for the visit and forgets the card's own marker, because a visit is not a fold decision either
+// - a reader who folded the card and then followed one link had it reopen on every reload after that.
+function forgetFixedChosen(id = null) {
+  let changed = false;
+  for (const key of id ? [id] : FIXED_CARDS) if (state.fixedChosen.delete(key)) changed = true;
+  if (changed) saveFixedChosen();
+  return changed;
+}
 // ---- end the fixed cards' default fold
 
 function toggleFixed(name) {
@@ -1614,6 +1632,9 @@ function setEverythingOpen(open) {
     for (const r of roots) state.collapsedRoots.delete(r);
     for (const id of FIXED_CARDS) state.collapsedFixed.delete(id);
   }
+  // Neither direction of this gesture is a fold decision about a fixed card: it goes back to the shipped default on
+  // the next load instead of carrying a chosen open (or a fold) into it (row 828).
+  forgetFixedChosen();
   // ...and on down to the turns. A card body and a turn transcript are accordions too, and stopping at
   // the row meant "collapse all" still left a screenful of open transcripts underneath.
   for (const c of conversations()) {
@@ -4914,6 +4935,9 @@ function revealCard(id) {
   if (!state.collapsedFixed.has(id)) return;
   state.collapsedFixed.delete(id);
   saveCollapsedFixed();
+  // A visit is not a fold decision either: the link opens the card now, and the next load takes the shipped default
+  // (or the reader's later fold) instead of resurrecting an older "open" this card still carries (row 828).
+  forgetFixedChosen(id);
   applyFixedCollapse(id);
 }
 
