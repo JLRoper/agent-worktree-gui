@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.202.26 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.203.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-842 releases from v0.1.0 (2026-10-20) to v1.202.26 (2026-11-29), 2984 commits between the tags. Every release is anchored by an
+843 releases from v0.1.0 (2026-10-20) to v1.203.0 (2026-11-29), 2987 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.203.0 — 2026-11-29 · 3 commits
+
+[`836bc79`](https://github.com/JLRoper/agent-worktree-gui/commit/836bc797d84d0e8cc262af8217ca2d6a5eff1092) · [compare v1.202.26...v1.203.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.26...v1.203.0)
+
+### Docs & tests
+
+- docs: render the changelog - 842 releases ([`b227a00`](https://github.com/JLRoper/agent-worktree-gui/commit/b227a00b8f0b1ce53444aa102e5e862e26bd0123))
+
+### Other
+
+- A landing is time-boxed at 15 minutes: the watchdog flags an un-pushed landing and names land:one ([`ca7573b`](https://github.com/JLRoper/agent-worktree-gui/commit/ca7573b96bffb355779fcfa016f8d2fa023e30f6))
+- chore: 1.203.0 - the version this landing carries ([`836bc79`](https://github.com/JLRoper/agent-worktree-gui/commit/836bc797d84d0e8cc262af8217ca2d6a5eff1092))
 
 ## v1.202.26 — 2026-11-29 · 2 commits
 

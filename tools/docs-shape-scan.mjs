@@ -38,7 +38,7 @@
 // judged" with the reason beside it, so the skip is visible on the output and
 // never a quiet exemption.
 //
-//   node tools/docs-shape-scan.mjs                      scan docs/ and print by file and line
+//   node tools/docs-shape-scan.mjs                      scan docs/ and AGENTS.md, print by file and line
 //   node tools/docs-shape-scan.mjs docs README.md       scan the given paths instead
 //   node tools/docs-shape-scan.mjs --check              exit 1 on a new (unbaselined) hit
 //   node tools/docs-shape-scan.mjs --baseline <path>    read another baseline file
@@ -399,7 +399,7 @@ function main(argv) {
       return 0;
     } else options.roots.push(arg);
   }
-  if (options.roots.length === 0) options.roots.push("docs");
+  if (options.roots.length === 0) options.roots.push("docs", "AGENTS.md");
 
   if (options.selfTest) return selfTest();
 
