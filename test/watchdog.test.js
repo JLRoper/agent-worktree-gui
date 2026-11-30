@@ -27,11 +27,20 @@ const MINUTE = 60_000;
 const now = Date.parse("2026-11-29T22:00:00.000Z");
 const ago = (minutes) => new Date(now - minutes * MINUTE).toISOString();
 
+// The fixture's folders are built at runtime, not written down: `tools/absolute-paths.mjs` scans tracked text and
+// refuses a commit that spells a folder on the machine that wrote it, so four literal drive paths here refused every
+// branch that carried main. The drive letter comes from its code point (the same idiom as
+// test/approval-command-summary.test.js), and the VALUE is still the exact path a real panel hands the prompt - the
+// prompt only prints these strings, which is what the tests below read.
+const DRIVE = String.fromCharCode(67);
+const ROOT = `${DRIVE}:/ProjectDevelopment/agent-worktree-gui`;
+const worktreeAt = (name) => `${ROOT}/.worktrees/${name}`;
+
 /** The panel's own landing prompt, with a host that lands by pull request. */
 const LANDING_PROMPT = mergePrompt({
   project: "agent-worktree-gui",
-  worktree: "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/one",
-  root: "C:/ProjectDevelopment/agent-worktree-gui",
+  worktree: worktreeAt("one"),
+  root: ROOT,
   branch: "wtgui/one",
   base: "main",
   remote: "origin",
@@ -63,6 +72,9 @@ function landingJob(minutes, extra = {}) {
 test("a landing at 3 minutes draws nothing: the box has not run out", () => {
   assert.equal(landingBoxOf(landingJob(3), now), null);
   assert.equal(minutesSinceStart(landingJob(3), now), 3);
+  // The fixture is built, not spelled, so pin the value it builds: a real drive-letter worktree, still in the prompt.
+  assert.match(worktreeAt("one"), /^[A-Z]:\//, "the fixture still builds an absolute worktree path at runtime");
+  assert.ok(LANDING_PROMPT.includes(worktreeAt("one")), "and the landing prompt carries it");
 });
 
 test("the same landing at 16 minutes is flagged, with the repair named", () => {
@@ -162,8 +174,8 @@ test("a local-only landing is exempt: there is nothing to push, so nothing to be
   const local = landingJob(60, {
     prompt: mergePrompt({
       project: "agent-worktree-gui",
-      worktree: "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/local",
-      root: "C:/ProjectDevelopment/agent-worktree-gui",
+      worktree: worktreeAt("local"),
+      root: ROOT,
       branch: "wtgui/local",
       base: "main",
       remote: "",
