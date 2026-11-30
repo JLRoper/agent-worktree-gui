@@ -200,6 +200,8 @@ window.WMApp.scaffold = {
   turnoverPolicies, turnoverPolicyFor, turnoverPolicyLabel, turnoverPolicyLine, saveProjectTurnoverPolicy,
   gateOf, gateBarOpen, gateChipSig, gateChipHtml, refreshGateChip, gateSummary, gateLine, gateBarHtml,
   toggleGateBar, closeGateBar, addGateVerify, dropGateVerify, gateVerifyTyped, saveProjectGate, gatePolicies, gatePolicyLabel,
+  landingOf, landingBarOpen, landingChipSig, landingChipHtml, refreshLandingChip, landingSummary, landingLine, landingBarHtml,
+  toggleLandingBar, closeLandingBar, saveProjectLanding, landingModes, landingModeLabel, landingSentence,
   boardOf, boardBarOpen, boardChipSig, boardChipHtml, refreshBoardChip, boardLine, boardBarHtml,
   toggleBoardBar, closeBoardBar,
   cleanupOf, cleanupRuns, cleanupChipSig, cleanupChipHtml, refreshCleanupChip, refreshCleanupUi, cleanupBarHtml,
@@ -6394,6 +6396,29 @@ document.addEventListener("click", async (e) => {
     e.stopPropagation();
     e.preventDefault();
     closeGateBar(rgClose.dataset.gateClose);
+    return;
+  }
+  // The landing chip beside the gate's, and the one-select bar it opens. The same rule: the press stops here, and each
+  // control carries its own attribute so chip, save and close cannot answer one press between them.
+  const rland = e.target.closest("[data-landing-project]");
+  if (rland) {
+    e.stopPropagation();
+    e.preventDefault();
+    void toggleLandingBar(rland.dataset.landingProject);
+    return;
+  }
+  const rlSave = e.target.closest("[data-landing-save]");
+  if (rlSave) {
+    e.stopPropagation();
+    e.preventDefault();
+    void saveProjectLanding(rlSave.dataset.landingSave);
+    return;
+  }
+  const rlClose = e.target.closest("[data-landing-close]");
+  if (rlClose) {
+    e.stopPropagation();
+    e.preventDefault();
+    closeLandingBar(rlClose.dataset.landingClose);
     return;
   }
   // The clear button inside the folder search box: restore the full list and put the caret back.

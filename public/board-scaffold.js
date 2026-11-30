@@ -43,6 +43,12 @@
 //                        saveProjectGate: the head line's fifth chip, and the bar that records the fast command, the
 //                        verify list and the full-suite policy this project's workers are briefed with - the candidates
 //                        come from the route's own read of the checkout, and nothing in the bar runs anything
+//   the landing          landingChipHtml, refreshLandingChip, landingBarHtml, landingOf, landingSummary, landingLine,
+//                        landingModes, landingModeLabel, landingSentence, toggleLandingBar, closeLandingBar and
+//                        saveProjectLanding: the chip beside the gate's, showing the mode IN FORCE for this project's
+//                        turnover containers (pr-only parks the row on the reviewer, self-merge lands the PR), and the
+//                        one-select bar that writes it through POST /api/project-landing - the record the prompt
+//                        composer reads, and nothing in the bar runs anything
 //   the row's detail     gitSubHtml (one folded file strip), DESC_SENTENCE_BREAK and descLines (the description as
 //                        bullets), refreshClock (the refresh journal's wall clock) and detailHtml, the whole
 //                        tr.detail block: merge state, description, TODO, liveness, the agent slots and the idle
@@ -1373,6 +1379,228 @@ async function saveProjectGate(name) {
 
 // ---- end the gate chip -----------------------------------------------------------------------------------------
 
+// ---- the landing chip ------------------------------------------------------------------------------------------
+// A project's LANDING POLICY, recorded on its config.json row (lib/landing-policy.js): how a turnover container lands
+// its work. pr-only is the shipped default - open the pull request and stop, and the row parks on the reviewer with the
+// PR and head sha; self-merge is for a repository the reader owns end to end - open the PR, land it with land:pr, read
+// back MERGED and prove the touched files on origin/main. The chip says the mode in force beside the gate chip, and
+// opens a one-select bar that writes it through POST /api/project-landing.
+//
+// IT DRAWS THE RESOLVED MODE, not the project's own value: lib/projects.js stamps `landingMode` and `landingSource`
+// after the project -> remote repository -> shipped-default walk, so a project that never stated a mode shows the one
+// its repository gives it, with the tooltip saying where that came from. NOTHING HERE RUNS ANYTHING: the record is what
+// the prompt composer reads, and the bar only writes it.
+const LANDING_FALLBACK_MODES = ["pr-only", "self-merge"];
+const LANDING_FALLBACK_MODE = "pr-only";
+const LANDING_FALLBACK_LABELS = {
+  "pr-only": "PR only - open it and stop",
+  "self-merge": "self-merge - land it yourself",
+};
+const LANDING_FALLBACK_SENTENCES = {
+  "pr-only": "open the pull request and stop; the row then parks on the reviewer with the PR and head sha",
+  "self-merge": "open the pull request and land it with `npm run land:pr`, read back MERGED, and prove the touched files on origin/main",
+};
+const LANDING_FALLBACK_NOTES = {
+  "pr-only": "the row stays open until the PR reads MERGED",
+  "self-merge": "a row closes only when the PR reads MERGED and origin/main carries the tree",
+};
+
+function landingModes() {
+  const list = Array.isArray(state.landingModes) ? state.landingModes.filter(Boolean).map(String) : [];
+  return list.length ? list : LANDING_FALLBACK_MODES;
+}
+
+function landingDefaultMode() {
+  const read = String(state.landingDefaultMode || "").trim();
+  return landingModes().includes(read) ? read : LANDING_FALLBACK_MODE;
+}
+
+function landingModeLabel(id) {
+  const key = String(id || "").trim();
+  return String(state.landingModeLabels?.[key] || LANDING_FALLBACK_LABELS[key] || key || "");
+}
+
+function landingSentence(id) {
+  const key = landingModes().includes(String(id || "").trim()) ? String(id).trim() : landingDefaultMode();
+  return String(state.landingModeSentences?.[key] || LANDING_FALLBACK_SENTENCES[key] || "");
+}
+
+function landingNote(id) {
+  const key = landingModes().includes(String(id || "").trim()) ? String(id).trim() : landingDefaultMode();
+  return String(LANDING_FALLBACK_NOTES[key] || "");
+}
+
+// The mode IN FORCE for this project: the record's stamped answer, else the project's own block, else the panel's
+// default. A tab open across a server change reads the same three in the same order, so it cannot show a word the
+// composer would not use.
+function landingOf(name) {
+  const rec = state.projects.get(name) || {};
+  const stamped = String(rec.landingMode || "").trim().toLowerCase();
+  if (landingModes().includes(stamped)) return stamped;
+  const own = String(rec.landing?.mode || "").trim().toLowerCase();
+  if (landingModes().includes(own)) return own;
+  return landingDefaultMode();
+}
+
+function landingSourceWords(name) {
+  const rec = state.projects.get(name) || {};
+  const source = String(rec.landingSource || "").trim();
+  const repo = String(rec.landingRepo || "").trim();
+  if (source === "project") return "set on the project's own row";
+  if (source === "repo" && rec.landingRepoDefault === true) return `the shipped default for ${repo || "this repository"}`;
+  if (source === "repo") return `set for ${repo || "this repository"} in the panel settings`;
+  return "the panel's shipped default (no project or repository value)";
+}
+
+function landingSummary(name) {
+  return `landing: ${landingOf(name)}`;
+}
+
+function landingTitle(name) {
+  const mode = landingOf(name);
+  return (
+    `${name} lands its turnover containers by ${mode} - ${landingSourceWords(name)}. ` +
+    `In force: ${landingSentence(mode)} - ${landingNote(mode)}. ` +
+    "Click to change it; nothing here is ever run."
+  );
+}
+
+function landingLine(name) {
+  return `landing: ${landingOf(name)} (${landingSourceWords(name)}) - how this project's turnover container lands: ${landingSentence(landingOf(name))}`;
+}
+
+function landingBarOpen(name) {
+  return barsOf(name).includes("landing");
+}
+
+function landingChipSig(name) {
+  const rec = state.projects.get(name) || {};
+  return `${landingOf(name)}|${String(rec.landingSource || "")}|${String(rec.landingRepo || "")}|${rec.landingRepoDefault === true ? "1" : "0"}|${landingBarOpen(name) ? "1" : "0"}`;
+}
+
+function landingChipHtml(name) {
+  const open = landingBarOpen(name);
+  const mode = landingOf(name);
+  const label = `${landingSummary(name)} - ${landingSentence(mode)}`;
+  return `<button type="button" class="btn-landing${mode === "self-merge" ? " is-self" : ""}${open ? " is-open" : ""}" data-landing-chip="${esc(name)}" data-landing-project="${esc(name)}" data-landing-sig="${esc(landingChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(label)}" title="${esc(landingTitle(name))}">${esc(landingSummary(name))}</button>`;
+}
+
+function refreshLandingChip(name) {
+  const el = projectNode("data-landing-chip", name);
+  if (!el) return;
+  if (el.dataset.landingSig === landingChipSig(name)) return;
+  el.outerHTML = landingChipHtml(name);
+}
+
+function landingBarHtml(name) {
+  if (!landingBarOpen(name)) return "";
+  const bar = state.landingBar?.project === name ? state.landingBar : null;
+  const mode = landingOf(name);
+  const busy = bar?.busy ? " disabled" : "";
+  const options = landingModes()
+    .map((id) => `<option value="${esc(id)}"${id === mode ? " selected" : ""} title="${esc(landingSentence(id))}">${esc(landingModeLabel(id))}</option>`)
+    .join("");
+  return `<div class="host-form landing-form" data-landing-bar="${esc(name)}">
+      <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-landing-status>${esc(bar?.line || landingLine(name))}</span>
+      <span class="gate-body">
+        <label class="gate-field" title="how this project's turnover container lands: open the PR and stop, or open it and land it - this is what the brief says">mode <select class="gate-select" data-landing-mode="${esc(name)}" aria-label="the landing policy for ${esc(name)}"${busy}>${options}</select></label>
+        <button type="button" data-landing-save="${esc(name)}" title="store this project's landing policy on its config.json row - nothing is run"${busy}>save</button>
+        <button type="button" data-landing-close="${esc(name)}" title="close the landing bar">close</button>
+      </span>
+      <span class="mono dimmer gate-hint">${esc(`in force: ${landingSentence(mode)} - ${landingNote(mode)}`)}</span>
+    </div>`;
+}
+
+async function toggleLandingBar(name) {
+  if (landingBarOpen(name)) {
+    closeLandingBar(name);
+    return;
+  }
+  state.landingBar = { project: name, line: landingLine(name), busy: false, error: false };
+  openBar(name, "landing");
+  repaintBars(name);
+  refreshLandingChip(name);
+  try {
+    const res = await apiFetch(`/api/project-landing?project=${encodeURIComponent(name)}`);
+    const out = await res.json().catch(() => ({}));
+    if (state.landingBar?.project !== name) return;
+    if (!res.ok) {
+      state.landingBar = { ...state.landingBar, busy: false, error: true, line: out.error || `could not read the landing policy (HTTP ${res.status})` };
+      repaintBar(name, "landing");
+      return;
+    }
+    // The modes and their words come from the read, never a second vocabulary here: a mode the server stops offering
+    // disappears from the bar the next time it opens, and the two cannot describe the same id differently.
+    if (Array.isArray(out.modes) && out.modes.length) state.landingModes = out.modes.map(String);
+    if (out.modeLabels && typeof out.modeLabels === "object") state.landingModeLabels = { ...out.modeLabels };
+    if (out.modeSentences && typeof out.modeSentences === "object") state.landingModeSentences = { ...out.modeSentences };
+    if (out.defaultMode) state.landingDefaultMode = String(out.defaultMode);
+    const rec = state.projects.get(name);
+    if (rec) {
+      rec.landing = out.landing && typeof out.landing === "object" ? out.landing : null;
+      rec.landingMode = String(out.mode || "").trim() || landingDefaultMode();
+      rec.landingSource = String(out.source || "").trim();
+      rec.landingRepo = String(out.repoLabel || out.repo || "").trim();
+      rec.landingRepoDefault = out.repoDefault === true;
+    }
+    state.landingBar = { project: name, line: landingLine(name), busy: false, error: false };
+    repaintBar(name, "landing");
+    refreshLandingChip(name);
+  } catch (e) {
+    if (state.landingBar?.project !== name) return;
+    state.landingBar = { ...state.landingBar, busy: false, error: true, line: `could not read the landing policy: ${e.message}` };
+    repaintBar(name, "landing");
+  }
+}
+
+function closeLandingBar(name) {
+  if (state.landingBar?.project === name) state.landingBar = null;
+  closeBar(name, "landing");
+  repaintBars(name);
+  refreshLandingChip(name);
+}
+
+async function saveProjectLanding(name) {
+  const mode = gateFieldTyped(name, "data-landing-mode") || landingDefaultMode();
+  const bar = state.landingBar?.project === name ? state.landingBar : { project: name };
+  state.landingBar = { ...bar, busy: true, error: false, line: "saving..." };
+  repaintBar(name, "landing");
+  try {
+    const res = await apiFetch(
+      "/api/project-landing",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: name, landing: mode }) },
+      { timeoutMs: 20000 },
+    );
+    const out = await res.json().catch(() => ({}));
+    if (state.landingBar?.project !== name) return false;
+    if (!res.ok) {
+      // The route's own sentence, verbatim, and the bar keeps the value the reader selected.
+      state.landingBar = { ...state.landingBar, busy: false, error: true, line: out.error || `could not save the landing policy (HTTP ${res.status})` };
+      repaintBar(name, "landing");
+      return false;
+    }
+    const rec = state.projects.get(name);
+    if (rec) {
+      rec.landing = out.landing && typeof out.landing === "object" ? out.landing : null;
+      rec.landingMode = String(out.mode || "").trim() || landingDefaultMode();
+      // A save writes the project's own value, so the source is the project's row; the repo label the chip's tooltip
+      // needs is unchanged and is read on the next bar open.
+      rec.landingSource = String(out.source || "").trim() || "project";
+    }
+    state.landingBar = { project: name, busy: false, error: false, line: `landing saved: ${out.label || landingSummary(name)} - ${landingSentence(landingOf(name))}` };
+    repaintBar(name, "landing");
+    refreshLandingChip(name);
+    return true;
+  } catch (e) {
+    if (state.landingBar?.project !== name) return false;
+    state.landingBar = { ...state.landingBar, busy: false, error: true, line: `could not save the landing policy: ${e.message}` };
+    repaintBar(name, "landing");
+    return false;
+  }
+}
+
+// ---- end the landing chip --------------------------------------------------------------------------------------
+
 // ---- a project's board: the chip, and the claims it opens ------------------------------------------------------
 // The repo's own coordination board is `.agentboard/{PID}.json` at the checkout root (lib/activity.js
 // boardEntries): one file per claim, alive while its PID is in the process list. The server summarises it on the
@@ -1951,7 +2179,7 @@ function closeBar(name, kind) {
   setBarOrder(name, barsOf(name).filter((k) => k !== kind));
 }
 
-// One bar's markup and the attribute that finds its node, by kind. Six kinds now share the strip, so the two
+// One bar's markup and the attribute that finds its node, by kind. Seven kinds now share the strip, so the two
 // places that used to spell the pair out in a ternary chain (`projectBarsHtml` and `repaintBar`) ask these instead:
 // a fourth kind is one line here, in both, and cannot be added to one and forgotten in the other.
 function barHtml(name, kind) {
@@ -1959,6 +2187,7 @@ function barHtml(name, kind) {
   if (kind === "rules") return rulesBarHtml(name);
   if (kind === "turnover") return turnoverBarHtml(name);
   if (kind === "gate") return gateBarHtml(name);
+  if (kind === "landing") return landingBarHtml(name);
   if (kind === "board") return boardBarHtml(name);
   if (kind === "cleanup") return cleanupBarHtml(name);
   return "";
@@ -1969,6 +2198,7 @@ function barSelector(kind) {
   if (kind === "rules") return "[data-rules-bar]";
   if (kind === "turnover") return "[data-turnover-bar]";
   if (kind === "gate") return "[data-gate-bar]";
+  if (kind === "landing") return "[data-landing-bar]";
   if (kind === "cleanup") return "[data-cleanup-bar]";
   return "[data-board-bar]";
 }
