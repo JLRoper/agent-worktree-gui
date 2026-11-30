@@ -9284,6 +9284,9 @@ server.once("error", onListenError);
 await Promise.race([roundNamesReady, new Promise((resolve) => setTimeout(resolve, 300))]);
 assistant.roundNameIndex.onError = (err) => log(`round names: refresh failed: ${String(err?.message || err)}`);
 assistant.roundNameIndex.onChange = () => {
+  // The names ride the snapshot; /api/state is polled with no stream open, so the invalidation/drop cannot sit behind
+  // the client guard. Broadcast only to whoever is attached.
+  dropBoardText();
   if (clients.size) broadcastSnapshot();
 };
 assistant.roundNameIndex.start();
