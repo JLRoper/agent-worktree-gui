@@ -51,7 +51,7 @@ async function waitFor(fn, { timeoutMs = 4000, stepMs = 10, what = "condition" }
 
 // A gateway that records every session DELETE it is handed and answers the code the test asks for. Nothing else is
 // served: this panel is only ever asked about the delete here, and anything else it sends is recorded as `other`.
-function makeGateway({ answer = () => 200 } = {}) {
+function makeGateway({ answer = () => 200, routeOf404 = "session" } = {}) {
   const state = { deletes: [], other: [] };
   const json = (res, code, body) => res.writeHead(code, { "Content-Type": "application/json" }).end(JSON.stringify(body));
   const server = createServer((req, res) => {
@@ -60,6 +60,7 @@ function makeGateway({ answer = () => 200 } = {}) {
       const id = decodeURIComponent(parts[2] || "");
       state.deletes.push({ id, authorization: String(req.headers.authorization || "") });
       const code = Number(answer(id)) || 200;
+      if (code === 404 && routeOf404 === "route") return json(res, 404, { error: { message: "not found" } });
       if (code === 404) return json(res, 404, { error: { message: "Session not found", code: "session_not_found" } });
       if (code >= 400) return json(res, code, { error: { message: "internal error", code: "boom" } });
       return json(res, 200, { id, deleted: true });
@@ -81,8 +82,8 @@ function makeGateway({ answer = () => 200 } = {}) {
 let seq = 0;
 
 // The shipped store over a store file of its own, with the panel's log kept for the assertions.
-async function boot(t, { answer } = {}) {
-  const gw = makeGateway({ answer });
+async function boot(t, { answer, routeOf404 } = {}) {
+  const gw = makeGateway({ answer, routeOf404 });
   const url = await gw.listen();
   const logs = [];
   const jobs = new Jobs({
@@ -229,6 +230,31 @@ test("the panel's own assistant session is never deleted, marker or no marker", 
 
   assert.equal(gw.state.deletes.length, 0, "the board's own memory is not a worker's transcript");
   assert.equal(j.ephemeralRetired.code, "panel_assistant_session");
+});
+
+test("a 404 the gateway calls session_not_found is recorded as gone, not as a failure", async (t) => {
+  const { jobs, gw } = await boot(t, { answer: () => 404 });
+  const j = card("j-e5", { ephemeral: true });
+  jobs.jobs.set(j.id, j);
+
+  jobs.settle(j, "completed", { output: "done" });
+  await waitFor(() => j.ephemeralRetired?.status === "gone", { what: "the gateway's own not-found answer" });
+
+  assert.equal(j.ephemeralRetired.code, "session_not_found", "the gateway's code is kept");
+  assert.match(said(j), /was already gone at the gateway/, "the card says the act had already happened");
+  assert.equal(gw.state.deletes.length, 1, "it asked once");
+});
+
+test("a 404 from a gateway with no such route is a refusal, never a silent 'gone'", async (t) => {
+  const { jobs } = await boot(t, { answer: () => 404, routeOf404: "route" });
+  const j = card("j-e6", { ephemeral: true });
+  jobs.jobs.set(j.id, j);
+
+  jobs.settle(j, "completed", { output: "done" });
+  await waitFor(() => j.ephemeralRetired?.status === "refused", { what: "the refusal" });
+
+  assert.equal(j.ephemeralRetired.http, 404);
+  assert.match(said(j), /gateway refused the session delete \(http 404\)/, "a route this build does not serve is not a deletion");
 });
 
 test("a refused DELETE is journalled and does not fail the settle", async (t) => {

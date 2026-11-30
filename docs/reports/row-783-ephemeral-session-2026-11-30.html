@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>An ephemeral run deletes its own session at the gateway - row 783</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1100px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .file{ color:var(--muted); font-size:11.5px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>An ephemeral run deletes its own session at the gateway when it settles</h1>
+<p class="sub">agent-worktree-gui, queue row 783. Measured on version <b>1.203.2</b> at base <code class="sha">bd31e195</code> (<code>origin/main</code> when this tree was cut), branch <code>wtgui/row-783-read-its-full-detail-in-wag-1849d9</code>, commit <code class="sha">88b3b1dd</code>. A later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>new marker: <code>SPAWN EPHEMERAL</code></span></div>
+  <div class="card"><b>1</b><span>gateway call: DELETE /api/sessions/&lt;id&gt;</span></div>
+  <div class="card"><b>4</b><span>refusals before any delete</span></div>
+  <div class="card"><b>9</b><span>tests, all passing</span></div>
+  <div class="card"><b>0</b><span>new daemons, polls or timers</span></div>
+</div>
+
+<h2>The decision</h2>
+<p>The reader's decision (2026-11-30, recorded on row 783): a short landing run should not leave a session behind, and the panel - not a manager by hand - is what removes it. The run's record is the branch, the pull request and the card; its transcript is a conversation nobody is meant to read again.</p>
+<p>The panel already has the one path that knows a run has ended, <code>finalise()</code>, which writes the outcome and the exit code. That is where the delete is fired: after the run is over, after the process is gone, and before the card is drawn. Nothing is polled, and no new daemon exists.</p>
+
+<h2>The door: a marker on the SPAWN line, not a queue-row field</h2>
+<p>The flag had to be written somewhere at the cut. The assistant's SPAWN line already carries the task id, <code>FROM</code> and <code>IN</code>, all with the pipe as the field break; the smallest honest addition is one bare word directly after <code>SPAWN</code>:</p>
+<pre>SPAWN EPHEMERAL &lt;project&gt; | &lt;what the new worker should do&gt;
+SPAWN EPHEMERAL FROM &lt;parent ref&gt; &lt;project&gt; | ...
+SPAWN EPHEMERAL IN &lt;directory, worktree name, or branch&gt; | ...
+SPAWN EPHEMERAL #783 &lt;project&gt; | ...</pre>
+<table>
+  <tr><th>where</th><th>what it does</th><th>line</th></tr>
+  <tr><td><code>lib/assistant/actions.js</code></td><td><code>SPAWN_EPHEMERAL</code>, the one-word marker, stripped before the id and the target are read</td><td class="file">actions.js:67-78</td></tr>
+  <tr><td><code>lib/assistant/actions.js</code></td><td>the action carries <code>ephemeral: true</code> only when the line said it</td><td class="file">actions.js:163-165</td></tr>
+  <tr><td><code>lib/assistant/actions.js</code></td><td>the prompt offers the marker and says it costs the transcript</td><td class="file">actions.js:273-277</td></tr>
+  <tr><td><code>lib/assistant/actions.js</code></td><td>a dropped SPAWN line's reason names the whole shape, marker included</td><td class="file">actions.js:44</td></tr>
+  <tr><td><code>lib/assistant/apply.js</code></td><td>the journal line for the cut says <code>SPAWN EPHEMERAL</code></td><td class="file">apply.js:613</td></tr>
+  <tr><td><code>lib/assistant.js</code></td><td><code>startSpawn</code> narrows the spec to a strict boolean, so a card, a route and a line agree</td><td class="file">assistant.js:5084-5088</td></tr>
+</table>
+<p>No separator and no new field: a line that does not write the word is never ephemeral, and a target that begins with a path or a project name parses exactly as it did. The Director's grammar (<code>QUEUE</code> / <code>MESSAGE</code>) is withheld from SPAWN lines already, so no new question comes with the marker.</p>
+
+<h2>Where the flag is recorded</h2>
+<table>
+  <tr><th>file</th><th>fact</th><th>line</th></tr>
+  <tr><td><code>lib/features/spawn.js</code></td><td>both cut paths (<code>SPAWN IN</code>, fresh tree) hand <code>ephemeral</code> to <code>jobs.create</code></td><td class="file">spawn.js:400-403, 496-497</td></tr>
+  <tr><td><code>lib/jobs/job-record.js</code></td><td>the run record carries <code>ephemeral: true</code> as a strict boolean</td><td class="file">job-record.js:38-41</td></tr>
+  <tr><td><code>lib/jobs/persist.js</code></td><td>the flag and the act survive a restart, so a panel that came back mid-run still removes the session</td><td class="file">persist.js:99-103</td></tr>
+</table>
+
+<h2>The settle path</h2>
+<p><code>finalise(j, { runStatus, run })</code> records the outcome and the exit code (<code class="file">lib/jobs.js:3496-3522</code>). One line after the completion payload is built, it calls <code>retireEphemeralSession(j)</code> (<code class="file">lib/jobs.js:3517-3520</code>). The promise is never awaited: a gateway that has stopped answering cannot hold a settle open, and the run is already finished either way. The call is bounded at 8 s (<code class="file">lib/jobs.js:166-168</code>).</p>
+<p><code>retireEphemeralSession</code> (<code class="file">lib/jobs.js:3540-3604</code>) answers four questions before it sends anything:</p>
+<table>
+  <tr><th>rule</th><th>the line</th><th>what it refuses</th></tr>
+  <tr><td>no flag, no delete</td><td class="file">3541</td><td><code>j.ephemeral !== true</code>, and a second call for the same run (<code>ephemeralRetired</code>)</td></tr>
+  <tr><td>a live run is never touched</td><td class="file">3544, 3556-3562</td><td>a card that is still live, and any OTHER live job holding the same session id</td></tr>
+  <tr><td>the panel's own sessions are never touched</td><td class="file">3546-3555</td><td><code>assistant: true</code>, or a <code>panel-assistant*</code> thread or session</td></tr>
+  <tr><td>a failed delete never fails the settle</td><td class="file">3578-3603</td><td>nothing: it logs, marks the record and returns</td></tr>
+</table>
+<p>What the gateway answers is kept on the run as <code>ephemeralRetired</code> - <code>deleted</code>, <code>gone</code> (a 404: already removed, by someone else), <code>refused</code> (with the status and the gateway's own code), <code>failed</code> (the request never landed), or <code>skipped</code> (one of the two refusals above). The act is written to the panel log and to the card as a dim line, and persisted with the record.</p>
+
+<h2>The gateway's contract, read live</h2>
+<p>Every line below is a read of the running gateway on this host (<code>http://127.0.0.1:8642</code>) with the panel's own key, not a description of the code:</p>
+<pre>GET    /api/sessions                    -&gt; 200 {"object":"hermes.session.list","data":[...],"limit":...,"offset":0,"has_more":...}
+DELETE /api/sessions/&lt;unknown id&gt;       -&gt; 404 {"error":{"message":"Session not found: ...","code":"session_not_found"}}
+POST   /api/sessions {"title": ...}      -&gt; 201 {"object":"hermes.session","session":{"id":"api_...","message_count":0,...}}
+DELETE /api/sessions/&lt;that id&gt;          -&gt; 200 {"object":"hermes.session.deleted","id":"api_...","deleted":true}
+GET    /api/sessions?limit=200          -&gt; the probe session is gone from the list</pre>
+<p>The probe created two empty sessions of its own (one probe misread the create body and was removed by title afterwards) and both are deleted; nothing that existed before the probe was touched. This is the reason the success path is proved against a real session rather than inferred: 404 means "the route is there", and only a 200 proves "a session is gone".</p>
+
+<h2>What the tests pin</h2>
+<p><code>node --test test/ephemeral-settle.test.js</code> - 9 tests, 9 passing, 0 failing (1200 ms). The store is the shipped <code>Jobs</code>, the gateway is a stub on an ephemeral loopback port, and the live gateway is never touched.</p>
+<table>
+  <tr><th>case</th><th>assertion</th><th>line</th></tr>
+  <tr><td>the marker parses</td><td><code>SPAWN EPHEMERAL</code> sets the flag for a plain, <code>IN</code> and <code>FROM</code> line, and an ordinary SPAWN never does; the prompt offers the shape</td><td class="file">test:134</td></tr>
+  <tr><td>an ephemeral job deletes once at settle</td><td>exactly one DELETE, naming the run's session, with <code>Authorization: Bearer &lt;panel key&gt;</code>; the card and the log say so</td><td class="file">test:162</td></tr>
+  <tr><td>once, not twice</td><td>a second <code>finalise</code> (the tree measurement re-reads the outcome) sends nothing</td><td class="file">test:180</td></tr>
+  <tr><td>a job without the flag</td><td>zero DELETEs, and no record of one being considered</td><td class="file">test:195</td></tr>
+  <tr><td>a live run is never touched</td><td>a settled ephemeral card sharing a session with a live job sends nothing, and records <code>run_live</code></td><td class="file">test:208</td></tr>
+  <tr><td>the panel's own session</td><td>an <code>assistant</code> card on <code>panel-assistant-3</code> sends nothing, and records <code>panel_assistant_session</code></td><td class="file">test:223</td></tr>
+  <tr><td>already gone</td><td>a 404 whose code is the gateway's own <code>session_not_found</code> is recorded as <code>gone</code>, and the card says the act had already happened</td><td class="file">test:235</td></tr>
+  <tr><td>no such route</td><td>a 404 without that code is a <code>refused</code> delete, never a silent "gone"</td><td class="file">test:248</td></tr>
+  <tr><td>a refused DELETE</td><td>the card is still settled with its exit code; the gateway's 500 and its code are recorded, and both the log and the card say the session remains</td><td class="file">test:260</td></tr>
+</table>
+<p>The wider SPAWN surface was run beside it, because the marker touches the line grammar and the cut: <code>node --test --test-concurrency=4 test/ephemeral-settle.test.js test/spawn-record-and-fit-tree.test.js test/spawn-cards.test.js test/spawn-kind.test.js test/spawn-row-prelift.test.js test/settle-wake.test.js test/spawn-busy.test.js</code> - 43 tests, 43 passing, 0 failing (33.6 s).</p>
+
+<h2>What this deliberately does not do</h2>
+<ul>
+  <li>It does not ask the gateway whether a run is still live before deleting. Liveness is the panel's own store's word - the same word the one-worker-per-tree refusal reads - plus a check that no other live job holds the session. A second round trip on every settle was not worth a check the store already owns.</li>
+  <li>It does not delete for a run the panel never settled, and it does not retry: one run, one request.</li>
+  <li>It adds no chip to the board. The record and the panel log carry the act; a page that drew it would be a second place to keep right.</li>
+  <li>A job can also be marked from the route (<code>POST /api/assistant/spawn</code> takes the whole spec), because that route is how a card press and an external caller start the same run. Nothing else was asked of any worker.</li>
+</ul>
+
+<h2>Where this lands</h2>
+<p>One pull request from <code>wtgui/row-783-read-its-full-detail-in-wag-1849d9</code> to <code>origin/main</code>, landed with the repo's own tool (<code>npm run land:pr -- &lt;n&gt; --squash --admin</code>, or <code>tools/land-one.mjs</code>, which does fetch, bump, tag, push, PR, land:pr and the read-back in one run) and read back as MERGED. The squash commit is written on the row's card; a page cannot name the sha of the merge that carries it, because that sha is computed from this tree's tip.</p>
+<p class="note">The tree was cut from <code>20261129_2052_TASK-783_row-783-read-its-full-de</code>, whose tip was exactly <code>origin/main</code> at <code class="sha">bd31e195</code> - so the base had in fact landed, and the row's own landing instruction (one PR to main, squash plus admin) is what this run follows. The generated landing paragraph's "merge into the parent locally and push nothing" case does not apply to a parent that IS main's tip; row 785 is the change that makes the paragraph say so.</p>
+
+<footer>
+  Row 783, agent-worktree-gui. Files: <code>lib/assistant/actions.js</code>, <code>lib/assistant.js</code>, <code>lib/assistant/apply.js</code>, <code>lib/features/spawn.js</code>, <code>lib/jobs.js</code>, <code>lib/jobs/job-record.js</code>, <code>lib/jobs/persist.js</code>, <code>test/ephemeral-settle.test.js</code>. Measured at <code class="sha">bd31e195</code> (1.203.2) with the work committed at <code class="sha">88b3b1dd</code>.
+</footer>
+
+</main>
+</body>
+</html>
