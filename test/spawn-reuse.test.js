@@ -29,9 +29,9 @@ import { addTask, writeQueueFile } from "../lib/assistant/queue.js";
 const slash = (p) => String(p).replace(/\\/g, "/");
 
 // ---- the pure half: a project, three trees and job summaries --------------------------------------------
-const PROJECT = { name: "demo", path: "C:/p/demo", mainBranch: "main" };
+const PROJECT = { name: "demo", path: "/repos/demo", mainBranch: "main" };
 const treeRow = (name, tag, extra = {}) => ({
-  path: `C:/p/demo/.worktrees/${name}-${tag}`,
+  path: `/repos/demo/.worktrees/${name}-${tag}`,
   branch: `wtgui/${name}-${tag}`,
   verdict: "UNMERGED (2 commits)",
   ahead: 2,
@@ -178,7 +178,7 @@ test("a tree the fitness gate refuses is a refusal by the key that named it, not
 // 6. the store's own record of the phrase's tree is enough (the scan has not seen it yet)
 // ---------------------------------------------------------------------------------------------
 test("the store record of a phrase's tree is enough to reuse it before the board has a row", () => {
-  const justCut = { path: "C:/p/demo/.worktrees/spawnPhraseCut-abc123", branch: "wtgui/spawnPhraseCut-abc123" };
+  const justCut = { path: "/repos/demo/.worktrees/spawnPhraseCut-abc123", branch: "wtgui/spawnPhraseCut-abc123" };
   const jobs = [jobIn(justCut, { id: "job-1", status: "done" })];
   const decision = reuseDecision({ phrase: "spawnPhraseCut", rows: [], jobs, project: PROJECT, mainBranch: "main" });
   assert.equal(decision.rule, REUSE_RULES.PHRASE);
@@ -190,7 +190,7 @@ test("a row whose recorded tree is gone falls through to the phrase instead of b
   const mine = treeRow("spawnPhraseCut", "983d11");
   const decision = reuseDecision({
     phrase: "spawnPhraseCut",
-    row: { id: 830, worktree: "C:/p/demo/.worktrees/removed-old-abcdef" },
+    row: { id: 830, worktree: "/repos/demo/.worktrees/removed-old-abcdef" },
     rows: [mine],
     project: PROJECT,
     mainBranch: "main",
