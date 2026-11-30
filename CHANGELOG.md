@@ -4,16 +4,25 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.203.40 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.203.41 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-874 releases from v0.1.0 (2026-10-20) to v1.203.40 (2026-11-30), 3064 commits between the tags. Every release is anchored by an
+875 releases from v0.1.0 (2026-10-20) to v1.203.41 (2026-11-30), 3066 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.203.41 — 2026-11-30 · 2 commits
+
+[`d9f3047`](https://github.com/JLRoper/agent-worktree-gui/commit/d9f3047eea8fc47dc19d0a6e86dee1f87feed09a) · [compare v1.203.40...v1.203.41](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.40...v1.203.41)
+
+### Docs & tests
+
+- docs: render the changelog - 874 releases ([`de92d84`](https://github.com/JLRoper/agent-worktree-gui/commit/de92d84bdf669e8b53e1c16a695b93c6de23f4c3))
+- docs: the Menu pre-push guard - three unwired trees wired, and the two cut paths that skip it (1.203.41) ([`d9f3047`](https://github.com/JLRoper/agent-worktree-gui/commit/d9f3047eea8fc47dc19d0a6e86dee1f87feed09a))
 
 ## v1.203.40 — 2026-11-30 · 2 commits
 
