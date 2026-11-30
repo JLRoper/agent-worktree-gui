@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Menu pre-push guard - three unwired trees - 2026-11-30</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  .nw code{ white-space:nowrap; overflow-wrap:normal; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Menu pre-push guard - three unwired trees, wired and proved</h1>
+<p class="sub">agent-worktree-gui v1.203.40 (<code>package.json:3</code>), branch <code>wtgui/menuPushGuardWiring-1dd5e6</code> cut from main at <code>de92d84b</code>, measured 2026-11-30 11:58 EST. Menu clone <code>C:/ProjectDevelopment/Menu</code> at primary HEAD <code>db81b43</code>. Configuration only: no code changed, no commit or file edited in Menu, no push of any kind run from Menu.</p>
+
+<div class="cards">
+  <div class="card"><b>3</b><span>trees wired (<code>core.hooksPath</code> set per worktree)</span></div>
+  <div class="card"><b>15</b><span>Menu worktrees now reading one guard dir</span></div>
+  <div class="card"><b>10/10</b><span>guard dir files byte-identical after the run</span></div>
+  <div class="card"><b>2</b><span>cut paths that still skip the guard (<code>file:line</code> below)</span></div>
+</div>
+
+<h2>One line per tree</h2>
+<table>
+  <tr><th>tree</th><th>readback of <code>--worktree core.hooksPath</code></th><th>resolved <code>hooks/pre-push</code> sha256 vs guard</th></tr>
+  <tr><td><code>C:/ProjectDevelopment/Menu</code><br>(primary checkout, <code>feature/menu-oauth2-gateway</code>)</td><td class="ok">C:/ProjectDevelopment/Menu/.git/wtgui-hooks</td><td class="ok">match (<code>dedfdab7...35c</code>)</td></tr>
+  <tr><td><code>C:/ProjectDevelopment/Menu/.worktrees/20261020_1624_DMR-39015_menuOAuth2Gateway</code></td><td class="ok">C:/ProjectDevelopment/Menu/.git/wtgui-hooks</td><td class="ok">match (<code>dedfdab7...35c</code>)</td></tr>
+  <tr><td><code>C:/ProjectDevelopment/Menu/.worktrees/modernize-the-menu-login-e4affd</code></td><td class="ok">C:/ProjectDevelopment/Menu/.git/wtgui-hooks</td><td class="ok">match (<code>dedfdab7...35c</code>)</td></tr>
+</table>
+
+<h2>What was done, per tree</h2>
+<p>Each tree was confirmed to carry <code>extensions.worktreeConfig=true</code> before any write (all three already did). Then, in that order:</p>
+<pre>git -C &lt;tree&gt; config --worktree core.hooksPath C:/ProjectDevelopment/Menu/.git/wtgui-hooks</pre>
+<p>Before the run, <code>git -C &lt;tree&gt; config --worktree --get core.hooksPath</code> exited 1 in all three. After it, the readback returns the guard dir in all three, and <code>git -C &lt;tree&gt; rev-parse --git-path hooks/pre-push</code> resolves through git's own hooks resolution to <code>C:/ProjectDevelopment/Menu/.git/wtgui-hooks/pre-push</code> in all three.</p>
+
+<table>
+  <tr><th>tree</th><th>HEAD</th><th>worktreeConfig before</th><th>readback before</th><th>readback after</th><th>pre-push resolved</th><th>resolved sha256</th></tr>
+  <tr><td>Menu (primary)</td><td class="nw"><code>db81b43</code></td><td>true</td><td class="warn">exit 1 (unset)</td><td class="ok">guard dir</td><td class="ok">yes</td><td><code>dedfdab7b6fc1541fc33064585b8b401bfca3cf2f8b982fcb9cd7da24571835c</code></td></tr>
+  <tr><td>20261020_1624_DMR-39015_menuOAuth2Gateway</td><td class="nw"><code>ea95eb1</code></td><td>true</td><td class="warn">exit 1 (unset)</td><td class="ok">guard dir</td><td class="ok">yes</td><td><code>dedfdab7b6fc1541fc33064585b8b401bfca3cf2f8b982fcb9cd7da24571835c</code></td></tr>
+  <tr><td>modernize-the-menu-login-e4affd</td><td class="nw"><code>e05db4c</code></td><td>true</td><td class="warn">exit 1 (unset)</td><td class="ok">guard dir</td><td class="ok">yes</td><td><code>dedfdab7b6fc1541fc33064585b8b401bfca3cf2f8b982fcb9cd7da24571835c</code></td></tr>
+</table>
+<p>The guard dir's own <code>pre-push</code> hashes to <code>dedfdab7b6fc1541fc33064585b8b401bfca3cf2f8b982fcb9cd7da24571835c</code>, so every resolved hook is byte-identical to the guard hook. The hook body was not opened for writing, and <code>installGuard</code> was not run.</p>
+
+<h2>Safety: nothing else moved</h2>
+<ul>
+  <li>The guard dir (<code>C:/ProjectDevelopment/Menu/.git/wtgui-hooks</code>) was hashed before and after the writes; all 10 files are byte-identical, <code>diff</code> empty. Table below.</li>
+  <li>The clone's shared <code>.git/config</code> was not written (mtime <code>2026-11-30_09:14:06</code>, before this run). <code>git config --local --get core.hooksPath</code> is unset in all three trees, so the setting is per-worktree only and no other tree inherits it by accident.</li>
+  <li>Only three files were written, all at <code>11:56:19</code>: <code>.git/config.worktree</code>, <code>.git/worktrees/20261020_1624_DMR-39015_menuOAuth2Gateway/config.worktree</code>, <code>.git/worktrees/modernize-the-menu-login-e4affd/config.worktree</code>. Each is 64 bytes and holds exactly one entry: <code>[core]</code> / <code>hooksPath = C:/ProjectDevelopment/Menu/.git/wtgui-hooks</code>.</li>
+  <li>No commit was made and no tracked file was edited in Menu: primary and <code>20261020_1624</code> show 0 dirty tracked files. <code>modernize-the-menu-login-e4affd</code> shows 3 modified tracked files (<code>login.css</code>, <code>index.js</code>, <code>login.jsp</code>) plus an untracked <code>media/fonts/</code>, all with mtimes of <code>2026-10-23</code>, five weeks before this run; they are that tree's own work in progress and were not touched.</li>
+  <li>No push was run from Menu of any kind.</li>
+</ul>
+
+<table>
+  <tr><th>guard file</th><th>sha256 (before = after)</th><th>value</th></tr>
+  <tr><td><code>new-branches</code></td><td><code>16090daf...ca2</code></td><td>always-ask</td></tr>
+  <tr><td><code>existing-branches</code></td><td><code>16090daf...ca2</code></td><td>always-ask</td></tr>
+  <tr><td><code>policy</code></td><td><code>c60215d0...1c</code></td><td>allow (legacy fallback only; the two control files above are present and decisive)</td></tr>
+  <tr><td><code>panel</code></td><td><code>4e4c63fb...4e</code></td><td>http://127.0.0.1:7331</td></tr>
+  <tr><td><code>timeout</code></td><td><code>f807fe6d...68</code></td><td>300</td></tr>
+  <tr><td><code>landing</code></td><td><code>01ba4719...6b</code></td><td>empty</td></tr>
+  <tr><td><code>chain</code></td><td><code>01ba4719...6b</code></td><td>empty</td></tr>
+  <tr><td><code>namegate</code></td><td><code>d814e237...13</code></td><td>turnover-name regex, unchanged</td></tr>
+  <tr><td><code>pre-push</code></td><td><code>dedfdab7...5c</code></td><td>hook body, unchanged</td></tr>
+  <tr><td><code>wtgui-guard.json</code></td><td><code>d881eb87...f0</code></td><td>record, unchanged</td></tr>
+</table>
+<p class="note">Effective behaviour in the three wired trees: a push of a new branch and a push of an existing branch both read <code>always-ask</code>, so the hook parks the push on the panel at <code>http://127.0.0.1:7331</code> instead of letting it through. The guard dir is shared by every Menu worktree, so any later change to those files changes all of them at once.</p>
+
+<h2>Does the panel wire a tree it cuts? Yes on one path, no on two</h2>
+<p>Yes, the panel is supposed to wire this itself, and it does for the plain spawn cut. The wirer is <code>installGuardFor</code> (<code>server.js:1840</code>), which calls <code>installGuard</code> (<code>lib/push-guard.js:529</code>), whose step 3 enables <code>extensions.worktreeConfig</code> and writes <code>git config --worktree core.hooksPath</code> (<code>lib/push-guard.js:596-602</code>). It reaches a cut tree through the job hook <code>jobs.afterWorktreeCreate</code> (<code>server.js:1885</code>), invoked at <code>lib/jobs.js:4089</code> inside the spawn path only.</p>
+
+<table>
+  <tr><th>cut path</th><th>function and line</th><th>guard?</th></tr>
+  <tr><td>spawn / New-agent card</td><td><code>lib/jobs.js:3088</code> (<code>makeWorktree</code>) then <code>lib/jobs.js:4089</code> -> <code>server.js:1885</code> -> <code>installGuardFor</code> (<code>server.js:1840</code>)</td><td class="ok">yes</td></tr>
+  <tr><td>turnover container cut</td><td><code>cutTurnoverTreeFor</code>, <code>lib/jobs.js:3167</code>; its <code>git worktree add</code> at <code>lib/jobs.js:3223</code>; returns at <code>lib/jobs.js:3260</code> with no guard install and no <code>afterWorktreeCreate</code> call</td><td class="bad">no</td></tr>
+  <tr><td>child cut from a row (<code>POST /api/worktree/child</code>)</td><td>route <code>server.js:6703</code>, <code>cutChildWorktree</code> called at <code>server.js:6776</code>, its <code>git worktree add</code> at <code>lib/child-worktree.js:107</code>, boarded at <code>server.js:6845</code>; no guard install anywhere in the route</td><td class="bad">no</td></tr>
+  <tr><td>the reader's own checkout</td><td><code>server.js:7727-7732</code>: the deliberate install route skips the project checkout on purpose ("the reader pushes there himself")</td><td class="warn">by design</td></tr>
+</table>
+
+<p>Measured on this machine, which is what makes the two gaps real rather than theoretical:</p>
+<ul>
+  <li>agent-worktree-gui, 18 turnover container trees on disk: <b>0</b> carry a <code>core.hooksPath</code>.</li>
+  <li>agent-worktree-gui, 26 <code>wtgui/*</code> trees: 25 wired, 1 not (<code>.worktrees/row-795-read-its-full-detail-in-wag-34a833</code>, branch <code>wtgui/counts-strip-stub-table-ea7906</code>; it has no guard record and no parent record either, so its cut path is not identifiable from the panel's books - follow-up).</li>
+  <li>Menu's two older trees were not a gap at all: the per-worktree install landed in <code>3470b18b</code> on 2026-10-26, and those trees were cut on 2026-10-20 and 2026-10-23. They were simply older than the feature.</li>
+</ul>
+
+<p>The boot pass does not close either gap: <code>refreshGuards</code> (<code>server.js:1897</code>) only rewrites policy files for projects already in <code>logs/push-guard.json</code> (<code>server.js:1899</code>); it never sets a tree's <code>core.hooksPath</code>. The only other wirer is the explicit <code>POST /api/remote-write/guard</code> route (<code>server.js:7745</code>), which is a human action.</p>
+
+<p class="note warnbox">The docs overstate it: <code>docs/pushing-to-a-remote.md:141</code> says the guard "is installed the moment the panel cuts a tree", citing only <code>jobs.afterWorktreeCreate</code> -> <code>installGuardFor</code>. That is true of the spawn cut and false of the turnover container and child cuts. The fix belongs to a separate row: call <code>installGuardFor</code> from <code>cutTurnoverTreeFor</code> (<code>lib/jobs.js</code>, after its <code>worktree add</code> at <code>:3223</code>) and from the child route (<code>server.js</code>, after <code>cutChildWorktree</code> returns at <code>:6784</code>), and correct that doc line.</p>
+
+<h2>Menu clone after the run</h2>
+<p>All 15 worktrees of <code>C:/ProjectDevelopment/Menu</code> now read <code>C:/ProjectDevelopment/Menu/.git/wtgui-hooks</code> from <code>git config --worktree --get core.hooksPath</code>: the three wired here, and the twelve that already read it and were left alone.</p>
+
+<h2>Next directions</h2>
+<ol>
+  <li>Open the separate row that calls <code>installGuardFor</code> from <code>cutTurnoverTreeFor</code> and the <code>/api/worktree/child</code> route, plus the <code>docs/pushing-to-a-remote.md:141</code> correction.</li>
+  <li>Wire the twelve turnover container trees already on disk in agent-worktree-gui through <code>POST /api/remote-write/guard</code> once that fix lands.</li>
+  <li>Leave the reader's own Menu checkout unwired on future cuts, or decide to change that rule; today the panel skips it on purpose.</li>
+</ol>
+
+<footer>Frozen at agent-worktree-gui v1.203.40, main at <code>de92d84b</code>, measured 2026-11-30 11:58 EST. A later main is a new report, not an edit to this one. Evidence: guard dir sha256 before/after (<code>C:/Users/roper/AppData/Local/Temp/wag/5acff706/guard-before.sha256</code> and <code>guard-after.sha256</code>), the three <code>config.worktree</code> files, and the <code>file:line</code> citations above.</footer>
+
+</main>
+</body>
+</html>
