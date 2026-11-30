@@ -1455,6 +1455,11 @@
        that refuses a missing or foreign kind, and test/link-kind.test.js imports this same file. Loaded before
        assistant.js, which pre-fills the Add-link form from it. -->
   <script src="/core/link-kind.js"></script>
+  <!-- THE LINKS ADD FORM'S OPEN BOOK, and the one count a minimized card carries (public/core/link-add.js): closed
+       until Add is pressed in the Links head, the title focused on open, closed on a second press and after a save.
+       Published on globalThis as `wtLinkAdd`; test/link-add.test.js imports this same file. Loaded before
+       assistant.js, which draws the form and the folded card's count from it. -->
+  <script src="/core/link-add.js"></script>
   <!-- How fast a run's output reaches the reader's eyes: the word pacer (a paragraph typing out) and the line gate
        (whole lines walking into a console), both driven from app.js by the two Settings > Display rows. Published
        on globalThis as `wtType`; test/type-stream.test.js imports this same file. -->
