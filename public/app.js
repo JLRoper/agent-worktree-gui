@@ -667,6 +667,10 @@ const state = {
   // with the node, and the console comes back on its cap (a long transcript) or at its content height (a short one).
   // Persisted, like the card fold state: the number is the reader's own, and a reload is not a reason to forget it.
   outHeights: loadOutHeights(),
+  // The follow latch a submitted input arms (board/conversation.js): a session pane re-pins to its foot for every
+  // arriving turn until the reader scrolls back up past the band or leaves the session. `{ on, thread }`, never
+  // persisted - a latch is the reader's press in THIS tab, not a preference.
+  followTail: { on: false, thread: null },
   collapsedJobs: loadCollapsedJobs(),
   // One timer per collapsed parent (`kind:id`), for the cascade above: a parent left collapsed for
   // `collapseAfterSeconds` writes every card under it into `collapsedJobs`. Never persisted — a reload has no
@@ -1937,6 +1941,9 @@ function toggleJob(id) {
 function setMaximized(thread) {
   const next = thread && state.maximized !== thread ? thread : null;
   state.maximized = next;
+  // Another tree's chat pulled out (or this one put back) is another session on screen: a latch belongs to the one
+  // it was armed in, so it clears here rather than following a transcript the reader has left.
+  followTailShow(next);
   document.body.classList.toggle("modal-open", Boolean(next));
   for (const el of document.querySelectorAll(".job.maximized")) el.classList.remove("maximized");
   for (const btn of document.querySelectorAll(".btn-max")) {
@@ -3770,6 +3777,10 @@ function growReplyBox(box) {
   if (!box || (box.tagName !== "TEXTAREA" && !(box.dataset && box.dataset.chipbox))) return;
   const maxLines = box.id === "job-prompt" ? SPAWN_MAX_LINES : REPLY_MAX_LINES;
   growBoxToDraft(box, maxLines);
+  // A taller composer is a pane foot that moved: a latched conversation follows it in this same task, before the next
+  // line lands and the reader's answer starts below the fold.
+  const cardBody = cardBodyOf(box);
+  if (cardBody && cardBody._followLatch) followTailEvent(cardBody, "grow");
   if (document.activeElement !== box) return;
   const r = box.getBoundingClientRect();
   const room = window.innerHeight - 14;
@@ -7361,8 +7372,9 @@ document.addEventListener("click", async (e) => {
       // next streamed line follows again.
       const body = cardBodyOf(box);
       if (body) {
-        body._atBottom = true;
-        setScroll(body, body.scrollHeight);
+        // The reader's jump is a submit's equal: it arms the latch, so the next arriving turn follows too, and it
+        // pins here (board/conversation.js's one writer).
+        followTailEvent(body, "jump", { thread: followTailThreadOf(body) });
       }
       paintToBottom(box);
     }
@@ -7699,6 +7711,8 @@ window.addEventListener("resize", () => {
   for (const box of document.querySelectorAll(".reply-box, #job-prompt")) {
     if (readBox(box)) growBoxToDraft(box, box.id === "job-prompt" ? SPAWN_MAX_LINES : REPLY_MAX_LINES);
   }
+  // A resize moves every session pane's foot with it: a latched conversation follows, an untouched one is not read.
+  for (const body of document.querySelectorAll(".job-body")) followTailEvent(body, "grow");
 });
 
 // Typing in a folder's search box filters that folder in place: no re-render, so the caret and the
@@ -8113,7 +8127,11 @@ document.addEventListener(
         selfScrolled.delete(pre);
         return;
       }
-      if (readerInputHere(pre)) noteCardBodyScroll(pre);
+      if (readerInputHere(pre)) {
+        noteCardBodyScroll(pre);
+        // …and a latched pane lets go only on the reader's own scroll, once they are up past the band.
+        followTailScroll(pre);
+      }
       const chip = cardTailConsole(pre);
       if (chip) paintToBottom(chip);
       return;

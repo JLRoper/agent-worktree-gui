@@ -447,6 +447,10 @@ async function queueReplyFromBox(thread) {
     return false;
   }
   const files = attachmentsFor(thread);
+  // Queueing from the composer is a submit as well: the turn this reply waits for may start minutes from now, and
+  // the pane follows it when it does (board/conversation.js). The guard is for a slice of this file driven without a
+  // page under it - the queue tests evaluate these bodies on their own.
+  if (typeof followTailSubmit === "function") followTailSubmit(thread, box);
   // The flight is claimed BEFORE the box is touched, so a press that lands while this one is still committing is
   // refused by the guard above rather than reading a half-cleared box.
   state.replyPress.set(thread, true);
@@ -892,6 +896,10 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
   const text = typed + attached;
   // The typed part only: the attachment block is panel-added, and recalling it would duplicate the files.
   rememberReply(thread, typed);
+  // A press of Enter or Send arms the follow latch: the answer this turn produces re-pins the session pane to its
+  // foot until the reader scrolls away (board/conversation.js). A preset or held reply is the panel sending, not the
+  // reader pressing, so it does not latch.
+  if (!preset && !heldId && typeof followTailSubmit === "function") followTailSubmit(thread, box);
   const btn = document.querySelector(`.btn-reply[data-thread="${CSS.escape(thread)}"]`);
   if (btn) btn.disabled = true;
   // The assistant's thread is answered through its own route: the server attaches the scratchpad and the
@@ -962,6 +970,8 @@ async function steerTurn(thread, id, text, pressed = null) {
   };
   const body = typed + attached;
   rememberReply(thread, typed);
+  // Ctrl+Enter, and the Steer button, are a submit too: the turn this text joins will answer below the pane's foot.
+  if (typeof followTailSubmit === "function") followTailSubmit(thread, pressed);
   steerPaint(true, pressed);
   try {
     const res = await apiFetch("/api/jobs/steer", {
