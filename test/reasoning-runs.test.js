@@ -71,9 +71,22 @@ test("the latest reasoning level survives a jobs-store restart and is reused on 
   const f = await fixture(t);
   await f.create({ reasoningEffort: "high" });
   await f.create({ reply: true, reasoningEffort: "low" });
+  // The store's write is DEBOUNCED and handed to a queued writer: `schedulePersist` clears `persistTimer` at the
+  // TOP of its callback and only then starts the atomic write (lib/jobs/persist.js), so the timer going false is
+  // not the file landing. Reading straight after it raced the write and failed ENOENT on this temp store. Wait
+  // for the store on disk to hold the second turn, then assert what it says about it.
   const deadline = Date.now() + 5000;
-  while (f.jobs.persistTimer && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 25));
-  const saved = JSON.parse(await readFile(f.config.jobsFile, "utf8"));
+  let saved = null;
+  while (!saved && Date.now() < deadline) {
+    try {
+      const parsed = JSON.parse(await readFile(f.config.jobsFile, "utf8"));
+      if (parsed.jobs.some((job) => job.turn === 2)) saved = parsed;
+    } catch {
+      /* nothing on disk yet, or caught mid-swap: the write renames into place */
+    }
+    if (!saved) await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.ok(saved, "the jobs store holds the second turn once its write lands");
   assert.equal(saved.jobs.find((job) => job.turn === 2).reasoningEffort, "low");
   const restored = f.makeJobs();
   assert.equal(restored.list().find((job) => job.turn === 2).reasoningEffort, "low");
