@@ -32,7 +32,7 @@ import test, { after } from "node:test";
 import { BRANCH_NAME_GATE_PATTERN, branchNamePassesGate, branchesInPushRefs, permissionForPush, projectPushRow, pushChoiceFrom, repoKeyForProject, repoKeyForRemoteUrl, resolvePushPermissions, treeKindAsk } from "../lib/push-permissions.js";
 import { RemoteWrites } from "../lib/remote-writes.js";
 import { commonDirOf, guardPaths, guardState, installGuard } from "../lib/push-guard.js";
-import { boot, configureRepo, git as runGit, post, stopBootedPanels, waitForState } from "../tools/panel-testkit.mjs";
+import { boot, configureRepo, git as runGit, gitSh, post, stopBootedPanels, waitForState } from "../tools/panel-testkit.mjs";
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -294,7 +294,9 @@ test("the name gate is one rule, and the generated hook greps the same pattern t
         // message, and a run from this checkout would name the wrong tree in it.
         // The hook path goes to sh with forward slashes: a Windows backslash path makes dirname see no slash at all and
         // the hook then reads its panel/policy/gate files from the wrong dir (the real git hands the hook a POSIX path).
-        return { code: 0, out: execFileSync("sh", [path.join(paths.dir, "pre-push").replace(/\\/g, "/")], { cwd: repo, input: line, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }) };
+        // The shell is Git's own (gitSh, from the testkit): Git runs hooks with it, and a suite launched from
+        // PowerShell has no `sh` on PATH — that ENOENT is the empty "exit 1" this test used to report.
+        return { code: 0, out: execFileSync(gitSh(), [path.join(paths.dir, "pre-push").replace(/\\/g, "/")], { cwd: repo, input: line, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }) };
       } catch (e) {
         return { code: e.status ?? 1, out: `${e.stdout || ""}${e.stderr || ""}` };
       }
