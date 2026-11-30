@@ -15,13 +15,14 @@
 //             changed a rule. See "THE PIN" below for the arithmetic that accounts for the difference.
 //
 //   THE ORIGIN every (selector, declaration block) entry of the pre-split file is still on the page or in chart.css
-//             today, exactly once, and unedited but for the recorded edit; a rule the split borrowed from chart.css at
-//             that commit is the cross-sheet move and passes, and a rule a later row added is reported rather than
-//             refused. This half reads the pre-split file and that commit's chart.css out of git and compares them as
-//             a multiset, so a move between sheets passes and a dropped, duplicated or edited rule fails with the rule
-//             named. The unit is one entry per selector (originKeys): a selector list applies each selector with its
-//             own specificity, so `.a,.b { X }` is exactly two entries, and that is the unit the block layer's union
-//             rules (public/blocks.css) preserve. The rule-level pin stays the unit that proves nothing moved since.
+//             today, exactly once, and unedited but for the recorded edits and removals; a rule the split borrowed from
+//             chart.css at that commit is the cross-sheet move and passes, and a rule a later row added is reported
+//             rather than refused. This half reads the pre-split file and that commit's chart.css out of git and
+//             compares them as a multiset, so a move between sheets passes and a dropped, duplicated or edited rule
+//             fails with the rule named. The unit is one entry per selector (originKeys): a selector list applies each
+//             selector with its own specificity, so `.a,.b { X }` is exactly two entries, and that is the unit the
+//             block layer's union rules (public/blocks.css) preserve. The rule-level pin stays the unit that proves
+//             nothing moved since.
 //
 // HALF B - the six panes. A stylesheet move is defined by what the browser computes, not by what the text says, so
 // this half builds a before root from HEAD with the cut undone (the pre-split sheet restored, the split sheets
@@ -416,6 +417,28 @@ const ACCEPTED_EDITS = [
   },
 ];
 
+// REMOVALS that landed AFTER the split and are accepted by name, with the landing that made them. A rule a later
+// row deliberately deletes is the one-sided counterpart of an ACCEPTED_EDIT: without a record here the origin half
+// can only call it "lost", which is the same word it uses for an accident. The pin already holds the tree as it is;
+// this list is the origin half's receipt for dropping a rule the one sheet used to carry. An allowance is spent
+// once and an unused one is printed, exactly like the edit allowances above.
+const ACCEPTED_REMOVALS = [
+  {
+    // Row 833 removed the assistant button's alert counter: the #assistant-badge span and its writer are gone, so
+    // its two rules (the badge and its [hidden] guard) go with the element they styled. #assistant-spawn-badge keeps
+    // its own rules - that count is a different signal and stays.
+    sel: "#assistant-badge",
+    decls:
+      "display:inline-block;min-width:17px;height:17px;padding:0 4px;margin-left:3px;border-radius:9px;background:#a371f7;color:#fff;font:700 10.5px/17px var(--ui);text-align:center;",
+    by: "row 833 - the assistant button's alert count is removed",
+  },
+  {
+    sel: "#assistant-badge[hidden]",
+    decls: "display:none;",
+    by: "row 833 - the assistant button's alert count is removed",
+  },
+];
+
 function halfStream() {
   const rev = preSplitRevision();
   const oldText = execFileSync("git", ["-C", ROOT, "show", `${rev}:${LEGACY_SHEET}`], {
@@ -527,6 +550,7 @@ function halfStream() {
   const declsOf = (k) => String(k).split("|").slice(2).join("|");
   const selOf = (k) => String(k).split("|")[1];
   const unspent = new Set(ACCEPTED_EDITS.map((a) => a.sel));
+  const unspentRemovals = new Set(ACCEPTED_REMOVALS.map((a) => a.sel));
   const accepted = [];
   const unexplained = [];
   for (const e of edits) {
@@ -560,7 +584,17 @@ function halfStream() {
   for (const k of originKeys(chartToday)) chartNow.set(k, (chartNow.get(k) || 0) + 1);
   const movedOut = [];
   const gone = [];
+  const removed = [];
   for (const k of lostLeft) {
+    // A deliberately deleted rule spends its recorded removal before it can read as an accident.
+    const drop = ACCEPTED_REMOVALS.find(
+      (a) => a.sel === selOf(k) && a.decls === declsOf(k) && unspentRemovals.has(a.sel),
+    );
+    if (drop) {
+      unspentRemovals.delete(drop.sel);
+      removed.push({ key: k, by: drop.by });
+      continue;
+    }
     const n = chartNow.get(k) || 0;
     if (n > 0) {
       chartNow.set(k, n - 1);
@@ -575,11 +609,14 @@ function halfStream() {
   // from the day its row lands, and the pin is what refuses its loss afterwards.
   const addedSince = unattributed.length;
 
-  ok("origin: every rule of the pre-split file is still on the page or in chart.css today, exactly once and unedited but for the recorded edit",
+  ok("origin: every rule of the pre-split file is still on the page or in chart.css today, exactly once and unedited but for the recorded edits and removals",
     gone.length === 0 && unexplained.length === 0,
-    `${gone.length} lost, ${movedOut.length} moved to chart.css, ${unexplained.length} edited (${accepted.length} accepted), ${borrowed} borrowed from chart.css at the split, ${addedSince} added since`);
+    `${gone.length} lost, ${movedOut.length} moved to chart.css, ${removed.length} removed (${removed.length} accepted), ${unexplained.length} edited (${accepted.length} accepted), ${borrowed} borrowed from chart.css at the split, ${addedSince} added since`);
   for (const e of accepted) {
     line(`    accepted edit ${selOf(e.after)}: ${declsOf(e.before)} -> ${declsOf(e.after)} (${e.by})`);
+  }
+  for (const r of removed) {
+    line(`    accepted removal ${selOf(r.key)} (${r.by})`);
   }
   for (const e of unexplained.slice(0, 5)) {
     line(`    edited ${String(e.after).slice(0, 150)}`);
@@ -589,11 +626,12 @@ function halfStream() {
   for (const k of gone.slice(0, 5)) line(`    lost   ${String(k).slice(0, 150)}`);
   for (const k of unattributed.slice(0, 5)) line(`    added since the split  ${String(k).slice(0, 150)}`);
   for (const sel of unspent) line(`    allowance not used: ${sel} - the rule no longer reads as recorded`);
+  for (const sel of unspentRemovals) line(`    removal allowance not used: ${sel} - the rule is still present or no longer reads as recorded`);
   if (addedSince > 5) line(`    ... ${addedSince - 5} more added since the split`);
   line("  rule order          not a claim here: a cross-sheet move reorders rules, and both claims above are multisets");
   const bytes = perSheet.reduce((a, s) => a + s.bytes, 0);
   line(`  sheet bytes         ${bytes} (old file ${Buffer.byteLength(oldText)})`);
-  line(`  accounted           ${oldKeys.length} - ${movedOut.length} moved to chart.css + ${borrowed} borrowed at the split + ${addedSince} added since = ${oldKeys.length - movedOut.length + borrowed + addedSince} selector entries, the ${newKeys.length} the sheets hold`);
+  line(`  accounted           ${oldKeys.length} - ${movedOut.length} moved to chart.css - ${removed.length} removed + ${borrowed} borrowed at the split + ${addedSince} added since = ${oldKeys.length - movedOut.length - removed.length + borrowed + addedSince} selector entries, the ${newKeys.length} the sheets hold`);
   line();
   return {
     rev,
@@ -605,6 +643,7 @@ function halfStream() {
     pin: { meta: pin.meta, ok: pinDelta.ok, lost: pinDelta.lost.length, added: pinDelta.added.length },
     borrowed,
     movedToChart: movedOut.length,
+    removed: removed.length,
     addedSince,
     edited: unexplained.length,
     accepted: accepted.length,

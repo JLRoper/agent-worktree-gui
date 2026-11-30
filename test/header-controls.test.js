@@ -32,7 +32,7 @@ const headerBlock = () => {
 };
 
 test("the named header controls share one label shape: a leading glyph and Title Case", () => {
-  const assistant = html.match(/<button id="btn-assistant"[^>]*>([\s\S]*?)<span id="assistant-badge"/);
+  const assistant = html.match(/<button id="btn-assistant"[^>]*>([\s\S]*?)<span id="assistant-spawn-badge"/);
   const hot = html.match(/<span id="hot-label">([^<]*)<\/span>/);
   const deliver = html.match(/<span id="deliver-label">([^<]*)<\/span>/);
   assert.ok(assistant, "no #btn-assistant");
