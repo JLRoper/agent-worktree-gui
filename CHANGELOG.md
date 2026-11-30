@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.203.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.203.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-848 releases from v0.1.0 (2026-10-20) to v1.203.6 (2026-11-29), 3004 commits between the tags. Every release is anchored by an
+849 releases from v0.1.0 (2026-10-20) to v1.203.7 (2026-11-29), 3006 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.203.7 — 2026-11-29 · 2 commits
+
+[`cd044e4`](https://github.com/JLRoper/agent-worktree-gui/commit/cd044e4b765ce1c618dd631879a7d3870606b969) · [compare v1.203.6...v1.203.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.6...v1.203.7)
+
+### Fixed
+
+- fix: the watchdog fixture builds its drive paths at runtime, so a branch carrying main passes the path gate (#1019) ([`cd044e4`](https://github.com/JLRoper/agent-worktree-gui/commit/cd044e4b765ce1c618dd631879a7d3870606b969))
+
+### Docs & tests
+
+- docs: render the changelog - 848 releases ([`e371794`](https://github.com/JLRoper/agent-worktree-gui/commit/e371794d663df86cfbbac74fce22cf880947144e))
 
 ## v1.203.6 — 2026-11-29 · 3 commits
 
