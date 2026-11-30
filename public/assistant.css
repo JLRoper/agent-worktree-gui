@@ -15,13 +15,7 @@
    sentry noticed. The panel takes no page height, is never modal, and stays out of the way of the
    approvals dock (bottom-right) by defaulting to the top-right.
    ------------------------------------------------------------------------------------------------ */
-#assistant-badge {
-  display: inline-block; min-width: 17px; height: 17px; padding: 0 4px; margin-left: 3px;
-  border-radius: 9px; background: #a371f7; color: #fff;
-  font: 700 10.5px/17px var(--ui); text-align: center;
-}
-#assistant-badge[hidden] { display: none; }
-/* The spawn card badge: its own count, beside the alert count and never folded into it. A spawn card is an act
+/* The spawn card badge: the assistant button's own count. A spawn card is an act
    waiting on the reader (one press cuts a worktree), and it is the one thing on this board that is invisible
    until somebody presses it — so it is counted here, and the watchdog's verdict turns the number red. */
 #assistant-spawn-badge {

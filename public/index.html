@@ -74,7 +74,7 @@
     <div class="controls">
       <span class="meta" id="stream-state">—</span>
       <span class="meta" id="stream-rate"></span>
-      <button id="btn-assistant" type="button" class="btn-assistant" title="assistant — watches the agents on this board, notices loops and stalls, and drafts answers to a worker's questions (A or Ctrl+Shift+A)">✧ Assistant<span id="assistant-badge" hidden>0</span><span id="assistant-spawn-badge" class="as-spawn-badge" hidden>0</span></button>
+      <button id="btn-assistant" type="button" class="btn-assistant" title="assistant - watches the agents on this board, notices loops and stalls, and drafts answers to a worker's questions (A or Ctrl+Shift+A)">✧ Assistant<span id="assistant-spawn-badge" class="as-spawn-badge" hidden>0</span></button>
       <button id="btn-hot" type="button" hidden title="Active agents - the agents on this board that are working right now. This button is drawn only while one is, and only when Settings &gt; General &gt; Show the Active agents button in the floating header is on: click it to land on the next one, whose row opens and whose card flashes. A turn parked on a permission or a clarify question is not active - the Permissions or Clarify count is where that is counted. It is not the Hot Agent pen search on its left, which is a different control."><span id="hot-label">⚡ Active</span><span id="hot-badge" hidden>0</span></button>
       <!-- The Hot Agent search: the turns the reader wrote to worker agents, opened by this button or by
            Ctrl+Shift+Q from anywhere. It is a HEADER control, beside Clarify and after the assistant's own entry,
@@ -158,6 +158,65 @@
         <label class="settings-row settings-gap" for="general-active-button" title="Whether the floating header draws the ⚡ Active agents button at all. It is OFF by default, and off means ABSENT: no bolt, no count, and no space reserved for one. Switched on, it behaves exactly as the panel always has - an amber bolt carrying the count of agents working right now, a tooltip naming them and the trees they are in, and a press that lands on the next one: its row opens if it has one, the board scrolls to its card and the card flashes. Only an agent actually working is counted; a turn parked on a permission or a clarify question is not, and belongs to the Permissions or Clarify count. This is a DIFFERENT control from the Hot Agent pen search on its left in the header: that is the Ctrl+Shift+Q list of the turns you wrote to worker agents, and switching this off leaves its name, its glyph and its chord exactly as they were, so nobody turns off the wrong one. Saved in this browser, like the rows on the Board tab.">
           <span>Show the Active agents button in the floating header <span class="settings-info">ⓘ</span></span>
           <input id="general-active-button" type="checkbox">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <div class="settings-row settings-gap" id="header-buttons-row" title="One switch per button in the floating header, except Settings. Every one is saved in this browser under its own key, like the Active agents switch above; the page applies the press at once, so the header changes without a reload. Off means ABSENT: the button is not drawn, the flex row closes the gap it left, and the shortcut it owns is inert. The Settings button and its Ctrl+, chord are not switchable.">
+          <span>Header buttons <span class="settings-info">ⓘ</span></span>
+          <span class="settings-unit mono">Settings is not one</span>
+        </div>
+
+        <label class="settings-row" for="general-header-assistant" title="Whether the floating header draws the Assistant entry at all. ON by default. Off means ABSENT: no sparkle button, no space reserved for it, and neither A nor Ctrl+Shift+A opens the assistant float while it is off. The assistant itself is untouched - its tabs, its queue and its store stay exactly as they are, and an agent's card can still hand the reader to it.">
+          <span>Show the Assistant button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-assistant" type="checkbox" data-header-toggle="btn-assistant">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-search" title="Whether the floating header draws the Hot Agent search button, the hand-and-pen glyph that opens the turns you wrote to worker agents. ON by default. Off hides the button and makes Ctrl+Shift+Q inert; the list itself, the turns it holds and the number the row remembers are untouched.">
+          <span>Show the Hot Agent search button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-search" type="checkbox" data-header-toggle="ha-search-open">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-clarify" title="Whether the floating header draws the Clarify history button, the one that counts questions still waiting on your answer and opens every question this panel has asked. ON by default. Off hides it and no space is left behind; the history, its store and the questions themselves are untouched, and a question still lands on the card that asked it.">
+          <span>Show the Clarify button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-clarify" type="checkbox" data-header-toggle="btn-clarify">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-collisions" title="Whether the floating header draws the Collisions button, the one that counts pairs of live trees touching the same work and waits only on the pairs a person must rule. ON by default. Off hides it and leaves the pairs and their records exactly where they are.">
+          <span>Show the Collisions button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-collisions" type="checkbox" data-header-toggle="btn-collisions">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-permissions" title="Whether the floating header draws the Permissions button, the one that counts live permission requests and opens the list where each one is answered. ON by default. Off hides the button; a request still parks its run and still appears on the card and in the approvals dock, so nothing is answered or lost by hiding the count.">
+          <span>Show the Permissions button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-permissions" type="checkbox" data-header-toggle="btn-permissions">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-deliverables" title="Whether the floating header draws the Deliverables button, the list of every file or link an agent handed back. ON by default. Off hides the button and makes D inert; the deliveries themselves stay in the store and on each card, so nothing handed back disappears with the header entry.">
+          <span>Show the Deliverables button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-deliverables" type="checkbox" data-header-toggle="btn-deliver">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-review" title="Whether the floating header draws the Review button, the one count of finished rows whose result you have not checked. OFF for a fresh profile: a reader who never set it gets a header without the review lane, and a stored choice still wins. Switching it off while the review filter is on returns the table to every row, so a hidden button can never leave the board filtered with no way back.">
+          <span>Show the Review button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-review" type="checkbox" data-header-toggle="btn-review">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-review-all" title="Whether Mark all reviewed may be drawn in the floating header. ON by default, but the button is only ever there while the Review filter is on and the lane has rows waiting; this switch can only hide it further, and hiding the Review button hides this one with it.">
+          <span>Show Mark all reviewed <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-review-all" type="checkbox" data-header-toggle="btn-review-all">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-collapse-all" title="Whether the floating header draws the Collapse all button, the one press that folds every folder, project, worktree row, card and turn. ON by default. Off hides it; Ctrl+[ is a different board gesture (it peels ONE tier per press) and keeps working, so folding is never lost with the button.">
+          <span>Show the Collapse all button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-collapse-all" type="checkbox" data-header-toggle="btn-collapse-all">
           <span class="settings-unit mono">header</span>
         </label>
 
@@ -1399,6 +1458,8 @@
        `wtActiveButton`; test/active-button-toggle.test.js imports this same file. Loaded before app.js, which wires
        it. The key and the ids keep the old word `hot`: only the label a person reads is Active. -->
   <script src="/core/active-button.js"></script>
+  <script src="/core/header-buttons.js"></script>
+  <script src="/core/clarify-choice.js"></script>
   <!-- The search's TURN map: which hits belong to one message. A turn's prompt, its reply and every console line are
        ONE item however many of them matched; the walk steps the hits (search-count.js), while the ring round the
        message, the footer's turn count and a result row read this grouping. Published on globalThis as

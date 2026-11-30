@@ -81,6 +81,19 @@ export function requirePlaywright({ root, cwd, env } = {}) {
   throw new Error(`no Playwright install found — set PANEL_PLAYWRIGHT_ROOT to a directory holding node_modules/playwright (looked in ${looked})`);
 }
 
+// The panel's Reviews button ships OFF for a fresh profile (Settings > General; public/core/header-buttons.js). Nearly
+// every browser gate in this repo uses `header.topbar #btn-review` as its render landmark, or presses it, and a hidden
+// landmark is not a defect in the gate. Seed the STORED CHOICE the same switch says still wins, before the page's own
+// scripts run. A gate that proves the fresh default seeds "0" (or removes the key) in its own init script, which is
+// applied AFTER this one and therefore wins.
+function seedGateHeaderSettings() {
+  try {
+    if (localStorage.getItem("wtgui.header.review") === null) localStorage.setItem("wtgui.header.review", "1");
+  } catch {
+    /* storage refused: the page runs the module's own default, and a gate that needs it says why it could not prove */
+  }
+}
+
 // Apply init scripts to a BrowserContext. Each entry may be a function/string, `[fn, arg]`, or `{ fn, arg }`.
 async function applyInitScripts(context, { initScript = null, initScripts = [] } = {}) {
   for (const entry of [...(initScript ? [initScript] : []), ...initScripts]) {
@@ -131,7 +144,7 @@ export async function withPage(browser, fn, options = {}) {
     ...contextOptions,
   });
   try {
-    await applyInitScripts(context, { initScript, initScripts });
+    await applyInitScripts(context, { initScripts: [seedGateHeaderSettings, ...(initScript ? [initScript] : []), ...initScripts] });
     const page = await context.newPage();
     const { pageErrors, consoleErrors } = attachPageCollectors(page);
     return await fn({ browser, context, page, pageErrors, consoleErrors });
@@ -180,7 +193,7 @@ export async function withBrowser(fn, options = {}) {
       ...(permissions ? { permissions } : {}),
       ...contextOptions,
     });
-    await applyInitScripts(context, { initScript, initScripts });
+    await applyInitScripts(context, { initScripts: [seedGateHeaderSettings, ...(initScript ? [initScript] : []), ...initScripts] });
     const page = await context.newPage();
     const { pageErrors, consoleErrors } = attachPageCollectors(page);
     return await fn({

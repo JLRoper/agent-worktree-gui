@@ -264,6 +264,10 @@ label.tq-choice { position: relative; }
 label.tq-choice:hover { background: var(--q-choice-hover); }
 label.tq-choice.on { border-color: var(--q-choice-on-line); background: var(--q-choice-on); }
 .tq-choice:focus-within { border-color: var(--q-accent); }
+/* The no-preference answer is not one of the proposed directions: dashed, muted, and always last in the list.
+   It posts its own literal value, so the shape is the only thing that marks it as a different kind of answer. */
+.tq-choice.is-any { border-style: dashed; color: var(--dim); background: transparent; }
+button.tq-choice.is-any:hover { border-color: var(--dim); background: var(--q-choice-hover); }
 /* Compact answers: the same rows with less air, for a reader who wants the question to take less room. */
 :root.q-compact .tq-choice { padding: 3px 8px; }
 :root.q-compact .tq-choices { gap: 3px; }
