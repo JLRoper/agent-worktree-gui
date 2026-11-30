@@ -126,6 +126,11 @@ import { RULES_PATH, createProjectRulesRoutes } from "./routes/project-rules.js"
 // its own route.
 import { detectGate, gateFrom, projectGateRow, validateGate } from "./lib/project-gate.js";
 import { GATE_PATH, createProjectGateRoutes } from "./routes/project-gate.js";
+// A project's LANDING POLICY: pr-only opens the PR and parks the row on the reviewer, self-merge opens it and lands
+// it. The two modes, the walk (project -> remote repository -> shipped pr-only) and the config row live with the
+// module; the file write lives here; the wire shape is its own route beside the gate's.
+import { projectLandingRow, resolveLanding, validateLanding } from "./lib/landing-policy.js";
+import { LANDING_PATH, createProjectLandingRoutes } from "./routes/project-landing.js";
 // The initiatives: the big pieces of work, keyed by tree path in a side store beside the locks (lib/initiatives.js),
 // overlaid onto the board's rows on every read, and moved only through the permission box.
 import { Initiatives, normTreePath } from "./lib/initiatives.js";
@@ -2116,6 +2121,57 @@ async function setProjectGate(name, gate, { by = "reader" } = {}) {
   return { ok: true, project: name, gate: saved };
 }
 
+// ONE PROJECT'S LANDING POLICY: pr-only (open the PR and stop) or self-merge (open it and land it), or "" to clear the
+// project's own value and let its remote repository's default decide. The same four-place write `setProjectGate`
+// performs - the file, the in-memory config, the registry's record and the store's project record - because the chip,
+// the route and the prompt composer all have to read the answer the reader just set.
+//
+// The resolved mode is stamped beside the block, never instead of it: `landing` is what the reader stated (or null)
+// and `landingMode` is what is IN FORCE after the project -> repository -> shipped-default walk. Keeping both is what
+// lets the chip say "self-merge - the shipped default for github/JLRoper" rather than pretending the reader wrote it.
+async function setProjectLanding(name, mode, { by = "reader" } = {}) {
+  const project = (registry.projects || []).find((p) => p.name === name) || null;
+  if (!project) return { status: 404, error: `unknown project: ${name || "(none)"} - the landing policy belongs to a project on this board` };
+  const checked = validateLanding(mode);
+  if (checked.error) return { status: 400, error: checked.error };
+  const raw = await readPanelConfigFile();
+  if (!Array.isArray(raw.projects)) raw.projects = [];
+  const at = raw.projects.findIndex((p) => p && p.name === name);
+  const existing = at >= 0 ? raw.projects[at] : null;
+  const entry = projectLandingRow(existing, name, checked.mode);
+  if (at >= 0) raw.projects[at] = entry;
+  else raw.projects.push(entry);
+  try {
+    await writeConfigAtomic(`${JSON.stringify(raw, null, 2)}\n`);
+  } catch (e) {
+    return { status: 500, error: `could not write the landing policy: ${String((e && e.message) || e)}` };
+  }
+  if (!Array.isArray(config.projects)) config.projects = [];
+  let live = config.projects.find((p) => p && p.name === name) || null;
+  if (!live) {
+    live = { name };
+    config.projects.push(live);
+  }
+  // The config in memory is the config a restart would boot: the block the file now carries, or no key at all.
+  if (entry.landing) live.landing = { ...entry.landing };
+  else delete live.landing;
+  project.landing = entry.landing ? { ...entry.landing } : null;
+  const resolved = resolveLanding({ project, gate: config });
+  project.landingMode = resolved.mode;
+  project.landingSource = resolved.source;
+  project.landingRepo = resolved.repoLabel;
+  project.landingRepoDefault = resolved.repoDefault === true;
+  store.patchProject(name, {
+    landing: project.landing ? { ...project.landing } : null,
+    landingMode: project.landingMode,
+    landingSource: project.landingSource,
+    landingRepo: project.landingRepo,
+    landingRepoDefault: project.landingRepoDefault,
+  });
+  log(`project landing: ${name} -> ${resolved.mode} (${resolved.source}) (by ${by})`);
+  return { ok: true, project: name, landing: project.landing, mode: resolved.mode, source: resolved.source };
+}
+
 // ONE PROJECT'S TURNOVER BRANCHES, their policy, set or cleared. The same four-place write `setProjectRules`
 // performs, because the same three readers have to agree immediately: the file (what a restart boots), the in-memory
 // config (what the next cut asks `jobs.turnoverBranchFor`), the registry's record (what `/api/project-turnover` and
@@ -2681,6 +2737,10 @@ const PREFIX_MOUNTS = [
   // live records, so it stays here and travels in; the module owns the path, the status codes, the wire shape and the
   // candidate detection.
   { prefix: GATE_PATH, handles: createProjectGateRoutes({ getConfig: () => config, registry, setProjectGate, sendJson, readBody, authorised, detectGate }) },
+  // The landing-policy prefix (routes/project-landing.js): one project's pr-only / self-merge mode, read for the chip
+  // and the bar beside the gate's, and replaced by the one save. The writer owns config.json and the live records, so
+  // it stays here and travels in; the module owns the path, the status codes and the wire shape.
+  { prefix: LANDING_PATH, handles: createProjectLandingRoutes({ getConfig: () => config, registry, setProjectLanding, sendJson, readBody, authorised }) },
   // The initiatives prefix (routes/initiatives.js): the tab's one read, the create and the title/description edit that
   // a reader or an assistant may make freely, and the move that parks a permission question and writes the store only
   // when the reader answers. The store, the board's rows and the queue are this file's, so they travel in beside the

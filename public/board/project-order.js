@@ -483,7 +483,7 @@ function projectSection(name) {
     </div>
     <div class="project-head meta-line">
       <span class="mono dim">${mainLine}</span><span class="spacer"></span>${tip}
-      <span class="dimmer mono">${p.fetchNote ? esc(p.fetchNote) + " · " : ""}fetched ${relTime(p.fetchedAt)} ago</span>${hostChipHtml(name)}${rulesChipHtml(name)}${turnoverChipHtml(name)}${gateChipHtml(name)}${boardChipHtml(name)}${cleanupDropAllButtonHtml(name)}${cleanupChipHtml(name)}
+      <span class="dimmer mono">${p.fetchNote ? esc(p.fetchNote) + " · " : ""}fetched ${relTime(p.fetchedAt)} ago</span>${hostChipHtml(name)}${rulesChipHtml(name)}${turnoverChipHtml(name)}${gateChipHtml(name)}${landingChipHtml(name)}${boardChipHtml(name)}${cleanupDropAllButtonHtml(name)}${cleanupChipHtml(name)}
     </div>
     ${projectBarsHtml(name)}
     <div class="wt-scroll">
@@ -518,6 +518,8 @@ function refreshChips(name) {
   refreshTurnoverChip(name);
   // The gate chip is beside it, and a save from another tab (or a config.json edit a reload picked up) arrives here.
   refreshGateChip(name);
+  // The landing chip sits beside the gate's, and a mode saved in another tab arrives the same way.
+  refreshLandingChip(name);
   // The cleanup chip is the fifth of that line and holds the last answer the server sent, so a repaint of the strip
   // is where a phase that moved while the reader was elsewhere is redrawn.
   refreshCleanupUi(name);
