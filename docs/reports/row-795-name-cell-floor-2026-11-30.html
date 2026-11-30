@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 795 - the worktree name cell measured 45 of 91 px - agent-worktree-gui v1.203.8</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1040px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 795 - the worktree name cell measured 45 of 91 px</h1>
+<p class="sub">agent-worktree-gui v1.203.8, base branch <code>20261129_2216_TASK-795_row-795-read-its-full-de</code> at <code>2a063518</code>, measured 2026-11-30 at 1440x900. One number in the chart's column plan changed: the worktree column's measured floor, <code>320</code> to <code>368</code> in <code>public/charts.js</code>. The gate now reads 101 of 101 on a clean checkout.</p>
+
+<div class="cards">
+  <div class="card"><b>101</b><span>checks in the gate</span></div>
+  <div class="card"><b>1</b><span>failed before the fix</span></div>
+  <div class="card"><b>45</b><span>px of the 91px name shown</span></div>
+  <div class="card"><b>320</b><span>px name-column floor before</span></div>
+  <div class="card"><b>368</b><span>px name-column floor after</span></div>
+  <div class="card"><b>80</b><span>px of the 91px name shown now</span></div>
+</div>
+
+<h2>1. What failed</h2>
+<p><code>npm run verify:row-chips</code> (<code>node tools/verify-row-chips.mjs</code>) boots a throwaway panel over a real three-worktree fixture and drives the board in headless Chromium. On this base it printed 100 PASS and one FAIL, and the identical failure reproduces on an untouched export of main:</p>
+<pre>      <span class="bad">FAIL  …and the name behind it still shows itself, not a blank cell - 45 of 91px</span>
+
+-- 101 checks, 1 failed</pre>
+<p>The gate's own diagnostic line for the same row, from the run before the fix:</p>
+<pre>      the control spends 26px of the line; the name shows 45px of its 91px in a 333px cell</pre>
+<p>The row in question is the fixture's first worktree (<code>chip-one-aaaa</code>), which carries both an unreviewed delivery (the amber mark and its <code>Reviewed</code> press) and two collision pairs (the violet diamond). Its name cell is the widest of the three, so the failure is not about the name's length alone.</p>
+
+<h2>2. What the cell actually measured</h2>
+<p>The chart is <code>table-layout: fixed</code> (<code>public/board-table.css:1771</code>) and every column is sized by the plan in <code>public/board/columns.js</code> from the floors in <code>public/charts.js</code> <code>CHART_COLUMNS</code>. On the failing row the DOM reported:</p>
+<table>
+  <tr><th>measurement</th><th>px</th><th>source</th></tr>
+  <tr><td>table width</td><td>1324</td><td><code>tr.closest("table").getBoundingClientRect().width</code></td></tr>
+  <tr><td>name column (cell)</td><td>332.5</td><td><code>td.name</code> box</td></tr>
+  <tr><td>name line content box</td><td>310.5</td><td><code>td.name > .name-line</code> box (22px of cell padding)</td></tr>
+  <tr><td>the line's other children, with gaps</td><td>265.5</td><td>310.5 minus the name's 45</td></tr>
+  <tr><td>the name element</td><td>45 visible of 91 full</td><td><code>.row-name</code> <code>clientWidth</code> / <code>scrollWidth</code></td></tr>
+</table>
+<p>The other children, each measured in the same evaluate:</p>
+<table>
+  <tr><th>child</th><th>px</th></tr>
+  <tr><td><code>row-lead</code></td><td>25</td></tr>
+  <tr><td><code>btn-row-agent</code> (the play probe)</td><td>20</td></tr>
+  <tr><td><code>row-name</code></td><td>45 visible, 91 wanted</td></tr>
+  <tr><td><code>btn-row-rename</code></td><td>21</td></tr>
+  <tr><td><code>btn-row-lock</code></td><td>23.1</td></tr>
+  <tr><td><code>parent-gap</code> (the amber hollow mark)</td><td>6.9</td></tr>
+  <tr><td><code>collision-diamond</code></td><td>24</td></tr>
+  <tr><td><code>review-mark</code></td><td>9.5</td></tr>
+  <tr><td><code>btn-review-done</code> (<code>Reviewed</code>)</td><td>69</td></tr>
+</table>
+
+<h2>3. Clipped, over-truncated, or measured against a stale width?</h2>
+<p><b>Over-truncated, because the floor it is planned against is stale.</b> The three candidates settle as follows:</p>
+<ul>
+  <li><b>Not clipped by the cell.</b> <code>td.name</code> is <code>overflow: hidden</code> (<code>public/blocks.css:51</code>), but every control sits inside the cell: the gate's own <code>markInside</code> check passed both before and after (<code>{"inside":true,"cell":332.5}</code>), and the line itself reported no vertical overflow (<code>scroll 20 vs box 20.296875</code>). The name is ellipsized by its own rule, not cut by the cell edge.</li>
+  <li><b>Not a stale measurement in the gate.</b> The check reads the live DOM after layout: <code>getBoundingClientRect()</code> for the cell, <code>clientWidth</code> and <code>scrollWidth</code> for the name element, at a pinned 1440x900 viewport. The numbers reproduce across runs (45 of 91, 333px cell in every run before the fix), and the same page and fixture on a clean export of main agree.</li>
+  <li><b>A stale floor in the plan.</b> <code>td.name .row-name</code> is the only child of the line with <code>min-width: 0</code> (<code>public/board-table.css:1930</code>); every other control refuses to shrink below its content. So when the planned column is narrower than the line wants, the whole loss lands on the name. Here the line wanted 265.5 + 91 = 356.5px and the plan gave it 310.5, so the name lost 46 of its 91px.</li>
+</ul>
+<p>The floor the plan was using, <code>320</code>, was measured for the same line before the hollow <code>parent-gap</code> mark joined it (that mark landed with the turnover work in <code>8a73cbbb</code>), and before the neighbouring columns settled at their current floors. The line now needs <code>265.5 + 91 + 22</code> = about 379px to show the whole 12-character name, and <code>265.5 + 60 + 22</code> = 348px to keep the gate's 60px readable prefix. The 320 floor reserved less than either, and the chart's squeeze pass (<code>public/board/columns.js:151-169</code>) spent the difference on the name.</p>
+
+<h2>4. The fix</h2>
+<p>One value in <code>public/charts.js</code>, with the measurement recorded in the comment above it:</p>
+<pre>// public/charts.js:232
+{ id: "name", label: "Worktree", min: 368, give: 0.35 },</pre>
+<p>No CSS rule changed. <code>public/board-table.css:1926-1928</code> names this floor as the single place the column's width is decided (a <code>min-width</code> on the line would be a second opinion nobody reads), so the floor is where the correction belongs. At 1440x900 the plan now gives the name column 367px and the name shows 80 of its 91px, a readable prefix with 20px to spare over the gate's 60px bar.</p>
+<div class="note">
+  <p><b>The width comes from the columns beside it, and that is the plan's documented behaviour.</b> This fixture's table is 1324px, narrower than the sum of all floors once the name floor rises, so the columns that can give up slack do so and a few sit just under their own floors (<code>verdict</code> 101 of its 104, <code>actions</code> 87 of its 90, <code>branch</code> 110 of 110). That fallback is written down in <code>public/board/columns.js:151-182</code> ("a chart that fits always beats a column at its measured floor"). On the live board's wider 1477px table the worktree column already measured 413px (<code>public/board-table.css:1774-1782</code>), so the floor only bites on a tight table, which is exactly the case the gate drives.</p>
+</div>
+
+<h2>5. The result, and what was left alone</h2>
+<pre>      the control spends 26px of the line; the name shows <span class="ok">80px</span> of its 91px in a <span class="ok">367px</span> cell
+
+-- <span class="ok">101 checks, 0 failed</span>
+EXIT=0</pre>
+<ul>
+  <li><b>One code file changed:</b> <code>public/charts.js</code>, 7 insertions and 5 deletions, all in the <code>name</code> entry and its comment.</li>
+  <li><b>The gate file is byte-identical to the base:</b> <code>git diff --stat 2a063518 -- tools/verify-row-chips.mjs</code> prints nothing, so none of the other 100 assertions was touched.</li>
+  <li><b>Targeted runs only:</b> <code>node tools/verify-row-chips.mjs</code> before (100 of 101) and after (101 of 101), plus <code>npm run test:changed</code>; the full suite was not run because this lands into a local turnover branch, not a push.</li>
+  <li><b><code>test:changed</code> is red on the base, not on this change.</b> Its 7 files (the tests that name <code>public/charts.js</code>) end 3 failed, all in <code>test/board-lookups.test.js</code> with <code>ReferenceError: refreshLandingChip is not defined</code> raised from <code>refreshChips</code>. The same three fail in a pristine <code>git archive 2a063518</code> export with no edit applied, so the defect belongs to the base's landing-privilege change (the test's function slice does not carry the new helper) and not to this row. Every other test in the set passes, and no test names this page.</li>
+</ul>
+
+<h2>6. How to re-run it</h2>
+<pre>node tools/verify-row-chips.mjs</pre>
+<p>The gate writes its screenshots to <code>.shots/</code> (ignored by git) and prints the 101 PASS/FAIL lines, the diagnostic line quoted above, and the final count. The failure is deterministic on this base: it reproduced on every run before the fix and on an untouched export of main.</p>
+
+<footer>
+  Measured on agent-worktree-gui v1.203.8 at base <code>2a063518</code>, branch <code>wtgui/row-795-read-its-full-detail-in-wag-34a833</code>. This page records that version; a later main is a new measurement, not an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
