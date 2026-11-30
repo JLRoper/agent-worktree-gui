@@ -852,6 +852,11 @@ function assistantSessionFor(thread, board = state) {
     : null;
   if (hit) return hit;
   if (t === board.assistantThread) return { id: "assistant-1", name: "Assistant #1", threadId: t };
+  // The id alone is known before the roster arrives: the board lists render on the first snapshot, often before
+  // `assistant.assistants` is populated, and a record-only test let the assistant thread into #jobs then - the layout
+  // pass removed it with a "dropped a duplicate card" warning on every load (2026-11-30). Every panel assistant thread
+  // is `panel-assistant` or `panel-assistant-...`; the suffix is a restart/role tag, not another agent.
+  if (/^panel-assistant(?:$|[-_])/i.test(t)) return { id: t, name: "Assistant", threadId: t };
   return null;
 }
 
