@@ -262,11 +262,12 @@ test("a pane with no console at all offers no chip", () => {
 // the shipped source: the first is what keeps the pin honest, the second is the reader's way back.
 test("the page reads the pane's own scroll, and ↓ moves the body", () => {
   assert.ok(
-    src.includes('pre.classList.contains("job-body")') && src.includes("if (readerInputHere(pre)) noteCardBodyScroll(pre);"),
+    src.includes('pre.classList.contains("job-body")') &&
+      /if \(readerInputHere\(pre\)\) \{\s*\n\s*noteCardBodyScroll\(pre\);/.test(src),
     "a scroll on .job-body records whether the reader is at its foot",
   );
   assert.ok(
-    /const body = cardBodyOf\(box\);\s*\n\s*if \(body\) \{\s*\n\s*body\._atBottom = true;/.test(src),
+    src.includes('followTailEvent(body, "jump", { thread: followTailThreadOf(body) });'),
     "the to-the-newest chip re-pins the session scroller and jumps it",
   );
   assert.ok(

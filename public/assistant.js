@@ -1802,7 +1802,8 @@
     // ended left this transcript short of its foot on purpose (public/core/console-grip.js end records it), and a pin here
     // scrolls the box back by the drag's travel - measured, a state poll landing under the hand cost 35.7px of corner
     // at the release, through the frame this schedules. Following resumes on the reader's own scroll to the foot.
-    if (!force && body._atBottom === false) return;
+    // A LATCHED pane (a submit, or the ↓ chip) is the reader asking for the foot, so it is not this refusal's case.
+    if (!force && body._atBottom === false && !body._followLatch) return;
     // And a gesture that is STILL live owns the offset: no write now, and no frame scheduled for later either.
     if (typeof cardBodyHeld === "function" && cardBodyHeld(body)) return;
     const toFoot = () => {
@@ -2325,6 +2326,9 @@
         for (const e of entries) {
           const box = e.target?.parentElement;
           if (box) box.style.setProperty("--reply-h", `${e.target.offsetHeight || 0}px`);
+          // A composer that grew takes the pane's foot with it. A latched conversation follows it here, before the
+          // next line lands under the fold; an untouched pane pays the boolean.
+          if (box && box._followLatch) followTailEvent(box, "grow");
         }
       });
     }
@@ -2338,6 +2342,10 @@
     if (!host) return;
     const rec = sessionById(id);
     const thread = rec?.threadId || (id === FIRST_ASSISTANT ? state.assistantThread : null);
+    // A different session (or a different tree's chat) on screen clears the follow latch: it belongs to the session
+    // it was armed in (board/conversation.js). Only the pane actually on screen can switch it - a repaint of another
+    // assistant's card is handed here too, and that is not the reader leaving.
+    if (id === activeSessionId()) followTailShow(thread);
     const conv = conversations().find((c) => c.thread === thread);
     if (!conv) {
       if (host.dataset.mode !== "intro") {
@@ -2391,7 +2399,7 @@
     // short of its foot), and a rebuild that pins to the foot anyway scrolls the box back by the drag's travel - the
     // release wrote nothing, and the repaint undid it. A repaint whose deferred flush lands right after a drag is
     // exactly that case.
-    const wasPinned = chatPinned && chatBody()?._atBottom !== false;
+    const wasPinned = (chatPinned && chatBody()?._atBottom !== false) || followTailOn(conv.thread);
     const pageY = window.scrollY;
     host.innerHTML = conversationHtml(conv);
     const fresh = host.firstElementChild;
@@ -2399,6 +2407,10 @@
       fresh.dataset.sig = sig;
       fresh.dataset.taskrev = rev;
     }
+    // The rebuilt card's body is a fresh node: carry the follow latch onto it, or a pane the reader armed with a
+    // submit stops following at the first repaint (board/conversation.js).
+    const freshBody = chatBody();
+    if (freshBody) freshBody._followLatch = followTailOn(conv.thread);
     // The float's card is rebuilt here too, so its folded thought rows are fitted before any height is read (the
     // restores below put the reader's place back from heights that a late fold would change).
     fitThinkRows(host);

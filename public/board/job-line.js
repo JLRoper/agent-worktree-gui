@@ -79,7 +79,10 @@ function cardBodyOf(el) {
 }
 
 function cardBodyFollowing(body) {
-  return body._atBottom !== false;
+  // A LATCHED pane follows even when its own record says it is off the foot: the latch is the reader's "keep me on
+  // the newest turn" (a submit or a jump), and a clamp that landed mid-repaint is not the reader leaving it.
+  // board/conversation.js arms it and clears it; this is the one place every append path asks.
+  return body._followLatch === true || body._atBottom !== false;
 }
 
 // The one place a card body's pin is decided from its own scroll. Measured on the event, like a console's, and the
