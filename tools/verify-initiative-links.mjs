@@ -12,15 +12,20 @@
 //      ("1 ticket, 1 pull request, 1 documentation"), so a folded section is not a blank.
 //   3. UNFOLDED, EVERY ROW IS THE PROMISED SHAPE: a drag handle, a kind chip in the reader's vocabulary, the title as
 //      a real anchor that opens in a new tab with rel=noopener, the description, and Edit/Delete.
-//   4. THE ARROWS ARE DISABLED AT THE TWO ENDS, and pressing one writes the order: the first row's up arrow and the
+//   4. THE ADD FORM IS A DISCLOSURE (row 831). Unfolded, the section draws NO form: one press on Add draws it, puts the
+//      caret in the title and flips the button to Close; a second press takes the form out again.
+//   5. THE ARROWS ARE DISABLED AT THE TWO ENDS, and pressing one writes the order: the first row's up arrow and the
 //      last row's down arrow are disabled, a middle press moves the row AND the store's `order` follows.
-//   5. THE FOUR KIND CHIPS PRE-FILL FROM THE URL and never save by themselves: typing a Jira url checks Ticket, and
+//   6. THE FOUR KIND CHIPS PRE-FILL FROM THE URL and never save by themselves: typing a Jira url checks Ticket, and
 //      nothing is added to the store until Add link is pressed.
-//   6. NO SIDEWAYS OVERFLOW at panel width, and zero page errors.
+//   7. A SAVE CLOSES THE FORM AND MOVES THE COUNT. The saved row lands in the list, the head's count follows, and the
+//      MINIMIZED card's counts row carries "4 links" - the count a reader sees with the card folded.
+//   8. NO SIDEWAYS OVERFLOW at panel width, and zero page errors.
 //
-// Two captures are taken - folded and unfolded - so the two states can be read beside each other. The fixture writes
-// its own WAG_HOME and boots its own server, so the reader's live panel is never touched. Without Playwright the script
-// says BROWSER-NOT-RUN and exits 2 rather than passing a half that never ran.
+// Captures are taken of the folded section, the unfolded list, the Add form open, and the minimized card, so the states
+// can be read beside each other. The fixture writes its own WAG_HOME and boots its own server, so the reader's live
+// panel is never touched. Without Playwright the script says BROWSER-NOT-RUN and exits 2 rather than passing a half that
+// never ran.
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { loadPlaywright, notRun, openPage, withBrowser } from "./browser.mjs";
@@ -165,6 +170,8 @@ try {
             del: Boolean(r.querySelector("[data-init-linkdel]")),
           })),
           kindChips: card.querySelectorAll("[data-init-linkform='init_sso'] [data-init-linkkind]").length,
+          forms: card.querySelectorAll("[data-init-linkform]").length,
+          addExpanded: card.querySelector("[data-init-linkaddpress]")?.getAttribute("aria-expanded"),
         };
       });
       eq("a press on the head unfolds it", [open.expanded, open.hidden], ["true", false]);
@@ -180,9 +187,47 @@ try {
       eq("the last row's down arrow is disabled", open.rows[2].down, true);
       eq("the middle row can go either way", [open.rows[1].up, open.rows[1].down], [false, false]);
       ok("every row carries its description and its two controls", open.rows.every((r) => r.edit && r.del && r.desc.length > 10), open.rows.map((r) => r.desc.length).join(","));
-      eq("the Add form offers the four kinds as one choice", open.kindChips, 4);
 
-      // ---- 3. THE URL PRE-FILLS THE CHIP, AND NOTHING SAVES BY ITSELF -----------------------------------------
+      // ---- 3. THE ADD FORM IS A DISCLOSURE (row 831) ------------------------------------------------------------
+      eq("unfolded, the section draws no Add form", [open.forms, open.kindChips], [0, 0]);
+      eq("the Add button starts closed", open.addExpanded, "false");
+
+      await page.click(`${CARD} [data-init-linkaddpress="init_sso"]`);
+      await page.waitForSelector(`${CARD} [data-init-linkform="init_sso"]`, { timeout: 15_000 });
+      const addOpen = await page.evaluate(() => {
+        const card = document.querySelector('[data-init-card="init_sso"]');
+        const btn = card.querySelector("[data-init-linkaddpress]");
+        const field = card.querySelector('[data-init-linkform="init_sso"] [data-init-linkfield="addTitle"]');
+        return {
+          expanded: btn?.getAttribute("aria-expanded"),
+          label: btn?.textContent.trim(),
+          kindChips: card.querySelectorAll("[data-init-linkform='init_sso'] [data-init-linkkind]").length,
+          inBody: Boolean(card.querySelector("#init-links-body-init_sso [data-init-linkform='init_sso']")),
+          focused: document.activeElement === field,
+        };
+      });
+      eq("one Add press draws the form under the list", [addOpen.expanded, addOpen.inBody], ["true", true]);
+      eq("the form offers the four kinds as one choice", addOpen.kindChips, 4);
+      eq("the form opens with the caret in its title", addOpen.focused, true);
+      eq("the button now says Close", addOpen.label, "Close");
+      await page.evaluate(() => document.querySelector('[data-init-card="init_sso"] [data-init-links]').scrollIntoView({ block: "start" }));
+      await page.waitForTimeout(150);
+      const shotAdd = shotPath("links-add-form-open-1440");
+      await page.screenshot({ path: shotAdd });
+
+      await page.click(`${CARD} [data-init-linkaddpress="init_sso"]`);
+      await page.waitForFunction(() => !document.querySelector('[data-init-card="init_sso"] [data-init-linkform="init_sso"]'), null, { timeout: 15_000 });
+      const addClosed = await page.evaluate(() => {
+        const card = document.querySelector('[data-init-card="init_sso"]');
+        return { forms: card.querySelectorAll("[data-init-linkform]").length, expanded: card.querySelector("[data-init-linkaddpress]")?.getAttribute("aria-expanded") };
+      });
+      eq("a second press takes the form out again", [addClosed.forms, addClosed.expanded], [0, "false"]);
+
+      // Re-opened for the pre-fill half below: the store must still hold its three rows.
+      await page.click(`${CARD} [data-init-linkaddpress="init_sso"]`);
+      await page.waitForSelector(`${CARD} [data-init-linkform="init_sso"]`, { timeout: 15_000 });
+
+      // ---- 4. THE URL PRE-FILLS THE CHIP, AND NOTHING SAVES BY ITSELF -----------------------------------------
       const before = linksInStore("init_sso").length;
       await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addTitle"]`, "a new ticket");
       await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addUrl"]`, "https://jira.prog.sefl.com/browse/MENU-77");
@@ -194,7 +239,7 @@ try {
       await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addTitle"]`, "");
       await page.waitForTimeout(100);
 
-      // ---- 4. THE ARROW WRITES THE ORDER ----------------------------------------------------------------------
+      // ---- 5. THE ARROW WRITES THE ORDER ----------------------------------------------------------------------
       await page.evaluate(() => document.querySelector('[data-init-card="init_sso"] [data-init-links]').scrollIntoView({ block: "start" }));
       await page.waitForTimeout(150);
       const shotOpen = shotPath("links-unfolded-1440");
@@ -211,7 +256,7 @@ try {
       const storedOrder = linksInStore("init_sso").map((l) => `${l.id}:${l.order}`);
       eq("the store's order is the one the arrow wrote", storedOrder, after);
 
-      // ---- 5. NO SIDEWAYS OVERFLOW AT PANEL WIDTH, AND HEALTH --------------------------------------------------
+      // ---- 6. NO SIDEWAYS OVERFLOW AT PANEL WIDTH, AND HEALTH --------------------------------------------------
       const overflow = await page.evaluate(() => {
         const pane = document.getElementById("as-initiatives");
         const section = document.querySelector('[data-init-card="init_sso"] [data-init-links]');
@@ -227,8 +272,62 @@ try {
       const shotAfter = shotPath("links-unfolded-reordered-1440");
       await page.screenshot({ path: shotAfter });
 
+      // ---- 7. A SAVE CLOSES THE FORM, AND THE MINIMIZED CARD COUNTS THE LINKS (row 831) -----------------------
+      // The form is still open from section 4. Fill it with a Confluence url so the kind pre-fill is Documentation,
+      // save, and read the three answers a save owes: the row, the section's count, and the form's own exit.
+      await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addTitle"]`, "the Okta runbook");
+      await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addUrl"]`, "https://confluence.prog.sefl.com/display/MENU/runbook");
+      await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addDescription"]`, "the page a two-factor check follows");
+      await page.waitForTimeout(200);
+      const kindBeforeSave = await page.evaluate(() => document.querySelector('[data-init-card="init_sso"] [data-init-linkform="init_sso"] [data-init-linkkind]:checked')?.value || "");
+      eq("the confluence url pre-fills Documentation", kindBeforeSave, "documentation");
+      await page.click(`${CARD} [data-init-linksave="init_sso"]`);
+      await page.waitForFunction(
+        () => document.querySelectorAll('[data-init-card="init_sso"] [data-init-links-list] [data-init-link]').length === 4,
+        null,
+        { timeout: 20_000 },
+      );
+      const saved = await page.evaluate(() => {
+        const card = document.querySelector('[data-init-card="init_sso"]');
+        return {
+          forms: card.querySelectorAll("[data-init-linkform]").length,
+          expanded: card.querySelector("[data-init-linkaddpress]")?.getAttribute("aria-expanded"),
+          count: card.querySelector("[data-init-links-count]")?.textContent.trim(),
+          status: card.querySelector(".init-link-status")?.textContent.replace(/\s+/g, " ").trim() || "",
+        };
+      });
+      eq("a save takes the Add form out of the section", [saved.forms, saved.expanded], [0, "false"]);
+      eq("the head's count follows the save", saved.count, "4");
+      ok("the save says what it filed", /filed "the Okta runbook"/.test(saved.status), saved.status);
+      eq("the store holds the new row", linksInStore("init_sso").length, 4);
+
+      // THE MINIMIZED CARD: fold it and read the counts row it keeps. The link count travels there, beside the
+      // projects, the worktrees and the assistants, because the Links section is not drawn at all on a title card.
+      await page.click(`${CARD} [data-init-card-toggle="init_sso"]`);
+      await page.waitForFunction(() => document.querySelector('[data-init-card="init_sso"]')?.classList.contains("is-titlecard"), null, { timeout: 15_000 });
+      const minimized = await page.evaluate(() => {
+        const card = document.querySelector('[data-init-card="init_sso"]');
+        const chip = card.querySelector("[data-init-linkcount]");
+        return {
+          folded: card.classList.contains("is-titlecard"),
+          sectionDrawn: Boolean(card.querySelector("[data-init-links]")),
+          text: chip?.textContent.trim() || "",
+          title: chip?.getAttribute("title") || "",
+          chips: [...card.querySelectorAll(".init-chips .chip")].map((c) => c.textContent.trim()),
+        };
+      });
+      eq("the card folds to its title card", minimized.folded, true);
+      eq("a title card draws no Links section", minimized.sectionDrawn, false);
+      eq("the minimized card counts the links", minimized.text, "4 links");
+      ok("the count sits in the counts row, beside the other three", minimized.chips.includes("4 links"), minimized.chips.join(" | "));
+      ok("the count says how to get to them", /unfold the card/.test(minimized.title), minimized.title);
+      await page.evaluate(() => document.querySelector('[data-init-card="init_sso"]').scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(150);
+      const shotMin = shotPath("links-minimized-count-1440");
+      await page.screenshot({ path: shotMin });
+
       ok("zero page errors and zero console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
-      return { folded: shotFolded, unfolded: shotOpen, reordered: shotAfter, rows: open.rows.length, storedOrder };
+      return { folded: shotFolded, unfolded: shotOpen, addForm: shotAdd, reordered: shotAfter, minimized: shotMin, rows: open.rows.length, storedOrder };
     },
     { viewport: { width: 1440, height: 900 } },
   );
