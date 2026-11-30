@@ -212,6 +212,9 @@ function project() {
   chips.refreshBoardChip = () => {};
   chips.refreshTurnoverChip = () => {};
   chips.refreshGateChip = () => {};
+  // The landing chip joined the same line after the gate's, and like the turnover/gate/cleanup chips it has to be
+  // stubbed here or the three counts-strip tests die on `refreshLandingChip is not defined` (red on main 2026-11-30).
+  chips.refreshLandingChip = () => {};
   chips.refreshCleanupChip = () => {};
   // The strip repaints the cleanup chip and the drop-all button beside it through one call (refreshCleanupUi in
   // board-scaffold.js), so that is the name refreshChips reaches for. Stubbed for the same reason as the four above:

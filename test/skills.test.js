@@ -19,8 +19,13 @@ import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { parseSkillText, readSkillsConfig, readSkillsIndex, readSkillsIndexCached, skillSources } from "../lib/skills.js";
+import { closeActivityWorkers } from "../lib/activity.js";
+
+// The batched gate force-exits; a worker thread the test transitively started (the SQLite activity workers) is then
+// torn down mid-close and libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` on Windows. Close them after the file.
+after(closeActivityWorkers);
 
 const LINK_TYPE = process.platform === "win32" ? "junction" : "dir";
 
@@ -50,7 +55,13 @@ async function stubGateway(t, answer) {
     res.end(JSON.stringify(answer.body ?? {}));
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  t.after(() => server.close());
+  t.after(
+    () =>
+      new Promise((resolve) => {
+        server.closeAllConnections?.();
+        server.close(() => resolve());
+      }),
+  );
   return `http://127.0.0.1:${server.address().port}`;
 }
 

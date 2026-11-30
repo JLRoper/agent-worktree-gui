@@ -75,37 +75,67 @@ export function planBatches(root = ROOT, { files = null, boundaries = BOUNDARIES
   return plan;
 }
 
-// The exact command a batch runs. The runner is `node --test --test-force-exit` with that batch's own files: the
-// test asserts this, so the shape cannot drift into `npm test` with a filter that quietly runs more or less.
-export function batchCommand(batch, plan = null, { root = ROOT, concurrency = DEFAULT_CONCURRENCY } = {}) {
+// --test-force-exit on Node 26/Windows races the async close of the three files that close a raw HTTP server or the
+// panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests all passed is reported failed
+// (2026-11-30). Those files close their own handles and exit normally, so they run in the same batch WITHOUT the
+// flag; every other file keeps it for the teardown-leak half.
+export const NO_FORCE_EXIT = new Set(["test/prompt-budget.test.js", "test/skills.test.js", "test/todo-tail.test.js"]);
+
+export function forceFiles(batch, plan = null, root = ROOT) {
   const batches = plan || planBatches(root);
   const chosen = batches.find((b) => b.batch === Number(batch));
   if (!chosen) throw new Error(`test:batches - there is no batch ${batch}; this gate has 1 to ${BATCH_COUNT}.`);
-  if (!chosen.files.length) throw new Error(`test:batches - batch ${batch} is empty; a gate that runs nothing is not a pass.`);
+  return chosen.files.filter((f) => !NO_FORCE_EXIT.has(slash(f)));
+}
+
+export function safeFiles(batch, plan = null, root = ROOT) {
+  const batches = plan || planBatches(root);
+  const chosen = batches.find((b) => b.batch === Number(batch));
+  if (!chosen) throw new Error(`test:batches - there is no batch ${batch}; this gate has 1 to ${BATCH_COUNT}.`);
+  return chosen.files.filter((f) => NO_FORCE_EXIT.has(slash(f)));
+}
+
+// The forced half of a batch: `node --test --test-force-exit` with every file that can take it.
+export function batchCommand(batch, plan = null, { root = ROOT, concurrency = DEFAULT_CONCURRENCY } = {}) {
+  const files = forceFiles(batch, plan, root);
+  if (!files.length) return { cmd: process.execPath, args: ["--test"], cwd: root, files: [], skipped: true };
   return {
     cmd: process.execPath,
-    args: [
-      "--test",
-      "--test-force-exit",
-      `--test-concurrency=${concurrency}`,
-      ...chosen.files.map((f) => path.join(root, f)),
-    ],
+    args: ["--test", "--test-force-exit", `--test-concurrency=${concurrency}`, ...files.map((f) => path.join(root, f))],
     cwd: root,
-    files: chosen.files,
+    files,
+  };
+}
+
+// The safe half: no force exit; a per-test timeout still bounds a genuinely stuck test.
+export function safeCommand(batch, plan = null, { root = ROOT, timeoutMs = 600000 } = {}) {
+  const files = safeFiles(batch, plan, root);
+  if (!files.length) return { cmd: process.execPath, args: ["--test"], cwd: root, files: [], skipped: true };
+  return {
+    cmd: process.execPath,
+    args: ["--test", `--test-timeout=${timeoutMs}`, ...files.map((f) => path.join(root, f))],
+    cwd: root,
+    files,
   };
 }
 
 function runBatch(batch, plan, concurrency) {
-  const run = batchCommand(batch, plan, { concurrency });
   const b = plan.find((x) => x.batch === Number(batch));
-  console.log(
-    `test:batch${batch} - ${b.count} file${b.count === 1 ? "" : "s"} from ${b.first} to ${b.last}, ` +
-      `node --test --test-force-exit --test-concurrency=${concurrency}`,
-  );
   const started = Date.now();
-  const res = spawnSync(run.cmd, run.args, { cwd: run.cwd, stdio: "inherit" });
+  let code = 0;
+  const force = batchCommand(batch, plan, { concurrency });
+  if (!force.skipped) {
+    console.log(`test:batch${batch} - ${force.files.length} file(s) with --test-force-exit --test-concurrency=${concurrency}`);
+    const res = spawnSync(force.cmd, force.args, { cwd: force.cwd, stdio: "inherit" });
+    code = code || (res.status ?? 1);
+  }
+  const safe = safeCommand(batch, plan);
+  if (!safe.skipped) {
+    console.log(`test:batch${batch} - ${safe.files.length} file(s) without force exit (they close their own handles)`);
+    const res = spawnSync(safe.cmd, safe.args, { cwd: safe.cwd, stdio: "inherit" });
+    code = code || (res.status ?? 1);
+  }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  const code = res.status ?? 1;
   console.log(`test:batch${batch} - ${b.count} file(s), ${seconds}s, exit ${code}`);
   return { batch: Number(batch), count: b.count, seconds: Number(seconds), code };
 }

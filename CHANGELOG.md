@@ -4,16 +4,72 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.203.14 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.203.20 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-853 releases from v0.1.0 (2026-10-20) to v1.203.14 (2026-11-29), 3017 commits between the tags. Every release is anchored by an
+857 releases from v0.1.0 (2026-10-20) to v1.203.20 (2026-11-29), 3027 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.203.20 — 2026-11-29 · 2 commits
+
+[`2c1e6d7`](https://github.com/JLRoper/agent-worktree-gui/commit/2c1e6d7e6c959da9a932a7d8f6677976dd8ae2f5) · [compare v1.203.18...v1.203.20](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.18...v1.203.20)
+
+### Fixed
+
+- fix(harness): register verify:snapshot-worker as the live gate it declares (#1027) ([`2c1e6d7`](https://github.com/JLRoper/agent-worktree-gui/commit/2c1e6d7e6c959da9a932a7d8f6677976dd8ae2f5))
+
+### Docs & tests
+
+- docs: render the changelog - 856 releases ([`004cfae`](https://github.com/JLRoper/agent-worktree-gui/commit/004cfae6d993c86376c5faad48b65f0c0105d5ad))
+
+## v1.203.18 — 2026-11-29 · 3 commits
+
+[`6dc814f`](https://github.com/JLRoper/agent-worktree-gui/commit/6dc814f635f3d43ff23aa2831a8d2102251813b5) · [compare v1.203.16...v1.203.18](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.16...v1.203.18)
+
+### Fixed
+
+- fix(gate): the force-exit crashes, the board chip stub, and the stale-build comparison ([`6291c62`](https://github.com/JLRoper/agent-worktree-gui/commit/6291c62637263a59598c3fe2872a0bc449097e12))
+
+### Docs & tests
+
+- docs: render the changelog - 855 releases ([`9f81844`](https://github.com/JLRoper/agent-worktree-gui/commit/9f8184406a3110289ff073756f94c3e45b3ae11f))
+
+### Other
+
+- chore: 1.203.18 - the version this landing carries ([`6dc814f`](https://github.com/JLRoper/agent-worktree-gui/commit/6dc814f635f3d43ff23aa2831a8d2102251813b5))
+
+## v1.203.16 — 2026-11-29 · 3 commits
+
+[`2a1fd8e`](https://github.com/JLRoper/agent-worktree-gui/commit/2a1fd8e25e9798959a7a52a7dac208505ed999fc) · [compare v1.203.15...v1.203.16](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.15...v1.203.16)
+
+### Fixed
+
+- fix(board): an assistant thread never reaches the Agents panel ([`9d0b320`](https://github.com/JLRoper/agent-worktree-gui/commit/9d0b32091872dc92d52ef2da861492e5800499e5))
+
+### Docs & tests
+
+- docs: render the changelog - 854 releases ([`61e6f24`](https://github.com/JLRoper/agent-worktree-gui/commit/61e6f242726bfdf4b5dd63e04d22efd2df5e2ee3))
+
+### Other
+
+- chore: 1.203.16 - the version this landing carries ([`2a1fd8e`](https://github.com/JLRoper/agent-worktree-gui/commit/2a1fd8e25e9798959a7a52a7dac208505ed999fc))
+
+## v1.203.15 — 2026-11-29 · 2 commits
+
+[`6a3b52b`](https://github.com/JLRoper/agent-worktree-gui/commit/6a3b52b42bf4e6139c63e7b7ea63dd52a46c3fd2) · [compare v1.203.14...v1.203.15](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.14...v1.203.15)
+
+### Fixed
+
+- fix(test): pack a wide changed set into runs that fit the command line (#1025) ([`6a3b52b`](https://github.com/JLRoper/agent-worktree-gui/commit/6a3b52b42bf4e6139c63e7b7ea63dd52a46c3fd2))
+
+### Docs & tests
+
+- docs: render the changelog - 853 releases ([`971a4a1`](https://github.com/JLRoper/agent-worktree-gui/commit/971a4a192fe0d1840887244d5bacc48c42c59784))
 
 ## v1.203.14 — 2026-11-29 · 3 commits
 
