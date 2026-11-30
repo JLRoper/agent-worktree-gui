@@ -22,6 +22,12 @@
 //   4. the card survives the page's own repaint: a live snapshot arrives and the renderer's own renderJobs() /
 //      renderConversation() run, with the card still in the state the reader left it (proved open, and proved
 //      minimized on a repaint of the bare default).
+//
+// TWO MORE CASES are row 828: an open the reader did not ask to keep must not outlive the load. `wm.fixedChosen`
+// records a click on the card's head, and a transient open - the global Expand all (case 5) or one link into the card
+// (case 6) - used to leave that older choice standing while emptying the fold store, so five UNTOUCHED reloads came
+// back with this one card open while the rest of the board returned to its folds. Both passes now forget the card's
+// choice, so the shipped default decides again; each case reloads five times and reads the card every time.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -33,6 +39,8 @@ const argOf = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : nu
 const dir = path.resolve(argOf("--sandbox") || path.join(os.tmpdir(), "wtgui-fixed-card-sandbox"));
 const shotsDir = path.resolve(argOf("--shots") || path.join(dir, "shots"));
 const reportPath = argOf("--report") ? path.resolve(argOf("--report")) : null;
+// The report is frozen at the build it measured: a later main is a new report, never an edit to this one.
+const measuredVersion = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 
 let failures = 0;
 let checks = 0;
@@ -258,6 +266,92 @@ try {
         await page.screenshot({ path: path.join(shotsDir, "4-after-repaint.png") });
         cases.push({ name: "4. After repaint", fact: repainted, extra: "before", before: linked });
 
+        // ---- case 5: the global Expand all, then five untouched reloads (row 828) --------------------------------
+        console.log("\n== 5. the global Expand all, then five untouched reloads: the card stays minimized ==");
+        // The reader once opened the card from its head, which is a stored choice - most profiles have one. A later
+        // Expand all then opened the whole board, and the choice survived it, so every hard reload (and the reload a
+        // restarted panel makes) came back with this one card open while the rest of the board returned to its folds.
+        // The gesture now forgets the choice, so the shipped default decides again.
+        await page.evaluate(() => {
+          localStorage.removeItem("wm.collapsedFixed");
+          localStorage.removeItem("wm.fixedChosen");
+        });
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.waitForSelector("#jobs .job[data-thread]", { state: "attached", timeout: 30_000 });
+        await waitCollapsed(page);
+        // The reader's own click on the head: a chosen open in the store.
+        await page.click("#agents h2");
+        await waitExpanded(page);
+        const chosenOpen = await readCard(page);
+        check("the head click is a stored choice", JSON.parse(chosenOpen.stored.fixedChosen || "[]").includes("agents"), String(chosenOpen.stored.fixedChosen));
+        // The header button toggles one word, so press it in the direction each press names.
+        const pressAll = async (want) => {
+          const label = await page.evaluate(() => document.getElementById("btn-collapse-all").textContent.trim());
+          check(`the header button reads ${want} before the press`, /expand/i.test(label) === (want === "Expand all"), label);
+          await page.click("#btn-collapse-all");
+          await page.waitForTimeout(500);
+        };
+        await pressAll("Collapse all");
+        await pressAll("Expand all");
+        const afterExpandAll = await readCard(page);
+        check("Expand all draws the card open for the moment", afterExpandAll.agents.collapsed === false && afterExpandAll.body.height > 0, `class ${afterExpandAll.agents.cls}, ${afterExpandAll.body.height}px`);
+        check("…and the gesture leaves no chosen open behind", !JSON.parse(afterExpandAll.stored.fixedChosen || "[]").includes("agents"), String(afterExpandAll.stored.fixedChosen));
+        await page.screenshot({ path: path.join(shotsDir, "5-after-expand-all.png") });
+
+        const reloads = [];
+        for (let i = 1; i <= 5; i++) {
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.waitForSelector("#jobs .job[data-thread]", { state: "attached", timeout: 30_000 });
+          await page.waitForTimeout(400);
+          const after = await readCard(page);
+          reloads.push(after);
+          check(`untouched reload ${i} comes back minimized`, after.agents.collapsed === true && after.body.height === 0, `class ${after.agents.cls}, ${after.body.height}px, chosen ${after.stored.fixedChosen}`);
+        }
+        await page.screenshot({ path: path.join(shotsDir, "5-five-reloads.png") });
+        cases.push({ name: "5. Five untouched reloads", fact: afterExpandAll, extra: "loads 1-5", after: { reloads: reloads.map((r) => ({ cls: r.agents.cls, bodyHeight: r.body.height, chosen: r.stored.fixedChosen })) } });
+
+        // ---- case 6: a folded card, one link into it, then five untouched reloads (row 828) ----------------------
+        console.log("\n== 6. a folded card, one agent link, then five untouched reloads: the card stays minimized ==");
+        // The reader chose "open" once, then folded the card. That fold is the newer decision, but the older chosen
+        // open outlived it: one link into the card (the Hot Agent search's row) left the fold store empty and the
+        // choice in place, so every reload after the visit came back open. A visit now forgets the card's choice.
+        await page.evaluate(() => {
+          localStorage.removeItem("wm.collapsedFixed");
+          localStorage.removeItem("wm.fixedChosen");
+        });
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.waitForSelector("#jobs .job[data-thread]", { state: "attached", timeout: 30_000 });
+        await waitCollapsed(page);
+        await page.click("#agents h2"); // a stored choice: open
+        await waitExpanded(page);
+        await page.click("#agents h2"); // the newer decision: folded
+        await waitCollapsed(page);
+        const foldedAfterChoice = await readCard(page);
+        check("a fold after a choice is stored as a fold", foldedAfterChoice.agents.collapsed === true && JSON.parse(foldedAfterChoice.stored.fixedChosen || "[]").includes("agents"), `${foldedAfterChoice.agents.cls}, chosen ${foldedAfterChoice.stored.fixedChosen}`);
+
+        await page.click("#ha-search-open");
+        const linkRow = page.locator(`.ha-search-row[data-thread="${THREAD}"]`);
+        await linkRow.waitFor({ timeout: 20_000 });
+        await linkRow.click();
+        await waitExpanded(page);
+        await sleep(600);
+        const visited = await readCard(page);
+        check("the link opens the card for the visit", visited.agents.collapsed === false && visited.body.height > 0, `class ${visited.agents.cls}, ${visited.body.height}px`);
+        check("…and the visit forgets the card's choice", !JSON.parse(visited.stored.fixedChosen || "[]").includes("agents"), String(visited.stored.fixedChosen));
+        await page.screenshot({ path: path.join(shotsDir, "6-after-link.png") });
+
+        const linkReloads = [];
+        for (let i = 1; i <= 5; i++) {
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.waitForSelector("#jobs .job[data-thread]", { state: "attached", timeout: 30_000 });
+          await page.waitForTimeout(400);
+          const after = await readCard(page);
+          linkReloads.push(after);
+          check(`untouched reload ${i} after the visit comes back minimized`, after.agents.collapsed === true && after.body.height === 0, `class ${after.agents.cls}, ${after.body.height}px, chosen ${after.stored.fixedChosen}`);
+        }
+        await page.screenshot({ path: path.join(shotsDir, "6-five-reloads.png") });
+        cases.push({ name: "6. Five reloads after a link", fact: visited, extra: "loads 1-5", after: { reloads: linkReloads.map((r) => ({ cls: r.agents.cls, bodyHeight: r.body.height, chosen: r.stored.fixedChosen })) } });
+
         // ---- the four cases, kept whole for the report -----------------------------------------------------------
         cases.unshift({ name: "1. Bare load", fact: bare, extra: "after a repaint", after: bareRepaint });
       },
@@ -284,7 +378,7 @@ if (reportPath) {
   const card = (c) => `
     <section class="case">
       <h2>${esc(c.name)}</h2>
-      <div class="shots"><img src="${shot(c.name.startsWith("1") ? "1-bare-load.png" : c.name.startsWith("2") ? "2-head-click.png" : c.name.startsWith("3") ? "3-agent-link.png" : "4-after-repaint.png")}" alt="${esc(c.name)} rendered"></div>
+      <div class="shots"><img src="${shot(c.name.startsWith("1") ? "1-bare-load.png" : c.name.startsWith("2") ? "2-head-click.png" : c.name.startsWith("3") ? "3-agent-link.png" : c.name.startsWith("5") ? "5-five-reloads.png" : c.name.startsWith("6") ? "6-five-reloads.png" : "4-after-repaint.png")}" alt="${esc(c.name)} rendered"></div>
       <h3>DOM at the case</h3>
       <pre>${esc(JSON.stringify(c.fact, null, 2))}</pre>
       <h3>${esc(c.extra)}</h3>
@@ -308,8 +402,8 @@ if (reportPath) {
   code { color:var(--amber); }
 </style></head><body>
 <h1>Unattached agents card - default minimized</h1>
-<p class="sub">Row 416, measured ${esc(new Date().toISOString())} in headless Chromium at 1440x900 against a sandbox panel. <span class="verdict">${failures ? `${failures} failed of ${checks}` : `all ${checks} checks passed`}</span></p>
-<p class="sub">The four cases are the reader's own: a bare load, a click of the card's head, a follow of an explicit link to an agent inside it, and the page's own repaint. Each block quotes the DOM state read at that moment.</p>
+<p class="sub">agent-worktree-gui ${esc(measuredVersion)} - row 416 (the shipped default) and row 828 (the global gesture leaves no chosen open behind), measured ${esc(new Date().toISOString())} in headless Chromium at 1440x900 against a sandbox panel. <span class="verdict">${failures ? `${failures} failed of ${checks}` : `all ${checks} checks passed`}</span></p>
+<p class="sub">The six cases are the reader's own: a bare load, a click of the card's head, a follow of an explicit link to an agent inside it, the page's own repaint, and two runs of five untouched reloads - one after Collapse all / Expand all, one after a single link into a folded card. Each block quotes the DOM state read at that moment.</p>
 ${cases.map(card).join("")}
 <p class="note">Method: a throwaway repo and panel config, one settled turn with no ownerPath (an unattached agent), the page's own anti-entropy resync plus the shipped renderJobs()/renderConversation() as the repaint, and Playwright for every read. The sandbox and its port are gone when the run ends.</p>
 </body></html>`;
