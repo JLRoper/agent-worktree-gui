@@ -67,6 +67,30 @@ function stuckChipHtml(turn) {
 }
 // ---- end the stuck-turn chip -----------------------------------------------------------------
 
+// ---- the landing time box chip ---------------------------------------------------------------
+// A landing is a command, not an investigation (lib/watchdog.js). A live landing that has not pushed by minute 15 is
+// flagged ON THE CARD, with the mechanical repair named, so the reader meets it at minute 16 instead of finding a run
+// still "re-verifying" at minute 59. The panel never stops the run: the chip names the repair, and the manager
+// cancels and re-issues with land:one - the per-run knobs that would kill a run are a gateway patch this board
+// cannot assume. The state, the age and the repair sentence are the SERVER's (`landingBox` on the job summary);
+// nothing here measures the clock again or composes a second repair.
+function landingBoxChipHtml(turn) {
+  const box = turn && turn.landingBox;
+  if (!box || box.state !== "landing-unpushed") return "";
+  const whole = (value, fallback) => {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+  };
+  const minutes = whole(box.minutes, null);
+  const boxMinutes = whole(box.boxMinutes, 15);
+  const at = minutes === null ? `past ${boxMinutes}m` : `${minutes}m`;
+  const repair = String(box.repair || "").trim();
+  const sentence = repair ? `${repair.charAt(0).toUpperCase()}${repair.slice(1)}.` : "";
+  const title = `this landing is ${at} in and has not pushed (the box is ${boxMinutes} minutes).${sentence ? ` ${sentence}` : ""}`;
+  return `<span class="stuck-chip is-landing" data-landing-box="unpushed" title="${esc(title)}">landing ${esc(at)} · re-issue with land:one</span>`;
+}
+// ---- end the landing time box chip ------------------------------------------------------------
+
 function conversationHtml(conv) {
   const { thread, turns, latest } = conv;
   // One resolver per card, computed once: every turn block below draws the same anchors for the same ids.
@@ -350,6 +374,7 @@ function conversationHtml(conv) {
       ${pipelineChipHtml(latest.pipeline)}
       ${livePulseHtml(latest)}
       ${stuckChipHtml(latest)}
+      ${landingBoxChipHtml(latest)}
       ${whenHtml}
       ${waitingApproval ? `<button class="sig sig-approval" data-approval-jump="${esc(waitingApproval.id)}" title="this agent is blocked on an approval — click to answer it">waiting on you →</button>` : ""}
       ${runApproval && !waitingApproval ? `<span class="sig sig-approval" title="this run is parked on a flagged command — answer it in the card below">waiting on approval</span>` : ""}
