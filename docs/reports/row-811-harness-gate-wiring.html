@@ -32,7 +32,8 @@
 <body>
 <main>
 <h1>Row 811: the snapshot-worker gate is wired and the harness is green</h1>
-<p class="sub">Measured on 2026-11-29 at version 1.203.15, base commit 61e6f242 (also the tree of <code>origin/main</code>), branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code>, cut from the local lane <code>20261129_2315_TASK-811_row-811-read-its-full-de</code> at the same sha.</p>
+<p class="sub">First measured on 2026-11-29 at version 1.203.15, base commit 61e6f242 (also the tree of <code>origin/main</code>), branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code>, cut from the local lane <code>20261129_2315_TASK-811_row-811-read-its-full-de</code> at the same sha.</p>
+<p class="sub">Reopened by the manager: the fix had landed locally only and <code>origin/main</code> did not carry it. The reopened run re-read main at <code>9f818440</code> (1.203.16, 855 releases), caught the branch up in <code>64b0d2f7</code>, and lands version 1.203.17 through PR #1027. The first reading below is kept as it was measured; the second reading is in the Landing section.</p>
 
 <div class="cards">
   <div class="card"><b>4 / 1</b><span>harness before the fix (pass / fail)</span></div>
@@ -79,15 +80,31 @@ sed -i '/verify:snapshot-worker/d' &lt;scratch&gt;/fresh/package.json
 node --test test/harness.test.js</pre>
 
 <h2>Landing</h2>
-<p>The LANDING block for this tree orders a LOCAL merge into <code>20261129_2315_TASK-811_row-811-read-its-full-de</code> and no push, because that lane has not landed and a remote branch of this tree would be a branch on the shared remote nobody asked for. The row body's closing recipe (one PR to <code>origin/main</code>, squash plus admin, a tag) is the house template for a tree whose base HAS landed, and it does not govern here. This run therefore: commits on the branch, merges the branch into the lane locally with <code>--no-ff</code>, pushes nothing, opens no PR, spends no version and creates no tag. <code>origin/main</code> stays at 61e6f242 and the lane's own landing will choose the version number. The merge commit is reported in the run's closing message.</p>
+<h3>First run: local merge only</h3>
+<p>The LANDING block for this tree ordered a LOCAL merge into <code>20261129_2315_TASK-811_row-811-read-its-full-de</code> and no push, because that lane had not landed and a remote branch of this tree would be a branch on the shared remote nobody asked for. The first run therefore committed on the branch, merged the branch into the lane locally with <code>--no-ff</code> at <code>bf691728</code> (lane tip <code>aa84cd5b</code>), pushed nothing, opened no PR, spent no version and created no tag. <code>origin/main</code> stayed at 61e6f242.</p>
 <div class="note warnbox">
-<p>Withheld on purpose: the branch push, the pull request, the squash-and-admin merge and the release tag. Remote writes are permitted for this project, but the LANDING rule decides whether to push at all, and it says no while the lane is unlanded. The reader decides when the lane lands.</p>
+<p>Withheld by the first run on purpose: the branch push, the pull request, the squash-and-admin merge and the release tag, under the LANDING rule that says no while the lane is unlanded.</p>
 </div>
+
+<h3>Reopened run: land it on origin/main</h3>
+<p>The manager reopened row 811 because the fix had landed locally only and <code>origin/main</code> did not carry it. The reopened brief orders the landing on main: one PR, squash plus admin, then <code>npm run land:pr</code>, with the version set above main and the tag pushed.</p>
+<table>
+  <thead><tr><th>Read</th><th>Where</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td>Main at the landing</td><td><code>origin/main</code></td><td><code>9f818440</code>, version 1.203.16, 855 releases</td></tr>
+    <tr><td>Catch-up merge</td><td>branch <code>wtgui/row-811-read-its-full-detail-in-wag-6af783</code></td><td><code>64b0d2f7</code>, no conflict; package.json kept main's 1.203.16 and the snapshot-worker line</td></tr>
+    <tr><td>Version set</td><td>package.json at the branch tip</td><td class="ok">1.203.17, above main's 1.203.16</td></tr>
+    <tr><td>Harness at the caught-up tip</td><td>this worktree, <code>node --test test/harness.test.js</code></td><td class="ok">tests 5, pass 5, fail 0</td></tr>
+    <tr><td>Pull request</td><td>GitHub, base <code>main</code></td><td>#1027, one PR, squash plus admin</td></tr>
+    <tr><td>Release tag</td><td><code>refs/tags/v1.203.17</code></td><td>annotated at the commit that declares 1.203.17; <code>land:pr</code> moves it onto the merged commit and pushes it</td></tr>
+  </tbody>
+</table>
+<p>The numbering changed because main moved: the first reading measured 1.203.15, and main now reads 1.203.16 at 9f818440, so the landing takes 1.203.17. The harness counts did not change. The lane is left where it is: its local tip is <code>aa84cd5b</code> and it already carries the branch merge <code>bf691728</code>; nothing was pushed for the lane.</p>
 
 <h2>What this does not claim</h2>
 <ul>
-  <li>No version bump and no tag: a child row merging into an unlanded lane spends no version.</li>
-  <li>No pull request and no remote ref for this tree's branch.</li>
+  <li>The first run spent no version and opened no pull request; the version bump, the pull request and the release tag belong to the reopened run described above.</li>
+  <li>The page does not carry the merge commit or the tag's object sha: a page committed on the branch that a squash merge carries cannot contain the sha of the commit that carries it. The run's closing message names both.</li>
   <li>The full suite was not run; the row's gate is the focused set plus the harness file, and this page quotes only what was run.</li>
 </ul>
 </main>
