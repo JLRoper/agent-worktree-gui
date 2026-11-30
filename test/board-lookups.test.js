@@ -194,32 +194,50 @@ const has = (name) => src.includes(`function ${name}(`);
 const chips = { document: doc, CSS, Map, String };
 vm.createContext(chips);
 let chipsLoaded = false;
+// `refreshChips` also repaints the rules, board, turnover, gate, landing and cleanup chips that sit in the project's
+// head lines (board-scaffold.js). Every one of them is stubbed here, because these three tests measure the counts
+// strip's own lookups and each chip's caching is measured on its own: the rules chip and the board chip below, and the
+// landing chip in test/landing-policy.test.js. The stubs are a hand-kept list, and that is what these two checks are
+// for. PR #1021 added `refreshLandingChip(name)` to refreshChips without adding it here, so all three tests died on
+// `ReferenceError: refreshLandingChip is not defined` - which reads as a function nobody wrote. It is written:
+// board-scaffold.js defines it and public/index.html loads that file as a classic script, so the page's refresh path
+// was never broken. The checks below keep a harness gap and a source defect from looking alike.
+const chipSlice = ["refreshChips", "refreshTopToggle", "paintTopToggle", ...(has("projectNode") ? ["projectNode"] : [])];
+const chipStubs = {
+  refreshRulesChip: () => {},
+  refreshBoardChip: () => {},
+  refreshTurnoverChip: () => {},
+  refreshGateChip: () => {},
+  refreshLandingChip: () => {},
+  refreshCleanupUi: () => {},
+};
+const chipCalls = [
+  ...new Set([...grab("refreshChips").replace(/\/\/[^\n]*/g, "").matchAll(/\b(refresh[A-Z]\w*|paintRowChipPops)\s*\(/g)].map((m) => m[1])),
+];
+
+test("every chip refreshChips repaints is defined by the page, and decided by this harness", () => {
+  // A name the page never defines is a source defect, and no stub may stand in for it.
+  for (const name of chipCalls) {
+    assert.ok(src.includes(`function ${name}(`), `refreshChips calls ${name}(), and the page's classic scripts define it: a function nobody wrote is not a harness gap`);
+  }
+  // A name the page defines but this slice does not carry is a decision: stub it (its own test measures it) or grab it
+  // and measure it here. `paintRowChipPops` is called behind a typeof guard, so it needs neither.
+  for (const name of chipCalls) {
+    if (chipSlice.includes(name) || name === "paintRowChipPops") continue;
+    assert.ok(typeof chipStubs[name] === "function", `refreshChips calls ${name}(): stub it in chipStubs or grab it in chipSlice`);
+  }
+  assert.ok(chipCalls.includes("refreshLandingChip"), "the landing chip is repainted from this path, as its neighbours are");
+});
+
 function project() {
   if (!chipsLoaded) {
-    const names = ["refreshChips", "refreshTopToggle", "paintTopToggle", ...(has("projectNode") ? ["projectNode"] : [])];
-    vm.runInContext(names.map(grab).join("\n"), chips);
+    vm.runInContext(chipSlice.map(grab).join("\n"), chips);
+    Object.assign(chips, chipStubs);
     chipsLoaded = true;
   }
   doc.reset();
   chips.html = "<span class=chip>3 worktrees</span>";
   chips.chipsHtml = () => chips.html;
-  // `refreshChips` also refreshes the rules, board, turnover, gate and cleanup chips in the same head line
-  // (board-scaffold.js). All of them are stubbed here because THIS test measures the counts strip's own lookups; each
-  // chip's caching is measured on its own, below. The turnover chip was missing from this list, so all three of
-  // these tests died on `refreshTurnoverChip is not defined` - a red suite on main, not a defect in the counts strip.
-  // The cleanup chip joined the line later and had to be added here for the same reason, and the gate chip in row 769.
-  chips.refreshRulesChip = () => {};
-  chips.refreshBoardChip = () => {};
-  chips.refreshTurnoverChip = () => {};
-  chips.refreshGateChip = () => {};
-  // The landing chip joined the same line after the gate's, and like the turnover/gate/cleanup chips it has to be
-  // stubbed here or the three counts-strip tests die on `refreshLandingChip is not defined` (red on main 2026-11-30).
-  chips.refreshLandingChip = () => {};
-  chips.refreshCleanupChip = () => {};
-  // The strip repaints the cleanup chip and the drop-all button beside it through one call (refreshCleanupUi in
-  // board-scaffold.js), so that is the name refreshChips reaches for. Stubbed for the same reason as the four above:
-  // this test measures the counts strip's own lookups, and each chip's caching is measured on its own below.
-  chips.refreshCleanupUi = () => {};
   chips.topSlotHtml = () => ""; // nothing held back: no arrow
   const strip = doc.add(new Node({ "data-chips": "alpha" }));
   const slot = doc.add(new Node({ "data-age-slot": "alpha" }));
