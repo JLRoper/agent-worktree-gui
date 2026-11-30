@@ -135,7 +135,7 @@ test("the SPAWN line carries EPHEMERAL with no new separator, and an ordinary SP
   const acts = parseActions(
     [
       "SPAWN EPHEMERAL #783 agent-worktree-gui | land row 783",
-      "SPAWN EPHEMERAL IN C:/ProjectDevelopment/agent-worktree-gui | continue there",
+      "SPAWN EPHEMERAL IN demo/.worktrees/one | continue there",
       "SPAWN #12 agent-worktree-gui | ordinary work",
       "SPAWN EPHEMERAL FROM wtgui/roll-up agent-worktree-gui | cut from the roll-up",
     ].join("\n"),
@@ -148,7 +148,7 @@ test("the SPAWN line carries EPHEMERAL with no new separator, and an ordinary SP
   assert.equal(cut.target, "agent-worktree-gui", "the project is not swallowed by the marker");
   assert.equal(inside.ephemeral, true, "SPAWN EPHEMERAL IN marks a run in a standing tree");
   assert.equal(inside.existing, true);
-  assert.equal(inside.target, "C:/ProjectDevelopment/agent-worktree-gui");
+  assert.equal(inside.target, "demo/.worktrees/one");
   assert.equal(plain.ephemeral, false, "a line without the word is not ephemeral");
   assert.equal(plain.taskId, 12);
   assert.equal(from.ephemeral, true, "SPAWN EPHEMERAL FROM marks the run too");
