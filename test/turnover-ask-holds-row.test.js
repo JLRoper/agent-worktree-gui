@@ -157,7 +157,11 @@ test("1. an ask PARKS the row on the permission record and leaves no failed job"
   assert.equal(p.remoteWrites.status(card).status, "pending", "and that record is still on the panel");
   assert.match(row.reason, new RegExp(card), "the reason names the record id");
   assert.match(row.reason, /new turnover branch/, "and names the card");
-  assert.match(row.reason, /2026\d{4}_\d{4}_TASK-1_/, "and the branch the answer will make");
+  // PR #1029 (row 796) fixed the shape: a panel row's OWN key carries the phrase alone (`YYYYMMDD_HHMM_<phrase>`);
+  // only a real ticket keeps its id in front of the phrase. Row 1's title is "fix the push gate", so the phrase is
+  // `fixPushGate`, and the TASK-1 half the old pin expected is gone on purpose - not a loosening of this case.
+  assert.match(row.reason, /2026\d{4}_\d{4}_fixPushGate\b/, "and the phrase-only branch the answer will make");
+  assert.doesNotMatch(row.reason, /2026\d{4}_\d{4}_TASK-1_/, "with no TASK- half: a row's own branch is named for what it does");
 
   assert.equal(jobsNow(p.jobs).length, 0, "NO job exists at all - not a failed one, none");
   assert.equal(existsSync(path.join(p.dir, ".worktrees")), false, "nothing was cut: the tree comes after the answer");
@@ -287,7 +291,7 @@ test("5. one-per-feature with a branch for the key, and a project at free, both 
   const cut = q.jobs.get(free.id);
   const book = JSON.parse(readFileSync(path.join(q.dir, "logs", "branch-parents.json"), "utf8"));
   const childRec = Object.values(book).find((rec) => rec.branch === freeRun.branch);
-  assert.match(String(childRec.parent), /^2026\d{4}_\d{4}_TASK-1_/, "the child hangs under the branch the cut made itself");
+  assert.match(String(childRec.parent), /^2026\d{4}_\d{4}_fixPushGate$/, "the child hangs under the phrase-named branch the cut made itself");
 });
 
 // ---- the seams the cases above stand on ---------------------------------------------------------------
