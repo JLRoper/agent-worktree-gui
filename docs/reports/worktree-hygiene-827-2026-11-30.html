@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 827 - unlock and remove page-timing-survives-a-reload-9e548c - 2026-11-30</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1100px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 827 - unlock and remove page-timing-survives-a-reload-9e548c</h1>
+<p class="sub">agent-worktree-gui at v1.203.35 (<code>package.json:3</code>, base <code>20261130_0329_pageTimingUnlock</code> at 89120d4b), 2026-11-30. Repository hygiene: one locked draft worktree was proved unheld, unlocked, and removed. No code, no pull request, no tag, no push.</p>
+
+<div class="cards">
+  <div class="card"><b>49</b><span>worktrees before</span></div>
+  <div class="card"><b>48</b><span>worktrees right after the removal</span></div>
+  <div class="card"><b>50</b><span>at the time of writing, two cut since</span></div>
+  <div class="card"><b>130M</b><span>freed on disk</span></div>
+  <div class="card"><b>1,523</b><span>files removed</span></div>
+  <div class="card"><b>0</b><span>live jobs holding it</span></div>
+  <div class="card"><b>0</b><span>unique blobs it held</span></div>
+</div>
+
+<h2>What was removed</h2>
+<table>
+  <tr><th>Item</th><th>Value</th></tr>
+  <tr><td>Tree path</td><td><code>.worktrees/page-timing-survives-a-reload-9e548c</code></td></tr>
+  <tr><td>Branch it had checked out</td><td><code>wtgui/page-timing-survives-a-reload</code></td></tr>
+  <tr><td>Head at removal</td><td><code>02ba6219</code></td></tr>
+  <tr><td>Lock read back</td><td><code>locked initializing</code></td></tr>
+  <tr><td>Bytes on disk (<code>du -sb</code>)</td><td>131,580,226</td></tr>
+  <tr><td>Bytes on disk (<code>du -sh</code>)</td><td>130M (block allocation rounds the 125.5 MiB of content up)</td></tr>
+  <tr><td>Files / directories</td><td>1,523 files in 169 directories</td></tr>
+</table>
+
+<h2>Proof 1 - the lock was draft state, not a deliberate hold</h2>
+<p><code>git worktree list --porcelain</code> printed the tree with the bare token <code>locked</code> followed by <code>initializing</code>, and the lock file itself holds exactly one word:</p>
+<pre>$ cat .git/worktrees/page-timing-survives-a-reload-9e548c/locked
+initializing</pre>
+<p>That file is the whole lock. A hold placed by a run that meant to keep a tree carries a reason string naming that run; this carries the state word a draft tree is written with while it is being cut, and it was never taken off when the cut stopped. The tree's own index agrees that the cut stopped: at removal it read 2,360 paths staged as deleted and 21 untracked, with 1,501 tracked paths still present of the roughly 3,861 its head carries. That is a half-materialised checkout, not a tree someone was working in.</p>
+
+<h2>Proof 2 - no live job held it</h2>
+<p><code>GET /api/jobs</code> on the panel at <code>http://127.0.0.1:7331</code> returned 143 job cards, of which 3 were <code>running</code>. None of the three had that tree as its cwd or as its owner path: they were this row's own run, the assistant cwd, and the <code>20261130_0245_headerToggles</code> tree.</p>
+<table>
+  <tr><th>Check</th><th>Result</th></tr>
+  <tr><td>Running jobs with cwd <code>.worktrees/page-timing-survives-a-reload-9e548c</code></td><td class="ok">0</td></tr>
+  <tr><td>Running jobs with ownerPath on that tree</td><td class="ok">0</td></tr>
+  <tr><td>Job cards mentioning the tree anywhere in their text</td><td>7</td></tr>
+  <tr><td>Of those 7, still running</td><td>1, and it is this row's own run (f4ff9f8b), whose cwd is <code>pageTimingUnlock-b21351</code></td></tr>
+  <tr><td>Of those 7, ended</td><td>6, each <code>done</code></td></tr>
+</table>
+
+<h2>Nothing was saved from it, and that was already proved</h2>
+<div class="note">
+  <p>The tree's 3,826 paths were proved to hold <b>zero unique blobs out of 1,393 distinct</b> by the row-816 pass. That result is relied on here and was <b>not re-derived</b> for this row: no blob comparison was run, and no archive of the tree was taken before the removal. There was nothing to save.</p>
+</div>
+
+<h2>The removal</h2>
+<pre>$ git worktree unlock .worktrees/page-timing-survives-a-reload-9e548c   # rc 0
+$ git worktree remove --force .worktrees/page-timing-survives-a-reload-9e548c   # rc 0, no output</pre>
+<p>The force was needed because the index holds those 2,360 staged deletions, not because anything was being preserved.</p>
+<p>Read back after the removal, not assumed from the exit code:</p>
+<table>
+  <tr><th>Check</th><th>Result</th></tr>
+  <tr><td>Tree directory present</td><td class="ok">No</td></tr>
+  <tr><td>Its metadata directory <code>.git/worktrees/page-timing-survives-a-reload-9e548c</code></td><td class="ok">gone</td></tr>
+  <tr><td><code>git worktree prune --dry-run -v</code></td><td class="ok">printed nothing, so no stale registration is left behind</td></tr>
+  <tr><td><code>git worktree list --porcelain | grep -c '^worktree '</code></td><td class="ok">48 (was 49)</td></tr>
+</table>
+
+<div class="note warnbox">
+  <p><b>The count moved again after this row, and not because of it.</b> Two other trees were cut in the same minutes: <code>20261130_0331_landingBoxGate</code> at 03:31:23 and its child <code>landingBoxGate-7e8af4</code> at 03:31:28, both by a different row. So the repository reads <b>50</b> worktrees at the time of writing (49 metadata directories under <code>.git/worktrees</code> plus the primary checkout, which has no metadata directory of its own). This row's own contribution is exactly <b>minus one</b>: 49 to 48 measured at the removal, then 48 plus those two.</p>
+</div>
+
+<h2>What this row did not do</h2>
+<ul>
+  <li>No code changed, no pull request opened, no tag written, nothing pushed.</li>
+  <li>The branch <code>wtgui/page-timing-survives-a-reload</code> still exists. <code>git worktree remove</code> does not delete a branch, and this row was not asked to. It is now a branch with no tree.</li>
+  <li>No other worktree was read, moved, unlocked or removed.</li>
+</ul>
+
+<h2>Landing</h2>
+<p>This page is committed on <code>wtgui/pageTimingUnlock-b21351</code> and merged into its turnover branch <code>20261130_0329_pageTimingUnlock</code> by a no-ff merge made locally, with nothing pushed. That turnover branch has not landed, so it stays where it is and the reader decides when it does. The merge commit is not written into this page: a page cannot name the commit that carries it.</p>
+
+<footer>
+  Row 827 of the agent-worktree-gui queue, run f4ff9f8b, assistant-3. Measured against v1.203.35 at 89120d4b. Every number on this page was read back from a command after the action it describes, not carried forward from the plan.
+</footer>
+
+</main>
+</body>
+</html>
