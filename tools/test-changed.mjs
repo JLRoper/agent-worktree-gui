@@ -25,14 +25,22 @@
 // `server.js` deserves the whole suite. `--list` prints the set so a turn can say what it ran, and an empty set is a
 // sentence, not a silent pass.
 //
+// ONE SET, MORE THAN ONE RUN. A wide diff selects more file paths than one command line can hold - 294 files is
+// 42,813 characters on Windows, whose ceiling is 32,767 for the whole line, and node refuses the spawn with
+// ENAMETOOLONG. So the set is packed into runs that each fit (tools/test-runs.mjs) and every run is one
+// `node --test`; the exit code and the summary are the whole set's, never the first run's. A red in any run is
+// still a red after the later runs have answered, and a run that cannot start is reported by name.
+//
 //   node tools/test-changed.mjs                 # vs origin/main, run what names the diff
-//   node tools/test-changed.mjs --list          # print the set, run nothing
+//   node tools/test-changed.mjs --list          # print the set and the runs it would take, run nothing
 //   node tools/test-changed.mjs --base HEAD~3   # a different base
+//   node tools/test-changed.mjs --argv-limit 3000   # pack at a smaller command-line budget (proof and tuning)
 //   node tools/test-changed.mjs --all           # the full suite (the same command as npm run test:full)
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { selectTests } from "./test-select.mjs";
+import { ARGV_LIMIT, argvChars, planRuns } from "./test-runs.mjs";
 
 const args = process.argv.slice(2);
 const has = (flag) => {
@@ -46,6 +54,8 @@ const has = (flag) => {
 const listOnly = has("--list") === true;
 const all = has("--all") === true;
 const base = has("--base") || "origin/main";
+const limitArg = has("--argv-limit");
+const argvLimit = typeof limitArg === "string" && Number(limitArg) > 0 ? Number(limitArg) : ARGV_LIMIT;
 const root = path.resolve(new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 
 const git = (...rest) => {
@@ -59,7 +69,6 @@ const git = (...rest) => {
 if (all) {
   const tests = readdirSync(path.join(root, "test")).filter((f) => f.endsWith(".test.js")).sort();
   run(tests.map((f) => path.join(root, "test", f)));
-  process.exit(0);
 }
 
 // The diff a push would carry: committed since the merge base, plus whatever is staged or dirty in the tree. The
@@ -100,13 +109,45 @@ for (const { file, how, because } of picked) {
   console.log(`  ${file}  (${how === "import" ? "imports" : "names"} ${because})`);
 }
 
+// The runs the set needs, printed for `--list` and used by run(): one place decides what "the set" costs and how it
+// is split, so the printed plan is the run that follows.
+const files = picked.map((p) => path.join(root, p.file));
+const runs = planRuns(files, { limit: argvLimit });
+console.log(
+  `test:changed - the set is ${argvChars(files)} argv chars; ${runs.length} run${runs.length === 1 ? "" : "s"} ` +
+    `within ${argvLimit}: ${runs.map((r) => r.length).join(" + ")} file${picked.length === 1 ? "" : "s"}`,
+);
+
 if (listOnly) process.exit(0);
-run(picked.map((p) => path.join(root, p.file)));
+run(files);
 
 function run(files) {
   const started = Date.now();
-  const res = spawnSync(process.execPath, ["--test", "--test-concurrency=4", "--test-timeout=600000", ...files], { cwd: root, stdio: "inherit" });
+  const runs = planRuns(files, { limit: argvLimit });
+  let failed = 0;
+  let exit = 0;
+  for (let i = 0; i < runs.length; i += 1) {
+    if (runs.length > 1) {
+      console.log(`test:changed - batch ${i + 1}/${runs.length}: ${runs[i].length} file(s), ${argvChars(runs[i])} argv chars`);
+    }
+    const res = spawnSync(process.execPath, ["--test", "--test-concurrency=4", "--test-timeout=600000", ...runs[i]], {
+      cwd: root,
+      stdio: "inherit",
+    });
+    if (res.error) {
+      failed += 1;
+      console.log(`test:changed - batch ${i + 1}/${runs.length} did not start: ${res.error.code || res.error.message}`);
+      if (!exit) exit = 1;
+      continue;
+    }
+    if (res.status !== 0) {
+      failed += 1;
+      if (!exit) exit = res.status ?? 1;
+    }
+  }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  console.log(`test:changed - ${files.length} file(s), ${seconds}s, exit ${res.status ?? "?"}`);
-  process.exit(res.status ?? 1);
+  const batches = `${runs.length} batch${runs.length === 1 ? "" : "es"}`;
+  const red = failed ? `, ${failed} failed` : "";
+  console.log(`test:changed - ${files.length} file(s), ${batches}${red}, ${seconds}s, exit ${exit}`);
+  process.exit(exit);
 }
