@@ -398,14 +398,24 @@ test("the landing paragraph per kind: research releases, implementation rolls up
   assert.doesNotMatch(implDeny, /parks on the reader's permission card/);
   assert.doesNotMatch(implMain, /Remote writes are allowed for this project/, "an allow policy never reads as a push grant to a local-only kind");
 
-  // A TURNOVER tree is the feature container: it commits, its children merge into it, and how it lands is the
-  // project's own rule - it is never told to push a branch or open a PR by this paragraph.
+  // A TURNOVER tree is the feature container: it commits, its children merge into it, and IT is the tree that LANDS -
+  // so the paragraph reads the project's landing policy. Without a mode it gets the shipped default, pr-only: open the
+  // PR and stop, and the row parks on the reviewer with the PR and head sha.
   const container = branchLandingLine({ kind: "turnover", parent: "main", turnoverBranch: "feature/turnover", branch: "feature/turnover", policy: "allow" });
   assert.match(container, /TURNOVER TREE - the feature container/);
   assert.match(container, /research and implementation trees are cut from/);
   assert.match(container, /merges back into it LOCALLY/);
-  assert.match(container, /How the turnover tree itself lands is the project's own rule/);
-  assert.doesNotMatch(container, /push it and open a pull request|gh pr create/);
+  assert.match(container, /landing policy is PR-ONLY/);
+  assert.match(container, /parks on the reviewer with the PR and head sha/);
+  assert.doesNotMatch(container, /project's own rule/, "the old sentence that left the landing to a guess is gone");
+  assert.doesNotMatch(container, /gh pr create/, "pr-only opens the PR through the house flow, not a gh line on a host that has no GitHub remote");
+
+  // self-merge is the same paragraph with the other sentence: open the PR and land it, then prove the files on main.
+  const selfMerge = branchLandingLine({ kind: "turnover", parent: "main", turnoverBranch: "feature/turnover", branch: "feature/turnover", policy: "allow", landing: "self-merge" });
+  assert.match(selfMerge, /landing policy is SELF-MERGE/);
+  assert.match(selfMerge, /read back MERGED/);
+  assert.match(selfMerge, /on origin\/main/);
+  assert.doesNotMatch(selfMerge, /parks on the reviewer/, "a self-merge project does not park its row on a reviewer");
 
   // A stage whose artifact is not a pull request wins over the kind: it has nothing to land.
   const stage = branchLandingLine({ kind: "implementation", localOnly: true, branch: "wtgui/stage-a1b2c3" });

@@ -488,7 +488,7 @@ test("opening the bar reads the candidates and preselects the detected gate for 
 
 // ---- 8: the wiring, pinned from the files the page loads -------------------------------------------------------
 test("the chip is in the project's head line and in the repaint path, and the pill is the same pillow", () => {
-  assert.match(projectsSource, /\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}/, "the gate chip sits beside turnover in the meta line");
+  assert.match(projectsSource, /\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{landingChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}/, "the gate chip sits beside turnover in the meta line, with the landing chip on its other side");
   assert.match(projectsSource, /refreshGateChip\(name\)/, "a snapshot repaints the chip");
   assert.match(appSource, /void toggleGateBar\(rgate\.dataset\.gateProject\)/, "the chip's press is wired");
   assert.match(appSource, /void saveProjectGate\(rgSave\.dataset\.gateSave\)/, "the save is wired");
