@@ -582,6 +582,7 @@ export function createSettingsRoutes({
       // Switching back to "all" must not wait for the visibility heartbeat to lapse.
       if (mode === "all") scheduler.noteVisible(null);
       log(`scan mode: ${mode}`);
+      dropBoardText();
       broadcast({ type: "snapshot", data: snapshot() });
       sendJson(res, 200, { ok: true, mode, settings: settingsOut() });
       return true;
@@ -623,6 +624,7 @@ export function createSettingsRoutes({
       } catch (e) {
         log(`discovery after the scan-roots write failed: ${String((e && e.message) || e)}`);
       }
+      dropBoardText();
       broadcast({ type: "snapshot", data: snapshot() });
       sendJson(res, 200, { ok: true, projects, ...(await scanRootsOut()) });
       return true;
@@ -650,6 +652,7 @@ export function createSettingsRoutes({
       }
       config.agentCleanup = allowed;
       log(`agent cleanup: ${allowed ? "on — a project's own releaseWorktrees grant decides" : "off — no worktree is removed automatically"}`);
+      dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, agentCleanup: allowed, settings: settingsOut() });
       return true;
@@ -707,6 +710,7 @@ export function createSettingsRoutes({
       }
       config.chartTopCount = count;
       log(`chart: ${count ? `the top ${count} worktree${count === 1 ? "" : "s"} drawn (the chart's arrow shows the rest)` : "every worktree drawn"}`);
+      dropBoardText();
       broadcast({ type: "snapshot", data: snapshot() });
       sendJson(res, 200, { ok: true, count, settings: settingsOut() });
       return true;
@@ -732,6 +736,7 @@ export function createSettingsRoutes({
       }
       config.collapseAfterSeconds = seconds;
       log(`collapse cascade: ${seconds ? `a parent collapsed for ${seconds}s minimizes every card under it` : "off — a collapsed parent leaves its cards as they are"}`);
+      dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, seconds, settings: settingsOut() });
       return true;
@@ -854,6 +859,7 @@ export function createSettingsRoutes({
           return true;
         }
       }
+      dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, settings });
       return true;
@@ -880,6 +886,7 @@ export function createSettingsRoutes({
       log(`chart columns: ${hidden.length ? `${hidden.join(", ")} hidden` : "all drawn"}`);
       // `settings`, not a snapshot: the page has to rebuild the tables (a hidden column is a missing cell in every
       // row), and that is what the settings handler does for every open tab.
+      dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, hidden, settings: settingsOut() });
       return true;
