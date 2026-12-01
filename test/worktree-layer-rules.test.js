@@ -10,7 +10,8 @@
 //   1. lib/child-worktree.js `cutChildWorktree` - the cut the row's plus button makes.
 //   2. lib/jobs.js `cutTurnoverTreeFor` - the one cut that puts a tree on a turnover branch.
 //   3. lib/steward.js `rollUp` / `rollGate` - the merge a roll-up runs inside the parent's worktree.
-//   4. lib/steward.js `rollUp` - the landing that must leave no child tree behind.
+//   4. lib/steward.js `rollUp` - the landing: every child branch's tip is contained in the parent, and the child's
+//      tree is KEPT (the reader's rule 4 is about branches, never about deleting trees).
 //   5. lib/features/spawn.js `assistantSpawnRun` + lib/jobs.js `makeWorktree` - the SPAWN cut that must not move one
 //      campaign into a second project.
 //
@@ -182,9 +183,16 @@ test("rule 3: a merge into a turnover branch is refused outside the turnover tre
   assert.deepEqual(findings, [], `rule 3 is not enforced by lib/steward.js rollUp/rollGate:\n- ${findings.join("\n- ")}`);
 });
 
-// ---- 4: a landing leaves no child trees behind -------------------------------------------------------------------
+// ---- 4: a landing merges the branch and keeps the tree -------------------------------------------------------------
+//
+// THE READER RULED THE TREE DROP IS NOT THE RULE. His definition, given when this test was re-pointed: a landing
+// leaves no implementation-kind BRANCH unmerged into the parent turnover branch; it never requires the child tree to
+// be deleted, because he wants the trees kept after use so he can tell whether the board creates too many of them.
+// The count is REPORTED below, not required to fall - a failing assertion on it would re-decide a rule the reader has
+// already decided. What is asserted is containment: every child branch's tip is in the parent, and each landing says
+// the tree was kept, with its path.
 
-test("rule 4: after a landing the worktree count drops by the number of child trees", async () => {
+test("rule 4: a landing contains every child branch in the parent and keeps the trees", async (t) => {
   const repo = makeRepo(scratch("four"), "delta");
   const turnoverTree = cutTree(repo, TURNOVER);
   const childA = cutTree(repo, "wtgui/child-a-aaaa11", TURNOVER);
@@ -200,19 +208,31 @@ test("rule 4: after a landing the worktree count drops by the number of child tr
   assert.equal(two.ok, true, two.error);
 
   const after = countWorktrees(repo);
+  t.diagnostic(`rule 4: ${before} tree(s) before the two landings, ${after} after - reported, not required to drop (the reader ruled the drop is not the rule)`);
   const findings = [];
-  if (after !== before - 2) findings.push(`the count went ${before} -> ${after}; a landing of two children should drop it by 2, to ${before - 2}`);
-  for (const tree of [childA, childB]) if (existsSync(tree)) findings.push(`${tree} still stands after its work landed`);
-  // The merges themselves must be the reason the trees were removable, not a failed roll-up that left them alone.
+  // The landing result states the tree was kept, and names the tree that carried the branch.
+  const kept = [
+    ["wtgui/child-a-aaaa11", childA, one],
+    ["wtgui/child-b-bbbb22", childB, two],
+  ];
+  for (const [branch, treePath, result] of kept) {
+    if (result.treeKept !== true) findings.push(`the landing of ${branch} did not report treeKept: true`);
+    if (slash(result.childWorktree) !== slash(treePath)) findings.push(`the landing of ${branch} named childWorktree ${result.childWorktree}, not ${treePath}`);
+    if (result.treeRemoved !== undefined) findings.push(`the landing of ${branch} still carries treeRemoved; the landing path must not remove a tree`);
+    if (!existsSync(treePath)) findings.push(`${treePath} was removed by the landing of ${branch}; the reader keeps the trees after use`);
+  }
+  // Every child branch's tip must now be contained in the parent branch. That is the reader's rule 4.
   const landed = git(turnoverTree, "rev-parse", "HEAD");
   for (const branch of ["wtgui/child-a-aaaa11", "wtgui/child-b-bbbb22"]) {
     try {
       git(turnoverTree, "merge-base", "--is-ancestor", branch, landed);
     } catch {
-      findings.push(`${branch} did not reach the turnover tree, so this test is not measuring a landing`);
+      findings.push(`${branch}'s tip is not contained in ${TURNOVER}, so the landing left an implementation branch unmerged`);
     }
   }
-  assert.deepEqual(findings, [], `rule 4 is not enforced by lib/steward.js rollUp (the merge lands, but nothing removes the child tree):\n- ${findings.join("\n- ")}`);
+  // The count is REPORTED, not asserted: the reader's rule is containment, and a failing assertion on the count would
+  // re-decide the drop question he already answered. The trees' own existence below is what pins "no deletion".
+  assert.deepEqual(findings, [], `rule 4 is not enforced by lib/steward.js rollUp (a landing must merge every child branch into the parent and keep the tree):\n- ${findings.join("\n- ")}`);
 });
 
 // ---- 5: one campaign, one project ---------------------------------------------------------------------------------
