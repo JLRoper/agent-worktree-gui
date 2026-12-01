@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cut receipt, bind by id, lane at the cut</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cut receipt, bind by id, and the lane at the cut</h1>
+  <p class="meta">
+    Frozen at <code>agent-worktree-gui</code> version 1.203.44, branch <code>wtgui/cutReceipt-8a55fa</code>,
+    base commit <code>5f52b32b</code> (the tip of <code>20261130_2040_worktreeLayerTests</code>), 2026-12-01.
+    Queue row 866. The census and the landing rules are <strong>not</strong> touched here; both landed at
+    <code>f42ae158</code>.
+  </p>
+
+  <div class="card summary">
+    <strong>Three rules, one failing-first test each.</strong>
+    <ul>
+      <li><span class="pass">Cut receipt</span> - the cut is one transaction: validate, branch, worktree, job, row link.
+      The row records <code>{tree, branch, runId, thread, at}</code> when all four exist and
+      <code>{refused, reason, at}</code> when they do not, and a cut whose job cannot start rolls its branch and tree back.</li>
+      <li><span class="pass">Bind by id, never by text</span> - a row is live when its own <code>runId</code> (or a thread it
+      has carried) is live. A running job's PROMPT naming the row is no longer evidence, so an assistant's own sweep turn
+      cannot block the cut it is writing about.</li>
+      <li><span class="pass">Lane at the cut</span> - the files a cut says it will touch are computed from its brief and its
+      row's claim, and a live tree already holding any of them refuses the cut, with the existing tree offered as the remedy.</li>
+    </ul>
+  </div>
+
+  <h2>1. The red proof, on the code the tests were written on</h2>
+  <p>
+    <code>node --test --test-concurrency=1 --test-timeout=120000 test/cut-receipt.test.js</code>, run before any fix:
+  </p>
+  <pre><code>✖ item 1: a job that cannot start leaves a refusal on the row and no branch or tree behind
+    AssertionError: Missing expected rejection
+✖ item 1: a spawner that starts nothing writes a refusal, never a silence
+    TypeError: Cannot read properties of undefined (reading 'refused')
+✖ item 1: a cut that starts writes {tree, branch, runId, thread, at} on the row
+    TypeError: Cannot read properties of undefined (reading 'tree')
+✖ item 2: a sweep prompt naming the row does not make it unstartable
+    actual: 'task #1 already has a live run (job job-sweep on thread t-sweep, running) -
+    a second dispatch would put two workers on the same files (row check fired: matched via
+    a live job in another tree whose prompt names this row)'
+✖ item 3: an overlapping second cut is refused before any tree exists, naming the existing tree
+    AssertionError: Missing expected rejection
+✔ item 2: the row's OWN runId still refuses a second worker      (control: already enforced)
+✔ item 3: a brief that names no held file still cuts              (control: already enforced)</code></pre>
+  <p class="meta">
+    5 failed, 2 passed. The two passes are the positive controls: the rule they pin (an owned run refuses; a disjoint brief
+    cuts) already held, so they are reported as already enforced rather than weakened to force a red. The item 2 red is the
+    measured defect in the panel's own words: the refusal names a job whose only link to the row is its prompt.
+  </p>
+
+  <h2>2. What changed</h2>
+
+  <h3>Cut receipt - <code>lib/cut-receipt.js</code>, <code>lib/assistant.js</code> <code>cutForRow</code></h3>
+  <table>
+    <tr><th>piece</th><th>where</th><th>what it guarantees</th></tr>
+    <tr>
+      <td>the record</td>
+      <td><code>lib/cut-receipt.js:51</code> <code>cutReceiptFor</code>, <code>:70</code> <code>refusedCut</code>, <code>:84</code> <code>normCutReceipt</code></td>
+      <td>a completed receipt requires all four facts (tree, branch, runId, thread); a refusal requires its reason and says when. Three of four normalises to absent, never to a half receipt.</td>
+    </tr>
+    <tr>
+      <td>the row carries it</td>
+      <td><code>lib/assistant/queue.js:298</code> (schema), <code>:944</code> (in the linking write), <code>:709</code> (the edit door)</td>
+      <td>written in the SAME queue write that links the thread and the run (<code>linkTaskRun</code>), so there is no window between the run and the row's knowledge of it.</td>
+    </tr>
+    <tr>
+      <td>the transaction</td>
+      <td><code>lib/assistant.js:1628</code> <code>cutForRow</code></td>
+      <td>validate the row, resolve the project, ask the lane, cut the branch and tree and start the job, link the row - or leave <code>{refused, reason, at}</code> and throw. Every exit writes one record.</td>
+    </tr>
+    <tr>
+      <td>the rollback</td>
+      <td><code>lib/cut-receipt.js:152</code> <code>rollbackCut</code>; <code>lib/assistant.js:1594</code> <code>rollbackCutFor</code></td>
+      <td>a job that could not start (no run id) has its branch and tree removed through <code>git worktree remove --force</code> and <code>git branch -D</code>, then PROVED gone against <code>git worktree list --porcelain</code> and <code>git branch --list</code>. It refuses any path that is not a <code>.worktrees/</code> tree of the project, so the checkout can never be the thing removed.</td>
+    </tr>
+  </table>
+  <p>
+    The rollback is deliberately narrow: only a summary with <strong>no run id</strong> and a <code>failed</code> or
+    <code>cancelled</code> status is undone. A run that STARTED and then failed keeps its tree, because the worker may have
+    written in it - removing that would destroy work to tidy a record.
+  </p>
+  <p>
+    One rule the bench forced, and it is the same rule stated as a constraint: <strong>nothing awaits between the job
+    existing and the link</strong>. A git read placed there (the branch an existing tree stands on) reopened the exact window
+    this record exists to close - <code>tools/bench-pipeline.mjs</code> showed the row unlinked for fifteen sweeps after the
+    job had started. The receipt's branch therefore comes from the cut or from the CALLER (<code>spec.branch</code>, which a
+    stage start carries from its row); a <code>SPAWN IN</code> with no branch to name carries no receipt rather than
+    delaying the write.
+  </p>
+
+  <h3>Bind by id, never by text - <code>lib/spawn-check.js</code></h3>
+  <p>
+    <code>liveRunOfRow</code> (<code>lib/spawn-check.js:217</code>) had three answers, in evidence order: the row's named run,
+    a live job on a thread the row carried, and a live job whose PROMPT carried the row id or its title slug. The third is
+    gone, function and all: <code>promptNamesRow</code> was deleted rather than switched off, so a later caller cannot
+    reintroduce the rule by finding a helper that still does it. <code>ROW_CHECK_VIA</code> now names two places, and the
+    refusal sentence says "matched via the row's stored run" or "matched via a thread the row has carried" - never "another
+    tree's prompt".
+  </p>
+  <p>
+    The thread answer stays, because a thread the row recorded is an identity the row owns. The row's own run stays first. On
+    the measured defect: the assistant's sweep turn is a running job whose prompt lists forty rows by number; under the old
+    rule every one of those rows read "already has a live run", and row #862's cut was refused twice by the sweep that was
+    writing about it.
+  </p>
+
+  <h3>The lane at the cut - <code>lib/cut-receipt.js</code> <code>cutFiles</code>, <code>lib/spawn-check.js</code> <code>liveTreeHolders</code> / <code>treeLaneRefusal</code></h3>
+  <p>
+    <code>cutFiles</code> (<code>lib/cut-receipt.js:115</code>) computes what the cut says it will touch: the row's claimed
+    files, then every repo path the brief names (a path with a known extension at a word boundary - URLs and absolute paths
+    are not claimed). <code>liveTreeHolders</code> (<code>lib/spawn-check.js:417</code>) asks the board's scanned rows which
+    LIVE trees hold any of those, using <code>touchedOf</code> from <code>lib/collision-detect.js</code> - the same
+    measurement the collision cards are raised from, so the refusal and the card cannot disagree about what a tree holds.
+    <code>treeLaneRefusal</code> (<code>lib/spawn-check.js:466</code>) is a REFUSAL, not a note, and its remedy is the tree:
+  </p>
+  <pre><code>the cut #866 would touch lib/report.js, and the live tree
+.../.worktrees/live-aaaa11 (wtgui/live-aaaa11) already holds it
+(thread t-1 is working there) - a second tree there would put two
+workers in one file.
+start in .../.worktrees/live-aaaa11 (SPAWN IN .../.worktrees/live-aaaa11)
+if this is the same job, or wait for thread t-1 to end and land
+wtgui/live-aaaa11 first, then cut.</code></pre>
+  <p>
+    The check runs before the spawner is called, so a refused cut creates no tree at all: the test proves it against
+    <code>git worktree list</code> and against the stub spawner never being asked. It applies to FRESH cuts only; a
+    <code>SPAWN IN</code> starts in a tree that already stands, where the held-tree and fitness checks are the answer. A
+    recorded <code>laneAllow</code> entry covering the file and the holder makes the overlap a note, exactly as it does for
+    the row lane - one decision, one file, one holder.
+  </p>
+
+  <h2>3. Green, and the gates</h2>
+  <table>
+    <tr><th>run</th><th>answer</th></tr>
+    <tr><td><code>test/cut-receipt.test.js</code> (the three rules + four controls)</td><td><span class="pass">7 passed, 0 failed</span></td></tr>
+    <tr><td><code>test/spawn-check.test.js</code> (the row check, rewritten for the id rule)</td><td><span class="pass">15 passed, 0 failed</span></td></tr>
+    <tr><td><code>test/turnover-ask-holds-row.test.js</code></td><td><span class="pass">6 passed, 0 failed</span></td></tr>
+    <tr><td><code>test/spawn-lane.test.js</code> + <code>test/spawn-queue-link.test.js</code></td><td><span class="pass">22 passed, 0 failed</span></td></tr>
+    <tr><td>the spawn/queue family (<code>assistant-queue</code>, <code>queue-thread-trees</code>, <code>spawn-cards</code>, <code>spawn-kind</code>, <code>spawn-stage-landing</code>, <code>reuse-policy</code>, <code>attachment-spawn</code>)</td><td><span class="pass">96 passed, 0 failed</span></td></tr>
+    <tr><td><code>spawn-record-and-fit-tree</code>, <code>worktree-layer-rules</code>, <code>spawn-row-prelift</code>, <code>spawn-from</code>, <code>spawn-busy</code>, <code>spawn-reuse</code></td><td><span class="pass">40 passed, 0 failed</span></td></tr>
+    <tr><td><code>npm run verify:row-chips</code> (the row's verify gate)</td><td><span class="pass">101 checks, 0 failed</span></td></tr>
+    <tr><td><code>npm run absolute-paths</code></td><td><span class="pass">clean - 2910 files, none new</span></td></tr>
+    <tr><td><code>npm run test:changed</code> (the fast gate)</td><td><span class="warn">318 files, 2 batches: batch 2 <span class="pass">237 / 237</span>; batch 1 <span class="pass">2676 / 2681</span>. The one failure is <code>test/child-tree.test.js</code> "a job's settle kills what its turn started, grandchild included" - a kill-timing test that passes 5/5 on three consecutive runs alone and touches nothing in this diff</span></td></tr>
+  </table>
+
+  <h2>4. Two fixtures moved, no assertion deleted</h2>
+  <ul>
+    <li>
+      <code>test/spawn-check.test.js</code> pinned the old text rule twice (an id in a prompt, a title slug in a prompt). Both
+      fixtures stay; the assertion that the row is refused became the assertion that it is <em>startable</em>, because that is
+      the rule the row now states. The thread case (row A) keeps every assertion it had, and a third case pins that a live run
+      on the row's own stored thread still refuses.
+    </li>
+    <li>
+      <code>test/turnover-ask-holds-row.test.js</code> pointed its gateway at a closed port so the POST would fail harmlessly.
+      Under the new rule that failure is a rolled-back cut, which is the rule working, not the case under test. The fixture
+      now stubs <code>jobs.postRun</code> to accept the run; every assertion (the container stands, the child is cut from its
+      tip, the same row runs) is unchanged.
+    </li>
+  </ul>
+
+  <div class="card note">
+    <strong>A sharp edge worth knowing.</strong> The lane computes files by NAME, so a brief that names
+    <code>package.json</code> overlaps any live tree whose version bump touched it. The refusal names the tree and the remedy
+    offers <code>SPAWN IN</code>; the recorded <code>allow-overlap</code> exception is the way past when the overlap is the
+    version line and not a real edit. This is the strict reading the row asked for ("refuse, not warn"); the version-line
+    distinction the collision detector makes needs two trees' contents, and a cut that has not been made has none.
+  </div>
+
+  <footer>
+    Evidence for queue row 866. Reproduce: <code>node --test --test-concurrency=1 --test-timeout=120000 test/cut-receipt.test.js</code>.
+    The page was written against base <code>5f52b32b</code>; a later base is a new measurement, not an edit to this page.
+  </footer>
+</main>
+</body>
+</html>
