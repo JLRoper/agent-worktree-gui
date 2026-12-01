@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.203.43 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.203.44 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-877 releases from v0.1.0 (2026-10-20) to v1.203.43 (2026-11-30), 3070 commits between the tags. Every release is anchored by an
+878 releases from v0.1.0 (2026-10-20) to v1.203.44 (2026-11-30), 3075 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.203.44 — 2026-11-30 · 5 commits
+
+[`adc293a`](https://github.com/JLRoper/agent-worktree-gui/commit/adc293a10357095dd4e3fa8c8c3d4c200a1cac23) · [compare v1.203.43...v1.203.44](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.43...v1.203.44)
+
+### Fixed
+
+- fix(worktrees): a child cuts only from a turnover branch, a landing removes its tree, one campaign is one project ([`f548f91`](https://github.com/JLRoper/agent-worktree-gui/commit/f548f91c3f26dad4598ec1c6dbbd0a47849cbc22))
+- fix(worktrees): a landing keeps the child tree, and a census reads every tree ([`123cf81`](https://github.com/JLRoper/agent-worktree-gui/commit/123cf81c03ccf8e370c8ac2286ad8302e9ae992e))
+
+### Docs & tests
+
+- docs: render the changelog - 877 releases ([`058229b`](https://github.com/JLRoper/agent-worktree-gui/commit/058229bead5efa5aed82b52f2f4182eb092bab27))
+- test(worktrees): pin the five rules that make stacked layers impossible ([`b8401ed`](https://github.com/JLRoper/agent-worktree-gui/commit/b8401ed009d6679d097a4b4fb95b79f9c29c2a66))
+
+### Other
+
+- chore: 1.203.44 - the version this landing carries ([`adc293a`](https://github.com/JLRoper/agent-worktree-gui/commit/adc293a10357095dd4e3fa8c8c3d4c200a1cac23))
 
 ## v1.203.43 — 2026-11-30 · 2 commits
 
