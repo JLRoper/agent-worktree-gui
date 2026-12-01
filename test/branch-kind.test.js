@@ -12,9 +12,10 @@
 // implementation tree - classifies research or implementation by its own brief, never turnover. The brief is
 // lib/branch-kind.js `inferKindFromBrief`; `planCut` never answers turnover and never blocks a cut.
 //
-// THE PUSH HALF: research and implementation are LOCAL ONLY, so a push from either parks on the permission card (one
-// grant, one push from one tree) until the reader lifts the tree, which is the per-tree standing grant. A turnover
-// tree is the container and its push meets the ordinary controls.
+// THE GATE ON THE KIND: research and implementation are LOCAL ONLY, so a push or a landing from either is REFUSED by
+// name, never parked on a permission card - only a turnover tree (or one the reader personally lifted) may be granted
+// one. A PANEL PRE-LIFT is not that grant: `preLiftedBy` marks the cut's own answer, and the three worktreeLayer
+// children keep their I.
 //
 // Eight claims, each one a way this can look right and be wrong:
 //
@@ -24,9 +25,12 @@
 //   3. under `ask` the auto-cut raises the permission card and cuts nothing;
 //   4. planCut never answers turnover, for any parent or stated kind, and the dialog offers the two child kinds;
 //   5. the parent options preselect the feature's turnover branch on a main row, with main still offered;
-//   6. a push from a local-only tree asks rather than being refused outright, and NAMES the tree and the kind;
-//   7. the same push meets the ordinary controls once the reader lifts it, and `never` still refuses outright;
-//   8. the row's Kind cell names the turnover tree as the container, draws all three letters, and lifts both local kinds.
+//   6. a push from a local-only tree is REFUSED where the panel is asked, naming the tree and the kind, no card;
+//   7. the reader's own lift is the one grant; a panel pre-lift is not, and `never` still refuses outright;
+//   8. the row's Kind cell names the turnover tree as the container, draws all three letters, lifts on the reader's
+//      answer, and keeps a PRE-LIFTED child's own letter - the three worktreeLayer children read I.
+//   9. a tree cut with a phrase is named for it, and a child of a turnover inherits the family's phrase;
+//  10. a child cut records research or implementation, never turnover - the writer refuses the word.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -49,7 +53,7 @@ import {
 import { Jobs } from "../lib/jobs.js";
 import { ParentBook } from "../lib/parents.js";
 import { planTurnoverCut } from "../lib/project-turnover.js";
-import { LOCAL_ONLY_TREE_KINDS, permissionForPush, pushPermissionFor, resolvePushPermissions, treeKindAsk } from "../lib/push-permissions.js";
+import { LOCAL_ONLY_TREE_KINDS, permissionForPush, pushPermissionFor, resolvePushPermissions, treeKindRefusal } from "../lib/push-permissions.js";
 
 const EMAIL = ["kind", "example.invalid"].join(String.fromCharCode(64));
 const TURNOVER = "20261112_0900_DMR-44001_the_turnover";
@@ -269,73 +273,115 @@ test("5. the parent options preselect the feature's turnover branch, with main s
   assert.equal(nested[0].role, "nested");
 });
 
-test("6. a push from a local-only tree asks, naming the tree and the kind", () => {
+test("6. a push from a local-only tree is refused where the panel is asked, naming the tree and the kind, and no card is offered", () => {
   // A directory that looks like a tree on this machine, built at run time so the file states no absolute path.
   const tree = path.resolve(process.cwd(), "demo", ".worktrees", "fix-the-guard-19d782");
-  const ask = treeKindAsk({ tree, kind: "research" });
-  assert.ok(ask, "a local-only kind earns an ask");
-  assert.match(ask, /fix-the-guard-19d782/, "the ask names the tree");
-  assert.match(ask, /research/, "the ask names the kind");
-  assert.match(ask, /one push from this tree/, "the ask says what one grant covers");
-  assert.match(ask, /lift/i, "the ask says what the reader's standing grant is");
-  assert.ok(treeKindAsk({ tree, kind: "implementation" }), "implementation is local only too");
+  const refusal = treeKindRefusal({ tree, kind: "research" });
+  assert.ok(refusal, "a local-only kind earns a refusal");
+  assert.match(refusal, /fix-the-guard-19d782/, "the refusal names the tree");
+  assert.match(refusal, /research/, "the refusal names the kind");
+  assert.match(refusal, /only a turnover tree/, "and the rule it breaks");
+  assert.match(refusal, /a push or a landing/, "the same refusal covers a landing as well as a push");
+  assert.match(refusal, /refused by name/, "and says it is a refusal");
+  assert.match(refusal, /no permission card is offered/, "with no card");
+  assert.ok(treeKindRefusal({ tree, kind: "implementation" }), "implementation is local only too");
 
-  const resolved = resolvePushPermissions({ name: "demo", pushNewBranches: "allow-all", pushExistingBranches: "allow-all" }, {});
-  assert.equal(permissionForPush(resolved, { branch: "wtgui/fix-the-guard-19d782", isNew: true }), "allow", "without a kind the controls allow it");
+  // Where the control would ASK - the only place the panel is actually consulted - a local-only kind is a REFUSAL.
+  const asking = resolvePushPermissions({ name: "demo" }, {});
+  assert.equal(asking.newBranches, "always-ask", "the default control asks");
   assert.equal(
-    permissionForPush(resolved, { branch: "wtgui/fix-the-guard-19d782", isNew: true, tree, kind: "research" }),
-    "ask",
-    "research is not allowed by an allow-all control: it asks",
+    permissionForPush(asking, { branch: "wtgui/fix-the-guard-19d782", isNew: true, tree, kind: "research" }),
+    "refuse",
+    "where the control would ask, a research tree is refused by name",
   );
   assert.equal(
-    permissionForPush(resolved, { branch: "wtgui/fix-the-guard-19d782", isNew: true, tree, kind: "implementation" }),
-    "ask",
-    "implementation asks the same way",
+    permissionForPush(asking, { branch: "wtgui/fix-the-guard-19d782", isNew: true, tree, kind: "implementation" }),
+    "refuse",
+    "implementation refuses the same way",
   );
-  const answer = pushPermissionFor(resolved, { branch: "wtgui/fix-the-guard-19d782", isNew: true, tree, kind: "research" });
-  assert.equal(answer.permission, "ask", "the answer carries the decision");
+  const answer = pushPermissionFor(asking, { branch: "wtgui/fix-the-guard-19d782", isNew: true, tree, kind: "research" });
+  assert.equal(answer.permission, "refuse", "the answer carries the decision");
   assert.match(answer.reason || "", /fix-the-guard-19d782/, "the answer carries the tree");
   assert.match(answer.reason || "", /research/, "the answer carries the kind");
+  assert.doesNotMatch(answer.reason || "", /parks on/, "and never promises a card");
+
+  // An ALLOW-ALL control is the reader's standing answer, not a grant: the guard never asks the panel, so the panel's
+  // kind gate cannot refuse it. This is the shape a wtgui/* landing tree pushes under in this project.
+  const allowing = resolvePushPermissions({ name: "demo", pushNewBranches: "allow-all", pushExistingBranches: "allow-all" }, {});
+  assert.equal(permissionForPush(allowing, { branch: "wtgui/fix-the-guard-19d782", isNew: true }), "allow", "without a kind the controls allow it");
+  assert.equal(
+    permissionForPush(allowing, { branch: "wtgui/fix-the-guard-19d782", isNew: true, tree, kind: "research" }),
+    "allow",
+    "an allow-all control still lets a research tree push - no grant is involved",
+  );
+
   // A turnover tree is the container, not local only, so its push meets the ordinary controls.
-  assert.equal(treeKindAsk({ tree, kind: "turnover" }), null, "a turnover tree earns no ask by its kind");
-  assert.equal(permissionForPush(resolved, { branch: TURNOVER, isNew: true, tree, kind: "turnover" }), "allow");
+  assert.equal(treeKindRefusal({ tree, kind: "turnover" }), null, "a turnover tree earns no refusal by its kind");
+  assert.equal(permissionForPush(allowing, { branch: TURNOVER, isNew: true, tree, kind: "turnover" }), "allow");
+  // A PANEL PRE-LIFT is the cut's own answer, not the reader's grant, so it does not lift the refusal.
+  const pre = treeKindRefusal({ tree, kind: "implementation", lifted: true, preLiftedBy: "row 861" });
+  assert.ok(pre, "a pre-lifted implementation is still refused where the panel is asked");
+  assert.match(pre, /row 861/, "the pre-lift is named");
+  assert.match(pre, /pre-lift is not the reader's grant/, "and told apart from the reader's answer");
+  assert.equal(permissionForPush(asking, { branch: "wtgui/fix-the-guard-19d782", isNew: true, tree, kind: "implementation", lifted: true, preLiftedBy: "row 861" }), "refuse");
+  // The reader's own lift (no preLiftedBy) IS the grant.
+  assert.equal(treeKindRefusal({ tree, kind: "implementation", lifted: true }), null, "a reader-lifted tree earns no refusal");
 });
 
-test("7. the same push is allowed once the reader lifts it, and never still refuses outright", async (t) => {
+test("7. the reader's own lift is the one grant; a panel pre-lift is not, and never still refuses outright", async (t) => {
   const r = repo(t);
   const jobs = jobsAt(r.dir);
   const made = await jobs.makeWorktree(r.dir, "fix the guard in lib/push-guard.js");
   const tree = made.path;
-  const resolved = resolvePushPermissions({ name: "demo", pushNewBranches: "allow-all", pushExistingBranches: "allow-all" }, {});
+  const asking = resolvePushPermissions({ name: "demo" }, {});
+  const allowing = resolvePushPermissions({ name: "demo", pushNewBranches: "allow-all", pushExistingBranches: "allow-all" }, {});
 
-  assert.equal(permissionForPush(resolved, { branch: made.branch, isNew: true, tree, kind: "implementation" }), "ask", "asked before the lift");
+  assert.equal(permissionForPush(asking, { branch: made.branch, isNew: true, tree, kind: "implementation" }), "refuse", "refused where the control would ask");
 
   const lifted = await jobs.liftKind({ tree, branch: made.branch });
   assert.equal(lifted?.lifted, true, "the lift is written on the tree's own record");
   assert.equal(lifted?.kind, "implementation", "lifting does not rewrite the kind");
+  assert.equal(lifted?.preLiftedBy, undefined, "a person's lift writes no preLiftedBy");
   assert.equal(jobsAt(r.dir).treeKindFor({ tree, branch: made.branch })?.lifted, true, "the lift survives a restart");
 
   const rec = jobs.treeKindFor({ tree, branch: made.branch });
   assert.equal(
-    permissionForPush(resolved, { branch: made.branch, isNew: true, tree, kind: rec.kind, lifted: rec.lifted }),
-    "allow",
-    "once lifted, the same push meets the ordinary controls and goes through",
+    permissionForPush(asking, { branch: made.branch, isNew: true, tree, kind: rec.kind, lifted: rec.lifted, preLiftedBy: rec.preLiftedBy }),
+    "ask",
+    "the reader's own lift makes it meet the ordinary controls, which ask here",
   );
-  assert.equal(treeKindAsk({ tree, kind: "implementation", lifted: true }), null, "a lifted tree earns no ask");
+  assert.equal(
+    permissionForPush(allowing, { branch: made.branch, isNew: true, tree, kind: rec.kind, lifted: rec.lifted, preLiftedBy: rec.preLiftedBy }),
+    "allow",
+    "and under an allow-all control it goes through",
+  );
+  assert.equal(treeKindRefusal({ tree, kind: "implementation", lifted: true }), null, "a reader-lifted tree earns no refusal");
+
+  // A PANEL PRE-LIFT is not the reader's grant: the record is lifted, but preLiftedBy names the cut's own line, and the
+  // refusal stands. This is the shape the three worktreeLayer children carry.
+  await jobs.rememberParent(tree, made.branch, TURNOVER, { kind: "implementation", localOnly: true, lifted: true, preLiftedBy: "row 861", container: false });
+  const pre = jobs.treeKindFor({ tree, branch: made.branch });
+  assert.equal(pre.preLiftedBy, "row 861");
+  assert.equal(
+    permissionForPush(asking, { branch: made.branch, isNew: true, tree, kind: pre.kind, lifted: pre.lifted, preLiftedBy: pre.preLiftedBy }),
+    "refuse",
+    "a pre-lifted implementation is still refused where the panel is asked",
+  );
 
   const never = resolvePushPermissions({ name: "demo", pushNewBranches: "never", pushExistingBranches: "never" }, {});
-  assert.equal(permissionForPush(never, { branch: "wtgui/x-19d782", isNew: true, tree, kind: "research" }), "refuse", "never beats the ask");
+  assert.equal(permissionForPush(never, { branch: "wtgui/x-19d782", isNew: true, tree, kind: "research" }), "refuse", "never beats the refusal");
   const refusal = pushPermissionFor(never, { branch: "wtgui/x-19d782", isNew: true, tree, kind: "research" });
   assert.equal(refusal.permission, "refuse");
   assert.match(refusal.reason || "", /never/, "the refusal names the control");
-  assert.doesNotMatch(refusal.reason || "", /permission card/, "and offers no card");
+  assert.doesNotMatch(refusal.reason || "", /permission card is offered/, "and offers no card");
 });
 
 // 8. THE ROW'S KIND CELL, evaluated from the page's own source: all three letters, the container named as the
-// container, BOTH local kinds drawn as the button that lifts them, and an UPGRADED one drawn as T - the kind it
-// behaves as - with the kind it was left in the tooltip. The page cannot be imported (it is a classic script), so the
-// region between KIND_MARK and the turnover mark is evaluated with the two helpers it calls.
-test("8. the Kind column names the container, the local kinds, and what an upgraded one behaves as", () => {
+// container, BOTH local kinds drawn as the button that lifts them, a READER-LIFTED one drawn as T (the one grant that
+// makes it behave as a turnover tree), and a PANEL PRE-LIFTED one keeping its own letter. The page cannot be imported
+// (it is a classic script), so the region between KIND_MARK and the turnover mark is evaluated with the two helpers it
+// calls.
+test("8. the Kind column names the container, the local kinds, the reader's lift, and a pre-lifted child's own letter", () => {
   const src = readFileSync(path.resolve("public", "board", "project-row.js"), "utf8");
   const start = src.indexOf("const KIND_MARK =");
   const end = src.indexOf("// The row's turnover mark", start);
@@ -358,19 +404,55 @@ test("8. the Kind column names the container, the local kinds, and what an upgra
   assert.match(container, /research and implementation trees are cut from it/, "and where its children come from");
 
   for (const kind of ["research", "implementation"]) {
+    const letter = kind === "research" ? "R" : "I";
     const unlifted = kindMarkHtml({ branchKind: kind, project: "demo", path: `/w/${kind}`, branchKindParent: TURNOVER });
-    assert.match(unlifted, new RegExp(`>${kind === "research" ? "R" : "I"}<`), `${kind} draws its own letter`);
+    assert.match(unlifted, new RegExp(`>${letter}<`), `${kind} draws its own letter`);
     assert.match(unlifted, /<button[^>]*data-kind-lift="demo::\/w\//, `${kind} is the button that lifts it`);
     assert.match(unlifted, /local only - press to lift/, "and says what pressing does");
+    assert.match(unlifted, /refused by name/, "a local-only tree's push is refused, not parked");
+    assert.match(unlifted, /only a turnover tree may be granted one/, "and the rule is named");
+
+    // THE READER'S OWN LIFT is the one grant: no preLiftedBy, and the cell reads T with the kind it was in its tooltip.
     const lifted = kindMarkHtml({ branchKind: kind, branchKindLifted: true, project: "demo", path: `/w/${kind}`, branchKindParent: TURNOVER });
-    assert.match(lifted, />T</, `${kind} upgraded reads T, the kind it behaves as`);
+    assert.match(lifted, />T</, `${kind} lifted by the reader reads T, the kind it behaves as`);
     assert.match(lifted, /kind-turnover/, "in the turnover chip, not its old letter");
     assert.doesNotMatch(lifted, new RegExp(`kind-${kind}`), "with the recorded kind no longer drawn");
     assert.match(lifted, /is-lifted/, "and the lifted ink still separates it from a recorded T");
     const was = kind === "research" ? "a research tree" : "an implementation tree";
-    assert.match(lifted, new RegExp(`was ${was}, upgraded by the reader; it behaves as a turnover tree`), "the tooltip names the kind the record keeps");
-    assert.doesNotMatch(lifted, /kind-tick|✓/, "with no tick");
+    assert.match(lifted, new RegExp(`was ${was}, lifted by the reader`), "the tooltip names the kind the record keeps");
     assert.doesNotMatch(lifted, /data-kind-lift/, "and no second lift");
+
+    // A PANEL PRE-LIFT is not that grant: the row keeps its own letter, and the tooltip says why.
+    const pre = kindMarkHtml({ branchKind: kind, branchKindLifted: true, branchKindPreLiftedBy: "row 861", project: "demo", path: `/w/${kind}`, branchKindParent: TURNOVER });
+    assert.match(pre, new RegExp(`>${letter}<`), `${kind} pre-lifted by a SPAWN keeps its own letter`);
+    assert.match(pre, new RegExp(`kind-${kind}`), "in its own chip");
+    assert.doesNotMatch(pre, />T</, "never in the turnover chip");
+    assert.match(pre, /row 861/, "the pre-lift is named");
+    assert.match(pre, /pre-lift is not the reader's grant/, "and told apart from the reader's answer");
+    assert.match(pre, /<button[^>]*data-kind-lift=/, "a person may still lift it");
+  }
+
+  // THE THREE WORKTREELAYER CHILDREN, from the board's own book: implementation, pre-lifted by their SPAWN rows. They
+  // are children of the registered turnover branch 20261130_2040_worktreeLayerTests, and each must read I, not T.
+  const CHILDREN = [
+    { branch: "wtgui/worktreeCensus-e93424", path: ".worktrees/worktreeCensus-e93424", pre: "row 861" },
+    { branch: "wtgui/worktreeLayerFixes-679eab", path: ".worktrees/worktreeLayerFixes-679eab", pre: "row 860" },
+    { branch: "wtgui/worktreeLayerTests-ac5eff", path: ".worktrees/worktreeLayerTests-ac5eff", pre: "row 853" },
+  ];
+  for (const child of CHILDREN) {
+    const cell = kindMarkHtml({
+      branch: child.branch,
+      path: child.path,
+      project: "agent-worktree-gui",
+      branchKind: "implementation",
+      branchKindLabel: "implementation tree",
+      branchKindLifted: true,
+      branchKindPreLiftedBy: child.pre,
+      branchKindParent: "20261130_2040_worktreeLayerTests",
+    });
+    assert.match(cell, />I</, `${child.branch} renders I, not T`);
+    assert.doesNotMatch(cell, />T</, "a pre-lifted implementation is not a turnover tree");
+    assert.match(cell, /kind-implementation/, "in the implementation chip");
   }
   assert.match(
     kindMarkHtml({ branchKind: "implementation", project: "demo", path: "/w/i", branchKindParent: TURNOVER }),
@@ -415,4 +497,35 @@ test("9. a tree cut with a phrase is named for it, and a child of a turnover inh
   assert.match(path.basename(child.path), /^menuSsoToggle-[0-9a-f]{6}$/, "the child's directory carries the parent's phrase");
   assert.equal(child.branch, `wtgui/${path.basename(child.path)}`, "and so does its branch");
   assert.equal(child.parentName, "20261129_1430_DMR-39015_menuSsoToggle", "the child is cut from the turnover, not from main");
+});
+
+// ---- 10. the writer: a child cut stores only research or implementation ------------------------------------------
+// The six `wtgui/` branches stamped turnover in one board's book are the defect this pins: a cut whose parent was a
+// turnover branch recorded `turnover` itself, so a child read as the feature container it was cut from. The writer now
+// refuses that word for every cut that is not the container's own, and says why in `kindReason`.
+test("10. a child cut records research or implementation, never turnover - the writer refuses the word", async (t) => {
+  const r = repo(t);
+  const jobs = jobsAt(r.dir);
+  const tree = path.join(r.dir, ".worktrees", "child-abc123");
+  const branch = "wtgui/child-abc123";
+  await jobs.rememberParent(tree, branch, TURNOVER, { kind: "turnover", by: "kind writer test", container: false });
+  let rec = jobs.treeKindFor({ tree, branch });
+  assert.ok(!rec?.kind, "a child cut does not store turnover");
+  assert.match(rec?.kindReason || "", /only research or implementation/, "and the record says why the kind was not written");
+  // With the cut's own child kind beside it, that kind is what survives; turnover is simply not a word a child records.
+  await jobs.rememberParent(tree, branch, TURNOVER, { kind: "turnover", inferredKind: "research", by: "kind writer test", container: false });
+  rec = jobs.treeKindFor({ tree, branch });
+  assert.equal(rec?.kind, "research", "the derivation beside the refused word is kept");
+  assert.equal(rec?.inferredKind, "research");
+  // The CONTAINER's own cut is the one place turnover is a kind a record may carry.
+  r.git("branch", TURNOVER);
+  const container = await jobs.cutTurnoverTreeFor({ repoDir: r.dir, project: "demo", branch: TURNOVER, base: "main", mainBranch: "main", key: "task 18" });
+  assert.equal(container.ok, true, container.error || "");
+  const containerRec = Object.values(parentsBook(r.dir) || {}).find((v) => v && v.branch === TURNOVER);
+  assert.equal(containerRec?.kind, "turnover", "the feature container's own cut records turnover");
+  // And a real child cut records research or implementation, never turnover (the same code path test 1 cuts on).
+  const child = await jobs.makeWorktree(r.dir, "explain how the roll-up decides", { project: "demo", turnoverBranch: TURNOVER, mainBranch: "main" });
+  assert.equal(child.kind, "research");
+  const childRec = Object.values(parentsBook(r.dir) || {}).find((v) => v && v.branch === child.branch);
+  assert.equal(childRec?.kind, "research", "the child's record is research, not turnover");
 });

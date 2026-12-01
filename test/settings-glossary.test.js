@@ -63,7 +63,9 @@ test("the Repo tab explains T, R and I, and what a lift does and does not change
   assert.match(kinds, /never pushes/, "the research tree's push rule is named");
   assert.match(kinds, /merges LOCALLY into that branch/, "and where an implementation tree lands");
   assert.match(kinds, /POST \/api\/worktree\/kind-lift/, "the lift's route is named");
-  assert.match(kinds, /reads T, because that is what an upgraded tree now behaves as/, "an upgraded tree's cell names what it behaves as");
+  assert.match(kinds, /reads T, because that is what YOUR lift makes it behave as/, "your own lift names what it behaves as");
+  assert.match(kinds, /a panel pre-lift is not/, "and a panel pre-lift is told apart from the reader's grant");
+  assert.match(kinds, /preLiftedBy on the record is what tells the two apart/, "the field that separates them is named");
   assert.match(kinds, /tooltip names the kind it was/, "and the tooltip keeps the kind the record holds");
   assert.match(kinds, /The record keeps saying research or implementation/, "the kind is never rewritten");
   assert.match(kinds, /What a lift does not do/);

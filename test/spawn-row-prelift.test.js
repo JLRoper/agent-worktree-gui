@@ -1,11 +1,12 @@
-// A SPAWN that CARRIES A QUEUE ROW cuts a tree that may push; a tree cut by hand, or by a SPAWN that names no row,
-// stays local only until a person lifts it.
+// A SPAWN that CARRIES A QUEUE ROW records a PRE-LIFT on the tree it cuts; a tree cut by hand, or by a SPAWN that
+// names no row, stays unlifted until a person lifts it.
 //
-// The mechanism is the one a person's lift already uses (`POST /api/worktree/kind-lift`): the branch-kind record reads
-// `kind: "research"` with `lifted: true`, and lib/push-permissions.js `treeKindAsk` then answers null, so the push
-// meets the ordinary controls instead of the research refusal. What is new here is WHEN it is written - at the cut,
-// for a SPAWN line that named a task id - and WHY it is written: `preLiftedBy: "row <id>"` names the row, so a later
-// reader can tell a panel pre-lift from a person's lift (which writes no preLiftedBy).
+// The mechanism is the writer a person's lift also uses (`POST /api/worktree/kind-lift`): the branch-kind record reads
+// `kind: "research"` with `lifted: true`. What is new here is WHEN it is written - at the cut, for a SPAWN line that
+// named a task id - and WHY it is written: `preLiftedBy: "row <id>"` names the row, so a later reader can tell a panel
+// pre-lift from a person's lift (which writes no preLiftedBy). THE PRE-LIFT IS NOT A GRANT: lib/push-permissions.js
+// `treeKindRefusal` refuses a non-turnover tree's push or landing whether the lift was the panel's or nobody's; only
+// the reader's own lift (lifted and no preLiftedBy) makes a local-only tree behave as a turnover tree.
 //
 // Three cases, and they are the three the rule has:
 //
@@ -17,7 +18,8 @@
 //      no preLiftedBy.
 //
 // A fourth pins the boundary: a row SPAWN cut from a TURNOVER branch classifies by its brief like any other child -
-// the branch is the feature CONTAINER, never the child's kind - and a row SPAWN still pre-lifts that local-only kind.
+// the branch is the feature CONTAINER, never the child's kind - and a row SPAWN still records a pre-lift, which the
+// kind gate does not treat as the reader's grant.
 //
 // Driven through the REAL assistant spawn path (`startSpawn`), the REAL spawner (lib/features/spawn.js
 // `assistantSpawnRun`), the REAL `Jobs.create`/`makeWorktree` and a real repository. A stub gateway only accepts the

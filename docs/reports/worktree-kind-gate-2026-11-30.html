@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The worktree Kind gate - wtgui/worktreeKindGate-b6a5e8</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --card: #151a21;
+    --ink: #d7dde7;
+    --dim: #8b96a5;
+    --line: #262d38;
+    --accent: #7cc4ff;
+    --good: #7ee2a8;
+    --bad: #ff8b8b;
+    --warn: #ffd479;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .sub { color: var(--dim); margin: 0 0 28px; font-family: var(--mono); font-size: 13px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p { margin: 8px 0; }
+  code { font-family: var(--mono); font-size: 13px; color: #e8eef7; background: #1b222c; padding: 1px 5px; border-radius: 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 14px 0; }
+  .rule { border-left: 3px solid var(--accent); }
+  .bad { color: var(--bad); }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td code { background: none; padding: 0; color: #cfe3f7; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .small { color: var(--dim); font-size: 13px; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The worktree Kind gate</h1>
+  <p class="sub">branch wtgui/worktreeKindGate-b6a5e8 - cut from main at 058229be (1.203.43) - rebased onto origin/main a9850cdb (1.204.0) - the landing carries 1.204.1</p>
+
+  <div class="card rule">
+    <p><strong>The reader's rule.</strong> Only a kind T turnover tree - the feature container - may be granted a push or a landing. A research or implementation tree is refused by name where the panel is asked, never parked on a permission card. An allow-all push control is the reader's standing answer rather than a grant, so the guard's hook never asks the panel and the kind cannot refuse it; a landing mark, a permission card, a session grant and a panel pre-lift are all grants, and none of them opens a non-T tree. The reader's own lift (lifted, no preLiftedBy) is the one answer that makes a local-only tree behave as a turnover tree.</p>
+  </div>
+
+  <h2>1. The writer: a cut records research or implementation, never turnover</h2>
+  <p><code>lib/jobs.js:3373</code> <code>rememberParent</code> now takes <code>container</code> and allows the word <code>turnover</code> only when it is the feature container's own cut (<code>lib/jobs.js:3380</code>). A child cut passes <code>container: false</code> (<code>lib/jobs.js:3163</code>); the container cut passes <code>container: true</code> (<code>lib/jobs.js:3283</code>). A caller that passes turnover for a child gets the stated or inferred child kind when one is beside it; with neither, the record stores no kind and a <code>kindReason</code> that says why, instead of a false T.</p>
+
+  <p><strong>The six <code>wtgui/</code> branches this rule explains.</strong> All six are in the board's cut book (<code>~/.wag/state/branch-parents.json</code>), written 2026-11-23 and 2026-11-24 by a cut whose parent was a turnover branch; each has <code>kind: turnover</code>, no <code>statedKind</code>, no <code>inferredKind</code> and no <code>by</code>. They are named here as the record stands - this landing fixes the writer, not the historical data.</p>
+
+  <table>
+    <thead><tr><th>#</th><th>Branch</th><th>Project</th><th>Parent recorded</th><th>Cut at</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>wtgui/read-only-why-is-the-oauth2-multi-39c0d9</code></td><td>oauth2-multi</td><td><code>20260710_1338_DMR-39015_authorizationCodeFlowPCKE</code></td><td>2026-11-24T03:53:03Z</td></tr>
+      <tr><td>2</td><td><code>wtgui/read-queue-row-272-first-then-both-3c8339</code></td><td>fleet-kafka</td><td><code>20261116_1501_DMR-44805_removeRancherFleetWiring</code></td><td>2026-11-23T21:21:16Z</td></tr>
+      <tr><td>3</td><td><code>wtgui/read-queue-row-254-first-then-read-row-7ca8cd</code></td><td>fleet-kafka</td><td><code>20261116_1501_DMR-44805_removeRancherFleetWiring</code></td><td>2026-11-23T21:08:12Z</td></tr>
+      <tr><td>4</td><td><code>wtgui/read-queue-row-260-first-it-carries-row-8b98d4</code></td><td>fleet-kafka</td><td><code>20261116_1501_DMR-44805_removeRancherFleetWiring</code></td><td>2026-11-23T16:00:11Z</td></tr>
+      <tr><td>5</td><td><code>wtgui/read-queue-row-253-first-it-is-the-82a7b9</code></td><td>fleet-kafka</td><td><code>20261116_1501_DMR-44805_removeRancherFleetWiring</code></td><td>2026-11-23T15:32:14Z</td></tr>
+      <tr><td>6</td><td><code>wtgui/read-queue-row-251-first-it-is-the-full-14946d</code></td><td>fleet-kafka</td><td><code>20261116_1501_DMR-44805_removeRancherFleetWiring</code></td><td>2026-11-23T15:12:13Z</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>Pinned by</strong> <code>test/branch-kind.test.js</code> test 10: a child cut asked for turnover stores no turnover and says why in <code>kindReason</code>; the derivation beside the refused word is kept; the container's own cut still records turnover; a real child cut records research.</p>
+
+  <h2>2. The renderer: a pre-lifted child keeps its own letter</h2>
+  <p><code>public/board/project-row.js</code> (<code>kindMarkHtml</code>, line 758) draws T only for a turnover record, or for a lift a PERSON gave (<code>branchKindLifted</code> with no <code>branchKindPreLiftedBy</code>, line 779). A tree the panel's SPAWN pre-lifted keeps R or I: the pre-lift is the cut's line, not the reader's grant. <code>isTurnoverBranchRow</code> (line 96) now lets a recorded kind win over a branch name the project registered as turnover, so the record is the same authority in the chart and in the gate.</p>
+
+  <p><strong>The three worktreeLayer children, read from the live snapshot through the page's own function.</strong> The container and its three implementation children were evaluated with <code>kindMarkHtml</code> from <code>git show HEAD:public/board/project-row.js</code> and from the branch:</p>
+
+  <table>
+    <thead><tr><th>Row</th><th>Record</th><th>Pre-lift</th><th>HEAD</th><th>This branch</th></tr></thead>
+    <tbody>
+      <tr><td><code>wtgui/worktreeCensus-e93424</code></td><td>kind implementation</td><td>row 861</td><td class="bad">T</td><td class="good">I</td></tr>
+      <tr><td><code>wtgui/worktreeLayerFixes-679eab</code></td><td>kind implementation</td><td>row 860</td><td class="bad">T</td><td class="good">I</td></tr>
+      <tr><td><code>wtgui/worktreeLayerTests-ac5eff</code></td><td>kind implementation</td><td>row 853</td><td class="bad">T</td><td class="good">I</td></tr>
+      <tr><td><code>20261130_2040_worktreeLayerTests</code></td><td>kind turnover (the container)</td><td>-</td><td>T</td><td>T</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>Pinned by</strong> <code>test/branch-kind.test.js</code> test 8, which evaluates the page's own source and checks all three children by their branch, path and pre-lift, plus the reader-lift T and the unlifted R/I.</p>
+
+  <h2>3. The gate: a non-T tree refuses a push and a landing by name</h2>
+  <p><code>lib/push-permissions.js:119</code> <code>treeKindRefusal</code> replaces <code>treeKindAsk</code>. It answers a sentence for any recorded kind that is not turnover - except a reader's own lift - and null for a turnover tree or a tree with no record. <code>permissionForPush</code> (line 326), <code>pushPermissionFor</code> (line 338) and <code>pushModeFor</code> (line 384) turn the ASK into a REFUSE; an ALLOW from the standing controls is answered first, because it is a setting and not a grant. <code>lib/remote-writes.js:149</code> <code>decision</code> takes <code>kindRefusal</code> and returns <code>{ allowed: false, ask: false }</code> with that sentence before any landing mark, session grant or one-shot can answer it.</p>
+
+  <p><strong>The landing half.</strong> <code>server.js:1846</code> <code>landingGrantTrees</code> filters the landing list by the same refusal before it is written into a guard's landing file, and <code>server.js:1869</code> <code>installGuardFor</code> refuses to mark a non-T tree as started to land (<code>server.js:1886</code>), logs the refusal and records <code>landingRefused</code> on the guard record. A cut still gets its guard; it does not get the standing push.</p>
+
+  <p><strong>Pinned by</strong> <code>test/branch-kind.test.js</code> tests 6 and 7 and <code>test/push-permissions.test.js</code> test 5b: the refusal names the tree and the kind and promises no card; an allow-all control still pushes; a pre-lifted implementation is refused where the panel is asked; the reader's own lift meets the ordinary controls; a session grant and a landing mark cannot open a non-turnover tree; <code>never</code> still names its own control.</p>
+
+  <h2>What was run</h2>
+  <table>
+    <thead><tr><th>Run</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><code>node --test test/branch-kind.test.js</code></td><td class="good">10 passed, 0 failed</td></tr>
+      <tr><td><code>node --test test/push-permissions.test.js</code></td><td class="good">18 passed, 0 failed</td></tr>
+      <tr><td><code>node --test test/remote-writes-review.test.js</code></td><td class="good">8 passed, 0 failed</td></tr>
+      <tr><td><code>node --test test/settings-glossary.test.js test/spawn-row-prelift.test.js</code></td><td class="good">11 passed, 0 failed</td></tr>
+      <tr><td><code>node --test test/spawn-kind.test.js test/backfill-branch-kinds.test.js</code></td><td class="good">11 passed, 0 failed</td></tr>
+      <tr><td><code>node --test test/chart-nesting.test.js test/turnover-row-marker.test.js test/chart-columns.test.js test/tree-list-row-rule.test.js</code></td><td class="good">44 passed, 0 failed</td></tr>
+      <tr><td><code>node --test test/settings-glossary.test.js test/turnover-container-rows.test.js</code></td><td class="good">12 passed, 0 failed</td></tr>
+      <tr><td><code>npm run verify:row-chips</code></td><td class="good">101 checks, 0 failed</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>Not run, deliberately.</strong> <code>npm run test:changed</code> resolves to 344 files in two runs here - <code>lib/push-permissions.js</code> is imported by nearly every module - so it would exceed the 20-minute cap the reader set for a worker; the named files above are the ones that exercise the change. <code>npm run test:full</code> is for a turnover landing, and this is an implementation tree.</p>
+
+  <h2>Files changed</h2>
+  <ul>
+    <li><code>lib/jobs.js</code> - the writer's container guard and the two call sites.</li>
+    <li><code>lib/push-permissions.js</code> - <code>treeKindRefusal</code> and the three permission functions.</li>
+    <li><code>lib/remote-writes.js</code> - the decision box refuses a kind before any grant.</li>
+    <li><code>server.js</code> - the allow-push GET and the request route, and the landing grant gate.</li>
+    <li><code>public/board/project-row.js</code> - the Kind cell and the record-wins container test.</li>
+    <li><code>public/charts.js</code>, <code>public/board/project-order.js</code>, <code>public/index.html</code> - the legend and glossary say what the cell now draws.</li>
+    <li><code>test/branch-kind.test.js</code>, <code>test/push-permissions.test.js</code>, <code>test/chart-columns.test.js</code>, <code>test/settings-glossary.test.js</code>, <code>test/spawn-row-prelift.test.js</code> - the pins.</li>
+  </ul>
+
+  <p class="small">Frozen at the branch tip this page was written at, above origin/main a9850cdb; a later main is a new report, not an edit to this one.</p>
+</main>
+</body>
+</html>
