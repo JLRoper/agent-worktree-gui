@@ -32,6 +32,7 @@ import {
   turnoverBranchForKey,
   turnoverBranchOf,
   turnoverBranchesOf,
+  turnoverKeyOwner,
   turnoverLookup,
   turnoverNameFor,
   turnoverPolicyFrom,
@@ -196,6 +197,24 @@ test("the policy decides whether a new branch is free, asks, or is refused for a
 });
 
 // ---- 3c: the feature container's branch and the policy that makes one -------------------------------------------
+// RULE 5: one campaign, one project. The under-key lookup is scoped to one project, so the registry-wide owner is a
+// second read: the FIRST other project that files the key is the answer, and a key nobody files belongs to nobody.
+test("a campaign key belongs to one project: the registry answers whose it is, and refuses the span by name", () => {
+  const alpha = { name: "alpha", turnoverBranches: [{ branch: "20261201_0140_TASK-853_campaignProbe", key: "campaign probeCampaign" }] };
+  const beta = { name: "beta", turnoverBranches: [] };
+  const owner = turnoverKeyOwner({ projects: [alpha, beta], project: beta, key: "campaign probeCampaign" });
+  assert.deepEqual(owner, { project: "alpha", branch: "20261201_0140_TASK-853_campaignProbe", key: "campaign probeCampaign" });
+  // The project that owns it is never refused by its own record.
+  assert.equal(turnoverKeyOwner({ projects: [alpha, beta], project: alpha, key: "campaign probeCampaign" }), null);
+  // A key nobody files, an empty key, and a project name that matches case-insensitively.
+  assert.equal(turnoverKeyOwner({ projects: [alpha, beta], project: beta, key: "campaign another" }), null);
+  assert.equal(turnoverKeyOwner({ projects: [alpha, beta], project: beta, key: "" }), null);
+  assert.equal(turnoverKeyOwner({ projects: [alpha, beta], project: { name: "ALPHA" }, key: "campaign probeCampaign" }), null);
+  // An initiative key matches through the same forms the cut uses (`initiative <id>` and the bare id).
+  const gamma = { name: "gamma", turnoverBranches: [{ branch: "20261201_0140_KEY-1_init", key: "initiative init_abc" }] };
+  assert.equal(turnoverKeyOwner({ projects: [gamma, beta], project: beta, key: "init_abc" }).project, "gamma");
+});
+
 test("a cut's feature container is reused, cut or asked for by the project's policy", () => {
   // The name is derived and legal: the key's ticket, the cut's own words, and the minute of the cut.
   const at = new Date(2026, 10, 26, 18, 0); // local time, which is how turnoverNameFor stamps it

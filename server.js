@@ -154,7 +154,7 @@ import { artefactPaths, collectWaveEvidence, prByNumber } from "./lib/wave-evide
 import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
-import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
+import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
 import { allowTurnoverAsk, permissionStateOf } from "./lib/turnover-ask.js";
@@ -1585,6 +1585,10 @@ jobs.turnoverCutFor = (name, key = "", opts = {}) => {
 // BEFORE the next cut for that key asks. One entry per key, accumulating: `rememberTurnoverBranch` appends and never
 // overwrites an earlier key, and `jobs.makeWorktree` only calls this for a container it actually cut.
 jobs.rememberTurnoverFor = (name, branch = "", key = "") => rememberTurnoverBranch(name, branch, key);
+// RULE 5: ONE CAMPAIGN, ONE PROJECT. The cut's own turnover lookups above are scoped to ONE project, so only the
+// registry can answer whether another project already files the key. Read per cut, like the lookups beside it.
+jobs.campaignOwnerFor = (name, key = "") =>
+  turnoverKeyOwner({ projects: projectsOf(registry), project: { name: String(name || "") }, key });
 // THE CARD a spawn's auto-cut parks on under `ask`/`one-per-feature`: the answer creates the feature's container, and
 // then RESUMES the same queue row as a fresh cut. `allowTurnoverAsk` owns that half (lib/turnover-ask.js): the container
 // is cut and joined to the project's list, the row is released from its park, and the ordinary spawner cuts the child
@@ -6717,15 +6721,25 @@ const server = createServer(async (req, res) => {
       // THE PARENT. The row's own branch by default. A body may name the feature's turnover branch or the project's
       // main parent instead - the two the dialog offers - but nothing else: a body cannot promote an arbitrary branch
       // to a cut parent. A research tree prefers the turnover branch; main stays the top-level alternative.
+      //
+      // RULE 1: THE ONLY PARENT A CHILD MAY HAVE IS A TURNOVER BRANCH. The set is the project's turnover branches plus
+      // main, which is not a parent in its own right: an implementation named with a main parent cuts the feature's
+      // container first and the child from IT (the auto-cut below), and a research tree is the one cut that may stand
+      // beside main because it never merges. A row's own branch is therefore NOT in the set unless it is already a
+      // turnover branch (it then arrives through the project's list), so a child's branch can no longer become the
+      // parent of a second layer. lib/child-worktree.js refuses the same shape at the cut, with the same sentence.
       const askedParent = String(body.parent || "").trim() || row.branch;
       const allowedParents = new Set(
-        [row.branch, ...turnoverBranchesOf(project).map((entry) => entry.branch), project.mainBranch || "", "main", "master", "trunk", "develop"]
+        [...turnoverBranchesOf(project).map((entry) => entry.branch), project.mainBranch || "", "main", "master", "trunk", "develop"]
           .map((name) => String(name || "").trim().toLowerCase())
           .filter(Boolean),
       );
       if (String(body.parent || "").trim() && !allowedParents.has(askedParent.toLowerCase())) {
         return sendJson(res, 409, {
-          error: `refused: ${askedParent} is not this row's branch, this project's turnover branch or its main parent - nothing was cut`,
+          error:
+            `refused: ${askedParent} is not a turnover branch, so it is not a parent a child may have - a child is cut ` +
+            `from its feature's turnover branch only (YYYYMMDD_HHMM_<KEY>_<slug>), never from another child tree. Press ` +
+            `+ on the feature's turnover tree, or ask for an implementation here and the container is cut first`,
           parent: row.branch,
           path: row.path,
         });

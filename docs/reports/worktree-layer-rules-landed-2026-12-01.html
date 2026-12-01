@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worktree layers: the five rules, enforced and measured</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  .meta code, code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; }
+  code { background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 13px; }
+  .rule { margin: 26px 0 8px; }
+  .rule h3 { margin-bottom: 2px; }
+  .verdict { font-size: 13px; color: var(--dim); margin-bottom: 8px; }
+  .verdict .fail, .verdict .pass { margin-right: 8px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Worktree layers: the five rules, enforced and measured</h1>
+  <p class="meta">
+    Frozen at <code>agent-worktree-gui</code> version 1.203.43, branch <code>wtgui/worktreeLayerFixes-679eab</code>,
+    base commit <code>cfe6a334</code> (the tip of <code>20261130_2040_worktreeLayerTests</code>), 2026-12-01. This page
+    measures the fix pass. The pre-fix measurement is its own page,
+    <code>docs/reports/worktree-layer-rules-2026-12-01.html</code>, and is not edited here.
+  </p>
+
+  <div class="card summary">
+    <p><strong>Result: 5 tests, 5 pass, 0 fail</strong> for <code>test/worktree-layer-rules.test.js</code>, against
+    <strong>2 pass, 3 fail</strong> measured on the same file at the base commit before any change. Three rules are now
+    enforced by the functions the panel actually calls; the two that already held still hold, and no test was deleted,
+    skipped or loosened. The refusal sentences name the rule and the remedy.</p>
+    <table>
+      <tr><th>Rule</th><th>Before</th><th>After</th><th>Enforced at</th></tr>
+      <tr>
+        <td>1. A child is cut only from a turnover branch</td>
+        <td class="fail">FAIL</td><td class="pass">PASS</td>
+        <td><code>lib/child-worktree.js:87</code>, <code>server.js:6725</code></td>
+      </tr>
+      <tr>
+        <td>2. One turnover branch, one worktree</td>
+        <td class="pass">PASS</td><td class="pass">PASS</td>
+        <td>already <code>lib/jobs.js</code> <code>cutTurnoverTreeFor</code></td>
+      </tr>
+      <tr>
+        <td>3. A merge into a turnover branch runs only in its tree</td>
+        <td class="pass">PASS</td><td class="pass">PASS</td>
+        <td>already <code>lib/steward.js</code> <code>rollUp</code></td>
+      </tr>
+      <tr>
+        <td>4. A landing leaves no child tree behind</td>
+        <td class="fail">FAIL</td><td class="pass">PASS</td>
+        <td><code>lib/steward.js:371</code>, called at <code>lib/steward.js:406</code></td>
+      </tr>
+      <tr>
+        <td>5. One campaign key, one project</td>
+        <td class="fail">FAIL</td><td class="pass">PASS</td>
+        <td><code>lib/project-turnover.js:188</code>, called from <code>lib/features/spawn.js:442</code></td>
+      </tr>
+    </table>
+  </div>
+
+  <h2>Rule 1: a child is cut from a turnover branch, never from another child</h2>
+  <div class="rule">
+    <div class="verdict"><span class="pass">PASS</span> acceptance: <code>test/worktree-layer-rules.test.js:98</code></div>
+    <p><code>lib/child-worktree.js</code> <code>cutChildWorktree</code> now refuses any local parent that is not a
+      turnover branch, after the existing main-branch refusal and the local-branch check, so a name that does not exist
+      still answers "not a local branch of this repository" rather than the new sentence
+      (<code>lib/child-worktree.js:87-101</code>). The research exception is unchanged and explicit: a research tree may
+      stand beside main because it never merges (<code>allowMainParent</code>, pinned at
+      <code>test/child-worktree.test.js:96</code>).</p>
+    <p>The route's allowed-parent set no longer contains the row's own branch: it is the project's turnover branches plus
+      main, and main is only an INPUT that makes the implementation auto-cut its feature container first
+      (<code>server.js:6725-6741</code>). A body that names a child's branch as its parent now gets a 409 that names the
+      rule, pinned at <code>test/child-route.test.js:142</code>.</p>
+    <p class="small">Because a turnover branch is now the only parent, <code>childSlug</code> names a child from the
+      feature's phrase instead of the whole branch: <code>20261201_0140_TASK-853_parentWork</code> gives
+      <code>wtgui/parent-work-a1b2c3</code>, not a 24-character slice of the stamp and ticket
+      (<code>lib/child-worktree.js:32-52</code>, pinned at <code>test/child-worktree.test.js:159-160</code>).</p>
+  </div>
+
+  <h2>Rule 2: one turnover branch, one worktree - still enforced</h2>
+  <div class="rule">
+    <div class="verdict"><span class="pass">PASS</span> acceptance: <code>test/worktree-layer-rules.test.js:125</code></div>
+    <p>No code change. <code>jobs.cutTurnoverTreeFor</code> returns the checkout standing on the branch, then a worktree
+      already holding it, before it cuts anything. The test passed before this pass and still passes.</p>
+  </div>
+
+  <h2>Rule 3: a merge into a turnover branch runs only in that tree - still enforced</h2>
+  <div class="rule">
+    <div class="verdict"><span class="pass">PASS</span> acceptance: <code>test/worktree-layer-rules.test.js:147</code></div>
+    <p>No code change. <code>rollUp</code> reads <code>symbolic-ref --short HEAD</code> in the parent worktree and refuses
+      a tree that is on another branch, naming both the turnover branch and the tree it refused. Git allows one worktree
+      per branch, so the tree that passes is the container.</p>
+  </div>
+
+  <h2>Rule 4: a landing leaves no child tree behind</h2>
+  <div class="rule">
+    <div class="verdict"><span class="pass">PASS</span> acceptance: <code>test/worktree-layer-rules.test.js:187</code></div>
+    <p><code>lib/steward.js</code> <code>rollUp</code> calls a new <code>landChildTree</code> after a successful merge,
+      in the same writer lock, on both the fast-forward and the merge-commit path
+      (<code>lib/steward.js:371-389</code>, calls at <code>:406</code> and <code>:415</code>). The two landing children
+      in the test drop the count from 4 to 2.</p>
+    <p>The guards are the remover's own, in its order (<code>lib/worktree-remove.js:180-200</code>): never the project's
+      own checkout, never a locked tree, never a tree with uncommitted work, and every directory link is unlinked
+      before git walks the tree, because <code>git worktree remove</code> recurses through a junction on git 2.53
+      (<code>lib/junction-links.js</code>). A removal that is refused does not fail the landing: the merge happened, and
+      the answer carries <code>treeRemoved: false</code>, the tree's path and the reason. The child's BRANCH is kept;
+      branch deletion stays with the cleanup pass and the reader.</p>
+  </div>
+
+  <h2>Rule 5: one campaign key, one project</h2>
+  <div class="rule">
+    <div class="verdict"><span class="pass">PASS</span> acceptance: <code>test/worktree-layer-rules.test.js:261</code></div>
+    <p><code>lib/project-turnover.js:188</code> <code>turnoverKeyOwner</code> reads the whole registry and answers the
+      first OTHER project that already files the key (its branch and the key), or null. Every existing lookup is scoped
+      to one project, which is why the second project used to accept the same key.</p>
+    <p>It is asked at three points, the same sentence each time:</p>
+    <ul>
+      <li><code>lib/features/spawn.js:442</code> <code>assistantSpawnRun</code>: before <code>jobs.create</code>, so
+        nothing is cut and no job exists in the second project.</li>
+      <li><code>lib/jobs.js:2822</code> <code>makeWorktree</code>: before any tree, for a caller other than the
+        spawner.</li>
+      <li><code>lib/jobs.js:3186</code> <code>cutTurnoverTreeFor</code>: the one place a feature container is ever cut,
+        which covers the plus button, the parked ask's resume and every direct caller. server.js injects the lookup as
+        <code>jobs.campaignOwnerFor</code> (<code>server.js:1590</code>).</li>
+    </ul>
+    <p class="small">A bare <code>Jobs</code> built by a test has no <code>campaignOwnerFor</code>, so the guard is
+      inert there and the spawner's own check is what the acceptance test proves.</p>
+  </div>
+
+  <h2>The tests that had to move with the rule</h2>
+  <div class="rule">
+    <p>Three existing files pinned the OLD rule, that any local branch is a legal parent. Their assertions were kept and
+      their fixtures moved to a turnover branch; no assertion was deleted or relaxed.</p>
+    <table>
+      <tr><th>File</th><th>What changed</th></tr>
+      <tr>
+        <td><code>test/child-worktree.test.js</code></td>
+        <td>Fixture parent is <code>20261201_0140_TASK-853_parentWork</code> (<code>:30</code>); expected child names
+          follow the phrase. Two refusals added to the refusal test: a child's branch and a real non-turnover branch
+          (<code>:103-108</code>, <code>:118-121</code>).</td>
+      </tr>
+      <tr>
+        <td><code>test/child-route.test.js</code></td>
+        <td>Parent row stands on a turnover branch (<code>:21-26</code>); the dialog's parent role is
+          <code>turnover</code>. New 409 case: a body naming a child's branch as parent
+          (<code>:142-148</code>).</td>
+      </tr>
+      <tr>
+        <td><code>test/spawn-kind.test.js</code></td>
+        <td>Parent tree stands on <code>20261112_0900_DMR-70003_theKind</code>; the recorded parent follows.</td>
+      </tr>
+      <tr>
+        <td><code>test/project-turnover.test.js</code></td>
+        <td>New unit test for <code>turnoverKeyOwner</code> (<code>:202</code>), including the initiative-key forms.</td>
+      </tr>
+    </table>
+    <p class="small">New-test red proof: the <code>turnoverKeyOwner</code> test against a <code>git archive</code> of
+      <code>cfe6a334</code> fails with <code>SyntaxError: The requested module '../lib/project-turnover.js' does not
+      provide an export named 'turnoverKeyOwner'</code>; it passes on this branch. The rule-1 route case is red before
+      the route change for the same reason the rule test was: the route returned 200 and cut a nested tree.</p>
+  </div>
+
+  <h2>The recorded gates</h2>
+  <table>
+    <tr><th>Command</th><th>Answer</th><th>What it means</th></tr>
+    <tr>
+      <td><code>node --test test/worktree-layer-rules.test.js</code></td>
+      <td class="pass">5 tests, 5 pass, 0 fail</td>
+      <td>The acceptance file. At <code>cfe6a334</code> the same file answered 5 tests, 2 pass, 3 fail.</td>
+    </tr>
+    <tr>
+      <td><code>npm run test:changed</code></td>
+      <td class="warn">220 files, 1995 tests, 1990 pass, 1 fail, 4 skipped, exit 1</td>
+      <td>The one failure is <code>EPERM, Permission denied</code> in an <code>after</code> hook's temp-dir
+        <code>rmSync</code> at <code>test/assistant-attachment-spawn.test.js:229</code>, not an assertion. That file
+        alone answers 5 tests, 5 pass, 0 fail, so the failure is the batch's Windows cleanup, not a regression
+        (the shape <code>wtgui-panel-worktree</code> documents for this host).</td>
+    </tr>
+    <tr>
+      <td><code>npm run verify:row-chips</code></td>
+      <td class="pass">101 checks, 0 failed</td>
+      <td>The row-chip surface is unchanged and green; no page error while driving the board.</td>
+    </tr>
+    <tr>
+      <td><code>node tools/absolute-paths.mjs</code></td>
+      <td class="pass">clean - 2904 tracked files, none new</td>
+      <td>No machine path was added by this pass, the new tests use POSIX-shaped or temp-dir fixtures.</td>
+    </tr>
+    <tr>
+      <td><code>node --test test/child-worktree.test.js test/steward.test.js test/project-turnover.test.js</code></td>
+      <td class="pass">34 tests, 34 pass</td>
+      <td>The modules the rules live in, run directly.</td>
+    </tr>
+    <tr>
+      <td><code>node --test test/child-route.test.js</code></td>
+      <td class="pass">1 test, 1 pass</td>
+      <td>The route, over HTTP, including the new 409.</td>
+    </tr>
+  </table>
+  <p class="small">The full suite (<code>npm run test:full</code>) was not run: the project gate reserves it for a
+    turnover landing, and this tree is a child merging into its turnover parent.</p>
+
+  <h2>What is still open</h2>
+  <ol>
+    <li><strong>The cut dialog still offers a nested parent.</strong> <code>lib/branch-kind.js</code>
+      <code>cutParentChoices</code> returns the row's own branch with role <code>nested</code> for a parent that is
+      neither turnover nor main (<code>lib/branch-kind.js:226</code>), and <code>test/branch-kind.test.js:267</code>
+      pins it. The route now refuses that press with the rule named, so the offer is a dead option rather than a
+      second layer. Hiding or re-pointing the offer is a UI change with its own test, not part of this pass.</li>
+    <li><strong>The fast gate is still vacuous for a NEW test file.</strong> A change set that consists only of a new
+      <code>test/*.test.js</code> selects nothing. This pass is selected because the five changed <code>lib/</code> hubs
+      name it; the selector change recommended by the previous report is still not done.</li>
+    <li><strong>A press on a plain-branch row now refuses.</strong> That is rule 1 working: the reader is told to press
+      + on the feature's turnover tree or to start the work from the New-agent card. The refusal is the sentence, and it
+      names both remedies.</li>
+  </ol>
+
+  <footer>
+    Frozen at <code>agent-worktree-gui</code> 1.203.43, base <code>cfe6a334</code>, branch
+    <code>wtgui/worktreeLayerFixes-679eab</code>. Every count on this page came from a command run in that tree during
+    this pass; the failing pre-fix counts are the previous page's measurement, re-read at the start of this pass. The
+    landing is a LOCAL merge into <code>20261130_2040_worktreeLayerTests</code>; nothing is pushed, so this page cannot
+    quote its own merge commit.
+  </footer>
+</main>
+</body>
+</html>
