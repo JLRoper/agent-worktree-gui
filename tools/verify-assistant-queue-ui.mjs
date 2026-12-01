@@ -103,6 +103,39 @@ try {
   ok("the sandbox port is not the live one", port !== 7331, `port ${port}`);
   note(`temp root ${dir}`);
 
+  // THE BUNDLE the add form's two pickers are drawn from. Two pipelines with DIFFERENT stage ids, so a picker that
+  // ignored which pipeline was chosen would offer a stage that pipeline does not hold - and the route refuses that pair
+  // by name (test/pipeline-assign-route.test.js pins the refusal against the same bundle shape).
+  const bundleFile = path.join(configDir, "pipeline-bundle.json");
+  writeFileSync(
+    bundleFile,
+    `${JSON.stringify(
+      {
+        bundleVersion: 1,
+        name: "queue-add-form",
+        pipelines: [
+          {
+            id: "poc-to-uat",
+            title: "POC to UAT",
+            stages: [
+              { id: "S1", title: "Gather the ask", prompt: "Gather it.", artifact: { id: "a1", path: "out/1.json", schema: "out/1", writer: "w1" } },
+              { id: "S2", title: "Scope it", prompt: "Scope it.", artifact: { id: "a2", path: "out/2.json", schema: "out/1", writer: "w2" } },
+            ],
+            handoffs: [{ id: "h1", from: "S1", to: "S2", artifact: "a1", kind: "sequence" }],
+          },
+          {
+            id: "triage",
+            title: "Triage",
+            stages: [{ id: "T1", title: "Sort the ask", prompt: "Sort it.", artifact: { id: "t1", path: "out/t1.json", schema: "out/1", writer: "tw1" } }],
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+
   const configPath = path.join(configDir, "config.json");
   writeFileSync(
     configPath,
@@ -118,6 +151,7 @@ try {
         scanMode: "all",
         defaultCwd: cwdDir,
         projectsCacheFile: path.join(configDir, "logs", "projects.json"),
+        pipelineBundleFile: bundleFile,
         apiServer: { url: "http://127.0.0.1:9", key: "sandbox-key" },
         assistant: { enabled: false, autonomy: "draft", seconds: 3600, maxWakesPerHour: 0 },
       },
@@ -513,6 +547,38 @@ try {
   ok("the folded Add-task form still files a task", Boolean(added) && added.state === "queued", JSON.stringify({ id: added?.id, state: added?.state }));
   const afterIds = await waitFor(async () => (await ids()).join() === [1, 3, added?.id, 4, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the new row at the end of the queued bucket" });
   ok("…and its row is painted in the queued bucket", afterIds, (await ids()).join(","));
+
+  // ROW 877: the same form files the row AND its stage in one act. The pipeline picker is empty until the form is
+  // opened - that press is what reads the catalogue - so the first assertion is that opening it FILLED the picker from
+  // the bundle. Then choosing a pipeline offers that pipeline's own stages, switching pipelines switches the list, and
+  // Add writes a row the route reads back on the stage with one stamp for the row and the stage.
+  await page.click("#as-queue details.as-qadd > summary");
+  const picker = await waitFor(async () => {
+    const options = await page.$$eval("#as-qpipeline-1 option", (els) => els.map((o) => [o.value, o.textContent.trim()]));
+    return options.length > 1 ? options : null;
+  }, { timeoutMs: 10_000, stepMs: 150, what: "the add form's pipeline picker to be filled from the catalogue" });
+  ok("opening the add form reads the catalogue into the pipeline picker", Boolean(picker) && picker.some(([v]) => v === "poc-to-uat"), JSON.stringify(picker));
+  check("the stage picker offers nothing until a pipeline is chosen", await page.$$eval("#as-qstage-1 option", (els) => els.map((o) => o.value)), [""]);
+  await page.selectOption("#as-qpipeline-1", "triage");
+  const triageStages = await page.$$eval("#as-qstage-1 option", (els) => els.map((o) => o.value));
+  ok("choosing a pipeline offers THAT pipeline's stages only", triageStages.includes("T1") && !triageStages.includes("S2"), JSON.stringify(triageStages));
+  await page.selectOption("#as-qpipeline-1", "poc-to-uat");
+  const pocStages = await page.$$eval("#as-qstage-1 option", (els) => els.map((o) => o.value));
+  ok("…and switching pipelines switches the stage list", pocStages.includes("S2") && !pocStages.includes("T1"), JSON.stringify(pocStages));
+  await page.selectOption("#as-qstage-1", "S2");
+  await page.fill("#as-qtitle-1", "A task filed onto a stage");
+  await page.click('#as-queue [data-as-qact="add"]');
+  const onStage = await waitFor(async () => {
+    const q = await queueOf();
+    return q?.tasks?.find((t) => t.title === "A task filed onto a stage") || null;
+  }, { timeoutMs: 10_000, stepMs: 200, what: "the add route to file the row on its stage" });
+  check(
+    "the add form files the row AND its stage in one act",
+    [onStage?.state, onStage?.pipelineRun?.pipeline, onStage?.pipelineRun?.stage, onStage?.pipelineRun?.enteredAt === onStage?.createdAt],
+    ["queued", "poc-to-uat", "S2", true],
+  );
+  const onStageRow = await waitFor(async () => (await ids()).includes(Number(onStage?.id)), { timeoutMs: 10_000, stepMs: 150, what: "the staged row to be painted" });
+  ok("…and its row is painted in the queue", onStageRow, (await ids()).join(","));
 
   const resting = await page.evaluate(() => ({
     help: Boolean(document.querySelector("#as-queue details.as-qhelp")?.open),

@@ -386,6 +386,129 @@ window.WMApp.queueDetail = function queueDetail(deps) {
       </div>`;
   }
 
+  // ---- the catalogue the add form's two pickers are drawn from -------------------------------------
+  //
+  // The pipeline a row is filed onto is the BUNDLE's answer, not the page's, so the form cannot invent one: the
+  // catalogue is GET /api/assistant/pipeline-catalogue, the same read the Settings tab and the flow modal make, and the
+  // stage list is read off the pipeline it belongs to. One cache for the panel (the bundle is a panel setting, not a
+  // per-assistant store) and ONE read, asked for when the form is OPENED rather than on every paint: the pane's paint
+  // clock is about the queue file, and a second route read per repaint is the request loop this pane was fixed for
+  // once. `at: 0` is "never read", `ok: null` is "nothing to say yet" - neither is an empty catalogue.
+  const queueCatalogue = { at: 0, inflight: null, ok: null, code: null, reason: null, pipelines: [] };
+  const QUEUE_CATALOGUE_MS = 60_000;
+
+  function loadQueueCatalogue() {
+    if (queueCatalogue.inflight) return queueCatalogue.inflight;
+    if (queueCatalogue.at && Date.now() - queueCatalogue.at < QUEUE_CATALOGUE_MS) return Promise.resolve(queueCatalogue);
+    const read = apiFetch("/api/assistant/pipeline-catalogue")
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+        queueCatalogue.ok = d.ok === true;
+        queueCatalogue.code = d.code || null;
+        queueCatalogue.reason = d.reason || null;
+        queueCatalogue.pipelines = Array.isArray(d.pipelines) ? d.pipelines : [];
+      })
+      .catch((err) => {
+        // A refused READ is a state the picker prints, never a silent empty list: an empty select is a claim that the
+        // bundle holds no pipelines, and a route that could not be read has said nothing about the bundle at all.
+        queueCatalogue.ok = false;
+        queueCatalogue.code = "read";
+        queueCatalogue.reason = String((err && err.message) || err);
+        queueCatalogue.pipelines = [];
+      })
+      .finally(() => {
+        queueCatalogue.at = Date.now();
+        queueCatalogue.inflight = null;
+        // Filled IN PLACE, not by a repaint: the reader has just opened the form, and a repaint here would close the
+        // disclosure they opened and take the caret with it.
+        for (const sel of document.querySelectorAll("[data-as-qpipeline]")) fillPipelineSelect(sel);
+      });
+    queueCatalogue.inflight = read;
+    return read;
+  }
+
+  // What the pipeline picker offers, as markup and a disabled flag. Three honest states, and the two not-ready ones
+  // say which they are: not read yet, refused (the loader's own sentence), and a bundle that really holds none.
+  function queuePipelineOffering() {
+    const none = `<option value="">none - the assistant decides</option>`;
+    if (!queueCatalogue.at) {
+      return { html: `<option value="">reading the pipelines…</option>`, disabled: true, note: "the catalogue is read when this form opens" };
+    }
+    if (queueCatalogue.ok !== true) {
+      const why = queueCatalogue.reason || "the panel has no pipeline catalogue to offer";
+      return { html: `<option value="">no pipeline catalogue - ${esc(why)}</option>`, disabled: true, note: why };
+    }
+    if (!queueCatalogue.pipelines.length) {
+      return { html: `<option value="">the bundle holds no pipelines</option>`, disabled: true, note: "the bundle holds no pipelines" };
+    }
+    const held = (p) => Number(p.stageCount) || (Array.isArray(p.stages) ? p.stages.length : 0);
+    return {
+      html: `${none}${queueCatalogue.pipelines.map((p) => `<option value="${esc(p.id)}">${esc(p.title || p.id)} - ${held(p)} stage${held(p) === 1 ? "" : "s"}</option>`).join("")}`,
+      disabled: false,
+      note: "optional: file the row straight onto a pipeline stage - the filing and the stage are one act, one write, one stamp",
+    };
+  }
+
+  // The stage map the pipeline picker carries: pipeline id -> its stages IN ORDER. It rides on the select as an
+  // attribute so the change handler can fill the stage picker without a second read or a map the page keeps somewhere
+  // else - the pair the form posts is then always one the bundle draws.
+  function queueStageMap() {
+    const map = {};
+    for (const p of queueCatalogue.pipelines || []) map[p.id] = (Array.isArray(p.stages) ? p.stages : []).map((s) => ({ id: s.id, title: s.title, position: s.position }));
+    return map;
+  }
+
+  // Rebuild one stage picker from the pipeline the reader just chose. Choosing "none" (or a disabled picker) leaves the
+  // stage picker with its placeholder and disabled: a stage with no pipeline names nothing, and the route refuses it.
+  function fillQueueStages(pipeSel) {
+    if (!pipeSel) return;
+    const stageSel = document.getElementById(String(pipeSel.dataset.asQstageTarget || ""));
+    if (!stageSel) return;
+    let map = {};
+    try {
+      map = JSON.parse(pipeSel.dataset.asQstages || "{}") || {};
+    } catch {
+      map = {};
+    }
+    const pipeline = String(pipeSel.value || "").trim();
+    const stages = pipeline && Array.isArray(map[pipeline]) ? map[pipeline] : [];
+    stageSel.innerHTML = pipeline
+      ? `<option value="">choose a stage</option>${stages.map((s) => `<option value="${esc(s.id)}">${esc(s.id)} - ${esc(s.title || "")}</option>`).join("")}`
+      : `<option value="">pick a pipeline first</option>`;
+    stageSel.disabled = !pipeline || !stages.length;
+  }
+
+  // Refill a pipeline picker IN PLACE: only innerHTML and the disabled flag change, so the disclosure the reader
+  // opened, the title they typed and the caret stay exactly where they were.
+  function fillPipelineSelect(sel) {
+    if (!sel) return;
+    const offering = queuePipelineOffering();
+    sel.innerHTML = offering.html;
+    sel.disabled = offering.disabled;
+    sel.title = offering.note;
+    const stageSel = document.getElementById(String(sel.dataset.asQstageTarget || ""));
+    if (stageSel) {
+      stageSel.innerHTML = `<option value="">pick a pipeline first</option>`;
+      stageSel.disabled = true;
+    }
+  }
+
+  // The add form's two pickers, as one line: the pipeline first, then the stage OF that pipeline. They are drawn from
+  // the catalogue above (empty and disabled until the form is opened, which is what reads it), and the stage select
+  // starts with no options of its own: `fillQueueStages` fills it the moment a pipeline is chosen, so a pair the
+  // bundle does not hold cannot be assembled in the form at all - and the route refuses one a script sends anyway.
+  function queuePickerHtml(n, id) {
+    const offering = queuePipelineOffering();
+    const map = queueStageMap();
+    return `<div class="as-line"><label class="as-grow" title="${esc(offering.note)}">pipeline
+      <select id="as-qpipeline-${esc(n)}" class="as-grow" data-as-qpipeline="${esc(id)}" data-as-qstage-target="as-qstage-${esc(n)}" data-as-qstages="${esc(JSON.stringify(map))}"${offering.disabled ? " disabled" : ""}>${offering.html}</select>
+    </label>
+    <label title="the stage of that pipeline this row starts on - a stage the pipeline does not hold is refused">stage
+      <select id="as-qstage-${esc(n)}" class="as-grow" disabled><option value="">pick a pipeline first</option></select>
+    </label></div>`;
+  }
+
   // What the pane is showing, as one of four words rather than a read through the cache scattered over the painter.
   // The ORDER is the rule: an error is said before an empty queue, and a store that was never created says so
   // instead of reading as "carrying nothing" — `found: false` is the server's answer for a queue.json that is not
@@ -495,6 +618,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
             <button type="button" class="primary" data-as-qact="add" data-as-qown="${esc(id)}" title="add this task to ${esc(rec?.name || "this assistant")}'s own queue">Add task</button>
             <span class="as-err" id="as-qerr-${esc(n)}">${cached?.error ? esc(cached.error) : ""}</span>
           </div>
+          ${queuePickerHtml(n, id)}
         </details>
         ${queueStateHtml(pane, { id, n, view, rows: sorted })}
         ${dropNote ? `<div class="as-qdrop" data-as-qdrop="${esc(id)}" role="status">${esc(dropNote)}</div>` : ""}
@@ -632,9 +756,11 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // ---- end the queue sub-tab --------------------------------------------------------------------
 
   // What the entry point hands on: the paint and its two reads, the one write path, the re-attach press, the
-  // picker's record and the one card (taskCardHtml), which the Initiatives tab calls in its compact mode.
+  // picker's record and the one card (taskCardHtml), which the Initiatives tab calls in its compact mode - plus the
+  // add form's two pickers' own two functions, which the panel's press listeners drive.
   return {
     renderAssistantQueue, loadQueue, queueAct, queueReattach,
     qmoveOpen, closeQueueMove, toggleQueueMove, taskCardHtml,
+    loadQueueCatalogue, fillQueueStages,
   };
 };

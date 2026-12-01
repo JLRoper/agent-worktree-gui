@@ -248,3 +248,102 @@ test("a task can be put on a pipeline, read back from disk, and cleared — with
   const cataloguePost = await fetch(`${panel.base}/api/assistant/pipeline-catalogue`, { method: "POST", body: "{}" });
   assert.equal(cataloguePost.status, 405, "the catalogue is a read");
 });
+
+// FILING a row onto a stage, in ONE act. Row 877: the add used to write the row and `pipeline` write the stage, two
+// writes a crash apart, and the add form had no stage picker at all. This drives the add path the form now uses, against
+// a real panel and its real queue file, and pins the four facts that make "one act" true:
+//   1. one POST carrying title + pipeline + stage answers with a row that is queued AND on the stage, and the store on
+//      disk says the same thing - read back three ways (raw JSON, the queue schema, the queue view the pane paints);
+//   2. the row's `createdAt` and its stage's `enteredAt` are the SAME instant, because one call stamped both;
+//   3. a stage the named pipeline does not hold is a 400 that names the stage and the stages it does hold, and the
+//      queue file is byte-identical afterwards - no half-filed row for a refresh to find;
+//   4. a stage with no pipeline, and a pipeline with no stage, are refused the same way: the pair is one claim.
+test("a row filed through the add with a pipeline and a stage lands on it in one act, and a stage it does not hold is refused", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-pipeadd-"));
+  const logs = path.join(dir, "logs");
+  await mkdir(path.join(logs, "assistants", "assistant-1"), { recursive: true });
+  const bundleFile = path.join(logs, "pipeline-bundle.json");
+  await writeFile(bundleFile, JSON.stringify(bundleDoc(), null, 1), "utf8");
+  const queueFile = path.join(logs, "assistants", "assistant-1", "queue.json");
+
+  const panel = await startPanel({
+    dir,
+    keep: true,
+    token: TOKEN,
+    config: {
+      pipelineBundleFile: bundleFile,
+      refreshSeconds: 3600,
+      worktreeSeconds: 3600,
+      midSeconds: 3600,
+      dormantSeconds: 3600,
+      slowSeconds: 3600,
+      fetchSeconds: -1,
+      assistant: { enabled: false },
+      apiServer: { url: "http://127.0.0.1:9", key: "sandbox-key" },
+    },
+  });
+  t.after(async () => {
+    await panel.stop();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  });
+
+  // ---- one POST files the row AND its stage ----------------------------------------------------------
+  const before = Date.now();
+  const filed = await post(panel.base, { assistantId: "assistant-1", action: "add", title: "file it straight onto a stage", pipeline: "poc-to-uat", stage: "S3" });
+  assert.equal(filed.status, 200, filed.text.slice(0, 400));
+  assert.equal(filed.json.ok, true);
+  const task = filed.json.task;
+  assert.equal(task.state, "queued", "filing is not starting");
+  assert.equal(task.pipelineRun.pipeline, "poc-to-uat");
+  assert.equal(task.pipelineRun.stage, "S3");
+  assert.equal(task.pipelineRun.enteredAt, task.createdAt, "the row's age and its stage's clock start together");
+  assert.equal(task.pipelineRun.visits.S3, 1, "the filing is the stage's first visit");
+  const stamped = Date.parse(task.createdAt);
+  assert.ok(stamped >= before - 1_000 && stamped <= Date.now() + 1_000, `one clock stamped both: ${task.createdAt}`);
+
+  // ---- THE STORE. The row the panel wrote is on the stage, read from the file itself -------------------
+  const onDisk = JSON.parse(await readFile(queueFile, "utf8"));
+  const raw = onDisk.tasks.find((x) => x.id === task.id);
+  assert.equal(raw.title, "file it straight onto a stage");
+  assert.deepEqual([raw.pipelineRun.pipeline, raw.pipelineRun.stage, raw.pipelineRun.enteredAt], ["poc-to-uat", "S3", raw.createdAt]);
+  const { tasks: picked } = readQueueFile(queueFile);
+  assert.deepEqual(picked.find((x) => x.id === task.id).pipelineRun, raw.pipelineRun, "the queue schema carries the pair back");
+  assert.deepEqual(pickTask(raw).pipelineRun, raw.pipelineRun, "and so does the schema a reader of the file uses");
+
+  // The pane's own read, and the window the flow button opens, resolve the same stage - never "assistant decides".
+  const view = await get(panel.base, "/api/assistant/queue?assistantId=assistant-1");
+  assert.equal(view.status, 200, view.text.slice(0, 300));
+  const seen = view.json.queue.tasks.find((x) => x.id === task.id);
+  assert.deepEqual([seen.state, seen.pipelineRun.stage], ["queued", "S3"]);
+  const window = await get(panel.base, `/api/assistant/task-pipeline?assistantId=assistant-1&task=${task.id}`);
+  assert.equal(window.status, 200, window.text.slice(0, 300));
+  assert.equal(window.json.mode, "pipeline");
+  assert.equal(window.json.current.id, "S3");
+  assert.equal(window.json.current.position, 3);
+  assert.equal(window.json.count, 5);
+
+  // ---- a stage that pipeline does not hold: refused, and nothing written ------------------------------
+  const hashBefore = sha(await readFile(queueFile, "utf8"));
+  const badStage = await post(panel.base, { assistantId: "assistant-1", action: "add", title: "never filed", pipeline: "poc-to-uat", stage: "S99" });
+  assert.equal(badStage.status, 400, badStage.text.slice(0, 300));
+  assert.match(badStage.json.error, /S99/);
+  assert.match(badStage.json.error, /S1, S2, S3, S4, S5/, "the refusal names the stages the pipeline does hold");
+  assert.equal(sha(await readFile(queueFile, "utf8")), hashBefore, "a refused add leaves the queue file byte-identical");
+  assert.equal(JSON.parse(await readFile(queueFile, "utf8")).tasks.length, 1, "and files no row");
+
+  // ---- the pair is ONE claim: neither half alone is accepted ------------------------------------------
+  const stageOnly = await post(panel.base, { assistantId: "assistant-1", action: "add", title: "no pipeline", stage: "S2" });
+  assert.equal(stageOnly.status, 400, stageOnly.text.slice(0, 300));
+  assert.match(stageOnly.json.error, /"S2"/);
+  assert.match(stageOnly.json.error, /no pipeline/);
+  const pipelineOnly = await post(panel.base, { assistantId: "assistant-1", action: "add", title: "no stage", pipeline: "poc-to-uat" });
+  assert.equal(pipelineOnly.status, 400, pipelineOnly.text.slice(0, 300));
+  assert.match(pipelineOnly.json.error, /starting stage/);
+  assert.equal(sha(await readFile(queueFile, "utf8")), hashBefore, "neither refusal wrote anything");
+
+  // ---- the default path is untouched: no pickers, no pipelineRun -------------------------------------
+  const plain = await post(panel.base, { assistantId: "assistant-1", action: "add", title: "the default path" });
+  assert.equal(plain.status, 200, plain.text.slice(0, 300));
+  assert.equal(plain.json.task.pipelineRun, null, "a row filed with neither picker is on the assistant-decides path");
+  assert.equal(JSON.parse(await readFile(queueFile, "utf8")).tasks.length, 2);
+});
