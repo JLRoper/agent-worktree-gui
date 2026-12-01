@@ -29,7 +29,7 @@ import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 
-import { BRANCH_NAME_GATE_PATTERN, branchNamePassesGate, branchesInPushRefs, permissionForPush, projectPushRow, pushChoiceFrom, repoKeyForProject, repoKeyForRemoteUrl, resolvePushPermissions, treeKindAsk } from "../lib/push-permissions.js";
+import { BRANCH_NAME_GATE_PATTERN, branchNamePassesGate, branchesInPushRefs, permissionForPush, projectPushRow, pushChoiceFrom, repoKeyForProject, repoKeyForRemoteUrl, resolvePushPermissions, treeKindRefusal } from "../lib/push-permissions.js";
 import { RemoteWrites } from "../lib/remote-writes.js";
 import { commonDirOf, guardPaths, guardState, installGuard } from "../lib/push-guard.js";
 import { boot, configureRepo, git as runGit, gitSh, post, stopBootedPanels, waitForState } from "../tools/panel-testkit.mjs";
@@ -338,32 +338,46 @@ test("a push list is read per ref: new when the remote has no sha, existing when
   ]);
 });
 
-// ---- 5b: the permission box's own precedence for a recorded local-only kind -------------------------------------
-// `permissionForPush` decides the CONTROL; this is the box that PARKS the question, and the two must agree: a recorded
-// research or implementation kind asks even where the project's controls would allow the push, `never` still refuses
-// with no card, and a grant the reader already gave answers it rather than asking again.
-test("the box asks for a local-only tree's push even under an allow control, and a grant still answers", async () => {
+// ---- 5b: the permission box REFUSES a recorded local-only kind by name ------------------------------------------
+// `permissionForPush` decides the CONTROL; this is the box the kind routes a refusal through, and the two must agree:
+// a recorded research or implementation kind is refused, `never` still names its own control, and NO grant - a session
+// answer, a landing mark, a one-shot - can open it. The reader's own lift (no preLiftedBy) is the one answer that
+// removes the refusal; a panel pre-lift does not.
+test("the box refuses a local-only tree's push by name, and no grant answers it", async () => {
   const box = new RemoteWrites({ getPolicy: () => "local-only" });
-  const kindAsk = treeKindAsk({ tree: "/w/alpha", kind: "implementation" });
-  assert.match(kindAsk, /implementation/);
-  // The control says allow, the recorded kind says ask: the kind wins, and the sentence names the tree.
-  const asked = box.decision("/w/alpha", null, { pushMode: "allow", kindAsk });
+  const kindRefusal = treeKindRefusal({ tree: "/w/alpha", kind: "implementation" });
+  assert.match(kindRefusal, /implementation/);
+  // An ALLOW from the reader's standing controls is not a grant: the box lets it through, and the kind cannot refuse it.
+  const allowed = box.decision("/w/alpha", null, { pushMode: "allow", kindRefusal });
+  assert.equal(allowed.allowed, true, "an allow-all control is the reader's standing answer, not a grant");
+  assert.equal(allowed.ask, false);
+  // Where the control would ASK, the kind is a REFUSAL: the sentence names the tree and the kind, and no card is drawn.
+  const asked = box.decision("/w/alpha", null, { pushMode: "ask", kindRefusal });
   assert.equal(asked.allowed, false);
-  assert.equal(asked.ask, true);
+  assert.equal(asked.ask, false);
   assert.match(asked.why, /\/w\/alpha/);
-  // `never` is absolute and offers no card, whatever the kind says.
-  const refused = box.decision("/w/alpha", null, { pushMode: "refuse", kindAsk });
+  assert.match(asked.why, /only a turnover tree/);
+  // `never` is still reported first, and still names its own control.
+  const refused = box.decision("/w/alpha", null, { pushMode: "refuse", kindRefusal });
   assert.equal(refused.allowed, false);
   assert.equal(refused.ask, false);
-  // The reader's own lift is the standing grant: the kind sentence is gone, so the control decides again.
-  assert.equal(treeKindAsk({ tree: "/w/alpha", kind: "implementation", lifted: true }), null);
-  assert.equal(box.decision("/w/alpha", null, { pushMode: "allow", kindAsk: null }).allowed, true);
-  // A session grant answers the card: one answer, not a question per push.
+  // A session grant does NOT answer a kind refusal: only a turnover tree may be granted a push or a landing.
   const request = box.request({ kind: "push", worktree: "/w/alpha", branch: "wtgui/x", title: "push wtgui/x", description: "d" });
   assert.equal((await box.answer(request.id, "session")).ok, true);
-  const granted = box.decision("/w/alpha", null, { pushMode: "ask", kindAsk });
-  assert.equal(granted.allowed, true);
-  assert.match(granted.why, /this session/);
+  const granted = box.decision("/w/alpha", null, { pushMode: "ask", kindRefusal });
+  assert.equal(granted.allowed, false, "a session grant cannot open a non-turnover tree");
+  assert.equal(granted.ask, false, "and it does not fall back to a card");
+  assert.match(granted.why, /only a turnover tree/);
+  // A landing mark does not answer it either.
+  box.markLanding("/w/alpha");
+  const marked = box.decision("/w/alpha", null, { pushMode: "ask", kindRefusal });
+  assert.equal(marked.allowed, false, "a landing mark cannot open a non-turnover tree");
+  assert.equal(marked.ask, false);
+  // The reader's own lift is the one grant: the sentence is gone, and the control decides again.
+  assert.equal(treeKindRefusal({ tree: "/w/alpha", kind: "implementation", lifted: true }), null);
+  assert.equal(box.decision("/w/alpha", null, { pushMode: "allow", kindRefusal: null }).allowed, true);
+  // A turnover tree earns no refusal at all.
+  assert.equal(treeKindRefusal({ tree: "/w/alpha", kind: "turnover" }), null);
   // A question that grants NOTHING (a branch creation) leaves no push grant behind: one grant, one branch creation.
   const creation = box.request({ kind: "turnover", worktree: "/w/beta", branch: "feature/x", title: "new branch", description: "d", allowed: ["once", "deny"], grants: false });
   assert.equal((await box.answer(creation.id, "once")).ok, true);
