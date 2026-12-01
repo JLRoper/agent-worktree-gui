@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rule 4 re-pointed: a landing keeps the tree, and a census to read the trees by</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  .meta code, code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; }
+  code { background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.note { border-left: 4px solid var(--warn); }
+  .quote { border-left: 3px solid var(--line); margin: 12px 0; padding: 4px 0 4px 14px; color: var(--ink); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 13px; }
+  a { color: var(--link); }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rule 4 re-pointed: a landing keeps the tree, and a census to read the trees by</h1>
+  <p class="meta">
+    Frozen at <code>agent-worktree-gui</code> version 1.203.43, branch <code>wtgui/worktreeCensus-e93424</code>,
+    base commit <code>61777305</code> (the tip of <code>20261130_2040_worktreeLayerTests</code>), 2026-12-01. This page
+    measures the change that re-points rule 4 and adds the census. The earlier page
+    <code>docs/reports/worktree-layer-rules-landed-2026-12-01.html</code> records the superseded reading of rule 4 at
+    its own commit and is not edited here.
+  </p>
+
+  <div class="card summary">
+    <p><strong>Result: a landing no longer removes the child tree.</strong> <code>rollUp</code> merges the child
+    branch into the parent and returns <code>treeKept: true</code> with the tree's path; the removal that commit
+    <code>3ed854ac</code> had wired into the same writer lock is gone. The rule 4 test now asserts that every child
+    branch's tip is contained in the parent and reports the tree count instead of requiring it to drop. A census
+    command prints every tree with its branch, parent, merge state, last commit and idle age.</p>
+  </div>
+
+  <h2>The reader's rule 4</h2>
+  <div class="quote">
+    <p>A landing leaves no implementation-kind BRANCH unmerged into the parent turnover branch. It never requires the
+    child tree to be deleted: the reader wants the trees kept after use so he can tell whether the board creates too
+    many of them.</p>
+  </div>
+  <p>The first implementation read the rule as housekeeping: <code>lib/steward.js</code> <code>landChildTree</code>
+  ran <code>git worktree remove</code> in the same writer lock as the merge, on both the fast-forward and the
+  merge-commit path. That made every landing destroy the tree the reader keeps it for. The change removes the removal
+  and leaves the merge as the whole landing.</p>
+
+  <h2>What changed</h2>
+  <table>
+    <tr><th>Area</th><th>Before (3ed854ac)</th><th>Now</th></tr>
+    <tr>
+      <td>Rule 4's subject</td>
+      <td>"a landing leaves no child tree behind"</td>
+      <td>no implementation-kind BRANCH unmerged into the parent; the tree is kept</td>
+    </tr>
+    <tr>
+      <td>The landing path</td>
+      <td><code>rollUp</code> called <code>landChildTree</code>, which unlinked junctioned directories and ran <code>git worktree remove</code> in the merge's writer lock</td>
+      <td><code>rollUp</code> merges and calls <code>keptChildTree</code>, which only reads <code>git worktree list</code>. Nothing in the landing path removes anything.</td>
+    </tr>
+    <tr>
+      <td>The landing result</td>
+      <td><code>treeRemoved</code>, <code>childWorktree</code>, <code>treeError</code></td>
+      <td><code>treeKept: true</code>, <code>childWorktree</code>, <code>treeNote</code></td>
+    </tr>
+    <tr>
+      <td>Rule 4's test</td>
+      <td>the count must fall by the number of children (4 to 2) and both tree folders must be gone</td>
+      <td>every child branch's tip is contained in the parent, each landing reports the kept tree by path, and the count is reported (4 to 4), never required to drop</td>
+    </tr>
+    <tr>
+      <td>The census</td>
+      <td>none</td>
+      <td><code>npm run census</code> (also <code>tools/worktree-census.mjs --json/--html/--repo</code>)</td>
+    </tr>
+  </table>
+
+  <h2>The landing path, line by line</h2>
+  <ul>
+    <li><code>lib/steward.js:341</code> - the roll-up list gains its fourth hard rule: never remove the child's tree,
+      because the landing is the merge.</li>
+    <li><code>lib/steward.js:362-371</code> - the RULE 4 comment states the reader's definition, records that the
+      first implementation got it wrong, and says what the trees are kept for.</li>
+    <li><code>lib/steward.js:373-379</code> - <code>keptChildTree</code>: one read of the worktree list, returning the
+      tree's path and a sentence. It has no writer and no remover behind it.</li>
+    <li><code>lib/steward.js:397-399</code> and <code>:406-407</code> - both landing methods (fast-forward and merge
+      commit) return <code>treeKept: true</code>, the child's tree path and a note.</li>
+    <li>The only removal left in <code>lib/steward.js</code> is the cleanup pass's own delete branch
+      (<code>applyPlan</code>), which is a separate confirmed act over trees it classifies LANDED, clean and
+      unlocked. It is not reached by a landing.</li>
+  </ul>
+
+  <h2>The test that pins it</h2>
+  <p>The comment at <code>test/worktree-layer-rules.test.js:188-193</code> records the ruling so a later reader does
+  not re-decide it: the drop is not the rule, the count is reported, and containment is what the test asserts. The
+  test also fails if the landing result carries <code>treeRemoved</code> again or if a child tree's folder disappears.
+  Its own report line, from the run below:</p>
+  <pre><code>rule 4: 4 tree(s) before the two landings, 4 after - reported, not required to drop (the reader ruled the drop is not the rule)
+✔ rule 4: a landing contains every child branch in the parent and keeps the trees</code></pre>
+
+  <h2>The census</h2>
+  <p>One row per worktree, with the five facts the reader asked for: the branch, the branch it was cut from (the
+  parent), whether that branch's tip is contained in the parent, the branch's last commit date, and its idle age.
+  Parents are read from the cut book first (<code>branch-parents.json</code>, written by the act that made the tree),
+  then the parent book (<code>parents.json</code>), then git's own reflog creation line; a guessed parent keeps its
+  source instead of being shown as a cut. "Merged" is <code>git rev-list --count &lt;parent&gt;..&lt;branch&gt;</code>
+  answering 0, which is exactly "the parent contains this branch's tip".</p>
+  <pre><code>npm run census
+node tools/worktree-census.mjs --json
+node tools/worktree-census.mjs --repo &lt;dir&gt; --html &lt;file&gt;
+node tools/worktree-census.mjs --no-books</code></pre>
+  <p>Implemented at <code>lib/worktree-census.js</code> (<code>parentsFromBooks</code> :32, <code>formatAge</code> :58,
+  <code>census</code> :92, <code>censusText</code> :184, <code>censusHtml</code> :208), the command at
+  <code>tools/worktree-census.mjs</code>, the npm script at <code>package.json:16</code>, and the reader-facing
+  paragraph at <code>docs/child-worktrees-and-rollups.md:244</code>. It reads only: it removes no tree, merges
+  nothing and writes no state.</p>
+  <p>Measured on this repository when the snapshot was generated: <strong>58 trees, 18 merged into their parent, 29
+  not merged, 11 with no parent or a detached HEAD</strong>. The whole table is its own page:
+  <a href="worktree-census-2026-12-01.html">worktree-census-2026-12-01.html</a>. That page names the state it
+  measured; this row's own commit was made after it, and the landing adds that commit to the parent afterwards.</p>
+
+  <h2>Gates</h2>
+  <table>
+    <tr><th>Gate</th><th>Answer</th></tr>
+    <tr>
+      <td><code>node --test test/worktree-census.test.js test/worktree-layer-rules.test.js</code></td>
+      <td><span class="pass">PASS</span> 8 tests, 8 pass, 0 fail</td>
+    </tr>
+    <tr>
+      <td><code>node --test test/steward.test.js test/verify-landed.test.js</code></td>
+      <td><span class="pass">PASS</span> 26 tests, 26 pass, 0 fail</td>
+    </tr>
+    <tr>
+      <td><code>npm run test:changed</code> (246 files)</td>
+      <td><span class="warn">2215 pass, 4 fail</span>, all four attributed: one is the inherited EPERM temp-dir
+        cleanup in an after hook (<code>test/assistant-attachment-spawn.test.js:229</code>, green alone), and three
+        files crashed only under the four-way parallel run and pass alone (<code>maintenance</code> 27,
+        <code>prompt-budget</code> 7, <code>todo-tail</code> 5). The first attempt also hung on
+        <code>test/assistant-system-briefing.test.js</code> at the runner and was cancelled after 15 minutes; the file
+        passes alone in 1s (8 tests), and the re-run used the runner's <code>--test-force-exit</code> so a leaked
+        handle cannot stall the whole gate.</td>
+    </tr>
+    <tr>
+      <td><code>npm run verify:row-chips</code></td>
+      <td><span class="pass">PASS</span> 101 checks, 0 failed</td>
+    </tr>
+    <tr>
+      <td><code>node tools/absolute-paths.mjs</code></td>
+      <td><span class="pass">clean</span> 2905 tracked files, 1431 paths in 274 allowlisted files, none new</td>
+    </tr>
+  </table>
+
+  <h2>Where it lands</h2>
+  <p>Merged locally into <code>20261130_2040_worktreeLayerTests</code> with a <code>--no-ff</code> merge commit.
+  Nothing was pushed: the parent has not landed, so a remote branch of this tree would be a branch on the shared
+  remote nobody asked for. No pull request exists.</p>
+
+  <footer>
+    <p>agent-worktree-gui 1.203.43 - branch <code>wtgui/worktreeCensus-e93424</code> - base <code>61777305</code> -
+    2026-12-01. Paths in this page are repository-relative.</p>
+  </footer>
+</main>
+</body>
+</html>
