@@ -126,36 +126,34 @@ class El {
 
 function makePage() {
   const ids = [
-    "pipeline-summary",
-    "pipeline-source",
-    "pipeline-list",
-    "pipeline-select",
-    "pipeline-flow-open",
-    "pipeline-pdl-summary",
-    "pipeline-pdl-source",
-    "pipeline-pdl-list",
-    "pipeline-pdl-pick",
-    "pipeline-pdl-repair",
-    "pipeline-pdl-repair-note",
-    "pipeline-map-open",
-    "pipeline-editor",
-  ];
+      "pipeline-summary",
+      "pipeline-source",
+      "pipeline-select",
+      "pipeline-flow-open",
+      "pipeline-pdl-summary",
+      "pipeline-pdl-source",
+      "pipeline-pdl-list",
+      "pipeline-pdl-pick",
+      "pipeline-pdl-repair",
+      "pipeline-pdl-repair-note",
+      "pipeline-map-open",
+    ];
   const page = {};
   for (const id of ids) page[id] = new El(id);
   page.getElementById = (id) => page[id] || null;
   return page;
 }
 
-// The page's own code, against the stub. `ladder` is the /api/pipelines ladder half; `pdl` is the answer this install
-// gives for the bundle, and `repaired` flips it to the seed — the same move the route makes when the import lands.
-function makePanel({ ladder = { version: 1, supported: 1, pipelines: {}, dropped: [] }, pdl = validBundle() } = {}) {
+// The page's own code, against the stub. `pdl` is the answer this install gives for the bundle; after the repair the
+// route answers with the seed's eleven, which is the same move the real import makes.
+function makePanel({ pdl = validBundle() } = {}) {
   const doc = makePage();
   const calls = { reads: 0, posts: [] };
   let current = pdl;
   const apiFetch = async (url, opts = {}) => {
     if (url === "/api/pipelines" && (!opts.method || opts.method === "GET")) {
       calls.reads += 1;
-      return { ok: true, status: 200, json: async () => ({ ...ladder, pdl: current }) };
+      return { ok: true, status: 200, json: async () => ({ pdl: current }) };
     }
     if (url === "/api/assistant/pipeline-bundle/import" && opts.method === "POST") {
       calls.posts.push(JSON.parse(opts.body));
@@ -202,14 +200,20 @@ const until = async (what, fn, tries = 200) => {
   assert.fail(`timed out waiting for ${what}`);
 };
 
-// ---------- an empty ladder and a valid bundle: the eleven are counted AND offered ----------
+// ---------- a valid bundle: the eleven are counted AND offered ----------
 
-test("an empty ladder store and a valid bundle: the tab counts eleven and the dropdown offers them", () => {
+const countOf = (pdl) => {
+  const total = pdl.pipelines.reduce((n, p) => n + p.stages.length, 0);
+  const n = pdl.pipelines.length;
+  return `${n} pipeline${n === 1 ? "" : "s"} · ${total} stage${total === 1 ? "" : "s"}${pdl.name ? ` · ${pdl.name}` : ""}`;
+};
+
+test("a valid bundle: the tab counts eleven and the dropdown offers them", () => {
   const { doc, api } = makePanel({ pdl: validBundle() });
-  api.index = { version: 1, supported: 1, pipelines: {}, dropped: [], pdl: validBundle() };
+  api.index = { pdl: validBundle() };
   api.paintPipelines();
 
-  assert.equal(doc.getElementById("pipeline-summary").textContent, "11 pipelines · 0 definitions", "the count leads with the PDL catalogue");
+  assert.equal(doc.getElementById("pipeline-summary").textContent, countOf(validBundle()), "the count is the bundle's");
   const options = optionsOf(doc);
   assert.equal(options.length, 11, "the dropdown offers the eleven PDL pipelines");
   assert.deepEqual(options, validBundle().pipelines.map((p) => `pdl:${p.id}`));
@@ -227,10 +231,10 @@ test("an empty ladder store and a valid bundle: the tab counts eleven and the dr
 test("a bundle refused for the route-less gate: the loader's sentence and the repair control", () => {
   const pdl = refusedBundle();
   const { doc, api } = makePanel({ pdl });
-  api.index = { version: 1, supported: 1, pipelines: {}, dropped: [], pdl };
+  api.index = { pdl };
   api.paintPipelines();
 
-  assert.equal(doc.getElementById("pipeline-pdl-summary").textContent, "refused — incomplete-gate", "the code is named");
+  assert.equal(doc.getElementById("pipeline-pdl-summary").textContent, "refused - incomplete-gate", "the code is named");
   const sentence = doc.getElementById("pipeline-pdl-source").textContent;
   assert.match(sentence, /gate G1 of pipeline author-review-revise declares outcomes accept, reject and no "routes" map/);
   assert.match(sentence, /the stage it follows \(review\) has 2 ways out \(H-02, H-03\)/);
@@ -247,7 +251,7 @@ test("a bundle refused for the route-less gate: the loader's sentence and the re
 test("the repair imports the seed, replaces the file, and the list appears", async () => {
   const pdl = refusedBundle();
   const { doc, api, calls } = makePanel({ pdl });
-  api.index = { version: 1, supported: 1, pipelines: {}, dropped: [], pdl };
+  api.index = { pdl };
   api.paintPipelines();
   assert.deepEqual(optionsOf(doc), [""], "the refused bundle offers nothing before the press");
 
@@ -257,7 +261,7 @@ test("the repair imports the seed, replaces the file, and the list appears", asy
 
   assert.deepEqual(calls.posts, [{ seed: true }], "the import is asked for THIS checkout's seed, and nothing else");
   assert.equal(calls.reads, 1, "the tab re-read the catalogue after the write landed");
-  assert.equal(doc.getElementById("pipeline-summary").textContent, "11 pipelines · 0 definitions");
+  assert.equal(doc.getElementById("pipeline-summary").textContent, countOf(validBundle()));
   assert.deepEqual(optionsOf(doc), validBundle().pipelines.map((p) => `pdl:${p.id}`));
   assert.equal(doc.getElementById("pipeline-pdl-summary").textContent.startsWith("11 pipelines"), true);
   assert.equal(doc.getElementById("pipeline-pdl-repair").hidden, true, "a repaired bundle needs no second press");

@@ -43,7 +43,7 @@ const FIELDS = {
   commit: "3ab0427",
   commitUrl: "https://github.com/JLRoper/agent-worktree-gui/commit/3ab0427",
   generatedAt: "2026-11-06T17:20:00Z",
-  source: "node tools/render-pipelines.mjs reading pipelines.seed.json",
+  source: "node tools/render-pipeline-map.mjs reading pipeline-bundle.seed.json",
 };
 
 // The card's own rules, as the panel writes them: selector -> declarations, whitespace collapsed.
@@ -152,7 +152,7 @@ test("resolveReportProvenance reads the commit, the remote and the live run out 
   const p = resolveReportProvenance({
     repo: dir,
     title: "A report",
-    source: "node tools/render-pipelines.mjs reading pipelines.seed.json",
+    source: "node tools/render-pipeline-map.mjs reading pipeline-bundle.seed.json",
     now: new Date("2026-11-06T17:20:00.000Z"),
     jobsFile,
   });
@@ -162,7 +162,7 @@ test("resolveReportProvenance reads the commit, the remote and the live run out 
   assert.equal(p.runId, "run_fe00a1edfef747618e0fa43c7cce5cf7", "the newest live run in THIS tree");
   assert.equal(p.thread, "wtgui-make-every-html-report-end-w-43cec3");
   assert.equal(p.generatedAt, "2026-11-06T17:20:00Z", "UTC, to the second");
-  assert.equal(p.source, "node tools/render-pipelines.mjs reading pipelines.seed.json");
+  assert.equal(p.source, "node tools/render-pipeline-map.mjs reading pipeline-bundle.seed.json");
 
   const html = reportFooter(p);
   assert.ok(html.includes(`https://github.com/JLRoper/agent-worktree-gui/commit/${sha}`), "the card links the commit it read");

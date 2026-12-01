@@ -4,8 +4,8 @@
 // shapes the panel already has and returns a string (`markup`) or an element (`render`), and it touches no other
 // piece of the page. Everything it knows comes from one of the three adapters below:
 //
-//   fromDefinition(def)   a catalogue definition (pipelines.json over pipelines.seed.json, lib/pipelines.js). Its
-//                         stages end on an `exit.check` — that check IS the notch on the connector after the stage,
+//   fromDefinition(def)   a catalogue definition (a document the caller holds; the panel's catalogue files were
+//                         removed). Its stages end on an `exit.check`: that check IS the notch on the connector after the stage,
 //                         because it is what ends the stage. A definition has no loop: its chain is `next`, another
 //                         pipeline, and the modal prints that as a fact instead of drawing it.
 //   fromBundle(pipeline)  a bundle pipeline (lib/pipeline-bundle.js): stages in order, `gates[]` following the stage

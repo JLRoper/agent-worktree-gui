@@ -1,22 +1,29 @@
 // The stage timer (docs/pipelines.md §6): a stage whose exit is the REVIEWER's answer ends its turn and registers a
-// timed re-check on the tree, which wakes the same thread — and either advances the stage or schedules the next check.
+// timed re-check on the tree, which wakes the same thread - and either the row is advanced or the next check is
+// scheduled. A pipeline is a TASK's stage sequence now (the PDL document in pipeline-bundle.seed.json); a tree carries
+// no pipeline and no rung, so the wait book holds only what the tree is WAITING on: `pipelineWait`, the `reviewRead`
+// stamped on the pull request and the `crossings` a capped loop has spent.
 //
 // What this file drives, and why each part is here rather than asserted off the source:
 //
-//   1. the model — `reviewWaitFor`, `readReviewExit`, `settleWait`, `claimWait`, `renderPrompt` — as pure functions of
+//   1. the model - `reviewWaitFor`, `readReviewExit`, `settleWait`, `claimWait`, `renderPrompt` - as pure functions of
 //      `now` and one host observation, so an hour of waiting is a number and not an hour;
-//   2. the registration — a tree on a stage that exits on `pr-comments` gets a `pipelineWait` in the DURABLE book (with
-//      the thread and the branch the wake will need), and a second settle in the same stage does not restart its clock;
-//   3. the wake — one due record, one host read, one short turn on the SAME thread carrying the NEXT stage's prompt,
-//      with the stage advanced and the wait gone. No timer, no sleep, no run held open: the whole hour is `now + 1h`;
-//   4. the next check — nothing arrived is a reschedule (1h → 2h → 4h), not a wake, and the record is not due again
+//   2. the registration - a tree whose stage exits on `pr-comments` gets a `pipelineWait` in the DURABLE book (with the
+//      document, the stage, the thread and the branch the wake will need), and a second settle in the same stage does
+//      not restart its clock;
+//   3. the wake - one due record, one host read, one short turn on the SAME thread carrying the NEXT stage's prompt,
+//      with the wait gone and the loop's crossing counted. No timer, no sleep, no run held open: the whole hour is
+//      `now + 1h`;
+//   4. the next check - nothing arrived is a reschedule (1h -> 2h -> 4h), not a wake, and the record is not due again
 //      until its own interval has passed;
-//   5. the failures that must not wake or must not advance twice — a second claim, a host read that throws, a PR that
-//      was merged or declined, a stage whose prompt cannot be rendered;
-//   6. the two host payloads, normalised once (lib/pipelines.js `observeGithubPr` / `observeBitbucketPr`) so the
-//      decision above is exercised without a network.
+//   5. the failures that must not wake or must not advance twice - a second claim, a host read that throws, a PR that
+//      was merged or declined, a prompt that cannot be rendered;
+//   6. the two host payloads, normalised once (`observeGithubPr` / `observeBitbucketPr`) so the decision above is
+//      exercised without a network;
+//   7. the resolution with NO record: `pipelineDefinitionOf` reads the WAIT's own `pipeline` from the PDL bundle and
+//      nothing else, so a job record's stale `pipeline` field is harmless.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -30,7 +37,6 @@ import {
   WAIT_FIRST_MS,
   WAIT_MAX_MS,
   HOLD_OWNER_MS,
-  advanceStage,
   claimWait,
   isRunWait,
   observeBitbucketPr,
@@ -45,7 +51,7 @@ import {
   waitDueAt,
   waitIsDue,
   waitKind,
-  PipelineRecords,
+  TreeWaits,
 } from "../lib/pipelines.js";
 import { parseBundle, pipelineById } from "../lib/pipeline-bundle.js";
 
@@ -59,15 +65,18 @@ const iso = (ms) => new Date(ms).toISOString();
 const TREE = "c:/repo/.worktrees/build-the-stage-timer-0b37d7";
 const THREAD = "wtgui/build-the-stage-timer-0b37d7";
 const BRANCH = "wtgui/build-the-stage-timer-0b37d7";
-// The review loop ships as a PDL document now (pipeline-bundle.seed.json), not as a ladder definition.
+const WAITS_FILE = "tree-waits.json";
+// The review loop ships as a PDL document in pipeline-bundle.seed.json. Every Jobs-driven test below reads its stage
+// and its gate from that document, because that is the only place a pipeline is defined now.
 const BUNDLE = fileURLToPath(new URL("../pipeline-bundle.seed.json", import.meta.url));
+const SEED_DOC = JSON.parse(readFileSync(BUNDLE, "utf8"));
+const REVIEW_LOOP = "sefl-review-loop";
 
-// The review loop this panel ships (pipelines.seed.json's `sefl-review-loop`), cut down to the stages a wait touches:
-// a `wait` that exits on `pr-comments`, the `address` its wake starts, and the `approve`/`merge` after it.
+// The ladder-shaped fixture for the PURE model tests only: `reviewWaitFor` reads a stage's own `exit`, and a caller
+// may still hand one in. Nothing here is a catalogue the panel reads any more.
 const LOOP = {
-  id: "sefl-review-loop",
-  kind: "turnover",
-  title: "SEFL review loop",
+  id: "a-definition-with-an-exit",
+  title: "A definition with an exit",
   stages: [
     { id: "pr", title: "Open the pull request", prompt: "open the PR for {{branch}}", exit: { check: "pr-open" } },
     { id: "wait", title: "Wait for the reviewer", prompt: "read once and end the turn", exit: { check: "pr-comments" } },
@@ -75,33 +84,16 @@ const LOOP = {
     { id: "approve", title: "Wait for the approval at the head", prompt: "wait for the approval at {{sha}}", exit: { check: "pr-approved" } },
     { id: "merge", title: "Merge", prompt: "merge {{branch}}", exit: { check: "pr-merged" } },
   ],
-  order: ["pr", "wait", "address", "approve", "merge"],
-  next: null,
 };
-const CATALOGUE = { get: (id) => (String(id) === LOOP.id ? LOOP : null) };
 
-// The SAME loop with the graph the shipped document draws (H-04 wait → address as a capped loop, H-05 back to wait,
-// H-06 on to approve), plus the gate that names the comment check. The ladder fixture above has no handoffs, which is
-// why the sweep's reading-order fallback still covers it; these tests are what hold the timer to the SAME rail the
-// driver walks when a definition DOES draw one.
-const GRAPHED = {
-  ...LOOP,
-  id: "sefl-review-loop-graphed",
-  gates: [{ id: "G4", after: "wait", verifiedBy: "pr-comments" }],
-  handoffs: [
-    { id: "H-03", from: "pr", to: "wait", kind: "sequence" },
-    { id: "H-04", from: "wait", to: "address", kind: "loop", cap: "3 rounds" },
-    { id: "H-05", from: "address", to: "wait", kind: "sequence" },
-    { id: "H-06", from: "wait", to: "approve", kind: "sequence" },
-    { id: "H-07", from: "approve", to: "merge", kind: "sequence" },
-  ],
-};
-const GRAPHED_CATALOGUE = { get: (id) => (String(id) === GRAPHED.id ? GRAPHED : null) };
-
+// The review wait a tree's stage holds. `pipeline` is REQUIRED now: it is the one durable field that says which
+// document the stage came from, because the tree record has no id to fall back on.
 function waitRecord(over = {}) {
   return {
     stage: "wait",
     check: "pr-comments",
+    pipeline: REVIEW_LOOP,
+    gate: "G4",
     who: [],
     thread: THREAD,
     branch: BRANCH,
@@ -116,31 +108,33 @@ function waitRecord(over = {}) {
   };
 }
 
-// A tree in the durable book, on the `wait` stage of the review loop, with the record the panel would have written.
-function board(t, { stage = "wait", wait = waitRecord(), recordOver = {}, onStageSettled = null, catalogue = CATALOGUE, config = {} } = {}) {
+// A tree in the durable wait book, with the record the panel would have written. `bundle` is an optional edit to a
+// copy of the seed, written into the fixture's own temp file, for the one case a shipped prompt cannot express (an
+// empty hole).
+function board(t, { wait = waitRecord(), recordOver = {}, bundle = null, onStageSettled = null, config = {} } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-wait-"));
-  const records = new PipelineRecords({ file: path.join(dir, "pipeline-records.json") });
-  const jobs = new Jobs({ config: { jobsFile: path.join(dir, "jobs.json"), defaultCwd: dir, ...config }, onLog: () => {}, onStageSettled });
-  jobs.pipelineRecords = records;
-  jobs.pipelines = catalogue;
-  const record = {
-    id: LOOP.id,
-    stage,
-    since: iso(T0),
-    history: [{ from: "turnover", to: "turnover", stage, at: iso(T0), by: "stage", why: "test" }],
-    ...(wait ? { pipelineWait: wait } : {}),
-    ...recordOver,
-  };
-  assert.ok(records.set(TREE, record), "the fixture's own record must be written");
+  let bundleFile = BUNDLE;
+  if (typeof bundle === "function") {
+    const doc = JSON.parse(JSON.stringify(SEED_DOC));
+    bundle(doc);
+    bundleFile = path.join(dir, "pipeline-bundle.json");
+    writeFileSync(bundleFile, JSON.stringify(doc, null, 2), "utf8");
+  }
+  const records = new TreeWaits({ file: path.join(dir, WAITS_FILE) });
+  const jobs = new Jobs({ config: { jobsFile: path.join(dir, "jobs.json"), defaultCwd: dir, pipelineBundleFile: bundleFile, ...config }, onLog: () => {}, onStageSettled });
+  jobs.treeWaits = records;
+  const record = { ...(wait ? { pipelineWait: wait } : {}), ...recordOver };
+  if (wait || Object.keys(recordOver).length) assert.ok(records.set(TREE, record), "the fixture's own record must be written");
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
   return { dir, records, jobs };
 }
 
+const onDisk = (dir) => JSON.parse(readFileSync(path.join(dir, WAITS_FILE), "utf8"));
+
 // ---- §6.1 the model ----------------------------------------------------------------------------------------------
 test("reviewWaitFor: only the reviewer's three exits seed a wait, and reviewers-exact carries its who", () => {
-  // The timer reads a LADDER definition's `stage.exit.check`. The seed ships no ladder definition any more — the review
-  // loop is a PDL document, and a PDL stage carries an artifact, not an exit — so the shape is the fixture's, and the
-  // PDL document is checked below for the stages the conversion had to keep.
+  // A definition may still state an exit on the stage itself; the shipped PDL document states it on the GATE after
+  // the stage, checked below. `reviewWaitFor` reads both, one fact, two documents.
   const loop = LOOP;
 
   const wait = reviewWaitFor(loop.stages.find((s) => s.id === "wait"), { at: iso(T0), lastSeen: iso(T0 - HOUR), thread: THREAD, branch: BRANCH });
@@ -152,7 +146,7 @@ test("reviewWaitFor: only the reviewer's three exits seed a wait, and reviewers-
   assert.equal(wait.branch, BRANCH, "and the branch, because a day from now there is no card left to ask");
   assert.equal(wait.lastSeen, iso(T0 - HOUR));
 
-  assert.equal(reviewWaitFor(loop.stages.find((s) => s.id === "branch")), null, "a branch-name exit is the worker's own progress");
+  assert.equal(reviewWaitFor(loop.stages.find((s) => s.id === "pr")), null, "pr-open is the worker's own progress");
   assert.equal(reviewWaitFor(loop.stages.find((s) => s.id === "merge")), null, "pr-merged is not a reviewer's answer");
   assert.equal(reviewWaitFor({ id: "x", exit: { check: "pr-approved" } }).check, "pr-approved");
   const exact = reviewWaitFor({ id: "r", exit: { check: "reviewers-exact", who: ["code_review_java"] } });
@@ -160,24 +154,23 @@ test("reviewWaitFor: only the reviewer's three exits seed a wait, and reviewers-
   assert.equal(reviewWaitFor(null), null);
 
   // The conversion kept the stages the timer is about: the PDL document carries the same seven ids, in the same order,
-  // and the wait stage's instruction is the sentence the ladder shipped. What it does NOT carry is `exit` — a PDL stage
-  // names the artifact it writes, not the check that ends it - so the timer reads the GATE after the stage instead
-  // (`reviewGateFor`), and the same closed vocabulary comes back. One fact, two documents; see reviewWaitFor's comment.
-  const pdl = JSON.parse(readFileSync(BUNDLE, "utf8")).pipelines.find((p) => p.id === "sefl-review-loop");
+  // and the wait stage's instruction is the sentence the old definition shipped. What it does NOT carry is `exit` - a
+  // PDL stage names the artifact it writes, not the check that ends it - so the timer reads the GATE after the stage
+  // instead (`reviewGateFor`), and the same closed vocabulary comes back.
+  const pdl = SEED_DOC.pipelines.find((p) => p.id === REVIEW_LOOP);
   assert.ok(pdl, "the review loop ships in the PDL bundle");
   assert.deepEqual(pdl.stages.map((s) => s.id), ["branch", "push", "pr", "wait", "address", "approve", "merge"]);
   assert.match(pdl.stages.find((s) => s.id === "wait").prompt, /END the turn/);
-  assert.equal(pdl.stages.find((s) => s.id === "wait").exit, undefined, "a PDL stage carries no ladder exit");
 
   const waited = pdl.stages.find((s) => s.id === "wait");
   const gate = reviewGateFor(pdl, "wait");
   assert.equal(gate.id, "G4", "the gate after wait is what names the reviewer's check");
-  assert.equal(reviewExitOf(waited, gate).check, "pr-comments", "the gate's verified_by is the SAME fact the ladder put on the exit");
+  assert.equal(reviewExitOf(waited, gate).check, "pr-comments", "the gate's verified_by is the SAME fact the stage exit carries");
   assert.equal(reviewExitOf(waited, null), null, "the stage alone names no review: a document read without its gates registers nothing");
   assert.equal(reviewGateFor(pdl, "address"), null, "G5 verifies `pushed`: the answer stage ends on the worker's own work");
   const seeded = reviewWaitFor(waited, { at: iso(T0), lastSeen: iso(T0 - HOUR), thread: THREAD, branch: BRANCH, pipeline: pdl.id, gate });
   assert.equal(seeded.check, "pr-comments");
-  assert.equal(seeded.pipeline, pdl.id, "the wait names the document its stage belongs to, so a tree cut `local` can still be read");
+  assert.equal(seeded.pipeline, pdl.id, "the wait names the document its stage belongs to");
   assert.equal(seeded.gate, "G4");
   // A gate the document ROUTES is its own two-outcome decision, not a wait: the same exclusion `reviewEdgeOutOf` makes.
   const routed = { ...pdl, gates: [{ ...gate, decision: { routes: { passed: "approve", failed: null } } }] };
@@ -224,7 +217,7 @@ test("readReviewExit: an answer advances it; quiet, unreadable and an older appr
   assert.equal(readReviewExit({ check: "pr-open" }, obs({})).cannotTell, true, "an exit that is not a review exit is refused by name");
 });
 
-test("settleWait: 1h → 2h → 4h, capped, with one status wake after six quiet hours and never a second", () => {
+test("settleWait: 1h -> 2h -> 4h, capped, with one status wake after six quiet hours and never a second", () => {
   let wait = waitRecord();
   const quietOutcome = { ok: true, advanced: false, closed: null, cannotTell: false, seen: iso(T0 - HOUR / 2), why: "nothing newer" };
 
@@ -237,7 +230,7 @@ test("settleWait: 1h → 2h → 4h, capped, with one status wake after six quiet
   wait = first.wait;
 
   const second = settleWait(wait, { now: T0 + 3 * HOUR, outcome: quietOutcome });
-  assert.equal(second.wait.every, 4 * HOUR, "2h → 4h");
+  assert.equal(second.wait.every, 4 * HOUR, "2h -> 4h");
   const third = settleWait(second.wait, { now: T0 + 7 * HOUR, outcome: quietOutcome });
   assert.equal(third.wait.every, WAIT_MAX_MS, "capped at four hours");
   assert.equal(third.quiet, true, "six quiet hours since the wait began is the one status wake");
@@ -282,40 +275,47 @@ test("renderPrompt: the closed holes are filled, and an empty or unknown one ref
 test("a settle on a review-waiting stage writes the timed re-check onto the TREE, and does not restart its clock", (t) => {
   const { dir, records, jobs } = board(t, { wait: null });
   const card = { ownerPath: TREE, thread: THREAD, branch: BRANCH };
+  // A PDL row arrives at the stage with the run's hold already written: that hold is what names the document and the
+  // stage, because the tree has neither.
+  jobs.holdPipelineStageRun({ tree: TREE, pipeline: REVIEW_LOOP, stage: "wait", visit: 1, thread: THREAD, job: "job-1", at: iso(T0 - 30 * 60_000) });
 
   const wait = jobs.registerPipelineWait(card, { now: T0 });
-  assert.ok(wait, "the stage's exit is the reviewer's answer, so the panel waits");
+  assert.ok(wait, "the gate after the wait stage names the reviewer's answer, so the panel waits");
   assert.equal(wait.check, "pr-comments");
+  assert.equal(wait.stage, "wait");
+  assert.equal(wait.pipeline, REVIEW_LOOP, "the wait carries the document: a tree has no id to name it");
+  assert.equal(wait.gate, "G4");
   assert.equal(wait.at, iso(T0));
   assert.equal(wait.thread, THREAD);
   assert.equal(wait.branch, BRANCH);
-  assert.equal(wait.lastSeen, iso(T0), "the stage began at T0, so events newer than its own entry are what it looks for");
+  assert.equal(wait.lastSeen, iso(T0 - 30 * 60_000), "the clock is the stage's entry (the hold), not the registration");
 
   // Durable on the tree, not only in memory: this is the record a restart and a second panel read.
-  const onDisk = JSON.parse(readFileSync(path.join(dir, "pipeline-records.json"), "utf8"));
-  assert.equal(onDisk.trees[TREE].pipelineWait.check, "pr-comments");
-  assert.equal(onDisk.trees[TREE].pipelineWait.thread, THREAD);
-  assert.equal(onDisk.trees[TREE].stage, "wait", "registering a wait never moves the stage by itself");
+  const onDiskWait = onDisk(dir).trees[TREE].pipelineWait;
+  assert.equal(onDiskWait.check, "pr-comments");
+  assert.equal(onDiskWait.thread, THREAD);
+  assert.equal(onDiskWait.pipeline, REVIEW_LOOP);
 
   // A second turn in the same stage keeps the clock: restarting the hour on every turn is how a wait never fires.
   const again = jobs.registerPipelineWait(card, { now: T0 + 10 * 60_000 });
-  assert.equal(again.at, iso(T0), "the clock is the stage's, not the turn's");
+  assert.equal(again.at, iso(T0), "the clock is the wait's, not the turn's");
 
-  // A stage that ends on its own work registers nothing at all.
-  records.set(TREE, { id: LOOP.id, stage: "merge", since: iso(T0), history: [] });
-  assert.equal(jobs.registerPipelineWait(card, { now: T0 }), null, "pr-merged is not a reviewer's answer");
-  assert.equal(jobs.pipelineRecordFor(TREE).pipelineWait, undefined);
+  // A stage that ends on its own work registers nothing at all: G5 verifies `pushed`.
+  jobs.holdPipelineStageRun({ tree: TREE, pipeline: REVIEW_LOOP, stage: "address", visit: 1, thread: THREAD, job: "job-2", at: iso(T0) });
+  assert.equal(jobs.registerPipelineWait({ ownerPath: TREE, thread: THREAD }, { now: T0 }), null, "pr-pushed is not a reviewer's answer");
+  assert.equal(jobs.waitRecordFor(TREE).pipelineWait.stage, "address", "and the hold it was reading is left in force");
 
   // A card with no tree (the board's own assistant) is never a pipeline wait.
   assert.equal(jobs.registerPipelineWait({ thread: "assistant" }, { now: T0 }), null);
+  assert.ok(records.get(TREE, { fresh: true }), "the book is still there");
 });
 
-// ---- §6.3 the wake that advances a stage, with no sleep -----------------------------------------------------------
+// ---- §6.3 the wake that advances a stage, with no sleep ----------------------------------------------------------
 test("a due wake reads the PR once and ADVANCES the stage with the next stage's prompt on the SAME thread", async (t) => {
   const { records, jobs } = board(t);
   const woke = [];
   const reads = [];
-  const now = T0 + WAIT_FIRST_MS; // one hour later — a number, never a sleep
+  const now = T0 + WAIT_FIRST_MS; // one hour later, a number and never a sleep
 
   const out = await jobs.sweepPipelineWaits({
     now,
@@ -327,76 +327,63 @@ test("a due wake reads the PR once and ADVANCES the stage with the next stage's 
       woke.push(turn);
       return { ok: true, job: { id: "wake1" } };
     },
-    promptValues: ({ wait }) => ({ branch: wait.branch, project: "agent-worktree-gui", pr: 312 }),
   });
 
   assert.equal(reads.length, 1, "one due record is one host read");
   assert.equal(out.advanced, 1);
   assert.equal(out.woke, 1, "the advance is a turn, and it was started");
 
-  // The stage moved, the wait is gone, and the history records the hop as a path (§3).
+  // The wait is gone with the hop, and the loop crossing is counted on the record, so the cap is real.
   const record = records.get(TREE, { fresh: true });
-  assert.equal(record.stage, "address", "the comment advanced wait → address");
   assert.equal(record.pipelineWait, undefined, "the wait is gone with the hop");
-  assert.equal(record.history.at(-1).stage, "address");
-  assert.equal(record.history.at(-1).by, "stage");
-  assert.match(record.history.at(-1).why, /a comment arrived/);
+  assert.equal(record.crossings["H-04"], 1, "the timer counts the crossing it took");
+  assert.equal(record.stage, undefined, "there is no rung to move: the row's own pipelineRun.stage is the driver's");
 
-  // One wake, on the same thread, carrying the NEXT stage's prompt with its hole filled — and the reason in one line.
+  // One wake, on the same thread, carrying the NEXT stage's prompt - and the reason in one line.
   assert.equal(woke.length, 1);
   assert.equal(woke[0].thread, THREAD);
   assert.match(woke[0].text, /exited: a comment arrived/);
-  assert.match(woke[0].text, new RegExp(`answer the new comments on ${BRANCH} and push`), "the address stage's own instruction, rendered");
+  assert.match(woke[0].text, /For each new comment on the PR for/, "the address stage's own instruction, rendered");
   assert.ok(!woke[0].text.includes("{{branch}}"), "no hole is handed to the worker");
-  assert.match(woke[0].displayPrompt, /address: a comment arrived/);
+  assert.match(woke[0].displayPrompt, /sefl-review-loop · address: a comment arrived/);
   assert.equal(jobs.jobs.size, 0, "the sweep itself starts no card and holds no run: the wake is the turn");
 });
 
-// ---- §6.3b gap 5.1: the timer advances through the rail ------------------------------------------------------------
-// A wait stage draws TWO ways out, and the kind order takes the approval unless the review's own fact is read first.
-// These tests are the timer's half of the rail: a comment newer than lastSeen must take H-04 to the answer stage,
-// the answer stage returns by H-05, and the fourth crossing is refused by H-04's cap.
+// ---- §6.3b the rail: H-04 to the answer, H-05 back to wait ------------------------------------------------------
 const commentAt = (at) => ({ ok: true, pr: { number: 312, state: "OPEN", headRefOid: "a".repeat(40), reviewers: [], comments: [{ at }], approvals: [] } });
 
 test("a comment newer than lastSeen takes H-04 to the answer stage, not H-06 to approve; H-05 returns it to wait", async (t) => {
-  const { records, jobs } = board(t, { catalogue: GRAPHED_CATALOGUE, recordOver: { id: GRAPHED.id } });
+  const { records, jobs } = board(t);
   const woke = [];
 
   const out = await jobs.sweepPipelineWaits({
     now: T0 + WAIT_FIRST_MS,
     readReview: () => commentAt(iso(T0 + HOUR / 2)),
     wake: (turn) => (woke.push(turn), { ok: true, job: { id: "wake1" } }),
-    promptValues: ({ wait }) => ({ branch: wait.branch, project: "agent-worktree-gui", pr: 312 }),
   });
 
   assert.equal(out.advanced, 1);
   const record = records.get(TREE, { fresh: true });
-  assert.equal(record.stage, "address", "a comment newer than lastSeen routes to the answer stage, ahead of any approval");
   assert.equal(record.crossings["H-04"], 1, "the timer counts the crossing it took, or the cap is not real");
-  assert.equal(record.history.at(-1).stage, "address");
-  assert.match(record.history.at(-1).why, /a comment arrived/);
   assert.equal(woke.length, 1);
-  assert.match(woke[0].text, new RegExp(`answer the new comments on ${BRANCH} and push`), "the answer stage's own instruction");
+  assert.match(woke[0].text, /For each new comment on the PR for/, "the answer stage's own instruction");
 
   // The answer stage returns to wait on the rail's own edge, and the next wait is the one that can take an approval.
-  const back = nextStageOf(GRAPHED, record);
+  const PDL_LOOP = pipelineById(parseBundle(SEED_DOC).bundle, REVIEW_LOOP);
+  const back = nextStageOf(PDL_LOOP, { stage: "address", crossings: record.crossings });
   assert.equal(back.ok, true);
   assert.equal(back.stage.id, "wait");
   assert.equal(back.handoff.id, "H-05", "address rejoins at wait; nothing else is reachable from it");
 });
 
 test("H-04 is crossed at most three times; the fourth comment closes the wait instead of looping again", async (t) => {
-  const { records, jobs } = board(t, { catalogue: GRAPHED_CATALOGUE, recordOver: { id: GRAPHED.id } });
+  const { records, jobs } = board(t);
   const woke = [];
   // Each round reseeds the wait the way the driver's own pass would after address -> wait, carrying the crossings the
   // timer wrote. The comment is always newer than that round's lastSeen.
   const round = (n, lastSeen, crossings) => {
     const now = T0 + n * WAIT_FIRST_MS;
     records.set(TREE, {
-      id: GRAPHED.id,
-      stage: "wait",
-      since: iso(now - WAIT_FIRST_MS),
-      history: [],
       ...(crossings ? { crossings: { ...crossings } } : {}),
       pipelineWait: waitRecord({ at: iso(now - WAIT_FIRST_MS), lastSeen }),
     });
@@ -404,7 +391,6 @@ test("H-04 is crossed at most three times; the fourth comment closes the wait in
       now,
       readReview: () => commentAt(iso(now - WAIT_FIRST_MS / 2)),
       wake: (turn) => (woke.push(turn), { ok: true }),
-      promptValues: () => ({ branch: BRANCH }),
     });
   };
 
@@ -419,24 +405,22 @@ test("H-04 is crossed at most three times; the fourth comment closes the wait in
   assert.equal(fourth.advanced, 0, "a fourth crossing is past the cap");
   assert.equal(fourth.refused, 1);
   assert.equal(woke.length, 3, "the fourth comment wakes nobody");
-  const held = records.get(TREE, { fresh: true });
-  assert.equal(held.stage, "wait", "the row stops where it is, for a person");
-  assert.equal(held.pipelineWait, undefined, "and the wait is closed, so no tick keeps asking the same question");
+  assert.equal(records.get(TREE, { fresh: true }).pipelineWait, undefined, "the wait is closed, so no tick keeps asking the same question");
 });
 
 // ---- §6.4 the next check, and nothing else -----------------------------------------------------------------------
-test("nothing arrived: no run, the next check is scheduled (1h → 2h) and is not due before it", async (t) => {
+test("nothing arrived: no run, the next check is scheduled (1h -> 2h) and is not due before it", async (t) => {
   const { records, jobs } = board(t);
   const woke = [];
   const quietRead = { ok: true, pr: { number: 312, state: "OPEN", headRefOid: "e".repeat(40), reviewers: [], comments: [{ at: iso(T0 - HOUR) }], approvals: [] } };
 
-  const first = await jobs.sweepPipelineWaits({ now: T0 + WAIT_FIRST_MS, readReview: () => quietRead, wake: (turn) => (woke.push(turn), { ok: true }), promptValues: () => ({ branch: BRANCH }) });
+  const first = await jobs.sweepPipelineWaits({ now: T0 + WAIT_FIRST_MS, readReview: () => quietRead, wake: (turn) => (woke.push(turn), { ok: true }) });
   assert.equal(first.rescheduled, 1);
   assert.equal(first.woke, 0, "a quiet reviewer costs a tick, not a turn");
   assert.equal(woke.length, 0);
 
   const after = records.get(TREE, { fresh: true });
-  assert.equal(after.stage, "wait", "nothing arrived, so the stage stays");
+  assert.equal(after.pipelineWait.stage, "wait", "nothing arrived, so the stage stays");
   assert.equal(after.pipelineWait.every, 2 * HOUR, "the backoff doubled");
   assert.equal(after.pipelineWait.attempts, 1);
   assert.equal(after.pipelineWait.at, iso(T0 + WAIT_FIRST_MS));
@@ -458,15 +442,14 @@ test("a host read that throws (or a second claim) never advances the stage and n
       throw new Error("ECONNRESET from git.sefl.com");
     },
     wake: (turn) => (woke.push(turn), { ok: true }),
-    promptValues: () => ({ branch: BRANCH }),
   });
   assert.equal(out.advanced, 0);
   assert.equal(out.rescheduled, 1, "fail-closed: the stage stays and is re-checked");
-  assert.equal(woke.length, 0, "a check that cannot be read does not exit the stage — and does not wake a worker to guess");
-  assert.equal(records.get(TREE, { fresh: true }).stage, "wait");
+  assert.equal(woke.length, 0, "a check that cannot be read does not exit the stage, and does not wake a worker to guess");
+  assert.equal(records.get(TREE, { fresh: true }).pipelineWait.stage, "wait");
 
   // A record already claimed a minute ago is not claimed again: two ticks meeting one hour cannot double-wake.
-  records.set(TREE, { id: LOOP.id, stage: "wait", since: iso(T0), history: [], pipelineWait: waitRecord({ at: iso(T0), claimedAt: iso(T0 + WAIT_FIRST_MS - 60_000) }) });
+  records.set(TREE, { pipelineWait: waitRecord({ at: iso(T0), claimedAt: iso(T0 + WAIT_FIRST_MS - 60_000) }) });
   const claimed = await jobs.sweepPipelineWaits({ now: T0 + WAIT_FIRST_MS, readReview: () => ({ ok: true, pr: { state: "OPEN", comments: [{ at: iso(T0 + HOUR / 2) }], approvals: [], reviewers: [] } }), wake: (turn) => (woke.push(turn), { ok: true }) });
   assert.equal(claimed.wanted, 1);
   assert.equal(claimed.advanced, 0);
@@ -486,26 +469,22 @@ test("a merged PR closes the wait, and a prompt whose hole is empty refuses to a
   assert.equal(records.get(TREE, { fresh: true }).pipelineWait, undefined, "the wait is closed, not re-checked forever");
 
   // The next stage needs {{desc}}, which nothing in this fixture can resolve: the tree must NOT advance into a prompt
-  // the worker cannot act on — §1.4 — and it must stay on the stage to be re-checked.
-  const noHole = LOOP.stages.find((s) => s.id === "address");
-  noHole.prompt = "answer {{desc}} on {{branch}}";
-  try {
-    records.set(TREE, { id: LOOP.id, stage: "wait", since: iso(T0), history: [], pipelineWait: waitRecord() });
-    const refused = await jobs.sweepPipelineWaits({
-      now: T0 + WAIT_FIRST_MS,
-      readReview: () => ({ ok: true, pr: { number: 312, state: "OPEN", headRefOid: "1".repeat(40), reviewers: [], comments: [{ at: iso(T0 + HOUR / 2) }], approvals: [] } }),
-      wake: (turn) => (woke.push(turn), { ok: true }),
-      promptValues: ({ wait }) => ({ branch: wait.branch }),
-    });
-    assert.equal(refused.advanced, 0);
-    assert.equal(refused.refused, 1);
-    assert.equal(woke.length, 0);
-    const rec = records.get(TREE, { fresh: true });
-    assert.equal(rec.stage, "wait");
-    assert.ok(rec.pipelineWait, "the wait is kept: the tree is re-checked, not abandoned");
-  } finally {
-    noHole.prompt = "answer the new comments on {{branch}} and push";
-  }
+  // the worker cannot act on (§1.4), and the wait must be kept so the tree is re-checked.
+  const hole = board(t, {
+    bundle: (doc) => {
+      doc.pipelines.find((p) => p.id === REVIEW_LOOP).stages.find((s) => s.id === "address").prompt = "answer {{desc}} on {{branch}}";
+    },
+  });
+  const refused = await hole.jobs.sweepPipelineWaits({
+    now: T0 + WAIT_FIRST_MS,
+    readReview: () => ({ ok: true, pr: { number: 312, state: "OPEN", headRefOid: "1".repeat(40), reviewers: [], comments: [{ at: iso(T0 + HOUR / 2) }], approvals: [] } }),
+    wake: (turn) => (woke.push(turn), { ok: true }),
+    promptValues: ({ wait }) => ({ branch: wait.branch }),
+  });
+  assert.equal(refused.advanced, 0);
+  assert.equal(refused.refused, 1);
+  assert.equal(woke.length, 0);
+  assert.ok(hole.records.get(TREE, { fresh: true }).pipelineWait, "the wait is kept: the tree is re-checked, not abandoned");
 });
 
 test("a DECLINED read is stamped on the tree's record and outlives the wait it closes", async (t) => {
@@ -549,7 +528,7 @@ test("six quiet hours is ONE status wake that does not advance the stage", async
   assert.match(woke[0].text, /nothing from the reviewer in six hours/);
   assert.match(woke[0].text, /do not poll/, "and the wake tells the worker to end the turn, not to wait");
   const rec = records.get(TREE, { fresh: true });
-  assert.equal(rec.stage, "wait", "a status wake is a sentence, not an advance");
+  assert.equal(rec.pipelineWait.stage, "wait", "a status wake is a sentence, not an advance");
   assert.equal(rec.pipelineWait.quietWakeSent, true);
   assert.equal(rec.pipelineWait.every, 4 * HOUR, "and it does not reset the backoff");
 
@@ -593,8 +572,7 @@ test("the host payloads normalise into one observation: GitHub's reviews and Bit
   assert.equal(readReviewExit({ check: "reviewers-exact", who: ["code_review_java"] }, bb).advanced, false, "a second reviewer is not exact");
 
   // The SAME host, in the shape it ACTUALLY sends: reviewers under `user`, and `createdDate`/`approvedAt` as epoch
-  // milliseconds numbers. The fixture above is ISO and top-level names, which is why a live comment read as "no
-  // comment carries a timestamp yet" and a live reviewer list read as empty. Both shapes must answer the same way.
+  // milliseconds numbers.
   const liveRecord = {
     id: 7,
     state: "OPEN",
@@ -686,20 +664,15 @@ test("the cut writes the hold; a live run keeps it, and the settle hands the row
   assert.equal(calls.length, 1, "the stage is started once, never twice");
 });
 
-// The settle lag (docs/reviews/ping-pong-round-6-2026-11-08.html, "The settle lags the run by about a minute"): the
-// drafter's run ended at 22:58:31.719Z and the stage settled at 22:59:23.923Z — 52.2 s, because the hold's only owner
-// was the panel's MINUTE ticker. The run's own end is the event the hold was written for, so the settle now asks the
-// sweep at once. This test drives the hook the way server.js wires it: the stamp fires the hook, the hook runs the
-// one sweep, and the row is advanced on the settle's own instant — no clock, no night's wait.
-test("a run's end asks the sweep AT ONCE — the stage does not wait for the next minute", async (t) => {
+// The settle lag (docs/reviews/ping-pong-round-6-2026-11-08.html): the run's own end is the event the hold was written
+// for, so the settle asks the sweep at once. This test drives the hook the way server.js wires it.
+test("a run's end asks the sweep AT ONCE, so the stage does not wait for the next minute", async (t) => {
   const never = () => {
     throw new Error("a hold reads the job store, never the host");
   };
   const calls = [];
   let advanced = 0;
   let jobs = null;
-  // What server.js does with the hook: `void tickPipelineWaits()`. The sweep is given the SETTLE's instant, so this
-  // test cannot pass by waiting for a later clock.
   const kick = (info) => {
     calls.push(info);
     void jobs
@@ -716,7 +689,7 @@ test("a run's end asks the sweep AT ONCE — the stage does not wait for the nex
   const made = board(t, { wait: null, onStageSettled: kick });
   jobs = made.jobs;
   const stamp = T0 + 1000;
-  jobs.holdPipelineStageRun({ tree: TREE, pipeline: LOOP.id, stage: "wait", visit: 1, thread: THREAD, job: "job-7", at: iso(T0) });
+  jobs.holdPipelineStageRun({ tree: TREE, pipeline: REVIEW_LOOP, stage: "wait", visit: 1, thread: THREAD, job: "job-7", at: iso(T0) });
   jobs.jobs.set("job-7", { id: "job-7", thread: THREAD, status: "done" });
 
   const stored = jobs.stampPipelineHold({ id: "job-7", thread: THREAD, worktreePath: TREE }, { now: stamp });
@@ -766,65 +739,66 @@ test("a newer hold is never cleared by a sweep that read the older one", async (
 });
 
 test("the hold is read back out of the file, so a restart waits on the same run rather than starting the stage", (t) => {
-  const { dir, records, jobs } = board(t, { wait: null });
+  const { dir, jobs } = board(t, { wait: null });
   jobs.holdPipelineStageRun({ tree: TREE, pipeline: "ping-pong", stage: "draft", visit: 1, thread: THREAD, job: "job-9", at: iso(T0) });
   // A second book over the same file is a restarted panel: nothing of the first process is in memory here.
-  const restarted = new PipelineRecords({ file: path.join(dir, "pipeline-records.json") });
+  const restarted = new TreeWaits({ file: path.join(dir, WAITS_FILE) });
   const back = restarted.get(TREE, { fresh: true });
   assert.equal(back.pipelineWait.kind, "run");
   assert.equal(back.pipelineWait.job, "job-9");
   assert.equal(back.pipelineWait.settledAt, null, "a restart between the cut and the settle sees a live hold");
 });
 
-// ---- §6.6 the seed's own review loop is the shape this was built for ---------------------------------------------
-test("the wait's advance keeps the definition and appends one hop, so wait → address → wait is a path", () => {
-  const at = iso(T0);
-  const waiting = advanceStage({ id: LOOP.id, stage: "pr", since: at, history: [{ from: "turnover", to: "turnover", stage: "pr", at, by: "stage" }] }, { kind: "turnover", stage: "wait", at, why: "pr-open matched" });
-  const addressed = advanceStage(waiting, { kind: "turnover", stage: "address", at, why: "a comment arrived" });
-  const back = advanceStage(addressed, { kind: "turnover", stage: "wait", at, why: "the comment was answered" });
-  assert.equal(back.id, LOOP.id);
-  assert.deepEqual(back.history.map((h) => h.stage), ["pr", "wait", "address", "wait"]);
+// ---- §6.6 the document, with no record at all ---------------------------------------------------------------------
+test("a PDL wait resolves with the record gone: the WAIT names the document and the bundle answers", (t) => {
+  // The required proof: a tree with no record (pipeline-records.json deleted, nothing written since) and a wait that
+  // names its own document still resolves the stage from the PDL bundle. A stale `pipeline` field on a job is never
+  // read, and a wait that names no document resolves nothing.
+  const { jobs } = board(t, { wait: null });
+  assert.equal(jobs.waitRecordFor(TREE), null, "the tree has no record at all");
+
+  const definition = jobs.pipelineDefinitionOf(null, { pipeline: REVIEW_LOOP, stage: "wait" });
+  assert.ok(definition, "the bundle answers with no record to read");
+  assert.equal(definition.id, REVIEW_LOOP);
+  assert.ok(definition.stages.some((s) => s.id === "wait"));
+
+  // A record id and a job's stale pipeline are both ignored: the wait is the only source.
+  assert.equal(jobs.pipelineDefinitionOf({ id: "turnover" }, { pipeline: REVIEW_LOOP }), definition, "the record's id is not read");
+  assert.equal(jobs.pipelineDefinitionOf(null, { stage: "wait" }), null, "a wait with no pipeline resolves nothing");
+  assert.equal(jobs.pipelineDefinitionOf({ id: REVIEW_LOOP }, null), null, "a record alone resolves nothing");
+  // A document the bundle does not hold is no definition, never a guess.
+  assert.equal(jobs.pipelineDefinitionOf(null, { pipeline: "no-such-document" }), null);
 });
 
-// ---- §6.7 the PDL row: the other half of gap 5.1 ----------------------------------------------------------------
-// Every pipeline the panel SHIPS is a PDL document (pipelines.seed.json is empty), and a PDL stage declares an artifact,
-// not an exit. PR #677 made the rail take wait → address on a comment newer than lastSeen, but the timer registered no
-// wait for a PDL row, so a reviewer's comment still could not be answered. These tests are the registration and the
-// sweep on a row the panel actually has: the tree was cut `local`, and only the hold names the document and the stage.
-const PDL_SEED = parseBundle(readFileSync(BUNDLE, "utf8"));
-const PDL_LOOP = pipelineById(PDL_SEED.bundle, "sefl-review-loop");
+// ---- §6.7 the PDL row: the document a live task runs on -----------------------------------------------------------
+const PDL_SEED = parseBundle(SEED_DOC);
+const PDL_LOOP = pipelineById(PDL_SEED.bundle, REVIEW_LOOP);
 
 test("a PDL row's wait stage registers the gate's review fact, naming the document the tree record cannot", (t) => {
-  const { dir, records, jobs } = board(t, {
-    stage: "work",
-    wait: null,
-    recordOver: { id: "local" },
-    catalogue: { get: () => null },
-    config: { pipelineBundleFile: BUNDLE },
-  });
-  // What a live PDL row's book really holds: the cut wrote `local · work` and the hold wrote the run's document and stage.
-  jobs.holdPipelineStageRun({ tree: TREE, pipeline: "sefl-review-loop", stage: "wait", visit: 1, thread: THREAD, job: "job-pdl-1", at: iso(T0 - 30 * 60_000) });
+  const { dir, records, jobs } = board(t, { wait: null });
+  // What a live PDL row's book really holds: the hold the cut wrote, naming the document and the stage.
+  jobs.holdPipelineStageRun({ tree: TREE, pipeline: REVIEW_LOOP, stage: "wait", visit: 1, thread: THREAD, job: "job-pdl-1", at: iso(T0 - 30 * 60_000) });
 
   const wait = jobs.registerPipelineWait({ id: "job-pdl-1", ownerPath: TREE, thread: THREAD, branch: BRANCH }, { now: T0 });
   assert.ok(wait, "the gate after the PDL wait stage names pr-comments, so the row waits");
   assert.equal(wait.check, "pr-comments");
   assert.equal(wait.stage, "wait");
-  assert.equal(wait.pipeline, "sefl-review-loop", "the wait carries the document: the tree record never leaves `local`");
+  assert.equal(wait.pipeline, REVIEW_LOOP, "the wait carries the document: a tree has no id to name it");
   assert.equal(wait.gate, "G4");
   assert.equal(wait.lastSeen, iso(T0 - 30 * 60_000), "the clock is the stage's entry (the hold), not the tree's cut");
-  assert.equal(records.get(TREE, { fresh: true }).id, "local", "registering a wait does not rewrite the tree's rung");
+  assert.equal(records.get(TREE, { fresh: true }).id, undefined, "there is no rung to rewrite");
 
   // Durable on the tree, where a restart and a second panel read it.
-  const onDisk = JSON.parse(readFileSync(path.join(dir, "pipeline-records.json"), "utf8"));
-  assert.equal(onDisk.trees[TREE].pipelineWait.check, "pr-comments");
-  assert.equal(onDisk.trees[TREE].pipelineWait.pipeline, "sefl-review-loop");
+  const stored = onDisk(dir).trees[TREE].pipelineWait;
+  assert.equal(stored.check, "pr-comments");
+  assert.equal(stored.pipeline, REVIEW_LOOP);
 
   // Idempotent within the stage: a second turn keeps the clock already running.
   const again = jobs.registerPipelineWait({ id: "job-pdl-2", ownerPath: TREE, thread: THREAD, branch: BRANCH }, { now: T0 + 10 * 60_000 });
-  assert.equal(again.at, iso(T0), "the clock is the stage's, not the turn's");
+  assert.equal(again.at, iso(T0), "the clock is the wait's, not the turn's");
 
   // A PDL stage that ends on its own work registers nothing: G5 verifies `pushed`, not a reviewer.
-  jobs.holdPipelineStageRun({ tree: TREE, pipeline: "sefl-review-loop", stage: "address", visit: 1, thread: THREAD, job: "job-pdl-3", at: iso(T0) });
+  jobs.holdPipelineStageRun({ tree: TREE, pipeline: REVIEW_LOOP, stage: "address", visit: 1, thread: THREAD, job: "job-pdl-3", at: iso(T0) });
   assert.equal(jobs.registerPipelineWait({ ownerPath: TREE, thread: THREAD }, { now: T0 }), null, "address ends on the push");
   assert.equal(records.get(TREE, { fresh: true }).pipelineWait.stage, "address", "and the hold it was reading is left in force");
 });
@@ -832,14 +806,8 @@ test("a PDL row's wait stage registers the gate's review fact, naming the docume
 test("a PDL row's comment newer than lastSeen takes the next sweep to address, and H-05 returns it to wait", async (t) => {
   assert.equal(PDL_SEED.ok, true, "the shipped document parses");
   assert.ok(PDL_LOOP, "and holds the review loop");
-  // The book a live PDL row has: `local · work`, and the review wait the registration above just wrote, naming the
-  // document and the stage. The tree record's stage is NOT the wait's, which is the defect this test exists for.
   const { records, jobs } = board(t, {
-    stage: "work",
-    wait: waitRecord({ pipeline: "sefl-review-loop", gate: "G4", lastSeen: iso(T0 - HOUR), thread: THREAD, branch: BRANCH }),
-    recordOver: { id: "local" },
-    catalogue: { get: () => null },
-    config: { pipelineBundleFile: BUNDLE },
+    wait: waitRecord({ pipeline: REVIEW_LOOP, gate: "G4", lastSeen: iso(T0 - HOUR), thread: THREAD, branch: BRANCH }),
   });
   const woke = [];
   const out = await jobs.sweepPipelineWaits({
@@ -854,25 +822,21 @@ test("a PDL row's comment newer than lastSeen takes the next sweep to address, a
   assert.equal(out.advanced, 1, "a comment newer than lastSeen entered the answer stage");
   assert.equal(out.woke, 1, "and the wake is a turn on the same thread");
   const moved = records.get(TREE, { fresh: true });
-  assert.equal(moved.stage, "address", "wait → address, read off the PDL document's H-04");
   assert.equal(moved.pipelineWait, undefined, "the wait is gone with the hop");
   assert.equal(moved.crossings["H-04"], 1, "the loop's crossing is counted on the record, so the cap is real");
-  assert.match(woke[0].text, /sefl-review-loop · address/, "the wake names the document, not the tree's `local` rung");
+  assert.match(woke[0].text, /sefl-review-loop · address/, "the wake names the document the wait carries");
 
-  // The SAME rail returns it: address draws H-05 back to wait, so wait → address → wait is a path on the document.
-  const back = nextStageOf(PDL_LOOP, moved);
+  // The SAME rail returns it: address draws H-05 back to wait, so wait -> address -> wait is a path on the document.
+  const back = nextStageOf(PDL_LOOP, { stage: "address", crossings: moved.crossings });
   assert.equal(back.ok, true);
   assert.equal(back.stage.id, "wait");
   assert.equal(back.handoff.id, "H-05");
 });
 
-test("the PDL row's 3-crossing cap is the same one the ladder pays: the fourth comment closes the wait", async (t) => {
+test("the PDL row's 3-crossing cap is the same one the timer pays: the fourth comment closes the wait", async (t) => {
   const { records, jobs } = board(t, {
-    stage: "work",
-    wait: waitRecord({ pipeline: "sefl-review-loop", gate: "G4", lastSeen: iso(T0 - HOUR), thread: THREAD, branch: BRANCH }),
-    recordOver: { id: "local", crossings: { "H-04": 3 } },
-    catalogue: { get: () => null },
-    config: { pipelineBundleFile: BUNDLE },
+    wait: waitRecord({ pipeline: REVIEW_LOOP, gate: "G4", lastSeen: iso(T0 - HOUR), thread: THREAD, branch: BRANCH }),
+    recordOver: { crossings: { "H-04": 3 } },
   });
   const out = await jobs.sweepPipelineWaits({
     now: T0 + WAIT_FIRST_MS,
@@ -884,16 +848,13 @@ test("the PDL row's 3-crossing cap is the same one the ladder pays: the fourth c
   assert.equal(out.advanced, 0, "the fourth crossing is refused, not taken");
   assert.equal(out.refused, 1);
   const record = records.get(TREE, { fresh: true });
-  assert.equal(record.stage, "work", "the row stays where it was for a decision");
   assert.equal(record.pipelineWait, undefined, "the wait is closed rather than looped forever");
 });
 
-// Rung 3 of docs/reports/pipeline-execution-next-moves-2026-11-10.html section 2.3. The approval at the head: a live
-// PDL row at `approve` registers its wait from G6 (`pr-approved`) - the stage carries no `exit`, and that is not a
-// reason to skip the wait - and an approval is the exit only when it is AT the PR's current head. Two observations go
-// through the SAME settle path: an approval at the previous head (no advance, no wake, the wait stays on the timer),
-// then an approval at the current head (the row enters merge by H-07, the record naming the reviewer and the head, and
-// the wait cleared). A sweep after the advance must not re-enter merge.
+// The approval at the head: a live PDL row at `approve` registers its wait from G6 (`pr-approved`), and an approval is
+// the exit only when it is AT the PR's current head. Two observations go through the SAME settle path: an approval at
+// the previous head (no advance, no wake, the wait stays on the timer), then an approval at the current head (the row
+// enters merge by H-07, and the wait is cleared).
 test("an approval gates approve only at the PR's current head", async (t) => {
   const APPROVE = PDL_LOOP.stages.find((s) => s.id === "approve");
   const G6 = reviewGateFor(PDL_LOOP, "approve");
@@ -905,30 +866,22 @@ test("an approval gates approve only at the PR's current head", async (t) => {
   const HEAD = "b7c1d2e3" + "f".repeat(32);
   const PREVIOUS = "0a1b2c3d" + "e".repeat(32);
   const HOLD_AT = T0 - 30 * 60_000;
-  const { dir, records, jobs } = board(t, {
-    stage: "work",
-    wait: null,
-    recordOver: { id: "local" },
-    catalogue: { get: () => null },
-    config: { pipelineBundleFile: BUNDLE },
-  });
-  // The book a live PDL row has at approve: the cut wrote `local · work`, and the hold names the document and stage.
-  jobs.holdPipelineStageRun({ tree: TREE, pipeline: "sefl-review-loop", stage: "approve", visit: 1, thread: THREAD, job: "job-approve-1", at: iso(HOLD_AT) });
+  const { dir, records, jobs } = board(t, { wait: null });
+  // The book a live PDL row has at approve: the hold names the document and the stage.
+  jobs.holdPipelineStageRun({ tree: TREE, pipeline: REVIEW_LOOP, stage: "approve", visit: 1, thread: THREAD, job: "job-approve-1", at: iso(HOLD_AT) });
 
-  // (1) the settle registers the wait from G6, with the HOLD's clock - not the tree's cut - as lastSeen.
+  // (1) the settle registers the wait from G6, with the HOLD's clock as lastSeen.
   const wait = jobs.registerPipelineWait({ id: "job-approve-1", ownerPath: TREE, thread: THREAD, branch: BRANCH }, { now: T0 });
   assert.ok(wait, "the stage has no exit of its own and G6 still names the reviewer's check, so the row waits");
   assert.equal(wait.check, "pr-approved");
   assert.equal(wait.stage, "approve");
   assert.equal(wait.gate, "G6", "the wait names the gate it read, not an exit the stage does not have");
-  assert.equal(wait.pipeline, "sefl-review-loop", "a `local` tree record cannot name the document the stage came from");
+  assert.equal(wait.pipeline, REVIEW_LOOP, "the wait names the document the stage came from");
   assert.equal(wait.thread, THREAD);
   assert.equal(wait.branch, BRANCH);
-  assert.equal(wait.lastSeen, iso(HOLD_AT), "the clock is the stage's entry (the hold), not the tree's cut at T0");
-  assert.equal(records.get(TREE, { fresh: true }).id, "local", "registering the wait does not rewrite the tree's rung");
-  const onDisk = JSON.parse(readFileSync(path.join(dir, "pipeline-records.json"), "utf8"));
-  assert.equal(onDisk.trees[TREE].pipelineWait.check, "pr-approved", "the wait is durable on the tree");
-  assert.equal(onDisk.trees[TREE].pipelineWait.gate, "G6");
+  assert.equal(wait.lastSeen, iso(HOLD_AT), "the clock is the stage's entry (the hold), not the registration");
+  assert.equal(onDisk(dir).trees[TREE].pipelineWait.check, "pr-approved", "the wait is durable on the tree");
+  assert.equal(onDisk(dir).trees[TREE].pipelineWait.gate, "G6");
 
   // Two observations, one settle path. The older approval is the negative case and runs first.
   const observations = [
@@ -961,10 +914,9 @@ test("an approval gates approve only at the PR's current head", async (t) => {
   assert.equal(still.attempts, 1);
   assert.equal(still.lastSeen, iso(HOLD_AT), "an unapproved head does not move the clock the approval is measured against");
   assert.equal(waitDueAt(still), T0 + WAIT_FIRST_MS + 2 * HOUR, "the wait stays due, on its doubled interval");
-  assert.equal(records.get(TREE, { fresh: true }).history.length, 1, "the record did not hop");
 
   // (3) the head approval: the rail's only edge out of approve is H-07, and that is the edge the settle takes.
-  const step = nextStageOf(PDL_LOOP, { ...records.get(TREE, { fresh: true }), stage: "approve" }, { review: { observation: observations[1], lastSeen: still.lastSeen } });
+  const step = nextStageOf(PDL_LOOP, { stage: "approve" }, { review: { observation: observations[1], lastSeen: still.lastSeen } });
   assert.equal(step.ok, true);
   assert.equal(step.stage.id, "merge");
   assert.equal(step.handoff.id, "H-07", "the approval crosses the approval edge, not the comment loop");
@@ -976,15 +928,9 @@ test("an approval gates approve only at the PR's current head", async (t) => {
   assert.equal(woke[0].thread, THREAD);
   assert.match(woke[0].displayPrompt, /sefl-review-loop · merge/, "the wake names the document's next stage");
   const moved = records.get(TREE, { fresh: true });
-  assert.equal(moved.stage, "merge", "approve → merge, read off the PDL document's H-07");
-  assert.equal(moved.id, "local", "the tree record's rung is still the cut's");
   assert.equal(moved.pipelineWait, undefined, "the wait is cleared with the hop");
-  assert.equal(moved.history.length, 2);
-  const hop = moved.history[1];
-  assert.equal(hop.stage, "merge");
-  assert.match(hop.why, /^code_review_java approved b7c1d2e3$/, "the record names the reviewer and the head (its 8-character sha, the abbreviation the report's own records use)");
-  assert.ok(!hop.why.includes(PREVIOUS.slice(0, 8)), "and the sha it names is the head's, not the earlier approval's");
   assert.equal(moved.crossings, undefined, "the approval took the sequence, so no loop crossing was charged");
+  assert.equal(moved.stage, undefined, "there is no rung to move");
 
   // (4) a sweep after the advance: nothing is due, the host is not read, no second run starts, and merge is not
   // entered again.
@@ -1001,8 +947,5 @@ test("an approval gates approve only at the PR's current head", async (t) => {
   assert.equal(after.advanced, 0);
   assert.equal(after.woke, 0);
   assert.equal(woke.length, 1, "no second run");
-  const settled = records.get(TREE, { fresh: true });
-  assert.equal(settled.stage, "merge");
-  assert.equal(settled.history.length, 2, "merge was entered once");
-  assert.equal(settled.pipelineWait, undefined);
+  assert.equal(records.get(TREE, { fresh: true }).pipelineWait, undefined);
 });

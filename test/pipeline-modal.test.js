@@ -161,10 +161,10 @@ test("the header names what is drawn, not an edit this dialog does not offer", (
   assert.doesNotMatch(settingsSrc.slice(at, at + 1400), /\bnote:/, "the modal is opened without a note to explain the picture");
 });
 
-test("the Pipeline tab has the dropdown, the editor and the control that opens the modal", () => {
+test("the Pipeline tab has the PDL dropdown and the control that opens the modal, and no ladder editor", () => {
   assert.match(html, /id="pipeline-select"/, "the dropdown");
   assert.match(html, /id="pipeline-flow-open" data-pipeline-flow-open/, "the control");
-  assert.match(html, /id="pipeline-editor"/, "the editor for the selected definition");
+  assert.doesNotMatch(html, /id="pipeline-editor"/, "the ladder editor is gone with the rung");
   const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
   const settingsSrc = readFileSync(new URL("../public/settings-window.js", import.meta.url), "utf8");
   assert.match(settingsSrc, /PipelineModal\.open\(\{\s*\n?\s*mode: "edit"/, "the tab opens the modal in edit mode");
@@ -304,11 +304,11 @@ test("the preview draws the shared card, and only from a definition the caller s
   // The chart's host is its own element, and a failure is a sentence in it rather than a blank body.
   assert.match(source, /data-pm-chart-view="preview"><div class="pm-host" data-pm-chart>/);
   assert.match(source, /the chart could not be drawn: \$\{esc\(said\)\}/);
-  // The definition travels from the Settings tab as the DRAFT, beside the flow the edit view draws.
+  // The definition travels from the Settings tab as the document: the tab's one list is the PDL bundle now.
   const app = dropCR(readFileSync(new URL("../public/settings-window.js", import.meta.url), "utf8"));
   const at = app.indexOf("function openPipelineFlow()");
   assert.ok(at > 0, "the tab's handler is in public/settings-window.js");
-  assert.match(app.slice(at, at + 1200), /definition: def,/, "the modal is handed the definition itself, not only the flow");
+  assert.match(app.slice(at, at + 1200), /definition: pdl,/, "the modal is handed the document itself, not only the flow");
 });
 
 test("the chart is as wide as its drawing, and the stylesheet's width returns for the flow drawing", () => {

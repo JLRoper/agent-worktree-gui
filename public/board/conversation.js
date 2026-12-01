@@ -377,7 +377,6 @@ function conversationHtml(conv) {
           `<button class="pill pill-notrunning pill-continue${latest.status === "failed" ? " is-failed" : ""}" data-continue-thread="${esc(thread)}" type="button" title="${esc(
             `${latest.status} · ${elapsed(latest)}${latest.error ? ` · ${latest.error}` : ""} — click to send this agent "${CONTINUE_TEXT}" and start its next turn`,
           )}">${latest.status === "failed" ? "exited" : "not-running"}<span class="pill-again" aria-hidden="true">\u21bb</span></button>`}
-      ${pipelineChipHtml(latest.pipeline)}
       ${livePulseHtml(latest)}
       ${stuckChipHtml(latest)}
       ${landingBoxChipHtml(latest)}

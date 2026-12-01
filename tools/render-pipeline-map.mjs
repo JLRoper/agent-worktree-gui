@@ -6,7 +6,7 @@
 // tab draws one definition at a time and a definition has no role field, no loop field and no page that says what
 // the library looks like together. This renderer reads BOTH seed files — not a transcription of them — and writes
 // one self-contained page whose nodes are the stages, whose arrows are the exit checks and gates, whose dashed
-// edges are the loops the data carries (plus the one inference the SEFL review definition needs), and whose second
+// edges are the loops the data carries, and whose second
 // line names who runs each stage. EVERY pipeline in the bundle file is drawn: the page must not read as "the
 // bundle is one pipeline" when the file holds four.
 //
@@ -173,7 +173,9 @@ function bundleOf(def, index) {
 
 function build() {
   const M = loadShared();
-  const seed = readJson(SEED, "the pipeline catalogue");
+  const seed = existsSync(SEED) ? readJson(SEED, "the pipeline catalogue") : { pipelines: [] };
+  // The catalogue file is gone: a tree carries no pipeline, and the PDL bundle is the only list the panel holds. The
+  // page therefore draws the bundle's pipelines and no definitions, and the source row says the file is absent.
   // The bundle file is the panel's multi-pipeline wrapper (`{bundleVersion, name, pipelines: [...]}`); a bare studio
   // document is still read, because a reader may point this renderer at an older export. EVERY pipeline in the file
   // is drawn — the studio's 13-stage POC-to-UAT export first, then the small ones — because the panel ships all of
@@ -181,7 +183,7 @@ function build() {
   const bundleFile = readJson(BUNDLE, "the bundle file");
   const bundleList = Array.isArray(bundleFile.pipelines) ? bundleFile.pipelines.filter((p) => p && typeof p === "object") : [bundleFile];
   if (!bundleList.length) throw new Error("pipeline-bundle.seed.json holds no pipeline");
-  if (!Array.isArray(seed.pipelines)) throw new Error("pipelines.seed.json has no pipelines[]");
+  if (!Array.isArray(seed.pipelines)) throw new Error("the pipeline catalogue has no pipelines[]");
 
   const bundles = bundleList.map(bundleOf);
   const studio = bundles.find((b) => b.id === "poc-to-uat") || bundles[0];
@@ -206,7 +208,7 @@ function build() {
       bundlePipelines: bundles.length,
       roleRules: M.ROLE_RULES.map((r) => ({ id: r.id, label: r.label, why: r.why })),
       sources: [
-        sourceRow(SEED, "pipelines.seed.json", "the catalogue of definitions"),
+        ...(existsSync(SEED) ? [sourceRow(SEED, "pipelines.seed.json", "the catalogue of definitions")] : []),
         sourceRow(BUNDLE, "pipeline-bundle.seed.json", "the bundle file's pipelines"),
         sourceRow(VENDOR, VENDOR_REL, "mermaid, inlined"),
         sourceRow(SCRIPT, SCRIPT_REL, "this page's own script"),
@@ -341,8 +343,8 @@ ${REPORT_FOOTER_CSS}
 <div class="wrap">
 <header>
   <p class="kicker">agent-worktree-gui · the pipeline library</p>
-  <h1>Every pipeline the panel can put a tree on, drawn</h1>
-  <p class="lede">${meta.totalPipelines} catalogue definitions and ${meta.bundlePipelines} bundle pipelines (${meta.bundleStages} stages, the studio's ${meta.studioStages} among them), each stage a node: <b>its ordinal and title</b>, <b>who runs it</b> on the second line, and the <b>exit check or gate</b> on the arrow that leaves it. Solid arrows are the chain; dashed violet arrows are loops the data carries, with their cap; the one amber dashed arrow is an <b>inference</b>, named where it is drawn. It can also draw <b>a document it did not build</b> — a file, or <code>?doc=&lt;url|path&gt;</code> — and names that source and its sha256 above the cards. Mermaid ${escHtml(meta.mermaidVersion)} is inlined below — this page opens with no network at all.</p>
+  <h1>Every pipeline a task can be put on, drawn</h1>
+  <p class="lede">${meta.bundlePipelines} bundle pipelines (${meta.bundleStages} stages, the studio's ${meta.studioStages} among them), each stage a node: <b>its ordinal and title</b>, <b>who runs it</b> on the second line, and the <b>gate or artifact</b> on the arrow that leaves it. Solid arrows are the chain; dashed violet arrows are loops the data carries, with their cap; an amber dashed arrow would be an <b>inference</b>, named where it is drawn, and this document draws none. It can also draw <b>a document it did not build</b>, a file or <code>?doc=&lt;url|path&gt;</code>, and names that source and its sha256 above the cards. Mermaid ${escHtml(meta.mermaidVersion)} is inlined below, so this page opens with no network at all.</p>
   <p class="sources">version ${escHtml(meta.version)} · generated ${escHtml(meta.generatedAt.replace("T", " ").slice(0, 19))} UTC · sources: ${meta.sources.map((s) => `<code>${escHtml(s.file)}</code> ${escHtml(s.sha256.slice(0, 12))}`).join(" · ")}</p>
 </header>
 
@@ -377,7 +379,7 @@ ${REPORT_FOOTER_CSS}
   <span class="key" data-kind="seq"><i></i><b>solid</b> — the next stage</span>
   <span class="key" data-kind="gate"><i></i><b>edge label</b> — the exit check that ends the stage on its left (a gate in the bundle)</span>
   <span class="key" data-kind="loop"><i></i><b>dashed violet</b> — a loop the data carries, labelled with its id and cap</span>
-  <span class="key" data-kind="inferred"><i></i><b>dashed amber</b> — an inference, not a field: sefl-review-loop declares no loop</span>
+  <span class="key" data-kind="inferred"><i></i><b>dashed amber</b>: an inference, not a field, drawn only when a prompt is iterative and the document declares no loop</span>
   <span class="key" data-kind="role"><i style="border-top:0;width:auto;height:auto"><b>2nd line</b></i> — who runs it: <b>derived</b> from the prompt, or <b>role:</b> from the bundle's own roles[]</span></div>
 
 <main id="cards"></main>
@@ -393,8 +395,8 @@ ${REPORT_FOOTER_CSS}
 </aside>
 
 <footer>
-  <p><b>What this page is.</b> One self-contained artefact rendered from <code>pipelines.seed.json</code> and <code>pipeline-bundle.seed.json</code> by <code>tools/render-pipeline-map.mjs</code>; its own script is <code>public/pipeline-map.js</code>. Every node, edge and loop is read from the JSON — nothing about a stage's role, its exit or its loop is typed into this page by hand. The one exception is named in the legend and on the card: <code>sefl-review-loop</code> is iterative only in its prompts, so its round trip is an inference.</p>
-  <p>The derivation is a closed table: each catalogue stage's second line carries a rule id and the exact phrase from its prompt that chose it; the inspector shows the phrase, and <code>tools/verify-pipeline-map.mjs</code> re-checks it against the seed. A bundle stage is not derived at all — it prints the name and kind of its own <code>owner.role</code>, plus the count of other roles the bundle assigns to that stage.</p>
+  <p><b>What this page is.</b> One self-contained artefact rendered from <code>pipeline-bundle.seed.json</code> by <code>tools/render-pipeline-map.mjs</code>; its own script is <code>public/pipeline-map.js</code>. Every node, edge and loop is read from the JSON, and nothing about a stage's role, its gate or its loop is typed into this page by hand. Every loop here is declared by the document; an inference would be named in the legend and on the card.</p>
+  <p>A bundle stage is not derived at all: it prints the name and kind of its own <code>owner.role</code>, plus the count of other roles the bundle assigns to that stage.</p>
   <p><b>Drawing a document this page did not build.</b> <code>open a document</code> reads a JSON file straight from disk; <code>?doc=&lt;url|path&gt;</code> draws one the page can reach — a path on the page's own origin, or an http(s) URL, which is read through the panel's own <code>GET /api/pipeline-doc</code> because a browser will not read another origin's JSON without CORS. Three shapes are understood: an exported studio document (<code>project</code> + <code>stages[]</code>), the panel's catalogue (<code>pipelines</code>), and the factory's index (<code>[{id, title, stageCount}]</code> — whose cards say the stage names are not served). The importer is <code>public/core/pipeline-import.js</code>. Every drawing prints its source and the sha256 of the exact bytes above the cards, so an imported picture can never be mistaken for the catalogue; a document that does not parse prints one visible sentence and leaves the page as it was.</p>
   <p><b>Source ledger.</b> The ${meta.sources.length} files this page was built from, with their sha256 over LF-normalized bytes (the git blob's bytes, so a CRLF checkout does not make this ledger stale):</p>
   <table style="border-collapse:collapse;font:11.5px var(--mono);color:var(--dim);margin-top:6px">
@@ -452,7 +454,7 @@ async function main() {
   const provenance = resolveReportProvenance({
     repo: REPO,
     title: "Every pipeline the panel can put a tree on",
-    source: "node tools/render-pipeline-map.mjs reading pipelines.seed.json and pipeline-bundle.seed.json",
+    source: "node tools/render-pipeline-map.mjs reading pipeline-bundle.seed.json",
     now: new Date(model.meta.generatedAt),
   });
   const page = html(model, vendor, provenance, readSource(CARD_CSS).text);

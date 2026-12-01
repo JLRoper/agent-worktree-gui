@@ -28,7 +28,7 @@
 //   state, esc               the page's state literal and the escaper
 //   the turn land            turnHead, conversations, turnKey and turnIsOpen (public/turns.js), turnLive,
 //                            turnStateText, turnSubagentsHtml, turnAttachmentsHtml, approvalPrompt, questionPrompt,
-//                            questionAnswered, approvalDecided, pipelineChipHtml, artifactRowsHtml
+//                            questionAnswered, approvalDecided, artifactRowsHtml
 //   the console land         captureScrolls, restoreScrolls, applyStoredScrolls, settleScrolls,
 //                            ensureToolStore, applyStoredHeight and the move bracket in
 //                            public/board/console.js; captureCardSelection, restoreCardSelection and selectionIn in

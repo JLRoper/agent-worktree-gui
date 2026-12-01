@@ -29,16 +29,11 @@
 //   Permissions             PERMISSIONS_PANEL_ID, permissionsIndex, permissionsRows, permissionsBad,
 //                           permissionStatusText, permissionsGroupHtml, paintPermissions,
 //                           paintPermissionsSearch, loadPermissions.
-//   settings > pipeline     PIPELINE_PANEL_ID, pipelinesIndex, pipelineOpenId, pipelineDraft,
-//                           pipelineFindings, pdlPipelines, selectedPdlPipeline, loadPipelines,
-//                           pipelineDroppedHtml, pipelineOptionLabel, pdlPipelineRowHtml,
-//                           paintPdlPipelines, repairPipelineBundle, paintPipelines, selectPipelineTab,
-//                           openPipelineFlow, openPdlFlow, openPipelineEditor, closePipelineEditor,
-//                           setPipelineStatus, paintPipelineFindings, pipelineStageHtml,
-//                           paintPipelineEditor, markPipelineDraftDirty, wirePipelineStages,
-//                           restorePipelineFocus, paintPipelineStages, wirePipelineEditor,
-//                           updateDraftFromForm, addPipelineStage, removePipelineStage,
-//                           savePipelineEditor, paintPipelineSearch.
+//   settings > pipeline     PIPELINE_PANEL_ID, pipelinesIndex, pipelinePdlId, pdlPipelines,
+//                           selectedPdlPipeline, setPipelinePdlNote, pdlPickNote, paintPipelineMapLink,
+//                           pdlOptionLabel, loadPipelines, pdlPipelineRowHtml, paintPdlPipelines,
+//                           repairPipelineBundle, paintPipelines, selectPipelineTab, openPipelineFlow,
+//                           openPdlFlow. One list only: the PDL documents a TASK runs on.
 //   settings > bundles      BUNDLES_PANEL_ID, bundlesIndex, bundleQueues, bundleTaskPlace,
 //                           bundlePipelineRowHtml, bundleTaskRowHtml, paintBundles, paintBundleTasks,
 //                           paintBundlesSearch, loadBundles, bundleImportChosen, initBundlesPanel.
@@ -76,7 +71,7 @@
 //
 // THE LOAD CONTRACT. public/index.html loads CLASSIC scripts, so the page is one global scope: a
 // top-level `function` here is a window property and a top-level `let` (changelogIndex, skillsIndex,
-// pipelineDraft, matrixState and the rest) is a binding every other script reads by bare name.
+// pipelinesIndex, matrixState and the rest) is a binding every other script reads by bare name.
 // index.html loads this file before app.js, and the file DECLARES ONLY - nothing here reads a `state`
 // field or an app.js binding while it loads - so sitting before app.js costs nothing and cannot land
 // in a temporal dead zone. public/app.js re-exports these names on window.WMApp.settingsWindow,
@@ -470,11 +465,9 @@ function paintSettingsSearch({ scope = "window" } = {}) {
         ? paintSkillsSearch(query, matched)
         : panel.dataset.settingsGroup === "permissions"
           ? paintPermissionsSearch(query, matched)
-          : panel.dataset.settingsGroup === "pipeline"
-            ? paintPipelineSearch(query, matched)
-            : panel.dataset.settingsGroup === "bundles"
-              ? paintBundlesSearch(query, matched)
-              : paintSettingsRows([...panel.children], query, matched);
+          : panel.dataset.settingsGroup === "bundles"
+            ? paintBundlesSearch(query, matched)
+            : paintSettingsRows([...panel.children], query, matched);
     counts.set(panel.dataset.settingsGroup, hits);
   }
   paintSettingsTabCounts(counts, query);
@@ -1149,40 +1142,19 @@ async function loadPermissions() {
 }
 
 // ---- settings > pipeline -------------------------------------------------------------------------
-// The Pipeline tab's whole surface: the catalogue the panel holds (the reader's pipelines.json merged per id over
-// pipelines.seed.json), one definition opened for editing, and the validation the server does before a save. It
-// follows the Permissions tab's shape — read on demand, paint from the answer — with one rule the brief names: an
-// open editor with unsaved changes is NOT repainted. A repaint that replaced the form would take the caret and the
-// half-typed sentence with it, so paintPipelines() refreshes the list and the summary and leaves the editor alone
-// while `pipelineDraftDirty` is true; save and reload are the only ways out of a dirty draft. Every input event
-// marks the draft dirty, so a keystroke can never arrive at a form a repaint is about to replace.
-//
-// The stage SEQUENCE is the one part of a dirty form that cannot be left alone. Add and remove are presses on the
-// editor's own buttons, and the rows they change are not text the reader is typing: a form still drawing the old
-// rows disagrees with the draft Save will write, and the next keystroke's updateDraftFromForm() would read those
-// stale rows back — resurrecting a removed stage, or dropping a new one. So add and remove repaint `#pipeline-stages`
-// alone (paintPipelineStages), from the draft, and that paint is caret-safe: the focused field's stage, class,
-// selection and scroll are captured before the rows are replaced and put back after, so the guard above still holds
-// for a reader who is mid-sentence in a stage field.
+// The ONLY pipeline list this panel holds: the PDL documents a TASK is carried through, read through
+// lib/pipeline-source.js - the same read the queue's picker and the task pipeline window make. A tree carries no
+// pipeline and no rung, so there is no second list here and nothing to edit: the tab reads the bundle, draws its
+// pipelines, offers the repair for a refused file, and opens one document's flow.
 const PIPELINE_PANEL_ID = "settings-panel-pipeline";
 let pipelinesIndex = null;
 let pipelinesLoadedAt = 0;
 let pipelinesLoading = null;
-let pipelineOpenId = null;
-let pipelineDraft = null;
-let pipelineDraftDirty = false;
-let pipelineFindings = [];
-// The closed vocabulary the exit select offers. It is read from the last answer rather than written here, so a
-// check added to lib/pipelines.js reaches the tab without a second copy going stale.
-let pipelineExitChecks = [];
-// The PDL pipeline the dropdown names, when the reader picked one. The bundle's pipelines are a different object from
-// the ladder (a ladder rung says what a tree may do with a branch; a PDL pipeline says which stages a task runs), so
-// the tab keeps one selection of each: `pipelineOpenId` is the ladder being edited, this is the PDL pipeline being
-// looked at. Both are offered by the one dropdown, PDL first, and only one of them is ever set.
+// The PDL pipeline the picker names. There is no second selection: one list, one choice.
 let pipelinePdlId = null;
 
 // The PDL pipelines this panel holds, from the same `pdl` block the queue's picker reads (lib/pipeline-source.js).
-// A refused or missing bundle is [] here: the list above the dropdown already prints the loader's own reason, and a
+// A refused or missing bundle is [] here: the rows above the picker already print the loader's own reason, and a
 // control that offered a pipeline the file does not hold would be the second answer this tab exists to remove.
 function pdlPipelines() {
   const pdl = pipelinesIndex && pipelinesIndex.pdl;
@@ -1194,8 +1166,8 @@ function selectedPdlPipeline() {
   return pdlPipelines().find((p) => p.id === pipelinePdlId) || null;
 }
 
-// The PDL selection's own sentence. The editor's status element is built INSIDE the ladder editor
-// (paintPipelineEditor), and a PDL pipeline closes that editor, so a note about a PDL selection needs its own row.
+// The selection's own sentence, in its own row: the flow button is the only control a PDL pipeline has here, so the
+// row says what will be drawn and that nothing on this tab runs it.
 function setPipelinePdlNote(text = "") {
   const el = document.getElementById("pipeline-pdl-pick");
   if (!el) return;
@@ -1207,27 +1179,25 @@ function pdlPickNote(pdl) {
   const stages = Array.isArray(pdl.stages) ? pdl.stages.length : 0;
   const gates = Array.isArray(pdl.gates) ? pdl.gates.length : 0;
   const handoffs = Array.isArray(pdl.handoffs) ? pdl.handoffs.length : 0;
-  return `PDL pipeline "${pdl.id}" — read-only here: ${stages} stage${stages === 1 ? "" : "s"}, ${gates} gate${gates === 1 ? "" : "s"}, ${handoffs} handoff${handoffs === 1 ? "" : "s"}. Open the flow to draw it.`;
+  return `PDL pipeline "${pdl.id}" - read-only here: ${stages} stage${stages === 1 ? "" : "s"}, ${gates} gate${gates === 1 ? "" : "s"}, ${handoffs} handoff${handoffs === 1 ? "" : "s"}. Open the flow to draw it.`;
 }
 
 // The map page draws a document it is handed. With a PDL pipeline selected it is handed this panel's own catalogue
 // route, so the page draws the pipelines this install actually holds (config.pipelineBundleFile) rather than the
-// shipped seed; with a ladder selected it stays the generated library page. Called from the paint AND from the press,
-// because the link's target follows the selection, not the last read.
+// shipped seed. Called from the paint AND from the press, because the link's target follows the selection.
 function paintPipelineMapLink() {
   const mapLink = document.getElementById("pipeline-map-open");
   if (!mapLink) return;
   mapLink.href = pipelinePdlId ? "/pipeline-map.html?doc=/api/assistant/pipeline-catalogue" : "/pipeline-map.html";
   mapLink.title = pipelinePdlId
-    ? "open the map in a new tab — it reads this panel's PDL catalogue and draws every pipeline in it, each stage's artifact, gate and handoff with it"
-    : "open the map in a new tab — every definition and every bundle pipeline on one page, each stage's role and exit check with it";
+    ? "open the map in a new tab - it reads this panel's PDL catalogue and draws every pipeline in it, each stage's artifact, gate and handoff with it"
+    : "open the map in a new tab - every pipeline in the bundle this panel reads, each stage's artifact, gate and handoff with it";
 }
 
-// The option's words: the tag first, because the two lists are one dropdown and the reader has to be able to tell
-// which kind of pipeline they are about to look at before they pick it.
+// The option's words: the tag first, so a reader can tell this is a pipeline a TASK runs on and not a tree's rung.
 function pdlOptionLabel(pipeline) {
   const stages = Array.isArray(pipeline.stages) ? pipeline.stages.length : 0;
-  return `PDL · ${pipeline.id} — ${pipeline.title || pipeline.id} (${stages} stage${stages === 1 ? "" : "s"})`;
+  return `PDL · ${pipeline.id} - ${pipeline.title || pipeline.id} (${stages} stage${stages === 1 ? "" : "s"})`;
 }
 
 async function loadPipelines() {
@@ -1249,32 +1219,14 @@ async function loadPipelines() {
   return pipelinesLoading;
 }
 
-// The tab's ONE selector: a dropdown of the definitions the catalogue holds, the editor for the one it names, and the
-// button that draws that definition's flow (public/pipeline-flow.js + public/pipeline-modal.js, in edit mode). The
-// list of rows this replaces was a second way to say "which pipeline"; a dropdown says it once, and the summary above
-// still carries the counts and the file the catalogue was read from.
-//
-// A definition the loader dropped is named under the dropdown with its reason, not hidden: a pipeline missing from a
-// select must say why it is missing. The dropped row is still a settings row, so the tab's own search finds it.
-function pipelineDroppedHtml(def) {
-  const why = String(def.why || "");
-  return `<div class="settings-row pipeline-row bad" data-pipeline-row="${esc(def.id)}" title="${esc(why)}"><span>dropped: <span class="mono">${esc(def.id)}</span></span><span class="settings-unit mono">${esc(why)}</span></div>`;
-}
-
-function pipelineOptionLabel(def) {
-  const stages = Array.isArray(def.stages) ? def.stages.length : 0;
-  return `${def.id} — ${def.title || def.id} (${def.kind || "?"}, ${stages} stage${stages === 1 ? "" : "s"})`;
-}
-
-// The pipelines a TASK runs on: the PDL bundle's list, carried by this same route as `pdl` and read by
-// lib/pipeline-source.js - the module the queue's task pipeline window and the queue picker read. It is drawn here,
-// beside the ladder, because the two are one click apart in the reader's mind and were two different sets of
-// "pipelines" on two different tabs. The list is the ROUTE's, never a second parse: a bundle that is missing or
-// refused is printed with the loader's own code and locator, and the ladder above is never blamed for it.
+// The pipelines a TASK runs on: the PDL bundle's list, carried by this route as `pdl` and read by
+// lib/pipeline-source.js - the module the queue's task pipeline window and the queue picker read. The list is the
+// ROUTE's, never a second parse: a bundle that is missing or refused is printed with the loader's own code and
+// locator, and nothing here blames a tree.
 function pdlPipelineRowHtml(pipeline) {
   const stages = Array.isArray(pipeline.stages) ? pipeline.stages.length : 0;
   const isolation = pipeline.isolation === "per-stage" ? "one tree per stage" : "one tree";
-  const title = `${pipeline.title || pipeline.id} — ${stages} stage${stages === 1 ? "" : "s"}, ${isolation}. This is the pipeline a task is put on: open a queue task's pipeline window to see its stages in order and choose one.`;
+  const title = `${pipeline.title || pipeline.id} - ${stages} stage${stages === 1 ? "" : "s"}, ${isolation}. This is the pipeline a task is put on: open a queue task's pipeline window to see its stages in order and choose one.`;
   return `<div class="settings-row" data-pdl-pipeline="${esc(pipeline.id)}" title="${esc(title)}">
       <span><strong>${esc(pipeline.title || pipeline.id)}</strong> <span class="mono">${esc(pipeline.id)}</span></span>
       <span class="settings-unit mono">${stages} stage${stages === 1 ? "" : "s"}</span>
@@ -1290,7 +1242,7 @@ function paintPdlPipelines(pdl, error = null) {
   if (source) source.classList.remove("bad");
   const answer = !error && pdl && typeof pdl === "object" ? pdl : null;
   // The repair control lives on this row and is offered for ONE state: the loader read the file and refused it. A
-  // read that never answered (a dead route) has nothing to replace, and a bundle that loaded needs no repair — so a
+  // read that never answered (a dead route) has nothing to replace, and a bundle that loaded needs no repair - so a
   // press that would either guess or overwrite a readable file is not shown at all.
   const repair = document.getElementById("pipeline-pdl-repair");
   const refused = Boolean(answer) && answer.ok !== true;
@@ -1298,11 +1250,11 @@ function paintPdlPipelines(pdl, error = null) {
     repair.hidden = !refused;
     repair.disabled = false;
     repair.title = refused
-      ? `import the bundle this checkout ships (pipeline-bundle.seed.json) over ${answer.file || "the refused bundle"} — the import replaces a bundle the loader cannot read instead of merging into it, and this tab re-reads when it lands`
+      ? `import the bundle this checkout ships (pipeline-bundle.seed.json) over ${answer.file || "the refused bundle"} - the import replaces a bundle the loader cannot read instead of merging into it, and this tab re-reads when it lands`
       : "import the bundle this checkout ships over a refused one";
   }
   if (!answer) {
-    summary.textContent = error ? `could not read the PDL bundle — ${error}` : "no PDL bundle was read by this answer";
+    summary.textContent = error ? `could not read the PDL bundle - ${error}` : "no PDL bundle was read by this answer";
     summary.classList.add("bad");
     if (source) {
       source.textContent = "nothing was read, so this tab cannot say which pipelines a task can be put on";
@@ -1314,10 +1266,10 @@ function paintPdlPipelines(pdl, error = null) {
   }
   const pipelines = Array.isArray(answer.pipelines) ? answer.pipelines : [];
   if (answer.ok !== true) {
-    summary.textContent = `refused — ${answer.code || "the bundle was refused"}`;
+    summary.textContent = `refused - ${answer.code || "the bundle was refused"}`;
     summary.classList.add("bad");
     if (source) {
-      source.textContent = `${answer.file || "the PDL bundle"} — ${answer.reason || "the loader refused it"}`;
+      source.textContent = `${answer.file || "the PDL bundle"} - ${answer.reason || "the loader refused it"}`;
       source.title = source.textContent;
       source.classList.add("bad");
     }
@@ -1332,17 +1284,17 @@ function paintPdlPipelines(pdl, error = null) {
   }
   list.innerHTML = pipelines.length
     ? pipelines.map(pdlPipelineRowHtml).join("")
-    : `<div class="settings-row"><span>this bundle holds no pipeline — a task can only be put on the assistant's default path</span></div>`;
+    : `<div class="settings-row"><span>this bundle holds no pipeline - a task can only be put on the assistant's default path</span></div>`;
 }
 
-// The repair the refused state needs. The live bundle is only ever replaced by the import — PR #566 gave planImport
+// The repair the refused state needs. The live bundle is only ever replaced by the import - PR #566 gave planImport
 // the repair path, where a document that loads REPLACES a live file the loader cannot read instead of being refused
 // as `live-bundle-unreadable`. The seed this checkout ships is that document, and the route reads it: the page does
 // not carry 127 KB of JSON, and it does not name a path the browser would have to know. Nothing here writes when the
 // seed or the live file is fine: the route's own plan decides, and its refusal is printed in its own words.
 //
-// The tab re-reads AFTER the write lands (`pipelinesLoadedAt = 0`, then loadPipelines) — a note saying "repaired"
-// beside a dropdown that still offers nothing would be the same dead end the control exists to end.
+// The tab re-reads AFTER the write lands (`pipelinesLoadedAt = 0`, then loadPipelines) - a note saying "repaired"
+// beside a picker that still offers nothing would be the same dead end the control exists to end.
 async function repairPipelineBundle() {
   const btn = document.getElementById("pipeline-pdl-repair");
   const note = document.getElementById("pipeline-pdl-repair-note");
@@ -1353,7 +1305,7 @@ async function repairPipelineBundle() {
     note.classList.toggle("bad", Boolean(message) && bad);
   };
   if (btn) btn.disabled = true;
-  say("importing pipeline-bundle.seed.json over the refused bundle…");
+  say("importing pipeline-bundle.seed.json over the refused bundle...");
   try {
     const r = await apiFetch("/api/assistant/pipeline-bundle/import", {
       method: "POST",
@@ -1363,16 +1315,16 @@ async function repairPipelineBundle() {
     const body = await r.json().catch(() => null);
     if (!r.ok || !body || body.ok !== true) {
       const code = body && body.code ? ` (${body.code})` : "";
-      say(`the repair was refused — ${(body && body.error) || `the panel answered ${r.status}`}${code}`, true);
+      say(`the repair was refused - ${(body && body.error) || `the panel answered ${r.status}`}${code}`, true);
       return null;
     }
     say(body.reason || "the bundle was repaired from the seed");
-    // The dropdown and the list above are a read of the file the write just changed, so the cached answer is stale.
+    // The picker and the list above are a read of the file the write just changed, so the cached answer is stale.
     pipelinesLoadedAt = 0;
     await loadPipelines();
     return body;
   } catch (e) {
-    say(`the repair failed — ${(e && e.message) || e}`, true);
+    say(`the repair failed - ${(e && e.message) || e}`, true);
     return null;
   } finally {
     if (btn) btn.disabled = false;
@@ -1382,194 +1334,92 @@ async function repairPipelineBundle() {
 function paintPipelines(error = null) {
   const summary = document.getElementById("pipeline-summary");
   const source = document.getElementById("pipeline-source");
-  const list = document.getElementById("pipeline-list");
   const pick = document.getElementById("pipeline-select");
-  if (!summary || !list) return;
+  if (!summary) return;
   const data = pipelinesIndex;
   if (error || !data) {
-    summary.textContent = `could not read the pipelines — ${error || "no answer"}`;
+    summary.textContent = `could not read the pipelines - ${error || "no answer"}`;
     summary.classList.add("bad");
     if (source) {
-      source.textContent = "nothing was read, so this tab knows nothing about the catalogue";
+      source.textContent = "nothing was read, so this tab knows nothing about the bundle";
       source.title = source.textContent;
       source.classList.add("bad");
     }
-    list.innerHTML = "";
     if (pick) {
       pick.innerHTML = `<option value="">(no catalogue)</option>`;
       pick.disabled = true;
     }
-    // The PDL list has nothing to draw from a failed read either, and saying so is better than leaving the last
-    // paint's rows on screen beside a refusal.
     paintPdlPipelines(null, error || "no answer");
     return;
   }
   summary.classList.remove("bad");
-  const pipelines = data.pipelines || {};
-  const ids = Object.keys(pipelines);
-  // The count a reader takes as "how many pipelines does this panel hold" is the PDL catalogue's, and it is read
-  // through `data.pdl` — the route's `pipelineSourceCatalogue(config)`, i.e. lib/pipeline-source.js's ONE
-  // readPipelineSource, the same list the queue's assignment control offers. The ladder ships empty (pipelines.seed.json
-  // holds no definition), so counting only the ladder said "0 definitions" to an install carrying eleven pipelines.
-  // The ladder's own count is kept beside it, because a reader who edits one still needs to know how many there are.
-  const pdlNow = pdlPipelines();
-  const bits = [`${pdlNow.length} pipeline${pdlNow.length === 1 ? "" : "s"}`];
-  bits.push(`${ids.length} definition${ids.length === 1 ? "" : "s"}`);
-  if (data.readOnly) bits.push("read-only");
-  if (data.refused) bits.push("refused whole");
-  if (Array.isArray(data.dropped) && data.dropped.length) bits.push(`${data.dropped.length} dropped`);
-  summary.textContent = bits.join(" · ");
-  if (source) {
-    source.textContent = data.refused
-      ? `${data.file || "pipelines.json"} refused — ${data.refused.why || "the seed is in force read-only"}`
-      : `${data.file || "pipelines.json"} over ${data.seedFile || "pipelines.seed.json"} · version ${data.version ?? "?"} (this panel reads ${data.supported})`;
-    source.title = source.textContent;
-    source.classList.toggle("bad", Boolean(data.refused));
-  }
-  pipelineExitChecks = Array.isArray(data.exitChecks) ? data.exitChecks : pipelineExitChecks;
-  // The other half of "the pipelines this panel holds": the PDL bundle, drawn from this route's own `pdl` block.
   paintPdlPipelines(data.pdl);
-  // The dropdown, and the definition it names. The open one is kept while it is still in the catalogue; when nothing
-  // is open (or what was open was dropped) the first definition is selected, because the tab's job is to edit ONE.
-  // The dropdown is ONE control over two lists: the PDL pipelines a task runs on, tagged PDL and first, then the
-  // built-in ladders this tab edits. A PDL pipeline the bundle no longer holds is dropped from the selection, so the
-  // control can never name a pipeline the file does not carry.
-  const pdlList = pdlPipelines();
-  if (pipelinePdlId && !pdlList.some((p) => p.id === pipelinePdlId)) pipelinePdlId = null;
-  const wanted = pipelineOpenId && pipelines[pipelineOpenId] ? pipelineOpenId : ids[0] || "";
-  // Nothing open and nothing picked: the control's value is the FIRST pipeline a task runs on, so a tab whose ladder
-  // ships empty opens on a real pipeline (and its flow button works) rather than on a blank select. A ladder definition
-  // still wins when there is one, because that is the half of this tab the reader can edit.
-  if (!pipelinePdlId && !wanted && pdlList.length) pipelinePdlId = pdlList[0].id;
+  // The tab carries one answer, so the two summary rows say the same thing: the count in `pipeline-summary`, the file
+  // and the loader's sentence in `pipeline-source`. A refused bundle therefore reads the same in both places.
+  const pdlSummary = document.getElementById("pipeline-pdl-summary");
+  const pdlSource = document.getElementById("pipeline-pdl-source");
+  if (pdlSummary) summary.textContent = pdlSummary.textContent;
+  if (source && pdlSource) {
+    source.textContent = pdlSource.textContent;
+    source.title = source.textContent;
+    source.classList.toggle("bad", pdlSource.classList.contains("bad"));
+  }
+  const list = pdlPipelines();
+  if (pipelinePdlId && !list.some((p) => p.id === pipelinePdlId)) pipelinePdlId = null;
+  if (!pipelinePdlId && list.length) pipelinePdlId = list[0].id;
   if (pick) {
-    const pdlOptions = pdlList.length
-      ? `<optgroup label="PDL pipelines">${pdlList.map((p) => `<option value="pdl:${esc(p.id)}"${p.id === pipelinePdlId ? " selected" : ""}>${esc(pdlOptionLabel(p))}</option>`).join("")}</optgroup>`
-      : "";
-    const ladderOptions = ids.length
-      ? `<optgroup label="built-in ladders">${ids.map((id) => `<option value="${esc(id)}"${!pipelinePdlId && id === wanted ? " selected" : ""}>${esc(pipelineOptionLabel(pipelines[id]))}</option>`).join("")}</optgroup>`
-      : "";
-    pick.innerHTML = pdlOptions + ladderOptions || `<option value="">(no pipeline is in force)</option>`;
-    pick.disabled = !pdlList.length && !ids.length;
-    const value = pipelinePdlId ? `pdl:${pipelinePdlId}` : wanted;
+    pick.innerHTML = list.length
+      ? list.map((p) => `<option value="pdl:${esc(p.id)}"${p.id === pipelinePdlId ? " selected" : ""}>${esc(pdlOptionLabel(p))}</option>`).join("")
+      : `<option value="">(no pipeline is in force)</option>`;
+    pick.disabled = !list.length;
+    const value = pipelinePdlId ? `pdl:${pipelinePdlId}` : "";
     if (pick.value !== value) pick.value = value;
   }
   const flowBtn = document.getElementById("pipeline-flow-open");
   if (flowBtn) {
-    flowBtn.disabled = !(pipelinePdlId || wanted);
-    flowBtn.title = pipelinePdlId
-      ? "open the flow — this PDL pipeline's stages left to right, with its gates on the connectors and its handoffs as the dashed loops. Read-only: nothing here runs a stage."
-      : "open the flow — every stage of this definition left to right, with its exit checks as notches on the connectors. A definition has no position, so every stage is drawn not reached.";
+    flowBtn.disabled = !pipelinePdlId;
+    flowBtn.title = "open the flow - this PDL pipeline's stages left to right, with its gates on the connectors and its handoffs as the dashed loops. Read-only: nothing here runs a stage.";
   }
   paintPipelineMapLink();
-  list.innerHTML = (data.dropped || []).map(pipelineDroppedHtml).join("") || (ids.length || pdlList.length ? "" : `<div class="settings-row"><span>no pipeline is in force — the catalogue is empty</span></div>`);
-  // A dirty draft is never replaced: the list may repaint as often as it likes, and the form keeps the reader's text.
-  if (!pipelineDraftDirty) {
-    if (pipelinePdlId) {
-      // A PDL pipeline is not a ladder: the editor edits ladders, so it is closed and the status says what is drawn.
-      if (pipelineOpenId) closePipelineEditor();
-    } else if (wanted && (pipelineOpenId !== wanted || !pipelineDraft)) {
-      pipelineOpenId = wanted;
-      pipelineDraft = JSON.parse(JSON.stringify(pipelines[wanted]));
-      paintPipelineEditor();
-    } else if (wanted && pipelineDraft) {
-      pipelineDraft = JSON.parse(JSON.stringify(pipelines[wanted]));
-      paintPipelineEditor();
-    } else if (!wanted) {
-      closePipelineEditor();
-    }
-  }
-  // The PDL selection's note follows the selection, including across a repaint that kept it.
+  // The selection's note follows the selection, including across a repaint that kept it.
   setPipelinePdlNote(pipelinePdlId ? pdlPickNote(selectedPdlPipeline() || { id: pipelinePdlId }) : "");
   const box = document.getElementById("settings-search");
   if (box && box.value) paintSettingsSearch();
 }
 
-// The dropdown's press: select a definition and edit it. A dirty draft is the one thing that can refuse the change,
-// and the select snaps back to the definition the form is still holding — a dropdown that stayed on "b" while the form
-// showed "a" would be a control that lies about what Save will write.
+// The picker's press: name one pipeline. There is nothing to edit, so the only refusal left is a value that names a
+// pipeline the bundle no longer holds, and the control snaps back to the one that is in force.
 function selectPipelineTab(value) {
-  const pipelines = (pipelinesIndex && pipelinesIndex.pipelines) || {};
   const pick = document.getElementById("pipeline-select");
   const raw = String(value || "");
-  // The dropdown's two lists share one control, so the value says which list it came from: `pdl:<id>` is a pipeline a
-  // task runs on, anything else is a ladder definition this tab edits.
   const pdlId = raw.startsWith("pdl:") ? raw.slice(4) : "";
   const snapBack = () => {
-    if (pick) pick.value = pipelinePdlId ? `pdl:${pipelinePdlId}` : pipelineOpenId || "";
+    if (pick) pick.value = pipelinePdlId ? `pdl:${pipelinePdlId}` : "";
   };
-  // A dirty ladder draft is the one thing that can refuse the change, whichever list the press came from.
-  if (pipelineDraftDirty && pipelineOpenId) {
-    setPipelineStatus(`"${pipelineOpenId}" has unsaved changes — save or reload it before switching`, true);
+  if (!pdlId) {
     snapBack();
     return;
   }
-  if (pdlId) {
-    const pdl = pdlPipelines().find((p) => p.id === pdlId);
-    if (!pdl) {
-      snapBack();
-      return;
-    }
-    pipelinePdlId = pdlId;
-    // A PDL pipeline is not a ladder: the editor edits ladders, so it is closed rather than left showing another
-    // document's stages under this pipeline's name.
-    closePipelineEditor();
-    setPipelinePdlNote(pdlPickNote(pdl));
-    paintPipelineMapLink();
-    return;
-  }
-  if (!pipelines[raw]) {
+  const pdl = pdlPipelines().find((p) => p.id === pdlId);
+  if (!pdl) {
     snapBack();
     return;
   }
-  pipelinePdlId = null;
-  setPipelinePdlNote("");
+  pipelinePdlId = pdlId;
+  setPipelinePdlNote(pdlPickNote(pdl));
   paintPipelineMapLink();
-  openPipelineEditor(raw);
 }
 
-// The control that opens the modal, in edit mode. The DRAFT is what is drawn (so a half-made edit is drawn as it
-// stands), and the flow's marks are all "not reached": a definition has no position — a task carries the position.
+// The control that opens the modal. A PDL pipeline is drawn from its own document: the dialog says what it is showing
+// and that no stage here is reached, because a document has no position.
 function openPipelineFlow() {
-  // A PDL pipeline is drawn from its own document, not from a ladder draft: the two are different objects and the
-  // dialog says which one it is showing.
   const pdl = selectedPdlPipeline();
-  if (pdl) {
-    openPdlFlow(pdl);
-    return;
-  }
-  const pipelines = (pipelinesIndex && pipelinesIndex.pipelines) || {};
-  const id = pipelineOpenId || (document.getElementById("pipeline-select") || {}).value || "";
-  const def = pipelineDraft || pipelines[id];
-  if (!def || typeof PipelineFlow === "undefined" || typeof PipelineModal === "undefined") return;
-  const flow = PipelineFlow.fromDefinition(def);
-  const stages = flow.stages.length;
-  PipelineModal.open({
-    mode: "edit",
-    title: def.title || def.id || id,
-    subtitle: pipelineDraftDirty ? "unsaved changes" : "",
-    pipeline: flow,
-    // The DRAWER's model: the preview builds the map page's card from the definition itself (ordinals, roles, exit
-    // labels), and it is the DRAFT, so an unsaved edit is what the chart shows. The flow above still drives the edit
-    // view, which is why both are handed over.
-    definition: def,
-    position: null,
-    preview: false,
-    facts: [
-      { label: "pipeline", value: id || "—" },
-      { label: "kind", value: def.kind || "?" },
-      { label: "stages", value: String(stages) },
-      { label: "next", value: def.next || "end of the chain" },
-    ],
-    // No caption here: the drawing's own legend says "not reached 13" once when a definition has no position, and an
-    // empty definition draws its own "no stage" box. A sentence repeating either was the dialog apologising for the
-    // picture instead of letting it speak.
-    opener: document.getElementById("pipeline-flow-open"),
-  });
+  if (pdl) openPdlFlow(pdl);
 }
 
 // A PDL pipeline's flow: the map page's card, built from the document's own stages, gates and handoffs
-// (public/core/pipeline-mermaid.js `fromPdl`). There is no edit drawing and no position — this dialog draws the
-// document, and the tab that edits ladders is not editing this one.
+// (public/core/pipeline-mermaid.js `fromPdl`). There is no position and no edit drawing: this dialog draws the
+// document.
 function openPdlFlow(pdl) {
   if (typeof PipelineModal === "undefined") return;
   const stages = Array.isArray(pdl.stages) ? pdl.stages.length : 0;
@@ -1585,7 +1435,7 @@ function openPdlFlow(pdl) {
     position: null,
     preview: true,
     facts: [
-      { label: "pipeline", value: pdl.id || "—" },
+      { label: "pipeline", value: pdl.id || "-" },
       { label: "kind", value: "PDL" },
       { label: "stages", value: String(stages) },
       { label: "gates", value: String(gates) },
@@ -1593,324 +1443,6 @@ function openPdlFlow(pdl) {
     ],
     opener: document.getElementById("pipeline-flow-open"),
   });
-}
-
-function openPipelineEditor(id) {
-  const pipelines = (pipelinesIndex && pipelinesIndex.pipelines) || {};
-  const def = pipelines[id];
-  if (!def) return;
-  if (pipelineDraftDirty && pipelineOpenId && pipelineOpenId !== id) {
-    setPipelineStatus(`"${pipelineOpenId}" has unsaved changes — save or reload it before opening another`, true);
-    return;
-  }
-  pipelineOpenId = id;
-  pipelineDraft = JSON.parse(JSON.stringify(def));
-  pipelineDraftDirty = false;
-  pipelineFindings = [];
-  paintPipelineEditor();
-}
-
-function closePipelineEditor() {
-  pipelineOpenId = null;
-  pipelineDraft = null;
-  pipelineDraftDirty = false;
-  pipelineFindings = [];
-  const editor = document.getElementById("pipeline-editor");
-  if (editor) {
-    editor.hidden = true;
-    editor.innerHTML = "";
-  }
-}
-
-function setPipelineStatus(text, bad = false) {
-  const el = document.getElementById("pipeline-status");
-  if (!el) return;
-  el.textContent = text || "";
-  el.classList.toggle("bad", Boolean(bad));
-}
-
-function paintPipelineFindings() {
-  const el = document.getElementById("pipeline-findings");
-  if (!el) return;
-  if (!pipelineFindings.length) {
-    el.innerHTML = "";
-    el.hidden = true;
-    return;
-  }
-  el.hidden = false;
-  el.innerHTML =
-    `<div class="pipeline-finding-head">${pipelineFindings.length} finding${pipelineFindings.length === 1 ? "" : "s"} — nothing was saved</div>` +
-    pipelineFindings.map((f) => `<div class="pipeline-finding mono">${esc(f)}</div>`).join("");
-}
-
-function pipelineStageHtml(stage, index) {
-  const exit = stage.exit && typeof stage.exit === "object" ? stage.exit : {};
-  const check = exit.check || "clean";
-  const params = Object.fromEntries(Object.entries(exit).filter(([k]) => k !== "check"));
-  const options = pipelineExitChecks.map((c) => `<option value="${esc(c)}"${c === check ? " selected" : ""}>${esc(c)}</option>`).join("");
-  return `<div class="pipeline-stage" data-stage-index="${index}">
-      <div class="settings-row">
-        <span class="mono">stage ${index + 1}</span>
-        <input type="text" class="stage-id" value="${esc(stage.id || "")}" placeholder="id" aria-label="stage ${index + 1} id" />
-        <input type="text" class="stage-title" value="${esc(stage.title || "")}" placeholder="title" aria-label="stage ${index + 1} title" />
-        <button type="button" class="stage-remove" title="remove this stage">remove</button>
-      </div>
-      <div class="settings-row">
-        <textarea class="stage-prompt" rows="3" placeholder="the stage's whole instruction to the worker" aria-label="stage ${index + 1} prompt">${esc(stage.prompt || "")}</textarea>
-      </div>
-      <div class="settings-row">
-        <span>exit</span>
-        <select class="stage-exit-check" aria-label="stage ${index + 1} exit check">${options}</select>
-        <input type="text" class="stage-exit-params mono" value="${esc(JSON.stringify(params))}" placeholder="{}" aria-label="stage ${index + 1} exit parameters" title="the check's parameters as JSON, without the check name" />
-      </div>
-    </div>`;
-}
-
-function paintPipelineEditor() {
-  const editor = document.getElementById("pipeline-editor");
-  if (!editor) return;
-  if (!pipelineOpenId || !pipelineDraft) {
-    editor.hidden = true;
-    editor.innerHTML = "";
-    return;
-  }
-  editor.hidden = false;
-  if (pipelineDraftDirty) {
-    paintPipelineFindings();
-    return;
-  }
-  const kinds = Array.isArray(pipelinesIndex?.kinds) ? pipelinesIndex.kinds : ["local", "investigation", "turnover"];
-  const ids = Object.keys((pipelinesIndex && pipelinesIndex.pipelines) || {}).filter((id) => id !== pipelineOpenId);
-  const nextOptions = [`<option value=""${!pipelineDraft.next ? " selected" : ""}>(none)</option>`]
-    .concat(ids.map((id) => `<option value="${esc(id)}"${pipelineDraft.next === id ? " selected" : ""}>${esc(id)}</option>`))
-    .join("");
-  editor.innerHTML = `<div class="settings-row pipeline-editor-head">
-      <span>editing <strong class="mono">${esc(pipelineOpenId)}</strong></span>
-      <button type="button" id="pipeline-editor-close" title="close this definition">close</button>
-    </div>
-    <div class="settings-row"><span>title</span><input type="text" id="pipeline-title" value="${esc(pipelineDraft.title || "")}" aria-label="pipeline title" /></div>
-    <div class="settings-row"><span>kind</span><select id="pipeline-kind" aria-label="pipeline kind">${kinds.map((k) => `<option value="${esc(k)}"${pipelineDraft.kind === k ? " selected" : ""}>${esc(k)}</option>`).join("")}</select></div>
-    <div class="settings-row"><span>description</span><input type="text" id="pipeline-description" value="${esc(pipelineDraft.description || "")}" aria-label="pipeline description" /></div>
-    <div class="settings-row"><span>next</span><select id="pipeline-next" aria-label="pipeline next">${nextOptions}</select></div>
-    <div id="pipeline-stages">${(pipelineDraft.stages || []).map((s, i) => pipelineStageHtml(s, i)).join("")}</div>
-    <div class="settings-row pipeline-editor-actions">
-      <button type="button" id="pipeline-add-stage" title="append a stage">add stage</button>
-      <span class="settings-unit" id="pipeline-status"></span>
-      <button type="button" id="pipeline-reload" title="discard the unsaved edit and read the definition again">reload</button>
-      <button type="button" id="pipeline-save" class="primary" title="validate and save this definition">save</button>
-    </div>
-    <div id="pipeline-findings" class="pipeline-findings" aria-live="polite" hidden></div>`;
-  wirePipelineEditor();
-  paintPipelineFindings();
-  setPipelineStatus("no unsaved changes");
-}
-
-function markPipelineDraftDirty() {
-  pipelineDraftDirty = true;
-  setPipelineStatus("unsaved changes");
-}
-
-// The stage rows are wired on every paint that REPLACES them — the full paint and paintPipelineStages — because the
-// rows are new nodes each time. A listener left on the discarded node would watch a field the reader can no longer
-// see, so a keystroke in the row that replaced it would never reach the draft.
-function wirePipelineStages(editor) {
-  for (const stageEl of editor.querySelectorAll(".pipeline-stage")) {
-    for (const el of stageEl.querySelectorAll("input, textarea, select")) {
-      el.addEventListener("input", () => {
-        markPipelineDraftDirty();
-        updateDraftFromForm();
-      });
-      el.addEventListener("change", () => {
-        markPipelineDraftDirty();
-        updateDraftFromForm();
-      });
-    }
-    stageEl.querySelector(".stage-remove")?.addEventListener("click", () => removePipelineStage(Number(stageEl.dataset.stageIndex)));
-  }
-}
-
-// What a repaint of the stage rows has to put back: which stage the reader is in, which field of it holds the caret,
-// and where the selection and the scroll were. A press on a row's own remove button is not a caret — the button goes
-// with the row — so it is reported with no field and the repaint hands focus to the editor's add press.
-function pipelineFocusBeforeRepaint() {
-  const editor = document.getElementById("pipeline-editor");
-  const host = editor && editor.querySelector("#pipeline-stages");
-  const active = document.activeElement;
-  if (!host || !active || active === document.body) return null;
-  let stageEl = null;
-  for (let el = active; el && el !== host; el = el.parentElement) {
-    if (String(el.className || "").split(/\s+/).includes("pipeline-stage")) {
-      stageEl = el;
-      break;
-    }
-  }
-  if (!stageEl) return null;
-  const cls = String(active.className || "")
-    .split(/\s+/)
-    .find((c) => c.startsWith("stage-") && c !== "stage-remove");
-  const caret =
-    typeof active.selectionStart === "number"
-      ? { start: active.selectionStart, end: active.selectionEnd, scrollTop: Number(active.scrollTop) || 0 }
-      : null;
-  return { index: Number(stageEl.dataset.stageIndex), cls: cls || null, caret };
-}
-
-function restorePipelineFocus(was) {
-  const editor = document.getElementById("pipeline-editor");
-  if (!was || !editor) return;
-  if (was.cls) {
-    const field = editor.querySelector(`.pipeline-stage[data-stage-index="${was.index}"] .${was.cls}`);
-    if (field) {
-      field.focus({ preventScroll: true });
-      if (was.caret && typeof field.setSelectionRange === "function") {
-        field.setSelectionRange(was.caret.start, was.caret.end);
-        field.scrollTop = was.caret.scrollTop;
-      }
-      return;
-    }
-  }
-  // The row the press was on is the row that went away (a remove), and leaving focus on a detached node drops the
-  // reader at the top of the page. The editor's own add press is the nearest thing to where they were.
-  editor.querySelector("#pipeline-add-stage")?.focus({ preventScroll: true });
-}
-
-// The stage rows, rebuilt from the draft — the one part of a dirty form that is painted rather than left alone.
-function paintPipelineStages() {
-  const editor = document.getElementById("pipeline-editor");
-  const host = editor && editor.querySelector("#pipeline-stages");
-  if (!host || !pipelineDraft) return;
-  const was = pipelineFocusBeforeRepaint();
-  host.innerHTML = (pipelineDraft.stages || []).map((s, i) => pipelineStageHtml(s, i)).join("");
-  wirePipelineStages(editor);
-  restorePipelineFocus(was);
-}
-
-function wirePipelineEditor() {
-  const editor = document.getElementById("pipeline-editor");
-  if (!editor) return;
-  for (const el of editor.querySelectorAll("#pipeline-title, #pipeline-kind, #pipeline-description, #pipeline-next")) {
-    el.addEventListener("input", () => {
-      markPipelineDraftDirty();
-      updateDraftFromForm();
-    });
-    el.addEventListener("change", () => {
-      markPipelineDraftDirty();
-      updateDraftFromForm();
-    });
-  }
-  wirePipelineStages(editor);
-  editor.querySelector("#pipeline-editor-close")?.addEventListener("click", () => {
-    if (pipelineDraftDirty && !confirm(`discard the unsaved changes to "${pipelineOpenId}"?`)) return;
-    closePipelineEditor();
-  });
-  editor.querySelector("#pipeline-add-stage")?.addEventListener("click", addPipelineStage);
-  editor.querySelector("#pipeline-reload")?.addEventListener("click", () => {
-    if (pipelineDraftDirty && !confirm(`discard the unsaved changes to "${pipelineOpenId}"?`)) return;
-    const def = ((pipelinesIndex && pipelinesIndex.pipelines) || {})[pipelineOpenId];
-    if (!def) return closePipelineEditor();
-    pipelineDraft = JSON.parse(JSON.stringify(def));
-    pipelineDraftDirty = false;
-    pipelineFindings = [];
-    paintPipelineEditor();
-  });
-  editor.querySelector("#pipeline-save")?.addEventListener("click", savePipelineEditor);
-}
-
-function updateDraftFromForm() {
-  const editor = document.getElementById("pipeline-editor");
-  if (!editor || !pipelineDraft) return;
-  pipelineDraft.title = editor.querySelector("#pipeline-title")?.value ?? pipelineDraft.title;
-  pipelineDraft.kind = editor.querySelector("#pipeline-kind")?.value ?? pipelineDraft.kind;
-  pipelineDraft.description = editor.querySelector("#pipeline-description")?.value ?? pipelineDraft.description;
-  const next = (editor.querySelector("#pipeline-next")?.value || "").trim();
-  pipelineDraft.next = next || null;
-  pipelineDraft.stages = [...editor.querySelectorAll(".pipeline-stage")].map((stageEl) => {
-    let params = {};
-    try {
-      params = JSON.parse(stageEl.querySelector(".stage-exit-params")?.value || "{}");
-    } catch {
-      params = {};
-    }
-    return {
-      id: (stageEl.querySelector(".stage-id")?.value || "").trim(),
-      title: stageEl.querySelector(".stage-title")?.value || "",
-      prompt: stageEl.querySelector(".stage-prompt")?.value || "",
-      exit: { check: stageEl.querySelector(".stage-exit-check")?.value || "clean", ...(params && typeof params === "object" && !Array.isArray(params) ? params : {}) },
-    };
-  });
-}
-
-function addPipelineStage() {
-  if (!pipelineDraft) return;
-  updateDraftFromForm();
-  pipelineDraft.stages = [...(pipelineDraft.stages || []), { id: "", title: "", prompt: "", exit: { check: "clean" } }];
-  pipelineDraftDirty = true;
-  // The rows, not the whole editor: the title, kind, description and next fields keep the reader's text, and the
-  // new row is drawn from the draft that Save will write.
-  paintPipelineStages();
-  setPipelineStatus("unsaved changes — a new stage has no id or prompt yet", false);
-}
-
-function removePipelineStage(index) {
-  if (!pipelineDraft || !Number.isInteger(index)) return;
-  updateDraftFromForm();
-  pipelineDraft.stages = (pipelineDraft.stages || []).filter((_, i) => i !== index);
-  pipelineDraftDirty = true;
-  paintPipelineStages();
-  setPipelineStatus("unsaved changes");
-}
-
-async function savePipelineEditor() {
-  if (!pipelineDraft) return;
-  updateDraftFromForm();
-  const id = pipelineOpenId;
-  const body = { version: pipelinesIndex?.version ?? 1, pipelines: { [id]: pipelineDraft } };
-  try {
-    const r = await apiFetch("/api/pipelines", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await r.json();
-    if (!r.ok) {
-      pipelineFindings = Array.isArray(data.findings) ? data.findings : [data.error || `HTTP ${r.status}`];
-      paintPipelineFindings();
-      setPipelineStatus(`refused — ${data.error || "the panel refused the document"}`, true);
-      return;
-    }
-    pipelinesIndex = { ...(data.state || pipelinesIndex) };
-    pipelineDraft = JSON.parse(JSON.stringify((pipelinesIndex.pipelines || {})[id] || pipelineDraft));
-    pipelineDraftDirty = false;
-    pipelineFindings = [];
-    paintPipelines();
-    paintPipelineEditor();
-    setPipelineStatus(`saved "${id}"`);
-  } catch (e) {
-    pipelineFindings = [e.message || String(e)];
-    paintPipelineFindings();
-    setPipelineStatus("not saved — the panel did not answer", true);
-  }
-}
-
-// The Pipeline panel's own filter. The list is rebuilt markup, so the global search walks the rows here and returns
-// the same per-tab count. The editor is not a settings row: it is the thing being edited, and filtering a form is
-// not filtering settings.
-function paintPipelineSearch(query, matched) {
-  const panel = document.getElementById(PIPELINE_PANEL_ID);
-  if (!panel) return 0;
-  const flat = [...panel.children].filter((node) => node.id !== "pipeline-list" && node.id !== "pipeline-pdl-list" && node.id !== "pipeline-editor");
-  let hits = paintSettingsRows(flat, query, matched);
-  // The two LISTS are containers of rows, not rows: each of their rows is walked here so a search finds a pipeline by
-  // the name on it. Both lists are rebuilt markup, so this is the only place their rows meet the filter.
-  for (const row of panel.querySelectorAll("[data-pipeline-row], [data-pdl-pipeline]")) {
-    const hit = !query || settingsRowText(row).includes(query);
-    row.classList.toggle("search-hidden", !hit);
-    if (hit) {
-      hits += 1;
-      if (query) matched.push(row);
-    }
-  }
-  return hits;
 }
 
 // ---- end settings > pipeline

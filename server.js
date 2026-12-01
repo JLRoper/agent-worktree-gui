@@ -67,9 +67,9 @@ import { rulingRowsFor, sweepCollisions } from "./lib/collision-flow.js";
 import { probeLanded, probePairMerge, probeSharedFiles, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
 import { COLLISIONS_PATH, createCollisionsRoutes } from "./routes/collisions.js";
 import { Hosts, docOf, prListing, proposeMapping, renderTemplate } from "./lib/hosts.js";
-// What a worktree is FOR: the definition catalogue (reader-edited over the shipped seed), where each tree stands in
-// one, and the ladder that is the only way a tree's kind may change (docs/pipelines.md §1–§3).
-import { Pipelines, PipelineRecords, presumedPipeline, changePipeline, storeSwitch, observeGithubPr, observeBitbucketPr } from "./lib/pipelines.js";
+// What each TREE is waiting on: the reviewer's re-check or the stage's own run, in the durable wait book. A pipeline
+// is a TASK's stage sequence now (the PDL bundle, read through lib/pipeline-source.js); a tree carries no rung.
+import { TreeWaits, observeGithubPr, observeBitbucketPr } from "./lib/pipelines.js";
 import { TreeNames, describeNaming, tagOf, treeKey, autoNameRefusal, namingState, renameRefusal } from "./lib/tree-names.js";
 // One slug rule for a tree's name, shared by the cut (lib/jobs.js `makeWorktree`) and the rename here, so a tree
 // cut for a task and a tree renamed after it are spelled the same way: whole words, cut between them.
@@ -233,9 +233,8 @@ import { createResetRoutes } from "./lib/assistant/reset.js";
 import { createPipelineWindowRoutes } from "./lib/pipeline-window.js";
 // The pipelines a window's assignment control may offer, read from the same bundle. A read, mounted beside the window.
 import { createPipelineCatalogueRoutes } from "./lib/task-pipeline-assign.js";
-// The pipelines prefix, lifted out of this file's own chain beside the jobs prefix: the catalogue the Pipeline tab
-// edits and the one save that replaces it now live in one module, mounted from the table. The store and the logger
-// are this file's own and travel in; the catalogue's own readers come with the module.
+// The pipelines prefix, lifted out of this file's own chain beside the jobs prefix: the PDL catalogue a task is put
+// on, read through lib/pipeline-source.js. A tree carries no pipeline, so there is no second list and no save.
 import { PIPELINES_PATH, createPipelinesRoutes } from "./routes/pipelines.js";
 // The settings prefix, lifted out of this file's own chain beside the other three: the twenty-six answers the
 // Settings panel makes, in three runs of the chain, now live in one module mounted from the table. The live config,
@@ -671,10 +670,6 @@ async function loadConfig() {
   // pass. The SEED is the opposite: it ships with the code (hosts.seed.json next to this file) and supplies defaults the
   // live file overrides.
   if (!cfg.hostsSeedFile) cfg.hostsSeedFile = path.join(HERE, "hosts.seed.json");
-  // The pipeline catalogue's seed is source in exactly the same way: it ships next to this file and supplies the
-  // built-in definitions (local / investigate / turnover, and the two hosts' turnover loops) that the reader's
-  // pipelines.json overrides per id. lib/paths.js puts the live file beside hosts.json in the state folder.
-  if (!cfg.pipelinesSeedFile) cfg.pipelinesSeedFile = path.join(HERE, "pipelines.seed.json");
   // Whether a branch may exist on a REMOTE at all: the setting the reader's permission box writes, and what the
   // installed pre-push guard reads. local-only by default — a value that cannot be read falls back to it rather
   // than to a permissive one.
@@ -860,25 +855,10 @@ const hosts = new Hosts({
 });
 const hostsFile = hosts.ensure();
 for (const warning of hosts.doc().warnings) log(`hosts: ${warning}`);
-// What each tree is FOR. The catalogue is the reader's pipelines.json (created empty on first boot: the defaults are
-// pipelines.seed.json's, and a copy of them here would freeze them) merged per id over that seed. A definition that
-// fails validation is dropped by id and named here, and the rest of the catalogue still loads; a live file whose
-// version is NEWER than this code's is refused whole and the seed is loaded read-only. The per-TREE record of where a
-// job stands in a definition is durable state beside push-guard.json, because a review loop outlives the job ring.
-const pipelines = new Pipelines({
-  file: config.pipelinesFile,
-  seedFile: config.pipelinesSeedFile || "pipelines.seed.json",
-  log: (line) => log(line),
-});
-pipelines.ensure();
-const pipelineRecords = new PipelineRecords({ file: config.pipelineRecordsFile, log: (line) => log(line) });
-// The switch's missing half: §4.1 says the route also starts the new pipeline's first stage as a turn in the same tree
-// on the same thread. That needs the prompt renderer and the exit-check evaluator (later tasks), and until it exists a
-// switch may NOT write the record: the ladder only climbs, so a rung written with no run behind it is spent forever —
-// `since` clocks a stage that never began and no later POST can undo it. Flipped to true in the change that wires the
-// turn start, together with a test that a real turn exists.
-const PIPELINE_SWITCH_STARTS_TURN = false;
-for (const warning of pipelines.doc().warnings) log(`pipelines: ${warning}`);
+// What each TREE is waiting on: the reviewer's re-check or the stage's own run, in durable state beside hosts.json,
+// because a review loop outlives the job ring. A tree carries no pipeline and no rung; `Pipelines` is the PDL bundle,
+// read where it is needed through lib/pipeline-source.js.
+const treeWaits = new TreeWaits({ file: config.treeWaitsFile, log: (line) => log(line) });
 const registry = new ProjectRegistry({
   getConfig: () => config,
   store,
@@ -2785,10 +2765,9 @@ const PREFIX_MOUNTS = [
   // and the tree and PR a reattach has to name come from the board's own rows, so all of them travel in beside the
   // transport helpers.
   { prefix: JOBS_PATH, handles: createJobsRoutes({ jobs, config, assistant, broadcast, jobsChanged: broadcastJobs, gonePointers, sendJson, readBody, authorised, resolveAttach: resolveAttachTarget }) },
-  // The pipelines prefix (routes/pipelines.js), the third row lifted out of this file's own chain: the catalogue read
-  // and the one save that replaces it. The store owns the live file and the logger records the save, so both travel in
-  // beside the transport helpers; the version, the vocabularies and the loader's functions come with the module.
-  { prefix: PIPELINES_PATH, handles: createPipelinesRoutes({ pipelines, config, sendJson, readBody, authorised, log }) },
+  // The pipelines prefix (routes/pipelines.js), the third row lifted out of this file's own chain: the PDL catalogue
+  // a task is put on, read through the ONE module the queue picker reads. Read-only; nothing here writes.
+  { prefix: PIPELINES_PATH, handles: createPipelinesRoutes({ config, sendJson }) },
   // The rules prefix (routes/project-rules.js): a project's one-line rules, read for the header's chip and the rules
   // bar, and replaced wholesale by the one save. The writer owns config.json and the live records, so it stays here
   // and travels in; the module owns the paths, the status codes and the wire shape.
@@ -3910,13 +3889,7 @@ jobs.todos = todos;
 // The parent book: the panel records every tree it cuts (lib/jobs.js), the scheduler hands the answer to each scan so
 // the row carries it, and the steward + the UNMERGED chip read it from there.
 jobs.parents = parents;
-// The pipeline record book: the cut writes `{id: "local", stage: "work", …}` into it before the run is posted, a
-// switch rewrites it through POST /api/worktree/pipeline, and every card reads its tree's entry back.
-jobs.pipelineRecords = pipelineRecords;
-// …and the catalogue, because a stage timer has to read the stage's EXIT before it can know the stage is waiting on a
-// reviewer at all (lib/jobs.js `registerPipelineWait`). Injected here rather than imported there: lib/jobs.js owns no
-// catalogue file, the same way it owns no worktree.
-jobs.pipelines = pipelines;
+jobs.treeWaits = treeWaits;
 scheduler.parents = parents;
 if (assistant) {
   assistant.todos = todos;
@@ -7226,103 +7199,6 @@ const server = createServer(async (req, res) => {
       });
       log(`steward: question recorded for ${question.branch || question.path} in ${project.name} — nothing was started`);
       return sendJson(res, 202, { ok: true, question, started: false });
-    }
-
-    // ---- the one way a tree's pipeline changes ---------------------------------------------------------------
-    // POST {path, id}: which definition a tree is on. The route re-reads the tree's own record from disk (a chip's
-    // menu is a claim, not a fact), refuses an id the catalogue does not hold, and applies the ladder strictly
-    // upwards: a downgrade or a sideways swap is a 409 with the sentence and nothing is written. The record's schema
-    // is §3's — `{id, stage, since, history[]}` — and the history entry records the transition, not just the position.
-    //
-    // NOT here yet: starting the new pipeline's first stage as a turn (§4.1). It needs the prompt renderer and the
-    // exit-check evaluator, which are later tasks — and because the ladder only climbs, writing the rung without
-    // starting the run would spend a tree's one upward move on a stage that never began. So until the turn start
-    // exists the route refuses the switch (501) BEFORE the record is written, and the ladder stays honest.
-    if (route === "/api/worktree/pipeline" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
-      const body = await readBody(req).catch(() => ({}));
-      const tree = String(body.path || "").trim();
-      if (!tree) return sendJson(res, 400, { error: "a worktree path is required (the row's own path)" });
-      const id = String(body.id || "").trim();
-      if (!id) return sendJson(res, 400, { error: "a pipeline id is required" });
-      const doc = pipelines.doc({ fresh: true });
-      const def = doc.pipelines[id] || null;
-      if (!def) {
-        const dropped = doc.dropped.find((d) => d.id === id) || null;
-        return sendJson(res, 404, {
-          error: dropped
-            ? `pipeline "${id}" is in the catalogue but was dropped: ${dropped.why}`
-            : `no pipeline "${id}" in the catalogue (${Object.keys(doc.pipelines).join(", ") || "none loaded"})`,
-          dropped,
-          refused: doc.refused || null,
-        });
-      }
-      // `from` is the record ON DISK. A tree cut before pipelines has none, and it is LOCAL — that is what the panel
-      // did with it — so it is read as local rather than refused. A record naming a definition the catalogue no
-      // longer holds cannot be judged on the ladder at all, and guessing its rung is exactly the silent downgrade
-      // this rule exists to prevent, so it is refused.
-      const current = pipelineRecords.get(tree, { fresh: true }) || presumedPipeline();
-      let fromKind = "";
-      if (current.id) {
-        const fromDef = doc.pipelines[current.id] || null;
-        if (fromDef) fromKind = String(fromDef.kind || "");
-        else if (current.id === "local") fromKind = "local";
-      } else {
-        fromKind = "local";
-      }
-      if (!fromKind) {
-        return sendJson(res, 409, {
-          error: `this tree's record names "${current.id}", which is not in the catalogue — the change cannot be judged on the ladder, and guessing its kind would be the silent downgrade this rule exists to prevent`,
-          code: "unknown-current",
-          pipeline: current,
-        });
-      }
-      const toKind = String(def.kind || "");
-      const at = new Date().toISOString();
-      const stage = Array.isArray(def.stages) && def.stages.length ? String(def.stages[0].id || "") || null : null;
-      const out = changePipeline(current, { fromKind, toKind, id, stage, by: "reader", why: `the reader chose ${id}`, at });
-      if (!out.ok) {
-        log(`pipeline: refused ${tree} ${current.id || "(none)"} -> ${id}: ${out.error}`);
-        return sendJson(res, 409, { error: out.error, code: out.code, from: current.id || null, fromKind, to: id, toKind, pipeline: current });
-      }
-      // The switch cannot start the work it would record, so it is refused and NOTHING is written: a rung on the
-      // one-way ladder with no run behind it is a tree that is permanently a turnover, clocking a stage that never
-      // began, and a second POST cannot undo it. 501 rather than 409: the request is valid and the climb is allowed
-      // by the ladder — the missing piece is the turn start this route does not yet have. 500 is the same refusal for
-      // a book that cannot be written: either answer means the record did not move, so neither is a 200 with a record.
-      const answer = storeSwitch(pipelineRecords, tree, out.pipeline, { turnStart: PIPELINE_SWITCH_STARTS_TURN });
-      if (answer.status !== 200) {
-        const error =
-          answer.code === "no-turn-start"
-            ? "the pipeline switch is not yet wired to a turn start, so nothing was recorded and this tree is unchanged — the record will only move when the switch can start the pipeline's first stage"
-            : `the switch to "${id}" was not stored: the pipeline record for this tree could not be written, so nothing changed and the tree is still ${current.id || "local"}`;
-        log(`pipeline: ${answer.status} for ${tree} ${current.id || "(none)"} -> ${id}: ${answer.code} — nothing was recorded`);
-        return sendJson(res, answer.status, {
-          error,
-          code: answer.code,
-          path: tree,
-          from: current.id || null,
-          fromKind,
-          id,
-          toKind,
-          stage,
-          pipeline: current,
-        });
-      }
-      // The durable file first, then every live card in that tree: a card can never disagree with the record.
-      const touched = jobs.applyPipeline(tree, answer.pipeline);
-      log(`pipeline: ${tree} ${current.id || "(none)"} ${fromKind} -> ${id} ${toKind} (stage ${stage || "?"}) — ${touched.cards.length} card(s) updated`);
-      return sendJson(res, 200, {
-        ok: true,
-        path: tree,
-        from: current.id || null,
-        fromKind,
-        id,
-        toKind,
-        stage,
-        pipeline: answer.pipeline,
-        cards: touched.cards,
-      });
     }
 
     if (route === "/api/parents" && req.method === "GET") {

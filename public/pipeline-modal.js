@@ -1,7 +1,7 @@
 // The pipeline MODAL: one shell for the two places a pipeline is looked at.
 //
 //   edit mode      the Pipeline tab's "open the flow" control. The pipeline is a catalogue definition
-//                  (pipelines.json over pipelines.seed.json) — and it opens on the PREVIEW: the map page's own chart
+//                  (a document the board holds; the panel's catalogue file was removed), and it opens on the PREVIEW: the map page's own chart
 //                  (public/core/pipeline-mermaid.js), read-only, with the switch beside it for `edit`, the drawing
 //                  this dialog has always held (stages left to right, each stage's exit check as the notch on the
 //                  connector after it, no mark because nothing has been entered yet).
