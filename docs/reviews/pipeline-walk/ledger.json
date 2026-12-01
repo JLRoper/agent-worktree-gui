@@ -1,6 +1,6 @@
 {
- "generatedAt": "2026-11-06T00:42:36.896Z",
- "seed": "pipeline-bundle.seed.json",
+ "generatedAt": "2026-12-01T11:06:00.727Z",
+ "bundle": "pipeline-bundle.seed.json",
  "walks": [
   {
    "pipeline": "ping-pong",
@@ -33,11 +33,17 @@
     {
      "id": "G1",
      "after": "critique",
-     "decision": null
+     "decision": {
+      "path": "ledger/ping-pong/verdict-r{{round}}.json",
+      "routes": {
+       "accept": null,
+       "revise": "H-02"
+      }
+     }
     }
    ],
    "tree": "<sandbox>/trees/walk-ping-pong",
-   "cuts": 1,
+   "cuts": 3,
    "starts": [
     {
      "pipeline": "ping-pong",
@@ -45,8 +51,8 @@
      "visit": 1,
      "job": "job-1",
      "thread": "walk-ping-pong-1",
-     "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "b60c34e0-fdff576a-f5cb5cf1-fa47aad2-3b1845b2-20127134-cce563a6-5aaeeec6"
+     "artifact": "ledger/ping-pong/draft-r1.md",
+     "sha256": "afca91348092f5f52c5a0e8670c8509565754002285195af2e6e88b74000fba7"
     },
     {
      "pipeline": "ping-pong",
@@ -54,8 +60,8 @@
      "visit": 1,
      "job": "job-2",
      "thread": "walk-ping-pong-2",
-     "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "5ae3039d-dcc1efec-1d2f1979-e4563044-4030d032-cbee64a6-78b2b2aa-36f6b153"
+     "artifact": "ledger/ping-pong/critique-r1.md",
+     "sha256": "273b753e49be20e4dbda1281967f7c2b343328cdcf5449ddf4e7c4e1f93cf8c3"
     },
     {
      "pipeline": "ping-pong",
@@ -63,8 +69,8 @@
      "visit": 2,
      "job": "job-3",
      "thread": "walk-ping-pong-3",
-     "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "dff5dcdb-e6260a1f-169b17ec-80d6bdaf-fade074b-e15bba81-9c9ab277-20b42b2e"
+     "artifact": "ledger/ping-pong/draft-r2.md",
+     "sha256": "a8a1e2edad53cf35f83a231e46e494be5f7b3d2afadf0a7f23b18111a8866885"
     },
     {
      "pipeline": "ping-pong",
@@ -72,8 +78,8 @@
      "visit": 2,
      "job": "job-4",
      "thread": "walk-ping-pong-4",
-     "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "a666b291-24474332-434c3c68-2db4b241-10aee299-2487e35b-12d6cd4c-95d04776"
+     "artifact": "ledger/ping-pong/critique-r2.md",
+     "sha256": "da0c0c4cdf1e90d9bb9f5da52df86ed58505864010baeab6bf7e0e69c949c9de"
     },
     {
      "pipeline": "ping-pong",
@@ -81,8 +87,8 @@
      "visit": 3,
      "job": "job-5",
      "thread": "walk-ping-pong-5",
-     "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "58c6b959-07d50df2-ec7d91cd-0e56a820-6cb24c26-6afbcda4-b878ad25-f89a79a9"
+     "artifact": "ledger/ping-pong/draft-r3.md",
+     "sha256": "849269c03c05cbb09daa49a09ad8597a38420bc768901730fc5a6f9ef67ea58b"
     },
     {
      "pipeline": "ping-pong",
@@ -90,8 +96,8 @@
      "visit": 3,
      "job": "job-6",
      "thread": "walk-ping-pong-6",
-     "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "3c0ee9c3-67389de4-d248335c-e79c0a53-7f6e9d96-acd912f0-cce9d17e-4fd382d0"
+     "artifact": "ledger/ping-pong/critique-r3.md",
+     "sha256": "da011fcbe38fbada3aa846b57b9c5ef707090678c8684dfb47f61c24c78df6fc"
     },
     {
      "pipeline": "ping-pong",
@@ -99,8 +105,8 @@
      "visit": 4,
      "job": "job-7",
      "thread": "walk-ping-pong-7",
-     "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "a9a600b9-f90bd794-647c4954-6b3d35d1-0d60ae42-355f6110-7b3112bd-bf05cd74"
+     "artifact": "ledger/ping-pong/draft-r4.md",
+     "sha256": "404a768ae38b005589589f4043d360f1f1ee12f556b6c0baf140c93d5ea934d5"
     },
     {
      "pipeline": "ping-pong",
@@ -108,11 +114,40 @@
      "visit": 4,
      "job": "job-8",
      "thread": "walk-ping-pong-8",
-     "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "f7bcff38-a1eabea0-cfb24bab-2b85e803-172bcf30-e5c4f8e1-9e1271e6-cad76460"
+     "artifact": "ledger/ping-pong/critique-r4.md",
+     "sha256": "7bc750d0ce517fc7d5ed9c9e9280f92b4f70090c7848d990ec70f0c43ff8685b"
     }
    ],
-   "seatVerdicts": [],
+   "seatVerdicts": [
+    {
+     "stage": "critique",
+     "visit": 1,
+     "gate": "G1",
+     "outcome": "revise",
+     "file": "ledger/ping-pong/verdict-r1.json"
+    },
+    {
+     "stage": "critique",
+     "visit": 2,
+     "gate": "G1",
+     "outcome": "revise",
+     "file": "ledger/ping-pong/verdict-r2.json"
+    },
+    {
+     "stage": "critique",
+     "visit": 3,
+     "gate": "G1",
+     "outcome": "revise",
+     "file": "ledger/ping-pong/verdict-r3.json"
+    },
+    {
+     "stage": "critique",
+     "visit": 4,
+     "gate": "G1",
+     "outcome": "revise",
+     "file": "ledger/ping-pong/verdict-r4.json"
+    }
+   ],
    "row": {
     "id": 1,
     "state": "parked",
@@ -132,10 +167,24 @@
      "to": "draft",
      "limit": 3,
      "used": 3,
+     "visits": {
+      "draft": 4,
+      "critique": 4
+     },
+     "verdict": {
+      "gate": "G1",
+      "path": "<sandbox>\\trees\\walk-ping-pong\\ledger\\ping-pong\\verdict-r4.json",
+      "outcome": "revise",
+      "handoff": "H-02",
+      "edge": "H-02",
+      "from": "critique",
+      "to": "draft",
+      "ended": false
+     },
      "stage": "critique",
-     "since": "2026-11-05T12:00:10.000Z"
+     "since": "2026-11-05T12:00:12.000Z"
     },
-    "reason": "the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken, so the row stops here for a decision"
+    "reason": "the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken (visits draft 4, critique 4; the last verdict was revise at <sandbox>\\trees\\walk-ping-pong\\ledger\\ping-pong\\verdict-r4.json), so the row stops here for a decision"
    },
    "stageRuns": [
     {
@@ -145,11 +194,11 @@
      "thread": "walk-ping-pong-1",
      "job": "job-1",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:03.000Z",
+     "settledAt": "2026-11-05T12:00:04.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/draft.md",
+      "path": "ledger/ping-pong/draft-r{{round}}.md",
       "present": true,
-      "sha256": "b60c34e0-fdff576a-f5cb5cf1-fa47aad2-3b1845b2-20127134-cce563a6-5aaeeec6"
+      "sha256": "afca91348092f5f52c5a0e8670c8509565754002285195af2e6e88b74000fba7"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -165,11 +214,11 @@
      "thread": "walk-ping-pong-2",
      "job": "job-2",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:04.000Z",
+     "settledAt": "2026-11-05T12:00:06.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/critique.md",
+      "path": "ledger/ping-pong/critique-r{{round}}.md",
       "present": true,
-      "sha256": "5ae3039d-dcc1efec-1d2f1979-e4563044-4030d032-cbee64a6-78b2b2aa-36f6b153"
+      "sha256": "273b753e49be20e4dbda1281967f7c2b343328cdcf5449ddf4e7c4e1f93cf8c3"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -185,11 +234,11 @@
      "thread": "walk-ping-pong-3",
      "job": "job-3",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:05.000Z",
+     "settledAt": "2026-11-05T12:00:07.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/draft.md",
+      "path": "ledger/ping-pong/draft-r{{round}}.md",
       "present": true,
-      "sha256": "dff5dcdb-e6260a1f-169b17ec-80d6bdaf-fade074b-e15bba81-9c9ab277-20b42b2e"
+      "sha256": "a8a1e2edad53cf35f83a231e46e494be5f7b3d2afadf0a7f23b18111a8866885"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -205,11 +254,11 @@
      "thread": "walk-ping-pong-4",
      "job": "job-4",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:06.000Z",
+     "settledAt": "2026-11-05T12:00:08.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/critique.md",
+      "path": "ledger/ping-pong/critique-r{{round}}.md",
       "present": true,
-      "sha256": "a666b291-24474332-434c3c68-2db4b241-10aee299-2487e35b-12d6cd4c-95d04776"
+      "sha256": "da0c0c4cdf1e90d9bb9f5da52df86ed58505864010baeab6bf7e0e69c949c9de"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -225,11 +274,11 @@
      "thread": "walk-ping-pong-5",
      "job": "job-5",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:07.000Z",
+     "settledAt": "2026-11-05T12:00:09.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/draft.md",
+      "path": "ledger/ping-pong/draft-r{{round}}.md",
       "present": true,
-      "sha256": "58c6b959-07d50df2-ec7d91cd-0e56a820-6cb24c26-6afbcda4-b878ad25-f89a79a9"
+      "sha256": "849269c03c05cbb09daa49a09ad8597a38420bc768901730fc5a6f9ef67ea58b"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -245,11 +294,11 @@
      "thread": "walk-ping-pong-6",
      "job": "job-6",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:08.000Z",
+     "settledAt": "2026-11-05T12:00:10.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/critique.md",
+      "path": "ledger/ping-pong/critique-r{{round}}.md",
       "present": true,
-      "sha256": "3c0ee9c3-67389de4-d248335c-e79c0a53-7f6e9d96-acd912f0-cce9d17e-4fd382d0"
+      "sha256": "da011fcbe38fbada3aa846b57b9c5ef707090678c8684dfb47f61c24c78df6fc"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -265,11 +314,11 @@
      "thread": "walk-ping-pong-7",
      "job": "job-7",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:09.000Z",
+     "settledAt": "2026-11-05T12:00:11.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/draft.md",
+      "path": "ledger/ping-pong/draft-r{{round}}.md",
       "present": true,
-      "sha256": "a9a600b9-f90bd794-647c4954-6b3d35d1-0d60ae42-355f6110-7b3112bd-bf05cd74"
+      "sha256": "404a768ae38b005589589f4043d360f1f1ee12f556b6c0baf140c93d5ea934d5"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -285,155 +334,165 @@
      "thread": "walk-ping-pong-8",
      "job": "job-8",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:10.000Z",
+     "settledAt": "2026-11-05T12:00:12.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/critique.md",
+      "path": "ledger/ping-pong/critique-r{{round}}.md",
       "present": true,
-      "sha256": "f7bcff38-a1eabea0-cfb24bab-2b85e803-172bcf30-e5c4f8e1-9e1271e6-cad76460"
+      "sha256": "7bc750d0ce517fc7d5ed9c9e9280f92b4f70090c7848d990ec70f0c43ff8685b"
      },
      "decision": {
       "trigger": "cap",
       "code": "pipeline-cap",
       "by": "panel",
-      "reason": "the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken, so the row stops here for a decision"
+      "reason": "the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken (visits draft 4, critique 4; the last verdict was revise at <sandbox>\\trees\\walk-ping-pong\\ledger\\ping-pong\\verdict-r4.json), so the row stops here for a decision"
      }
     }
    ],
    "journal": [
     {
-     "at": "2026-11-06T00:41:00.302Z",
+     "at": "2026-12-01T11:05:17.169Z",
      "kind": "queue",
      "text": "Assistant #1: added #1 walk ping-pong — by reader"
     },
     {
-     "at": "2026-11-06T00:41:00.308Z",
+     "at": "2026-12-01T11:05:17.173Z",
      "kind": "queue",
      "text": "Assistant #1: #1 walk ping-pong → pipeline ping-pong at draft (entered 2026-11-05T12:00:00.000Z) — by reader"
     },
     {
-     "at": "2026-11-06T00:41:00.322Z",
+     "at": "2026-12-01T11:05:17.400Z",
+     "kind": "pipeline",
+     "text": "#1 walk ping-pong - round parent tree cut at <sandbox>\\trees\\walk-ping-pong (branch wtgui/walk-ping-pong) from the checkout, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:17.402Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — tree cut at <sandbox>\\trees\\walk-ping-pong (branch wtgui/walk-ping-pong), no worker started"
     },
     {
-     "at": "2026-11-06T00:41:01.191Z",
+     "at": "2026-12-01T11:05:17.957Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting draft (1 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:01.196Z",
+     "at": "2026-12-01T11:05:17.961Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-1 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:04.362Z",
+     "at": "2026-12-01T11:05:18.852Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at critique by the panel: stage draft settled — moved to critique (2 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:04.362Z",
+     "at": "2026-12-01T11:05:18.855Z",
+     "kind": "pipeline",
+     "text": "#1 walk ping-pong — stage tree cut at <sandbox>\\trees\\walk-ping-pong (branch wtgui/walk-ping-pong) from base wtgui/walk-p, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:19.795Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting critique (2 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:04.366Z",
+     "at": "2026-12-01T11:05:19.798Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-2 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:09.143Z",
+     "at": "2026-12-01T11:05:22.116Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at draft by the panel: stage critique settled — moved to draft (1 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:09.143Z",
+     "at": "2026-12-01T11:05:22.116Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting draft (1 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 2"
     },
     {
-     "at": "2026-11-06T00:41:09.145Z",
+     "at": "2026-12-01T11:05:22.119Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-3 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:12.546Z",
+     "at": "2026-12-01T11:05:23.550Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at critique by the panel: stage draft settled — moved to critique (2 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:12.546Z",
+     "at": "2026-12-01T11:05:23.550Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting critique (2 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 2"
     },
     {
-     "at": "2026-11-06T00:41:12.549Z",
+     "at": "2026-12-01T11:05:23.553Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-4 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:16.991Z",
+     "at": "2026-12-01T11:05:25.084Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at draft by the panel: stage critique settled — moved to draft (1 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:16.991Z",
+     "at": "2026-12-01T11:05:25.084Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting draft (1 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 3"
     },
     {
-     "at": "2026-11-06T00:41:16.996Z",
+     "at": "2026-12-01T11:05:25.087Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-5 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:20.696Z",
+     "at": "2026-12-01T11:05:26.588Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at critique by the panel: stage draft settled — moved to critique (2 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:20.696Z",
+     "at": "2026-12-01T11:05:26.588Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting critique (2 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 3"
     },
     {
-     "at": "2026-11-06T00:41:20.698Z",
+     "at": "2026-12-01T11:05:26.590Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-6 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:23.591Z",
+     "at": "2026-12-01T11:05:28.156Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at draft by the panel: stage critique settled — moved to draft (1 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:23.591Z",
+     "at": "2026-12-01T11:05:28.156Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting draft (1 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 4"
     },
     {
-     "at": "2026-11-06T00:41:23.595Z",
+     "at": "2026-12-01T11:05:28.158Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-7 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:27.781Z",
+     "at": "2026-12-01T11:05:29.429Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at critique by the panel: stage draft settled — moved to critique (2 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:41:27.781Z",
+     "at": "2026-12-01T11:05:29.429Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting critique (2 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 4"
     },
     {
-     "at": "2026-11-06T00:41:27.784Z",
+     "at": "2026-12-01T11:05:29.432Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-8 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:29.024Z",
+     "at": "2026-12-01T11:05:30.333Z",
      "kind": "queue",
-     "text": "#1 walk ping-pong — running → parked at critique by the panel: the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken, so the row stops here for a decision"
+     "text": "#1 walk ping-pong — running → parked at critique by the panel: the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken (visits draft 4, critique 4; the last verdict was revise at <sandbox>\\trees\\walk-ping-pong\\ledger\\ping-pong\\verdict-r4.json), so the row stops here for a decision"
     }
    ],
    "steps": [
@@ -456,6 +515,22 @@
     {
      "step": 2,
      "mode": "queue",
+     "state": "queued",
+     "stage": "draft",
+     "stageRun": null,
+     "visits": {
+      "draft": 1
+     },
+     "crossings": {},
+     "started": 0,
+     "from": "queued",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 3,
+     "mode": "queue",
      "state": "running",
      "stage": "draft",
      "stageRun": "ping-pong/draft#1",
@@ -470,7 +545,26 @@
      "checked": null
     },
     {
-     "step": 3,
+     "step": 4,
+     "mode": "queue",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "running",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 5,
      "mode": "queue",
      "state": "running",
      "stage": "critique",
@@ -483,13 +577,13 @@
       "H-01": 1
      },
      "started": 2,
-     "from": "running",
+     "from": "queued",
      "held": null,
      "advanced": null,
      "checked": null
     },
     {
-     "step": 4,
+     "step": 6,
      "mode": "queue",
      "state": "running",
      "stage": "draft",
@@ -509,7 +603,7 @@
      "checked": null
     },
     {
-     "step": 5,
+     "step": 7,
      "mode": "queue",
      "state": "running",
      "stage": "critique",
@@ -529,7 +623,7 @@
      "checked": null
     },
     {
-     "step": 6,
+     "step": 8,
      "mode": "queue",
      "state": "running",
      "stage": "draft",
@@ -549,7 +643,7 @@
      "checked": null
     },
     {
-     "step": 7,
+     "step": 9,
      "mode": "queue",
      "state": "running",
      "stage": "critique",
@@ -569,7 +663,7 @@
      "checked": null
     },
     {
-     "step": 8,
+     "step": 10,
      "mode": "queue",
      "state": "running",
      "stage": "draft",
@@ -589,7 +683,7 @@
      "checked": null
     },
     {
-     "step": 9,
+     "step": 11,
      "mode": "queue",
      "state": "running",
      "stage": "critique",
@@ -609,7 +703,7 @@
      "checked": null
     },
     {
-     "step": 10,
+     "step": 12,
      "mode": "queue",
      "state": "parked",
      "stage": "critique",
@@ -652,7 +746,7 @@
    ],
    "gates": [],
    "tree": "<sandbox>/trees/walk-probe-fix",
-   "cuts": 1,
+   "cuts": 3,
    "starts": [
     {
      "pipeline": "probe-fix",
@@ -661,7 +755,7 @@
      "job": "job-1",
      "thread": "walk-probe-fix-1",
      "artifact": "ledger/probe-fix/report.md",
-     "sha256": "005b2809-fde58b69-946ed381-f3ede20c-c58b20a3-12d7de13-e4d83ed5-7f28a788"
+     "sha256": "7d55a973d9ae88e2164a59a593650a82b9dd3abefcdeaca40759dbc879e4451c"
     },
     {
      "pipeline": "probe-fix",
@@ -670,7 +764,7 @@
      "job": "job-2",
      "thread": "walk-probe-fix-2",
      "artifact": "ledger/probe-fix/patch.diff",
-     "sha256": "c1efdbdb-7728ffc5-e359f3b0-7a015171-73ca8838-f233b754-679f43a4-e52d4984"
+     "sha256": "773c67946c2c04811437a8c9a49db8e68cd3ff0b4efeb09c03345900dbdd46af"
     }
    ],
    "seatVerdicts": [],
@@ -686,7 +780,7 @@
      "H-01": 1
     },
     "waitingFor": null,
-    "reason": "PR reads MERGED"
+    "reason": "pipeline probe-fix is over at fix — its artifact \"fix-patch\" (patch/1, kind file) is not a PR to land, so the row settles on the stage's own verdict"
    },
    "stageRuns": [
     {
@@ -696,11 +790,11 @@
      "thread": "walk-probe-fix-1",
      "job": "job-1",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:03.000Z",
+     "settledAt": "2026-11-05T12:00:04.000Z",
      "artifact": {
       "path": "ledger/probe-fix/report.md",
       "present": true,
-      "sha256": "005b2809-fde58b69-946ed381-f3ede20c-c58b20a3-12d7de13-e4d83ed5-7f28a788"
+      "sha256": "7d55a973d9ae88e2164a59a593650a82b9dd3abefcdeaca40759dbc879e4451c"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -716,11 +810,11 @@
      "thread": "walk-probe-fix-2",
      "job": "job-2",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:04.000Z",
+     "settledAt": "2026-11-05T12:00:06.000Z",
      "artifact": {
       "path": "ledger/probe-fix/patch.diff",
       "present": true,
-      "sha256": "c1efdbdb-7728ffc5-e359f3b0-7a015171-73ca8838-f233b754-679f43a4-e52d4984"
+      "sha256": "773c67946c2c04811437a8c9a49db8e68cd3ff0b4efeb09c03345900dbdd46af"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -732,49 +826,59 @@
    ],
    "journal": [
     {
-     "at": "2026-11-06T00:41:29.067Z",
+     "at": "2026-12-01T11:05:30.390Z",
      "kind": "queue",
      "text": "Assistant #1: added #1 walk probe-fix — by reader"
     },
     {
-     "at": "2026-11-06T00:41:29.069Z",
+     "at": "2026-12-01T11:05:30.393Z",
      "kind": "queue",
      "text": "Assistant #1: #1 walk probe-fix → pipeline probe-fix at probe (entered 2026-11-05T12:00:00.000Z) — by reader"
     },
     {
-     "at": "2026-11-06T00:41:29.073Z",
+     "at": "2026-12-01T11:05:30.629Z",
+     "kind": "pipeline",
+     "text": "#1 walk probe-fix - round parent tree cut at <sandbox>\\trees\\walk-probe-fix (branch wtgui/walk-probe-fix) from the checkout, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:30.631Z",
      "kind": "pipeline",
      "text": "#1 walk probe-fix — tree cut at <sandbox>\\trees\\walk-probe-fix (branch wtgui/walk-probe-fix), no worker started"
     },
     {
-     "at": "2026-11-06T00:41:30.901Z",
+     "at": "2026-12-01T11:05:31.134Z",
      "kind": "pipeline",
      "text": "#1 walk probe-fix — starting probe (1 of 2) of probe-fix in <sandbox>\\trees\\walk-probe-fix"
     },
     {
-     "at": "2026-11-06T00:41:30.904Z",
+     "at": "2026-12-01T11:05:31.136Z",
      "kind": "queue",
      "text": "#1 walk probe-fix — linked to walk-probe-fix-1 in <sandbox>/trees/walk-probe-fix by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:33.242Z",
+     "at": "2026-12-01T11:05:32.074Z",
      "kind": "queue",
      "text": "#1 walk probe-fix — running → queued at fix by the panel: stage probe settled — moved to fix (2 of 2) of probe-fix"
     },
     {
-     "at": "2026-11-06T00:41:33.242Z",
+     "at": "2026-12-01T11:05:32.076Z",
+     "kind": "pipeline",
+     "text": "#1 walk probe-fix — stage tree cut at <sandbox>\\trees\\walk-probe-fix (branch wtgui/walk-probe-fix) from base wtgui/walk-p, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:32.851Z",
      "kind": "pipeline",
      "text": "#1 walk probe-fix — starting fix (2 of 2) of probe-fix in <sandbox>\\trees\\walk-probe-fix"
     },
     {
-     "at": "2026-11-06T00:41:33.244Z",
+     "at": "2026-12-01T11:05:32.853Z",
      "kind": "queue",
      "text": "#1 walk probe-fix — linked to walk-probe-fix-2 in <sandbox>/trees/walk-probe-fix by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:34.536Z",
+     "at": "2026-12-01T11:05:33.728Z",
      "kind": "queue",
-     "text": "#1 walk probe-fix — done by the panel: PR reads MERGED"
+     "text": "#1 walk probe-fix — running → done at fix by the panel: pipeline probe-fix is over at fix — its artifact \"fix-patch\" (patch/1, kind file) is not a PR to land, so the row settles on the stage's own verdict"
     }
    ],
    "steps": [
@@ -797,6 +901,22 @@
     {
      "step": 2,
      "mode": "queue",
+     "state": "queued",
+     "stage": "probe",
+     "stageRun": null,
+     "visits": {
+      "probe": 1
+     },
+     "crossings": {},
+     "started": 0,
+     "from": "queued",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 3,
+     "mode": "queue",
      "state": "running",
      "stage": "probe",
      "stageRun": "probe-fix/probe#1",
@@ -811,7 +931,26 @@
      "checked": null
     },
     {
-     "step": 3,
+     "step": 4,
+     "mode": "queue",
+     "state": "queued",
+     "stage": "fix",
+     "stageRun": "probe-fix/probe#1",
+     "visits": {
+      "probe": 1,
+      "fix": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "running",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 5,
      "mode": "queue",
      "state": "running",
      "stage": "fix",
@@ -824,13 +963,13 @@
       "H-01": 1
      },
      "started": 2,
-     "from": "running",
+     "from": "queued",
      "held": null,
      "advanced": null,
      "checked": null
     },
     {
-     "step": 4,
+     "step": 6,
      "mode": "queue",
      "state": "done",
      "stage": "fix",
@@ -899,7 +1038,7 @@
     }
    ],
    "tree": "<sandbox>/trees/walk-author-review-revise",
-   "cuts": 1,
+   "cuts": 4,
    "starts": [
     {
      "pipeline": "author-review-revise",
@@ -908,7 +1047,7 @@
      "job": "job-1",
      "thread": "walk-author-review-revise-1",
      "artifact": "ledger/author-review/manuscript.md",
-     "sha256": "b95ada25-d38a631c-9f87b8f9-b93b94d2-557cf72f-8853cdae-dad43c7c-3c7c16b6"
+     "sha256": "b43fdeb269d275a264d6fee4a842d2502bd103f656548e30a562895e91a025d7"
     },
     {
      "pipeline": "author-review-revise",
@@ -917,7 +1056,7 @@
      "job": "job-2",
      "thread": "walk-author-review-revise-2",
      "artifact": "ledger/author-review/review.md",
-     "sha256": "dc0228cb-6e2d0464-d5a08b88-dd3ff810-6b88f6bc-9716af72-daca3f24-9cc36201"
+     "sha256": "c69ac817eb16bd3336f3618a94b333acab5bb625ae71116fad120bcb14c97482"
     },
     {
      "pipeline": "author-review-revise",
@@ -926,7 +1065,7 @@
      "job": "job-3",
      "thread": "walk-author-review-revise-3",
      "artifact": "ledger/author-review/manuscript.md",
-     "sha256": "a4d863ef-c705388a-45f40c19-ca83c8a7-e7fa31e6-ed6638a5-5bcf3b3a-40038e2c"
+     "sha256": "594e4051b34bbb1ccc33d12aa6b0609eb5c11e8b49aa1e04427c7574d2bc63b6"
     },
     {
      "pipeline": "author-review-revise",
@@ -935,7 +1074,7 @@
      "job": "job-4",
      "thread": "walk-author-review-revise-4",
      "artifact": "ledger/author-review/review.md",
-     "sha256": "2341134a-08c508d8-01e04cd6-df6f8da2-bc331a92-a6107f86-2de4fe34-549504fe"
+     "sha256": "47700fde51fc407658d6896dbca4317719b2d70a2ef0b07e578895772b0b8083"
     },
     {
      "pipeline": "author-review-revise",
@@ -944,7 +1083,7 @@
      "job": "job-5",
      "thread": "walk-author-review-revise-5",
      "artifact": "ledger/author-review/manuscript.md",
-     "sha256": "130d69e2-a38006ba-bbc0af98-b8869d93-57fa5aea-1fe577b1-0b1a6883-1f9d74ba"
+     "sha256": "872198ba587c6e1311477dab39034fb345b7fa7fdcfcda8972e260b7990efc7f"
     },
     {
      "pipeline": "author-review-revise",
@@ -953,7 +1092,7 @@
      "job": "job-6",
      "thread": "walk-author-review-revise-6",
      "artifact": "ledger/author-review/review.md",
-     "sha256": "5bddf0ee-ceab27f4-b687e9fe-e7511ee4-6d76aea6-8f526e19-82105edb-f838692d"
+     "sha256": "29942e80ddc7dfd928a88ff8aa321cffd65b4a4b1638a99f812970cd711c6392"
     },
     {
      "pipeline": "author-review-revise",
@@ -962,7 +1101,7 @@
      "job": "job-7",
      "thread": "walk-author-review-revise-7",
      "artifact": "ledger/author-review/revision.md",
-     "sha256": "668371d5-940dbee1-76d2e77c-caeeebb4-fee27c84-b9b0cae7-8f4115f2-8889c2d8"
+     "sha256": "10248b16dd9428462ba165669fb0b8ce3567975a2e9c5afd72578a6814b61d75"
     }
    ],
    "seatVerdicts": [
@@ -1003,7 +1142,7 @@
      "H-03": 1
     },
     "waitingFor": null,
-    "reason": "PR reads MERGED"
+    "reason": "pipeline author-review-revise is over at revise — its artifact \"revision\" (revision/1, kind file) is not a PR to land, so the row settles on the stage's own verdict"
    },
    "stageRuns": [
     {
@@ -1013,11 +1152,11 @@
      "thread": "walk-author-review-revise-1",
      "job": "job-1",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:03.000Z",
+     "settledAt": "2026-11-05T12:00:05.000Z",
      "artifact": {
       "path": "ledger/author-review/manuscript.md",
       "present": true,
-      "sha256": "b95ada25-d38a631c-9f87b8f9-b93b94d2-557cf72f-8853cdae-dad43c7c-3c7c16b6"
+      "sha256": "b43fdeb269d275a264d6fee4a842d2502bd103f656548e30a562895e91a025d7"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1033,11 +1172,11 @@
      "thread": "walk-author-review-revise-2",
      "job": "job-2",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:04.000Z",
+     "settledAt": "2026-11-05T12:00:07.000Z",
      "artifact": {
       "path": "ledger/author-review/review.md",
       "present": true,
-      "sha256": "dc0228cb-6e2d0464-d5a08b88-dd3ff810-6b88f6bc-9716af72-daca3f24-9cc36201"
+      "sha256": "c69ac817eb16bd3336f3618a94b333acab5bb625ae71116fad120bcb14c97482"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1053,11 +1192,11 @@
      "thread": "walk-author-review-revise-3",
      "job": "job-3",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:05.000Z",
+     "settledAt": "2026-11-05T12:00:08.000Z",
      "artifact": {
       "path": "ledger/author-review/manuscript.md",
       "present": true,
-      "sha256": "a4d863ef-c705388a-45f40c19-ca83c8a7-e7fa31e6-ed6638a5-5bcf3b3a-40038e2c"
+      "sha256": "594e4051b34bbb1ccc33d12aa6b0609eb5c11e8b49aa1e04427c7574d2bc63b6"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1073,11 +1212,11 @@
      "thread": "walk-author-review-revise-4",
      "job": "job-4",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:06.000Z",
+     "settledAt": "2026-11-05T12:00:09.000Z",
      "artifact": {
       "path": "ledger/author-review/review.md",
       "present": true,
-      "sha256": "2341134a-08c508d8-01e04cd6-df6f8da2-bc331a92-a6107f86-2de4fe34-549504fe"
+      "sha256": "47700fde51fc407658d6896dbca4317719b2d70a2ef0b07e578895772b0b8083"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1093,11 +1232,11 @@
      "thread": "walk-author-review-revise-5",
      "job": "job-5",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:07.000Z",
+     "settledAt": "2026-11-05T12:00:10.000Z",
      "artifact": {
       "path": "ledger/author-review/manuscript.md",
       "present": true,
-      "sha256": "130d69e2-a38006ba-bbc0af98-b8869d93-57fa5aea-1fe577b1-0b1a6883-1f9d74ba"
+      "sha256": "872198ba587c6e1311477dab39034fb345b7fa7fdcfcda8972e260b7990efc7f"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1113,11 +1252,11 @@
      "thread": "walk-author-review-revise-6",
      "job": "job-6",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:08.000Z",
+     "settledAt": "2026-11-05T12:00:11.000Z",
      "artifact": {
       "path": "ledger/author-review/review.md",
       "present": true,
-      "sha256": "5bddf0ee-ceab27f4-b687e9fe-e7511ee4-6d76aea6-8f526e19-82105edb-f838692d"
+      "sha256": "29942e80ddc7dfd928a88ff8aa321cffd65b4a4b1638a99f812970cd711c6392"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1133,11 +1272,11 @@
      "thread": "walk-author-review-revise-7",
      "job": "job-7",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:09.000Z",
+     "settledAt": "2026-11-05T12:00:13.000Z",
      "artifact": {
       "path": "ledger/author-review/revision.md",
       "present": true,
-      "sha256": "668371d5-940dbee1-76d2e77c-caeeebb4-fee27c84-b9b0cae7-8f4115f2-8889c2d8"
+      "sha256": "10248b16dd9428462ba165669fb0b8ce3567975a2e9c5afd72578a6814b61d75"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1149,124 +1288,139 @@
    ],
    "journal": [
     {
-     "at": "2026-11-06T00:41:34.566Z",
+     "at": "2026-12-01T11:05:33.789Z",
      "kind": "queue",
      "text": "Assistant #1: added #1 walk author-review-revise — by reader"
     },
     {
-     "at": "2026-11-06T00:41:34.570Z",
+     "at": "2026-12-01T11:05:33.791Z",
      "kind": "queue",
      "text": "Assistant #1: #1 walk author-review-revise → pipeline author-review-revise at author (entered 2026-11-05T12:00:00.000Z) — by reader"
     },
     {
-     "at": "2026-11-06T00:41:34.575Z",
+     "at": "2026-12-01T11:05:34.082Z",
+     "kind": "pipeline",
+     "text": "#1 walk author-review-revise - round parent tree cut at <sandbox>\\trees\\walk-author-review-revise (branch wtgui/walk-author-review-revise) from the checkout, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:34.084Z",
      "kind": "pipeline",
      "text": "#1 walk author-review-revise — tree cut at <sandbox>\\trees\\walk-author-review-revise (branch wtgui/walk-author-review-revise), no worker started"
     },
     {
-     "at": "2026-11-06T00:41:35.735Z",
+     "at": "2026-12-01T11:05:34.666Z",
      "kind": "pipeline",
      "text": "#1 walk author-review-revise — starting author (1 of 3) of author-review-revise in <sandbox>\\trees\\walk-author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:35.738Z",
+     "at": "2026-12-01T11:05:34.668Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — linked to walk-author-review-revise-1 in <sandbox>/trees/walk-author-review-revise by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:38.025Z",
+     "at": "2026-12-01T11:05:35.558Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — running → queued at review by the panel: stage author settled — moved to review (2 of 3) of author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:38.025Z",
+     "at": "2026-12-01T11:05:35.560Z",
+     "kind": "pipeline",
+     "text": "#1 walk author-review-revise — stage tree cut at <sandbox>\\trees\\walk-author-review-revise (branch wtgui/walk-author-review-revise) from base wtgui/walk-a, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:36.537Z",
      "kind": "pipeline",
      "text": "#1 walk author-review-revise — starting review (2 of 3) of author-review-revise in <sandbox>\\trees\\walk-author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:38.028Z",
+     "at": "2026-12-01T11:05:36.540Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — linked to walk-author-review-revise-2 in <sandbox>/trees/walk-author-review-revise by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:39.825Z",
+     "at": "2026-12-01T11:05:38.075Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — running → queued at author by the panel: stage review settled — moved to author (1 of 3) of author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:39.825Z",
+     "at": "2026-12-01T11:05:38.075Z",
      "kind": "pipeline",
      "text": "#1 walk author-review-revise — starting author (1 of 3) of author-review-revise in <sandbox>\\trees\\walk-author-review-revise — visit 2"
     },
     {
-     "at": "2026-11-06T00:41:39.828Z",
+     "at": "2026-12-01T11:05:38.077Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — linked to walk-author-review-revise-3 in <sandbox>/trees/walk-author-review-revise by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:44.514Z",
+     "at": "2026-12-01T11:05:40.164Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — running → queued at review by the panel: stage author settled — moved to review (2 of 3) of author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:44.514Z",
+     "at": "2026-12-01T11:05:40.164Z",
      "kind": "pipeline",
      "text": "#1 walk author-review-revise — starting review (2 of 3) of author-review-revise in <sandbox>\\trees\\walk-author-review-revise — visit 2"
     },
     {
-     "at": "2026-11-06T00:41:44.517Z",
+     "at": "2026-12-01T11:05:40.167Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — linked to walk-author-review-revise-4 in <sandbox>/trees/walk-author-review-revise by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:47.484Z",
+     "at": "2026-12-01T11:05:41.522Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — running → queued at author by the panel: stage review settled — moved to author (1 of 3) of author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:47.484Z",
+     "at": "2026-12-01T11:05:41.522Z",
      "kind": "pipeline",
      "text": "#1 walk author-review-revise — starting author (1 of 3) of author-review-revise in <sandbox>\\trees\\walk-author-review-revise — visit 3"
     },
     {
-     "at": "2026-11-06T00:41:47.486Z",
+     "at": "2026-12-01T11:05:41.524Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — linked to walk-author-review-revise-5 in <sandbox>/trees/walk-author-review-revise by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:52.187Z",
+     "at": "2026-12-01T11:05:42.870Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — running → queued at review by the panel: stage author settled — moved to review (2 of 3) of author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:52.187Z",
+     "at": "2026-12-01T11:05:42.870Z",
      "kind": "pipeline",
      "text": "#1 walk author-review-revise — starting review (2 of 3) of author-review-revise in <sandbox>\\trees\\walk-author-review-revise — visit 3"
     },
     {
-     "at": "2026-11-06T00:41:52.190Z",
+     "at": "2026-12-01T11:05:42.873Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — linked to walk-author-review-revise-6 in <sandbox>/trees/walk-author-review-revise by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:56.100Z",
+     "at": "2026-12-01T11:05:43.824Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — running → queued at revise by the panel: stage review settled — moved to revise (3 of 3) of author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:56.100Z",
+     "at": "2026-12-01T11:05:43.827Z",
+     "kind": "pipeline",
+     "text": "#1 walk author-review-revise — stage tree cut at <sandbox>\\trees\\walk-author-review-revise (branch wtgui/walk-author-review-revise) from base wtgui/walk-a, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:44.791Z",
      "kind": "pipeline",
      "text": "#1 walk author-review-revise — starting revise (3 of 3) of author-review-revise in <sandbox>\\trees\\walk-author-review-revise"
     },
     {
-     "at": "2026-11-06T00:41:56.103Z",
+     "at": "2026-12-01T11:05:44.794Z",
      "kind": "queue",
      "text": "#1 walk author-review-revise — linked to walk-author-review-revise-7 in <sandbox>/trees/walk-author-review-revise by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:41:57.297Z",
+     "at": "2026-12-01T11:05:45.657Z",
      "kind": "queue",
-     "text": "#1 walk author-review-revise — done by the panel: PR reads MERGED"
+     "text": "#1 walk author-review-revise — running → done at revise by the panel: pipeline author-review-revise is over at revise — its artifact \"revision\" (revision/1, kind file) is not a PR to land, so the row settles on the stage's own verdict"
     }
    ],
    "steps": [
@@ -1289,6 +1443,38 @@
     {
      "step": 2,
      "mode": "queue",
+     "state": "queued",
+     "stage": "author",
+     "stageRun": null,
+     "visits": {
+      "author": 1
+     },
+     "crossings": {},
+     "started": 0,
+     "from": "queued",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 3,
+     "mode": "queue",
+     "state": "queued",
+     "stage": "author",
+     "stageRun": null,
+     "visits": {
+      "author": 1
+     },
+     "crossings": {},
+     "started": 0,
+     "from": "queued",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 4,
+     "mode": "queue",
      "state": "running",
      "stage": "author",
      "stageRun": "author-review-revise/author#1",
@@ -1303,7 +1489,26 @@
      "checked": null
     },
     {
-     "step": 3,
+     "step": 5,
+     "mode": "queue",
+     "state": "queued",
+     "stage": "review",
+     "stageRun": "author-review-revise/author#1",
+     "visits": {
+      "author": 1,
+      "review": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "running",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 6,
      "mode": "queue",
      "state": "running",
      "stage": "review",
@@ -1316,13 +1521,13 @@
       "H-01": 1
      },
      "started": 2,
-     "from": "running",
+     "from": "queued",
      "held": null,
      "advanced": null,
      "checked": null
     },
     {
-     "step": 4,
+     "step": 7,
      "mode": "queue",
      "state": "running",
      "stage": "author",
@@ -1342,7 +1547,7 @@
      "checked": null
     },
     {
-     "step": 5,
+     "step": 8,
      "mode": "queue",
      "state": "running",
      "stage": "review",
@@ -1362,7 +1567,7 @@
      "checked": null
     },
     {
-     "step": 6,
+     "step": 9,
      "mode": "queue",
      "state": "running",
      "stage": "author",
@@ -1382,7 +1587,7 @@
      "checked": null
     },
     {
-     "step": 7,
+     "step": 10,
      "mode": "queue",
      "state": "running",
      "stage": "review",
@@ -1402,7 +1607,29 @@
      "checked": null
     },
     {
-     "step": 8,
+     "step": 11,
+     "mode": "queue",
+     "state": "queued",
+     "stage": "revise",
+     "stageRun": "author-review-revise/review#3",
+     "visits": {
+      "author": 3,
+      "review": 3,
+      "revise": 1
+     },
+     "crossings": {
+      "H-01": 3,
+      "H-02": 2,
+      "H-03": 1
+     },
+     "started": 6,
+     "from": "running",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 12,
      "mode": "queue",
      "state": "running",
      "stage": "revise",
@@ -1418,13 +1645,13 @@
       "H-03": 1
      },
      "started": 7,
-     "from": "running",
+     "from": "queued",
      "held": null,
      "advanced": null,
      "checked": null
     },
     {
-     "step": 9,
+     "step": 13,
      "mode": "queue",
      "state": "done",
      "stage": "revise",
@@ -1469,7 +1696,7 @@
    ],
    "gates": [],
    "tree": "<sandbox>/trees/walk-probe-fix",
-   "cuts": 1,
+   "cuts": 3,
    "starts": [
     {
      "pipeline": "probe-fix",
@@ -1478,7 +1705,7 @@
      "job": "job-1",
      "thread": "walk-probe-fix-1",
      "artifact": "ledger/probe-fix/report.md",
-     "sha256": "005b2809-fde58b69-946ed381-f3ede20c-c58b20a3-12d7de13-e4d83ed5-7f28a788"
+     "sha256": "7d55a973d9ae88e2164a59a593650a82b9dd3abefcdeaca40759dbc879e4451c"
     },
     {
      "pipeline": "probe-fix",
@@ -1487,7 +1714,7 @@
      "job": "job-2",
      "thread": "walk-probe-fix-2",
      "artifact": "ledger/probe-fix/patch.diff",
-     "sha256": "c1efdbdb-7728ffc5-e359f3b0-7a015171-73ca8838-f233b754-679f43a4-e52d4984"
+     "sha256": "773c67946c2c04811437a8c9a49db8e68cd3ff0b4efeb09c03345900dbdd46af"
     }
    ],
    "seatVerdicts": [],
@@ -1503,7 +1730,7 @@
      "H-01": 1
     },
     "waitingFor": null,
-    "reason": "PR reads MERGED"
+    "reason": "pipeline probe-fix is over at fix — its artifact \"fix-patch\" (patch/1, kind file) is not a PR to land, so the row settles on the stage's own verdict"
    },
    "stageRuns": [
     {
@@ -1513,11 +1740,11 @@
      "thread": "walk-probe-fix-1",
      "job": "job-1",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:03.000Z",
+     "settledAt": "2026-11-05T12:00:04.000Z",
      "artifact": {
       "path": "ledger/probe-fix/report.md",
       "present": true,
-      "sha256": "005b2809-fde58b69-946ed381-f3ede20c-c58b20a3-12d7de13-e4d83ed5-7f28a788"
+      "sha256": "7d55a973d9ae88e2164a59a593650a82b9dd3abefcdeaca40759dbc879e4451c"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1533,11 +1760,11 @@
      "thread": "walk-probe-fix-2",
      "job": "job-2",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:04.000Z",
+     "settledAt": "2026-11-05T12:00:06.000Z",
      "artifact": {
       "path": "ledger/probe-fix/patch.diff",
       "present": true,
-      "sha256": "c1efdbdb-7728ffc5-e359f3b0-7a015171-73ca8838-f233b754-679f43a4-e52d4984"
+      "sha256": "773c67946c2c04811437a8c9a49db8e68cd3ff0b4efeb09c03345900dbdd46af"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1549,49 +1776,59 @@
    ],
    "journal": [
     {
-     "at": "2026-11-06T00:41:57.349Z",
+     "at": "2026-12-01T11:05:45.714Z",
      "kind": "queue",
      "text": "Assistant #1: added #1 walk probe-fix — by reader"
     },
     {
-     "at": "2026-11-06T00:41:57.351Z",
+     "at": "2026-12-01T11:05:45.716Z",
      "kind": "queue",
      "text": "Assistant #1: #1 walk probe-fix → pipeline probe-fix at probe (entered 2026-11-05T12:00:00.000Z) — by reader"
     },
     {
-     "at": "2026-11-06T00:41:57.353Z",
+     "at": "2026-12-01T11:05:45.928Z",
+     "kind": "pipeline",
+     "text": "#1 walk probe-fix - round parent tree cut at <sandbox>\\trees\\walk-probe-fix (branch wtgui/walk-probe-fix) from the checkout, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:45.930Z",
      "kind": "pipeline",
      "text": "#1 walk probe-fix — tree cut at <sandbox>\\trees\\walk-probe-fix (branch wtgui/walk-probe-fix), no worker started"
     },
     {
-     "at": "2026-11-06T00:41:58.695Z",
+     "at": "2026-12-01T11:05:46.404Z",
      "kind": "pipeline",
      "text": "#1 walk probe-fix — starting probe (1 of 2) of probe-fix in <sandbox>\\trees\\walk-probe-fix"
     },
     {
-     "at": "2026-11-06T00:41:58.699Z",
+     "at": "2026-12-01T11:05:46.406Z",
      "kind": "queue",
      "text": "#1 walk probe-fix — linked to walk-probe-fix-1 in <sandbox>/trees/walk-probe-fix by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:42:01.013Z",
+     "at": "2026-12-01T11:05:47.195Z",
      "kind": "queue",
      "text": "#1 walk probe-fix — queued → queued at fix by the panel: stage probe settled — moved to fix (2 of 2) of probe-fix"
     },
     {
-     "at": "2026-11-06T00:42:01.013Z",
+     "at": "2026-12-01T11:05:47.197Z",
+     "kind": "pipeline",
+     "text": "#1 walk probe-fix — stage tree cut at <sandbox>\\trees\\walk-probe-fix (branch wtgui/walk-probe-fix) from base wtgui/walk-p, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:47.979Z",
      "kind": "pipeline",
      "text": "#1 walk probe-fix — starting fix (2 of 2) of probe-fix in <sandbox>\\trees\\walk-probe-fix"
     },
     {
-     "at": "2026-11-06T00:42:01.016Z",
+     "at": "2026-12-01T11:05:47.982Z",
      "kind": "queue",
      "text": "#1 walk probe-fix — linked to walk-probe-fix-2 in <sandbox>/trees/walk-probe-fix by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:42:02.041Z",
+     "at": "2026-12-01T11:05:48.789Z",
      "kind": "queue",
-     "text": "#1 walk probe-fix — done by the panel: PR reads MERGED"
+     "text": "#1 walk probe-fix — running → done at fix by the panel: pipeline probe-fix is over at fix — its artifact \"fix-patch\" (patch/1, kind file) is not a PR to land, so the row settles on the stage's own verdict"
     }
    ],
    "steps": [
@@ -1614,6 +1851,22 @@
     {
      "step": 2,
      "mode": "queue",
+     "state": "queued",
+     "stage": "probe",
+     "stageRun": null,
+     "visits": {
+      "probe": 1
+     },
+     "crossings": {},
+     "started": 0,
+     "from": "queued",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 3,
+     "mode": "queue",
      "state": "running",
      "stage": "probe",
      "stageRun": "probe-fix/probe#1",
@@ -1628,7 +1881,26 @@
      "checked": null
     },
     {
-     "step": 3,
+     "step": 4,
+     "mode": "queue",
+     "state": "queued",
+     "stage": "fix",
+     "stageRun": "probe-fix/probe#1",
+     "visits": {
+      "probe": 1,
+      "fix": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 5,
      "mode": "queue",
      "state": "running",
      "stage": "fix",
@@ -1647,7 +1919,7 @@
      "checked": null
     },
     {
-     "step": 4,
+     "step": 6,
      "mode": "queue",
      "state": "done",
      "stage": "fix",
@@ -1723,9 +1995,9 @@
    "restart": {
     "at": 6,
     "stage": "critique",
-    "visit": 2,
-    "started": 4,
-    "holds": 4
+    "visit": 1,
+    "started": 1,
+    "holds": 1
    },
    "document": "ping-pong",
    "title": "Ping-pong: draft and critique",
@@ -1753,11 +2025,17 @@
     {
      "id": "G1",
      "after": "critique",
-     "decision": null
+     "decision": {
+      "path": "ledger/ping-pong/verdict-r{{round}}.json",
+      "routes": {
+       "accept": null,
+       "revise": "H-02"
+      }
+     }
     }
    ],
    "tree": "<sandbox>/trees/walk-ping-pong",
-   "cuts": 1,
+   "cuts": 3,
    "starts": [
     {
      "pipeline": "ping-pong",
@@ -1765,8 +2043,8 @@
      "visit": 1,
      "job": "job-1",
      "thread": "walk-ping-pong-1",
-     "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "b60c34e0-fdff576a-f5cb5cf1-fa47aad2-3b1845b2-20127134-cce563a6-5aaeeec6"
+     "artifact": "ledger/ping-pong/draft-r1.md",
+     "sha256": "afca91348092f5f52c5a0e8670c8509565754002285195af2e6e88b74000fba7"
     },
     {
      "pipeline": "ping-pong",
@@ -1774,8 +2052,8 @@
      "visit": 1,
      "job": "job-2",
      "thread": "walk-ping-pong-2",
-     "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "5ae3039d-dcc1efec-1d2f1979-e4563044-4030d032-cbee64a6-78b2b2aa-36f6b153"
+     "artifact": "ledger/ping-pong/critique-r1.md",
+     "sha256": "44669d19063ad1ffa7a4b5302c9f357e5217fd6893c4f6f5182c273c01123157"
     },
     {
      "pipeline": "ping-pong",
@@ -1783,8 +2061,8 @@
      "visit": 2,
      "job": "job-3",
      "thread": "walk-ping-pong-3",
-     "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "dff5dcdb-e6260a1f-169b17ec-80d6bdaf-fade074b-e15bba81-9c9ab277-20b42b2e"
+     "artifact": "ledger/ping-pong/draft-r2.md",
+     "sha256": "66cdb145de4db6a5fdf74a4785fca149e5c2eec1be5d3039692beb37bfdaf996"
     },
     {
      "pipeline": "ping-pong",
@@ -1792,8 +2070,8 @@
      "visit": 2,
      "job": "job-4",
      "thread": "walk-ping-pong-4",
-     "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "a666b291-24474332-434c3c68-2db4b241-10aee299-2487e35b-12d6cd4c-95d04776"
+     "artifact": "ledger/ping-pong/critique-r2.md",
+     "sha256": "b09a05baf7baa85393d1c3f82906bcf4978b477775995ed6a8658f0721c88354"
     },
     {
      "pipeline": "ping-pong",
@@ -1801,8 +2079,8 @@
      "visit": 3,
      "job": "job-5",
      "thread": "walk-ping-pong-5",
-     "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "58c6b959-07d50df2-ec7d91cd-0e56a820-6cb24c26-6afbcda4-b878ad25-f89a79a9"
+     "artifact": "ledger/ping-pong/draft-r3.md",
+     "sha256": "5b71bd87c729a22e904df77be0848292f456538b98c5d3f88d2556689140b66f"
     },
     {
      "pipeline": "ping-pong",
@@ -1810,8 +2088,8 @@
      "visit": 3,
      "job": "job-6",
      "thread": "walk-ping-pong-6",
-     "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "3c0ee9c3-67389de4-d248335c-e79c0a53-7f6e9d96-acd912f0-cce9d17e-4fd382d0"
+     "artifact": "ledger/ping-pong/critique-r3.md",
+     "sha256": "f7be1c3868fa2cc524fc1893e24f3d269ee87991ed193df04d5aad638c3fabed"
     },
     {
      "pipeline": "ping-pong",
@@ -1819,8 +2097,8 @@
      "visit": 4,
      "job": "job-7",
      "thread": "walk-ping-pong-7",
-     "artifact": "ledger/ping-pong/draft.md",
-     "sha256": "a9a600b9-f90bd794-647c4954-6b3d35d1-0d60ae42-355f6110-7b3112bd-bf05cd74"
+     "artifact": "ledger/ping-pong/draft-r4.md",
+     "sha256": "6723fc8a5ae8a494e16e1a23ebf0771a39834a82f94ba1bf93f4c90e405fc99b"
     },
     {
      "pipeline": "ping-pong",
@@ -1828,11 +2106,40 @@
      "visit": 4,
      "job": "job-8",
      "thread": "walk-ping-pong-8",
-     "artifact": "ledger/ping-pong/critique.md",
-     "sha256": "f7bcff38-a1eabea0-cfb24bab-2b85e803-172bcf30-e5c4f8e1-9e1271e6-cad76460"
+     "artifact": "ledger/ping-pong/critique-r4.md",
+     "sha256": "cdc05ca0815088da81d57887867b65727c3ce3ce6627b33842a845b91d3a33a9"
     }
    ],
-   "seatVerdicts": [],
+   "seatVerdicts": [
+    {
+     "stage": "critique",
+     "visit": 1,
+     "gate": "G1",
+     "outcome": "revise",
+     "file": "ledger/ping-pong/verdict-r1.json"
+    },
+    {
+     "stage": "critique",
+     "visit": 2,
+     "gate": "G1",
+     "outcome": "revise",
+     "file": "ledger/ping-pong/verdict-r2.json"
+    },
+    {
+     "stage": "critique",
+     "visit": 3,
+     "gate": "G1",
+     "outcome": "revise",
+     "file": "ledger/ping-pong/verdict-r3.json"
+    },
+    {
+     "stage": "critique",
+     "visit": 4,
+     "gate": "G1",
+     "outcome": "revise",
+     "file": "ledger/ping-pong/verdict-r4.json"
+    }
+   ],
    "row": {
     "id": 1,
     "state": "parked",
@@ -1852,10 +2159,24 @@
      "to": "draft",
      "limit": 3,
      "used": 3,
+     "visits": {
+      "draft": 4,
+      "critique": 4
+     },
+     "verdict": {
+      "gate": "G1",
+      "path": "<sandbox>\\trees\\walk-ping-pong\\ledger\\ping-pong\\verdict-r4.json",
+      "outcome": "revise",
+      "handoff": "H-02",
+      "edge": "H-02",
+      "from": "critique",
+      "to": "draft",
+      "ended": false
+     },
      "stage": "critique",
-     "since": "2026-11-05T12:00:10.000Z"
+     "since": "2026-11-05T12:00:38.000Z"
     },
-    "reason": "the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken, so the row stops here for a decision"
+    "reason": "the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken (visits draft 4, critique 4; the last verdict was revise at <sandbox>\\trees\\walk-ping-pong\\ledger\\ping-pong\\verdict-r4.json), so the row stops here for a decision"
    },
    "stageRuns": [
     {
@@ -1865,11 +2186,11 @@
      "thread": "walk-ping-pong-1",
      "job": "job-1",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:03.000Z",
+     "settledAt": "2026-11-05T12:00:04.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/draft.md",
+      "path": "ledger/ping-pong/draft-r{{round}}.md",
       "present": true,
-      "sha256": "b60c34e0-fdff576a-f5cb5cf1-fa47aad2-3b1845b2-20127134-cce563a6-5aaeeec6"
+      "sha256": "afca91348092f5f52c5a0e8670c8509565754002285195af2e6e88b74000fba7"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1885,11 +2206,11 @@
      "thread": "walk-ping-pong-2",
      "job": "job-2",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:04.000Z",
+     "settledAt": "2026-11-05T12:00:32.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/critique.md",
+      "path": "ledger/ping-pong/critique-r{{round}}.md",
       "present": true,
-      "sha256": "5ae3039d-dcc1efec-1d2f1979-e4563044-4030d032-cbee64a6-78b2b2aa-36f6b153"
+      "sha256": "44669d19063ad1ffa7a4b5302c9f357e5217fd6893c4f6f5182c273c01123157"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1905,11 +2226,11 @@
      "thread": "walk-ping-pong-3",
      "job": "job-3",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:05.000Z",
+     "settledAt": "2026-11-05T12:00:33.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/draft.md",
+      "path": "ledger/ping-pong/draft-r{{round}}.md",
       "present": true,
-      "sha256": "dff5dcdb-e6260a1f-169b17ec-80d6bdaf-fade074b-e15bba81-9c9ab277-20b42b2e"
+      "sha256": "66cdb145de4db6a5fdf74a4785fca149e5c2eec1be5d3039692beb37bfdaf996"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1925,11 +2246,11 @@
      "thread": "walk-ping-pong-4",
      "job": "job-4",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:06.000Z",
+     "settledAt": "2026-11-05T12:00:34.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/critique.md",
+      "path": "ledger/ping-pong/critique-r{{round}}.md",
       "present": true,
-      "sha256": "a666b291-24474332-434c3c68-2db4b241-10aee299-2487e35b-12d6cd4c-95d04776"
+      "sha256": "b09a05baf7baa85393d1c3f82906bcf4978b477775995ed6a8658f0721c88354"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1945,11 +2266,11 @@
      "thread": "walk-ping-pong-5",
      "job": "job-5",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:07.000Z",
+     "settledAt": "2026-11-05T12:00:35.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/draft.md",
+      "path": "ledger/ping-pong/draft-r{{round}}.md",
       "present": true,
-      "sha256": "58c6b959-07d50df2-ec7d91cd-0e56a820-6cb24c26-6afbcda4-b878ad25-f89a79a9"
+      "sha256": "5b71bd87c729a22e904df77be0848292f456538b98c5d3f88d2556689140b66f"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1965,11 +2286,11 @@
      "thread": "walk-ping-pong-6",
      "job": "job-6",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:08.000Z",
+     "settledAt": "2026-11-05T12:00:36.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/critique.md",
+      "path": "ledger/ping-pong/critique-r{{round}}.md",
       "present": true,
-      "sha256": "3c0ee9c3-67389de4-d248335c-e79c0a53-7f6e9d96-acd912f0-cce9d17e-4fd382d0"
+      "sha256": "f7be1c3868fa2cc524fc1893e24f3d269ee87991ed193df04d5aad638c3fabed"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -1985,11 +2306,11 @@
      "thread": "walk-ping-pong-7",
      "job": "job-7",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:09.000Z",
+     "settledAt": "2026-11-05T12:00:37.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/draft.md",
+      "path": "ledger/ping-pong/draft-r{{round}}.md",
       "present": true,
-      "sha256": "a9a600b9-f90bd794-647c4954-6b3d35d1-0d60ae42-355f6110-7b3112bd-bf05cd74"
+      "sha256": "6723fc8a5ae8a494e16e1a23ebf0771a39834a82f94ba1bf93f4c90e405fc99b"
      },
      "decision": {
       "trigger": "stage-settled",
@@ -2005,140 +2326,145 @@
      "thread": "walk-ping-pong-8",
      "job": "job-8",
      "status": "done",
-     "settledAt": "2026-11-05T12:00:10.000Z",
+     "settledAt": "2026-11-05T12:00:38.000Z",
      "artifact": {
-      "path": "ledger/ping-pong/critique.md",
+      "path": "ledger/ping-pong/critique-r{{round}}.md",
       "present": true,
-      "sha256": "f7bcff38-a1eabea0-cfb24bab-2b85e803-172bcf30-e5c4f8e1-9e1271e6-cad76460"
+      "sha256": "cdc05ca0815088da81d57887867b65727c3ce3ce6627b33842a845b91d3a33a9"
      },
      "decision": {
       "trigger": "cap",
       "code": "pipeline-cap",
       "by": "panel",
-      "reason": "the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken, so the row stops here for a decision"
+      "reason": "the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken (visits draft 4, critique 4; the last verdict was revise at <sandbox>\\trees\\walk-ping-pong\\ledger\\ping-pong\\verdict-r4.json), so the row stops here for a decision"
      }
     }
    ],
    "journal": [
     {
-     "at": "2026-11-06T00:42:02.085Z",
+     "at": "2026-12-01T11:05:48.830Z",
      "kind": "queue",
      "text": "Assistant #1: added #1 walk ping-pong — by reader"
     },
     {
-     "at": "2026-11-06T00:42:02.088Z",
+     "at": "2026-12-01T11:05:48.832Z",
      "kind": "queue",
      "text": "Assistant #1: #1 walk ping-pong → pipeline ping-pong at draft (entered 2026-11-05T12:00:00.000Z) — by reader"
     },
     {
-     "at": "2026-11-06T00:42:02.095Z",
+     "at": "2026-12-01T11:05:49.029Z",
+     "kind": "pipeline",
+     "text": "#1 walk ping-pong - round parent tree cut at <sandbox>\\trees\\walk-ping-pong (branch wtgui/walk-ping-pong) from the checkout, no worker started"
+    },
+    {
+     "at": "2026-12-01T11:05:49.032Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — tree cut at <sandbox>\\trees\\walk-ping-pong (branch wtgui/walk-ping-pong), no worker started"
     },
     {
-     "at": "2026-11-06T00:42:04.183Z",
+     "at": "2026-12-01T11:05:49.483Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting draft (1 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong"
     },
     {
-     "at": "2026-11-06T00:42:04.186Z",
+     "at": "2026-12-01T11:05:49.487Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-1 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:42:07.350Z",
-     "kind": "queue",
-     "text": "#1 walk ping-pong — running → queued at critique by the panel: stage draft settled — moved to critique (2 of 2) of ping-pong"
-    },
-    {
-     "at": "2026-11-06T00:42:07.350Z",
-     "kind": "pipeline",
-     "text": "#1 walk ping-pong — starting critique (2 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong"
-    },
-    {
-     "at": "2026-11-06T00:42:07.353Z",
-     "kind": "queue",
-     "text": "#1 walk ping-pong — linked to walk-ping-pong-2 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
-    },
-    {
-     "at": "2026-11-06T00:42:10.307Z",
+     "at": "2026-12-01T11:05:52.536Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at draft by the panel: stage critique settled — moved to draft (1 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:42:10.307Z",
+     "at": "2026-12-01T11:05:52.536Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting draft (1 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 2"
     },
     {
-     "at": "2026-11-06T00:42:10.311Z",
+     "at": "2026-12-01T11:05:52.539Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-3 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:42:18.720Z",
+     "at": "2026-12-01T11:05:54.135Z",
+     "kind": "queue",
+     "text": "#1 walk ping-pong — running → queued at critique by the panel: stage draft settled — moved to critique (2 of 2) of ping-pong"
+    },
+    {
+     "at": "2026-12-01T11:05:54.135Z",
+     "kind": "pipeline",
+     "text": "#1 walk ping-pong — starting critique (2 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 2"
+    },
+    {
+     "at": "2026-12-01T11:05:54.137Z",
+     "kind": "queue",
+     "text": "#1 walk ping-pong — linked to walk-ping-pong-4 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
+    },
+    {
+     "at": "2026-12-01T11:05:55.504Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at draft by the panel: stage critique settled — moved to draft (1 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:42:18.720Z",
+     "at": "2026-12-01T11:05:55.504Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting draft (1 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 3"
     },
     {
-     "at": "2026-11-06T00:42:18.723Z",
+     "at": "2026-12-01T11:05:55.506Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-5 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:42:24.063Z",
+     "at": "2026-12-01T11:05:56.887Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at critique by the panel: stage draft settled — moved to critique (2 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:42:24.063Z",
+     "at": "2026-12-01T11:05:56.887Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting critique (2 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 3"
     },
     {
-     "at": "2026-11-06T00:42:24.065Z",
+     "at": "2026-12-01T11:05:56.891Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-6 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:42:29.148Z",
+     "at": "2026-12-01T11:05:58.259Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at draft by the panel: stage critique settled — moved to draft (1 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:42:29.148Z",
+     "at": "2026-12-01T11:05:58.259Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting draft (1 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 4"
     },
     {
-     "at": "2026-11-06T00:42:29.150Z",
+     "at": "2026-12-01T11:05:58.261Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-7 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:42:33.950Z",
+     "at": "2026-12-01T11:05:59.770Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — running → queued at critique by the panel: stage draft settled — moved to critique (2 of 2) of ping-pong"
     },
     {
-     "at": "2026-11-06T00:42:33.950Z",
+     "at": "2026-12-01T11:05:59.770Z",
      "kind": "pipeline",
      "text": "#1 walk ping-pong — starting critique (2 of 2) of ping-pong in <sandbox>\\trees\\walk-ping-pong — visit 4"
     },
     {
-     "at": "2026-11-06T00:42:33.954Z",
+     "at": "2026-12-01T11:05:59.774Z",
      "kind": "queue",
      "text": "#1 walk ping-pong — linked to walk-ping-pong-8 in <sandbox>/trees/walk-ping-pong by the SPAWN that cut it"
     },
     {
-     "at": "2026-11-06T00:42:36.847Z",
+     "at": "2026-12-01T11:06:00.677Z",
      "kind": "queue",
-     "text": "#1 walk ping-pong — running → parked at critique by the panel: the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken, so the row stops here for a decision"
+     "text": "#1 walk ping-pong — running → parked at critique by the panel: the loop H-02 (critique → draft) is at its cap of 3 rounds — 3 crossings already taken (visits draft 4, critique 4; the last verdict was revise at <sandbox>\\trees\\walk-ping-pong\\ledger\\ping-pong\\verdict-r4.json), so the row stops here for a decision"
     }
    ],
    "steps": [
@@ -2160,6 +2486,22 @@
     },
     {
      "step": 2,
+     "mode": "queue",
+     "state": "queued",
+     "stage": "draft",
+     "stageRun": null,
+     "visits": {
+      "draft": 1
+     },
+     "crossings": {},
+     "started": 0,
+     "from": "queued",
+     "held": null,
+     "advanced": null,
+     "checked": null
+    },
+    {
+     "step": 3,
      "mode": "timer",
      "state": "running",
      "stage": "draft",
@@ -2175,7 +2517,520 @@
      "checked": null
     },
     {
-     "step": 3,
+     "step": 4,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "running",
+     "held": 0,
+     "advanced": 1,
+     "checked": 1
+    },
+    {
+     "step": 5,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 6,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 7,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 8,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 9,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 10,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 11,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 12,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 13,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 14,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 15,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 16,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 17,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 18,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 19,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 20,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 21,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 22,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 23,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 24,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 25,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 26,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 27,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 28,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 29,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 30,
+     "mode": "timer",
+     "state": "queued",
+     "stage": "critique",
+     "stageRun": "ping-pong/draft#1",
+     "visits": {
+      "draft": 1,
+      "critique": 1
+     },
+     "crossings": {
+      "H-01": 1
+     },
+     "started": 1,
+     "from": "queued",
+     "held": 0,
+     "advanced": 0,
+     "checked": 0
+    },
+    {
+     "step": 31,
      "mode": "timer",
      "state": "running",
      "stage": "critique",
@@ -2188,13 +3043,13 @@
       "H-01": 1
      },
      "started": 2,
-     "from": "running",
+     "from": "queued",
      "held": 0,
-     "advanced": 1,
-     "checked": 1
+     "advanced": 0,
+     "checked": 0
     },
     {
-     "step": 4,
+     "step": 32,
      "mode": "timer",
      "state": "running",
      "stage": "draft",
@@ -2214,7 +3069,7 @@
      "checked": 1
     },
     {
-     "step": 5,
+     "step": 33,
      "mode": "timer",
      "state": "running",
      "stage": "critique",
@@ -2234,7 +3089,7 @@
      "checked": 1
     },
     {
-     "step": 6,
+     "step": 34,
      "mode": "timer",
      "state": "running",
      "stage": "draft",
@@ -2254,7 +3109,7 @@
      "checked": 1
     },
     {
-     "step": 7,
+     "step": 35,
      "mode": "timer",
      "state": "running",
      "stage": "critique",
@@ -2274,7 +3129,7 @@
      "checked": 1
     },
     {
-     "step": 8,
+     "step": 36,
      "mode": "timer",
      "state": "running",
      "stage": "draft",
@@ -2294,7 +3149,7 @@
      "checked": 1
     },
     {
-     "step": 9,
+     "step": 37,
      "mode": "timer",
      "state": "running",
      "stage": "critique",
@@ -2314,7 +3169,7 @@
      "checked": 1
     },
     {
-     "step": 10,
+     "step": 38,
      "mode": "timer",
      "state": "parked",
      "stage": "critique",
