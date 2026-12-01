@@ -13,6 +13,7 @@
     "absolute-paths": "node tools/absolute-paths.mjs",
     "absolute-paths:list": "node tools/absolute-paths.mjs --list",
     "branches": "node tools/merged-branches.mjs",
+    "census": "node tools/worktree-census.mjs",
     "pipeline:state": "node tools/pipeline-state.mjs",
     "panel-watch": "node tools/panel-watch.mjs check",
     "changelog": "node tools/changelog.mjs",

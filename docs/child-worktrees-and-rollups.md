@@ -241,6 +241,18 @@ diverge without colliding, and the roll then does the other method:
 `git log -1 --format='%p'` prints **two** parents (`2700aec ccfaf01`), both trees are clean, and the parent's tree
 holds both new files. Still nothing pushed, and neither worktree was removed.
 
+## The census: every tree at a glance
+
+`npm run census` prints one row per worktree - its branch, the branch it was cut from, whether that branch's tip is
+contained in the parent, its last commit and how long it has been idle - so the tree count can be judged instead of
+guessed. `node tools/worktree-census.mjs --json` is the same read for a script, `--html <file>` writes a standalone
+page, and `--repo <dir>` censuses another repository. Parents come from the two cut books (`branch-parents.json` and
+`parents.json`) and fall back to each branch's reflog creation line; `--no-books` asks the reflog alone.
+
+The census only reads. It removes no tree, merges nothing and writes no state: a row whose branch reads `yes` under
+"merged into parent" is a landing that kept its tree, which is the rule - a landing leaves no implementation branch
+unmerged into its parent turnover branch, and the trees stay afterwards so the board's own tree count can be seen.
+
 ## Limits worth knowing
 
 - **A roll never writes a main branch.** Work reaches `main` through the merge agent or a PR; a child's work belongs
