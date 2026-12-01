@@ -45,6 +45,7 @@ import { parseBundle } from "../lib/pipeline-bundle.js";
 import { fillHoles } from "../lib/task-pipeline-drive.js";
 import { Jobs } from "../lib/jobs.js";
 import { PipelineRecords, cutPipeline } from "../lib/pipelines.js";
+import { settleStageRun } from "../lib/task-pipeline.js";
 import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
 import { REPORT_FOOTER_CSS, reportFooter, resolveReportProvenance } from "../lib/report-footer.js";
 
@@ -152,7 +153,13 @@ async function walk(pipelineId, { leftover = false, timer = false, restartAt = 0
         const [, pipeline, id, visit] = found;
         const stage = tree.stages.find((s) => s.id === id);
         if (!stage || !stage.artifact) throw new Error(`${pipeline}/${id} declares no artifact`);
-        const file = path.join(spec.target, stage.artifact.path);
+        // THE ARTIFACT PATH IS A PATTERN. A loop's stage declares `draft-r{{round}}.md`, and the seat has to write the
+        // file the driver checks at settle - the one with the hole FILLED for this visit, exactly as the driver fills
+        // it. Writing the declared path verbatim parks the row at its first settle on an artifact that is "not in the
+        // tree" while a literal `draft-r{{round}}.md` sits beside it (row 906, finding 3).
+        const visitNo = Number(visit) || 1;
+        const rel = fillHoles(stage.artifact.path, { round: visitNo });
+        const file = path.join(spec.target, rel);
         mkdirSync(path.dirname(file), { recursive: true });
         const body = `${pipeline}/${id} visit ${visit}\nwritten by the seat at ${new Date(state.clock).toISOString()}\n`;
         writeFileSync(file, body);
@@ -174,7 +181,7 @@ async function walk(pipelineId, { leftover = false, timer = false, restartAt = 0
         }
         jobNo += 1;
         const job = { id: `job-${jobNo}`, thread: `walk-${pipelineId}-${jobNo}`, cwd: spec.target, worktreePath: spec.target, status: "running", startedAt: new Date(state.clock).toISOString() };
-        state.started.push({ pipeline, stage: id, visit: Number(visit), job: job.id, thread: job.thread, artifact: stage.artifact.path, sha256: sha256(body) });
+        state.started.push({ pipeline, stage: id, visit: visitNo, job: job.id, thread: job.thread, artifact: rel, sha256: sha256(body) });
         state.prompts.push(spec.prompt);
         state.board.push(job);
         return job;
@@ -193,23 +200,34 @@ async function walk(pipelineId, { leftover = false, timer = false, restartAt = 0
   const rowOf = () => readQueueFile(queueFile).tasks.find((t) => t.id === id) || null;
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
-  // The leftover: the panel was killed between the first stage's settle and the pass that reads it, so the queue file
-  // is left with a row that reads `queued` over a stage run that settled `done` and carries no decision. Written
-  // through the queue's own writer, in the queue's own shape — no test-only field, no in-process shortcut.
+  // The leftover: the panel was killed between a stage's settle and the pass that reads it, so the queue file is left
+  // with a row that reads `queued` over a stage run that settled `done` and carries no decision. The entry is written
+  // through the panel's OWN settle (`settleStageRun`, the function the driver settles with) and the file through the
+  // queue's own writer - no test-only field, no in-process shortcut. It is written the tick AFTER the first stage
+  // started (a settle cannot exist before there is a run to settle) and BEFORE the sweep that would read it: the job is
+  // already marked done at the top of the tick, so the settle this writes is the one that sweep would have written.
   const leaveLeftover = () => {
     const out = readQueueFile(queueFile);
     const task = out.tasks.find((t) => t.id === id);
-    const run = task.pipelineRun.stageRuns.at(-1);
+    const live = state.started.at(-1);
+    const settled = settleStageRun(task, {
+      stage: task.pipelineRun.stage,
+      thread: live.thread,
+      job: live.job,
+      status: "done",
+      at: new Date(state.clock).toISOString(),
+      startedAt: new Date(CLOCK).toISOString(),
+    });
+    const run = settled.pipelineRun.stageRuns.at(-1);
     const tasks = out.tasks.map((t) =>
       t.id !== id
         ? t
         : {
-            ...t,
+            ...settled,
             state: "queued",
             thread: run.thread,
             hold: null,
             reason: "left queued: the panel restarted between the settle and the read",
-            pipelineRun: { ...t.pipelineRun, stageRuns: t.pipelineRun.stageRuns.map((r) => (r.id === run.id ? { ...r, status: "done", settledAt: new Date(state.clock).toISOString(), decision: null } : r)) },
           },
     );
     writeQueueFile(queueFile, tasks, out.nextId);
@@ -221,8 +239,8 @@ async function walk(pipelineId, { leftover = false, timer = false, restartAt = 0
   for (let step = 1; step <= TICK_BUDGET; step += 1) {
     const live = state.board.filter((j) => j.status === "running").at(-1);
     if (live) live.status = "done";
-    // The leftover is written once, after the first stage settled and before the pass that would read it.
-    if (leftover && step === 3) {
+    // The leftover is written once, after the first stage started and before the pass that would read its settle.
+    if (leftover && !state.leftover && state.started.length === 1) {
       const run = leaveLeftover();
       state.leftover = { stage: run.stage, thread: run.thread, at: new Date(state.clock).toISOString() };
     }
@@ -350,7 +368,11 @@ function expectWalk(ledger) {
     // crossed by `sweepPipelineWaits` alone — no `Assistant.sweepQueues()` between them, and the assistant's queue file
     // was written only by the advance the wait book asked for.
     const timerSteps = (ledger.steps || []).filter((s) => s.mode === "timer");
-    check(ledger.cuts === 1, "the timer walk cuts one tree and every stage runs in it", `${ledger.cuts} cut(s)`);
+    // THE PANEL'S TREE MODEL, not one directory: the cut makes the ROUND's parent tree first and then one tree per
+    // stage, each recorded under its stage id and reused by every later visit of that stage. The scripted cutter hands
+    // every cut the same directory, so the row still works in one workspace - which is what this walk is about - but the
+    // number of CUTS is the model's, and an expectation of one predates the round parent.
+    check(ledger.cuts === 1 + ledger.stages.length, "the timer walk cuts the round parent and one tree per stage, and every stage runs in the row's workspace", `${ledger.cuts} cut(s) for ${ledger.stages.length} stage(s)`);
     check(stages.join(",") === "draft,critique,draft,critique,draft,critique,draft,critique", "the panel's TIMER alone walks draft ⇄ critique through three visits, with the queue untouched", stages.join(","));
     check(timerSteps.filter((s) => s.advanced).length === 8, "every boundary after the first start — seven stage moves and the cap park — was an advance the wait book made", `${timerSteps.filter((s) => s.advanced).length} timer advance(s)`);
     check(ledger.holds.length === 8, "the cut wrote a hold for every run, and each one names its run", `${ledger.holds.length} hold(s)`);
@@ -383,7 +405,7 @@ function expectWalk(ledger) {
     return;
   }
   if (ledger.pipeline === "ping-pong") {
-    check(ledger.cuts === 1, "ping-pong is cut one tree and every stage runs in it", `${ledger.cuts} cut(s)`);
+    check(ledger.cuts === 1 + ledger.stages.length, "ping-pong is cut its round parent and one tree per stage, and every stage runs in the row's workspace", `${ledger.cuts} cut(s) for ${ledger.stages.length} stage(s)`);
     check(stages.join(",") === "draft,critique,draft,critique,draft,critique,draft,critique", "ping-pong walks draft ⇄ critique with no hand-start", stages.join(","));
     check(JSON.stringify(ledger.starts.map((s) => s.visit)) === JSON.stringify([1, 1, 2, 2, 3, 3, 4, 4]), "each entry is its own numbered visit", JSON.stringify(ledger.starts.map((s) => s.visit)));
     check(JSON.stringify(ledger.row.visits) === JSON.stringify({ draft: 4, critique: 4 }), "three loop rounds enter each stage four times", JSON.stringify(ledger.row.visits));
