@@ -144,6 +144,23 @@ test("filing a task onto a stage is ONE write with ONE stamp: createdAt and ente
   assert.equal(again.tasks[0].pipelineRun.stage, "S1", "the duplicate is not re-assigned to the second stage");
 });
 
+test("a stage with no pipeline is refused before a row is minted", () => {
+  // The pair is ONE claim: a stage is a stage OF a pipeline. A caller that sends the stage alone used to get a row with
+  // no pipelineRun and the stage silently dropped, which reads on the card as "assistant decides" while the caller
+  // believes it filed work on S2. The refusal comes from `ASSIGN_FAULTS.PIPELINE`, names the stage it was given, and
+  // throws before `addTask` runs - so no id is spent on a row that cannot be filed as asked.
+  assert.throws(
+    () => addTaskOnPipeline([], { title: "lands nowhere" }, { at: AT, nextId: 335, source: source(), stage: "S2" }),
+    (err) => err.code === ASSIGN_FAULTS.PIPELINE && /"S2"/.test(err.message) && /no pipeline/.test(err.message),
+  );
+  // The other half of the pair is refused by the assignment itself: a pipeline with no starting stage is not a guess
+  // this record makes for the reader, so the row is never returned half-filed either.
+  assert.throws(() => addTaskOnPipeline([], { title: "no stage" }, { at: AT, nextId: 335, source: source(), pipeline: "poc-to-uat" }), /without a starting stage/);
+  // And with both halves it files: the same two stamps, one write.
+  const filed = addTaskOnPipeline([], { title: "on a stage" }, { at: AT, nextId: 335, source: source(), pipeline: "poc-to-uat", stage: "S2" });
+  assert.equal(filed.task.pipelineRun.stage, "S2");
+});
+
 test("the same pipeline and stage twice does not rewrite the stored stamp", () => {
   const first = assignTaskPipeline([{ id: 7, title: "t", pipelineRun: null }], 7, { pipeline: "poc-to-uat", stage: "S2", source: source(), at: AT });
   const later = new Date("2026-11-03T18:00:00.000Z");

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The add form files a row and its stage in one act</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.45; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  td.f { font-family: Consolas, monospace; font-size: 12.5px; white-space: nowrap; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The add form files a row and its stage in one act</h1>
+  <p class="meta">
+    Queue row 877, <code>agent-worktree-gui</code> version <strong>1.204.2</strong>, branch
+    <code>wtgui/stagePicker-da61b9</code>, cut from <code>20261201_0332_stagePicker</code> at <code>19a06845</code>,
+    2026-12-01. Measured on this branch. The turnover branch has never been pushed, so this work is merged into it
+    <strong>locally</strong> and stops there: no remote branch, no pull request.
+  </p>
+
+  <div class="card summary">
+    <strong>What the row asked for, and what now happens.</strong>
+    <ul>
+      <li><strong>The add path takes the pair.</strong> <code>POST /api/assistant/queue {action:"add"}</code> accepts
+        <code>pipeline</code> + <code>stage</code> and files the row on that stage in the same write: one row, one
+        <code>createdAt</code>, one <code>pipelineRun.enteredAt</code>, the same instant.</li>
+      <li><strong>The add form takes the pair.</strong> The <code>+ Add task</code> disclosure now draws a
+        <code>pipeline</code> picker and a <code>stage</code> picker; the stage list is the chosen pipeline's own stages,
+        read from <code>GET /api/assistant/pipeline-catalogue</code>, so the form cannot assemble a pair the bundle does
+        not hold.</li>
+      <li><strong>A stage the named pipeline does not hold is refused</strong> - by the route (400, naming the stage and
+        the stages it does hold) and, for a script, by <code>addTaskOnPipeline</code> before a row is minted.</li>
+      <li><strong>A stage with no pipeline is refused too.</strong> That was a silent drop: the old add wrote the row and
+        ignored the stage. Now the pair is one claim, and half of it is a 400 that says which half is missing.</li>
+    </ul>
+  </div>
+
+  <h2>1. The proof the row names: one row through the API, read back from the store, and one refusal</h2>
+  <p>
+    This is a scratch panel (the real <code>server.js</code> and the real <code>public/</code>, its own data directory,
+    its own port, a two-stage <code>poc-to-uat</code> bundle) driven by hand. The transcript below is the run's actual
+    output, not a retelling:
+  </p>
+<pre><code>panel http://127.0.0.1:49808  queue C:\Users\roper\AppData\Local\Temp\wtgui-row877-yQ4cbm\logs\assistants\assistant-1\queue.json
+POST {action:&quot;add&quot;, pipeline:&quot;poc-to-uat&quot;, stage:&quot;S2&quot;} -&gt; HTTP 200
+{
+  &quot;id&quot;: 1,
+  &quot;state&quot;: &quot;queued&quot;,
+  &quot;pipelineRun&quot;: {
+    &quot;pipeline&quot;: &quot;poc-to-uat&quot;,
+    &quot;stage&quot;: &quot;S2&quot;,
+    &quot;enteredAt&quot;: &quot;2026-12-01T08:46:31.283Z&quot;,
+    &quot;visits&quot;: {
+      &quot;S2&quot;: 1
+    }
+  },
+  &quot;createdAt&quot;: &quot;2026-12-01T08:46:31.283Z&quot;
+}
+the store, read back from the queue file
+[
+  {
+    &quot;id&quot;: 1,
+    &quot;title&quot;: &quot;file it straight onto a stage&quot;,
+    &quot;state&quot;: &quot;queued&quot;,
+    &quot;pipelineRun&quot;: {
+      &quot;pipeline&quot;: &quot;poc-to-uat&quot;,
+      &quot;stage&quot;: &quot;S2&quot;,
+      &quot;enteredAt&quot;: &quot;2026-12-01T08:46:31.283Z&quot;,
+      &quot;visits&quot;: {
+        &quot;S2&quot;: 1
+      }
+    },
+    &quot;createdAt&quot;: &quot;2026-12-01T08:46:31.283Z&quot;
+  }
+]
+GET /api/assistant/queue, the read the pane paints
+[
+  {
+    &quot;id&quot;: 1,
+    &quot;state&quot;: &quot;queued&quot;,
+    &quot;pipelineRun&quot;: {
+      &quot;pipeline&quot;: &quot;poc-to-uat&quot;,
+      &quot;stage&quot;: &quot;S2&quot;,
+      &quot;enteredAt&quot;: &quot;2026-12-01T08:46:31.283Z&quot;,
+      &quot;visits&quot;: {
+        &quot;S2&quot;: 1
+      }
+    }
+  }
+]
+POST {action:&quot;add&quot;, pipeline:&quot;poc-to-uat&quot;, stage:&quot;S99&quot;} -&gt; HTTP 400
+{
+  &quot;error&quot;: &quot;pipeline \&quot;poc-to-uat\&quot; holds no stage \&quot;S99\&quot; (it holds S1, S2, S3)&quot;
+}
+POST {action:&quot;add&quot;, stage:&quot;S2&quot;} (no pipeline) -&gt; HTTP 400
+{
+  &quot;error&quot;: &quot;a row was given the stage \&quot;S2\&quot; and no pipeline - a stage is a stage OF a pipeline, and filing it alone would file a row that cannot say where it is; name the pipeline or file the row on the default path&quot;
+}
+POST {action:&quot;add&quot;, pipeline:&quot;poc-to-uat&quot;} (no stage) -&gt; HTTP 400
+{
+  &quot;error&quot;: &quot;pipeline \&quot;poc-to-uat\&quot; was assigned without a starting stage — it starts at S1, and choosing that for the reader is a guess the record would then carry as fact&quot;
+}
+the store after three refusals: 1 row(s), ids 1</code></pre>
+  <p>
+    The three refusals are the row's other half. The first is the one the row asked for by name: a stage id the
+    definition does not carry. The second is the gap this row closed (the stage alone used to be dropped in silence).
+    The third was already the assignment's rule and is quoted to show the pair's two halves read the same way. Nothing
+    was written by any of them: the store still holds the one row that was filed.
+  </p>
+  <p>
+    The same proof is pinned as a test against a real panel and its real queue file:
+    <code>test/pipeline-assign-route.test.js:261</code> (one POST, read back three ways, S99 refused, both halves
+    refused, the default path untouched).
+  </p>
+
+  <h2>2. The form: two pickers, and three honest states</h2>
+  <p>
+    The pane had no stage picker at all (the charter's open item). It now draws both controls under the existing
+    <code>+ Add task</code> disclosure, and the stage select is filled by the pipeline the reader chooses - the map of
+    pipeline to stages rides on the pipeline select, so switching pipelines switches the stage list with no second read.
+  </p>
+  <table>
+    <tr><th>surface</th><th>what it does</th><th>where</th></tr>
+    <tr><td class="f">pipeline select</td><td>one option per pipeline the bundle holds, plus <em>none, the assistant decides</em>. Drawn from the catalogue on open, not on every paint.</td><td class="f">public/board/queue-detail.js:501, :621</td></tr>
+    <tr><td class="f">stage select</td><td>placeholder and disabled until a pipeline is chosen, then that pipeline's own stages in order.</td><td class="f">public/board/queue-detail.js:464</td></tr>
+    <tr><td class="f">the catalogue</td><td><code>GET /api/assistant/pipeline-catalogue</code>, read when the disclosure is opened, cached 60 s, filled in place so the form stays open.</td><td class="f">public/board/queue-detail.js:397, public/assistant.js:9732</td></tr>
+    <tr><td class="f">the add press</td><td>sends <code>pipeline</code> and <code>stage</code> with the title, and refuses a bare pipeline beside the field before the round trip.</td><td class="f">public/assistant.js:9634-9660</td></tr>
+  </table>
+  <p>
+    The picker's three states are drawn rather than guessed: <em>reading the pipelines...</em> before the first read,
+    the loader's own refusal sentence when the bundle is missing or bad, and <em>the bundle holds no pipelines</em> only
+    when the catalogue says exactly that. An empty select never stands in for a refusal.
+  </p>
+  <p>
+    Proved in a real browser, not a string: <code>npm run verify:assistant-queue-ui</code> boots a throwaway panel with
+    a two-pipeline bundle and drives the floating pane in headless Chromium. Its new checks:
+  </p>
+<pre><code>PASS  opening the add form reads the catalogue into the pipeline picker: [["","none - the assistant decides"],["poc-to-uat","POC to UAT - 2 stages"],["triage","Triage - 1 stage"]]
+PASS  the stage picker offers nothing until a pipeline is chosen: [""]
+PASS  choosing a pipeline offers THAT pipeline's stages only: ["","T1"]
+PASS  …and switching pipelines switches the stage list: ["","S1","S2"]
+PASS  the add form files the row AND its stage in one act: ["queued","poc-to-uat","S2",true]
+PASS  …and its row is painted in the queue: 1,3,7,8,4,6,5</code></pre>
+
+  <h2>3. What each half of the pair is refused for</h2>
+  <table>
+    <tr><th>the write</th><th>refusal</th><th>status</th><th>where</th></tr>
+    <tr><td>stage the named pipeline does not hold</td><td><code>pipeline "X" holds no stage "S99" (it holds S1, S2, S3)</code></td><td>400</td><td class="f">lib/task-pipeline-assign.js:100-103</td></tr>
+    <tr><td>stage with no pipeline</td><td><code>a row was given the stage "S2" and no pipeline ...</code></td><td>400</td><td class="f">lib/task-pipeline-assign.js:133-142</td></tr>
+    <tr><td>pipeline with no starting stage</td><td><code>pipeline "X" was assigned without a starting stage ...</code></td><td>400</td><td class="f">lib/task-pipeline-assign.js:93-99</td></tr>
+    <tr><td>no bundle to ask</td><td>the loader's own sentence and locator</td><td>400</td><td class="f">lib/task-pipeline-assign.js:71-79</td></tr>
+  </table>
+  <p>
+    The queue's add branch routes to <code>addTaskOnPipeline</code> when <em>either</em> half is named
+    (<code>lib/assistant/queue-ops.js:1160</code>), which is what makes the stage-alone case a refusal instead of a
+    silent drop. The refusal is thrown before <code>addTask</code> runs, so no id is minted and no file is written: the
+    route's write is adopted only from a successful call.
+  </p>
+
+  <h2>4. Tests run for this row</h2>
+  <table>
+    <tr><th>command</th><th>what it covers</th><th>result</th></tr>
+    <tr><td class="f">npm run test:module test/task-pipeline-assign.test.js</td><td>the library: one write, one stamp, the pair's refusals</td><td class="pass">12/12 pass</td></tr>
+    <tr><td class="f">npm run test:module test/pipeline-assign-route.test.js</td><td>the route on a real panel and real store (section 1)</td><td class="pass">2/2 pass</td></tr>
+    <tr><td class="f">npm run test:module test/assistant-queue-pane.test.js</td><td>the pane's markup: the pickers, three catalogue states, the stage list per pipeline</td><td class="pass">15/15 pass</td></tr>
+    <tr><td class="f">npm run verify:assistant-queue-ui</td><td>the real page in Chromium, six new checks</td><td class="warn">58 checks, 6 failed (all six are on the base commit too - see below)</td></tr>
+    <tr><td class="f">npm run test:changed</td><td>the project's fast gate over the files this branch touches</td><td class="pass">139 files, 1333 tests, 1329 pass, 0 fail, 4 skipped, exit 0 (290.9 s)</td></tr>
+    <tr><td class="f">npm run verify:row-chips</td><td>the project's recorded verify (board result and collision chips), unaffected but run as the gate</td><td class="pass">101 checks, 0 failed</td></tr>
+  </table>
+  <p class="card note">
+    <strong>The six failures in <code>verify:assistant-queue-ui</code> are not this branch's.</strong> The harness was run
+    with this branch's changes stashed, on the same commit, and reported the same six: the running row's height
+    (151 px against a 100 px ceiling), the stale row's head text, and four SKIP/one-line assertions about the row's
+    waiting-on sentence. The branch adds six checks and all six pass; the baseline count was 52 checks with 6 failed,
+    this branch is 58 with the same 6. They are a stale gate against last landing's row markup, not a regression here.
+  </p>
+
+  <h2>5. The landing</h2>
+  <p>
+    <code>wtgui/stagePicker-da61b9</code> is merged into <code>20261201_0332_stagePicker</code>
+    <strong>locally</strong>, with <code>--no-ff</code>, and that branch is left where it is for the reader to land.
+    There is <strong>no push and no pull request</strong>, and that is the brief's rule rather than an omission: the
+    turnover branch has never been pushed (<code>git ls-remote --heads origin</code> lists neither
+    <code>20261201_0332_stagePicker</code> nor this tree's branch), so a pull request would need a remote branch of this
+    tree - a branch on the shared remote nobody asked for - and a base branch the reader has not landed yet.
+  </p>
+  <p>
+    Files changed on the branch: <code>lib/task-pipeline-assign.js</code>,
+    <code>lib/assistant/queue-ops.js</code>, <code>public/board/queue-detail.js</code>,
+    <code>public/queue-cards.js</code>, <code>public/assistant.js</code>, <code>public/queue.css</code>, and the three
+    test files plus <code>tools/verify-assistant-queue-ui.mjs</code> named above.
+  </p>
+
+  <footer>
+    Frozen at 1.204.2 / <code>wtgui/stagePicker-da61b9</code> / base <code>19a06845</code>. A later main is a new
+    report, never an edit to this one.
+  </footer>
+</main>
+</body>
+</html>

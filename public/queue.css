@@ -45,6 +45,11 @@
 .as-qpane .as-qhelp code { font-family: var(--mono); font-size: 10px; color: var(--dim); }
 .as-qpane .as-qadd .as-line { margin-top: 6px; }
 .as-qpane .as-qadd input[type="text"] { min-width: 0; flex: 1 1 220px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; font-family: var(--mono); font-size: 11px; }
+/* The add form's two pickers read as the same field family as its text inputs: same surface, border and mono type, so a
+   pipeline or a stage is not the one browser-default control in the form. A disabled one (no catalogue yet, or no
+   pipeline chosen) goes quiet rather than disappearing: the stage picker is the second half of one claim. */
+.as-qpane .as-qadd select { min-width: 0; flex: 1 1 150px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; font-family: var(--mono); font-size: 11px; }
+.as-qpane .as-qadd select:disabled { color: var(--dim); border-color: #2a3341; }
 .as-qpane .as-qadd .primary { font-size: 10.5px; padding: 3px 9px; }
 /* The row: a raised surface with one state rail. The rail is the only state colour on the card, so a done record is
    quiet without becoming unreadable, and a running row is not five different blues. */

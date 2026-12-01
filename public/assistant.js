@@ -7685,6 +7685,7 @@
     queueDropNotes, queueShown, queueWindowOf, QUEUE_MORE,
     queueCardDown, queueCardMove, queueCardUp, queueCardClickGuard, queueDragReset,
     taskOwnerOf, taskIndexRev, ensureTaskIndex, queueOpenTask, taskCardHtml,
+    loadQueueCatalogue, fillQueueStages,
   } = window.WMApp.queueCards({
     asPost,
     setErr,
@@ -9630,12 +9631,25 @@
       const titleEl = as$(`as-qtitle-${n}`);
       const detailEl = as$(`as-qdetail-${n}`);
       const filesEl = as$(`as-qfiles-${n}`);
+      const pipeEl = as$(`as-qpipeline-${n}`);
+      const stageEl = as$(`as-qstage-${n}`);
       // No owner picker: the owner IS the assistant whose page this is. A task is created into the queue the reader
       // is looking at, and the only way it changes hands is the explicit Move control on an existing row.
       const title = String(titleEl?.value || "").trim();
       if (!title) {
         setErr(`as-qerr-${n}`, "a task needs a title");
         titleEl?.focus();
+        return;
+      }
+      // THE PAIR IS ONE CLAIM. A pipeline is a sequence, so a row filed onto one needs its starting stage: the route
+      // refuses a bare pipeline, and saying so here means the reader reads it beside the field instead of after a
+      // round trip. A stage with no pipeline cannot be assembled in the form (the stage picker is disabled until a
+      // pipeline is chosen), and the route refuses that pair for a script that sends it.
+      const pipeline = String(pipeEl?.value || "").trim();
+      const stage = String(stageEl?.value || "").trim();
+      if (pipeline && !stage) {
+        setErr(`as-qerr-${n}`, `pipeline "${pipeline}" needs a starting stage - pick one, or pick none to let the assistant decide`);
+        stageEl?.focus();
         return;
       }
       t.disabled = true;
@@ -9645,6 +9659,7 @@
           detail: String(detailEl?.value || "").trim(),
           files: String(filesEl?.value || "").trim(),
           owner: own,
+          ...(pipeline ? { pipeline, stage } : {}),
         });
       } finally {
         t.disabled = false;
@@ -9698,6 +9713,23 @@
       }
       return;
     }
+  });
+
+  // The add form's pipeline picker is its stage picker's one source: choosing a pipeline replaces the stage list with
+  // that pipeline's own stages, so the pair the form posts is always one the bundle draws. Delegated like every other
+  // control on the pane, and a change on anything else is ignored.
+  as$("assistant")?.addEventListener("change", (e) => {
+    const pipe = e.target.closest?.("[data-as-qpipeline]");
+    if (pipe) fillQueueStages(pipe);
+  });
+
+  // Opening the add form is when its pickers are needed, and the only moment the catalogue is read: one route read,
+  // cached for a minute, and filled in place so the disclosure the reader just opened stays open.
+  as$("assistant")?.addEventListener("click", (e) => {
+    const summary = e.target.closest?.(".as-qadd > summary");
+    if (!summary) return;
+    const fold = summary.parentElement;
+    if (fold && !fold.open) void loadQueueCatalogue();
   });
 
   // ---- the queue cards' drag ----------------------------------------------------------------------
