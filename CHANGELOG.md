@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.204.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.204.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-879 releases from v0.1.0 (2026-10-20) to v1.204.0 (2026-11-30), 3077 commits between the tags. Every release is anchored by an
+880 releases from v0.1.0 (2026-10-20) to v1.204.1 (2026-11-30), 3080 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.204.1 — 2026-11-30 · 3 commits
+
+[`c631715`](https://github.com/JLRoper/agent-worktree-gui/commit/c6317152df9f87b8d59c8a6957dcc87911d6f867) · [compare v1.204.0...v1.204.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.204.0...v1.204.1)
+
+### Fixed
+
+- fix(kind): a child cut is I or R, a pre-lift keeps its letter, and a non-T tree refuses a push and a landing ([`70ba765`](https://github.com/JLRoper/agent-worktree-gui/commit/70ba765de08b1e985ef77406b54a4e653e259cb3))
+
+### Docs & tests
+
+- docs: render the changelog - 879 releases ([`95755fc`](https://github.com/JLRoper/agent-worktree-gui/commit/95755fcb77789716b43bfc5a7b847064822128c7))
+
+### Other
+
+- chore: 1.204.1 - the version this landing carries ([`c631715`](https://github.com/JLRoper/agent-worktree-gui/commit/c6317152df9f87b8d59c8a6957dcc87911d6f867))
 
 ## v1.204.0 — 2026-11-30 · 2 commits
 
