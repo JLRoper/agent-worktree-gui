@@ -26,7 +26,6 @@ import test from "node:test";
 import { readBundle } from "../lib/pipeline-bundle.js";
 import { pdlCatalogue, readPipelineSource } from "../lib/pipeline-source.js";
 import { ROOT, startPanel } from "../tools/panel-testkit.mjs";
-import { ladderDefinition } from "./fixtures/ladder-definitions.mjs";
 
 const SEED = path.join(ROOT, "pipeline-bundle.seed.json");
 const SEED_DOC = JSON.parse(readFileSync(SEED, "utf8"));
@@ -97,10 +96,6 @@ test("both routes quote one list, and a refused bundle is refused once", async (
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-pipeline-source-"));
   const bundleFile = path.join(dir, "pipeline-bundle.json");
   writeFileSync(bundleFile, JSON.stringify(SEED_DOC, null, 1), "utf8");
-  // The ladder that reads beside the PDL list: the seed ships none, so the reader's own file is what the panel shows,
-  // and a bundle that is refused or absent must leave it untouched.
-  const pipelinesFile = path.join(dir, "pipelines.json");
-  writeFileSync(pipelinesFile, JSON.stringify({ version: 1, pipelines: [ladderDefinition("local")] }, null, 1), "utf8");
   const panel = await startPanel({
     dir,
     keep: true,
@@ -116,7 +111,6 @@ test("both routes quote one list, and a refused bundle is refused once", async (
       assistant: { enabled: false },
       apiServer: { url: "http://127.0.0.1:9", key: "sandbox-key" },
       pipelineBundleFile: bundleFile,
-      pipelinesFile,
     },
   });
   t.after(async () => {
@@ -132,7 +126,7 @@ test("both routes quote one list, and a refused bundle is refused once", async (
   assert.equal(picker.json.ok, true, picker.json.reason || "");
   assert.deepEqual(bare(settings.json.pdl), bare(picker.json), "the Settings answer carries the picker's own list");
   assert.equal(settings.json.pdl.pipelines.length, BUNDLE_IDS.length);
-  assert.ok(settings.json.pipelines.local, "the ladder still reads beside the PDL list");
+  assert.equal(settings.json.pipelines, undefined, "there is no second list beside the PDL one");
 
   // (2) a refused bundle: the loader's code, sentence and locator, identically on both sides, and nothing written.
   writeFileSync(
@@ -147,7 +141,6 @@ test("both routes quote one list, and a refused bundle is refused once", async (
   assert.equal(refusedPicker.json.code, "incomplete-stage", `code: ${refusedPicker.json.code}`);
   assert.deepEqual(bare(refusedSettings.json.pdl), bare(refusedPicker.json), "one refusal, not two sentences");
   assert.match(refusedPicker.json.reason, /stages\[0\]/, "the locator is in the sentence as well as in `where`");
-  assert.ok(refusedSettings.json.pipelines.local, "a refused PDL bundle does not empty the ladder");
   assert.equal(refusedSettings.json.pdl.pipelines.length, 0);
 
   // (3) absent: `missing` on both sides, and both name the file.

@@ -1,6 +1,6 @@
 // public/pipeline-map.js — the renderer half of public/pipeline-map.html.
 //
-// The page is generated from pipelines.seed.json and pipeline-bundle.seed.json by tools/render-pipeline-map.mjs;
+// The page is generated from pipeline-bundle.seed.json by tools/render-pipeline-map.mjs;
 // this file owns the drawing, the two layouts and the interaction. It READS ONE THING it did not build: the JSON
 // block the page carries (window.PIPELINE_MAP_DATA), so it cannot disagree with the seeds the page was built from.
 //
@@ -169,7 +169,7 @@
   function builtinProvenance() {
     return {
       kind: "built-in",
-      source: "pipelines.seed.json + pipeline-bundle.seed.json",
+      source: "pipeline-bundle.seed.json",
       sha256: "",
       bytes: 0,
       stages: BUILTIN.meta.totalStages + BUILTIN.meta.bundleStages,

@@ -8,7 +8,7 @@
 // written.
 //
 // WHAT IT OWNS
-//   - the closed ROLE table and `fromDefinition()`: a catalogue definition (pipelines.seed.json / pipelines.json)
+//   - the closed ROLE table and `fromDefinition()`: a catalogue definition (a document handed to the page; the panel's catalogue files are gone)
 //     becomes the card model the map page draws. tools/render-pipeline-map.mjs evaluates this same file for the
 //     page's data block, so the page and the dialog cannot disagree about a role, an ordinal or an exit label.
 //   - `card(item, opts)`: the card element - head (optional), scroller, drawing host, status line, loop-backs and

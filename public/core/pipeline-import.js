@@ -1,6 +1,6 @@
 // public/core/pipeline-import.js — what a document must say before the map will draw it.
 //
-// public/pipeline-map.html is generated from pipelines.seed.json and pipeline-bundle.seed.json, so a drawing of
+// public/pipeline-map.html is generated from pipeline-bundle.seed.json, so a drawing of
 // anything ELSE has to come from a document the reader hands the page: the file input, or `?doc=<url|path>`. This
 // file is the half that reads that document and turns it into the page's own model, and it is the same code the
 // page runs and test/pipeline-import.test.js drives — a classic script that assigns globalThis.wtPipelineImport,

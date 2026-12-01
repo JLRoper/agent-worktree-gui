@@ -44,7 +44,7 @@ import { Assistant } from "../lib/assistant.js";
 import { parseBundle } from "../lib/pipeline-bundle.js";
 import { fillHoles } from "../lib/task-pipeline-drive.js";
 import { Jobs } from "../lib/jobs.js";
-import { PipelineRecords, cutPipeline } from "../lib/pipelines.js";
+import { TreeWaits } from "../lib/pipelines.js";
 import { settleStageRun } from "../lib/task-pipeline.js";
 import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
 import { REPORT_FOOTER_CSS, reportFooter, resolveReportProvenance } from "../lib/report-footer.js";
@@ -101,13 +101,13 @@ async function walk(pipelineId, { leftover = false, timer = false, restartAt = 0
   let jobNo = 0;
   // THE WAIT BOOK, for the timer walk. It is the panel's own book, on a real file: `holdPipelineStageRun` is what the
   // cut writes and `sweepPipelineWaits` is what the panel's ticker runs. The driver walk above needs none of it.
-  const recordsFile = path.join(dir, "pipeline-records.json");
-  let records = timer ? new PipelineRecords({ file: recordsFile }) : null;
+  const recordsFile = path.join(dir, "tree-waits.json");
+  let records = timer ? new TreeWaits({ file: recordsFile }) : null;
   let book = null;
   let holds = [];
   const newBook = () => {
     const made = new Jobs({ config: { jobsFile: path.join(dir, "jobs.json"), defaultCwd: dir }, onLog: () => {} });
-    made.pipelineRecords = records;
+    made.treeWaits = records;
     // The card's own answer, from the seat's board: the panel's store would hold the same objects after a restart.
     made.get = (id) => state.board.find((j) => String(j.id) === String(id)) || null;
     const write = made.holdPipelineStageRun.bind(made);
@@ -130,13 +130,11 @@ async function walk(pipelineId, { leftover = false, timer = false, restartAt = 0
     clarify: { state: () => null },
     // The book, seen through the store the Assistant holds: the hold is written where the sweep will read it, and the
     // driver is told which rows the book owns.
-    ...(timer ? { pipelineRecordFor: (t) => records.get(t, { fresh: true }), holdPipelineStageRun: (args) => book.holdPipelineStageRun(args) } : {}),
+    ...(timer ? { waitRecordFor: (t) => records.get(t, { fresh: true }), holdPipelineStageRun: (args) => book.holdPipelineStageRun(args) } : {}),
     makeWorktree: async (repoDir, prompt) => {
       state.cuts.push({ repoDir, prompt });
       mkdirSync(state.tree, { recursive: true });
-      // A cut writes the tree's LOCAL rung before the first turn exists (lib/jobs.js `recordCutPipeline`); the hold then
-      // rides on that record. The stub makes the same write, because the book is the point of this walk.
-      if (timer && !records.get(state.tree, { fresh: true })) records.set(state.tree, cutPipeline({ at: new Date(state.clock).toISOString() }));
+      // The hold the stage's cut writes is what names the document and the stage; the tree carries no rung of its own.
       return { path: state.tree, branch: `wtgui/walk-${pipelineId}`, startSha: null };
     },
   };
@@ -257,7 +255,7 @@ async function walk(pipelineId, { leftover = false, timer = false, restartAt = 0
         started: state.started.length,
         holds: holds.length,
       };
-      records = new PipelineRecords({ file: recordsFile });
+      records = new TreeWaits({ file: recordsFile });
       book = newBook();
       assistant = makeAssistant();
       assistant.settings.spawn = "auto";

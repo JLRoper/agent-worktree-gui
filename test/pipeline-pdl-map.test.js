@@ -120,19 +120,16 @@ test("every PDL pipeline draws at its own stage count, and the mermaid source ca
   }
 });
 
-test("the dropdown offers the PDL pipelines first, tagged PDL, above the built-in ladders", () => {
+test("the dropdown offers the PDL pipelines, namespaced, and no built-in ladder group", () => {
   const app = read("public/settings-window.js");
-  const pdlGroup = app.indexOf('<optgroup label="PDL pipelines">');
-  const ladderGroup = app.indexOf('<optgroup label="built-in ladders">');
-  assert.ok(pdlGroup > 0, "the PDL group is in the dropdown's markup");
-  assert.ok(ladderGroup > pdlGroup, "and it is written before the ladder group, so it lists first");
-  assert.match(app, /value="pdl:\$\{esc\(p\.id\)\}"/, "a PDL option's value is namespaced, so one control can carry both lists");
-  assert.match(app, /return `PDL · \$\{pipeline\.id\} — /, "the option's words start with the PDL tag");
-  // The press routes a PDL value to the PDL selection and a ladder value to the editor.
+  assert.match(app, /<option value="pdl:\$\{esc\(p\.id\)\}"/, "the PDL options are namespaced");
+  assert.doesNotMatch(app, /<optgroup label="built-in ladders">/, "the ladder group is gone with the rung");
+  assert.doesNotMatch(app, /<optgroup label="PDL pipelines">/, "there is no second list to group against: the bundle is the one list");
+  // The press reads the namespace and keeps the PDL selection; there is no editor to close.
   const select = app.slice(app.indexOf("function selectPipelineTab("), app.indexOf("function openPipelineFlow("));
   assert.match(select, /raw\.startsWith\("pdl:"\)/, "the press reads the namespace");
   assert.match(select, /pipelinePdlId = pdlId/, "and keeps the PDL selection");
-  assert.match(select, /closePipelineEditor\(\)/, "a PDL pipeline closes the ladder editor rather than editing it");
+  assert.doesNotMatch(select, /closePipelineEditor\(\)/, "no ladder editor remains to close");
 });
 
 test("the flow press draws a selected PDL pipeline with the shared card, from its stages, gates and handoffs", () => {

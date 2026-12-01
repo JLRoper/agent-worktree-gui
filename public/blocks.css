@@ -44,8 +44,7 @@
 .settings-row select,
 .settings-row input[type="url"],
 .settings-row input[type="password"],
-.settings-row input[type="text"],
-.pipeline-editor input[type="text"] { flex: 1; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: 12px var(--mono); }
+.settings-row input[type="text"] { flex: 1; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: 12px var(--mono); }
 
 .prompt-section-name,
 td.name,
@@ -124,7 +123,6 @@ button.btn-gate.is-open,
 button.btn-landing.is-open,
 button.btn-board.is-open,
 .sig-files,
-.pipeline-chip[data-pipeline-stage],
 .legend-toggle[aria-expanded="true"] { color: #9ecbff; border-color: #1c3a56; background: var(--blue-bg); }
 
 .board-form .board-body,

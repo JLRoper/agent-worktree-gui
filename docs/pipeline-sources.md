@@ -5,17 +5,21 @@ definitions". Both are called "pipelines" on screen and neither is the other. Th
 what each side reads today, in what shape, through which validator, and the one source they are
 being moved onto. It was written before any code changed so a cut turn keeps the finding.
 
+**Later:** the tree ladder this recon compares against was removed. A tree carries no pipeline, `pipelines.json` and
+`pipelines.seed.json` are gone, and the PDL bundle is the panel's only pipeline list. The recon below is kept as the
+record of why one reading was needed; its "two lists" are now one.
+
 ## What the reader sees
 
 Read live from the running panel (port 7331, data folder `~/.wag`):
 
 | where | route | file | what it holds |
 | --- | --- | --- | --- |
-| Settings > Pipeline | `GET /api/pipelines` | `<dataDir>/state/pipelines.json` over the shipped `pipelines.seed.json` | 7 definitions: `local`, `investigate`, `turnover`, `github-investigate`, `sefl-investigate`, `github-force-merge`, `sefl-review-loop` |
+| Settings > Pipeline | `GET /api/pipelines` | `<dataDir>/state/pipeline-bundle.json` (`config.pipelineBundleFile`) | the bundle's pipelines, read through `lib/pipeline-source.js`; the ladder catalogue this row used to name was removed |
 | Queue > a task's pipeline window, and Settings > Pipeline bundles | `GET /api/assistant/pipeline-catalogue` | `<dataDir>/state/pipeline-bundle.json` (`config.pipelineBundleFile`) | 4 pipelines: `poc-to-uat` (13 stages), `ping-pong` (2), `probe-fix` (2), `author-review-revise` (3) |
 
-Zero ids are shared. A reader who imports a PDL document sees it in one place and not the other, and
-the task pipeline window's `pipeline` select only ever offers the second list.
+Zero ids were shared when this recon was written; the ladder list no longer exists, so the bundle is the one reading
+of "the pipelines this panel holds" and the Settings tab draws it.
 
 ## The two shapes
 
@@ -104,8 +108,8 @@ dashed arc per `loop` handoff with its cap, and the gates list beside it. `open 
 with a PDL pipeline selected it opens `/pipeline-map.html?doc=/api/assistant/pipeline-catalogue`, so the page draws
 the pipelines this install actually holds instead of the shipped seed.
 
-No execution path changes: a task's pipeline run is still the queue's assignment (`lib/task-pipeline-assign.js`),
-and the ladder editor still edits `pipelines.json`.
+No execution path changes: a task's pipeline run is still the queue's assignment (`lib/task-pipeline-assign.js`), and
+the Settings tab only reads the bundle now: the ladder editor and `pipelines.json` were removed with the tree rung.
 
 ## The finding
 
@@ -134,5 +138,4 @@ and the ladder editor still edits `pipelines.json`.
 - PDL format unchanged. No document is rewritten, no field renamed, no new bundle version. A factory
   export is still imported as it is and still read by `parseBundle`.
 
-Non-goals: no change to the factory's routes or its store; no change to `pipelines.json` /
-`pipelines.seed.json` or to the ladder editor; no change to a task's stored `pipelineRun`.
+Non-goals: no change to the factory's routes or its store; no change to a task's stored `pipelineRun`.
