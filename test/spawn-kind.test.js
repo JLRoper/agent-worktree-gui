@@ -218,8 +218,8 @@ test("the non-assistant cut still writes exactly one record, with the same shape
   writeFileSync(path.join(repoDir, "base.txt"), "base\n", "utf8");
   git(repoDir, ["add", "."]);
   git(repoDir, ["commit", "-q", "-m", "main: base"]);
-  const parentTree = path.join(repoDir, ".worktrees", "feat-parent");
-  git(repoDir, ["worktree", "add", "-q", "-b", "feat/parent", parentTree]);
+  const parentTree = path.join(repoDir, ".worktrees", "the-turnover");
+  git(repoDir, ["worktree", "add", "-q", "-b", "20261112_0900_DMR-70003_theKind", parentTree]);
   writeFileSync(path.join(parentTree, "parent.txt"), "the parent's work\n", "utf8");
   git(parentTree, ["add", "."]);
   git(parentTree, ["commit", "-q", "-m", "parent: its own commit"]);
@@ -242,7 +242,7 @@ test("the non-assistant cut still writes exactly one record, with the same shape
   const book = JSON.parse(readFileSync(bookPath, "utf8"));
   const mine = Object.values(book).filter((rec) => rec && rec.branch === made.branch);
   assert.equal(mine.length, 1, `one cut, ONE record - not two writers of one book: ${JSON.stringify(mine)}`);
-  assert.equal(mine[0].parent, "feat/parent");
+  assert.equal(mine[0].parent, "20261112_0900_DMR-70003_theKind");
   assert.equal(mine[0].kind, "research");
   assert.equal(mine[0].statedKind, "research", "the route's own kind is the stated one");
   assert.equal(mine[0].localOnly, true);

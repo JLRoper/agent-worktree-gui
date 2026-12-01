@@ -19,6 +19,9 @@ import test from "node:test";
 import { configureRepo, git, post, slash, startPanel, waitForRow } from "../tools/panel-testkit.mjs";
 
 const TURNOVER = "20261112_0900_DMR-70001_the_parent";
+// RULE 1: the only parent a child may have is a turnover branch, so the row the plus button is pressed on stands on
+// one too. Its phrase (`theParent`) is what an unnamed child is named after.
+const PARENT = "20261112_0900_DMR-70002_theParent";
 
 test("the child route cuts from the row's branch, classifies by the brief, and auto-cuts a turnover parent for implementation", async (t) => {
   const base = await mkdtemp(path.join(os.tmpdir(), "wtgui-childroute-"));
@@ -32,9 +35,10 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   git(repo, ["add", "."]);
   git(repo, ["commit", "-q", "-m", "main: base"]);
 
-  // The parent row: a worktree on its own branch, one commit of its own — the branch a child is cut from.
-  const parentTree = path.join(repo, ".worktrees", "feat-parent");
-  git(repo, ["worktree", "add", "-q", "-b", "feat/parent", parentTree]);
+  // The parent row: a worktree on the feature's turnover branch, one commit of its own - the branch a child is cut
+  // from (RULE 1: a turnover branch, never another child).
+  const parentTree = path.join(repo, ".worktrees", "the-feature-parent");
+  git(repo, ["worktree", "add", "-q", "-b", PARENT, parentTree]);
   await writeFile(path.join(parentTree, "parent.txt"), "the parent's work\n", "utf8");
   git(parentTree, ["add", "."]);
   git(parentTree, ["commit", "-q", "-m", "parent: its own commit"]);
@@ -82,18 +86,18 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   const noRow = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: path.join(base, "elsewhere") } });
   assert.equal(noRow.status, 404, "a path no row holds is a 404, not a cut somewhere else");
 
-  // THE VOCABULARY the dialog reads: the two child kinds (never turnover), and the row's parent options. A feature
-  // branch is a NESTED parent, so it is the only option.
+  // THE VOCABULARY the dialog reads: the two child kinds (never turnover), and the row's parent options. A turnover
+  // branch is the container, so it is the only option.
   const kinds = await (await fetch(`${panel.base}/api/branch-kinds?project=proj&parent=${encodeURIComponent(parentRow.branch)}`)).json();
   assert.deepEqual(kinds.kinds, ["research", "implementation"], "a cut offers the two child kinds");
   assert.deepEqual(kinds.choices.map((c) => c.value), ["research", "implementation"]);
-  assert.deepEqual(kinds.parents.map((p) => p.role), ["nested"], "a feature branch is this tree's own branch");
+  assert.deepEqual(kinds.parents.map((p) => p.role), ["turnover"], "a feature's turnover branch is this tree's only parent");
 
   // THE CUT, with no stated kind: the brief (the name, else the branch) reads as research. The route never asks.
   const research = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: parentRow.path } });
   assert.equal(research.status, 200, `a bare cut is research now: ${research.text.slice(0, 300)}`);
   assert.equal(research.json.kind, "research");
-  assert.equal(research.json.parent, "feat/parent");
+  assert.equal(research.json.parent, PARENT);
   assert.equal(research.json.clarify, undefined, "there is no clarify card in the rule at all");
 
   // A STATED turnover is not a child's answer: it is ignored and the brief decides.
@@ -109,7 +113,7 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   const made = cut.json;
   assert.equal(made.ok, true);
   assert.match(made.branch, /^wtgui\/child-of-feat-parent-[0-9a-f]{6}$/);
-  assert.equal(made.parent, "feat/parent");
+  assert.equal(made.parent, PARENT);
   assert.equal(made.parentSha, parentSha, "the parent's tip at the cut is on the answer, so the page can name it");
   assert.equal(slash(made.path), `${slash(repo)}/.worktrees/${path.basename(made.path)}`);
   assert.match(slash(made.path), /\/\.worktrees\/child-of-feat-parent-[0-9a-f]{6}$/, "the tree lands inside the project, where the board holds rows");
@@ -128,17 +132,24 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   const parents = await (await fetch(`${panel.base}/api/parents?project=proj`)).json();
   const rec = (parents.parents || []).find((r) => r.branch === made.branch);
   assert.ok(rec, `the cut is written down as a parent record: ${JSON.stringify(parents.parents)}`);
-  assert.equal(rec.parent, "feat/parent");
+  assert.equal(rec.parent, PARENT);
   assert.equal(rec.parentSource, "cut", "a guess would refuse the roll-up");
   assert.equal(rec.parentSha, parentSha);
 
   const childRow = await waitForRow(panel.base, "proj", made.path);
   assert.equal(childRow.branch, made.branch, "the child is boarded by the route, not by the next discovery pass");
 
+  // RULE 1 AT THE ROUTE: a body cannot name another child's branch as its parent. The branch exists, is local, and
+  // has a recorded parent - the only thing wrong with it is that it is not a turnover branch, and the refusal says so.
+  const nestedParent = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: parentRow.path, parent: made.branch, kind: "research" } });
+  assert.equal(nestedParent.status, 409, `a child's branch is not a parent: ${nestedParent.text.slice(0, 300)}`);
+  assert.match(nestedParent.json?.error || "", /not a turnover branch/);
+  assert.match(nestedParent.json?.error || "", /another child tree/);
+
   // The claim the button exists for: the rollup route accepts this child, and names the parent it would write in.
   const preview = await post(panel.base, "/api/worktree/rollup", { body: { project: "proj", path: childRow.path } });
   assert.equal(preview.status, 428, `a roll preview (no confirm) is the route working: ${preview.text.slice(0, 300)}`);
-  assert.equal(preview.json?.parent, "feat/parent");
+  assert.equal(preview.json?.parent, PARENT);
   assert.equal(preview.json?.branch, made.branch);
 
   // A SECOND press is a second child of the same branch: the tag is what makes the name unique, so both stand.
@@ -146,7 +157,7 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   assert.equal(second.status, 200, second.text.slice(0, 300));
   assert.notEqual(second.json.path, made.path);
   assert.notEqual(second.json.branch, made.branch);
-  assert.match(second.json.branch, /^wtgui\/parent-[0-9a-f]{6}$/, "with no name, the child is named after the branch's last word");
+  assert.match(second.json.branch, /^wtgui\/the-parent-[0-9a-f]{6}$/, "with no name, the child is named after the branch's phrase");
   await waitForRow(panel.base, "proj", second.json.path);
 
   // A CHILD OF A TURNOVER BRANCH classifies research or implementation, never turnover - even a code brief.
