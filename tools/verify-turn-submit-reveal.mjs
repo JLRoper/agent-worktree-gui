@@ -150,8 +150,9 @@ const panel = await startPanel({
 });
 
 // The answer a press is allowed to receive: one job record, the shape /api/agents/reply answers with, so the page's
-// own updateJob draws the turn and focusNewTurn lands it.
-const answer = (turn) => ({ job: turnJob(THREAD, turn, { status: "running", lines: 0, at: Date.now() }) });
+// own updateJob draws the turn and focusNewTurn lands it. Twelve lines, so the console that carries them is a real
+// scroll box: "scrollTop against its max" is a measurement then, not a 0 against a 0.
+const answer = (turn) => ({ job: turnJob(THREAD, turn, { status: "running", lines: 12, at: Date.now() }) });
 
 // ---- the reading ----------------------------------------------------------------------------------------------
 // Everything is read off the painted card: the pager, the turns of the page, both scrollers, and the rect of the turn
@@ -424,7 +425,9 @@ try {
       await page.evaluate(
         ([thread]) => {
           const id = `${thread}15`;
-          appendJobLine({ id, line: { kind: "out", text: "first chunk of the answer - the line the reader came to see", lid: 1, at: Date.now() } });
+          for (let n = 0; n < 4; n += 1) {
+            appendJobLine({ id, line: { kind: "out", text: `first chunk of the answer - line ${n + 1} the reader came to see`, lid: 100 + n, at: Date.now() + n } });
+          }
         },
         [THREAD],
       );
@@ -483,7 +486,15 @@ try {
       const landed5 = await waitPage(`${THREAD}16`, "5-after-submit");
       note(`5 submit: turn ${JSON.stringify(landed5.turn)} - window ${landed5.windowY}`);
       check(Boolean(landed5.turn?.fullyInWindow && landed5.turn?.belowBar), "the submit's turn is in view before the reader takes over", JSON.stringify(landed5.turn));
-      await page.mouse.move(WIDTH / 2, 170);
+      // The wheel goes to the card's HEAD, which has nothing of its own to scroll: a wheel over the turn lands in the
+      // console's own box and scrolls that instead of the page, which is a different gesture.
+      await scrollCardTop();
+      const headPoint = await page.evaluate(([thread]) => {
+        const head = document.querySelector(`.job[data-thread="${thread}"] .job-head`);
+        const r = head.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      }, [THREAD]);
+      await page.mouse.move(headPoint.x, headPoint.y);
       await page.mouse.wheel(0, 900);
       await page.waitForTimeout(350);
       const reading5 = await read("5-reader-wheeled", `${THREAD}16`);
