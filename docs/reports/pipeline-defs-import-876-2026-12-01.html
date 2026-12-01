@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 876: two pipeline definitions imported, one row driving S160 and S162</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.refusal { border-left: 4px solid var(--bad); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 13px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Row 876: two pipeline definitions imported, one row driving S160 and S162</h1>
+  <p class="meta">
+    Measured on <code>agent-worktree-gui</code> version <strong>1.204.2</strong>, branch
+    <code>wtgui/pipeDefsImport-cc06aa</code> cut from <code>20261201_0258_pipeDefsImport</code> (at
+    <code>19a06845</code>, the same commit <code>origin/main</code> read at the time of the run), on 2026-12-01.
+    The live panel was the one on port 7331, semver 1.204.2, booted 07:12:13Z. This page is frozen at that version:
+    a later main is a new report, never an edit to this one.
+  </p>
+
+  <div class="card summary">
+    <p><strong>What this row did.</strong> It imported the <code>poc-breaking-suite</code> definition from
+    <code>ai-development-factory</code> into the panel's <em>runtime</em> bundle and proved that one queue row then
+    drives S160 (entity extractor) and S162 (access extractor), each in its own stage tree cut by the panel's own
+    cutter, with each stage's <code>self_check</code> command read from the runtime copy, run in that stage's tree,
+    and its exit code written on the stage run.</p>
+    <p><strong>What it could not do.</strong> The second named document, <code>rebuild-over-java-api</code>, is
+    <span class="fail">refused by the loader</span>: nine of its nine gates declare outcomes and no
+    <code>routes</code> map, and eight of them follow a stage with two ways out. Nothing was written for it. The
+    direction that fixes it is a decision about that pipeline's graph, and it is on the card that goes with this
+    page.</p>
+  </div>
+
+  <h2>1. The import, read back from the panel</h2>
+  <p>The import is the one write path the reader allowed (<code>POST /api/assistant/pipeline-bundle/import</code>,
+  <code>lib/pipeline-bundle-import.js</code>): it appends by pipeline id and refuses the whole document on a duplicate
+  (<code>:168</code>). The file it writes is <code>~/.wag/state/pipeline-bundle.json</code>, which is what the driver
+  reads, not the repository that authored the document.</p>
+
+  <table>
+    <tr><th>what</th><th>value</th></tr>
+    <tr><td>bundle before the import</td><td>13 pipelines, sha256 <code>3c2c16b7dac43fd568ae881627ef67b8d8ee2e3463b29c210cc1411dd3c84857</code></td></tr>
+    <tr><td>bundle after the import</td><td>14 pipelines, sha256 <code>0e785e5b3d617bf4be85b008df46370aa51c0c6cb098c421f09529c7eafc2122</code></td></tr>
+    <tr><td>added</td><td><code>poc-breaking-suite</code>, 9 stages, 2 gates, 8 handoffs (<code>added:[{id,title,stages:9}]</code>)</td></tr>
+    <tr><td>the panel's own response sentence</td><td><code>imported "poc-breaking-suite" (9 stages) - the bundle now holds 14 pipelines</code></td></tr>
+    <tr><td>catalogue read after the import</td><td><code>GET /api/assistant/pipeline-catalogue</code>: <code>ok:true</code>, 14 pipelines; the suite listed with <code>stageCount 9</code> and stages S160..S168</td></tr>
+    <tr><td>the append rule, tested</td><td>a second POST of the same document answered <span class="fail">409 duplicate-id</span> and the bundle's sha256 was <code>0e785e5b...</code> before and after: nothing was written or replaced</td></tr>
+  </table>
+
+  <p>The panel carries the definition in the studio's own form (the record's id is <code>project.id</code>, as the
+  studio writes it), and every stage's <code>self_check</code> now arrives with it. That is the one change the runtime
+  home needed: the loader used to drop the check, so a runner that wanted it had to open the authoring repository at
+  run time - the read the ruling forbids.</p>
+
+  <h3>The code that carries it</h3>
+  <table>
+    <tr><th>file:line</th><th>what it does</th></tr>
+    <tr><td><code>lib/pipeline-bundle.js:289</code></td><td><code>normaliseSelfCheck</code>: a stage's check is <code>{command, reports}</code> from the stage's own <code>self_check</code> or, failing that, the role's</td></tr>
+    <tr><td><code>lib/pipeline-bundle.js:346</code></td><td>the stage record carries <code>selfCheck</code>, joined by the same <code>owner.role</code> link the prompt uses</td></tr>
+    <tr><td><code>lib/pipeline-selfcheck.js:120</code></td><td><code>runStageSelfCheck</code>: the command is run verbatim through a POSIX shell in the stage's tree, bounded by <code>childExec</code> (60 s, tree killed), and answers <code>{command, reports, tree, at, ran, exitCode, stdoutSha256, stdoutBytes, stdoutLine, stderrLine}</code></td></tr>
+    <tr><td><code>lib/task-pipeline.js:452</code></td><td><code>settleStageRun</code> writes <code>pipelineRun.stageRuns[].selfCheck</code>, by the same call as the status and the artifact</td></tr>
+    <tr><td><code>tools/pipeline-selfcheck.mjs:100</code></td><td>the runner's front door: resolves the stage out of <code>config.pipelineBundleFile</code>, runs the check in the row's stage tree, and with <code>--record</code> writes it on the stage run</td></tr>
+  </table>
+
+  <h2>2. The second document, refused by name</h2>
+  <div class="card refusal">
+    <p class="meta">HTTP 422 from <code>POST /api/assistant/pipeline-bundle/import</code> for
+    <code>rebuild-over-java-api/pipeline.json</code> (36 stages, 9 gates):</p>
+    <pre><code>the document being imported cannot be read at gates[0].decision.routes - gate G60 of pipeline
+poc-rebuild declares outcomes ACCEPT, REVISE and no "routes" map, and the stage it follows
+(S212) has 2 ways out (H-212-213, H-212-220) - the driver would fall back to its edge kind order
+and take the sequence edge, ignoring the verdict. Route each outcome to the handoff it should
+take, or to null for "the pipeline ends here"
+code: incomplete-gate</code></pre>
+  </div>
+  <p>This is the loader's rule at <code>lib/pipeline-bundle.js:211</code> and it is deliberate: a gate with a decision
+  is a barrier at run time, and a verdict the panel cannot route is a button that does nothing. The document is
+  internally consistent as the studio authored it - the studio's validator does not require a route - so the refusal is
+  a real gap between the two copies, not a typo.</p>
+  <table>
+    <tr><th>gate</th><th>follows</th><th>declares</th><th>ways out of that stage</th><th>route?</th></tr>
+    <tr><td>G60</td><td>S212</td><td>ACCEPT, REVISE</td><td>H-212-213, H-212-220</td><td class="fail">none</td></tr>
+    <tr><td>G61</td><td>S213</td><td>ACCEPT, REVISE</td><td>H-213-231, H-213-232</td><td class="fail">none</td></tr>
+    <tr><td>G62</td><td>S226</td><td>SIGNED, REFUSED</td><td>H-226-220 (loop), H-226-230</td><td class="fail">none</td></tr>
+    <tr><td>G63</td><td>S233</td><td>SIGNED, REFUSED</td><td>H-233-230 (loop), H-233-240</td><td class="fail">none</td></tr>
+    <tr><td>G64</td><td>S245</td><td>SIGNED, REFUSED</td><td>H-245-240 (loop), H-245-250</td><td class="fail">none</td></tr>
+    <tr><td>G65</td><td>S253</td><td>SIGNED, REFUSED</td><td>H-253-250 (loop), H-253-260</td><td class="fail">none</td></tr>
+    <tr><td>G66</td><td>S263</td><td>SIGNED, REFUSED</td><td>H-263-260 (loop), H-263-270</td><td class="fail">none</td></tr>
+    <tr><td>G67</td><td>S273</td><td>SIGNED, REFUSED</td><td>H-273-270 (loop), H-273-280</td><td class="fail">none</td></tr>
+    <tr><td>G68</td><td>S282</td><td>SIGN, RETURN</td><td>none (the last stage)</td><td>not needed</td></tr>
+  </table>
+  <p>Eight gates need a map; the ninth ends the pipeline and would load without one. Writing those routes is a
+  decision about which edge an outcome takes - for example whether G60's <code>REVISE</code> sends the row back to the
+  shell or forward to the wave conductor - so this row did not invent one. The authoring copy stays the authoring
+  copy; the repair belongs there, followed by a second import.</p>
+
+  <h2>3. The proof: one row, two stages, two trees</h2>
+  <p>The proof ran on a throwaway repository with a real bare <code>origin</code>, driven by the panel's own
+  <code>Assistant.sweepQueues</code> and <code>driveTaskPipelines</code>, with the definition read from a byte-for-byte
+  copy of the runtime bundle (sha256 <code>0e785e5b...</code>, equal on both files). Nothing was cut in the live
+  checkout and no live queue row was touched.</p>
+
+  <table>
+    <tr><th>fact</th><th>value</th></tr>
+    <tr><td>queue row</td><td>#1 in the sandbox queue (pipeline <code>poc-breaking-suite</code>, stage S160, no filed tree)</td></tr>
+    <tr><td>round</td><td>branch <code>wtgui/row-876-proof-poc-breaking-suite-at-s160-46aee2</code>, base <code>origin/main</code>, frozen sha <code>f1b0286fdfc195026a8244286fd5cc1fa2b9787b</code></td></tr>
+    <tr><td>trees cut</td><td><code>...-stage-1-extract-the-entities-d38bf3</code> (S160), <code>...-stage-2-stub-the-rules-a6e17f</code> (S161, the stub the walk visits between them), <code>...-stage-3-extract-the-access-f1d7d9</code> (S162)</td></tr>
+    <tr><td>distinct</td><td><span class="pass">yes</span>: S160 and S162 are two directories on two branches, and neither is the round parent</td></tr>
+    <tr><td>cut from the frozen parent</td><td><code>git merge-base HEAD f1b0286f...</code> answered <code>f1b0286f...</code> in the S160 tree</td></tr>
+    <tr><td>row after the walk</td><td><code>queued</code> at S163, visits <code>{S160:1, S161:1, S162:1, S163:1}</code>, reason <code>stage S162 settled - moved to S163 (4 of 9) of poc-breaking-suite</code></td></tr>
+  </table>
+
+  <h3>The stage runs, as the panel wrote them</h3>
+  <table>
+    <tr><th>stage run</th><th>status</th><th>commit</th><th>artifact</th></tr>
+    <tr><td><code>poc-breaking-suite/S160#1</code></td><td>done</td><td><code>b468fb3a87bdff50c9865db4efc26611f002c671</code></td><td><code>entity-records</code> present at <code>out/1-876/Q1/records.jsonl</code>, blob <code>2315bf5a</code>, sha256 <code>1acbd7a3...</code></td></tr>
+    <tr><td><code>poc-breaking-suite/S162#1</code></td><td>done</td><td><code>16ff4b54e5c9daa4d49d4a724f0ae3593aae0159</code></td><td><code>access-records</code> present at <code>out/1-876/Q3/records.jsonl</code>, blob <code>fb107be6</code>, sha256 <code>c7e0c5a1...</code></td></tr>
+  </table>
+
+  <h3>The self-checks, run from the runtime bundle in those trees</h3>
+  <table>
+    <tr><th>stage</th><th>command (verbatim from the definition)</th><th>exit</th><th>stdout</th><th>recorded on</th></tr>
+    <tr>
+      <td>S160</td>
+      <td><code>jq -se 'length &gt; 0 and all(.[]; .source != null)' out/Q1/records.jsonl</code></td>
+      <td class="pass">0</td>
+      <td><code>true</code>, 6 bytes, sha256 <code>49628009a4b6e1f4b66b9f3b6842423d60085f9ec94467f3ccbbf28862d78f7a</code></td>
+      <td><code>S160#1</code>, status done</td>
+    </tr>
+    <tr>
+      <td>S162</td>
+      <td><code>jq -r '.kind' out/Q3/records.jsonl | sort -u | wc -l</code></td>
+      <td class="pass">0</td>
+      <td><code>3</code>, 2 bytes, sha256 <code>1121cfccd5913f0a63fec40a6ffd44ea64f9dc135c66634ba001d10bcf4302a2</code></td>
+      <td><code>S162#1</code>, status done</td>
+    </tr>
+    <tr>
+      <td>S160, control</td>
+      <td>the same S160 command, run in S162's tree (which holds no <code>out/Q1</code>)</td>
+      <td class="fail">2</td>
+      <td>stderr: <code>jq: error: Could not open file out/Q1/records.jsonl: No such file or directory</code></td>
+      <td>not recorded (a control, not a stage run)</td>
+    </tr>
+  </table>
+  <p>The control is what makes the first two rows mean something: the same command answers 0 in the tree that holds the
+  records and 2 in the sibling's tree, so the check really ran in the stage's own directory rather than in the round
+  parent or in the harness's working directory.</p>
+
+  <h3>What the walk makes of the graph</h3>
+  <p>Each extractor stage declares one edge to the join at S166, and the panel's own reading of the document turns the
+  six of them into a fan-out block: lanes <code>S160..S165</code>, join <code>S166</code>, no fork stage
+  (<code>fanOutOf</code>: <code>{fork: null, lanes: [S160..S165], join: "S166", isolate: true}</code>). Under a round
+  the block is walked, one lane at a time, each lane in its own tree - which is why the row reached S162 by the
+  graph's own road, through the S161 stub, and not by a hand move.</p>
+  <table>
+    <tr><th>stage</th><th>the edge it declares</th><th>the block walk</th></tr>
+    <tr><td>S160</td><td><code>H-160-166</code> to S166 (<code>entity-records</code>)</td><td>the next unsettled lane, S161</td></tr>
+    <tr><td>S162</td><td><code>H-162-166</code> to S166 (<code>access-records</code>)</td><td>the next unsettled lane, S163</td></tr>
+  </table>
+  <p>Both answers come from <code>nextStageOf</code> over the imported definition, so "the stage wait resolves against
+  the imported definition" is a read of the panel's own function, not a description of one.</p>
+
+  <h2>4. What the definition does to the runner (findings)</h2>
+  <ol>
+    <li><strong>Two path conventions in one document.</strong> Every stage's artifact is declared at
+    <code>out/{{run_id}}/Qn/records.jsonl</code> and every role's <code>self_check</code> names
+    <code>out/Qn/records.jsonl</code> without the run id. A worker that writes only the declared artifact makes its own
+    check exit 2. The proof's seat wrote both paths, and this page says so rather than hiding it.</li>
+    <li><strong>One role, five stages.</strong> The <code>stub-runner</code> role owns S161, S163, S164 and S165, and
+    its check is <code>test ! -s out/Q2/records.jsonl</code> - so three of those stages would run a check about Q2's
+    file. The panel now carries the role's check onto each stage it owns, faithfully; the document's own per-stage
+    paths do not exist for the stubs, so nothing invented one.</li>
+    <li><strong><code>{{run_id}}</code> is a hole the panel does not fill.</strong> The artifact matcher resolves any
+    <code>{{hole}}</code> to the first directory that sorts, so a run directory named <code>run-876</code> loses to
+    <code>Q1</code> and the stage's own artifact resolves <code>present:false</code> - which parks the row on
+    <code>pipeline-artifact-missing</code>. The proof's run id is <code>1-876</code> so the resolution is
+    deterministic; the finding is the document's, and the fix is an authoring one (fill the id into the declared path,
+    or stop writing the alias).</li>
+    <li><strong>The six extractors are a fan-out.</strong> The panel reads S160..S165 as six lanes joined at S166.
+    That is a reasonable reading of the document and it is what makes a tree per lane, but it is not the "flat list of
+    stages" the document draws, and a reader planning a run should know which one the panel will walk.</li>
+  </ol>
+
+  <h2>5. Two defects this row's proof found in the panel</h2>
+  <h3>a hand move dropped the round, and the next stage ran in the round's parent</h3>
+  <p><code>assignPipeline</code> rebuilt the record field by field for a same-pipeline move and carried the ledger, the
+  crossings and the trees - but not <code>round</code>. Without the round, <code>stageTreeLookup</code> falls back to
+  the row's one tree, so the moved stage ran in the round parent: measured in the first attempt at this proof, S162 ran
+  in the round's parent tree, wrote its records there, and its artifact resolved <code>present:false</code>. The fix
+  carries <code>round</code> with the rest of the workspace model (<code>lib/task-pipeline.js:550</code>), with a test
+  in <code>test/task-pipeline.test.js</code>. It is not needed by the final walk above (the graph reaches S162 on its
+  own), which is why the walk is reported without a hand move.</p>
+
+  <h3>a rejected child lost the streams the check printed</h3>
+  <p><code>childExec</code> rejected with <code>execFile</code>'s error object, and on this host (node 26) that object
+  carries no <code>stdout</code> or <code>stderr</code> even though the callback received both. A failing check would
+  have been recorded with the hash of nothing. The rejection now carries the callback's streams when the error does not
+  (<code>lib/child-tree.js:258</code>).</p>
+
+  <h2>6. What was not done</h2>
+  <ul>
+    <li>No route was invented for <code>rebuild-over-java-api</code>, and that document was not modified in the
+    authoring repository. It is not in the runtime bundle.</li>
+    <li>No stage semantics were changed: the checks are run as the document writes them, and the only edit around them
+    is the loader carrying the field and the runner executing it.</li>
+    <li>No tree was cut and no queue row written in the live checkout or the live panel's queues. The proof's repository
+    and queue are the sandbox named above.</li>
+    <li>No push of the turnover branch <code>20261201_0258_pipeDefsImport</code>, and no PR was merged: this row lands
+    by branch and pull request, and the turnover branch stays where it is.</li>
+  </ul>
+
+  <h2>7. How to re-run the proof</h2>
+  <pre><code># the two imports (the second is expected to be refused)
+curl -s -X POST http://127.0.0.1:7331/api/assistant/pipeline-bundle/import \
+  -H 'Content-Type: application/json' \
+  -d '{"file":"&lt;ai-development-factory&gt;/docs/pipelines/poc-breaking-suite/pipeline.json"}'
+
+# one stage's check, from the runtime bundle, in a tree
+node tools/pipeline-selfcheck.mjs --pipeline poc-breaking-suite --stage S160 --tree &lt;stage tree&gt;
+
+# the same check, recorded on the row's stage run
+node tools/pipeline-selfcheck.mjs --pipeline poc-breaking-suite --stage S160 --task &lt;id&gt; --assistant assistant-1 --record</code></pre>
+  <p class="small">The walk itself was carried by the advice script this row kept under the panel's scratch folder
+  (<code>&lt;scratch&gt;/proof-876-final.mjs</code>), which builds the sandbox, cuts the round, sweeps the panel's own
+  clock and prints the evidence object this page quotes.</p>
+
+  <footer>
+    Evidence: <code>&lt;scratch&gt;/proof-DGgG4Z/evidence.json</code>, the import responses, the catalogue read, and
+    the queue file the sandbox panel wrote. Version measured: 1.204.2. Row 876, project agent-worktree-gui.
+  </footer>
+</main>
+</body>
+</html>

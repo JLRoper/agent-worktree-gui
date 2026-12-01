@@ -488,3 +488,48 @@ test("the lookups are exact: an id is a key, so a near match is null", () => {
   assert.equal(positionOf(pipeline, "S2"), 3);
   assert.equal(positionOf(pipeline, "S9"), null);
 });
+
+// The stage's SELF-CHECK is part of the definition a run needs: without it the runtime copy cannot say what proves the
+// output, and a runner would have to open the authoring repository at run time - the read the import exists to stop.
+// Three homes to pin: the roster role (where the studio writes it), the stage itself, and neither.
+test("a stage's self-check is carried, from the role that owns it or from the stage itself", () => {
+  const doc = {
+    version: 1,
+    project: { id: "checks", name: "Checks" },
+    roles: [
+      {
+        id: "worker",
+        stage: "C1",
+        instructions: "Prove the export.",
+        self_check: { command: "test -s out/a.json", reports: ["command", "exit_code", "stdout_sha256"] },
+      },
+    ],
+    stages: [
+      { id: "C1", name: "From the role", artifact: { id: "a", path: "out/a.json", schema: "a/1", writer: "worker" } },
+      {
+        id: "C2",
+        name: "Its own check",
+        prompt: "Prove the table.",
+        self_check: { command: "jq -e '.rows > 0' out/b.json" },
+        artifact: { id: "b", path: "out/b.json", schema: "b/1", writer: "worker" },
+      },
+      { id: "C3", name: "No check", prompt: "Nothing to prove.", artifact: { id: "c", path: "out/c.json", schema: "c/1", writer: "worker" } },
+    ],
+    gates: [],
+    handoffs: [],
+  };
+  const result = parseBundle(doc);
+  assert.equal(result.ok, true, result.reason || "");
+  const pipeline = pipelineById(result.bundle, "checks");
+
+  // 1. The role's check reaches the stage that role owns, with the reports list the document declared.
+  assert.deepEqual(stageById(pipeline, "C1").selfCheck, {
+    command: "test -s out/a.json",
+    reports: ["command", "exit_code", "stdout_sha256"],
+  });
+  // 2. A stage that states its own check keeps it - the stage knows its output better than the roster line does - and
+  //    a document that states no reports list carries an empty one rather than an invented vocabulary.
+  assert.deepEqual(stageById(pipeline, "C2").selfCheck, { command: "jq -e '.rows > 0' out/b.json", reports: [] });
+  // 3. A stage with neither home answers null: "the document declares none", never a guessed command.
+  assert.equal(stageById(pipeline, "C3").selfCheck, null);
+});
