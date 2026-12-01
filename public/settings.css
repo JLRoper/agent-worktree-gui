@@ -441,3 +441,16 @@
 .perm-note { margin-top: 3px; padding: 3px 6px; font-size: 10px; line-height: 1.4; border-style: solid; color: var(--dimmer); overflow-wrap: anywhere; }
 .perm-note.bad { border-color: #57262a; color: #ff9c94; }
 .hidden { display: none; }
+
+/* ---- Settings > Turnover: the workflow, read only ------------------------------------------------------------
+   A page to read rather than a row of controls. The lede and the two blocks keep the glossary's reading size and
+   left rule, so the tab sits in the same surface as the kind and chip explanations; the numbered list is the one
+   new shape, and its numbers are the step numbers a brief repeats. */
+.turnover-doc-title { margin: 2px 0 4px; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--text); }
+.turnover-doc-lede { margin: 0 0 10px; max-width: 78ch; font-size: 12px; line-height: 1.5; color: var(--dim); }
+.settings-flow { margin: 2px 0 0; padding-left: 20px; }
+.settings-flow li { margin: 7px 0 0; }
+.settings-flow li:first-child { margin-top: 2px; }
+.settings-flow li::marker { color: var(--dimmer); font: 11px var(--mono); }
+.settings-flow strong { color: var(--text); font-weight: 600; }
+[data-settings-group="turnover"] code { font: 10.5px var(--mono); color: var(--text); background: #0f141b; border: 1px solid #232c38; border-radius: 3px; padding: 0 3px; }
