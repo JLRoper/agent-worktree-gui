@@ -400,6 +400,10 @@ function peekHtml(turn) {
 // A folded turn has no console on the page, so the peek is repainted by hand as its lines arrive.
 function refreshTurnPeek(turn) {
   if (!turn || !turn.id) return;
+  // A line arrived for this turn: a submit's own pin (see "the new turn's page" below) keeps that turn's streaming
+  // output in view. Asked here because this is the one call every recorded line makes, and it is a boolean when no
+  // submit armed anything.
+  followPinnedTurn(turn);
   for (const el of document.querySelectorAll(`.turn-peek[data-peek-turn="${CSS.escape(turn.id)}"]`)) {
     const peek = turnPeekLine(turn);
     el.hidden = !peek;
@@ -467,3 +471,194 @@ function setThinking(thread, on, card = null) {
 // it is in the condensed view (core/console-format.js), so the stream is one flow of what happened rather
 // than a wall of output. There used to be a 🌊 button and two settings to choose this per session; the
 // reasoning pane it replaced is gone, so the stream IS the console and there is no choice left to store.
+
+// ---- the new turn's page, in the scroller that holds it -------------------------------------------------------
+// A submit already writes the fold book (public/core/turn-fold.js `reveal`: the new turn open, un-frozen, on its own
+// page) and the shipped pin puts the console that answers in it on its foot. What neither of those moves is the
+// scroller the whole GROUP of five turns stands in: on a board card that is the page itself, and a reader whose view
+// was somewhere else - below the board, up the transcript, or on a card the store rebuilt under them - got the new
+// turn above or below the fold with nothing in front of them, and scrolled to find it.
+//
+// So a submit ARMS a pin of its own, over the scroller the group lives in:
+//
+//   arm     the press wrote the page and repainted the card (one repaint); this turn is the one the reader asked for
+//   reveal  one write: the turn's head to the top edge when it is ABOVE the scroller, its foot to the bottom edge
+//           when it is BELOW, and NOTHING at all when it is already inside - a reader looking at the card is not jolted
+//   line    each arriving line re-seats the pin on the turn's TAIL, so the streaming output is not written off-screen
+//   stand   the reader's own wheel or pointer takes the view over; the pin is done and writes nothing again
+//
+// Three guards, each with its own way of going wrong: a card the console's corner gesture holds is never written
+// through (`outGripHoldsCard` - a hand owns that geometry), a pin that named its turn never moves another one, and a
+// pin whose card has left the page stands down rather than pinning nothing for two minutes.
+//
+// A `.job-body` that the sheet draws as a scroller (a maximized card, the docked Chat pane) is NOT written here: the
+// follow latch already puts that pane's foot in view on the same press, and a second writer aiming at the head would
+// fight it for the two frames it takes to settle. `turnScrollerOf` says which box this is, and reveal leaves the
+// latched one to the latch.
+//
+// Pure rule, DOM hook: `turnViewNext` and `turnViewDelta` are evaluated by test/turn-view-pin.test.js with no page.
+const TURN_VIEW_MARGIN = 8; // px kept between the turn and the scroller's edge
+const TURN_VIEW_MAX_MS = 120_000; // a pin that outlived its run: the fence, not the rule
+
+// The pin's book, one event at a time. `now` is handed in, so a test drives the clock.
+function turnViewNext(pin, event, { thread = null, turnId = null, now = 0 } = {}) {
+  const on = Boolean(pin && pin.on);
+  const held = pin && pin.thread ? String(pin.thread) : "";
+  const want = pin && pin.turnId ? String(pin.turnId) : "";
+  const who = thread ? String(thread) : held || null;
+  const at = Number(pin && pin.at) || 0;
+  const ev = String(event || "");
+  if (ev === "stand") return { on: false, thread: held || who, turnId: "", at: now || at };
+  if (ev === "arm") return { on: true, thread: who, turnId: turnId ? String(turnId) : "", at: now || at };
+  if (!on) return { on: false, thread: held || who, turnId: "", at };
+  // An arriving line for another thread is not this pin's: the record stays where the reader armed it.
+  if (held && who && held !== who) return { on, thread: held, turnId: want, at };
+  if (now && at && now - at > TURN_VIEW_MAX_MS) return { on: false, thread: held || who, turnId: "", at: now };
+  return { on, thread: held || who, turnId: want, at };
+}
+
+// How far the scroller has to move for the turn to be inside it; 0 when it already is. `tail` asks for the turn's
+// BOTTOM edge (the line that just streamed in) rather than its head. Both rectangles are in viewport coordinates and
+// the answer is a scrollTop delta, so a positive number scrolls the content up.
+function turnViewDelta(view, rect, { tail = false, margin = TURN_VIEW_MARGIN } = {}) {
+  const top = Number(view && view.top) || 0;
+  const bottom = Number(view && view.bottom) || 0;
+  const rTop = Number(rect && rect.top) || 0;
+  const rBottom = Number(rect && rect.bottom) || 0;
+  if (tail) {
+    // The line that just arrived is the end the reader came for: keep the turn's foot off the bottom edge. A turn
+    // wholly ABOVE the scroller is the other case - only a panel write can put it there with the pin still armed (a
+    // reader's own scroll stands the pin down), so its head comes back to the top edge.
+    if (rBottom > bottom - margin) return rBottom - (bottom - margin);
+    if (rBottom < top + margin) return rTop - (top + margin);
+    return 0;
+  }
+  if (rTop >= top + margin && rBottom <= bottom - margin) return 0;
+  // Below the scroller: a turn that fits comes up by its foot (the least move that shows all of it), and one taller
+  // than the scroller by its head, which is the end that says WHICH turn.
+  if (rBottom > bottom - margin) {
+    const fits = rBottom - rTop <= bottom - top - margin * 2;
+    return fits ? rBottom - (bottom - margin) : rTop - (top + margin);
+  }
+  // Above it: the head comes down to the top edge.
+  if (rTop < top + margin) return rTop - (top + margin);
+  return 0;
+}
+
+function armTurnView(thread, turnId) {
+  state.turnView = turnViewNext(state.turnView, "arm", { thread, turnId, now: Date.now() });
+  return state.turnView;
+}
+
+function standDownTurnView() {
+  const pin = state.turnView;
+  if (!pin || !pin.on) return null;
+  cancelTurnViewFrame();
+  state.turnView = turnViewNext(pin, "stand", { now: Date.now() });
+  return state.turnView;
+}
+
+function cancelTurnViewFrame() {
+  if (state.turnViewFrame) {
+    cancelAnimationFrame(state.turnViewFrame);
+    state.turnViewFrame = 0;
+  }
+}
+
+// The element a turn is drawn in, in the card the caller is holding (a rebuilt card replaces it, so the id is looked
+// up again on every use rather than kept).
+function turnElementOf(turnId, card = null) {
+  const root = card && card.isConnected ? card : document;
+  return root.querySelector(`.turn[data-turn="${CSS.escape(String(turnId))}"]`);
+}
+
+// The scroller the group of turns lives in: the card's own body where the sheet draws it as one, the page everywhere
+// else on the board. `isCardScrollport` is the sheet's own question, asked of the markup.
+function turnScrollerOf(turnEl) {
+  const body = turnEl && turnEl.closest ? turnEl.closest(".job-body") : null;
+  if (body && typeof isCardScrollport === "function" && isCardScrollport(body)) return body;
+  return document.scrollingElement || document.documentElement;
+}
+
+function turnViewBox(scroller) {
+  if (!scroller || scroller === document.scrollingElement || scroller === document.documentElement) {
+    // The page's own top edge is not the reader's: the sticky top bar stands over it, and a head written to y=8 is
+    // UNDER that bar (measured at 1280x900: the bar covers 0-52). So the page's view starts where the bar ends.
+    const bar = document.querySelector(".topbar");
+    let inset = 0;
+    if (bar) {
+      const r = bar.getBoundingClientRect();
+      if (r.height > 0 && r.top <= 0 && r.bottom > 0) inset = Math.min(r.bottom, Math.max(0, window.innerHeight * 0.4));
+    }
+    return { top: inset, bottom: window.innerHeight, page: true, bar: inset };
+  }
+  const r = scroller.getBoundingClientRect();
+  return { top: r.top, bottom: r.bottom, page: false, bar: 0 };
+}
+
+// One write, measured before and after: returns the numbers it read and the px it moved, so a caller can print them.
+function revealTurnInView(turnId, { card = null, tail = false } = {}) {
+  const el = turnElementOf(turnId, card);
+  if (!el || !el.isConnected) return { found: false, moved: 0 };
+  const job = el.closest(".job[data-thread]");
+  // A card a corner gesture is holding is sized and scrolled by the pointer: nothing here writes through the hand.
+  if (job && typeof outGripHoldsCard === "function" && outGripHoldsCard(job)) return { found: true, held: true, moved: 0 };
+  const scroller = turnScrollerOf(el);
+  const view = turnViewBox(scroller);
+  // A body the latch already owns on this same press (see the header): leave it to the latch.
+  if (!view.page) return { found: true, latched: true, moved: 0 };
+  const rect = el.getBoundingClientRect();
+  const from = scroller.scrollTop;
+  const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+  const delta = turnViewDelta(view, rect, { tail });
+  if (!delta) return { found: true, moved: 0, from, max, delta: 0 };
+  const want = Math.max(0, Math.min(from + delta, max));
+  if (want === from) return { found: true, moved: 0, from, max, delta };
+  if (typeof programmaticScroll === "function") programmaticScroll();
+  window.scrollTo({ top: want });
+  if (typeof refreshAnchorBaseline === "function") refreshAnchorBaseline();
+  return { found: true, moved: want - from, from, to: want, max, delta };
+}
+
+// One line arrived for a turn: while a submit's pin names it, keep its tail in view - one frame later, because
+// recordJobLine asks this before drawJobLine puts the line in the console, in the same task.
+function followPinnedTurn(turn) {
+  const pin = state.turnView;
+  if (!pin || !pin.on) return false;
+  const id = turn && turn.id ? String(turn.id) : "";
+  if (!id || (pin.turnId && id !== pin.turnId)) return false;
+  if (pin.at && Date.now() - pin.at > TURN_VIEW_MAX_MS) {
+    standDownTurnView();
+    return false;
+  }
+  if (state.turnViewFrame) return true;
+  state.turnViewFrame = requestAnimationFrame(() => {
+    state.turnViewFrame = 0;
+    const held = state.turnView;
+    if (!held || !held.on || !held.turnId) return;
+    if (!turnElementOf(held.turnId)) {
+      // The card left the page (a fold, a cleared job): there is nothing left to keep in view.
+      standDownTurnView();
+      return;
+    }
+    revealTurnInView(held.turnId, { tail: true });
+  });
+  return true;
+}
+
+// The reader's own gesture ends the pin, whatever it was about to do for them: the wheel is them reading, and a press
+// on anything in the page is them choosing where to look. Registered only when this file is a PAGE script - a harness
+// that loads it as a classic script in a bare vm (test/assistant-command-card.test.js) gets the functions and none of
+// the wiring, exactly as the page's other script files behave.
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  for (const ev of ["wheel", "pointerdown", "touchstart"]) {
+    document.addEventListener(
+      ev,
+      () => {
+        if (state.turnView && state.turnView.on) standDownTurnView();
+      },
+      { capture: true, passive: true },
+    );
+  }
+}
+// ---- end the new turn's page
