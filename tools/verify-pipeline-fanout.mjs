@@ -146,7 +146,11 @@ try {
   is("stage 1 is asked for a lane tree", first.ensureTree.map((r) => [r.stage, r.role, r.base]), [["S1", "lane", null]]);
   ok("nothing starts before its tree exists", first.starts.length === 0);
 
-  const cutA = await jobs.makeWorktree(repo, first.ensureTree[0].prompt, { project: "throwaway", from: first.ensureTree[0].base });
+  // The PANEL'S OWN LANE CUT: a stage declares how its work lands, and a fan-out lane is local-only (rule 5), so the
+  // cut carries `remoteWrite: "local"` exactly as `Jobs.create` passes `opts.remoteWrite` from the driver's start. Without
+  // it the cut is a plain implementation cut standing at the repository root, which the root guard refuses - correctly,
+  // because a tree that lands nothing is not landing work.
+  const cutA = await jobs.makeWorktree(repo, first.ensureTree[0].prompt, { project: "throwaway", from: first.ensureTree[0].base, remoteWrite: "local" });
   laneA = cutA.path;
   base = cutA.startSha || base;
   ok("lane S1 is a worktree of its own, apart from the checkout", laneA !== repo && existsSync(laneA), laneA);
@@ -257,7 +261,12 @@ try {
   const done = drive([row], [jobFor("T3")]);
   const finish = done.tasks[0];
   const finishRun = finish.pipelineRun;
-  is("the pipeline is over after the aggregator settles", [finishRun.stage, done.changed.length, done.starts.length], ["S3", 0, 0]);
+  // THE ROW IS OVER, and the ONE change this pass made is the finish itself. The last stage's artifact is a file, not a
+  // PR to land, so the settle finishes the row on the stage's own verdict (`overReason` in lib/task-pipeline-drive.js);
+  // an expectation of no change at all predates that path and would read a finished row as one that never moved.
+  is("the pipeline is over after the aggregator settles", [finishRun.stage, finish.state, done.starts.length], ["S3", "done", 0]);
+  is("and the one change is the finish itself", done.changed.map((c) => [c.from, c.to]), [["running", "done"]]);
+  ok("on the stage's own verdict, because its artifact is not a PR to land", /over at S3 .*is not a PR to land/.test(String(finish.reason)), finish.reason);
   is("the aggregator's own report is in the aggregate commit", git(aggregate, ["rev-parse", "HEAD:reports/aggregate.md"]), git(aggregate, ["rev-parse", "HEAD:reports/aggregate.md"]));
   is("its commit sits on the ONE merge", git(aggregate, ["rev-parse", "HEAD^"]), merged.commit);
   is("the row's tree is the aggregate's — the branch that lands", finishRun.tree.path, aggregate);
