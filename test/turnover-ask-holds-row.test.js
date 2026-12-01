@@ -73,6 +73,14 @@ function panel(t, { policy = "ask", branches = [] } = {}) {
   // The one network read a spawn makes. There is no gateway in this test; the cut is what is being proved, and a run
   // that cannot be posted is `failed` for a reason that has nothing to do with the ask.
   jobs.probe = async () => ({ reachable: true, capabilities: { runs: true, clarifyRoute: true } });
+  // AND THE POST, because a cut whose job cannot start is now ROLLED BACK (queue row 866): pointing this fixture at a
+  // closed port made every allowed cut end in a removed tree, which is the rule working, not the case under test. The
+  // POST is stubbed to accept the run, so these cases prove the ask/allow/deny/expiry path with a tree that stands.
+  jobs.postRun = async (j) => {
+    j.runId = `run_${j.id}`;
+    j.status = "running";
+    return jobs.summary(j);
+  };
   // The project's turnover lookup, the same `planTurnoverCut` the server calls, over the record this test mutates.
   jobs.turnoverCutFor = (name, key, opts) => planTurnoverCut({ project, key, name: opts?.name || "", at: new Date() });
   const remoteWrites = new RemoteWrites({ getPolicy: () => "local-only", onEvent: () => {}, onLog: () => {} });

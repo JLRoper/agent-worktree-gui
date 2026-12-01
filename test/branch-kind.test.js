@@ -149,12 +149,20 @@ test("2. an implementation cut with a main parent auto-cuts the feature's turnov
   // A project under `free`: the container is made at once, no card. `task 186` is the feature key the queue row names.
   jobs.turnoverCutFor = (name, key, opts) =>
     planTurnoverCut({ project: { turnoverBranches: [], turnoverPolicy: "free" }, key: key || "task 186", name: opts?.name || "", at: FIXED_AT });
-  const made = await jobs.makeWorktree(r.dir, "fix the push gate in lib/push-permissions.js", { project: "demo", turnoverKey: "task 186", mainBranch: "main" });
+  const made = await jobs.makeWorktree(r.dir, "fix the push gate in lib/push-permissions.js", {
+    project: "demo",
+    // THE ROW'S TITLE is the only source of the phrase (lib/tree-slug.js `rowTitle`); the brief is not read for a
+    // name. The words are the same as the brief's, deliberately: the container's name is the cut's minute and the
+    // ROW's phrase, and this fixture proves the phrase comes through the title and nowhere else.
+    title: "fix the push gate in lib/push-permissions.js",
+    turnoverKey: "task 186",
+    mainBranch: "main",
+  });
 
   assert.equal(made.kind, "implementation", "the child is the implementation tree");
   assert.ok(made.container, "the answer names the container it made");
-  // The container's name is the cut's minute and the PHRASE the brief gave it (row 796): a row key drops the TASK
-  // half, so the container reads `20261126_1800_<phrase>` rather than restating the queue row.
+  // The container's name is the cut's minute and the PHRASE the row's title gave it (row 796): a row key drops the
+  // TASK half, so the container reads `20261126_1800_<phrase>` rather than restating the queue row.
   assert.equal(made.container.branch, "20261126_1800_fixPushGateLibPushPermissionsJs", "the container's name carries the cut's minute and phrase");
   assert.equal(isTurnoverBranch(made.container.branch), true, "the made branch is a turnover branch");
   assert.equal(made.parentName, made.container.branch, "the child's parent is the container, not main");
@@ -188,10 +196,10 @@ test("3. a landing cut makes its own turnover branch under ask, with no card", a
     asked.push(request);
     return { id: "req-7", deadline: null, timeoutSeconds: 300 };
   };
-  const made = await jobs.makeWorktree(r.dir, "fix the permission card", { project: "demo", turnoverKey: "task 7", mainBranch: "main" });
+  const made = await jobs.makeWorktree(r.dir, "fix the permission card", { project: "demo", title: "fix the permission card", turnoverKey: "task 7", mainBranch: "main" });
   assert.equal(made.kind, "implementation");
   assert.ok(made.container, "the cut made the container itself");
-  assert.equal(made.container.branch, "20261126_1800_fixPermissionCard", "the container's name is the cut's minute and the brief's phrase - a row key drops the TASK half");
+  assert.equal(made.container.branch, "20261126_1800_fixPermissionCard", "the container's name is the cut's minute and the ROW's phrase - a row key drops the TASK half");
   assert.equal(made.parentName, made.container.branch, "the child is cut from the container");
   assert.equal(asked.length, 0, "no permission card was raised");
   assert.equal(existsSync(made.container.path), true, "the container's tree stands");
