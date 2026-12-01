@@ -13,6 +13,9 @@
 //   POST /api/jobs/ask-complete     {id} - queue one ask for the board assistant.
 //   POST /api/jobs/approve          {id, choice, requestId} - answer a parked run's approval.
 //   POST /api/jobs/answer           {id, answer, requestId, fresh?} - answer a clarify prompt the run is blocked on.
+//   POST /api/jobs/ask-owner        {id, requestId, action: "ask"|"back"} - hand a parked clarify card to the
+//                                   assistant that owns the run (or the director, for an assistant's own card), or
+//                                   take it back. Never an answer: the record and the wake only.
 //   POST /api/jobs/attach           {thread, path|detach} - give a conversation a tree, or take one back.
 //   POST /api/jobs/label            {thread, label} - a panel-side display name; the thread id stays the identity.
 //   POST /api/jobs/clear            {thread?} - forget one conversation, or every finished one.
@@ -47,6 +50,9 @@ const { PARKED: STEER_PARKED, PAST_BOUNDARY: STEER_PAST_BOUNDARY, GONE: STEER_GO
 
 /** The prefix every path below sits under, and the row the mount table in server.js matches on. */
 export const JOBS_PATH = "/api/jobs";
+
+/** The hand-off path: the reader pressing `Ask owner` on a parked clarify card, or taking it back. */
+export const JOBS_ASK_OWNER_PATH = "/api/jobs/ask-owner";
 
 export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobsChanged = broadcast, gonePointers, sendJson, readBody, authorised, resolveAttach = null } = {}) {
   if (!jobs) throw new Error("createJobsRoutes needs the Jobs store");
@@ -187,6 +193,45 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
       // `answer_in_flight` is the single-flight fence refusing a second press for a question the first one is
       // already answering: a conflict, not a malformed body.
       sendJson(res, r.ok ? 200 : r.code === "approval_not_pending" || r.code === "answer_in_flight" || r.code === "thread_busy" ? 409 : 400, r);
+      return true;
+    }
+
+    // HAND THE CARD TO ITS OWNER. The reader's press, never an answer: this route writes the hand-off record and wakes
+    // the owner, and it never posts an answer for the card. `action: "back"` is the reader taking it back, which is the
+    // one write here that does not need the assistant at all. The reader's own answer route above stays open for the
+    // whole wait, so this control cannot strand a card behind an assistant that does not answer.
+    //
+    // Who the owner is, and why: `Assistant.clarifyOwnerFor` (the run's assistant, or the director for an assistant's
+    // own card). A refused wake is a 400 with the reason, and the card goes back to `ready` rather than claiming a
+    // wait that never started.
+    if ((route === JOBS_ASK_OWNER_PATH || route === "/api/jobs/ask-owner") && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req);
+      const id = String(body.id || "");
+      const requestId = body.requestId ?? body.request_id;
+      const action = String(body.action || "ask").trim().toLowerCase();
+      let r;
+      if (action === "back") {
+        r = typeof jobs.returnOwnerAsk === "function"
+          ? jobs.returnOwnerAsk(id, { by: body.by || "reader", why: String(body.why || "") })
+          : { ok: false, error: "this panel cannot take a card back from an owner" };
+      } else if (typeof assistant.handClarifyToOwner === "function") {
+        try {
+          r = await assistant.handClarifyToOwner(id, { requestId, by: body.by || "reader" });
+        } catch (e) {
+          r = { ok: false, error: String((e && e.message) || e), code: (e && e.code) || null };
+        }
+      } else {
+        r = { ok: false, error: "this panel has no assistant to ask" };
+      }
+      sendJson(
+        res,
+        r.ok ? 200 : r.code === "question_gone" || r.code === "answer_in_flight" || r.code === "not_asked" ? 409 : 400,
+        r,
+      );
       return true;
     }
 

@@ -2577,6 +2577,9 @@ jobs.assistantIdForThread = (thread) => assistant.assistantIdForThread(thread);
 // assistant that owns the run's thread or the tree it stands in, so a TO-started run with no stamp of its own is
 // never written unscoped.
 jobs.assistantIdForJob = (j) => assistant.assistantIdForJob(j);
+// WHO A CLARIFY CARD IS HANDED TO. Written onto the card at the raise, so the `Ask owner` control is on the first
+// paint; the routing answer is the Assistant's (the run's assistant, or the director for an assistant's own card).
+jobs.clarifyOwnerFor = (j) => assistant.clarifyOwnerFor(j);
 // WHERE A CUT'S QUESTION GOES. A selection of the third base-ref kind that finds no qualifying branch refuses the cut
 // and asks the reader (lib/turnover-base.js `turnoverBaseQuestion`); this is the card it is asked on - the assistant's
 // own alerts list, at the `question` rule's level, carrying the reason every local branch was refused. A board with no

@@ -268,6 +268,18 @@ label.tq-choice.on { border-color: var(--q-choice-on-line); background: var(--q-
    It posts its own literal value, so the shape is the only thing that marks it as a different kind of answer. */
 .tq-choice.is-any { border-style: dashed; color: var(--dim); background: transparent; }
 button.tq-choice.is-any:hover { border-color: var(--dim); background: var(--q-choice-hover); }
+/* The permanent Ask owner hand-off: one row BESIDE the four directions, outside `.tq-choices`, so it is never counted
+   as a fifth answer. It is a quiet, dashed control like the no-preference row, and it reads as a third way to answer:
+   click a direction, type your own, or ask the assistant that owns the run. */
+.tq-owner-row { display: flex; align-items: center; gap: 9px; margin-top: 9px; flex-wrap: wrap; }
+.tq-owner { flex: none; padding: 4px 11px; border: 1px dashed var(--q-choice-line); border-radius: 6px; background: transparent; color: var(--dim); font: calc(var(--q-size, 13px) - 1px)/1.4 var(--ui); cursor: pointer; }
+.tq-owner:hover { border-color: var(--q-accent); color: var(--q-head); background: var(--q-choice-hover); }
+.tq-owner:disabled { opacity: .55; cursor: default; }
+.tq-owner:disabled:hover { border-color: var(--q-choice-line); color: var(--dim); background: transparent; }
+.tq-owner.is-deciding { border-style: solid; border-color: var(--q-accent); color: var(--q-head); }
+.tq-owner-line { min-width: 0; font: 10.5px/1.4 var(--mono, var(--ui)); color: var(--q-note); }
+.tq-owner-row.is-deciding .tq-owner-line { color: var(--q-head); }
+:root.q-compact .tq-owner-row { margin-top: 5px; }
 /* Compact answers: the same rows with less air, for a reader who wants the question to take less room. */
 :root.q-compact .tq-choice { padding: 3px 8px; }
 :root.q-compact .tq-choices { gap: 3px; }
