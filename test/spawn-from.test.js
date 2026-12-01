@@ -59,6 +59,20 @@ test("`FROM <ref>` is read off a SPAWN line and the prompt offers the shape", ()
   // Quotes a model likes to add around a path are stripped off the ref too.
   assert.equal(parseActions('SPAWN FROM "feature/roll-up" demo | x').spawn[0].from, "feature/roll-up");
 
+  // `AS <phrase>` may also FOLLOW the ref. The grammar offers it before `FROM`, and a model that thinks of the parent
+  // first writes `SPAWN FROM <ref> AS <phrase> #841 <project>` - which is exactly what happened on 2026-12-01: the
+  // phrase stayed in the target, the parser counted the line as read, and the cut refused it as
+  // `unknown project: AS <phrase> #841 kafka-topic-workspace`. It is the same cut, so it must read as one.
+  const afterAs = parseActions("SPAWN FROM feature/roll-up AS probeChildA #841 demo | x").spawn[0];
+  assert.equal(afterAs.target, "demo", "a phrase after the ref is not part of the project name");
+  assert.equal(afterAs.phrase, "probeChildA");
+  assert.equal(afterAs.taskId, 841);
+  assert.equal(afterAs.from, "feature/roll-up");
+  const badAs = parseActions("SPAWN FROM feature/roll-up AS bad-phrase demo | x");
+  assert.equal(badAs.spawn.length, 0, "a malformed phrase after the ref leaves no spawn");
+  assert.equal(badAs.unparsed.length, 1, "and is refused by name instead of becoming the project");
+  assert.match(badAs.unparsed[0].reason, /phrase after AS is refused/);
+
   // Nothing changes for the shapes that were already there: a plain SPAWN names no parent, and a SPAWN IN is a tree
   // that already stands, so it can name none.
   assert.equal(parseActions("SPAWN demo | x").spawn[0].from, null);
@@ -233,6 +247,32 @@ test("a SPAWN FROM cuts at the named branch and records it as the cut parent, wi
   assert.equal(kindRec?.kind, "research", "the tree that was cut is a research tree on its record");
   // The journal says which parent it cut from, so the assistant reading its own wake can find it.
   assert.ok(p.assistant.journal.some((e) => e.kind === "spawned" && /new worktree in demo from feature\/roll-up/.test(e.text)), "the journal names the parent");
+});
+
+// ---- 3b: a project with NO remote at all --------------------------------------------------------------------------
+test("a project whose record has no remote still takes a FROM cut from a local branch, phrase read after the ref", async (t) => {
+  const p = await panel(t);
+  // The record is what the board holds for a hand-cut repo: no remote, no remote URL, no PR repo (the kafka-topic-
+  // workspace row measured on 2026-12-01). Measured on the checkout too, so this is a repo that really has none.
+  p.project.remote = null;
+  assert.equal(p.project.remote, null);
+  assert.equal(p.repo.inDir(p.repo.tree, "remote"), "", "the fixture checkout has no remote at all");
+
+  // The line that failed: the phrase sits AFTER the ref, and the cut has only a LOCAL branch to start from.
+  await p.assistant.harvest(turn("turn-remote-null", "SPAWN FROM feature/roll-up AS probeChildA demo | carry the roll-up docs"));
+  const [job] = p.spawns();
+  assert.ok(job, `the line cut a tree in a project with no remote: ${JSON.stringify(p.assistant.journal.filter((e) => e.kind === "spawn-failed"))}`);
+  assert.equal(p.assistant.journal.some((e) => /unknown project/.test(e.text)), false, "the phrase is not read as part of the project name");
+
+  // The local branch IS the parent: the record names it and the commit, and the tree stands on that commit.
+  const stored = p.recordOf(job);
+  assert.equal(stored.parent, "feature/roll-up");
+  assert.equal(stored.parentSha, p.repo.rollUpSha);
+  assert.equal(p.repo.inDir(job.cwd, "rev-parse", "HEAD"), p.repo.rollUpSha, "cut from the local branch, no remote involved");
+  // The phrase names the tree, as it does for a cut with a remote.
+  assert.match(path.basename(job.cwd), /^probeChildA-[0-9a-f]{6}$/);
+  assert.match(job.branch, /^wtgui\/probeChildA-[0-9a-f]{6}$/);
+  assert.equal(p.gw.posts.length, 1, "one line, one run");
 });
 
 // ---- 4: a landing branch, named on purpose ------------------------------------------------------------------------
