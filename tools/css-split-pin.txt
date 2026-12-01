@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3384, split sheets 19, split rules 3302
+# sheets 21, rules 3392, split sheets 19, split rules 3310
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -230,6 +230,11 @@
 |.settings-cols label:hover|color:var(--text);
 |.settings-cols label|display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--dim);cursor:pointer;
 |.settings-cols|display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-top:8px;
+|.settings-flow li::marker|color:var(--dimmer);font:11px var(--mono);
+|.settings-flow li:first-child|margin-top:2px;
+|.settings-flow li|margin:7px 0 0;
+|.settings-flow strong|color:var(--text);font-weight:600;
+|.settings-flow|margin:2px 0 0;padding-left:20px;
 |.settings-glossary .kind-mark|margin-right:1px;vertical-align:0;
 |.settings-glossary dd|margin:3px 0 0;
 |.settings-glossary dl|margin:2px 0 0;
@@ -361,6 +366,8 @@
 |.skills-srcbody[hidden],.skills-catbody[hidden]|display:none;
 |.skills-srcbody|margin-top:4px;
 |.skills-srcgroup|margin-top:16px;
+|.turnover-doc-lede|margin:0 0 10px;max-width:78ch;font-size:12px;line-height:1.5;color:var(--dim);
+|.turnover-doc-title|margin:2px 0 4px;font-size:14px;font-weight:600;line-height:1.3;color:var(--text);
 |::highlight(settings-search-match)|background:#3d5372;color:#f2f6fb;
 |:where(#settings-panel-board) .settings-root-chip.bad|border-color:#57262a;background:#2a1517;color:#ff9c94;
 |:where(#settings-panel-board) .settings-root-chip|flex:none;padding:0 6px;border:1px solid #2c4a34;border-radius:999px;background:#12251a;color:#7fd39a;font-size:10px;line-height:1.7;
@@ -381,6 +388,7 @@
 |[data-settings-group="prompt"] code|font:10.5px var(--mono);color:var(--text);background:#0f141b;border:1px solid #232c38;border-radius:3px;padding:0 3px;
 |[data-settings-group="prompt"] p,[data-settings-group="prompt"] li|margin:0 0 6px;font-size:12px;line-height:1.5;color:var(--dim);
 |[data-settings-group="prompt"]|container-type:inline-size;container-name:promptdoc;
+|[data-settings-group="turnover"] code|font:10.5px var(--mono);color:var(--text);background:#0f141b;border:1px solid #232c38;border-radius:3px;padding:0 3px;
 ## board-table.css
 @keyframes flashhead|from|box-shadow:inset 0 0 0 999px rgba(46,96,66,.92);
 @keyframes flashhead|to|box-shadow:inset 0 0 0 999px rgba(46,96,66,0);

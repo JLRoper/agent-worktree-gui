@@ -72,7 +72,7 @@ const panel = await startPanel({
 
 const RECT_KEY = "wtgui.settingsRect";
 const TAB_KEY = "wtgui.settingsTab";
-const KEYS = ["general", "prompt", "display", "cards", "board", "human", "repo", "data", "gateway", "skills", "updates", "permissions", "pipeline", "bundles"];
+const KEYS = ["general", "prompt", "display", "cards", "board", "repo", "turnover", "data", "gateway", "skills", "updates", "permissions", "pipeline", "bundles"];
 const WIDTHS = [
   { w: 1440, h: 900, label: "1440 (window 640)", rect: { x: 12, y: 12, w: 640, h: 876 } },
   { w: 768, h: 900, label: "768 (window 340)", rect: null },
@@ -80,8 +80,8 @@ const WIDTHS = [
 // Where each block belongs, and what it must say. The "not on" keys are the tabs that must NOT carry it: one block,
 // one owner, or the reader finds two half-answers that can drift.
 const BLOCKS = [
-  { id: "settings-glossary-index", tab: "general", notOn: ["repo", "board"], say: [/Settings > Repo/, /Settings > Board/, /turnover child/, /research tree/, /lift/i] },
-  { id: "settings-glossary-kinds", tab: "repo", notOn: ["general", "board"], say: [/turnover child/, /research tree/, /LOCAL ONLY/, /local only/, /POST \/api\/worktree\/kind-lift/, /reads T, because that is what an upgraded tree now behaves as/, /does not beat a repository's never/] },
+  { id: "settings-glossary-index", tab: "general", notOn: ["repo", "board"], say: [/Settings > Repo/, /Settings > Board/, /turnover tree/, /research tree/, /lift/i] },
+  { id: "settings-glossary-kinds", tab: "repo", notOn: ["general", "board"], say: [/turnover tree/, /research tree/, /LOCAL ONLY/, /POST \/api\/worktree\/kind-lift/, /reads T, because that is what an upgraded tree now behaves as/, /does not beat a repository's never/] },
   { id: "settings-glossary-chips", tab: "repo", notOn: ["general", "board"], say: [/turnover:/, /rules:/, /cleanup:/, /removes nothing/, /merges the branches that still hold work/, /locked tree/] },
   { id: "settings-glossary-board-chip", tab: "board", notOn: ["general", "repo"], say: [/\.agentboard/, /PID/, /stale count/] },
 ];
@@ -181,7 +181,7 @@ try {
       const el = document.getElementById("settings-glossary-index");
       return [...(el?.querySelectorAll(".kind-mark") || [])].map((m) => ({ letter: m.textContent.trim(), label: m.getAttribute("aria-label") }));
     });
-    check(marks.length === 2 && marks[0].letter === "T" && marks[1].letter === "R", `the index draws the same T and R the row draws at ${label}`, JSON.stringify(marks));
+    check(marks.length === 3 && marks[0].letter === "T" && marks[1].letter === "R" && marks[2].letter === "I", `the index draws the same T, R and I the row draws at ${label}`, JSON.stringify(marks));
     await page.close();
   }
 } finally {

@@ -75,9 +75,9 @@ test("the two read-now buttons are in Settings, not in the top bar", () => {
 });
 
 test("one tab per data-settings-group key, in the markup's own order", () => {
-  // Thirteen since the Human button's tab went with the button, between Board and Repo.
-  assert.equal(tabs.length, 13, `the strip has thirteen tabs, found ${tabs.length}`);
-  assert.equal(panels.length, 13, `the panel has thirteen panels, found ${panels.length}`);
+  // Fourteen since Settings > Turnover joined the strip between Repo and Data.
+  assert.equal(tabs.length, 14, `the strip has fourteen tabs, found ${tabs.length}`);
+  assert.equal(panels.length, 14, `the panel has fourteen panels, found ${panels.length}`);
   assert.equal(settings.split('role="tablist"').length - 1, 1, "one tab strip");
   assert.ok(tabs.every((t) => t.key), "each tab carries a stable data-settings-tab key");
   assert.ok(panels.every((p) => p.key), "each panel carries its data-settings-group key");
@@ -92,13 +92,35 @@ test("one tab per data-settings-group key, in the markup's own order", () => {
 });
 
 test("exactly one tab is selected, and only its panel is not hidden", () => {
-  assert.deepEqual(tabs.map((t) => t.selected), ["false", "false", "true", "false", "false", "false", "false", "false", "false", "false", "false", "false", "false"],
+  assert.deepEqual(tabs.map((t) => t.selected), ["false", "false", "true", "false", "false", "false", "false", "false", "false", "false", "false", "false", "false", "false"],
     "Display is the first visit's tab, and it is the only selected one");
   assert.equal(tabs.filter((t) => t.tabindex === "0").length, 1, "the strip is one Tab stop: one tab is reachable");
   assert.equal(tabs[2].tabindex, "0");
   assert.ok(tabs.filter((_, i) => i !== 2).every((t) => t.tabindex === "-1"), "the rest are roving stops");
-  assert.deepEqual(panels.map((p) => p.hidden), [true, true, false, true, true, true, true, true, true, true, true, true, true],
-    "the twelve other panels ship hidden, so the page never paints all thirteen");
+  assert.deepEqual(panels.map((p) => p.hidden), [true, true, false, true, true, true, true, true, true, true, true, true, true, true],
+    "the thirteen other panels ship hidden, so the page never paints all fourteen");
+});
+
+test("the Turnover tab states the workflow and is read only", () => {
+  const turnoverAt = settings.indexOf('data-settings-group="turnover"');
+  assert.ok(turnoverAt > 0, "Settings carries a Turnover panel");
+  const turnoverStart = settings.lastIndexOf("<div", turnoverAt);
+  const turnoverPanel = settings.slice(turnoverStart, settings.indexOf('<div class="settings-group', turnoverAt + 10));
+  assert.match(turnoverPanel, /id="settings-panel-turnover"/, "the panel has the id its tab controls");
+  assert.match(turnoverPanel, /Read-only\./, "the panel says it is a page to read");
+  // The five steps, in the words a brief repeats: a reader who has only the tab must be able to restate the flow.
+  assert.match(turnoverPanel, /Each concurrent worker owns its own worktree for its own paths/, "step 1: one worker, one worktree");
+  assert.match(turnoverPanel, /never writes the parent/, "step 2: the child never writes the parent");
+  assert.match(turnoverPanel, /the only kind T in the flow/, "step 3: the parent is the only turnover tree");
+  assert.match(turnoverPanel, /runs the project's gate there/, "step 3: the gate runs in the parent");
+  assert.match(turnoverPanel, /pushes the turnover branch/, "step 3: the parent pushes the turnover branch");
+  assert.match(turnoverPanel, /Only when every child is merged and pushed does a pull request open against the landing branch/,
+    "step 4: the pull request waits for every child");
+  assert.match(turnoverPanel, /landing chip then decides self-merge or reviewer/, "step 5: the landing chip decides");
+  // Read-only and no new API: static prose, no control and no route in the panel.
+  assert.doesNotMatch(turnoverPanel, /<(input|select|textarea|button)\b/, "the panel carries no control");
+  assert.doesNotMatch(turnoverPanel, /\/api\//, "the panel calls no route");
+  assert.match(tabs.find((t) => t.key === "turnover")?.label || "", /Read-only/, "the tab's tooltip says it too");
 });
 
 test("the strip is styled by a class of its own, and the fold machinery is gone", () => {
