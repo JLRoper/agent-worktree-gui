@@ -4829,9 +4829,11 @@ naming = new WorktreeNaming({
   ledger: treeNames,
   // The project a tree belongs to, by path — the same lookup the board uses to place a row.
   projectForPath: (p) => spawnFeature.projectForPath(p),
-  // The title from the event's own summary (jobs.summary carries it), falling back to the session store for an event
-  // that arrived before Hermes wrote the name — the 10-second sweep emits again as soon as it has one.
-  titleFor: (job) => job.title || jobs.sessionInfoFor(job.thread).title,
+  // THE ROW'S TITLE ONLY. A run's title is the queue row's own (lib/tree-slug.js `rowTitle`), carried on the record
+  // by the cut; Hermes' session title is generated from the brief body and may invert it (job 91b460ea: "Do not
+  // remove multiple choice options..." became "Remove multiple choice options..."), so it is never read here. A run
+  // with no row title offers nothing, and the tree keeps the name its cut gave it.
+  titleFor: (job) => job.title || "",
   // A tree a live run is standing in cannot be moved by git, so the attempt waits for the settle rather than fail.
   // The run's own directory is the answer (lib/job-trees.js): a card whose owner was recorded elsewhere is still a
   // live run in the tree its cwd names.
