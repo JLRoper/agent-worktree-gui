@@ -22,7 +22,7 @@ import test from "node:test";
 import { Jobs } from "../lib/jobs.js";
 import { Assistant } from "../lib/assistant.js";
 import { createSpawn } from "../lib/features/spawn.js";
-import { taskTitle, treeSlug } from "../lib/tree-slug.js";
+import { rowTitle, treeSlug } from "../lib/tree-slug.js";
 import { phraseTreeName, reuseDecision, reuseKeyPaths, REUSE_RULES } from "../lib/spawn-reuse.js";
 import { addTask, writeQueueFile } from "../lib/assistant/queue.js";
 
@@ -397,33 +397,24 @@ test("a SPAWN AS phrase that names no tree cuts one, named by the phrase", async
 // ---------------------------------------------------------------------------------------------
 // 10. a fresh tree is named after the task's title, in whole words
 // ---------------------------------------------------------------------------------------------
-test("a tree cut from a task title is named in whole, readable words", async (t) => {
+test("a tree is named by the row's title, and the prompt's first sentence names nothing", async (t) => {
   const p = await panel(t);
   const a = await p.jobs.makeWorktree(p.r.tree, "Convert built-in ladder pipelines to PDL. Then convert the rest of the ladders.");
   const b = await p.jobs.makeWorktree(p.r.tree, "Convert all seven built-in ladder pipelines to PDL");
   const dirOf = (made) => path.basename(made.path).replace(/-[0-9a-f]{6}$/, "");
 
-  assert.equal(dirOf(a), "convert-built-in-ladder-pipelines-to-pdl", "the cut name is the task's title, to the end of the first sentence");
-  assert.equal(dirOf(b), "convert-all-seven-built-in-ladder", "the longer title is cut between words, at the budget");
-  assert.notEqual(dirOf(a), dirOf(b), "two tasks for one job cannot read as one truncated name");
-
-  // The old rule cut inside a word, which is what made two names unjoinable: no fragment of a word may survive.
-  const WHOLE = new Set(["convert", "built", "in", "ladder", "pipelines", "to", "pdl", "all", "seven"]);
-  for (const name of [dirOf(a), dirOf(b)]) {
-    for (const word of name.split("-")) assert.ok(WHOLE.has(word), `whole word in ${name}: ${word}`);
-    assert.ok(name.length <= 40, `the name stays inside the budget: ${name}`);
-  }
+  assert.equal(dirOf(a), "agent", "a cut with no row title does not take the brief's words");
+  assert.equal(dirOf(b), "agent", "and neither does a longer one: the brief names nothing");
 
   const made = await p.jobs.makeWorktree(p.r.tree, "the rendered stage prompt, which is boilerplate", { title: "Port the flavour roster" });
   assert.equal(path.basename(made.path).replace(/-[0-9a-f]{6}$/, ""), "port-the-flavour-roster");
   assert.equal(made.branch, `wtgui/${path.basename(made.path)}`);
 });
 
-test("the title is the prompt's first sentence, and a dotted token is never split", () => {
-  assert.equal(taskTitle("Convert the ladder. Then do the rest."), "Convert the ladder");
-  assert.equal(taskTitle("LANDING: cut the tree\n\nmore words"), "LANDING: cut the tree");
-  assert.equal(taskTitle("Fix lib/jobs.js: the cut"), "Fix lib/jobs.js: the cut", "a dotted file name is not a sentence end");
-  assert.equal(taskTitle("  ## Fix the cut  "), "Fix the cut");
+test("rowTitle reads the row and the tree slug keeps whole words", () => {
+  assert.equal(rowTitle({ title: "  Port the flavour roster  " }), "Port the flavour roster");
+  assert.equal(rowTitle(null), "");
+  assert.equal(rowTitle({ title: "", prompt: "Do not remove the choices" }), "", "the brief is not a title");
   assert.equal(treeSlug("Convert built-in ladder pipelines to PDL"), "convert-built-in-ladder-pipelines-to-pdl");
   assert.equal(treeSlug(""), "agent");
 });

@@ -97,7 +97,7 @@ test("2. a landing cut makes its own turnover branch keyed to its task id, and t
     if (!project.turnoverBranches.some((entry) => entry.branch === branch)) project.turnoverBranches.push({ branch, key });
   };
 
-  const first = await jobs.makeWorktree(r.dir, "land the landing cut", { project: "demo", turnoverKey: "task 402", mainBranch: "main" });
+  const first = await jobs.makeWorktree(r.dir, "land the landing cut", { project: "demo", title: "land the landing cut", turnoverKey: "task 402", mainBranch: "main" });
   assert.equal(first.kind, "implementation", "the brief's landing verb made it a landing cut");
   assert.ok(first.container, "the cut made the container itself, with no card");
   assert.match(first.container.branch, /^20261126_1800_landLandingCut$/, "the branch is the cut's minute and the phrase - a row key drops the TASK half");
@@ -105,7 +105,7 @@ test("2. a landing cut makes its own turnover branch keyed to its task id, and t
   assert.equal(r.git("rev-parse", "--verify", "--quiet", `refs/heads/${first.container.branch}`).length, 40, "the branch exists locally");
   assert.equal(project.turnoverBranches.length, 1, "the cut filed the branch under its key");
 
-  const second = await jobs.makeWorktree(r.dir, "land the other row", { project: "demo", turnoverKey: "task 403", mainBranch: "main" });
+  const second = await jobs.makeWorktree(r.dir, "land the other row", { project: "demo", title: "land the other row", turnoverKey: "task 403", mainBranch: "main" });
   assert.ok(second.container);
   assert.match(second.container.branch, /^20261126_1800_landOtherRow$/, "a second key gets its own branch");
   assert.notEqual(second.container.branch, first.container.branch, "one key never borrows the other's branch");
@@ -118,7 +118,7 @@ test("2. a landing cut makes its own turnover branch keyed to its task id, and t
   assert.equal(turnoverLookup({ registry })("demo", "task 402"), first.container.branch, "the key's own branch resolves");
   assert.equal(turnoverLookup({ registry })("demo", "task 999"), "", "a key with no entry resolves nothing, never another feature's branch");
 
-  const again = await jobs.makeWorktree(r.dir, "land the landing cut", { project: "demo", turnoverKey: "task 402", mainBranch: "main" });
+  const again = await jobs.makeWorktree(r.dir, "land the landing cut", { project: "demo", title: "land the landing cut", turnoverKey: "task 402", mainBranch: "main" });
   assert.equal(again.container.branch, first.container.branch, "a second cut for one key reuses its branch");
   assert.equal(again.container.reused, true);
   assert.equal(project.turnoverBranches.length, 2, "a reuse writes no second entry");
