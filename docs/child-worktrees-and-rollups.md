@@ -7,7 +7,8 @@ a worktree **from that row's branch**, and the **UNMERGED** chip's **Roll into <
 never a branch the panel had made, and the chip offered an outcome most rows could not reach.
 
 Everything below was measured on a test instance of its own (see [the worked example](#a-worked-example-on-a-test-instance));
-the numbers are its own.
+the numbers are its own. The flow these mechanics serve - one worker per worktree, the parent as the only
+merger, the gate and the pull request after every child - is in [The turnover workflow](turnover-workflow.md).
 
 > **The kind model changed after this page was measured.** `turnover` now names the FEATURE CONTAINER - the tree
 > standing on a turnover branch - and a cut makes a research or implementation tree by its brief, never turnover. An

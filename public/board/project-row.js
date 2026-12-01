@@ -88,13 +88,17 @@ function turnoverKeyOf(project, branch) {
   return "";
 }
 
-// Is this row the container of a turnover branch? The project's own record is the first answer; the row's kind is the
-// second, because a tree whose branch was renamed after its cut keeps its turnover record and is still the container.
+// Is this row the container of a turnover branch? THE RECORD WINS when the row carries one: the kind is what the cut
+// wrote, and a row whose record says research or implementation is a child even when its branch is one the project
+// registered as a turnover branch (the six `wtgui/` children stamped turnover by an old writer are the mirror case).
+// A row with no recorded kind is answered by the project's own list - a tree put on the branch before the kind rule
+// existed - and by nothing else.
 function isTurnoverBranchRow(row) {
   const branch = String(row?.branch || "").trim();
   if (!branch) return false;
-  if (turnoverBranchNames(row.project).has(branch.toLowerCase())) return true;
-  return String(row?.branchKind || "").trim() === "turnover";
+  const kind = String(row?.branchKind || "").trim().toLowerCase();
+  if (kind) return kind === "turnover";
+  return turnoverBranchNames(row.project).has(branch.toLowerCase());
 }
 
 // A turnover branch with no worktree gets a row of its own so the chart can hang its children under it. It is NOT a
@@ -732,11 +736,16 @@ function rowHtml(row, forceOwner = false) {
 // ON by default, and off means the whole cell is absent rather than an empty one.
 //
 // T is a STATEMENT: a turnover tree is the feature container - research and implementation trees are cut from it, and
-// an implementation tree's work merges back into it locally. R and I are BUTTONS while the record is unlifted:
-// pressing one opens the inline confirm (public/app.js `showKindConfirm`) that lifts the local-only kind through POST
-// /api/worktree/kind-lift. The lift does NOT rewrite the record, but the cell names what the tree BEHAVES AS: an
-// upgraded R or I reads T, and its tooltip says the kind it was - "was an implementation tree, upgraded by the reader;
-// it behaves as a turnover tree".
+// an implementation tree's work merges back into it locally. R and I are BUTTONS while the record is unlifted: pressing
+// one opens the inline confirm (public/app.js `showKindConfirm`) that lifts the local-only kind through POST
+// /api/worktree/kind-lift.
+//
+// A LIFT IS THE READER'S OWN ANSWER, AND A PANEL PRE-LIFT IS NOT. The cell reads T only when a person lifted the kind:
+// that is the one grant that makes a local-only tree BEHAVE AS a turnover tree, and its tooltip says the kind it was.
+// A tree the panel's SPAWN pre-lifted (`branchKindPreLiftedBy`, "row 861", "SPAWN FROM main") keeps its own letter:
+// the pre-lift is the cut's line, not the reader's grant, so an implementation child cut by the panel still reads I -
+// which is what the three worktreeLayer children do - and its push or landing is refused by name, not parked. The
+// letter is still a button: a person may lift it, and then it really does behave as a turnover tree.
 //
 // NO CELL IS EVER BLANK (row 570). A tree with no recorded kind used to draw nothing at all, and a blank cell is an
 // answer nobody gave: it reads as "there is nothing to say here" when the truth is "this row does not know". The cell
@@ -764,24 +773,23 @@ function kindMarkHtml(row) {
     const says = `${label} - the feature container${parent ? ` (cut from ${parent})` : ""}: research and implementation trees are cut from it, and an implementation tree's work merges back into it locally. How the turnover tree itself lands is the project's own rule, and its push meets the ordinary controls.`;
     return `<span class="kind-mark kind-turnover" role="img" aria-label="${esc(label)}" title="${esc(says)}">${mark}</span>`;
   }
-  // BOTH LOCAL KINDS LIFT THE SAME WAY. The kind is what the cut recorded; the lift is the reader's per-tree grant
-  // that makes a push meet the ordinary controls, and it is written on the same record. Research and implementation
-  // differ in what they DO with the work (release it, or merge it locally), not in how the lift works.
-  //
-  // AND THE CELL NAMES WHAT AN UPGRADED TREE BEHAVES AS, which is a turnover tree: it reads T, never its old letter
-  // with a tick. The record still says research or implementation - the tooltip is where that survives, because the
-  // column answers the landing question the row is judged on, and T is the honest answer to it. The lifted green
-  // (chart.css `.kind-mark.is-lifted`) is what still separates an upgraded T from one the cut itself recorded.
-  if (row.branchKindLifted === true) {
+  // THE READER'S OWN LIFT, and only that: no `branchKindPreLiftedBy` means a person answered at /api/worktree/kind-lift,
+  // and the cell names what the tree now behaves as - a turnover tree. The record still says research or
+  // implementation, and the tooltip is where that survives.
+  if (row.branchKindLifted === true && !String(row.branchKindPreLiftedBy || "").trim()) {
     const was = kind === "research" ? "a research tree" : "an implementation tree";
-    const says = `cut from ${parent}; was ${was}, upgraded by the reader; it behaves as a turnover tree, and its push meets the ordinary controls.`;
-    return `<span class="kind-mark kind-turnover is-lifted" role="img" aria-label="${esc(`${label}, upgraded by the reader - it behaves as a turnover tree`)}" title="${esc(says)}">T</span>`;
+    const says = `cut from ${parent}; was ${was}, lifted by the reader; it behaves as a turnover tree for a push or a landing, and its push meets the ordinary controls.`;
+    return `<span class="kind-mark kind-turnover is-lifted" role="img" aria-label="${esc(`${label}, lifted by the reader - it behaves as a turnover tree`)}" title="${esc(says)}">T</span>`;
   }
-  const says =
-    kind === "research"
-      ? `${label} - cut from ${parent}, local only: it commits, is copied out and released, and never merges or pushes until you lift it. Press to lift: the kind stays research, the record keeps your answer, and nothing is pushed and no branch moves.`
-      : `${label} - cut from ${parent}, local only: its work merges into its turnover branch, or into main only on your grant, and a push parks on the permission card. Press to lift: the kind stays implementation, the record keeps your answer, and nothing is pushed and no branch moves.`;
-  return `<button class="kind-mark kind-${kind}" type="button" data-kind-lift="${esc(keyOf(row.project, row.path))}" aria-label="${esc(`${label}, local only - press to lift`)}" title="${esc(says)}">${mark}</button>`;
+  // A PANEL PRE-LIFT IS NOT THAT ANSWER: the tree keeps its own letter. The button is still there, because the reader
+  // may give the lift themselves - and that reader's answer is the one that counts.
+  const pre = String(row.branchKindPreLiftedBy || "").trim();
+  const says = pre
+    ? `${label} - cut from ${parent}; the panel's SPAWN pre-lifted it (${pre}), and a panel pre-lift is not the reader's grant, so it is still ${kind === "research" ? "a research" : "an implementation"} tree. A push or a landing from it is refused by name where the panel is asked, not parked. Press to lift it yourself: the kind stays ${kind}, the record keeps your answer, and the tree then behaves as a turnover tree for a push or a landing.`
+    : kind === "research"
+      ? `${label} - cut from ${parent}, local only: it commits, is copied out and released, and a push or a landing is refused by name where the panel is asked - only a turnover tree may be granted one. Press to lift: the kind stays research, the record keeps your answer, and the tree then behaves as a turnover tree for a push or a landing.`
+      : `${label} - cut from ${parent}, local only: its work merges into its turnover branch, or into main only on your grant, and a push or a landing is refused by name where the panel is asked - only a turnover tree may be granted one. Press to lift: the kind stays implementation, the record keeps your answer, and the tree then behaves as a turnover tree for a push or a landing.`;
+  return `<button class="kind-mark kind-${kind}" type="button" data-kind-lift="${esc(keyOf(row.project, row.path))}" aria-label="${esc(`${label}${pre ? ", pre-lifted by the panel" : ", local only"} - press to lift`)}" title="${esc(says)}">${mark}</button>`;
 }
 
 // The row's turnover mark, drawn beside the lock. `turnoverFor` (public/board-scaffold.js) is the branch the project's

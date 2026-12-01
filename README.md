@@ -533,7 +533,8 @@ turnover branch, with main still offered as the top-level alternative; a row on 
 row on any other tree cuts a nested child from its own branch. The row's Kind column draws T for the container, R and
 I for the two local kinds (press R or I to lift that tree), and the chart hangs a tree under the branch it was cut
 from - so a container's research and implementation trees sit one indent under it. `Settings > Repo > Worktree kinds`
-explains the same three in the panel.
+explains the same three in the panel. The end-to-end flow - one worker per worktree, the parent as the only merger,
+the gate and one pull request after every child - is in [docs/turnover-workflow.md](docs/turnover-workflow.md).
 
 **Every cut writes the same record, the assistant's SPAWN included.** One writer (`lib/jobs.js` `rememberParent`) is
 called by the reader's cut route, by `makeWorktree` (which the assistant's spawner reaches through `Jobs.create`) and by

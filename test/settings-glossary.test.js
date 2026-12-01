@@ -63,7 +63,9 @@ test("the Repo tab explains T, R and I, and what a lift does and does not change
   assert.match(kinds, /never pushes/, "the research tree's push rule is named");
   assert.match(kinds, /merges LOCALLY into that branch/, "and where an implementation tree lands");
   assert.match(kinds, /POST \/api\/worktree\/kind-lift/, "the lift's route is named");
-  assert.match(kinds, /reads T, because that is what an upgraded tree now behaves as/, "an upgraded tree's cell names what it behaves as");
+  assert.match(kinds, /reads T, because that is what YOUR lift makes it behave as/, "your own lift names what it behaves as");
+  assert.match(kinds, /a panel pre-lift is not/, "and a panel pre-lift is told apart from the reader's grant");
+  assert.match(kinds, /preLiftedBy on the record is what tells the two apart/, "the field that separates them is named");
   assert.match(kinds, /tooltip names the kind it was/, "and the tooltip keeps the kind the record holds");
   assert.match(kinds, /The record keeps saying research or implementation/, "the kind is never rewritten");
   assert.match(kinds, /What a lift does not do/);
@@ -118,9 +120,10 @@ test("each block follows the heading row that names it, and no block is a tab", 
   for (const id of ["settings-glossary-index", "settings-glossary-kinds", "settings-glossary-chips", "settings-glossary-board-chip"]) {
     assert.doesNotMatch(block(id), /data-settings-tab|role="tab"/, `${id} adds no tab`);
   }
-  // The strip lost the Human tab with its button: thirteen tabs and thirteen panels, the glossary inside three of them.
-  assert.equal(html.split('data-settings-tab="').length - 1, 13, "thirteen tabs");
-  assert.equal(html.split('role="tabpanel"').length - 1, 13, "thirteen panels");
+  // The strip lost the Human tab with its button and gained Settings > Turnover: fourteen tabs and fourteen panels,
+  // the glossary inside three of them.
+  assert.equal(html.split('data-settings-tab="').length - 1, 14, "fourteen tabs");
+  assert.equal(html.split('role="tabpanel"').length - 1, 14, "fourteen panels");
 });
 
 test("the three tab titles name the blocks they now carry", () => {

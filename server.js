@@ -109,7 +109,7 @@ import {
   pushModeFor,
   permissionForPush,
   pushPermissionFor,
-  treeKindAsk,
+  treeKindRefusal,
   branchesInPushRefs,
   branchPermission,
   strictestPermission,
@@ -1839,12 +1839,60 @@ function projectOfTree(dir) {
   return best;
 }
 
+// THE TREES A GUARD MAY LET PUSH WITHOUT ASKING - the landing mark, filtered by the kind gate. Only a turnover tree,
+// or one the reader personally lifted, may hold a landing grant (lib/push-permissions.js `treeKindRefusal`), so a mark
+// written onto a local-only tree by a cut made before this rule is dropped here rather than written into a hook's
+// landing file, where the pre-push hook would honour it without ever asking the panel.
+function landingGrantTrees() {
+  const out = [];
+  for (const key of remoteWrites.landing) {
+    const rec = guardRecord.trees[key] || null;
+    const tree = rec?.path || key;
+    let kindRec = null;
+    try {
+      kindRec = jobs.treeKindFor({ tree, branch: rec?.branch || null });
+    } catch {
+      kindRec = null;
+    }
+    const refusal = treeKindRefusal({ tree, kind: kindRec?.kind || null, lifted: kindRec?.lifted === true, preLiftedBy: kindRec?.preLiftedBy || null });
+    if (refusal) {
+      log(`landing grant dropped: ${cleanPath(tree)} (${refusal})`);
+      continue;
+    }
+    out.push(tree);
+  }
+  return out;
+}
+
 // Install (or refresh) the guard for ONE worktree and remember it. Called the moment the panel cuts a tree, and by
 // the Settings button for trees that predate this feature.
 async function installGuardFor({ projectPath, worktree, branch = null, landing = false, project = null }) {
   // `project` is the registry record when the caller has it (the spawn path does); a Settings install passes the path
   // alone. Either way the guard's own copy of the policy is the PROJECT's, not the global one.
   const policy = policyForProjectPath(projectPath, project && typeof project === "object" ? project : null);
+  // THE LANDING GRANT, GATED ON THE KIND. A landing mark is the panel's standing "this tree may push" answer, and the
+  // reader's rule is that only a turnover tree - or one the reader personally lifted - may be granted one. A cut that
+  // asked to land a local-only tree still gets its guard installed; it simply does not get the mark, and the refusal
+  // is written down with the tree's name and kind (lib/push-permissions.js `treeKindRefusal`). The guard itself then
+  // decides the push on its own files, exactly as before.
+  let landingKind = null;
+  if (landing) {
+    try {
+      landingKind = typeof jobs.treeKindFor === "function" ? jobs.treeKindFor({ tree: worktree, branch }) : null;
+    } catch {
+      landingKind = null;
+    }
+  }
+  const landingRefusal = landing
+    ? treeKindRefusal({
+        tree: worktree,
+        kind: landingKind?.kind || null,
+        lifted: landingKind?.lifted === true,
+        preLiftedBy: landingKind?.preLiftedBy || null,
+      })
+    : null;
+  const grantLanding = Boolean(landing) && !landingRefusal;
+  if (landingRefusal) log(`landing grant refused: ${cleanPath(worktree)} (${landingRefusal})`);
   // The two controls, resolved for this project and written into the guard's own files. The guard reads those files,
   // not the panel's memory: a push has to be decided with the panel down, and a default it assumed would be a
   // permission nobody granted.
@@ -1855,21 +1903,22 @@ async function installGuardFor({ projectPath, worktree, branch = null, landing =
     panelUrl: guardPanelUrl(),
     timeoutSeconds: config.remoteWriteSeconds,
     policy,
-    landing: [...remoteWrites.landing],
+    landing: grantLanding ? [...landingGrantTrees(), worktree] : landingGrantTrees(),
     pushPermissions: { newBranches: push.newBranches, existingBranches: push.existingBranches },
     log,
   });
   if (!out.ok) return out;
   // A tree started to LAND is allowed to push by design; recorded on the panel side too, so the guard's own file
-  // and this process agree about it.
-  if (landing) remoteWrites.markLanding(worktree);
+  // and this process agree about it. A local-only tree is not marked - see `landingRefusal` above.
+  if (grantLanding) remoteWrites.markLanding(worktree);
   guardRecord.trees[normTree(worktree)] = {
     tree: normTree(worktree),
     path: cleanPath(worktree),
     project: (project && typeof project === "object" ? project.name : project) || path.basename(projectPath || ""),
     projectPath: cleanPath(projectPath || worktree),
     branch: branch || null,
-    landing: Boolean(landing),
+    landing: grantLanding,
+    landingRefused: landingRefusal || null,
     // The policy this tree's guard was actually written with, so the Settings row can never show the global one for a
     // project that overrides it.
     policy,
@@ -1880,8 +1929,8 @@ async function installGuardFor({ projectPath, worktree, branch = null, landing =
     at: new Date().toISOString(),
   };
   writeGuardRecord();
-  log(`push guard installed: ${cleanPath(worktree)} -> ${out.dir} (new ${out.newBranches}, existing ${out.existingBranches}, policy ${policy}${policy !== config.remoteBranchPolicy ? ` — this project's own, the global is ${config.remoteBranchPolicy}` : ""}${landing ? ", started to land" : ""})`);
-  return { ...out, policy };
+  log(`push guard installed: ${cleanPath(worktree)} -> ${out.dir} (new ${out.newBranches}, existing ${out.existingBranches}, policy ${policy}${policy !== config.remoteBranchPolicy ? ` — this project's own, the global is ${config.remoteBranchPolicy}` : ""}${grantLanding ? ", started to land" : ""})`);
+  return { ...out, policy, landingRefused: landingRefusal || null };
 }
 
 // The panel's own worktree creation (lib/jobs.js calls this) — the one place a spawned tree is cut, so it is the
@@ -1901,7 +1950,7 @@ jobs.afterWorktreeCreate = async ({ repoDir, path: tree, branch, landing }) => {
 async function refreshGuards() {
   const dirs = new Map();
   for (const rec of Object.values(guardRecord.trees)) if (rec?.projectPath) dirs.set(normTree(rec.projectPath), rec.projectPath);
-  const landing = [...remoteWrites.landing].map((t) => guardRecord.trees[t]?.path || t);
+  const landing = landingGrantTrees();
   const out = [];
   for (const [key, projectPath] of dirs) {
     // Each project's guard gets ITS policy: a settings change of the global must not overwrite a project that
@@ -7473,14 +7522,14 @@ const server = createServer(async (req, res) => {
       const branch = String(url.searchParams.get("branch") || "").trim();
       const isNew = url.searchParams.get("new") === "1" || url.searchParams.get("new") === "true";
       const answer = resolvePushPermissions(project || {}, config);
-      // THE TREE'S OWN KIND, when the path names a tree the panel cut: a record that says local only parks the push
-      // on the permission card, and the reason names the tree and the kind (lib/push-permissions.js `treeKindAsk`).
-      // A tree with no record is decided by the controls exactly as before.
+      // THE TREE'S OWN KIND, when the path names a tree the panel cut: a recorded local-only kind REFUSES the push by
+      // name - only a turnover tree, or one the reader personally lifted, may be granted one (lib/push-permissions.js
+      // `treeKindRefusal`). A tree with no record is decided by the controls exactly as before.
       const kindRec = asked ? jobs.treeKindFor({ tree: asked, branch }) : null;
-      const kindArgs = { tree: asked || null, kind: kindRec?.kind || null, lifted: kindRec?.lifted === true };
+      const kindArgs = { tree: asked || null, kind: kindRec?.kind || null, lifted: kindRec?.lifted === true, preLiftedBy: kindRec?.preLiftedBy || null };
       const settled = branch
         ? pushPermissionFor(answer, { branch, isNew, ...kindArgs })
-        : { permission: pushModeFor(answer, kindArgs), reason: treeKindAsk(kindArgs) || "" };
+        : { permission: pushModeFor(answer, kindArgs), reason: treeKindRefusal(kindArgs) || "" };
       const answered = settled.permission;
       const remote = String(project?.remote || "");
       const where = project?.name ? `${project.name}${asked ? ` (${cleanPath(asked)})` : ""}` : asked ? cleanPath(asked) : "";
@@ -7563,13 +7612,13 @@ const server = createServer(async (req, res) => {
       const pushed = listed.length
         ? listed
         : [{ branch: String(body.branch || ""), isNew: body.isNew === true }];
-      // The tree's own kind decides FIRST, and it ASKS: a recorded local-only tree is parked on the permission card,
-      // and the sentence names the tree and the kind (lib/push-permissions.js `treeKindAsk`). `never` still refuses
-      // without a box, which is why the mode is computed before the decision.
+      // The tree's own kind decides FIRST, and it REFUSES: a recorded local-only tree gets no card and no grant - only
+      // a turnover tree, or one the reader personally lifted, may be granted a push. `never` still refuses without a
+      // box, which is why the mode is computed before the decision.
       const kindRec = jobs.treeKindFor({ tree: worktree, branch: String(body.branch || "") });
-      const kindArgs = { tree: worktree, kind: kindRec?.kind || null, lifted: kindRec?.lifted === true };
+      const kindArgs = { tree: worktree, kind: kindRec?.kind || null, lifted: kindRec?.lifted === true, preLiftedBy: kindRec?.preLiftedBy || null };
       const mode = strictestPermission(pushed.map((b) => permissionForPush(push, { ...b, ...kindArgs })));
-      const decision = remoteWrites.decision(worktree, policy, { pushMode: mode, kindAsk: treeKindAsk(kindArgs) });
+      const decision = remoteWrites.decision(worktree, policy, { pushMode: mode, kindRefusal: treeKindRefusal(kindArgs) });
       if (decision.allowed) {
         // A one-shot grant is spent by the write it was given for.
         if (decision.consume) remoteWrites.spend(worktree);

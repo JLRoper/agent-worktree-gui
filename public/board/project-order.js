@@ -391,9 +391,9 @@ function legendHtml(name) {
         <div class="legend-group">
           <h4>the kind column</h4>
           <p><span class="kind-mark kind-turnover" role="img" aria-label="turnover tree">T</span> turnover tree (the feature container - research and implementation trees are cut from it, and an implementation tree's work merges back into it locally)</p>
-          <p><span class="kind-mark kind-research" role="img" aria-label="research tree">R</span> research tree (local only - press the R to lift it)</p>
-          <p><span class="kind-mark kind-implementation" role="img" aria-label="implementation tree">I</span> implementation tree (local only - press the I to lift it)</p>
-          <p><span class="kind-mark kind-turnover is-lifted" role="img" aria-label="upgraded tree">T</span> an upgraded tree (was R or I - it behaves as a turnover tree, and its tooltip names the kind it was)</p>
+          <p><span class="kind-mark kind-research" role="img" aria-label="research tree">R</span> research tree (local only - a push or a landing is refused by name; press the R to lift it)</p>
+          <p><span class="kind-mark kind-implementation" role="img" aria-label="implementation tree">I</span> implementation tree (local only - a push or a landing is refused by name; press the I to lift it)</p>
+          <p><span class="kind-mark kind-turnover is-lifted" role="img" aria-label="lifted tree">T</span> a tree YOU lifted (was R or I - it behaves as a turnover tree, and its tooltip names the kind it was; a tree the panel's SPAWN pre-lifted keeps its R or I)</p>
         </div>
         <div class="legend-group">
           <h4>folding</h4>
