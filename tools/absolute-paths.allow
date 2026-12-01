@@ -290,3 +290,4 @@ docs/reports/wave-lane-counts/lane-counts.json | 2 | record: the lane counts nam
 docs/reports/wave-views-cut-2026-11-28.html | 1 | record: the page's sample path shows the shape of a reader's checkout, and main carries that page as it was written
 test/activity-bounds.test.js | 17 | fixture: the bounds test builds boards whose rows sit under c:/w/a and c:/work/b, which are the fixtures' own made-up roots rather than folders on this machine
 test/maintenance.test.js | 23 | fixture: the maintenance route tests name scratch, log and export directories under a temp root the test makes, so every path in them is one the test just created
+docs/reports/queue-add-stage-2026-12-01.html | 1 | record: the page quotes the scratch panel's own transcript verbatim, the queue store path included, and the page is the frozen record of that run
