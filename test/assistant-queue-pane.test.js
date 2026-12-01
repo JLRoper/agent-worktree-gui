@@ -86,7 +86,7 @@ function pane({ read }) {
     "activeSessionId",
     "isAssistant",
     `${region}
-return { renderAssistantQueue, loadQueue, queuePaneState, queueStateHtml, queueCache, queueInflight, queueJobs, queueShown, queueWindowOf, queueWindowIds, queueWindowRows, queueSorted, queueMoreHtml };`,
+return { renderAssistantQueue, loadQueue, queuePaneState, queueStateHtml, queueCache, queueInflight, queueJobs, queueShown, queueWindowOf, queueWindowIds, queueWindowRows, queueSorted, queueMoreHtml, queueCatalogue, queuePipelineOffering, queueStageMap, fillQueueStages };`,
   )(
     esc,
     () => ["assistant-1", "assistant-2"],
@@ -206,6 +206,83 @@ test("the add form has no owner picker: a task is created into the assistant who
   assert.match(assistant, /owner: own,/, "and the add sends the page's own assistant as the owner");
 });
 
+// THE ADD FORM TAKES A PIPELINE AND A STAGE IN ONE ACT (row 877). The API always could `add` and `pipeline` separately;
+// what was missing was the form, and a stage the chosen pipeline does not hold is the one thing a picker must not be able
+// to offer. The pane is driven here without a DOM, so the three states of the pipeline picker are read as markup:
+//   - not read yet: both pickers are drawn and DISABLED, saying why, never an empty list that reads as "no pipelines";
+//   - the catalogue's answer: one option per pipeline, the stage map riding on the select for the change handler, and
+//     the stage picker waiting for a pipeline;
+//   - a refused catalogue: the loader's own sentence, printed, and nothing to pick.
+test("the add form takes a pipeline and a stage in the same act, drawn from the catalogue", async () => {
+  const { api, host } = pane({ read: async () => reply({ queue: view(), assistant: {} }) });
+  api.renderAssistantQueue("assistant-1", true);
+  await api.queueInflight.get("assistant-1");
+  let html = host().innerHTML;
+  assert.match(html, /id="as-qpipeline-1"/, "the form draws a pipeline picker");
+  assert.match(html, /id="as-qstage-1"/, "and the stage picker beside it");
+  assert.match(html, /reading the pipelines…/, "before the catalogue is read it says so");
+  assert.match(html, /data-as-qstage-target="as-qstage-1"/, "the pipeline picker names the stage picker it fills");
+  assert.equal((html.match(/<select id="as-qpipeline-1"[^>]*\bdisabled\b/g) || []).length, 1, "and cannot be used yet");
+  assert.doesNotMatch(html, /<option value="poc-to-uat"/, "no pipeline is offered before the catalogue is read");
+
+  // The catalogue's answer, in the cache the read fills: one option per pipeline, and the stage map on the picker.
+  Object.assign(api.queueCatalogue, {
+    at: Date.now(),
+    ok: true,
+    reason: null,
+    pipelines: [{ id: "poc-to-uat", title: "POC to UAT", stageCount: 2, stages: [{ id: "S1", title: "Gather", position: 1 }, { id: "S2", title: "Scope", position: 2 }] }],
+  });
+  api.renderAssistantQueue("assistant-1", true);
+  html = host().innerHTML;
+  assert.match(html, /<option value="">none - the assistant decides<\/option>/, "the default path is the first choice");
+  assert.match(html, /<option value="poc-to-uat">POC to UAT - 2 stages<\/option>/, "the pipeline is offered with its stage count");
+  assert.match(html, /data-as-qstages="[^"]*&quot;S1&quot;[^"]*&quot;S2&quot;/, "the stage map rides on the picker, in order");
+  assert.match(html, /<select id="as-qstage-1"[^>]*disabled/, "the stage picker still waits for a pipeline");
+  assert.match(html, /pick a pipeline first/, "and says what it is waiting for");
+
+  // A refused catalogue is a sentence, never an empty list: the loader's own reason is what the picker prints.
+  Object.assign(api.queueCatalogue, { at: Date.now(), ok: false, reason: "no bundle was read - there is nothing to assign a stage from", pipelines: [] });
+  api.renderAssistantQueue("assistant-1", true);
+  html = host().innerHTML;
+  assert.match(html, /no pipeline catalogue - no bundle was read/, "the refusal is on the picker");
+  assert.equal((html.match(/<select id="as-qpipeline-1"[^>]*\bdisabled\b/g) || []).length, 1, "and there is nothing to pick");
+});
+
+// The change handler's half, without a browser: choosing a pipeline must offer ITS stages and nobody else's, and
+// choosing "none" must take the stage picker back to its placeholder and disable it - a stage with no pipeline is what
+// the route refuses, so the form must not be able to assemble it.
+test("choosing a pipeline fills the stage picker with that pipeline's stages only", () => {
+  const { api } = pane({ read: async () => reply({ queue: view(), assistant: {} }) });
+  Object.assign(api.queueCatalogue, {
+    at: Date.now(),
+    ok: true,
+    pipelines: [
+      { id: "poc-to-uat", title: "POC to UAT", stageCount: 2, stages: [{ id: "S1", title: "Gather", position: 1 }, { id: "S2", title: "Scope", position: 2 }] },
+      { id: "triage", title: "Triage", stageCount: 1, stages: [{ id: "T1", title: "Sort", position: 1 }] },
+    ],
+  });
+  const stageSel = { innerHTML: "", disabled: true };
+  const before = globalThis.document;
+  globalThis.document = { getElementById: (id) => (id === "as-qstage-1" ? stageSel : null) };
+  try {
+    const pipe = { value: "triage", dataset: { asQstageTarget: "as-qstage-1", asQstages: JSON.stringify(api.queueStageMap()) } };
+    api.fillQueueStages(pipe);
+    assert.match(stageSel.innerHTML, /<option value="">choose a stage<\/option>/);
+    assert.match(stageSel.innerHTML, /<option value="T1">T1 - Sort<\/option>/, "the chosen pipeline's own stage");
+    assert.doesNotMatch(stageSel.innerHTML, /S1 - Gather/, "and not another pipeline's");
+    assert.equal(stageSel.disabled, false);
+    pipe.value = "";
+    api.fillQueueStages(pipe);
+    assert.match(stageSel.innerHTML, /pick a pipeline first/);
+    assert.equal(stageSel.disabled, true, "none is no stage");
+    pipe.value = "poc-to-uat";
+    api.fillQueueStages(pipe);
+    assert.equal((stageSel.innerHTML.match(/<option /g) || []).length, 3, "a placeholder and the pipeline's two stages");
+  } finally {
+    globalThis.document = before;
+  }
+});
+
 // The explainer's SHAPE. It was one nine-line paragraph with <b> sprinkled through it; the rewrite is a one-line lead
 // and five labelled entries in a real <dl>. Every fact the paragraph carried has to survive that re-shape, so the
 // facts are pinned here by the words that state them — a shorter rewrite that drops one is a red test, not a tidy-up.
@@ -254,7 +331,9 @@ test("the qline's Pipeline button is the quiet class beside Refresh, and presses
   const html = host().innerHTML;
   assert.match(html, /data-as-qact="reload"[^>]*>Refresh<\/button>\s*<button type="button" class="as-qquiet" data-as-qact="pipeline"/, "immediately after Refresh, in the existing quiet class");
   assert.match(html, /class="as-qquiet" data-as-qact="pipeline" data-as-qown="assistant-1"[^>]*>Pipeline settings<\/button>/, "and it belongs to this pane's assistant");
-  assert.doesNotMatch(html, /as-qpipeline/, "no new class was invented for it");
+  // The rule is about a CLASS: the button borrows `.as-qquiet` instead of inventing a style. The add form's own
+  // pipeline picker carries `as-qpipeline-<n>` as an ID and `data-as-qpipeline` as an attribute, which are not classes.
+  assert.doesNotMatch(html, /class="[^"]*\bas-qpipeline\b/, "no new class was invented for it");
   const handler = assistant.slice(assistant.indexOf('if (action === "pipeline")'));
   const body = handler.slice(0, handler.indexOf('if (action === "add")'));
   assert.match(body, /e\.stopPropagation\(\);/, "the press stops before app.js's outside-click closer");
