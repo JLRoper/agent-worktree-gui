@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.205.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.205.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-882 releases from v0.1.0 (2026-10-20) to v1.205.0 (2026-12-01), 3084 commits between the tags. Every release is anchored by an
+883 releases from v0.1.0 (2026-10-20) to v1.205.1 (2026-12-01), 3088 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.205.1 — 2026-12-01 · 4 commits
+
+[`d676c5b`](https://github.com/JLRoper/agent-worktree-gui/commit/d676c5b9ec125d6bb7e8f630a05c77435843c53b) · [compare v1.205.0...v1.205.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.205.0...v1.205.1)
+
+### Docs & tests
+
+- docs: render the changelog - 882 releases ([`2abb847`](https://github.com/JLRoper/agent-worktree-gui/commit/2abb84746a2fee504af71d370407e71a1704a95a))
+
+### Other
+
+- Let the queue add take a pipeline and a stage in one act ([`59f988b`](https://github.com/JLRoper/agent-worktree-gui/commit/59f988bf17d86e491016dff616ef0f9bf782f7f6))
+- tools: allowlist the frozen queue-add-stage record's own transcript path ([`192ca3b`](https://github.com/JLRoper/agent-worktree-gui/commit/192ca3b1b673931e63194dfc02a5cef42c1695b0))
+- chore: 1.205.1 - the version this landing carries ([`d676c5b`](https://github.com/JLRoper/agent-worktree-gui/commit/d676c5b9ec125d6bb7e8f630a05c77435843c53b))
 
 ## v1.205.0 — 2026-12-01 · 2 commits
 
