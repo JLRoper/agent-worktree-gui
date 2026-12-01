@@ -1216,6 +1216,84 @@ test("the routing fingerprint moves with routing and not with prose", () => {
   assert.notEqual(routingFingerprint(base), routingFingerprint(recapped), "a cap is routing");
 });
 
+// A FAN-OUT IS ROUTING. The declaration row 901 taught the derivation to read names the lanes a document runs and the
+// join that aggregates them; re-pointing one under a live row is the same class of change as a moved edge, and it must
+// park the row rather than leave it driving the lanes it entered under.
+//
+// The field is attached here rather than produced by `parseBundle`, because on this base the loader does not carry
+// `fanouts` yet (row 901's branch does): a test that waited for the loader could not pin the fingerprint at all. The
+// section reads the field WHEN IT IS THERE, so the pin lands ahead of the read instead of after it.
+const fanDoc = (fanouts) => {
+  const parsed = bundleOf(
+    pipeline({
+      isolation: "per-stage",
+      stages: [stage(1), stage(2), stage(3), stage(4)],
+      handoffs: [
+        { id: "h1", from: "S1", to: "S2", artifact: "artifact-1", kind: "sequence" },
+        { id: "h2", from: "S1", to: "S3", artifact: "artifact-1", kind: "sequence" },
+        { id: "h3", from: "S2", to: "S4", artifact: "artifact-2", kind: "sequence" },
+        { id: "h4", from: "S3", to: "S4", artifact: "artifact-3", kind: "sequence" },
+      ],
+    }),
+  );
+  const block = parsed.pipelines[0];
+  return fanouts ? { ...parsed, pipelines: [{ ...block, fanouts }] } : parsed;
+};
+
+test("a fan-out declaration is routing: re-pointing a lane or the join moves the fingerprint", () => {
+  const undeclared = fanDoc(null).pipelines[0];
+  const declared = fanDoc([{ id: "F-W1", fork: "S1", lanes: ["S2", "S3"], join: "S4", isolate: true, wave: 1 }]).pipelines[0];
+  assert.match(routingFingerprint(declared), /^sha256:[0-9a-f]{64}$/);
+  assert.notEqual(routingFingerprint(undeclared), routingFingerprint(declared), "a document that starts declaring a block is a routing change");
+
+  // Same stages, same edges, same gates: only the declaration's LANES move. The blocks it draws are what a live row
+  // would run, so the fingerprint has to move with it.
+  const relaned = fanDoc([{ id: "F-W1", fork: "S1", lanes: ["S3", "S2"], join: "S4", isolate: true, wave: 1 }]).pipelines[0];
+  assert.notEqual(routingFingerprint(declared), routingFingerprint(relaned), "the lane order is the order the driver enters them");
+
+  // Only the JOIN moves.
+  const rejoined = fanDoc([{ id: "F-W1", fork: "S1", lanes: ["S2", "S3"], join: "S3", isolate: true, wave: 1 }]).pipelines[0];
+  assert.notEqual(routingFingerprint(declared), routingFingerprint(rejoined), "the join is the aggregator, so it is routing");
+
+  // A DERIVED block needs no separate pin: its fork, lanes and join are a function of the edges and the isolation the
+  // fingerprint already holds, so the section is redundant for it. The DECLARED block is the one the edges do not
+  // imply, and it is the one above. An EMPTY declaration is not a declaration: a chain that carries `fanouts: []` must
+  // hash exactly as it did before the field existed, or the loader's own "declares none" answer would park live rows.
+  const chain = bundleOf(pipeline()).pipelines[0];
+  assert.equal(routingFingerprint(chain), routingFingerprint({ ...chain, fanouts: [] }), "an empty list draws no block");
+});
+
+test("re-pointing a fan-out declaration parks the live row by name, before its stage is started", (t) => {
+  const dir = tree(t, { artifacts: [1] });
+  const before = fanDoc([{ id: "F-W1", fork: "S1", lanes: ["S2", "S3"], join: "S4", isolate: true, wave: 1 }]);
+  // The row works S1 and settles it, so it ENTERS S2 under the block as it stands and the route is stamped on that
+  // entry - the live row this test is about. S2 is a LANE, so the driver asks for its tree instead of starting it in
+  // the fork's.
+  const first = drive([row({ worktree: dir })], { bundle: before, unattended: true });
+  const stamped = first.tasks[0];
+  assert.equal(stamped.pipelineRun.stage, "S2");
+  assert.match(stamped.pipelineRun.route, /^sha256:[0-9a-f]{64}$/, "the route is stamped at the stage it entered");
+  assert.deepEqual(first.ensureTree.map((r) => [r.stage, r.role]), [["S2", "lane"]], "the lane is asked for under the block it entered");
+
+  // The document is re-exported with the declaration re-pointed. Whatever the derivation makes of the new one (a
+  // different block, or a refusal by name), the declaration is the block a driven row obeys, so the row cannot keep
+  // driving the block it entered under.
+  const after = fanDoc([{ id: "F-W1", fork: "S1", lanes: ["S2", "S4"], join: "S4", isolate: true, wave: 1 }]);
+  const stopped = drive([stamped], { bundle: after, jobs: [], at: LATER, unattended: true });
+  assert.equal(stopped.tasks[0].state, "parked");
+  assert.equal(stopped.changed[0].code, DRIVE_FAULTS.CHANGED);
+  assert.equal(stopped.starts.length, 0, "nothing is started against a block the row did not enter under");
+  assert.equal(stopped.ensureTree.length, 0, "and no lane tree is asked for");
+  assert.match(stopped.tasks[0].reason, /two · S2 - the pipeline's routing changed/, "the park names the pipeline and the stage it stopped");
+  assert.equal(stopped.tasks[0].pipelineRun.waitingFor.kind, "route");
+  assert.equal(stopped.tasks[0].pipelineRun.stageRuns.at(-1).decision.fact.stored, stamped.pipelineRun.route);
+
+  // The control: the SAME row against the document it entered under is driven, not parked.
+  const quiet = drive([stamped], { bundle: before, jobs: [], at: LATER, unattended: true });
+  assert.equal(quiet.tasks[0].state, "queued");
+  assert.deepEqual(quiet.ensureTree.map((r) => [r.stage, r.role]), [["S2", "lane"]]);
+});
+
 test("stagePrompt is the stage's instruction plus the row, and the inputs only when the caller holds them", (t) => {
   const bundle = bundleOf(pipeline());
   const dir = tree(t, { artifacts: [1] });
