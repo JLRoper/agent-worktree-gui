@@ -377,6 +377,23 @@ test("a hand move on the same pipeline keeps the ledger and the crossings; anoth
   assert.deepEqual(visitsOf(other[TASK_PIPELINE_FIELD]), { S1: 1 });
 });
 
+// #876: a hand move on the same pipeline kept the ledger and the trees but DROPPED the round, and the round is what
+// tells the driver a chain stage runs in its own tree cut at the round's frozen parent. The next stage then ran in the
+// row's tree - the round's parent checkout - and its artifact resolved present:false. A move within one pipeline does
+// not end the round, so the record has to travel with the rest of the workspace model.
+test("a hand move on the same pipeline keeps the round; another pipeline does not inherit it", () => {
+  // The tree names are relative on purpose: the ledger only compares them, and a committed fixture must not name a
+  // folder on the machine that wrote it (tools/absolute-paths.mjs).
+  const round = { parent: "wtgui/row-876", parentPath: "worktree-round-parent", base: "origin/main", sha: "a".repeat(40), slug: "row-876", tag: "t1", at: "2026-12-01T00:00:00.000Z" };
+  const task = { id: "row-876", [TASK_PIPELINE_FIELD]: { pipeline: "poc-breaking-suite", stage: "S160", enteredAt: "2026-12-01T00:00:00.000Z", round, trees: { S160: { path: "worktree-stage-s160", branch: "wtgui/row-876-s160" } } } };
+  const moved = assignPipeline(task, { pipeline: "poc-breaking-suite", stage: "S162", enteredAt: "2026-12-01T00:05:00.000Z" });
+  assert.deepEqual(moved[TASK_PIPELINE_FIELD].round, round, "the round is the row's workspace model, and the move did not change it");
+  assert.equal(moved[TASK_PIPELINE_FIELD].trees.S160.path, "worktree-stage-s160", "the stage trees travel as they did");
+
+  const other = assignPipeline(moved, { pipeline: "poc-breaking", stage: "S1", enteredAt: "2026-12-01T00:06:00.000Z" });
+  assert.equal(other[TASK_PIPELINE_FIELD].round, undefined, "another pipeline is another round, and one graph's base must not be read as the other's");
+});
+
 // The row-79 defect: the mint counted attempts within ONE stage and visit, so two runs of the same stage in two
 // different TREES were written as one entry - the second begin reused the open entry (there is no thread to tell them
 // apart), the second settle overwrote the first tree's facts, and the ledger answered one id for two runs. A stage run
