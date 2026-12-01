@@ -671,6 +671,12 @@ const state = {
   // arriving turn until the reader scrolls back up past the band or leaves the session. `{ on, thread }`, never
   // persisted - a latch is the reader's press in THIS tab, not a preference.
   followTail: { on: false, thread: null },
+  // The submit's own pin over the scroller that holds a card's GROUP of five turns (public/turns.js): armed by the
+  // press that starts a turn, stood down by the reader's wheel or pointer. The console's follow latch above keeps the
+  // newest line in its box; this one keeps the turn itself in the page (or the pane), which on a board card is the
+  // only thing that scrolls. Never persisted - it is this tab's gesture, not a preference.
+  turnView: { on: false, thread: null, turnId: "", at: 0 },
+  turnViewFrame: 0,
   collapsedJobs: loadCollapsedJobs(),
   // One timer per collapsed parent (`kind:id`), for the cascade above: a parent left collapsed for
   // `collapseAfterSeconds` writes every card under it into `collapsedJobs`. Never persisted — a reload has no
@@ -4463,6 +4469,16 @@ function focusNewTurn(thread, turnId) {
       window.scrollBy(0, delta);
       refreshAnchorBaseline();
     }
+  }
+  // LAST, so it is the write the reader sees: the page above is already the new turn's own (the reveal wrote the fold
+  // book before the repaint), the console is on its foot, and this is the scroller that holds the GROUP of five - the
+  // page on a board card. The reveal asks for the turn's head in view and writes nothing at all when it already is;
+  // the pin stays armed so each line of the answer re-seats it on the turn's tail until the reader wheels or presses
+  // (public/turns.js, "the new turn's page").
+  const landedCard = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
+  if (landedCard) {
+    revealTurnInView(turnId, { card: landedCard });
+    armTurnView(thread, turnId);
   }
 }
 
