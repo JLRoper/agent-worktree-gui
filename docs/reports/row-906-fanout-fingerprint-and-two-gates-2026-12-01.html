@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 906: a fan-out declaration is routing, and the two verification gates are green on a clean base</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d9dee7;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5fa; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a2f38;
+       padding-bottom: 6px; }
+  p, li { max-width: 1060px; }
+  .sub { color: #8d97a6; margin: 0 0 24px; font-size: 13px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .mono { color: #b9e6c1; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33;
+           vertical-align: top; overflow-wrap: anywhere; }
+  th { color: #9fb0c6; font-weight: 600; background: #1a1e24; }
+  tr:hover td { background: #191d23; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; width: 96px; }
+  .ok { color: #7fd18b; font-weight: 600; }
+  .bad { color: #e08a8a; font-weight: 600; }
+  .mute { color: #8d97a6; }
+  .note { border-left: 3px solid #4b7dbd; background: #1a2029; padding: 12px 16px;
+          margin: 16px 0; border-radius: 0 4px 4px 0; }
+  .note.warn { border-left-color: #c98a3a; background: #241f18; }
+  .note.ok { border-left-color: #4f9d62; background: #18221b; }
+  pre { background: #101317; border: 1px solid #262b33; border-radius: 4px;
+        padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #c6d3e2; }
+  .kpi { display: flex; gap: 28px; flex-wrap: wrap; margin: 18px 0 8px; }
+  .kpi div { background: #1a1e24; border: 1px solid #262b33; border-radius: 6px;
+             padding: 12px 18px; min-width: 160px; }
+  .kpi b { display: block; font-size: 22px; color: #f2f5fa; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; color: #8d97a6; }
+  .answer { border: 1px solid #4f9d62; background: #17211a; border-radius: 6px;
+            padding: 18px 22px; margin: 14px 0 10px; }
+  .answer ol { margin: 6px 0 0 18px; }
+  .answer li { margin: 0 0 10px; font-size: 15.5px; color: #eaf1ea; }
+  .small { font-size: 12px; color: #8d97a6; }
+</style>
+</head>
+<body>
+
+<h1>Row 906: a fan-out declaration is routing, and the two verification gates are green on a clean base</h1>
+<p class="sub">agent-worktree-gui &middot; branch <code>wtgui/pipelineVerification-7b641c</code> (head <code>a1a63a32</code> before this
+page, which rides the merge), merged locally into <code>20261201_0549_pipelineVerification</code> cut from
+<code>ae115128</code>, package version 1.205.1 &middot; 2026-12-01 &middot; nothing was pushed. The merge commit is that
+branch's own tip and this page is inside it. Every count below was printed by the command beside it, in this tree, on
+these commits.</p>
+
+<div class="kpi">
+  <div><b>3</b><span>findings, done in the row's order</span></div>
+  <div><b>62</b><span>tests in the drive suite, 2 new</span></div>
+  <div><b>46 / 46</b><span>verify:pipeline-fanout checks</span></div>
+  <div><b>34 / 34</b><span>verify:pipeline-walk checks</span></div>
+  <div><b>0</b><span>refs pushed</span></div>
+</div>
+
+<div class="answer">
+<p><b>The one sentence.</b> The routing fingerprint now covers a document's fan-out declarations, so re-pointing one
+parks the live row (naming the pipeline and stage) instead of letting it keep driving the lanes it entered under; and
+both gates the row called red are green from a <code>git archive</code> of the committed head - 46/46 and 34/34 -
+without skipping a check.</p>
+</div>
+
+<h2>1. The safety fix: a fan-out is routing</h2>
+<p>The fingerprint hashed the stage ids in order, each handoff's ends/kind/cap, each gate's anchor/artifact/kind and the
+isolation. It did not hash the fan-out block a document declares, and a declaration is what a driven row obeys: lanes,
+lane order, the join, the wave. Re-pointing one under a live row therefore moved nothing in the fingerprint and the row
+kept driving the block it entered under.</p>
+<pre>lib/task-pipeline-document.js:659   function fanoutSection(pipeline)
+lib/task-pipeline-document.js:734     const fanouts = fanoutSection(p);
+                                    if (fanouts) doc.fanouts = fanouts;</pre>
+<p>Two readings travel in the section: <code>declared</code> is the document's own <code>fanouts</code> array as written
+- order kept, because that order is the wave order and the lane order the driver enters - and <code>blocks</code> is
+what <code>fanOutOf</code> answers. The key is <b>omitted</b> for a document that draws no block, so a chain's stored
+fingerprint is byte-identical to the one it had before this change and no live row parks merely because a field was
+added; an empty <code>fanouts: []</code> is not a declaration either. A derived block needed no separate pin: its fork,
+lanes and join are a function of the edges and the isolation the fingerprint already held, and the test says so rather
+than pretending otherwise.</p>
+<p>The park also names where it happened now (<code>lib/task-pipeline-document.js:882</code>):</p>
+<pre>two &middot; S2 - the pipeline's routing changed since this stage was entered - stored sha256:aa, now sha256:bb ...</pre>
+<p>Proof, both in <code>test/task-pipeline-drive.test.js</code>:</p>
+<ul>
+  <li>a declaration re-pointed on its lanes, on its join, added where there was none, and emptied - each moves the
+  fingerprint, and an <code>fanouts: []</code> chain does not;</li>
+  <li>a live row that settled S1 and entered lane S2 under one declaration is driven again under the re-pointed one:
+  it parks <code>pipeline-changed</code>, asks for no lane tree and starts nothing, its reason reads
+  <code>two &middot; S2 - the pipeline's routing changed</code>, and the control run against the document it entered
+  under asks for its lane as usual.</li>
+</ul>
+<div class="note warn">
+<p><b>One honest limit.</b> On this base <code>lib/pipeline-bundle.js</code> does not carry a pipeline's
+<code>fanouts</code> field yet - row 901's unlanded branch (<code>20261201_0526_fanoutDrive</code>, commit
+<code>d020c9b4</code>) is what adds that read and the derivation behind it. The section therefore reads the field
+<i>when a record carries it</i>: the pin lands ahead of that read, and the day 901 lands the fingerprint covers the
+declarations with no further edit. Anything that drove a declared block on this base would be adding a second copy of
+901's work, so nothing here does.</p>
+</div>
+
+<h2>2. verify:pipeline-fanout was red at its first cut</h2>
+<pre>before:  2 checks, 1 failed.
+         FAIL  the harness threw: Error: an implementation tree cannot stand at the repository root -
+               it is landing work, so it must be cut from its feature's turnover branch ...</pre>
+<p>The harness cuts the first lane with no base (the block's first lane supplies it), so the cut is a plain
+implementation cut, and the root guard refused it. The guard's own comment already excludes a stage cut that declares
+how its work lands; the condition did not. <code>stageArtifact</code> now holds for the root guard too
+(<code>lib/jobs.js:3062</code>), and the harness passes <code>remoteWrite: "local"</code> for its lane exactly as
+<code>Jobs.create</code> passes the driver's start (<code>tools/verify-pipeline-fanout.mjs:153</code>) - that is the
+panel's own lane cut, not a fixture dodge. A plain landing cut with no container is still refused:
+<code>test/branch-policy.test.js</code> and <code>test/landing-cut.test.js</code> both still match the sentence.</p>
+<p>One stale expectation fell out behind it: after the aggregator settles, the row finishes <code>done</code> on the
+stage's own verdict, and that finish <i>is</i> the one change of the pass. The check counted zero changes and so read a
+finished row as one that never moved; it now pins the finish, its one transition and its sentence.</p>
+<pre>after:   46 checks, 0 failed.
+         fan-out: 3 stages (S1, S2 lanes &middot; S3 aggregate) &middot; 3 trees &middot; 1 aggregate commit
+         (3 parents) &middot; 2 byte-identical reports &middot; 1 deliberate conflict refused at reports/shared.md</pre>
+
+<h2>3. verify:pipeline-walk was red at its first settle</h2>
+<pre>before:  6 / 15 checks passed, 9 FAILED
+         FAIL  ping-pong is cut one tree and every stage runs in it - 2 cut(s)
+         FAIL  the park names the cap and the edge - stage draft settled - its artifact draft
+               (ledger/ping-pong/draft-r{{round}}.md) is not in the tree ...
+         FAIL  the walk could not run - TypeError: Cannot read properties of undefined (reading 'at')
+               at leaveLeftover (tools/verify-pipeline-walk.mjs:202)</pre>
+<p>Two defects, and the row named the first. The scripted seat wrote the declared artifact path <b>verbatim</b>, so
+<code>draft-r{{round}}.md</code> landed on disk as a literal name while the driver looked for
+<code>draft-r1.md</code>. The seat now fills the hole the way the driver does
+(<code>tools/verify-pipeline-walk.mjs:161</code>) and records the file it wrote.</p>
+<p>The second is why the run died before its own timer walk: <code>leaveLeftover</code> wrote its settle on tick 3,
+before any stage run existed, and threw. It now runs the tick after the first stage started and writes that entry
+through the panel's own <code>settleStageRun</code> (<code>tools/verify-pipeline-walk.mjs:209-213</code>), so the row it
+leaves behind is the shape the driver's leftover path reads: queued, over a run settled <code>done</code>, no decision
+on it - and the walk then proves the driver reads the settle instead of running <code>probe</code> again.</p>
+<p>Two cut counts were stale as well: the panel cuts a round's parent tree and then one tree per stage, and the
+scripted cutter hands every cut the same directory (<code>tools/verify-pipeline-walk.mjs:375</code> and
+<code>:408</code>).</p>
+<pre>after:   34 / 34 checks passed
+         ping-pong             draft,critique x4, H-02 crossed 3 times, parked on its cap
+         probe-fix             probe,fix - row done on the stage's own verdict
+         author-review-revise  reject,reject,accept - done
+         probe-fix:leftover    the settle is read, probe runs once, row done
+         ping-pong:timer       8 advances, 8 holds, restarted mid-wait, parked on the cap</pre>
+
+<h2>4. The counts, and what ran them</h2>
+<table>
+  <thead><tr><th>what</th><th>command</th><th class="n">result</th></tr></thead>
+  <tbody>
+    <tr><td>finding 1: fingerprint + live-row park</td><td><code>node --test test/task-pipeline-drive.test.js</code></td><td class="n ok">62 / 62</td></tr>
+    <tr><td>finding 2: the fan-out gate</td><td><code>node tools/verify-pipeline-fanout.mjs</code></td><td class="n ok">46 / 46</td></tr>
+    <tr><td>finding 3: the walk gate</td><td><code>node tools/verify-pipeline-walk.mjs</code></td><td class="n ok">34 / 34</td></tr>
+    <tr><td>focused set, one run</td><td><code>node --test test/task-pipeline-drive.test.js test/task-pipeline-walk.test.js test/task-pipeline-fanout.test.js test/pipeline-fanout.test.js test/pipeline-assembly.test.js test/branch-policy.test.js test/landing-cut.test.js test/pipeline-bundle-seed.test.js</code></td><td class="n ok">116 / 116</td></tr>
+    <tr><td>document and verdict suites</td><td><code>node --test test/pipeline-truth.test.js test/pipeline-doc.test.js test/task-pipeline-verdict.test.js test/pipelines.test.js</code></td><td class="n ok">45 / 45</td></tr>
+    <tr><td>the project's verify gate</td><td><code>npm run verify:row-chips</code></td><td class="n ok">101 / 101</td></tr>
+    <tr><td>committed paths</td><td><code>node tools/absolute-paths.mjs</code> (on the index)</td><td class="n ok">clean</td></tr>
+  </tbody>
+</table>
+<p>Both gates were re-run from <code>git archive HEAD</code> in a scratch directory after the commits, so the numbers
+above are the committed tree's and not a working copy's: 46 checks / 0 failed and 34 / 34, exit 0 each.</p>
+
+<h2>5. What was NOT done, and why</h2>
+<ul>
+  <li><b>No push and no pull request.</b> The row asked to land by branch and pull request, and the landing line outranks
+  it: <code>20261201_0549_pipelineVerification</code> has not landed, so a remote branch of this tree would be a branch
+  on the shared remote nobody asked for. <code>git ls-remote --heads origin</code> carries neither
+  <code>refs/heads/20261201_0549_pipelineVerification</code> nor
+  <code>refs/heads/wtgui/pipelineVerification-7b641c</code>. The merge commit is the landing, and the reader decides
+  when the base branch goes anywhere.</li>
+  <li><b>No version bump.</b> The base already carries <code>1.205.1</code> for its landing; a second bump here would
+  move the number twice for one landing.</li>
+  <li><b>Row 901's declaration read is not duplicated.</b> See the note in section 1.</li>
+</ul>
+
+<h2>6. How to re-read this</h2>
+<pre>git log --oneline ae115128..a1a63a32                     # the three commits, in the row's order
+git show --stat e3ccd324 dddd325c a1a63a32
+node tools/verify-pipeline-fanout.mjs                    # 46 checks, 0 failed
+node tools/verify-pipeline-walk.mjs                      # 34 / 34, rewrites docs/reviews/pipeline-walk/
+node --test test/task-pipeline-drive.test.js             # 62, including the two fan-out pins
+git -C .worktrees/20261201_0549_pipelineVerification log -1   # the merge commit</pre>
+<p class="small">Line numbers are this report commit's. The walk's own ledger and page are in
+<code>docs/reviews/pipeline-walk/</code> and are regenerated by that command.</p>
+
+</body>
+</html>
