@@ -5,7 +5,7 @@ names the record, the message, the cap and the proofs that make the control real
 a card offers, and nothing here lets the panel answer for the reader.
 
 Measured at `9d51f30e` (agent-worktree-gui 1.204.2, 2026-12-01), in the worktree
-`C:/ProjectDevelopment/agent-worktree-gui/.worktrees/clarifyAskOwner-8a66c2`, branch
+`.worktrees/clarifyAskOwner-8a66c2` of this project's own clone, branch
 `wtgui/clarifyAskOwner-8a66c2`. Every `file:line` below was read in this tree at that commit.
 
 > Verdict: every clarify card gains one permanent row, `Ask owner`, drawn beside the four directions and never counted
