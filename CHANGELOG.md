@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.205.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.205.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-883 releases from v0.1.0 (2026-10-20) to v1.205.1 (2026-12-01), 3088 commits between the tags. Every release is anchored by an
+884 releases from v0.1.0 (2026-10-20) to v1.205.2 (2026-12-01), 3094 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.205.2 — 2026-12-01 · 6 commits
+
+[`5dc6cf3`](https://github.com/JLRoper/agent-worktree-gui/commit/5dc6cf369437cc48648044f2b32a321d9c5a5380) · [compare v1.205.1...v1.205.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.205.1...v1.205.2)
+
+### Fixed
+
+- fix: a fan-out declaration is routing, so re-pointing one parks the live row ([`e2ccb7a`](https://github.com/JLRoper/agent-worktree-gui/commit/e2ccb7aa15ab05d1eb2542f0b4aa4336d22a045e))
+- fix: a stage cut is not landing work, so the root guard lets a lane through ([`6552730`](https://github.com/JLRoper/agent-worktree-gui/commit/655273057bade65a0624f2bd6c79c4ab02998246))
+- fix: the walk's seat fills the round hole, and the leftover writes a real settle ([`622f6e4`](https://github.com/JLRoper/agent-worktree-gui/commit/622f6e4ba196801b9cd420e3b62bf1d90ea58e29))
+
+### Docs & tests
+
+- docs: render the changelog - 883 releases ([`ae11512`](https://github.com/JLRoper/agent-worktree-gui/commit/ae115128d943ea8590fb34ae4b1010b955563a57))
+- docs: row 906's evidence page - three findings, the counts, and what was not done ([`31c6a1e`](https://github.com/JLRoper/agent-worktree-gui/commit/31c6a1e552ffd091d2478abe8223906f24de39a2))
+
+### Other
+
+- chore: 1.205.2 - the version this landing carries ([`5dc6cf3`](https://github.com/JLRoper/agent-worktree-gui/commit/5dc6cf369437cc48648044f2b32a321d9c5a5380))
 
 ## v1.205.1 — 2026-12-01 · 4 commits
 
