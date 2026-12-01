@@ -2443,6 +2443,34 @@ function questionShape(q) {
   return `<div class="tq-shape${shape.ok ? " is-complete" : ""}" data-q-shape title="${esc(why || line)}">${esc(line)}</div>`;
 }
 
+// THE PERMANENT HAND-OFF, drawn as one row beside the four directions and never counted as one. It is outside
+// `.tq-choices` on purpose: it carries no `data-qvalue`, the shape strip never sees it, and a press of it can never be
+// recorded as the reader's answer. It is drawn on EVERY live card, including a free-text one, and when the card cannot
+// be handed on it is drawn disabled with the reason in its title rather than vanishing.
+//
+// The whole row is a read of `q.ownerAsk`, which the server writes at the raise and updates in place, so this function
+// needs no state of its own and the two copies of the card cannot disagree about who is deciding.
+function questionOwner(q, turn, copy = "") {
+  const owner = q && typeof q.ownerAsk === "object" && q.ownerAsk ? q.ownerAsk : null;
+  if (!owner) return "";
+  const state = String(owner.state || "ready");
+  const name = String(owner.name || "the owner");
+  const asked = state === "asked";
+  const offered = asked || owner.offered !== false;
+  const line = String(owner.line || (owner.offered === false ? owner.why : "") || "").trim();
+  const label = asked ? "Take it back" : `Ask ${name} to decide`;
+  const why = asked
+    ? `the card is with ${name}; press this to take it back and answer it yourself`
+    : offered
+      ? `hand this card to ${name}, which decides and answers it - your own answers stay live while it decides`
+      : String(owner.why || "this card cannot be handed on");
+  const action = asked ? "back" : "ask";
+  return `<div class="tq-owner-row${asked ? " is-deciding" : ""}">
+    <button type="button" class="tq-owner${asked ? " is-deciding" : ""}" data-qowner="${esc(turn.id)}" data-qcopy="${esc(copy)}" data-qrequest="${esc(q.requestId || "")}" data-qowner-action="${action}"${offered ? "" : " disabled"} title="${esc(why)}">${esc(label)}</button>
+    ${line ? `<span class="tq-owner-line" data-qowner-line>${esc(line)}</span>` : ""}
+  </div>`;
+}
+
 function questionPrompt(turn, copy = "") {
   const q = turn.question;
   if (!q) return "";
@@ -2542,6 +2570,7 @@ function questionPrompt(turn, copy = "") {
     ${relativeNote}
     ${questionLinks(q)}
     ${rows ? `<div class="tq-choices${multi ? " is-multi" : ""}">${rows}${noPrefRow}</div>` : ""}
+    ${questionOwner(q, turn, copy)}
     <div class="tq-note mono${sending ? " is-sending" : ""}" data-qnote="${esc(note)}">${esc(sending ? "sending your answer, one moment..." : note)}</div>
     ${answerRow}
     ${clock}
@@ -2722,6 +2751,33 @@ async function answerRunQuestion(turnId, answer, requestId, box) {
     applyQuestionAnswered(turnId, requestId, out.answer ?? answer);
   } catch (err) {
     paintQuestionFlight(turnId, requestId, "error", `could not answer: ${err.message}`);
+  } finally {
+    questionFlights.delete(key);
+  }
+}
+
+// Hand a parked card to its owner, or take it back. NOT an answer: it posts to the hand-off route, which writes the
+// record and wakes the owner, and it never posts a choice. Its own flight key (`owner:`) keeps it out of the answer
+// flight, because the two are different acts and a press of one must not disable the other.
+async function askOwnerQuestion(turnId, requestId, action) {
+  const key = `owner:${questionFlightKey(turnId, requestId)}`;
+  if (questionFlights.has(key)) return;
+  questionFlights.set(key, { turnId, requestId: String(requestId || ""), at: Date.now(), owner: true });
+  try {
+    const res = await apiFetch("/api/jobs/ask-owner", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: turnId, requestId: requestId || null, action: action === "back" ? "back" : "ask" }),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.ok) {
+      showBanner(`owner: ${out.error || `could not hand this card on (HTTP ${res.status})`}`);
+      return;
+    }
+    // The server emitted the job, so the next snapshot repaints every copy with the new state. Nothing is cleared here:
+    // the card is NOT answered, and the reader's own controls stay live for the whole wait.
+  } catch (err) {
+    showBanner(`owner: could not hand this card on: ${err.message}`);
   } finally {
     questionFlights.delete(key);
   }
@@ -8009,6 +8065,15 @@ document.addEventListener("pointerup", (e) => {
   if (runBtn) {
     e.preventDefault();
     void answerRunApproval(runBtn);
+    return;
+  }
+  // The Ask owner control is a press of its own kind, taken at release for the same reason as the choices: a repaint
+  // between press and release would swallow a click. It is checked BEFORE the answer handler because it is not an
+  // answer, and its data attribute is not `data-qanswer`.
+  const qOwner = e.target.closest && e.target.closest("[data-qowner]");
+  if (qOwner) {
+    e.preventDefault();
+    void askOwnerQuestion(qOwner.dataset.qowner, qOwner.dataset.qrequest, qOwner.dataset.qownerAction);
     return;
   }
   // A choice in the agent's question is the same kind of decision: answered on the release, so a repaint
