@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worktree layers: the five rules and where the code refuses them</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  .meta code, code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; }
+  code { background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--bad); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 13px; }
+  .rule { margin: 26px 0 8px; }
+  .rule h3 { margin-bottom: 2px; }
+  .verdict { font-size: 13px; color: var(--dim); margin-bottom: 8px; }
+  .verdict .fail, .verdict .pass { margin-right: 8px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Worktree layers: the five rules and where the code refuses them</h1>
+  <p class="meta">
+    Measured on <code>agent-worktree-gui</code> version 1.203.43, branch <code>wtgui/worktreeLayerTests-ac5eff</code>,
+    base commit <code>058229be</code>, 2026-12-01. The report is frozen at that tree: a later main is a new measurement,
+    not an edit to this page.
+  </p>
+
+  <div class="card summary">
+    <p><strong>Result: 5 tests, 2 pass, 3 fail.</strong> Two rules are already enforced by the real functions the panel
+    uses; three are not, and the failing tests name the function that should have refused. The recorded fast gate
+    selects none of the new tests, so the file is not protected by <code>test:changed</code> yet.</p>
+    <table>
+      <tr><th>Rule</th><th>Test</th><th>Against current code</th><th>Enforced by</th></tr>
+      <tr>
+        <td>1. A child refuses another child as its parent and cuts only from a turnover branch</td>
+        <td><code>test/worktree-layer-rules.test.js:98</code></td>
+        <td class="fail">FAIL</td>
+        <td>Missing in <code>lib/child-worktree.js</code> <code>cutChildWorktree</code> and <code>server.js:6720</code></td>
+      </tr>
+      <tr>
+        <td>2. A turnover branch has exactly one worktree; a second cut names the existing one</td>
+        <td><code>test/worktree-layer-rules.test.js:125</code></td>
+        <td class="pass">PASS</td>
+        <td><code>lib/jobs.js</code> <code>cutTurnoverTreeFor</code>, lines 3180-3197</td>
+      </tr>
+      <tr>
+        <td>3. A merge into a turnover branch is refused outside the turnover tree, with a named reason</td>
+        <td><code>test/worktree-layer-rules.test.js:147</code></td>
+        <td class="pass">PASS</td>
+        <td><code>lib/steward.js</code> <code>rollUp</code>, the head check at lines 368-371</td>
+      </tr>
+      <tr>
+        <td>4. After a landing the worktree count drops by the number of child trees</td>
+        <td><code>test/worktree-layer-rules.test.js:187</code></td>
+        <td class="fail">FAIL</td>
+        <td>Missing in <code>lib/steward.js</code> <code>rollUp</code>; the removal lives only in the separate cleanup pass</td>
+      </tr>
+      <tr>
+        <td>5. A campaign cannot span two projects; a cut that would is refused by name</td>
+        <td><code>test/worktree-layer-rules.test.js:261</code></td>
+        <td class="fail">FAIL</td>
+        <td>Missing in <code>lib/features/spawn.js</code> <code>assistantSpawnRun</code> and <code>lib/jobs.js</code> <code>makeWorktree</code></td>
+      </tr>
+    </table>
+  </div>
+
+  <h2>What was run, and what it answered</h2>
+  <pre><code>node --test --test-concurrency=1 --test-timeout=120000 test/worktree-layer-rules.test.js
+
+tests 5
+pass 2
+fail 3
+duration_ms 18168</code></pre>
+  <p>The five tests drive the real functions in throwaway repositories under the OS temp directory. No rule is mocked:
+    the cut runs real <code>git worktree add</code>, the merge runs real <code>git merge</code> in the parent's own
+    worktree, and the spawner test uses a stub gateway only to count run posts. Every git answer is real.</p>
+
+  <h2>Rule 1: a child is cut from a turnover branch, never from another child</h2>
+  <div class="rule">
+    <div class="verdict"><span class="fail">FAIL</span> 2 findings, 0 refusals</div>
+    <p>The test creates a turnover tree, a child on <code>wtgui/child-a-aaaa11</code> cut from it, and a plain
+      <code>feature/not-a-turnover</code> tree. It then calls the same function the row's plus button calls,
+      <code>cutChildWorktree</code>.</p>
+    <ul>
+      <li><strong>Child of a child:</strong> <code>cutChildWorktree({ parentBranch: "wtgui/child-a-aaaa11" })</code>
+        returned <code>ok: true</code> and cut <code>wtgui/child-a-bbbb22</code>. Nothing refused the layer.</li>
+      <li><strong>Non-turnover parent:</strong> <code>cutChildWorktree({ parentBranch: "feature/not-a-turnover" })</code>
+        returned <code>ok: true</code> and cut <code>wtgui/not-a-turnover-cccc33</code>.</li>
+      <li><strong>The allowed half</strong> (cut from the turnover branch itself) passed, so the test is measuring the
+        refusals rather than a broken fixture.</li>
+    </ul>
+    <p class="small">The refusal that exists is main only: <code>lib/child-worktree.js:68-71</code> refuses a main
+      parent because a roll-up has nowhere to arrive. Any other local branch is accepted, and
+      <code>lib/child-worktree.js:107</code> cuts from it. The route is no stricter:
+      <code>server.js:6720-6729</code> allows the row's own branch, the project's turnover branches, and main, so a row
+      whose own branch is a child's branch passes the filter. The current design even names the nested shape as normal:
+      <code>lib/branch-kind.js:14-18</code> says a nested child "classifies by its own brief too".</p>
+    <p><strong>Where the rule belongs:</strong> <code>lib/child-worktree.js</code> <code>cutChildWorktree</code>, with a
+      matching narrowing in the route's allowed-parents set at <code>server.js:6721</code>. The only parent a child may
+      have is a turnover branch (the test's allowed half), and the refusal should name the parent it refused and the
+      turnover branch the caller should use instead.</p>
+  </div>
+
+  <h2>Rule 2: one turnover branch, one worktree - already enforced</h2>
+  <div class="rule">
+    <div class="verdict"><span class="pass">PASS</span> no code change needed for this rule</div>
+    <p>The test calls <code>jobs.cutTurnoverTreeFor</code> twice for the same branch and key. The first call created
+      the container; the second returned <code>ok: true</code>, <code>reused: true</code>, and the first call's path.
+      <code>git worktree list</code> showed exactly one worktree on the turnover branch.</p>
+    <p class="small">Enforced by <code>lib/jobs.js</code> <code>cutTurnoverTreeFor</code>: the checkout standing on the
+      branch is the container (<code>lib/jobs.js:3177-3179</code>), a worktree already holding the branch is returned
+      rather than duplicated (<code>lib/jobs.js:3180-3197</code>), and a branch that exists without a worktree is put on
+      one. The test passes without a fix, and this report says so instead of claiming the rule was added.</p>
+  </div>
+
+  <h2>Rule 3: a merge happens only in the turnover tree - already enforced</h2>
+  <div class="rule">
+    <div class="verdict"><span class="pass">PASS</span> no code change needed for this rule</div>
+    <p>The test commits in child B, then calls <code>rollUp</code> with child A named as the merge location. The answer
+      is <code>ok: false</code>, and the refusal names both the turnover branch and the child tree it refused:
+      "refused: &lt;child A&gt; is on &lt;child A's branch&gt;, not &lt;turnover&gt;". The turnover branch did not move.
+      The same merge, named in the tree that actually stands on the turnover branch, fast-forwarded it.</p>
+    <p class="small">Enforced by <code>lib/steward.js</code> <code>rollUp</code>: it runs git in
+      <code>parentWorktree</code>, reads <code>symbolic-ref --short HEAD</code> there
+      (<code>lib/steward.js:368</code>), and refuses unless that tree is on the parent branch
+      (<code>lib/steward.js:369-371</code>). Git allows one worktree per branch, so the tree that passes is the turnover
+      tree. This is a pass that was already true before the suite existed.</p>
+  </div>
+
+  <h2>Rule 4: a landing leaves no child trees behind</h2>
+  <div class="rule">
+    <div class="verdict"><span class="fail">FAIL</span> 3 findings</div>
+    <p>The fixture is the checkout, the turnover tree and two child trees (four worktrees). Both children commit, then
+      both are rolled into the turnover tree with <code>rollUp</code>. Both merges succeed and both children are
+      ancestors of the turnover tip, so the landing really happened. The count is still 4.</p>
+    <ul>
+      <li>The count went 4 to 4; a landing of two children should drop it by two, to two.</li>
+      <li>Both child trees still stand after their work landed.</li>
+      <li>The merges themselves are proved by <code>merge-base --is-ancestor</code>, so the failure is the missing
+        removal, not a roll-up that did nothing.</li>
+    </ul>
+    <p class="small"><code>lib/steward.js</code> <code>rollUp</code> (<code>lib/steward.js:361-390</code>) merges and
+      returns; it never removes the child tree and never calls the cleanup. The removal exists, but only as a separate
+      act: <code>lib/cleanup-plan.js</code> <code>planCleanup</code> (<code>lib/cleanup-plan.js:125</code>) marks landed
+      clean trees <code>remove</code>, and <code>lib/cleanup-run.js</code> <code>applyCleanup</code>
+      (<code>lib/cleanup-run.js:285-354</code>) performs it. Nothing in the landing path calls either, so a campaign
+      that lands two children leaves two trees, and the next cut adds more.</p>
+    <p><strong>Where the rule belongs:</strong> <code>lib/steward.js</code> <code>rollUp</code>, or the caller that
+      performs a landing, should remove the child tree once its merge succeeds (the same guards the remover already
+      has: clean, unlocked, not the checkout). The test expects the count to drop by exactly the number of child trees
+      that landed.</p>
+  </div>
+
+  <h2>Rule 5: one campaign, one project</h2>
+  <div class="rule">
+    <div class="verdict"><span class="fail">FAIL</span> 2 findings</div>
+    <p>The test builds two real projects, alpha and beta, and wires the same three lookups the composition root gives
+      <code>Jobs</code> (<code>turnoverBranchFor</code>, <code>turnoverCutFor</code>,
+      <code>rememberTurnoverFor</code>). It spawns one campaign in alpha with <code>turnoverKey: "campaign
+      probeCampaign"</code>. Alpha records the branch under that key, exactly as
+      <code>server.js</code> <code>rememberTurnoverBranch</code> does. Then it spawns the same campaign in beta.</p>
+    <ul>
+      <li>The same campaign cut a second job in beta instead of refusing the project span.</li>
+      <li>Beta holds two campaign trees (its own container and its own child); one campaign must not span two projects.</li>
+    </ul>
+    <p class="small">The cut paths are <code>lib/features/spawn.js</code> <code>assistantSpawnRun</code>
+      (<code>lib/features/spawn.js:229</code>) and <code>lib/jobs.js</code> <code>makeWorktree</code>
+      (<code>lib/jobs.js:2807</code>). <code>makeWorktree</code> asks
+      <code>this.turnoverBranchFor(project, turnoverKey)</code> for a branch
+      (<code>lib/jobs.js:4021-4023</code>) and, when the project has none, calls
+      <code>this.turnoverCutFor(project, key, { landing: true })</code>
+      (<code>lib/jobs.js:2972-2977</code>) then <code>cutTurnoverTreeFor</code>. Every one of those answers is scoped to
+      <code>project</code>. <code>lib/project-turnover.js</code> <code>turnoverLookup</code>
+      (<code>lib/project-turnover.js:471-489</code>) reads one project's record and never the registry's other
+      projects. There is no campaign identity in the store: the only key is <code>turnoverKey</code>, and the same key
+      is accepted by every project.</p>
+    <p><strong>Where the rule belongs:</strong> <code>lib/features/spawn.js</code> <code>assistantSpawnRun</code>, at the
+      point where it resolves the target project and before <code>jobs.create</code>. It has the registry
+      (<code>getProjects()</code>) and the key, so it can refuse a key already filed on another project and name that
+      project, before a job or a tree exists. <code>lib/jobs.js</code> <code>makeWorktree</code> is the second place if
+      the cut is made by a caller other than the spawner.</p>
+  </div>
+
+  <h2>The recorded gates</h2>
+  <table>
+    <tr><th>Command</th><th>Answer</th><th>What it means</th></tr>
+    <tr>
+      <td><code>npm run test:changed</code></td>
+      <td class="warn">2 changed files, 0 tests selected, exit 0</td>
+      <td>The changed paths are the new test file and this report, and the selector matches tests whose text names a
+        changed module or whose imports reach one. Neither file names itself anywhere, so the fast gate reports "no test
+        names or imports any of them" and exits green. The suite is not protected by the fast gate until the file is also
+        selected (by naming it, or by a rule that always includes changed test files).</td>
+    </tr>
+    <tr>
+      <td><code>npm run verify:row-chips</code></td>
+      <td class="pass">101 checks, 0 failed</td>
+      <td>The row-chip surface is unchanged and green.</td>
+    </tr>
+  </table>
+  <p class="small">The project's full suite was not run: the project gate reserves <code>npm run test:full</code> for a
+    turnover landing, and this tree is a child merging into its turnover parent. The new file is run directly, which is
+    the measurement above.</p>
+
+  <h2>Findings</h2>
+  <ol>
+    <li><strong>Rule 1 is missing.</strong> <code>lib/child-worktree.js</code> <code>cutChildWorktree</code> refuses
+      only a main parent; <code>server.js:6720-6729</code> allows any row branch as a parent. Both a child of a child
+      and a child of a non-turnover branch are cut today.</li>
+    <li><strong>Rule 2 is already enforced.</strong> <code>lib/jobs.js</code> <code>cutTurnoverTreeFor</code> returns
+      the existing worktree and never makes a second one. The test passes without a fix.</li>
+    <li><strong>Rule 3 is already enforced.</strong> <code>lib/steward.js</code> <code>rollUp</code> runs the merge in
+      <code>parentWorktree</code> and refuses a tree that is not on the parent branch, naming both. The test passes
+      without a fix.</li>
+    <li><strong>Rule 4 is missing.</strong> <code>rollUp</code> lands the child but never removes the child tree. The
+      count stays where it was, and two landed children remain as layers until somebody runs the separate cleanup
+      chip.</li>
+    <li><strong>Rule 5 is missing.</strong> The spawner and <code>makeWorktree</code> resolve a turnover key inside one
+      project. A second project accepts the same key, cuts its own container and child, and starts a run. No
+      cross-project campaign lookup exists.</li>
+    <li><strong>The fast gate is vacuous for a new test file.</strong> <code>npm run test:changed</code> exits 0 with
+      zero tests selected when the only change is a new <code>test/*.test.js</code>. The red suite is only visible to
+      <code>test:full</code> or a direct run.</li>
+  </ol>
+
+  <h2>What to do next, in the order this report recommends</h2>
+  <ol>
+    <li>Make <code>cutChildWorktree</code> accept only a turnover parent (rule 1), and narrow the route's allowed-parent
+      set to match. The test at <code>test/worktree-layer-rules.test.js:98</code> is the acceptance check.</li>
+    <li>Make the landing path remove the child tree after a successful merge (rule 4), with the remover's existing
+      clean/unlocked/not-the-checkout guards. The test at <code>test/worktree-layer-rules.test.js:187</code> is the
+      acceptance check.</li>
+    <li>Add a registry-wide campaign-key check to <code>assistantSpawnRun</code> (rule 5), refusing before
+      <code>jobs.create</code> and naming the project that owns the key. The test at
+      <code>test/worktree-layer-rules.test.js:261</code> is the acceptance check.</li>
+    <li>Teach <code>tools/test-select.mjs</code> to include a changed <code>test/*.test.js</code> in its own set, so
+      this file is actually run by the recorded fast gate.</li>
+  </ol>
+
+  <footer>
+    Report frozen at <code>agent-worktree-gui</code> 1.203.43, base <code>058229be</code>, branch
+    <code>wtgui/worktreeLayerTests-ac5eff</code>. Test file: <code>test/worktree-layer-rules.test.js</code>. The five
+    tests are the deliverable; the failing ones are the findings, not a claim that the rules are enforced.
+  </footer>
+</main>
+</body>
+</html>
