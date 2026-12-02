@@ -1524,7 +1524,7 @@ button.btn-turnover:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 
    field beside it is disabled until the reader picks one of the two named kinds again. The policy: the same shape, and
    its words are the read's own labels ("free - add a turnover branch without asking"), so it is given room for the
    longest of the three. */
-.turnover-form .turnover-kind,
+.turnover-form .turnover-base,
 .turnover-form .turnover-policy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .turnover-form .turnover-select { max-width: 260px; }
 .turnover-form .turnover-policy .turnover-select { max-width: 480px; }

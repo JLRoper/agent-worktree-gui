@@ -662,9 +662,11 @@ const TURNOVER_KINDS = ["checkout", "turnover", "local-turnover"];
 // The FALLBACK words, drawn only for the one paint between a bar opening and `/api/project-turnover` answering. The
 // read carries `kindLabels` from lib/base-ref-kind.js, and the bar draws THOSE once they arrive - the same rule the
 // policy select follows, so the page cannot hold a second copy of the reader's words that drifts from the route's.
+// The CONTROL is labelled `base`: the word kind now means the tree's kind (lib/branch-kind.js), and the stored key
+// stays `baseRefKind` so nothing in config.json migrates.
 const TURNOVER_KIND_LABELS = {
-  checkout: "the checkout's own branch",
-  turnover: "the named turnover branch",
+  checkout: "the checkout's branch, fetched first",
+  turnover: "the branch this project names",
   "local-turnover": "local turnover branch - ask if none exist",
 };
 
@@ -692,15 +694,15 @@ function turnoverKindShort(name) {
   return `${entries.length} branches`;
 }
 
-// WHAT A CUT FOR THIS PROJECT ACTUALLY STARTS FROM, said from the KIND the record stores (baseRefKind) rather than
-// from whether the branch field happens to hold a name. The bar's old hint asserted "a tree cut for this project
-// starts from this branch" whenever there was a name, which is a falsehood on a record that stores `checkout`: that
-// cut starts at the named branch only because lib/jobs.js prefers a named branch over the checkout, and the sentence
-// has to say which of the two is in force. One wording per kind, and the named branch is called out as the winner:
+// WHAT A CUT FOR THIS PROJECT ACTUALLY STARTS FROM, said from the stored base (baseRefKind) rather than from whether
+// the branch field happens to hold a name. The bar's old hint asserted "a tree cut for this project starts from this
+// branch" whenever there was a name, which is a falsehood on a record that stores `checkout`: that cut starts at the
+// named branch only because lib/jobs.js prefers a named branch over the checkout, and the sentence has to say which
+// of the two is in force. One wording per shape, and the named branch is called out as the winner:
 //
-//   checkout        the checkout's own branch, with the named branch as the roll-up destination - and the named
-//                   branch WINS even when the checkout stands on main, and keeps winning after it lands
-//   turnover        the named branch IS the kind's answer, so the cut starts there
+//   checkout        the checkout's branch, fetched first, with the named branch as the roll-up destination - and the
+//                   named branch WINS even when the checkout stands on main, and keeps winning after it lands
+//   turnover        the branch this project names IS the base's answer, so the cut starts there
 //   local-turnover  the branch the panel FINDS at the cut, and the question when none qualifies
 function turnoverKindSentence(name) {
   const kind = turnoverKindFor(name);
@@ -708,33 +710,34 @@ function turnoverKindSentence(name) {
   const branch = entries[0]?.branch || "";
   const label = turnoverKindLabel(kind);
   if (kind === "local-turnover") {
-    return `kind ${label}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<phrase>, YYYYMMDD_HHMM_<TICKET>_<phrase>, or the legacy YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`;
+    return `base ${label}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<phrase>, YYYYMMDD_HHMM_<TICKET>_<phrase>, or the legacy YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`;
   }
   // ONE BRANCH PER INITIATIVE. A keyed list is not a list of interchangeable parents: a cut starts from the branch filed
   // under the initiative it NAMES, and one that names nothing is refused rather than starting from the first entry.
   if (kind === "turnover" && entries.length > 1) {
-    return `kind ${label}: a cut starts from the branch filed under the initiative it names - ${entries.length} branches, one per initiative, listed in the bar with their keys (${entries.map((e) => (e.key ? e.key : `${e.branch} with no key`)).join(", ")}). A cut that names no initiative is refused rather than starting from the first branch.`;
+    return `base ${label}: a cut starts from the branch filed under the initiative it names - ${entries.length} branches, one per initiative, listed in the bar with their keys (${entries.map((e) => (e.key ? e.key : `${e.branch} with no key`)).join(", ")}). A cut that names no initiative is refused rather than starting from the first branch.`;
   }
   if (kind === "turnover" && branch) {
-    return `kind ${label}: a cut starts from the named turnover branch ${branch}, and its worker merges back into it locally (no push, no pull request). A named branch wins over the checkout even when the checkout stands on main, and a branch that has landed keeps winning for as long as it exists.`;
+    return `base ${label}: a cut starts from ${branch}, the branch this project names, and its worker merges back into it locally (no push, no pull request). A named branch wins over the checkout even when the checkout stands on main, and a branch that has landed keeps winning for as long as it exists.`;
   }
   if (kind === "turnover") {
-    return `kind ${label}: no turnover branch is named, so a cut falls back to the checkout's own branch, and its worker pushes and opens a pull request.`;
+    return `base ${label}: no turnover branch is named, so a cut falls back to the checkout's branch, fetched first, and its worker pushes and opens a pull request.`;
   }
   if (entries.length > 1) {
-    return `kind ${label}: a cut starts at the checkout's own branch, and the branch filed under the initiative it NAMES is where its work rolls up into - ${entries.length} branches, one per initiative, listed in the bar with their keys. A named branch still wins over the checkout: lib/jobs.js cuts from the keyed entry even when the checkout stands on main.`;
+    return `base ${label}: a cut starts at the checkout's branch, fetched first, and the branch filed under the initiative it NAMES is where its work rolls up into - ${entries.length} branches, one per initiative, listed in the bar with their keys. A named branch still wins over the checkout: lib/jobs.js cuts from the keyed entry even when the checkout stands on main.`;
   }
   if (branch) {
-    return `kind ${label}: a cut starts at the checkout's own branch, and ${branch} is where its work rolls up into. A named branch wins: lib/jobs.js cuts from ${branch} even when the checkout stands on main, so the kind's checkout is not in force, and a branch that has landed keeps winning for as long as it exists.`;
+    return `base ${label}: a cut starts at the checkout's branch, fetched first, and ${branch} is where its work rolls up into. A named branch wins: lib/jobs.js cuts from ${branch} even when the checkout stands on main, so the checkout base is not in force, and a branch that has landed keeps winning for as long as it exists.`;
   }
-  return `kind ${label}: a cut starts at the checkout's own branch, and no branch is named for its work to roll up into.`;
+  return `base ${label}: a cut starts at the checkout's branch, fetched first, and no branch is named for its work to roll up into.`;
 }
 
-// What the chosen policy DOES, in the route's own words: the one line under the select. The read's `policyLabels` is
-// the only copy of these sentences (lib/project-turnover.js TURNOVER_POLICY_INFO), so the page and the writer cannot
-// describe the same policy differently.
-function turnoverPolicySentence(name) {
-  return `policy: ${turnoverPolicyLabel(turnoverPolicyFor(name))}`;
+// WHAT THE PAIR MEANS TOGETHER: the one sentence under the two controls. `base` answers where a cut starts and
+// `policy` answers who decides when a new feature branch is needed; the policy's own words come from the read's
+// `policyLabels` (lib/project-turnover.js TURNOVER_POLICY_INFO), so the page and the writer cannot describe the same
+// policy differently.
+function turnoverPairSentence(name) {
+  return `base says where a cut starts, and policy says who decides when a new feature branch is needed - ${turnoverPolicyLabel(turnoverPolicyFor(name))}.`;
 }
 
 // The project's TURNOVER POLICY, the third control of the bar: free adds a new turnover branch at once, ask waits
@@ -783,7 +786,7 @@ function turnoverChipHtml(name) {
   // where a cut starts; it used to assert the branch was the start whenever one was named, whatever kind was stored.
   // The LISTING comes first: one line per branch with the key it serves, so the chip answers "which branches, for
   // which initiatives" without opening anything.
-  const title = `${turnoverListing(name)}\n\n${turnoverKindSentence(name)} Click to change the kind, the branches or the policy.`;
+  const title = `${turnoverListing(name)}\n\n${turnoverKindSentence(name)} Click to change the base, the branches or the policy.`;
   const label = `turnover: ${turnoverKindShort(name)}${entries.length > 1 ? ` - ${entries.map((e) => (e.key ? e.key : "no key")).join(", ")}` : ""}`;
   return `<button type="button" class="btn-turnover${entries.length || kind === "local-turnover" ? " has-turnover" : ""}${open ? " is-open" : ""}" data-turnover-chip="${esc(name)}" data-turnover-project="${esc(name)}" data-turnover-sig="${esc(turnoverChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(label)}" title="${esc(title)}">turnover: ${esc(turnoverKindShort(name))}</button>`;
 }
@@ -838,16 +841,16 @@ function turnoverBarHtml(name) {
   return `<div class="host-form turnover-form" data-turnover-bar="${esc(name)}">
       <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-turnover-status>${esc(bar?.line || turnoverLine(name))}</span>
       <span class="turnover-body">
-        <label class="turnover-kind" title="where a tree cut for this project starts: the checkout's own branch, the branch named here, or a local turnover branch the panel finds">kind <select class="turnover-select" data-turnover-kind="${esc(name)}" aria-label="the base-ref kind for ${esc(name)}"${busy}>${kinds}</select></label>
+        <label class="turnover-base" title="where a tree cut for this project starts: the checkout's branch, fetched first; the branch this project names; or a local turnover branch the panel finds and asks about">base <select class="turnover-select" data-turnover-kind="${esc(name)}" aria-label="the base for ${esc(name)}"${busy}>${kinds}</select></label>
         <label class="turnover-policy" title="what adding a turnover branch to this project does: free adds it at once, ask waits for your answer, one per feature also refuses a second branch for a task or initiative key that already has one - a change saves at once">policy <select class="turnover-select" data-turnover-policy="${esc(name)}" aria-label="the turnover policy for ${esc(name)}" title="${esc(turnoverPolicyLabel(policy))}"${busy}>${policies}</select></label>
         <button type="button" data-turnover-add="${esc(name)}" title="add an empty branch row to this save - nothing is written until you press save"${busy}${local ? " disabled" : ""}>add branch</button>
       </span>
+      <span class="mono dimmer turnover-hint turnover-pair-hint" data-turnover-pair-line>${esc(turnoverPairSentence(name))}</span>
       <span class="turnover-list" data-turnover-rows="${esc(name)}">${rows}</span>
       <span class="turnover-body">
-        <button type="button" data-turnover-save="${esc(name)}" title="store this kind and the whole branch list on the project's config.json row - every row is saved with the key it serves, and an empty list clears the branches"${busy}>save</button>
+        <button type="button" data-turnover-save="${esc(name)}" title="store this base and the whole branch list on the project's config.json row - every row is saved with the key it serves, and an empty list clears the branches"${busy}>save</button>
         <button type="button" data-turnover-close="${esc(name)}" title="close the turnover bar">close</button>
       </span>
-      <span class="mono dimmer turnover-hint" data-turnover-policy-line>${esc(turnoverPolicySentence(name))}</span>
       <span class="mono dimmer turnover-hint turnover-kind-hint" data-turnover-kind-line>${esc(turnoverKindSentence(name))}</span>
     </div>`;
 }

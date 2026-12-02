@@ -565,7 +565,7 @@ const state = {
   // edit state, and `ruleCaps` the two limits `/api/project-rules` answered with (null until the first read).
   // `turnoverBar` is the same editor state for the turnover branch, `turnoverCaps` its one cap, and
   // `turnoverPolicies` / `turnoverPolicyLabels` the policy select's ids and words (both null until the first read),
-  // with `turnoverKinds` / `turnoverKindLabels` the kind select's ids and the words lib/base-ref-kind.js gives them.
+  // with `turnoverKinds` / `turnoverKindLabels` the base select's ids and the words lib/base-ref-kind.js gives them.
   bars: new Map(),
   rulesBar: null,
   ruleCaps: null,
@@ -5972,7 +5972,7 @@ function codeBoxHit(e) {
   return box.querySelector(":scope > .code-head[data-code-fold]");
 }
 
-// The turnover bar's POLICY select saves on its change, unlike the kind select beside it: a policy is one word the
+// The turnover bar's POLICY select saves on its change, unlike the base select beside it: a policy is one word the
 // reader has already chosen, so there is nothing for a save button to confirm. The value comes off the control that
 // changed (a repaint rebuilds the select, so a later lookup would read the wrong node); the bar then draws what the
 // route ANSWERED. The handler lives here, beside the chip's click, because the two are the one bar's whole input.
