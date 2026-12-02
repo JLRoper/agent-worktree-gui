@@ -2491,12 +2491,41 @@ function questionCutNote(cut, kept) {
   return `cut at ${fmtCount(shown)} characters: ${fmtCount(dropped)} are not shown`;
 }
 
+// THE CARD A TURN THAT ENDED LEAVES BEHIND. A question record can outlive the run that raised it: the terminal
+// status is the truth (see `turnLive`), so the card stops offering an answer, but the record still holds the
+// question the reader was asked. Hiding it made the ask vanish from the card while the header's Clarify list
+// still showed it. This card draws what the record holds, dead and unanswerable, with the one control a missed
+// question still has: the history's own re-ask, sent by the question's stored key. The press path is the same
+// one the popup uses (public/clarify-history.js `clarifyHistoryReask` and POST /api/clarify/reask); this
+// function only draws the button, it never builds a second body.
+function questionEnded(turn, copy = "") {
+  const q = turn.question || {};
+  const key = String(q.key || "").trim();
+  const status = String(turn.status || "").trim();
+  const head = `✕ the turn ended${status ? ` (${status})` : ""} while this question was open - nothing was sent`;
+  const body = String(q.question || "");
+  const cut = Math.max(0, Number(q.questionCut) || 0);
+  const choices = (Array.isArray(q.choices) ? q.choices : []).map(String).filter((c) => c.trim());
+  const asked = q.at ? `asked ${fmtClock(q.at)}` : "";
+  const ended = turn.endedAt ? `ended ${fmtClock(turn.endedAt)}` : "";
+  const when = [asked, ended].filter(Boolean).join(" · ");
+  return `<div class="turn-question-done is-closed is-ended" data-question-closed="${esc(turn.id)}${esc(copy)}" title="${esc(head)}">
+    <div class="tqd-head mono">${esc(head)}</div>
+    <div class="tqd-question">${esc(body || "(no question text)")}</div>
+    ${cut > 0 ? `<div class="tqd-cut mono">${esc(questionCutNote(cut, body.length))}</div>` : ""}
+    ${choices.length ? `<div class="tqd-choices">${choices.map((c) => `<span class="tqd-choice" title="this choice was offered and is no longer open">${esc(c.replace(RECOMMENDED_RE, "$1"))}</span>`).join("")}</div>` : ""}
+    ${when ? `<div class="tqd-when mono">${esc(when)}</div>` : ""}
+    ${key ? `<div class="tq-owner-row is-reask"><button type="button" class="tq-owner tqd-reask" data-qreask="${esc(key)}" title="ask this question again, in the thread that asked it - one press sends the full stored question and its choices, no second confirm">↻ Re-ask this question</button><span class="tq-owner-line" data-qreask-note>a re-ask starts a new turn in the thread that asked it</span></div>` : ""}
+  </div>`;
+}
+
 function questionPrompt(turn, copy = "") {
   const q = turn.question;
   if (!q) return "";
-  // A question exists only while its turn does: the clarify waiter is retired with the turn, so a box
-  // still offering an answer after the run ended would be answering nobody.
-  if (!turnLive(turn) || turn.questionDone) return "";
+  // A question that has settled draws nothing here; `questionAnswered` owns its one line. A turn that is
+  // not live can still carry an open record: the wait is over, so the card is a closed trace, not a box.
+  if (turn.questionDone) return "";
+  if (!turnLive(turn)) return questionEnded(turn, copy);
   const key = `${turn.id}${copy}`;
   const choices = Array.isArray(q.choices) ? q.choices : [];
   const multi = Boolean(q.multiSelect) && choices.length > 0;
@@ -8124,6 +8153,18 @@ document.addEventListener("pointerup", (e) => {
     e.preventDefault();
     e.stopPropagation();
     toggleQuestionBody(qMore.dataset.qmore, qMore.dataset.qcopy || "");
+    return;
+  }
+  // THE CLOSED CARD'S RE-ASK is not an answer and must not fall through to the answer branch below: it posts
+  // the question's stored key to the history's own re-ask route, exactly as the popup's button does. Taken at
+  // release for the same reason as the controls around it.
+  const qReask = e.target.closest && e.target.closest("[data-qreask]");
+  if (qReask) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!qReask.disabled && typeof clarifyHistoryReask === "function") {
+      void clarifyHistoryReask(qReask.dataset.qreask, qReask);
+    }
     return;
   }
   // A choice in the agent's question is the same kind of decision: answered on the release, so a repaint
