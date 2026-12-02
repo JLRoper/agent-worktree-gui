@@ -264,8 +264,8 @@ window.WMApp.queueRow = function queueRow(deps) {
     return true;
   }
 
-  const queueMark = (state) => (state === "done" ? "✓" : state === "parked" ? "⏸" : state === "running" ? "●" : "○");
-  const queueStateName = (state) => (state === "running" ? "running" : state === "parked" ? "parked" : state === "done" ? "done" : "queued");
+  const queueMark = (state) => (state === "done" ? "✓" : state === "ready" ? "◎" : state === "parked" ? "⏸" : state === "running" ? "●" : "○");
+  const queueStateName = (state) => (state === "running" ? "running" : state === "ready" ? "ready" : state === "parked" ? "parked" : state === "done" ? "done" : "queued");
   // The word in the head is a STATUS, and hover is where it explains itself: a reader who does not know what "parked"
   // means here gets the rule without a paragraph under every row. The compact card passes `compact`, because the one
   // affordance it does not have is the drag: a tooltip promising one would be a control the card never draws.
@@ -281,12 +281,14 @@ window.WMApp.queueRow = function queueRow(deps) {
               ? "running — a run is carrying it, but the row names no run id: this verdict is a guess from its tree path or thread"
               : "running — a run is carrying it; its agent's own status is on the facts line"
         : t.state === "parked"
-          ? "parked — stopped until the condition in the note is released; nothing starts it by itself"
-          : t.state === "done"
-            ? "done — the record of finished work; it stays in place, dimmed, and can be re-queued"
-            : compact
-              ? "queued - not started; its queue is where it is started, parked or put in order"
-              : "queued — not started; drag the card to change its place, and a card held by another row cannot go above it";
+          ? "parked - stopped until the condition in the note is released; nothing starts it by itself"
+          : t.state === "ready"
+            ? `ready - its branch is pushed and its pull request is open and mergeable, so the wait is the reviewer's${t.ready?.forLabel ? ` (${t.ready.forLabel})` : ""}${Number.isFinite(Number(t.ready?.behind)) ? `, ${t.ready.behind} behind main` : ""}; the row closes when the PR merges past the cut point`
+            : t.state === "done"
+              ? "done - the record of finished work; it stays in place, dimmed, and can be re-queued"
+              : compact
+                ? "queued - not started; its queue is where it is started, parked or put in order"
+                : "queued - not started; drag the card to change its place, and a card held by another row cannot go above it";
   // What a row is waiting on, in the row's head: the LIVE peer it shares a file with. `waitingOn` and `lane` are
   // DERIVED by the store (lib/assistant/queue.js's laneInfo) - this draws the fact the digest already carries, in three
   // words, with the file the pair collide on in title= so the row stays one line.
@@ -299,13 +301,25 @@ window.WMApp.queueRow = function queueRow(deps) {
     return `<span class="as-task-wait" data-as-qwait="${esc(String(at))}" title="${esc(title)}">waiting on #${esc(String(at))}</span>`;
   }
 
+  // READY'S TWO NUMBERS, on the row's head: how long the reviewer has held the work and how far behind main its PR sits.
+  // A state word alone cannot tell a row ready for a minute from one ready since Monday, and the whole reason the state
+  // exists is that the wait is somebody else's.
+  function queueReadyChip(t) {
+    if (t?.state !== "ready") return "";
+    const r = t.ready && typeof t.ready === "object" ? t.ready : {};
+    const waited = String(r.forLabel || "unknown");
+    const behind = Number.isFinite(Number(r.behind)) ? `${Number(r.behind)} behind main` : "behind main unknown";
+    const title = `ready - the branch is pushed and its pull request is open and mergeable; waiting ${waited}, ${behind}`;
+    return `<span class="as-task-ready" data-as-qready="${esc(waited)}" title="${esc(title)}">ready ${esc(waited)} · ${esc(behind)}</span>`;
+  }
+
   // ---- the reader's order, and the hold that can block it ---------------------------------------------------------
   //
-  // The pane groups by STATE first — running, queued, parked, done — and that grouping is not the drag's to change:
+  // The pane groups by STATE first - running, queued, ready, parked, done - and that grouping is not the drag's to change:
   // a running row is being worked on, a parked one is waiting for somebody, and a done one is the record. Inside a
   // group the rows are sorted by `order` (the place a card was dragged to, written by the reorder action) and then by
   // id, which is the order every queue file written before the drag already drew.
-  const QUEUE_BUCKET = { running: 0, queued: 1, parked: 2, done: 3 };
+  const QUEUE_BUCKET = { running: 0, queued: 1, ready: 2, parked: 3, done: 4 };
   const queueOrderOf = (t) => {
     const n = Number(t?.order);
     return Number.isFinite(n) && n > 0 ? n : Number(t?.id) || 0;
@@ -614,7 +628,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     queueCache, queueSeq, queueInflight, qmoveOpen, queueJobs, QUEUE_FIRST,
     queueWindowRows, queueStampOf,
     // the head's own pieces, called by taskCardHtml in public/board/queue-detail.js
-    queueMark, queueStateName, queueStateTitle, queueLaneChip, queueHoldBadge, queueQuestionChip,
+    queueMark, queueStateName, queueStateTitle, queueLaneChip, queueReadyChip, queueHoldBadge, queueQuestionChip,
     queueProjectName, queueAgentHtml,
     // the reader's order, and the rule a drop is judged by
     queueSorted, queueDropBlocked, queueCardsIn, queueIdsIn,

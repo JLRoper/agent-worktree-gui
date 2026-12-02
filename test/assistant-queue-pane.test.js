@@ -292,7 +292,7 @@ test("the explainer is a lead and five labelled lines, every fact kept", async (
   const html = host().innerHTML;
   const help = html.slice(html.indexOf('<div class="as-help">'), html.indexOf("</details>", html.indexOf('<div class="as-help">')));
 
-  assert.match(help, /<p class="as-qlead">the work this assistant is carrying — queued, running on its thread, parked, done — and how it gets in and out\.<\/p>/, "one sentence of lead");
+  assert.match(help, /<p class="as-qlead">the work this assistant is carrying - queued, running, ready \(pushed, PR open and mergeable\), parked, done - and how it gets in and out\.<\/p>/, "one sentence of lead");
   assert.equal(help.split("<dt>").length - 1, 5, "five labelled lines");
   assert.deepEqual([...help.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]), ["Add task", "Move", "Order", "Waiting and STALE", "Where it lives"]);
   assert.doesNotMatch(help, /<b>/, "the labels are <dt>s, not bold inside another paragraph");
@@ -305,7 +305,7 @@ test("the explainer is a lead and five labelled lines, every fact kept", async (
     /drag a queued card/i,
     /written to the file/,
     /survives the next read/,
-    /running, parked and done keep their own sections/i,
+    /running, ready, parked and done keep their own sections/i,
     /held by #N/,
     /cannot go above that row/,
     /touch a running task's files/,

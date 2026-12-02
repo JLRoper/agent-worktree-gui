@@ -63,11 +63,15 @@
 .as-qpane .as-task-mark { align-self: baseline; font-size: 12px; font-variant-emoji: text; }
 .as-qpane .as-task-state { flex: none; font-size: 9px; line-height: 1.5; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); border: 1px solid #2a3341; border-radius: 4px; padding: 0 4px; }
 .as-qpane .as-task-state.is-parked { color: #e0b341; background: #2a2418; border-color: #4a3d1f; }
+.as-qpane .as-task-state.is-ready { color: #8fd0c8; background: #122422; border-color: #244a44; }
 .as-qpane .as-task-state.is-done { color: #6fcf97; background: #12261a; border-color: #244a35; }
 .as-qpane .as-task-title { flex: 1 1 auto; min-width: 0; font-size: 11.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The two chips are different objects: `waiting on #N` is a fact (a span), `question` is a press (a button) and says
    so with a pointer and a warmer fill. Neither is pushed to the far edge: they qualify the title beside them. */
 .as-qpane .as-task-wait { flex: none; align-self: center; font-size: 9px; line-height: 1.6; color: #9fd0ff; background: #14202c; border: 1px solid #2b3d57; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+/* READY'S OWN CHIP: the wait and the distance behind main, both facts the state word cannot say. It is a fact, not a
+   press, so it reads as a quiet pill beside the title like `waiting on #N`. */
+.as-qpane .as-task-ready { flex: none; align-self: center; font-size: 9px; line-height: 1.6; color: #8fd0c8; background: #122422; border: 1px solid #244a44; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
 .as-qpane .as-task-head .as-task-hold { align-self: center; margin-left: 0; }
 .as-qpane .as-task-question { cursor: pointer; color: #ffd7a8; background: #2a2014; border-color: #4a3a1f; }
 .as-qpane .as-task-question:hover { color: #ffe9c9; border-color: #6a5228; }

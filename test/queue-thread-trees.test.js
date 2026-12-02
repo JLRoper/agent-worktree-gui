@@ -63,7 +63,7 @@ test("decorateTasks puts each agent's project and landing on its own entry", () 
   );
   assert.deepEqual(
     { project: out.agentRows[1].project, verdict: out.agentRows[1].verdict, pr: out.agentRows[1].pr },
-    { project: "poc-guidelines", verdict: "MERGED (3 commits)", pr: { number: 373, state: "OPEN" } },
+    { project: "poc-guidelines", verdict: "MERGED (3 commits)", pr: { number: 373, state: "OPEN", headRefOid: null, mergeable: null, mergeStateStatus: null } },
   );
   assert.equal(out.agentRows[2], null, "the hand-linked thread recorded no tree, so it says nothing");
 });

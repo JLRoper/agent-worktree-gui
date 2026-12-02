@@ -1,0 +1,190 @@
+// The queue row's model (row 858): its five state words, the READY wait, and the three closing rules - a turnover
+// row's PR merged and its base moved past the cut point, an implementation child's content in its parent, and the
+// children gate that refuses a container's close while a child is not in its own tree. Each refusal to close is pinned
+// here beside the close it refuses.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { TASK_OPEN, TASK_READER_STATES, TASK_STATES, addTask, pickTask, setTaskState, settleTasks } from "../lib/assistant/queue.js";
+import { childrenOf, decorateTasks, queueCounts, queueDigest, staleVerdict } from "../lib/assistant/queue-read.js";
+
+const THREAD = "T1";
+const STARTED = "2026-12-01T10:00:00.000Z";
+const jobsDone = () => [{ id: "job-1", thread: THREAD, status: "done", startedAt: STARTED }];
+
+// A scanned turnover container: a pushed branch, a mergeable OPEN pull request, three commits behind main, cut from
+// main at 1111111. Every test overrides only the fact it is about.
+const rowOf = (over = {}) => ({
+  path: "C:/wt",
+  branch: "20261201_2334_ROW-858_queueRowModel",
+  head: "abc1234",
+  behind: 3,
+  remoteBranch: "exists",
+  verdict: "OPEN",
+  parent: "main",
+  parentSha: "1111111",
+  branchKind: "turnover",
+  pr: { number: 7, state: "OPEN", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", headRefOid: "abc1234" },
+  ...over,
+});
+
+function runningTask(over = {}) {
+  const { tasks } = addTask([], { title: "land the model", thread: THREAD, worktree: "C:/wt", ...over });
+  return setTaskState(tasks, 1, "running").tasks;
+}
+
+test("the queue's states are the reader's five plus the abandonment record, and READY is not a reader's word", () => {
+  assert.deepEqual(TASK_STATES, ["queued", "running", "ready", "parked", "done"]);
+  assert.ok(TASK_OPEN.includes("ready"), "a ready row is open work");
+  assert.ok(!TASK_READER_STATES.includes("ready"), "ready is the panel's verdict");
+  assert.throws(
+    () => setTaskState(runningTask(), 1, "ready"),
+    (e) => e.code === "queue-state" && /ready is the panel's own verdict/.test(e.message),
+  );
+});
+
+test("the row schema carries readyAt and drops an unreadable clock instead of inventing zero", () => {
+  assert.equal(pickTask({ id: 1, title: "x", readyAt: "2026-12-01T12:00:00.000Z" }).readyAt, "2026-12-01T12:00:00.000Z");
+  assert.equal(pickTask({ id: 1, title: "x", readyAt: "yesterday" }).readyAt, null);
+  assert.equal(pickTask({ id: 1, title: "x" }).readyAt, null);
+});
+
+test("a finished turnover row with a pushed branch and an open, mergeable PR reads READY, with its two numbers", () => {
+  const out = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => rowOf(), isLive: () => false, at: new Date("2026-12-01T12:00:00Z") });
+  assert.equal(out.tasks[0].state, "ready");
+  assert.equal(out.tasks[0].readyAt, "2026-12-01T12:00:00.000Z");
+  assert.match(out.tasks[0].reason, /^READY: PR #7 is open and mergeable/);
+  assert.equal(out.changed[0].to, "ready", "the transition is journalled");
+  const [decorated] = decorateTasks(out.tasks, { rowFor: () => rowOf(), isLive: () => false, at: new Date("2026-12-01T14:30:00Z") });
+  assert.equal(decorated.state, "ready");
+  assert.equal(decorated.ready.behind, 3, "how far behind main the PR sits");
+  assert.equal(decorated.ready.forLabel, "2h 30m", "how long the reviewer has held it");
+  const counts = queueCounts([decorated]);
+  assert.equal(counts.ready, 1);
+  const line = queueDigest(out.tasks, { rowFor: () => rowOf(), isLive: () => false }).find((l) => l.includes("#1 ready"));
+  assert.match(line, /- ◎ #1 ready/);
+  assert.match(line, /PR #7 open and mergeable/);
+  assert.match(line, /3 behind main/);
+});
+
+test("READY is refused when the branch or the merge answer is not proved, and the row stays running", () => {
+  for (const row of [
+    rowOf({ remoteBranch: "gone" }),
+    rowOf({ remoteBranch: "unknown" }),
+    rowOf({ pr: { number: 7, state: "OPEN", mergeable: null, mergeStateStatus: null } }),
+    rowOf({ pr: { number: 7, state: "OPEN", mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" } }),
+    rowOf({ pr: { number: 7, state: "CLOSED" } }),
+  ]) {
+    const out = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => row, isLive: () => false });
+    assert.equal(out.tasks[0].state, "running", `not ready: ${JSON.stringify(row)}`);
+    assert.equal(out.changed.length, 0, "a row that is not ready is left for the assistant, not rewritten");
+  }
+});
+
+test("a READY row closes only when its PR reads MERGED and the base moved past the cut point", () => {
+  const ready = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => rowOf(), isLive: () => false }).tasks;
+  const merged = rowOf({ verdict: "MERGED", pr: { number: 7, state: "MERGED", headRefOid: "abc1234" } });
+  const moved = () => ({ moved: true, base: "origin/main", tip: "2222222", cutSha: "1111111", why: "origin/main moved to 2222222, past the cut point 1111111" });
+  const closed = settleTasks(ready, { jobs: jobsDone(), rowFor: () => merged, isLive: () => false, baseMovedFor: moved });
+  assert.equal(closed.tasks[0].state, "done");
+  assert.match(closed.tasks[0].reason, /PR reads MERGED/);
+  assert.match(closed.tasks[0].reason, /origin\/main moved to 2222222/);
+  // The same MERGED word with the base still at the cut point is NOT a close: that is the stale claim the reader's
+  // rule exists to refuse.
+  const still = () => ({ moved: false, base: "origin/main", tip: "1111111", cutSha: "1111111", why: "origin/main still stands at the cut point 1111111" });
+  const refused = settleTasks(ready, { jobs: jobsDone(), rowFor: () => merged, isLive: () => false, baseMovedFor: still });
+  assert.equal(refused.tasks[0].state, "running");
+  assert.match(refused.tasks[0].reason, /PR reads MERGED but origin\/main still stands at the cut point/);
+});
+
+test("a cached MERGED verdict whose head has moved is re-read, and a re-read that cannot prove MERGED never closes", () => {
+  const cached = rowOf({ verdict: "MERGED", verdictHead: "9999999", head: "abc1234", pr: { number: 7, state: "OPEN", mergeable: "MERGEABLE", headRefOid: "9999999" } });
+  assert.equal(staleVerdict(cached), true);
+  // The re-read answers OPEN: the row may be READY, but it is not done.
+  const open = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => cached, isLive: () => false, prReadFor: () => ({ number: 7, state: "OPEN", headSha: "abc1234" }) });
+  assert.notEqual(open.tasks[0].state, "done");
+  // No answer at all: still not done. The PR's own OPEN+MERGEABLE read makes it READY, which is an honest downgrade
+  // from a MERGED word nobody could prove.
+  const silent = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => cached, isLive: () => false });
+  assert.notEqual(silent.tasks[0].state, "done");
+  assert.equal(silent.tasks[0].state, "ready");
+  // With no ready proof either, the stale claim itself is the sentence the row carries.
+  const disputed = settleTasks(runningTask(), {
+    jobs: jobsDone(),
+    rowFor: () => ({ ...cached, pr: { number: 7, state: "OPEN", mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" } }),
+    isLive: () => false,
+  });
+  assert.equal(disputed.tasks[0].state, "running");
+  assert.match(disputed.tasks[0].reason, /cached MERGED verdict is stale/);
+  // A re-read MERGED at the branch tip, with the base moved, IS the close.
+  const fresh = () => ({ number: 7, state: "MERGED", headSha: "abc1234" });
+  const done = settleTasks(runningTask(), {
+    jobs: jobsDone(),
+    rowFor: () => cached,
+    isLive: () => false,
+    prReadFor: fresh,
+    baseMovedFor: () => ({ moved: true, why: "origin/main moved to 2222222, past the cut point 1111111" }),
+  });
+  assert.equal(done.tasks[0].state, "done");
+});
+
+test("a row with a child that is not in its tree cannot close, and the refusal names the child", () => {
+  const merged = rowOf({ verdict: "MERGED", pr: { number: 7, state: "MERGED", headRefOid: "abc1234" } });
+  const moved = () => ({ moved: true, why: "origin/main moved to 2222222, past the cut point 1111111" });
+  const child = { thread: "T-child", tree: "C:/wt/.worktrees/child", branch: "wtgui/child-abc123", commit: "def5678", state: "done", landed: false };
+  const refused = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => merged, isLive: () => false, baseMovedFor: moved, childrenFor: () => [child] });
+  assert.equal(refused.tasks[0].state, "running");
+  assert.match(refused.tasks[0].reason, /not in its tree/);
+  assert.match(refused.tasks[0].reason, /C:\/wt\/\.worktrees\/child/);
+  const closed = settleTasks(runningTask(), {
+    jobs: jobsDone(),
+    rowFor: () => merged,
+    isLive: () => false,
+    baseMovedFor: moved,
+    childrenFor: () => [{ ...child, landed: true }],
+  });
+  assert.equal(closed.tasks[0].state, "done");
+});
+
+test("an implementation child closes on its commit in the parent, with the parent branch on the remote", () => {
+  const impl = rowOf({ branchKind: "implementation", branch: "wtgui/child-abc123", parent: "20261201_2334_ROW-858_queueRowModel", pr: null, verdict: "UNMERGED (1 commit)" });
+  const landed = { landed: true, parentOnRemote: true, why: "wtgui/child-abc123 is already in 20261201_2334_ROW-858_queueRowModel" };
+  const done = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => impl, isLive: () => false, childLandedFor: () => landed });
+  assert.equal(done.tasks[0].state, "done");
+  assert.match(done.tasks[0].reason, /its commit is in 20261201_2334_ROW-858_queueRowModel by content/);
+  // The same content, a parent that is not on the remote: not a close.
+  const local = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => impl, isLive: () => false, childLandedFor: () => ({ ...landed, landed: false, parentOnRemote: false }) });
+  assert.equal(local.tasks[0].state, "running");
+  assert.match(local.tasks[0].reason, /not in 20261201_2334_ROW-858_queueRowModel/);
+});
+
+test("childrenOf derives each child's thread, tree, branch, commit and state from the three records that know them", () => {
+  const parent = rowOf();
+  const rows = [
+    parent,
+    { path: "C:/wt/.worktrees/child", branch: "wtgui/child-abc123", head: "def5678", parent: parent.branch, remoteBranch: "exists" },
+  ];
+  const tasks = [{ id: 2, title: "the child", state: "queued", thread: "T-child", worktree: "C:/wt/.worktrees/child" }];
+  const kids = childrenOf({ id: 1, worktree: "C:/wt" }, parent, { rows, jobs: [], tasks });
+  assert.equal(kids.length, 1);
+  assert.deepEqual(
+    { thread: kids[0].thread, tree: kids[0].tree, branch: kids[0].branch, commit: kids[0].commit, state: kids[0].state, landed: kids[0].landed },
+    { thread: "T-child", tree: "C:/wt/.worktrees/child", branch: "wtgui/child-abc123", commit: "def5678", state: "queued", landed: null },
+  );
+  // A child row that reads done WITHOUT the content proof is drawn as running: its own row is not the proof.
+  const contradicted = childrenOf({ id: 1, worktree: "C:/wt" }, parent, { rows, jobs: [], tasks: [{ ...tasks[0], state: "done" }], landedFor: () => ({ landed: false, why: "absent from its parent" }) });
+  assert.equal(contradicted[0].state, "running");
+  assert.equal(contradicted[0].landed, false);
+});
+
+test("a child tree whose content is in the parent is done and carries the proof beside its state", () => {
+  const parent = rowOf();
+  const rows = [parent, { path: "C:/wt/.worktrees/child", branch: "wtgui/child-abc123", head: "def5678", parent: parent.branch, remoteBranch: "exists" }];
+  const kids = childrenOf({ id: 1, worktree: "C:/wt" }, parent, {
+    rows,
+    tasks: [{ id: 2, title: "the child", state: "running", thread: "T-child", worktree: "C:/wt/.worktrees/child" }],
+    landedFor: () => ({ landed: true, why: "already in its parent by patch-id" }),
+  });
+  assert.equal(kids[0].state, "done");
+  assert.equal(kids[0].landed, true);
+  assert.match(kids[0].why, /patch-id/);
+});

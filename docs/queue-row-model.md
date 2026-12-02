@@ -1,0 +1,170 @@
+# The queue row: its tree, its children, its states and its closing rules
+
+One page for the row model the reader settled on 2026-12-01 (row 858). It states the shape, the five stored states,
+the READY wait, the three closing rules and every refusal to close. `docs/tree-kinds.md` is the cut's page; this is
+what happens to a row afterwards.
+
+## The readers, listed before the change
+
+The settle and the row shape are read in more than one place, and the list below was taken before any edit so a change
+could not land on a reader nobody named.
+
+| reader | what it reads |
+| --- | --- |
+| `lib/assistant/queue.js` | the schema: `TASK_STATES`, `TASK_OPEN`, `pickTask`, `setTaskState`, `linkTaskRun`, `editTask`, and the re-exports every import site uses |
+| `lib/assistant/queue-read.js` | `decorateTasks`, `queueCounts`, `queueDigest`, `markerOf`, and `settleTasks` - the read model and the settle |
+| `lib/assistant/queue-ops.js` | `queueView`, `queueBriefing`, `crossQueueBriefing`, and `sweepQueuesPass`, which owns every git and host read the settle is handed |
+| `lib/assistant/queue-hold.js` | the run, hold and order half: `TASK_BUCKET`, `runLiveness`, `holdState`, `staleReason`, `byQueueOrder` |
+| `lib/assistant.js` | the re-export of `settleTasks`, `sweepQueues`, and the SPAWN row checks |
+| `lib/assistant/landed.js` | `judgeLanded`, `localCommit`, and the new `baseMoved`: the content proofs |
+| `lib/branch-kind.js` | the three kinds a row states (`research`, `implementation`, `turnover`) and the labels and marks |
+| `lib/jobs.js` | `rememberParent`, `treeKindFor`, `makeWorktree`: the parent and kind records |
+| `lib/scan.js` | the scanned row's `head`, `verdict`, `verdictHead`, `parent`, `parentSha` and counts |
+| `lib/scheduler-lifecycle.js` | `decorate`: `row.pr`, `row.prLast`, `row.prUrl`, `row.remoteBranch` |
+| `lib/project.js` | `prFor`, `buildPrIndex`, `prIndex`: the PR brief and its merge facts |
+| `lib/store.js` | `putRow`: verdict inheritance, `verdictStale`, and the "safe to remove" flag |
+| `lib/steward.js` | `inspectProject`, `classify`, `deletable`: the reap |
+| `lib/wave-lanes.js`, `lib/waves.js`, `lib/wave-views.js` | the wave member state, which is the queue state, and a lane folded from its members |
+| `lib/collision-detect.js`, `lib/task-pipeline-tree.js` | the open rows that claim a tree |
+| `lib/spawn-check.js` | the row and lane refusals a SPAWN reads |
+| `public/board/queue-row.js` | the marker, the state word, the title, the READY chip and `QUEUE_BUCKET` |
+| `public/board/queue-detail.js` | the card head, the READY clock and the pane's counts line |
+| `public/core/waves-lane.js` | the five member words a lane may draw |
+| `routes/initiatives-read.js` | the per-assistant state counts on an initiative card |
+| `tools/verify-assistant-queue*.mjs`, `tools/verify-row-chips.mjs` | the queue's own gates and the project's row-chip gate |
+
+## The row shape
+
+A row names its OWN tree - `worktree`, and the `cut` receipt's branch and sha - and, when it is a feature container,
+the children cut from it:
+
+```json
+{
+  "id": 12, "title": "the feature", "state": "running",
+  "worktree": "<repo>/.worktrees/20261201_2334_ROW-858_queueRowModel",
+  "kind": "turnover",
+  "children": [
+    { "thread": "child-agent", "tree": "<repo>/.worktrees/child-abc123",
+      "branch": "wtgui/child-abc123", "commit": "def5678", "state": "ready", "landed": false }
+  ]
+}
+```
+
+`children[]` is DERIVED on every read, never stored a second time: the scanned rows' recorded parent names the child
+trees, the queue files name each child's thread and state, and the job store answers a live run. The settle adds
+`landed`, the content proof. A row may also carry a pipeline round whose stages are `stageRuns[]`; the round's
+`assembly` is the ONE branch that lands, and `roundOwesAssembly` refuses a close while it is owed. That gate is
+unchanged.
+
+## The states
+
+| state | meaning | written by |
+| --- | --- | --- |
+| `queued` | not started; the queue's own decision point | a reader, a failed settle, a released hold |
+| `running` | a run is carrying it, or a run ended and the panel has not closed it | a link, a failed settle's predecessor, the settle's READY downgrade |
+| `ready` | the tree's work is finished: the branch is pushed, the PR is open and mergeable, and the wait is the reviewer's | the settle only |
+| `parked` | held on a testable condition or a person's decision | a reader or the assistant |
+| `done` | the closing rule proved it finished | the settle, or a reader |
+
+`abandoned` is not a sixth stored word. It is a person's named decision recorded on the row (`abandoned: {reason, at,
+by}`), drawn in place of the state word exactly as the waves lane draws it. A row can be parked or done AND named
+abandoned; the waves gate treats a named abandonment as closed and a bare one as a status word that closes nothing.
+This is why `TASK_STATES` lists five values and the reader's six words are five states plus that record.
+
+READY is the one state a person cannot write through `POST /api/assistant/queue`: it claims a push, a PR and a
+mergeable read nobody pressed. `setTaskState` refuses it by name. A reader who wants a ready row back in play moves it
+to queued, running, parked or done.
+
+## READY: how long, and how far behind
+
+The settle writes `readyAt` on the transition, once. `decorateTasks` derives `ready.forMs`, `ready.forLabel` and
+`ready.behind` from it and the scanned row's count against the base. The queue card's READY chip, the digest line and
+`queueCounts.ready` all read the same facts. A row whose `readyAt` is absent reads `unknown`, never zero.
+
+READY needs all three:
+
+1. the branch is on the remote (`remoteBranch === "exists"`, never `unknown` or `gone`);
+2. the pull request is OPEN;
+3. GitHub's own answer reads `mergeable: MERGEABLE` with a merge state that is not `DIRTY` or `CONFLICTING`.
+
+A host whose list does not carry mergeability (Bitbucket Server) answers null, and null is never "mergeable": that row
+stays running rather than claiming a READY it cannot prove.
+
+A row that was READY and is no longer goes back to `running` with the fact that changed - a PR closed or made
+unmergeable, a branch gone from the remote, a live round, or an assembly still owed. Running with no live run is the
+STALE verdict the assistant acts on, which is the honest door out of a wait that ended badly.
+
+## The closing rules
+
+### A turnover row is done when the PR reads MERGED and the base moved past the cut point
+
+`verdict` MERGED alone is not enough. The settle reads `baseMovedFor`: the row's base ref (`row.baseRef`, often
+`origin/main`) against the sha the parent resolved to at the cut (`row.parentSha`). `moved !== true` refuses the close
+by name, with the sentence the reader gave: a PR word the base never took is the stale claim this rule exists to stop.
+A row with no recorded cut point answers `moved: null` and does not close.
+
+### A cached MERGED verdict whose head has moved is re-read first
+
+`scan.js` stamps `verdictHead` when it computes a verdict, and `store.js` carries it beside an inherited verdict and
+marks `verdictStale` when the branch tip no longer matches it. `staleVerdict(row)` is that comparison (or the store's
+own flag). A stale claim goes to `prReadFor`, the host's PR read, and the row closes only when the fresh answer reads
+MERGED at the branch tip. A re-read that answers OPEN can still make the row READY; a re-read that answers nothing
+leaves it open with the stale sentence on its reason.
+
+### A research row is done on its local commit
+
+Unchanged: `localCommitFor` answers the commit the branch holds that its parent does not, by tree equality and cherry
+patch-id, never by an ahead-by-N count.
+
+### An implementation child is done when its commit is in its parent's tree, with that branch on the remote
+
+An implementation child never opens a PR and never lands. `childLandedFor` proves the content with
+`landed.js` `judgeLanded` (ancestor, identical tree, then patch-id) against the recorded parent branch, and requires
+`parentRemote === "exists"`. A parent that exists only on this box is not a landing: it can be the only copy. A legacy
+implementation row with no recorded parent falls through to the ordinary PR rule, which is the only answer it can give.
+
+### A row with children cannot read done while any child is not in its tree
+
+`childrenFor` returns every child with its `landed` proof. One `landed !== true` refuses the close, by name, and names
+the first child that is not there. A child's own row reading done is not the proof; a row that reads done without it is
+drawn as running in `children[]` with the reason. The gate sits in front of every close: review, research, PR and
+turnover.
+
+### A row with a round cannot read done while the assembly is owed
+
+Unchanged: `roundOwesAssembly(t)` leaves the row alone. A live round is settled by its own stage runs and the driver's
+assembly, not by one stage tree's PR.
+
+## The reap refuses a tree its owning branch does not share with the remote
+
+`lib/steward.js` `deletable` now requires, for a tree landed in its parent, that the parent branch read `exists` on the
+remote (`entry.parentRemote`). A parent that exists only locally, or one the board never scanned, leaves the child's
+tree and the parent branch as the only copy of that work. LANDED in main is unchanged, and a guessed parent still never
+deletes.
+
+## Where the rules are enforced
+
+- `lib/assistant/queue.js` - the five words, `TASK_READER_STATES`, `readyAt`, the READY refusal in `setTaskState`.
+- `lib/assistant/queue-read.js` - `staleVerdict`, `readyProof`, `readyFacts`, `childrenOf`, `childrenRefusal`, and the
+  settle's closes.
+- `lib/assistant/queue-ops.js` - `childrenReader`, `readOnce`, `treeLandedReader`, `childLandedFor`, `prReadFor`,
+  `baseMovedFor`, and the sweep that replays them.
+- `lib/assistant/landed.js` - `baseMoved`.
+- `lib/project.js` - the PR brief's `headRefOid`, `mergeable`, `mergeStateStatus`, `baseRefName`.
+- `lib/scan.js`, `lib/store.js` - `verdictHead` and `verdictStale`.
+- `lib/steward.js` - `parentRemote` and the delete rule.
+- `public/board/queue-row.js`, `public/board/queue-detail.js`, `public/queue.css` - the marker, the word, the READY
+  chip and its styles.
+- `public/core/waves-lane.js` - the five member words and a lane that folds to ready.
+
+## The tests that pin it
+
+| file | what it pins |
+| --- | --- |
+| `test/queue-row-model.test.js` | the five words, `readyAt`, READY on a pushed branch with an open mergeable PR, READY refused on gone/unknown/unmergeable, READY close only with the base moved, the stale MERGED re-read (OPEN, silence, MERGED at the tip), the children gate and its named refusal, an implementation child in a remote parent, the local-parent refusal, and `childrenOf`'s five fields |
+| `test/steward.test.js` | a tree landed in a LOCAL parent is not deletable; the pushed-parent class is |
+| `test/assistant-queue.test.js` | the older settle rules still hold: research commit, review PR, failed run requeue, no-tree close |
+| `test/assistant-queue-ui.test.js` | the READY marker and word, beside the other four |
+| `test/assistant-queue-pane.test.js` | the pane's explainer names READY |
+| `test/queue-thread-trees.test.js` | the per-agent facts carry the PR's own merge fields |
+| `test/waves-lane.test.js` | a member's word is drawn from the same five |

@@ -51,18 +51,20 @@ return { queueMark, queueStateName, queueAgentChip, taskCardHtml };`,
 
 const jobs = (pairs) => new Map(pairs);
 
-test("the queue's four markers are the brief's four", () => {
+test("the queue's five markers are the brief's five", () => {
   const { queueMark } = build();
   assert.equal(queueMark("queued"), "○");
   assert.equal(queueMark("running"), "●");
+  assert.equal(queueMark("ready"), "◎");
   assert.equal(queueMark("parked"), "⏸");
   assert.equal(queueMark("done"), "✓");
 });
 
-test("queueStateName falls every unknown state back to queued", () => {
+test("queueStateName names each of the five states and falls every unknown one back to queued", () => {
   const { queueStateName } = build();
   assert.equal(queueStateName("queued"), "queued");
   assert.equal(queueStateName("running"), "running");
+  assert.equal(queueStateName("ready"), "ready");
   assert.equal(queueStateName("parked"), "parked");
   assert.equal(queueStateName("done"), "done");
   assert.equal(queueStateName("bogus"), "queued");

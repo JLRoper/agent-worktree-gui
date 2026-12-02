@@ -37,8 +37,8 @@
   "use strict";
 
   const GATE_WORDS = Object.freeze({ met: "met", unmet: "not met", unknown: "cannot tell", none: "no gate", abandoned: "abandoned" });
-  const MEMBER_STATES = Object.freeze(["queued", "running", "parked", "done"]);
-  // What a member row may be DRAWN as. The four queue states are lib/assistant/queue.js's; `abandoned` is not a fifth
+  const MEMBER_STATES = Object.freeze(["queued", "running", "ready", "parked", "done"]);
+  // What a member row may be DRAWN as. The five queue states are lib/assistant/queue.js's; `abandoned` is not a sixth
   // state - it is a person's named decision recorded beside the row (lib/waves.js `waveMember`), and the lane draws it
   // in place of the state word because a row that happens to say `queued` no longer describes work nobody will do.
   const MEMBER_WORDS = Object.freeze([...MEMBER_STATES, "abandoned"]);
