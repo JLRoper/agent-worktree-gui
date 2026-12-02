@@ -196,7 +196,7 @@ window.WMApp.scaffold = {
   turnoverEntryRowHtml, addTurnoverRow, dropTurnoverRow, turnoverRowsTyped,
   turnoverBarOpen, turnoverChipSig, turnoverChipHtml,
   refreshTurnoverChip, turnoverLine, turnoverBarHtml, toggleTurnoverBar, closeTurnoverBar, saveProjectTurnover,
-  turnoverKinds, turnoverKindLabel, turnoverKindShort, turnoverKindSentence, turnoverPolicySentence,
+  turnoverKinds, turnoverKindLabel, turnoverKindShort, turnoverKindSentence, turnoverPairSentence,
   turnoverPolicies, turnoverPolicyFor, turnoverPolicyLabel, turnoverPolicyLine, saveProjectTurnoverPolicy,
   gateOf, gateBarOpen, gateChipSig, gateChipHtml, refreshGateChip, gateSummary, gateLine, gateBarHtml,
   toggleGateBar, closeGateBar, addGateVerify, dropGateVerify, gateVerifyTyped, saveProjectGate, gatePolicies, gatePolicyLabel,
