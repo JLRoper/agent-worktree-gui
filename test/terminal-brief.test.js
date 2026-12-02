@@ -28,6 +28,11 @@ process.env.API_SERVER_KEY = "";
 
 const git = (dir, args) => runGit(dir, args);
 
+// A CUTTING FIXTURE STATES ITS KIND (lib/branch-kind.js, the 1.208.0 guardrail): `existing: false` cuts a tree, and a
+// cut with no stated kind is refused before any run body exists, so a silent fixture measures the refusal instead of
+// the brief. `research` is the kind that may stand at the repository root.
+const KIND = "research";
+
 function makeRepo() {
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-terminal-repo-"));
   git(dir, ["init", "-q", "-b", "main"]);
@@ -126,7 +131,7 @@ test("a worker is told how to spend one terminal call, with the measured numbers
     sweep(dir, repo);
   });
 
-  const job = await jobs.create({ prompt: "look into how a long job is watched without sitting on it", cwd: repo, existing: false, project: "fixture" });
+  const job = await jobs.create({ prompt: "look into how a long job is watched without sitting on it", cwd: repo, existing: false, project: "fixture", kind: KIND });
   assert.notEqual(job.status, "failed", `the run was accepted: ${job.error || ""}`);
   const body = stub.last();
   assert.ok(body.includes("Work in "), `this is a worker's brief, not the assistant's turn:\n${body}`);

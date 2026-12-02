@@ -649,6 +649,9 @@ async function stubGateway() {
   };
 }
 
+// A cutting fixture states its KIND (lib/branch-kind.js, the 1.208.0 guardrail); `research` is the kind that may stand at the repository root.
+const KIND = "research";
+
 function makeRepo() {
   const dir = tmp("repo");
   runGit(dir, ["init", "-q", "-b", "main"]);
@@ -703,7 +706,7 @@ test("the worker's composed prompt carries the project gate, and changes when th
     rmSync(repo, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
   });
 
-  await jobs.create({ prompt: "prove the gate paragraph", cwd: repo, existing: false, project: "fixture" });
+  await jobs.create({ prompt: "prove the gate paragraph", cwd: repo, existing: false, project: "fixture", kind: KIND });
   const first = stub.last();
   assert.match(first, /PROJECT GATE FOR fixture: the reader recorded this project's gate\./);
   assert.match(first, /Fast: `npm run test:changed`\. Verify: `npm run verify:ui`\./);
@@ -713,14 +716,14 @@ test("the worker's composed prompt carries the project gate, and changes when th
 
   // The reader edits the project's row: the next composed prompt is the new gate, not a cached copy.
   project.gate = { fast: "gradle check", verify: [], full: "", fullPolicy: "never" };
-  await jobs.create({ prompt: "prove the gate paragraph moved", cwd: repo, existing: false, project: "fixture" });
+  await jobs.create({ prompt: "prove the gate paragraph moved", cwd: repo, existing: false, project: "fixture", kind: KIND });
   const second = stub.last();
   assert.match(second, /Fast: `gradle check`\. Verify: none\. Full suite: none - no worker in this project runs the full suite/);
   assert.doesNotMatch(second, /npm run test:changed`\. Verify: `npm run verify:ui`/);
 
   // A project that never recorded a gate hears nothing new: the byte-identical promise.
   project.gate = null;
-  await jobs.create({ prompt: "prove the silent project", cwd: repo, existing: false, project: "fixture" });
+  await jobs.create({ prompt: "prove the silent project", cwd: repo, existing: false, project: "fixture", kind: KIND });
   const third = stub.last();
   assert.equal(third.includes("PROJECT GATE"), false);
 });

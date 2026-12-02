@@ -39,6 +39,13 @@ const SCRIPTS = {
   "test:module": "node tools/test-module.mjs",
 };
 
+// A CUTTING FIXTURE STATES ITS KIND (lib/branch-kind.js, the 1.208.0 guardrail): `jobs.create` with `existing: false`
+// cuts a tree, and a cut with no stated kind is refused by name before any run body exists - so a fixture that stays
+// silent here measures the refusal, not the brief. `research` is the kind a tree may stand with at the repository root
+// (an implementation may not), which is the shape these cases need: a tree cut from main, with no turnover branch to
+// name first.
+const KIND = "research";
+
 function makeRepo(scripts = SCRIPTS) {
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-testing-repo-"));
   git(dir, ["init", "-q", "-b", "main"]);
@@ -140,7 +147,7 @@ test("a worker is told the focused set and its gate while it works, and the suit
     sweep(dir, repo);
   });
 
-  const job = await jobs.create({ prompt: "look into how the focused set is chosen", cwd: repo, existing: false, project: "fixture" });
+  const job = await jobs.create({ prompt: "look into how the focused set is chosen", cwd: repo, existing: false, project: "fixture", kind: KIND });
   assert.notEqual(job.status, "failed", `the run was accepted: ${job.error || ""}`);
   const body = stub.last();
   assert.ok(body.includes("Work in "), `this is a worker's brief, not the assistant's turn:\n${body}`);
@@ -178,7 +185,7 @@ test("a tree whose package.json lacks the commands is not briefed about them", a
     sweep(dir, repo);
   });
 
-  await jobs.create({ prompt: "work in a tree that cannot run them", cwd: repo, existing: false, project: "fixture" });
+  await jobs.create({ prompt: "work in a tree that cannot run them", cwd: repo, existing: false, project: "fixture", kind: KIND });
   const body = stub.last();
   assert.ok(body.includes("Work in "), "this really is a worker's brief");
   assert.doesNotMatch(body, /TESTING - the full suite/, `a project without the scripts hears nothing:\n${body}`);

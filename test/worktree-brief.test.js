@@ -34,6 +34,9 @@ const HEADING = "INITIATIVES - the board keeps a map of the big pieces of work";
 const git = (dir, args) => runGit(dir, args);
 const countOf = (body, needle) => String(body || "").split(needle).length - 1;
 
+// A cutting fixture states its KIND (lib/branch-kind.js, the 1.208.0 guardrail); `research` is the kind that may stand at the repository root.
+const KIND = "research";
+
 function makeRepo() {
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-worktreebrief-repo-"));
   git(dir, ["init", "-q", "-b", "main"]);
@@ -133,7 +136,7 @@ test("a tree run is told to read the map, attach where it plainly fits, and ask 
 
   // A research brief: the subject is the INITIATIVES paragraph in the brief, not the landing shape, so the cut stands
   // at the root as a research tree.
-  const job = await jobs.create({ prompt: "read the board and report what the map says", cwd: repo, existing: false, project: "fixture", assistantId: "scout" });
+  const job = await jobs.create({ prompt: "read the board and report what the map says", cwd: repo, existing: false, project: "fixture", assistantId: "scout", kind: KIND });
   assert.notEqual(job.status, "failed", `the run was accepted: ${job.error || ""}`);
   const body = stub.last();
   assert.ok(body.includes("Work in "), `this is a worker's brief, not the assistant's turn:\n${body}`);
@@ -164,7 +167,7 @@ test("a run with no assistant id is told to send `agent`, never `reader`", async
     sweep(dir, repo);
   });
 
-  await jobs.create({ prompt: "cut a tree", cwd: repo, existing: false, project: "fixture" });
+  await jobs.create({ prompt: "cut a tree", cwd: repo, existing: false, project: "fixture", kind: KIND });
   const body = stub.last();
   assert.match(body, /This run carries no assistant id - send by: "agent", never "reader"/);
   assert.equal(body.includes('This run\'s assistant id is'), false, "no id is invented");

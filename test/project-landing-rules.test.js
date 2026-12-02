@@ -48,6 +48,9 @@ const GITHUB_RULES =
 
 const git = (dir, args) => runGit(dir, args);
 
+// A cutting fixture states its KIND (lib/branch-kind.js, the 1.208.0 guardrail); `research` is the kind that may stand at the repository root.
+const KIND = "research";
+
 function makeRepo(tag = "repo") {
   const dir = mkdtempSync(path.join(tmpdir(), `wtgui-landing-${tag}-`));
   git(dir, ["init", "-q", "-b", "main"]);
@@ -189,14 +192,14 @@ test("a worker's brief carries its project's rules, and a project without any ca
     sweep(dir, withRules, withoutRules);
   });
 
-  const carrying = await jobs.create({ prompt: "cut the turnover work", cwd: withRules, existing: false, project: "sefl-fixture" });
+  const carrying = await jobs.create({ prompt: "cut the turnover work", cwd: withRules, existing: false, project: "sefl-fixture", kind: KIND });
   assert.notEqual(carrying.status, "failed", `the run was accepted: ${carrying.error || ""}`);
   const body = stub.last();
   assert.ok(body.includes("LANDING RULES FOR sefl-fixture"), `the rules paragraph is in the brief:\n${body}`);
   assert.ok(body.includes(SEFL_RULES), "with the reader's own words in it");
   assert.ok(body.indexOf("LANDING RULES FOR sefl-fixture") < body.indexOf("Work in "), "it rides ahead of the work sentence, beside the landing paragraph");
 
-  const bare = await jobs.create({ prompt: "no pattern here", cwd: withoutRules, existing: false, project: "plain-fixture" });
+  const bare = await jobs.create({ prompt: "no pattern here", cwd: withoutRules, existing: false, project: "plain-fixture", kind: KIND });
   assert.notEqual(bare.status, "failed", `the run was accepted: ${bare.error || ""}`);
   const bareBody = stub.last();
   assert.doesNotMatch(bareBody, /LANDING RULES/, `a project without rules gets no paragraph at all:\n${bareBody}`);
