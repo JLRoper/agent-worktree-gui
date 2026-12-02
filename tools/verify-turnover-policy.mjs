@@ -253,7 +253,7 @@ try {
         disabled: Boolean(sel?.disabled),
         status: text(status),
         statusError: Boolean(status?.classList.contains("clone-err")),
-        branch: bar?.querySelector("[data-turnover-input]")?.value ?? null,
+        branch: bar?.querySelector("[data-turnover-branch]")?.value ?? "",
         // The BASE's select, the pair sentence and the sentence under the controls, and the chip's tooltip: the whole
         // claim about where a cut starts is read from these, not from the page's source.
         kind: kindSel?.value || "",
@@ -342,12 +342,19 @@ try {
     alpha: `base ${KIND_WORDS.turnover}: a cut starts from ${ALPHA_BRANCHES[0].branch}, the branch this project names, and its worker merges back into it locally (no push, no pull request). A named branch wins over the checkout even when the checkout stands on main, and a branch that has landed keeps winning for as long as it exists.`,
     // checkout + a named branch: the defect's own row. The sentence must not let the shape claim the cut.
     beta: `base ${KIND_WORDS.checkout}: a cut starts at the checkout's branch, fetched first, and ${BETA_BRANCHES[0]} is where its work rolls up into. A named branch wins: lib/jobs.js cuts from ${BETA_BRANCHES[0]} even when the checkout stands on main, so the checkout base is not in force, and a branch that has landed keeps winning for as long as it exists.`,
-    gamma: `base ${KIND_WORDS["local-turnover"]}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`,
+    gamma: `base ${KIND_WORDS["local-turnover"]}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<phrase>, YYYYMMDD_HHMM_<TICKET>_<phrase>, or the legacy YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`,
     delta: `base ${KIND_WORDS.checkout}: a cut starts at the checkout's branch, fetched first, and no branch is named for its work to roll up into.`,
+  };
+  // The chip's tooltip is the LISTING first, one line per branch with its key, then the SAME sentence the bar prints.
+  const LISTING = {
+    alpha: `${ALPHA_BRANCHES[0].branch} - key ${ALPHA_BRANCHES[0].key}`,
+    beta: `${BETA_BRANCHES[0]} - no key`,
+    gamma: "no turnover branch",
+    delta: "no turnover branch",
   };
   for (const name of ["alpha", "beta", "gamma", "delta"]) {
     check(`${name}'s helper sentence is the one wording for base ${KIND_OF[name]}`, kindStates[name].kindLine, EXPECTED[name]);
-    check(`${name}'s chip states the SAME sentence as its bar`, kindStates[name].chipTitle, `${EXPECTED[name]} Click to change the base, the branches or the policy.`);
+    check(`${name}'s chip states the SAME sentence as its bar`, kindStates[name].chipTitle, `${LISTING[name]}\n\n${EXPECTED[name]} Click to change the base, the branches or the policy.`);
   }
   // The defect itself: beta's record says checkout while lib/jobs.js cuts from its named branch. The old hint's
   // unconditional "starts from this branch" must be gone from every state, and beta's row must say which one wins.

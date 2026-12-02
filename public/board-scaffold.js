@@ -33,11 +33,11 @@
 //                        the chip beside the host chip, the grey strip's STACK of bars, and the editor in the rules
 //                        bar that adds, edits, reorders and deletes a project's one-line rules
 //   the turnover         turnoverChipHtml, refreshTurnoverChip, turnoverFor, turnoverKindSentence, turnoverBarHtml,
-//                        turnoverPolicySentence, toggleTurnoverBar, closeTurnoverBar, saveProjectTurnover and
+//                        turnoverPairSentence, toggleTurnoverBar, closeTurnoverBar, saveProjectTurnover and
 //                        saveProjectTurnoverPolicy: the head line's fourth chip, and the bar that names the branch a
-//                        tree cut for this project starts from and rolls back into, beside the kind it is read from
+//                        tree cut for this project starts from and rolls back into, beside the base it is read from
 //                        and the policy that decides a new one is added - each control's sentence is drawn from the
-//                        stored kind and from the route's own labels, never from whether the branch field is full
+//                        stored base and from the route's own labels, never from whether the branch field is full
 //   the gate             gateChipHtml, refreshGateChip, gateBarHtml, gateBarOpen, gateSummary, gateLine,
 //                        toggleGateBar, closeGateBar, addGateVerify, dropGateVerify, gateVerifyTyped and
 //                        saveProjectGate: the head line's fifth chip, and the bar that records the fast command, the
