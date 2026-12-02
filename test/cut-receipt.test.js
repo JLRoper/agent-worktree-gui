@@ -134,7 +134,7 @@ test("item 1: a job that cannot start leaves a refusal on the row and no branch 
   const before = trees(fx.repo).length;
 
   await assert.rejects(
-    () => fx.assistant.startSpawn({ target: "demo", prompt: "cut the tree for the receipt", taskId: added.id }, { source: "assistant" }),
+    () => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: "cut the tree for the receipt", taskId: added.id }, { source: "assistant" }),
     /refused the run|HTTP 500/,
     "a cut whose job cannot start is a refusal, not a quiet half cut",
   );
@@ -156,7 +156,7 @@ test("item 1: a spawner that starts nothing writes a refusal, never a silence", 
   const added = fx.task({ title: "a cut that resolves nothing" });
   fx.assistant.spawner = async () => null;
 
-  await assert.rejects(() => fx.assistant.startSpawn({ target: "demo", prompt: "a brief nobody started", taskId: added.id }, { source: "assistant" }), /nothing was started|no run/i);
+  await assert.rejects(() => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: "a brief nobody started", taskId: added.id }, { source: "assistant" }), /nothing was started|no run/i);
   const after = fx.row(added.id);
   assert.equal(after.cut?.refused, true, "the row says the cut was refused");
   assert.ok(String(after.cut?.reason || "").length > 0, "with the reason");
@@ -166,7 +166,7 @@ test("item 1: a spawner that starts nothing writes a refusal, never a silence", 
 test("item 1: a cut that starts writes {tree, branch, runId, thread, at} on the row", async (t) => {
   const fx = fixture(t);
   const added = fx.task({ title: "cut a tree and start a run" });
-  const job = await fx.assistant.startSpawn({ target: "demo", prompt: "cut the tree for the receipt", taskId: added.id }, { source: "assistant" });
+  const job = await fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: "cut the tree for the receipt", taskId: added.id }, { source: "assistant" });
   const after = fx.row(added.id);
 
   assert.ok(job?.id, "the run started");
@@ -199,7 +199,7 @@ test("item 2: a sweep prompt naming the row does not make it unstartable", async
   });
 
   assert.equal(fx.assistant.spawnTaskRefusal("assistant-1", added.id), null, "text is not an identity: the row has no live run of its own");
-  const job = await fx.assistant.startSpawn({ target: "demo", prompt: "do the thing the sweep listed", taskId: added.id }, { source: "assistant" });
+  const job = await fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: "do the thing the sweep listed", taskId: added.id }, { source: "assistant" });
   assert.ok(job?.id, "the cut reached the spawner");
   assert.equal(fx.row(added.id).state, "running", "and the row was linked to its own run");
 });
@@ -221,7 +221,7 @@ test("item 3: an overlapping second cut is refused before any tree exists, namin
   const before = trees(fx.repo).length;
 
   await assert.rejects(
-    () => fx.assistant.startSpawn({ target: "demo", prompt: "rewrite lib/report.js so the totals agree", taskId: added.id }, { source: "assistant" }),
+    () => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: "rewrite lib/report.js so the totals agree", taskId: added.id }, { source: "assistant" }),
     (err) => {
       assert.match(err.message, /lib\/report\.js/, "the shared file is named");
       assert.ok(err.message.includes(live), "the live tree that already holds it is offered as the remedy");
@@ -241,7 +241,7 @@ test("item 3: a brief that names no held file still cuts", async (t) => {
   liveTreeWith(fx, { branch: "wtgui/live-aaaa11", file: "lib/report.js" });
   const added = fx.task({ title: "a cut elsewhere" });
 
-  const job = await fx.assistant.startSpawn({ target: "demo", prompt: "add a note to docs/notes.md", taskId: added.id }, { source: "assistant" });
+  const job = await fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: "add a note to docs/notes.md", taskId: added.id }, { source: "assistant" });
   assert.ok(job?.id, "a disjoint brief is not in the lane");
   assert.equal(fx.made.length, 1);
   assert.equal(fx.row(added.id).cut?.refused, undefined);

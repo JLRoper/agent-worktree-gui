@@ -211,7 +211,7 @@ test("a critique stage receives the draft by declared input, and its own tree do
   const { jobs } = cutter(t, r.dir);
 
   // Stage one's tree, with the draft written and committed - the pin is a blob at a commit, not a hash of a checkout.
-  const draftTree = await jobs.makeWorktree(r.dir, "write the draft", { project: "demo" });
+  const draftTree = await jobs.makeWorktree(r.dir, "write the draft", { project: "demo", statedKind: "research" });
   writeFileSync(path.join(draftTree.path, "draft.md"), DRAFT_BODY);
   r.git("-C", draftTree.path, "add", "draft.md");
   r.git("-C", draftTree.path, "commit", "-qm", "the draft");

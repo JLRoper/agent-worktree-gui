@@ -43,8 +43,10 @@ import {
   CHILD_KINDS,
   KIND_LABELS,
   KIND_NOTES,
+  SPAWN_KINDS,
   branchKindFor,
   cutParentChoices,
+  inferKindFromBrief,
   isTurnoverBranch,
   kindChoices,
   planCut,
@@ -115,10 +117,10 @@ test("1. the turnover tree records turnover, and a child of it records research 
   assert.equal(branchKindFor({ parent: TURNOVER }).container, true, "it names the container");
 
   // Its children are research or implementation by their brief - the same code brief that used to read "turnover".
-  const impl = await jobs.makeWorktree(r.dir, "fix the roll-up in lib/jobs.js", { project: "demo", turnoverBranch: TURNOVER, mainBranch: "main" });
+  const impl = await jobs.makeWorktree(r.dir, "fix the roll-up in lib/jobs.js", { project: "demo", turnoverBranch: TURNOVER, mainBranch: "main", statedKind: "implementation" });
   assert.equal(impl.parentName, TURNOVER, "the child is cut from the container");
   assert.equal(impl.kind, "implementation", "a code brief is implementation, never turnover");
-  const research = await jobs.makeWorktree(r.dir, "explain how the roll-up decides", { project: "demo", turnoverBranch: TURNOVER, mainBranch: "main" });
+  const research = await jobs.makeWorktree(r.dir, "explain how the roll-up decides", { project: "demo", turnoverBranch: TURNOVER, mainBranch: "main", statedKind: "research" });
   assert.equal(research.parentName, TURNOVER);
   assert.equal(research.kind, "research", "a question is research, never turnover");
 
@@ -142,51 +144,38 @@ test("1. the turnover tree records turnover, and a child of it records research 
   assert.equal(again.treeKindFor({ tree: impl.path, branch: impl.branch })?.kind, "implementation");
 });
 
-test("2. an implementation cut with a main parent auto-cuts the feature's turnover tree, then the child", async (t) => {
-  const r = repo(t); // the checkout is on main
+test("2. a stated implementation is cut from the branch it named and is never re-pointed; at the root it is refused", async (t) => {
+  const r = repo(t);
   const mainSha = r.git("rev-parse", "HEAD");
+  r.git("branch", TURNOVER);
   const jobs = jobsAt(r.dir);
-  // A project under `free`: the container is made at once, no card. `task 186` is the feature key the queue row names.
-  jobs.turnoverCutFor = (name, key, opts) =>
-    planTurnoverCut({ project: { turnoverBranches: [], turnoverPolicy: "free" }, key: key || "task 186", name: opts?.name || "", at: FIXED_AT });
   const made = await jobs.makeWorktree(r.dir, "fix the push gate in lib/push-permissions.js", {
     project: "demo",
-    // THE ROW'S TITLE is the only source of the phrase (lib/tree-slug.js `rowTitle`); the brief is not read for a
-    // name. The words are the same as the brief's, deliberately: the container's name is the cut's minute and the
-    // ROW's phrase, and this fixture proves the phrase comes through the title and nowhere else.
     title: "fix the push gate in lib/push-permissions.js",
     turnoverKey: "task 186",
+    turnoverBranch: TURNOVER,
+    statedKind: "implementation",
     mainBranch: "main",
   });
-
-  assert.equal(made.kind, "implementation", "the child is the implementation tree");
-  assert.ok(made.container, "the answer names the container it made");
-  // The container's name is the cut's minute and the PHRASE the row's title gave it (row 796): a row key drops the
-  // TASK half, so the container reads `20261126_1800_<phrase>` rather than restating the queue row.
-  assert.equal(made.container.branch, "20261126_1800_fixPushGateLibPushPermissionsJs", "the container's name carries the cut's minute and phrase");
-  assert.equal(isTurnoverBranch(made.container.branch), true, "the made branch is a turnover branch");
-  assert.equal(made.parentName, made.container.branch, "the child's parent is the container, not main");
-  assert.equal(existsSync(made.container.path), true, "two trees: the container's");
-  assert.equal(existsSync(made.path), true, "two trees: the child's");
-  assert.equal(execFileSync("git", ["-C", made.container.path, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), mainSha, "the container starts at the project's base");
-  assert.equal(execFileSync("git", ["-C", made.path, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim(), made.branch);
-  assert.equal(execFileSync("git", ["-C", made.path, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), mainSha, "the child starts at the container's tip");
-
+  assert.equal(made.kind, "implementation", "the line's kind is the tree's kind");
+  assert.equal(made.container, null, "no container is cut behind the line: the parent it named is the parent it gets");
+  assert.equal(made.parentName, TURNOVER, "the child is cut from the turnover branch it named");
+  assert.equal(execFileSync("git", ["-C", made.path, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), mainSha, "and starts at that branch's tip");
   const book = parentsBook(r.dir);
-  const entries = Object.values(book);
-  const containerRec = entries.find((rec) => rec.branch === made.container.branch);
-  assert.ok(containerRec, "the container's own record is written");
-  assert.equal(containerRec.kind, "turnover");
-  assert.equal(containerRec.parent, "main");
-  const childRec = entries.find((rec) => rec.branch === made.branch);
+  const childRec = Object.values(book).find((rec) => rec.branch === made.branch);
   assert.equal(childRec.kind, "implementation");
-  assert.equal(childRec.parent, made.container.branch, "the parent recorded is the container");
+  assert.equal(childRec.statedKind, "implementation", "the record says the line stated it");
+  assert.equal(childRec.parent, TURNOVER);
+
+  // AN IMPLEMENTATION AT THE ROOT IS THE ONE REFUSED SHAPE, pinned or not.
+  await assert.rejects(
+    () => jobs.makeWorktree(r.dir, "fix the push gate", { project: "demo", title: "fix the push gate", statedKind: "implementation", mainBranch: "main" }),
+    (e) => e.code === "implementation-at-root" && /KIND turnover/.test(e.message) && /turnover branch/.test(e.message),
+    "an implementation at the main parent is refused with its two remedies",
+  );
 });
 
-test("3. a landing cut makes its own turnover branch under ask, with no card", async (t) => {
-  // THE READER'S DECISION (2026-11-28): a landing cut never parks on a permission card. It makes its own turnover
-  // branch, keyed to its task id, under every policy - a small landing task must not stall. The card remains for a
-  // caller that plans a container by hand (routes/project-turnover.js), not for the cut.
+test("3. a stated turnover cuts the container itself, and the project's policy still asks", async (t) => {
   const r = repo(t);
   const jobs = jobsAt(r.dir);
   const asked = [];
@@ -196,56 +185,88 @@ test("3. a landing cut makes its own turnover branch under ask, with no card", a
     asked.push(request);
     return { id: "req-7", deadline: null, timeoutSeconds: 300 };
   };
-  const made = await jobs.makeWorktree(r.dir, "fix the permission card", { project: "demo", title: "fix the permission card", turnoverKey: "task 7", mainBranch: "main" });
-  assert.equal(made.kind, "implementation");
-  assert.ok(made.container, "the cut made the container itself");
-  assert.equal(made.container.branch, "20261126_1800_fixPermissionCard", "the container's name is the cut's minute and the ROW's phrase - a row key drops the TASK half");
-  assert.equal(made.parentName, made.container.branch, "the child is cut from the container");
-  assert.equal(asked.length, 0, "no permission card was raised");
-  assert.equal(existsSync(made.container.path), true, "the container's tree stands");
-  assert.equal(existsSync(made.path), true, "and so does the child's");
+  await assert.rejects(
+    () =>
+      jobs.makeWorktree(r.dir, "land the permission card", {
+        project: "demo",
+        title: "land the permission card",
+        turnoverKey: "task 7",
+        statedKind: "turnover",
+        mainBranch: "main",
+      }),
+    (e) => e.code === "turnover-ask" && e.asked?.kind === "turnover",
+    "under `ask` the container waits for the reader, and the ask carries the line's kind",
+  );
+  assert.equal(asked.length, 1, "the one-per-feature question was raised");
+  assert.match(asked[0].branch, /^20261126_1800_landPermissionCard$/, "the container's name is the cut's minute and the ROW's phrase");
+
+  // Under `free` the same cut makes the container at once, and THE TREE IT MADE IS THE CONTAINER.
+  const free = jobsAt(r.dir);
+  free.turnoverCutFor = (name, key, opts) =>
+    planTurnoverCut({ project: { turnoverBranches: [], turnoverPolicy: "free" }, key: key || "task 7", name: opts?.name || "", at: FIXED_AT });
+  free.rememberTurnoverFor = async () => {};
+  const made = await free.makeWorktree(r.dir, "land the permission card", {
+    project: "demo",
+    title: "land the permission card",
+    turnoverKey: "task 7",
+    statedKind: "turnover",
+    mainBranch: "main",
+  });
+  assert.equal(made.kind, "turnover", "the cut records the container's own kind");
+  assert.equal(made.branch, made.container.branch, "the tree IS the container, not a child of one");
+  assert.equal(made.parentName, "main", "cut from the project's base");
+  assert.equal(existsSync(made.path), true, "the container's tree stands");
+  assert.equal(execFileSync("git", ["-C", made.path, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), r.git("rev-parse", "main"), "at the base's tip");
+  const rec = Object.values(parentsBook(r.dir) || {}).find((v) => v && v.branch === made.branch);
+  assert.equal(rec?.kind, "turnover", "the container's own cut is the one record that may carry turnover");
+  assert.equal(rec?.parent, "main");
 });
 
-test("4. planCut never answers turnover: a child of any parent is research or implementation", () => {
-  // A STATED turnover is not a child's answer: the brief decides, and the record says the reader did not choose it.
-  const stated = planCut({ project: "demo", parent: TURNOVER, kind: "turnover", brief: "fix lib/x.js" });
-  assert.equal(stated.cut, true, "a cut is never refused");
-  assert.equal(stated.kind, "implementation", "turnover is the container, so the brief decides the child");
-  assert.equal(stated.stated, false, "the ignored answer is not recorded as the reader's");
-  assert.equal(stated.containerParent, true, "the parent is the container");
+test("4. planCut only validates the stated word: three refusals, and no re-pointing", () => {
+  // NO KIND: refused by name, with the three words as the remedies.
+  const missing = planCut({ project: "demo", parent: TURNOVER, brief: "fix lib/x.js" });
+  assert.equal(missing.cut, false);
+  assert.equal(missing.refusal.code, "kind-missing");
+  assert.match(missing.refusal.message, /KIND research/);
+  assert.deepEqual(missing.refusal.remedies, ["KIND research", "KIND implementation", "KIND turnover"]);
+  assert.match(missing.why, /states no KIND/, "the brief is not read: the sentence is about the missing word");
 
-  // A turnover parent, both briefs. It was the one case that used to short-circuit to turnover.
-  assert.equal(planCut({ project: "demo", parent: TURNOVER, brief: "fix lib/x.js" }).kind, "implementation");
-  assert.equal(planCut({ project: "demo", parent: TURNOVER, brief: "read the guard and report how it decides" }).kind, "research");
+  // A WORD THAT IS NOT ONE OF THE THREE.
+  const unknown = planCut({ parent: TURNOVER, kind: "chore" });
+  assert.equal(unknown.cut, false);
+  assert.equal(unknown.refusal.code, "kind-unknown");
+  assert.match(unknown.refusal.message, /chore/);
 
-  // A main parent leaves the brief to decide, both ways.
-  assert.equal(planCut({ parent: "main", mainBranch: "main", brief: "fix the guard in lib/push-guard.js" }).kind, "implementation");
-  assert.equal(planCut({ parent: "main", mainBranch: "main", brief: "read the guard and report how it decides" }).kind, "research");
+  // EVERY LEGAL COMBINATION, un-re-pointed: the parent's kind is a picture, not an answer.
+  const featured = "20261130_1200_DMR-39015_seam";
+  assert.equal(planCut({ parent: featured, kind: "implementation" }).kind, "implementation");
+  assert.equal(planCut({ parent: featured, kind: "research" }).kind, "research");
+  assert.equal(planCut({ parent: "wtgui/other-tree-abc123", kind: "implementation" }).kind, "implementation", "a nested child may be implementation");
+  assert.equal(planCut({ parent: "main", mainBranch: "main", kind: "research" }).root, true, "research may stand at the root");
+  assert.equal(planCut({ parent: "main", mainBranch: "main", kind: "turnover" }).kind, "turnover", "turnover is the root container");
+  assert.equal(planCut({ parent: "origin/main", mainBranch: "main", kind: "turnover" }).root, true, "origin/main is the root, not a strange branch");
+  assert.equal(planCut({ parent: "origin/main", mainBranch: "main", kind: "research" }).kind, "research");
 
-  // A NESTED child - the parent is a research or implementation tree - classifies by its own brief too.
-  const nested = planCut({ project: "demo", parent: "wtgui/fix-the-guard-abc123", brief: "add a retry to the fetch" });
-  assert.equal(nested.kind, "implementation", "a nested child's brief decides");
-  assert.equal(nested.containerParent, false);
-  assert.equal(planCut({ project: "demo", parent: "wtgui/what-is-the-seam-def456", brief: "what is the seam" }).kind, "research");
+  // THE ROOT REFUSES IMPLEMENTATION, with the two remedies.
+  const root = planCut({ project: "demo", parent: "main", mainBranch: "main", kind: "implementation" });
+  assert.equal(root.cut, false);
+  assert.equal(root.refusal.code, "implementation-at-root");
+  assert.match(root.refusal.message, /KIND turnover/);
+  assert.match(root.refusal.message, /SPAWN FROM <turnover branch> KIND implementation/);
+  assert.deepEqual(root.refusal.remedies, ["KIND turnover", "SPAWN FROM <turnover branch> KIND implementation"]);
+  assert.equal(planCut({ project: "demo", parent: "master", kind: "implementation" }).refusal?.code, "implementation-at-root", "master is a root name");
+  assert.equal(planCut({ project: "demo", parent: "origin/main", mainBranch: "main", kind: "implementation" }).refusal?.code, "implementation-at-root", "a pinned root is still the root");
 
-  // A stated child kind wins.
-  assert.equal(planCut({ parent: TURNOVER, kind: "research", brief: "fix lib/x.js" }).kind, "research");
-
-  // Even a cut nobody described answers a kind: research is the quiet one.
-  const bare = planCut({ project: "demo", parent: "feature/the-seam" });
-  assert.equal(bare.cut, true);
-  assert.equal(bare.kind, "research");
-  assert.equal(bare.clarify, undefined, "there is no clarify card in the rule at all");
-
-  // The container's OWN cut is the only turnover answer.
+  // The container's OWN cut is the only turnover answer the writer accepts.
   const container = planTurnoverContainer({ project: "demo", key: "task 18", parent: "main", mainBranch: "main", branch: TURNOVER });
   assert.equal(container.kind, "turnover");
   assert.equal(container.container, true);
   assert.equal(container.localOnly, false);
   assert.match(container.why, /feature container itself/);
 
-  // The vocabulary is still the three, with a label and a note each, but a CUT offers only the two child kinds.
+  // The vocabulary is the three, with a label and a note each; the CHILD dialog offers only the two child kinds.
   assert.deepEqual(BRANCH_KINDS, ["turnover", "research", "implementation"]);
+  assert.deepEqual(SPAWN_KINDS, ["research", "implementation", "turnover"]);
   assert.deepEqual(CHILD_KINDS, ["research", "implementation"]);
   assert.deepEqual(kindChoices().map((c) => c.value), CHILD_KINDS, "the dialog offers the two child kinds");
   for (const kind of BRANCH_KINDS) {
@@ -253,6 +274,10 @@ test("4. planCut never answers turnover: a child of any parent is research or im
     assert.ok(KIND_NOTES[kind], `${kind} has a note`);
   }
   assert.equal(KIND_LABELS.turnover, "turnover tree", "the container's own name, not a child's");
+
+  // THE BACKFILL'S HEURISTIC SURVIVES FOR OLD TREES, and only there.
+  assert.equal(inferKindFromBrief("fix lib/x.js"), "implementation");
+  assert.equal(inferKindFromBrief("how does the roll-up decide?"), "research");
 });
 
 test("5. the parent options preselect the feature's turnover branch, with main still offered", () => {
@@ -338,8 +363,9 @@ test("6. a push from a local-only tree is refused where the panel is asked, nami
 
 test("7. the reader's own lift is the one grant; a panel pre-lift is not, and never still refuses outright", async (t) => {
   const r = repo(t);
+  r.git("branch", TURNOVER);
   const jobs = jobsAt(r.dir);
-  const made = await jobs.makeWorktree(r.dir, "fix the guard in lib/push-guard.js");
+  const made = await jobs.makeWorktree(r.dir, "fix the guard in lib/push-guard.js", { turnoverBranch: TURNOVER, statedKind: "implementation" });
   const tree = made.path;
   const asking = resolvePushPermissions({ name: "demo" }, {});
   const allowing = resolvePushPermissions({ name: "demo", pushNewBranches: "allow-all", pushExistingBranches: "allow-all" }, {});
@@ -488,7 +514,7 @@ test("9. a tree cut with a phrase is named for it, and a child of a turnover inh
   const jobs = jobsAt(r.dir);
   // A SPAWN's phrase names the tree: the directory is <phrase>-<tag> and the branch is wtgui/<phrase>-<tag>, with the
   // same phrase on both halves - a directory and a branch that disagree is the drift this name exists to prevent.
-  const made = await jobs.makeWorktree(r.dir, "a brief that says nothing about the name", { project: "demo", phrase: "menuSsoToggle", mainBranch: "main" });
+  const made = await jobs.makeWorktree(r.dir, "a brief that says nothing about the name", { project: "demo", phrase: "menuSsoToggle", statedKind: "research", mainBranch: "main" });
   const dir = path.basename(made.path);
   assert.match(dir, /^menuSsoToggle-[0-9a-f]{6}$/, "the directory is <phrase>-<tag>");
   assert.equal(made.branch, `wtgui/${dir}`, "the branch is wtgui/<phrase>-<tag> - the same phrase, one tag");
@@ -500,6 +526,7 @@ test("9. a tree cut with a phrase is named for it, and a child of a turnover inh
   const child = await jobs.makeWorktree(r.dir, "read the notes and answer the question", {
     project: "demo",
     from: "20261129_1430_DMR-39015_menuSsoToggle",
+    statedKind: "research",
     mainBranch: "main",
   });
   assert.match(path.basename(child.path), /^menuSsoToggle-[0-9a-f]{6}$/, "the child's directory carries the parent's phrase");
@@ -532,7 +559,7 @@ test("10. a child cut records research or implementation, never turnover - the w
   const containerRec = Object.values(parentsBook(r.dir) || {}).find((v) => v && v.branch === TURNOVER);
   assert.equal(containerRec?.kind, "turnover", "the feature container's own cut records turnover");
   // And a real child cut records research or implementation, never turnover (the same code path test 1 cuts on).
-  const child = await jobs.makeWorktree(r.dir, "explain how the roll-up decides", { project: "demo", turnoverBranch: TURNOVER, mainBranch: "main" });
+  const child = await jobs.makeWorktree(r.dir, "explain how the roll-up decides", { project: "demo", turnoverBranch: TURNOVER, statedKind: "research", mainBranch: "main" });
   assert.equal(child.kind, "research");
   const childRec = Object.values(parentsBook(r.dir) || {}).find((v) => v && v.branch === child.branch);
   assert.equal(childRec?.kind, "research", "the child's record is research, not turnover");

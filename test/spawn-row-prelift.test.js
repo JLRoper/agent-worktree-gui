@@ -155,7 +155,7 @@ async function panel(t, { turnover = false } = {}) {
 test("a SPAWN carrying a queue row cuts a research tree that is already lifted, and names the row", async (t) => {
   const p = await panel(t);
   const task = p.row("carry the row's work");
-  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", taskId: task.id, prompt: "carry the row's work" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", taskId: task.id, kind: "research", prompt: "carry the row's work" }, { source: "assistant" });
   assert.ok(job?.id, "the cut started a run");
   assert.notEqual(job.status, "failed", `the run was accepted: ${job.error || ""}`);
 
@@ -187,7 +187,7 @@ test("a SPAWN carrying a queue row cuts a research tree that is already lifted, 
 // ---- 2: a SPAWN that names no row -------------------------------------------------------------------------------
 test("a SPAWN naming no row stays research, local only, and nothing pre-lifts it", async (t) => {
   const p = await panel(t);
-  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", prompt: "answer a question about the code" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", kind: "research", prompt: "answer a question about the code" }, { source: "assistant" });
   assert.ok(job?.id);
   const rec = p.kindOf(job.cwd, job.branch);
   assert.ok(rec, "a plain SPAWN still records its kind");
@@ -204,7 +204,7 @@ test("a SPAWN naming no row stays research, local only, and nothing pre-lifts it
 test("a tree cut by hand stays unlifted, and a person's lift writes no row", async (t) => {
   const p = await panel(t);
   // The panel's own New-agent path: jobs.create with no landing flag and no row.
-  const job = await p.jobs.create({ prompt: "cut by hand", cwd: p.project.path, existing: false, project: p.project.name });
+  const job = await p.jobs.create({ prompt: "cut by hand", cwd: p.project.path, existing: false, project: p.project.name, kind: "research" });
   const rec = p.kindOf(job.worktreePath, job.branch);
   assert.ok(rec);
   assert.equal(rec.kind, "research");
@@ -220,12 +220,12 @@ test("a tree cut by hand stays unlifted, and a person's lift writes no row", asy
 
   // The same rule at the cut itself: `makeWorktree` with `landing: true` and no row lifts the record; with no
   // landing it does not, and `made.localOnly` is the caller's answer.
-  const preLifted = await p.jobs.makeWorktree(p.project.path, "a row pre-lifted this", { landing: true, preLiftedBy: "row 7" });
+  const preLifted = await p.jobs.makeWorktree(p.project.path, "a row pre-lifted this", { landing: true, preLiftedBy: "row 7", statedKind: "research" });
   assert.equal(preLifted.localOnly, false, "a pre-lifted research cut is not local only");
   const preRec = p.kindOf(preLifted.path, preLifted.branch);
   assert.equal(preRec.lifted, true);
   assert.equal(preRec.preLiftedBy, "row 7");
-  const plain = await p.jobs.makeWorktree(p.project.path, "nobody lifted this", {});
+  const plain = await p.jobs.makeWorktree(p.project.path, "nobody lifted this", { statedKind: "research" });
   assert.equal(plain.localOnly, true, "an ordinary cut is local only");
   const plainRec = p.kindOf(plain.path, plain.branch);
   assert.notEqual(plainRec.lifted, true);
@@ -237,7 +237,7 @@ test("a SPAWN carrying a row from a turnover branch classifies by its brief, nev
   const p = await panel(t, { turnover: true });
   p.project.turnoverBranch = TURNOVER;
   const task = p.row("roll the turnover work up");
-  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", taskId: task.id, prompt: "roll the turnover work up" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", taskId: task.id, kind: "research", prompt: "roll the turnover work up" }, { source: "assistant" });
   assert.ok(job?.id);
   const rec = p.kindOf(job.cwd, job.branch);
   assert.equal(rec.kind, "research", "a child of a turnover branch is research or implementation by its brief");

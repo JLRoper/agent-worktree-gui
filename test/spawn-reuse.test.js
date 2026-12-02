@@ -1,6 +1,6 @@
 // One job, one tree: the ROW or the PHRASE, never words shared between two briefs.
 //
-// A SPAWN names a job, not a directory. The rule this file pins was measured on 2026-11-30: three `SPAWN AS`
+// A SPAWN names a job, not a directory. The rule this file pins was measured on 2026-11-30: three `SPAWN KIND research AS`
 // lines were placed in OTHER rows' trees because the briefs shared the words admin, agent, card, detail, fix and
 // json, while the spelled phrase never cut a tree. Row 828's worker edited row 797's branch twice and row 818's
 // landed branch once. A shared word is not a key; a row and a phrase are.
@@ -11,7 +11,7 @@
 // `git worktree add`) through the two placements that matter:
 //
 //   1. a queue row re-issued runs in the tree the ROW itself records, even when another tree's words overlap it;
-//   2. a `SPAWN AS <phrase>` whose tree is only in the job store (the scan has not seen it yet) reuses that tree.
+//   2. a `SPAWN KIND research AS <phrase>` whose tree is only in the job store (the scan has not seen it yet) reuses that tree.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -341,7 +341,7 @@ test("a spawn for a re-issued row runs in the tree the row records, not in a tre
   const added = addTask([], { title: "Unattached agents card re-expands on a hard refresh", worktree: mine.dir, project: "demo" }, { nextId: 828 });
   writeQueueFile(file, added.tasks, added.nextId);
 
-  const job = await p.assistant.startSpawn({ taskId: 828, project: "demo", prompt: "Fix the admin agent card detail json in the panel" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ taskId: 828, project: "demo", kind: "research", prompt: "Fix the admin agent card detail json in the panel" }, { source: "assistant" });
   const made = p.record(job);
 
   assert.equal(made.existing, true, "the run attached to a tree rather than cutting one");
@@ -360,7 +360,7 @@ test("a spawn for a re-issued row runs in the tree the row records, not in a tre
 // ---------------------------------------------------------------------------------------------
 test("a SPAWN AS phrase reuses the tree the store shows under its own name, before the scan sees it", async (t) => {
   const p = await panel(t);
-  const first = await p.assistant.startSpawn({ project: "demo", prompt: "Cut the phrase tree", phrase: "spawnPhraseCut" }, { source: "assistant" });
+  const first = await p.assistant.startSpawn({ project: "demo", kind: "research", prompt: "Cut the phrase tree", phrase: "spawnPhraseCut" }, { source: "assistant" });
   const cut = p.record(first);
   const tree = slash(cut.worktreePath);
   assert.match(path.basename(tree), /^spawnPhraseCut-[0-9a-f]{6}$/, "the first cut is named by the phrase");
@@ -369,7 +369,7 @@ test("a SPAWN AS phrase reuses the tree the store shows under its own name, befo
   p.settle(first);
   assert.equal(p.rows.length, 0, "no scanned row names the tree");
 
-  const second = await p.assistant.startSpawn({ project: "demo", prompt: "The same phrase, a second dispatch", phrase: "spawnPhraseCut" }, { source: "assistant" });
+  const second = await p.assistant.startSpawn({ project: "demo", kind: "research", prompt: "The same phrase, a second dispatch", phrase: "spawnPhraseCut" }, { source: "assistant" });
   const made = p.record(second);
 
   assert.equal(made.existing, true, "the phrase's own tree was reused");
@@ -386,7 +386,7 @@ test("a SPAWN AS phrase reuses the tree the store shows under its own name, befo
 // ---------------------------------------------------------------------------------------------
 test("a SPAWN AS phrase that names no tree cuts one, named by the phrase", async (t) => {
   const p = await panel(t);
-  const job = await p.assistant.startSpawn({ project: "demo", prompt: "A brand new phrase", phrase: "spawnPhraseCut" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ project: "demo", kind: "research", prompt: "A brand new phrase", phrase: "spawnPhraseCut" }, { source: "assistant" });
   const rec = p.record(job);
   assert.equal(rec.existing, false);
   assert.match(path.basename(slash(rec.worktreePath)), /^spawnPhraseCut-[0-9a-f]{6}$/);
@@ -399,14 +399,14 @@ test("a SPAWN AS phrase that names no tree cuts one, named by the phrase", async
 // ---------------------------------------------------------------------------------------------
 test("a tree is named by the row's title, and the prompt's first sentence names nothing", async (t) => {
   const p = await panel(t);
-  const a = await p.jobs.makeWorktree(p.r.tree, "Convert built-in ladder pipelines to PDL. Then convert the rest of the ladders.");
-  const b = await p.jobs.makeWorktree(p.r.tree, "Convert all seven built-in ladder pipelines to PDL");
+  const a = await p.jobs.makeWorktree(p.r.tree, "Convert built-in ladder pipelines to PDL. Then convert the rest of the ladders.", { statedKind: "research" });
+  const b = await p.jobs.makeWorktree(p.r.tree, "Convert all seven built-in ladder pipelines to PDL", { statedKind: "research" });
   const dirOf = (made) => path.basename(made.path).replace(/-[0-9a-f]{6}$/, "");
 
   assert.equal(dirOf(a), "agent", "a cut with no row title does not take the brief's words");
   assert.equal(dirOf(b), "agent", "and neither does a longer one: the brief names nothing");
 
-  const made = await p.jobs.makeWorktree(p.r.tree, "the rendered stage prompt, which is boilerplate", { title: "Port the flavour roster" });
+  const made = await p.jobs.makeWorktree(p.r.tree, "the rendered stage prompt, which is boilerplate", { title: "Port the flavour roster", statedKind: "research" });
   assert.equal(path.basename(made.path).replace(/-[0-9a-f]{6}$/, ""), "port-the-flavour-roster");
   assert.equal(made.branch, `wtgui/${path.basename(made.path)}`);
 });

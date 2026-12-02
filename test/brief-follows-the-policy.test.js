@@ -191,7 +191,7 @@ test("an implementation tree is told to merge into its turnover branch and never
   // ---- the first turn: the panel cuts the child from its feature's turnover branch ------------------------------
   const TURNOVER = "20261128_1200_DEMO-1_the_feature";
   git(repo, ["branch", TURNOVER]);
-  const first = await jobsA.create({ prompt: "land the change on lib/jobs.js", cwd: repo, existing: false, project: "fixture", turnoverBranch: TURNOVER, branchPolicy: "allow", remote: "origin" });
+  const first = await jobsA.create({ prompt: "land the change on lib/jobs.js", cwd: repo, existing: false, project: "fixture", turnoverBranch: TURNOVER, branchPolicy: "allow", remote: "origin", kind: "implementation" });
   assert.notEqual(first.status, "failed", `the run was accepted: ${first.error || ""}`);
   const body1 = stub.last();
   assert.doesNotMatch(body1, /\[object Object\]/, `the parent is a name, never a stringified record:\n${body1}`);
@@ -257,6 +257,7 @@ test("a tree cut from a project's turnover branch records it as the parent", asy
     cwd: repo,
     existing: false,
     project: "fixture",
+    kind: "implementation",
     turnoverBranch: "dmr-7-turnover",
     branchPolicy: "allow",
     remote: "origin",

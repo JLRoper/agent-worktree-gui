@@ -200,7 +200,7 @@ test("a SPAWN line over 2,000 characters cuts a worker, is journalled, and the b
   const p = await panel(t);
   const tail = "TAIL-MARKER-THE-END-OF-THE-LONG-BRIEF";
   const filler = "Read every file under lib, in order, and say what each one does in one line. ".repeat(40);
-  const line = `SPAWN demo | ${filler}${tail}`;
+  const line = `SPAWN KIND research demo | ${filler}${tail}`;
   assert.ok(line.length > 2000, `the fixture line is over 2,000 characters (${line.length})`);
 
   await p.assistant.harvest(turn("turn-long-1", line));
@@ -234,7 +234,7 @@ test("a malformed SPAWN line journals its refusal with the reason and its length
   const p = await panel(t);
   assert.equal(p.assistant.settings.commandAudit, "off", "the panel's default: the audit is not what writes this record");
 
-  const bad = "SPAWN demo without a pipe so the grammar cannot read it";
+  const bad = "SPAWN KIND research demo without a pipe so the grammar cannot read it";
   await p.assistant.harvest(turn("turn-bad-1", bad));
 
   assert.equal(p.gw.posts.length, 0, "nothing was started");
@@ -246,7 +246,7 @@ test("a malformed SPAWN line journals its refusal with the reason and its length
   assert.match(unparsed[0].text, /turn turn-bad-1/);
   assert.match(unparsed[0].text, new RegExp(`a SPAWN line of ${bad.length} characters`), "the LENGTH of the line");
   assert.match(unparsed[0].text, /no pipe/, "the REASON it could not be read");
-  assert.match(unparsed[0].text, /SPAWN demo without a pipe/, "and the line itself, quoted");
+  assert.match(unparsed[0].text, /SPAWN (?:KIND \w+ )?demo without a pipe/, "and the line itself, quoted");
 
   // The turn's count is the second half: a reader can tell "wrote one and it was unparsed" from "wrote none".
   const counted = kinds(p.assistant, "spawn-lines");
@@ -254,7 +254,7 @@ test("a malformed SPAWN line journals its refusal with the reason and its length
   assert.match(counted[0].text, /turn turn-bad-1: 1 SPAWN line read - 0 parsed, 1 unparsed/);
 
   // A line with an empty brief is the same record, with a different reason: the grammar needs both sides of the pipe.
-  await p.assistant.harvest(turn("turn-bad-2", "SPAWN demo |"));
+  await p.assistant.harvest(turn("turn-bad-2", "SPAWN KIND research demo |"));
   const second = kinds(p.assistant, "spawn-unparsed").find((e) => /turn-bad-2/.test(e.text));
   assert.ok(second, "the second bad line also leaves a record");
   assert.match(second.text, /no brief after the pipe/);
@@ -274,7 +274,7 @@ test("a spawn asked to use a dirty or stale-base tree is refused by name, before
 
   const before = p.gw.posts.length;
   // Driven through the REAL harvest, because the line's record is half of what this row is about.
-  await p.assistant.harvest(turn("turn-dirty-1", `SPAWN IN ${dirty} | continue the work in this tree`));
+  await p.assistant.harvest(turn("turn-dirty-1", `SPAWN KIND research IN ${dirty} | continue the work in this tree`));
 
   assert.equal(p.gw.posts.length, before, "no run was posted");
   assert.equal(p.spawns().length, 0, "and no run record exists");
@@ -294,7 +294,7 @@ test("a spawn asked to use a dirty or stale-base tree is refused by name, before
 
   // The same refusal through a direct start (a card press takes this path): it throws, and the sentence is the same.
   await assert.rejects(
-    () => p.assistant.startSpawn({ existing: true, target: dirty, prompt: "continue the work in this tree" }, { source: "assistant" }),
+    () => p.assistant.startSpawn({ existing: true, target: dirty, kind: "research", prompt: "continue the work in this tree" }, { source: "assistant" }),
     (e) => {
       assert.match(e.message, /cannot take a new worker/);
       assert.ok(e.message.includes("dirty-tree"), `the refusal NAMES the tree: ${e.message}`);
@@ -309,7 +309,7 @@ test("a spawn asked to use a dirty or stale-base tree is refused by name, before
   advanceMain(p.repo, TRIVIAL_BEHIND + 1);
   assert.equal(p.repo.inDir(stale, "status", "--porcelain"), "", "the stale tree itself is clean");
 
-  await p.assistant.harvest(turn("turn-stale-1", `SPAWN IN ${stale} | carry on here`));
+  await p.assistant.harvest(turn("turn-stale-1", `SPAWN KIND research IN ${stale} | carry on here`));
   assert.equal(p.gw.posts.length, before, "the stale tree posted nothing either");
   const second = kinds(p.assistant, "spawn-refused").find((e) => /turn-stale-1|stale-tree/.test(e.text));
   assert.ok(second, `the stale refusal is a second journal line: ${JSON.stringify(p.assistant.journal.filter((e) => e.kind === "spawn-refused").map((e) => e.text))}`);
@@ -318,7 +318,7 @@ test("a spawn asked to use a dirty or stale-base tree is refused by name, before
   assert.match(second.text, new RegExp(`trails main by ${(TRIVIAL_BEHIND + 1).toLocaleString("en-US")} commits`));
 
   // A FRESH cut on the same project is unaffected: the refusal is about the tree, not about spawning.
-  const fresh = await p.assistant.startSpawn({ project: "demo", prompt: "read the notes and report what the ladder does" }, { source: "assistant" });
+  const fresh = await p.assistant.startSpawn({ project: "demo", kind: "research", prompt: "read the notes and report what the ladder does" }, { source: "assistant" });
   assert.ok(fresh?.id, "a plain SPAWN still cuts a tree of its own");
   assert.equal(p.gw.posts.length, before + 1);
 });
@@ -334,7 +334,7 @@ test("a plain SPAWN on a project whose turnover branch has landed cuts from main
 
   // A research brief: no code word, so the cut is a research tree and the implementation container is not the
   // question here. What is measured is the COMMIT the tree starts at.
-  const job = await p.assistant.startSpawn({ project: "demo", prompt: "read the notes and report what the ladder does" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ project: "demo", kind: "research", prompt: "read the notes and report what the ladder does" }, { source: "assistant" });
   assert.ok(job?.id, "the cut started a run");
 
   assert.equal(p.repo.inDir(job.cwd, "rev-parse", "HEAD"), p.repo.mergeSha, "the tree starts at main's tip, not the landed branch's");
@@ -380,7 +380,7 @@ test("a row re-issued into a dirty tree is refused by the ROW rule, and no secon
   writeQueueFile(file, added.tasks, added.nextId);
 
   await assert.rejects(
-    () => p.assistant.startSpawn({ taskId: id, project: "demo", prompt: "Convert all seven built-in ladder pipelines to PDL" }, { source: "assistant" }),
+    () => p.assistant.startSpawn({ taskId: id, project: "demo", kind: "research", prompt: "Convert all seven built-in ladder pipelines to PDL" }, { source: "assistant" }),
     (e) => {
       assert.equal(e.check, "reuse", "the spawner's own reuse refusal");
       assert.match(e.message, /ROW rule refused/);

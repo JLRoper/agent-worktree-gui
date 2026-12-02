@@ -503,55 +503,30 @@ until it is opened. Unfolded, it reads top to bottom as three things, in the ord
 Every tree the panel cuts records **one of three kinds** beside its parent, at the cut (`lib/branch-kind.js`,
 `logs/branch-parents.json`), and the kind decides where its work goes:
 
-- **turnover** - the FEATURE CONTAINER. The tree standing ON a turnover branch (`YYYYMMDD_HHMM_<phrase>`, or
-  `YYYYMMDD_HHMM_<TICKET>_<phrase>` for a real ticket), cut
-  from the project's base under the project's `turnoverPolicy`. Research and implementation trees are cut from it and
-  an implementation's work merges back into it locally. How the container itself lands is the project's own rule: the
-  panel does not invent a push or a pull request for it.
+- **turnover** - the FEATURE CONTAINER: the tree standing on a turnover branch (`YYYYMMDD_HHMM_<phrase>`, or
+  `YYYYMMDD_HHMM_<TICKET>_<phrase>` for a real ticket), cut from the project's base under the project's
+  `turnoverPolicy` and registered under the project's turnover list. A **lone turnover is this same tree**: a row whose
+  work needs no children cuts the container itself and the worker works ON it, and children may be added at any time.
+  It lands by pull request as the container.
 - **research** - a tree cut to answer a question. LOCAL ONLY: it commits, is copied out and released. It never merges,
   never pushes and never opens a pull request; a push from it can be lifted per tree.
-- **implementation** - a tree cut to change code. LOCAL ONLY too, and ALWAYS a child of a turnover branch: it merges
-  into that branch locally and never pushes without a per-tree grant.
+- **implementation** - a tree cut to change code, from the branch it merges into. LOCAL ONLY too, and it never pushes
+  without a per-tree grant. It may stand under any parent kind, and is never re-pointed at another branch.
 
-**There is no "turnover child".** A branch cut from a turnover branch - and a nested child, cut from a research or
-implementation tree - classifies research or implementation by its own brief. `planCut` never answers turnover: a brief
-that names code (a verb such as fix, add or build, a file path, a commit) is implementation, anything else is research,
-and a cut is never blocked on the question.
+**The kind is STATED on the SPAWN line, never derived.** Every SPAWN that cuts carries `KIND research|implementation|
+turnover`; a line without one is refused by name with those three words as the remedies, `planCut` only validates the
+word, and the one shape a cut refuses is **implementation at the repository root** (cut the container with
+`KIND turnover`, or name its turnover branch). A queue row may carry its own `kind`; the line governs, and a mismatch is
+refused in the row's name. A `SPAWN FROM <sha>` is refused - name the branch or the remote - and `SPAWN FROM origin/main`
+records its parent as `main`. Before a cut from main the panel fetches and compares the checkout with its upstream:
+clean and behind is fast-forwarded automatically, dirty or diverged raises the permission card with stash-and-ff,
+cut-from-remote or cancel.
 
-**An implementation asked for with a main parent** first cuts - or reuses - the feature's turnover tree under the
-project's `turnoverPolicy`, then cuts the child from it: one press, two trees, and the child's recorded parent is the
-container. Under `ask` (the default) the press parks on the permission card: the cut dialog's answer cuts both trees,
-and a spawn's auto-cut PARKS ITS QUEUE ROW on that same card, naming the record id and the card - Allow cuts the
-container and the child and starts the worker on that row, while Deny or an expiry returns the row to `queued` with
-the reason and leaves the project as it is. The ask never fails the run and never leaves a row waiting on a card
-nothing can resume. `one-per-feature` reuses the branch filed under the same task or initiative key and otherwise
-asks; `free` cuts it at once. The branch name is derived (`task 186` -> `TASK-186`), so it is a turnover branch the
-push gate and the base-ref resolver recognise without the reader typing one.
-
-**A research cut prefers a turnover parent.** On a row standing on main the cut dialog preselects the feature's
-turnover branch, with main still offered as the top-level alternative; a row on a turnover branch cuts from it, and a
-row on any other tree cuts a nested child from its own branch. The row's Kind column draws T for the container, R and
-I for the two local kinds (press R or I to lift that tree), and the chart hangs a tree under the branch it was cut
-from - so a container's research and implementation trees sit one indent under it. `Settings > Repo > Worktree kinds`
-explains the same three in the panel. The end-to-end flow - one worker per worktree, the parent as the only merger,
-the gate and one pull request after every child - is in [docs/turnover-workflow.md](docs/turnover-workflow.md).
-
-**Every cut writes the same record, the assistant's SPAWN included.** One writer (`lib/jobs.js` `rememberParent`) is
-called by the reader's cut route, by `makeWorktree` (which the assistant's spawner reaches through `Jobs.create`) and by
-the container cut, and the entry it writes carries the tree's branch, the branch it was cut from, the kind **in force**,
-which half of that kind was **stated** (`statedKind`, `null` when nobody said a word), the **inferred** kind when the
-cut derived it, `localOnly`, and `by` - who asked for the cut. A `SPAWN FROM` cut is pinned to a named ref and used to
-skip the kind question entirely, which is why its tree read "-" in the Kind column and its push met no recorded kind; it
-now derives the kind from its brief like any other cut, and one pinned to a landing branch (main) is recorded lifted,
-because that line's own paragraph already says the work lands on the remote.
-
-**A queue row can state what tree its work needs.** The row's optional `kind` (`research` or `implementation`, the two
-kinds a cut can make) is read when its SPAWN cuts and recorded as the stated kind; a row that says nothing records
-`statedKind: null` and leaves the word to the derivation, so no default ever reads as somebody's answer. Turnover is
-the container's kind and is recorded by the container's own cut, never borrowed by a child. Trees cut before this rule
-are **not** backfilled on their own: `node tools/backfill-branch-kinds.mjs` prints how many assistant-spawned trees have
-no kind and what it would write (a dry run), and `--apply` writes them through the same writer with `statedKind: null`
-and a `by` that names the backfill.
+The full model, its refusal sentences and the tests that pin them are on one page:
+[docs/tree-kinds.md](docs/tree-kinds.md). The row's Kind column draws T for the container, R and I for the two local
+kinds (press R or I to lift that tree), and the chart hangs a tree under the branch it was cut from. The end-to-end flow
+- one worker per worktree, the parent as the only merger, the gate and one pull request after every child - is in
+[docs/turnover-workflow.md](docs/turnover-workflow.md).
 
 ### Agents
 

@@ -148,15 +148,15 @@ function fileRow(a, { title, kind = null }) {
 test("a SPAWN-cut tree records the kind its row stated, and the lift finds it", async (t) => {
   const p = await panel(t);
   const row = fileRow(p.assistant, { title: "read the seams", kind: "research" });
-  await p.assistant.harvest({ id: "turn-kind-stated", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} demo | read the seams where the two halves meet`, at: Date.now(), lid: 1 }] });
+  await p.assistant.harvest({ id: "turn-kind-stated", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} KIND research demo | read the seams where the two halves meet`, at: Date.now(), lid: 1 }] });
 
   const job = [...p.jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
   assert.ok(job?.cwd, `the SPAWN cut a tree: ${JSON.stringify([...p.jobs.jobs.values()].map((j) => j.origin))}`);
   const rec = p.kindRecordOf(job.branch);
   assert.ok(rec, "a SPAWN-cut tree has a branch-parents record");
   assert.equal(rec.parent, "main", "the parent is the branch the tree was cut from");
-  assert.equal(rec.kind, "research", "the kind reads what the row said");
-  assert.equal(rec.statedKind, "research", "the record says the word was the ROW's, not the derivation's");
+  assert.equal(rec.kind, "research", "the kind reads what the line said");
+  assert.equal(rec.statedKind, "research", "the record says the word was the LINE's, not a derivation's");
   assert.equal(rec.inferredKind, undefined, "a stated kind is not also reported as inferred");
   assert.equal(rec.localOnly, true, "a research tree is local only, said on the record the push rule reads");
   assert.match(String(rec.by || ""), /assistant/, `the record names who asked for the cut: ${rec.by}`);
@@ -170,40 +170,60 @@ test("a SPAWN-cut tree records the kind its row stated, and the lift finds it", 
 });
 
 // ---- 2: a row that says NOTHING -----------------------------------------------------------------------------------
-test("a row that states no kind records statedKind: null and leaves the word to the cut's own derivation", async (t) => {
+test("a line that states no kind is refused by name, and a row with no kind is advisory only", async (t) => {
   const p = await panel(t);
-  // The project names a turnover branch, so an IMPLEMENTATION cut has a container to stand in: the container's own
-  // record says `turnover` (the one kind a container records, lib/branch-kind.js `planTurnoverContainer`), and the
-  // child's record says what the brief made it.
-  p.project.turnoverBranch = "feature/roll-up";
+  // THE LINE WITHOUT KIND IS REFUSED, before anything is cut, with the three words as the remedies. The row's silence
+  // is irrelevant: nothing derives a kind from a brief any more.
   const row = fileRow(p.assistant, { title: "fix the loader" });
   assert.equal(row.kind, null, "the row states nothing");
-  await p.assistant.harvest({ id: "turn-kind-derived", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} demo | fix the loader so it reads a missing file as empty`, at: Date.now(), lid: 1 }] });
+  await p.assistant.harvest({ id: "turn-kind-missing", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} demo | fix the loader so it reads a missing file as empty`, at: Date.now(), lid: 1 }] });
+  assert.equal([...p.jobs.jobs.values()].filter((j) => j.origin?.kind === "assistant-spawn").length, 0, "nothing was cut");
+  const refused = p.assistant.journal.filter((e) => e.kind === "spawn-refused");
+  assert.equal(refused.length, 1, `the refusal is written down: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
+  assert.match(refused[0].text, /states no KIND/);
+  assert.match(refused[0].text, /KIND research/);
+  const card = p.assistant.alerts.find((a) => a.rule === "spawn-refused" && a.status === "open");
+  assert.ok(card, "the refusal is a card the reader can see");
+  assert.match(card.detail, /KIND research/, "with the three words as the fix");
 
+  // A ROW WITH NO KIND IS ADVISORY: the line's word stands, and the record says the LINE stated it.
+  p.project.turnoverBranch = "feature/roll-up";
+  const second = fileRow(p.assistant, { title: "fix the loader again" });
+  await p.assistant.harvest({ id: "turn-kind-stated-2", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${second.id} KIND implementation demo | fix the loader so it reads a missing file as empty`, at: Date.now(), lid: 1 }] });
   const job = [...p.jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
-  assert.ok(job?.cwd, `the SPAWN cut a tree: ${JSON.stringify([...p.jobs.jobs.values()].map((j) => j.error || j.state))}`);
+  assert.ok(job?.cwd, `the second line cut a tree: ${JSON.stringify([...p.jobs.jobs.values()].map((j) => j.error || j.state))}`);
   const rec = p.kindRecordOf(job.branch);
-  assert.ok(rec, "a tree whose row said nothing still has a record");
-  assert.equal(rec.parent, "feature/roll-up", "an implementation is cut from its feature's container");
-  assert.equal(rec.statedKind, null, "nothing was stated, and the record says so rather than inventing a default");
-  assert.equal(rec.inferredKind, "implementation", "the brief names code, so the existing derivation answers implementation");
-  assert.equal(rec.kind, "implementation", "the kind IN FORCE is the derivation's, which is what the panel draws");
-  assert.equal(rec.localOnly, true);
-  assert.ok(await p.jobs.liftKind({ tree: job.cwd, branch: job.branch }), "the lift finds a derived record too (200, not 404)");
+  assert.equal(rec.parent, "feature/roll-up", "an implementation is cut from the branch it merges into");
+  assert.equal(rec.statedKind, "implementation", "the line stated it, and the record says so");
+  assert.equal(rec.inferredKind, undefined, "nothing is derived at a cut any more");
+  assert.equal(rec.kind, "implementation");
+});
+
+// ---- 2b: a mismatch between the row and the line ---------------------------------------------------------------
+test("a row that states one kind and a line that states another is refused in the row's name", async (t) => {
+  const p = await panel(t);
+  const row = fileRow(p.assistant, { title: "read the seams", kind: "research" });
+  await p.assistant.harvest({ id: "turn-kind-mismatch", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} KIND implementation demo | change the seams`, at: Date.now(), lid: 1 }] });
+  assert.equal([...p.jobs.jobs.values()].filter((j) => j.origin?.kind === "assistant-spawn").length, 0, "nothing was cut");
+  const failed = p.assistant.journal.filter((e) => e.kind === "spawn-failed");
+  assert.equal(failed.length, 1, `the mismatch is written down: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
+  assert.match(failed[0].text, new RegExp(`#${row.id} is filed as a research tree`), "the refusal names the row");
+  assert.match(failed[0].text, /the SPAWN says `KIND implementation`/, "and the line");
+  assert.match(failed[0].text, /the line governs/, "and says which one wins");
 });
 
 // ---- 3: SPAWN FROM ------------------------------------------------------------------------------------------------
 test("a SPAWN FROM cut records the branch it was cut from, with a kind, so the lift can work", async (t) => {
   const p = await panel(t);
-  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", from: "feature/roll-up", prompt: "carry the roll-up docs" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", from: "feature/roll-up", kind: "research", prompt: "carry the roll-up docs" }, { source: "assistant" });
   assert.equal(p.repo.inDir(job.cwd, "rev-parse", "HEAD"), p.repo.rollUpSha, "the tree was cut at the named branch's commit");
 
   const rec = p.kindRecordOf(job.branch);
   assert.ok(rec, "a PINNED SPAWN cut writes the record too");
   assert.equal(rec.parent, "feature/roll-up", "the parent is the branch the tree was cut from");
-  assert.equal(rec.kind, "research", "the cut answers the kind question even though it is pinned to a named ref");
-  assert.equal(rec.statedKind, null, "the line stated no kind, so none is claimed");
-  assert.equal(rec.inferredKind, "research");
+  assert.equal(rec.kind, "research", "the cut is recorded with the line's kind even though it is pinned to a named ref");
+  assert.equal(rec.statedKind, "research", "the line stated the word, so the record claims it");
+  assert.equal(rec.inferredKind, undefined, "nothing is inferred");
   assert.ok(await p.jobs.liftKind({ tree: job.cwd, branch: job.branch }), "the lift finds it (200, not 404)");
 });
 

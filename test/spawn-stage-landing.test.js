@@ -117,7 +117,7 @@ async function panel(t) {
   // The tree a stage runs in, cut the way the panel cuts one: from the checkout's own branch, which is `main`, so the
   // parent's paragraph WOULD say "push it and open a pull request" for anything that gets it.
   const cutTree = async (prompt, { turnover = null } = {}) => {
-    const job = await jobs.create({ prompt, cwd: project.path, existing: false, project: project.name, branchPolicy: "allow", remote: "github", ...(turnover ? { turnoverBranch: turnover } : {}) });
+    const job = await jobs.create({ prompt, cwd: project.path, existing: false, project: project.name, branchPolicy: "allow", remote: "github", kind: turnover ? "implementation" : "research", ...(turnover ? { turnoverBranch: turnover } : {}) });
     return { path: job.worktreePath, branch: job.branch || null };
   };
   const stageOf = (id) => PING_PONG.stages.find((stage) => stage.id === id);
