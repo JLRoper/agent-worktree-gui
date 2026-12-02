@@ -18,6 +18,8 @@
     "panel-watch": "node tools/panel-watch.mjs check",
     "changelog": "node tools/changelog.mjs",
     "changelog:check": "node tools/changelog.mjs --check",
+    "backup": "node tools/state-backup.mjs",
+    "backup:migrate": "node tools/state-backup-migrate.mjs",
     "docs:shapes": "node tools/docs-shape-scan.mjs docs AGENTS.md",
     "docs:shapes:check": "node tools/docs-shape-scan.mjs docs AGENTS.md --check",
     "docs:shapes:scrub": "node tools/docs-shape-scrub.mjs",
