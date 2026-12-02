@@ -3,18 +3,22 @@
 // children gate that refuses a container's close while a child is not in its own tree. Each refusal to close is pinned
 // here beside the close it refuses.
 import assert from "node:assert/strict";
+import path from "node:path";
 import test from "node:test";
 import { TASK_OPEN, TASK_READER_STATES, TASK_STATES, addTask, pickTask, setTaskState, settleTasks } from "../lib/assistant/queue.js";
 import { childrenOf, decorateTasks, queueCounts, queueDigest, staleVerdict } from "../lib/assistant/queue-read.js";
 
 const THREAD = "T1";
 const STARTED = "2026-12-01T10:00:00.000Z";
+// An absolute folder that belongs to no one machine: the drive root is resolved at run time, so the fixture never
+// names this host's folders in the file (a copied drive path is exactly what the pre-push guard refuses).
+const ROOT = path.resolve("/", "wt").replace(/\\/g, "/");
 const jobsDone = () => [{ id: "job-1", thread: THREAD, status: "done", startedAt: STARTED }];
 
 // A scanned turnover container: a pushed branch, a mergeable OPEN pull request, three commits behind main, cut from
 // main at 1111111. Every test overrides only the fact it is about.
 const rowOf = (over = {}) => ({
-  path: "C:/wt",
+  path: ROOT,
   branch: "20261201_2334_ROW-858_queueRowModel",
   head: "abc1234",
   behind: 3,
@@ -28,7 +32,7 @@ const rowOf = (over = {}) => ({
 });
 
 function runningTask(over = {}) {
-  const { tasks } = addTask([], { title: "land the model", thread: THREAD, worktree: "C:/wt", ...over });
+  const { tasks } = addTask([], { title: "land the model", thread: THREAD, worktree: ROOT, ...over });
   return setTaskState(tasks, 1, "running").tasks;
 }
 
@@ -130,11 +134,11 @@ test("a cached MERGED verdict whose head has moved is re-read, and a re-read tha
 test("a row with a child that is not in its tree cannot close, and the refusal names the child", () => {
   const merged = rowOf({ verdict: "MERGED", pr: { number: 7, state: "MERGED", headRefOid: "abc1234" } });
   const moved = () => ({ moved: true, why: "origin/main moved to 2222222, past the cut point 1111111" });
-  const child = { thread: "T-child", tree: "C:/wt/.worktrees/child", branch: "wtgui/child-abc123", commit: "def5678", state: "done", landed: false };
+  const child = { thread: "T-child", tree: `${ROOT}/.worktrees/child`, branch: "wtgui/child-abc123", commit: "def5678", state: "done", landed: false };
   const refused = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => merged, isLive: () => false, baseMovedFor: moved, childrenFor: () => [child] });
   assert.equal(refused.tasks[0].state, "running");
   assert.match(refused.tasks[0].reason, /not in its tree/);
-  assert.match(refused.tasks[0].reason, /C:\/wt\/\.worktrees\/child/);
+  assert.match(refused.tasks[0].reason, /\.worktrees\/child/);
   const closed = settleTasks(runningTask(), {
     jobs: jobsDone(),
     rowFor: () => merged,
@@ -161,27 +165,27 @@ test("childrenOf derives each child's thread, tree, branch, commit and state fro
   const parent = rowOf();
   const rows = [
     parent,
-    { path: "C:/wt/.worktrees/child", branch: "wtgui/child-abc123", head: "def5678", parent: parent.branch, remoteBranch: "exists" },
+    { path: `${ROOT}/.worktrees/child`, branch: "wtgui/child-abc123", head: "def5678", parent: parent.branch, remoteBranch: "exists" },
   ];
-  const tasks = [{ id: 2, title: "the child", state: "queued", thread: "T-child", worktree: "C:/wt/.worktrees/child" }];
-  const kids = childrenOf({ id: 1, worktree: "C:/wt" }, parent, { rows, jobs: [], tasks });
+  const tasks = [{ id: 2, title: "the child", state: "queued", thread: "T-child", worktree: `${ROOT}/.worktrees/child` }];
+  const kids = childrenOf({ id: 1, worktree: ROOT }, parent, { rows, jobs: [], tasks });
   assert.equal(kids.length, 1);
   assert.deepEqual(
     { thread: kids[0].thread, tree: kids[0].tree, branch: kids[0].branch, commit: kids[0].commit, state: kids[0].state, landed: kids[0].landed },
-    { thread: "T-child", tree: "C:/wt/.worktrees/child", branch: "wtgui/child-abc123", commit: "def5678", state: "queued", landed: null },
+    { thread: "T-child", tree: `${ROOT}/.worktrees/child`, branch: "wtgui/child-abc123", commit: "def5678", state: "queued", landed: null },
   );
   // A child row that reads done WITHOUT the content proof is drawn as running: its own row is not the proof.
-  const contradicted = childrenOf({ id: 1, worktree: "C:/wt" }, parent, { rows, jobs: [], tasks: [{ ...tasks[0], state: "done" }], landedFor: () => ({ landed: false, why: "absent from its parent" }) });
+  const contradicted = childrenOf({ id: 1, worktree: ROOT }, parent, { rows, jobs: [], tasks: [{ ...tasks[0], state: "done" }], landedFor: () => ({ landed: false, why: "absent from its parent" }) });
   assert.equal(contradicted[0].state, "running");
   assert.equal(contradicted[0].landed, false);
 });
 
 test("a child tree whose content is in the parent is done and carries the proof beside its state", () => {
   const parent = rowOf();
-  const rows = [parent, { path: "C:/wt/.worktrees/child", branch: "wtgui/child-abc123", head: "def5678", parent: parent.branch, remoteBranch: "exists" }];
-  const kids = childrenOf({ id: 1, worktree: "C:/wt" }, parent, {
+  const rows = [parent, { path: `${ROOT}/.worktrees/child`, branch: "wtgui/child-abc123", head: "def5678", parent: parent.branch, remoteBranch: "exists" }];
+  const kids = childrenOf({ id: 1, worktree: ROOT }, parent, {
     rows,
-    tasks: [{ id: 2, title: "the child", state: "running", thread: "T-child", worktree: "C:/wt/.worktrees/child" }],
+    tasks: [{ id: 2, title: "the child", state: "running", thread: "T-child", worktree: `${ROOT}/.worktrees/child` }],
     landedFor: () => ({ landed: true, why: "already in its parent by patch-id" }),
   });
   assert.equal(kids[0].state, "done");
