@@ -1577,7 +1577,7 @@ jobs.campaignOwnerFor = (name, key = "") =>
 // is what the restart is asked with - so the answered card rebuilds the same cut rather than a lookalike.
 // A DENY and an EXPIRY need nothing here: the record stops being pending, the row's `permission` hold reads false and
 // the queue settle returns it to `queued` with the record's reason (lib/assistant/queue.js).
-jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why = "", prompt = "", row = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
+jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why = "", prompt = "", row = null, assistantId = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
   const found = (registry.projects || []).find((p) => p && p.name === project) || null;
   const rowId = Number(row) > 0 ? Number(row) : null;
   return remoteWrites.request({
@@ -1601,6 +1601,7 @@ jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why
         key,
         branch,
         rowId,
+        assistantId,
         prompt,
         todos: Array.isArray(todos) ? todos : [],
         extra: { kind: kind || undefined, from: from || undefined, phrase: phrase || undefined },
@@ -1613,7 +1614,7 @@ jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why
 // record that GRANTS NOTHING (grants: false) - the panel is asking which way to cut, not for a push - so its three
 // answers are its own words rather than once/session/always/deny. The answer is resumed by the one route the panel's
 // permission box and the popup share; the choice is read back off the record because a resume runs after `answer()`.
-jobs.requestFreshBase = ({ project, row = null, branch = "", upstream = "", behind = 0, ahead = 0, dirty = 0, files = [], why = "", prompt = "", todos = [], kind = null, from = null, phrase = null, title = "" } = {}) => {
+jobs.requestFreshBase = ({ project, row = null, assistantId = null, branch = "", upstream = "", behind = 0, ahead = 0, dirty = 0, files = [], why = "", prompt = "", todos = [], kind = null, from = null, phrase = null, title = "" } = {}) => {
   const found = (registry.projects || []).find((p) => p && p.name === project) || null;
   const rowId = Number(row) > 0 ? Number(row) : null;
   const id = `rw_fresh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -1645,7 +1646,7 @@ jobs.requestFreshBase = ({ project, row = null, branch = "", upstream = "", behi
       // starts at the tip the reader was shown. `stash-ff` leaves the fresh checkout as the parent, so no FROM is added.
       if (choice === "cut-from-remote") extra.from = upstream || `origin/${branch || "main"}`;
       else if (from) extra.from = from;
-      const started = await resumeRowAfterAsk({ assistant, rowId, project, prompt, todos, extra });
+      const started = await resumeRowAfterAsk({ assistant, rowId, assistantId, project, prompt, todos, extra });
       return { ok: Boolean(started.ok), choice, stash: applied.stash || null, sha: applied.sha || null, row: rowId, started, error: started.ok ? "" : started.error || "" };
     },
   });

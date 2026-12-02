@@ -45,6 +45,16 @@ a tree that already stands: it may state the word, and a record with a different
 tree keeps the kind it was cut with. The reader's own **New agent** card states `research` for them: it has no kind
 control, and a card's run is a tree of its own that never lands unbidden.
 
+**The `<task id>` is read against the asking assistant's queue, and no other.** A row id is a number in ONE
+assistant's queue, so `#872` in Assistant #3's queue and `#872` in Assistant #2's queue are two different tasks with
+two different trees. A cutting line resolves its id in the queue of the assistant whose turn wrote it; a line naming
+an id its own queue does not hold is refused by name, and the refusal prints the row and the tree of every queue that
+does hold it, so a reader can see which tree the line would have taken. An id that cannot be scoped (an assistant the
+panel does not have, or none named at all) never chooses a tree. The same rule follows the id past the line: the
+permission card a turnover or fresh-base cut parks on restarts the asking assistant's row, a replayed SPAWN reads its
+debt's row from the queue that wrote it, and the project-wide campaign key `task <id>` is refused when the container
+it names is recorded by another assistant's row rather than cutting into that tree.
+
 A container branch named on the cut (`turnoverBranch`) is the answer, not a question: the project's turnover policy has
 nothing left to ask. A cut on a project with no recorded turnover policy is free, exactly as its branch policy is.
 

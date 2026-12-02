@@ -113,7 +113,7 @@ function panel(t, { policy = "ask", branches = [] } = {}) {
   // THE CARD, wired exactly as server.js wires it: the resume is the real `allowTurnoverAsk`, handed the project's
   // checkout, its base and the row the cut named.
   let asked = 0;
-  jobs.requestTurnoverBranch = ({ project: name, key = "", branch = "", policy: said = "", prompt = "", row = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
+  jobs.requestTurnoverBranch = ({ project: name, key = "", branch = "", policy: said = "", prompt = "", row = null, assistantId = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
     asked += 1;
     return remoteWrites.request({
       kind: "turnover",
@@ -125,7 +125,7 @@ function panel(t, { policy = "ask", branches = [] } = {}) {
       description: `this project's turnover policy is ${said}, so a new turnover branch waits for you.`,
       allowed: ["once", "deny"],
       grants: false,
-      resume: async () => allowTurnoverAsk({ assistant, jobs, repoDir: r.dir, project: name, mainBranch: "main", key, branch, rowId: row, prompt, todos, remember, extra: { kind, from, phrase } }),
+      resume: async () => allowTurnoverAsk({ assistant, jobs, repoDir: r.dir, project: name, mainBranch: "main", key, branch, rowId: row, assistantId, prompt, todos, remember, extra: { kind, from, phrase } }),
     });
   };
   // One queued row, in the queue the panel seeds for Assistant #1 at boot.
