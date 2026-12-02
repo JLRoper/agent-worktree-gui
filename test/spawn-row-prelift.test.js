@@ -5,21 +5,20 @@
 // `kind: "research"` with `lifted: true`. What is new here is WHEN it is written - at the cut, for a SPAWN line that
 // named a task id - and WHY it is written: `preLiftedBy: "row <id>"` names the row, so a later reader can tell a panel
 // pre-lift from a person's lift (which writes no preLiftedBy). THE PRE-LIFT IS NOT A GRANT: lib/push-permissions.js
-// `treeKindRefusal` refuses a non-turnover tree's push or landing whether the lift was the panel's or nobody's; only
-// the reader's own lift (lifted and no preLiftedBy) makes a local-only tree behave as a turnover tree.
+// `treeKindRefusal` refuses a non-turnover tree's push or landing whether the lift was the panel's or nobody's, and
+// lib/jobs.js renders the kind's own keeping paragraph (`readerLifted`); only the reader's own lift (lifted and no
+// preLiftedBy) makes a local-only tree behave as a turnover tree - for the push gate AND for the paragraph.
 //
-// Three cases, and they are the three the rule has:
+// Four cases, and they are the four the rule has:
 //
 //   1. a SPAWN carrying a row: record `research` + `lifted: true` + `preLiftedBy: "row N"`, `made.localOnly` false,
-//      the guard installed with the ordinary controls (not marked "started to land"), and the worker still handed the
-//      parent's own LANDING paragraph;
+//      the guard installed with the ordinary controls (not marked "started to land"), the worker handed the KIND's own
+//      paragraph with its hold, the push refused by name - and, once a person lifts it, both of those flip;
 //   2. a SPAWN naming no row: exactly what it was - `research` and unlifted, no preLiftedBy;
 //   3. a tree cut by hand (no SPAWN at all): `research` and unlifted, and a person's lift later writes `lifted` with
-//      no preLiftedBy.
-//
-// A fourth pins the boundary: a row SPAWN cut from a TURNOVER branch classifies by its brief like any other child -
-// the branch is the feature CONTAINER, never the child's kind - and a row SPAWN still records a pre-lift, which the
-// kind gate does not treat as the reader's grant.
+//      no preLiftedBy;
+//   4. a row SPAWN cut from a TURNOVER branch classifies by its brief like any other child - the branch is the feature
+//      CONTAINER, never the child's kind - and its pre-lift is still not the reader's grant.
 //
 // Driven through the REAL assistant spawn path (`startSpawn`), the REAL spawner (lib/features/spawn.js
 // `assistantSpawnRun`), the REAL `Jobs.create`/`makeWorktree` and a real repository. A stub gateway only accepts the
@@ -35,6 +34,7 @@ import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
 import { createSpawn } from "../lib/features/spawn.js";
 import { Jobs } from "../lib/jobs.js";
+import { pushPermissionFor, readerLifted, resolvePushPermissions } from "../lib/push-permissions.js";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
 const email = ["tester", "example.invalid"].join(String.fromCharCode(64));
@@ -177,11 +177,48 @@ test("a SPAWN carrying a queue row cuts a research tree that is already lifted, 
   // so the push meets the project's permission box (or policy) rather than a blanket allow.
   assert.deepEqual(p.guardLandings, [false], "a pre-lifted cut is not a run started to land");
 
-  // The worker is still told what the parent's own paragraph says: a cut from main pushes and opens a PR, under this
-  // tree's controls - the instruction does not become the blanket "WILL LAND" of the merge flow.
+  // THE PRE-LIFT IS NOT A PUSH GRANT (row 860). The record reads lifted, but a person never said it: the push gate
+  // still REFUSES it by name, and the paragraph the worker is handed is the kind's own - the hold, never the parent's
+  // "push it and open a pull request". Both halves ask the record, one reader each.
+  const asking = resolvePushPermissions(p.project, {});
+  const judgement = (record) =>
+    pushPermissionFor(asking, {
+      branch: job.branch,
+      isNew: true,
+      tree: job.cwd,
+      kind: record.kind,
+      lifted: record.lifted === true,
+      preLiftedBy: record.preLiftedBy || null,
+    });
+  assert.equal(readerLifted(rec), false, "the panel's pre-lift is not the reader's answer");
+  const held = judgement(rec);
+  assert.equal(held.permission, "refuse", `a pre-lifted tree's push is refused, not parked: ${held.reason}`);
+  assert.match(held.reason, /pre-lifted by row /, "and the refusal names the row that pre-lifted it");
   const brief = p.gw.last();
-  assert.match(brief, /cut from `main` - a landing branch/);
+  assert.match(brief, /This is a research tree/, "the kind's own paragraph is the one the worker reads");
+  assert.match(brief, /A push from this tree is the reader's to grant, never part of this landing/, "which carries its hold");
+  assert.doesNotMatch(brief, /cut from `main` - a landing branch/, "the pre-lift does not borrow the landing branch's paragraph");
   assert.doesNotMatch(brief, /^WILL LAND:/m, "the merge flow's paragraph is not what a row SPAWN gets");
+
+  // THE PRESS IS THE READER'S ANSWER: the lift the page's confirm writes (the route calls `jobs.liftKind`) clears the
+  // pre-lift, adds NO new key to the record, and both answers flip. test/kind-lift-press.test.js proves the page's
+  // guard reaches this writer; this is the write it makes.
+  const before = { ...rec };
+  const lifted = await p.jobs.liftKind({ tree: job.cwd, branch: job.branch });
+  assert.equal(lifted.lifted, true, "the record stays lifted");
+  assert.equal("preLiftedBy" in lifted, false, "and stops reading as the panel's pre-lift");
+  for (const k of Object.keys(lifted)) assert.ok(k in before, `the lift writes no new key (${k} is new)`);
+  const onDiskLifted = Object.values(p.book()).find((r) => slash(r.tree) === slash(job.cwd));
+  assert.equal(onDiskLifted.lifted, true);
+  assert.equal("preLiftedBy" in onDiskLifted, false, "the file on disk keeps the reader's answer too");
+  assert.equal(readerLifted(lifted), true);
+  assert.equal(judgement(lifted).permission, "ask", "a reader-lifted tree's push meets the ordinary controls");
+
+  // A later run in the same tree reads the flipped record: the parent's paragraph, no hold.
+  await p.jobs.create({ prompt: "follow-up in the same tree", cwd: job.cwd, existing: true, project: "demo" });
+  const after = p.gw.last();
+  assert.match(after, /cut from `main` - a landing branch/, `an explicit lift flips the paragraph: ${after}`);
+  assert.match(after, /push it and open a pull request/);
 });
 
 // ---- 2: a SPAWN that names no row -------------------------------------------------------------------------------
@@ -244,5 +281,8 @@ test("a SPAWN carrying a row from a turnover branch classifies by its brief, nev
   assert.equal(rec.lifted, true, "a row SPAWN pre-lifts the local-only kind");
   assert.equal(rec.preLiftedBy, `row ${task.id}`, "and the record says which row pre-lifted it");
   assert.deepEqual(p.guardLandings, [false]);
-  assert.match(p.gw.last(), /this project's turnover branch/, "and the worker is still told to roll up locally");
+  // THE PRE-LIFT DOES NOT BORROW THE PARENT'S PARAGRAPH: the kind's own rule is the one the worker reads, and the
+  // push it mentions is the reader's to grant. A turnover parent changes the parent, not the pre-lift.
+  assert.match(p.gw.last(), /This is a research tree/, "the worker gets the kind's own paragraph, not the parent's roll-up");
+  assert.match(p.gw.last(), /A push from this tree is the reader's to grant/, "which carries the pre-lift's hold");
 });

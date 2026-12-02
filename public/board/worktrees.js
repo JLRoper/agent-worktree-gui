@@ -720,7 +720,13 @@ function showKindConfirm(key, trigger = null) {
   const kind = String(row.branchKind || "").toLowerCase();
   // BOTH LOCAL KINDS LIFT, and only those: a turnover tree is the feature container, so it has no local-only kind.
   if (kind !== "research" && kind !== "implementation") return;
-  if (row.branchKindLifted === true) return;
+  // ONLY A LIFT THE READER ALREADY GAVE IS DONE. `branchKindPreLiftedBy` is what makes `branchKindLifted` a panel
+  // pre-lift (a SPAWN row's line) rather than a person's answer - and the row keeps its letter and its button for
+  // exactly that case (public/board/project-row.js `kindMarkHtml`). Returning on the bare flag swallowed the press on
+  // a pre-lifted tree, which is the one tree whose letter is still a button. A record carrying the pre-lift answers
+  // with the ordinary question, and the lift it writes is the reader's own.
+  const preLifted = String(row.branchKindPreLiftedBy || "").trim();
+  if (row.branchKindLifted === true && !preLifted) return;
   closeKindConfirm(key);
   const el = document.createElement("tr");
   el.className = "row-confirm row-kind-confirm";
