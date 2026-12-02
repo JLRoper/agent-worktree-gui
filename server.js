@@ -137,6 +137,10 @@ import { Initiatives, normTreePath } from "./lib/initiatives.js";
 // The board's tag registry (lib/initiative-tags.js): the vocabulary an initiative's `tagIds` resolve against, in its own
 // state file beside initiatives.json so a rename of one chip never rewrites a card.
 import { InitiativeTags } from "./lib/initiative-tags.js";
+// The board-wide links registry (lib/links.js): one record per normalised url, carrying the initiatives it belongs to
+// and each initiative's own order. The initiative pane reads its subset from it, so the two surfaces cannot drift.
+import { Links, migrateLinksOnBoot } from "./lib/links.js";
+import { LINKS_PATH, createLinksRoutes } from "./routes/links.js";
 import { INITIATIVES_PATH, createInitiativesRoutes } from "./routes/initiatives.js";
 // The waves of work: an ordered, gated group of tasks inside one initiative (lib/waves.js), in their own store
 // keyed by initiative id. This slice is a READ: the lane in the Initiatives tab, and one GET beside it.
@@ -2527,7 +2531,14 @@ const locks = new Locks({ file: config.locksFile, log });
 // The registry is built first because the initiative store refuses an unknown tag id BY NAME: the door that stores a
 // card's `tagIds` is the one that checks them, so no route can bypass the check.
 const initiativeTags = new InitiativeTags({ file: config.initiativeTagsFile, log });
-const initiatives = new Initiatives({ file: config.initiativesFile, log, tags: initiativeTags });
+// THE BOARD-WIDE LINKS REGISTRY, built before the initiatives because the initiative store delegates its links section
+// to it. One row per normalised url, each carrying the initiatives it belongs to and their own order.
+const links = new Links({ file: config.linksFile, log });
+const initiatives = new Initiatives({ file: config.initiativesFile, log, tags: initiativeTags, links });
+// THE ONE-TIME FOLD, dry run first and then applied: every initiative's per-initiative links become records in the
+// registry, keyed by normalised url, with the per-initiative order kept. `migratedFrom` makes a second boot a no-op;
+// a links file that cannot be read is reported and left exactly as it is (the store refuses every write).
+migrateLinksOnBoot({ links, initiatives, log });
 // The waves of work (lib/waves.js): a sibling store keyed by initiative id, so neither document rewrites the other.
 // It has no writer in this slice - the lane and GET /api/waves only read it - and it keeps the initiative store's
 // refuse-not-repair rule the day a write route arrives.
@@ -2736,6 +2747,10 @@ async function readWaveEvidence({ tasks = [], rowFor = () => null, paths = [], c
   });
 }
 
+// THE INITIATIVES READ'S MEMO, DROPPED BY A LINK WRITE. The board-wide links registry and the Initiatives tab draw the
+// same records, and the tab's read is a memo (routes/initiatives.js cachedView). The handler is held here so the links
+// route's onChange can drop it; it is assigned the moment the prefix table exists, before any request can arrive.
+let dropInitiativesView = () => {};
 const PREFIX_MOUNTS = [
   // Storage & cleanup (routes/maintenance.js): the one read beside the Settings tab, and the one bounded clean. Its
   // keep list is the same one the existing Clean scratch button uses — this checkout, the config's folder, the panel's
@@ -2868,6 +2883,28 @@ const PREFIX_MOUNTS = [
       log,
     }),
   },
+  // The board-wide links registry (routes/links.js): the one read the Links tab draws and the writes it makes - add,
+  // amend, put away (soft), restore, detach one initiative's chip, and the migration's dry run. The registry and the
+  // initiative store are this file's, so both travel in beside the transport helpers; the module owns the wire shape.
+  {
+    prefix: LINKS_PATH,
+    handles: createLinksRoutes({
+      links,
+      initiatives,
+      getConfig: () => config,
+      sendJson,
+      readBody,
+      authorised,
+      // A link is a board fact: the tab takes the answer it was given, the Initiatives tab's own Links sections (which
+      // read the same registry) must not answer from the memo folded before the write, and the snapshot is refreshed
+      // so the chart and every other surface agree on the next paint.
+      onChange: () => {
+        dropInitiativesView();
+        broadcastSnapshot();
+      },
+      log,
+    }),
+  },
   // The waves of work: the lane's own read and the four writes that author one (routes/waves.js). The store, the
   // initiative store (the 404 on an unknown initiative), the tier's config and the permission box are this file's, so
   // they travel in beside the transport helpers; the module owns the paths, the wire shape and the question's wording.
@@ -2951,6 +2988,9 @@ const PREFIX_MOUNTS = [
   // gone. The route owns the wire shape and the status codes; the daemon work is the module's.
   { prefix: CONTAINERS_PATH, handles: createContainerRoutes({ getConfig: () => config, sendJson, readBody, authorised, log }) },
 ];
+// The initiatives handler is the one place the links route's onChange reaches: its memo is dropped whenever a link is
+// written, so the Initiatives tab's own Links sections answer from the registry as it is now, not as it was folded.
+dropInitiativesView = PREFIX_MOUNTS.find((mount) => mount.prefix === INITIATIVES_PATH)?.handles?.dropView || (() => {});
 // The reset's route: the gateway client, the store path and the single-flight map live in that module; this file only
 // hands the same transport helpers to it and mounts it below.
 const resetRoutes = createResetRoutes({ assistant, config, sendJson, readBody, authorised });

@@ -163,3 +163,68 @@
 .as-qmove-pop[hidden] { display: none; }
 .as-qmove-pop .as-qmove-pick { text-align: left; font-size: 11px; padding: 4px 8px; border: 0; background: transparent; color: var(--text); border-radius: 5px; }
 .as-qmove-pop .as-qmove-pick:hover { background: #20262f; }
+
+/* ---- the Links tab: one board-wide registry ------------------------------------------------------
+   One row per normalised url. The name is the anchor, the description sits under it, the url is a muted
+   one-line button that copies, the kind is a chip and every initiative the row belongs to is a chip that
+   filters the tab (a second press opens that initiative's pane). The search box is above the list with the
+   result count and the filter's clear-x, and both are the tab's own narrowings, so neither touches a store. */
+#as-links .links-shell { padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+#as-links .links-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+#as-links .links-toolbar h4 { margin: 0; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--dimmer); }
+#as-links .links-toolbar h4 .as-hint { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+#as-links .links-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+#as-links .links-searchrow { display: flex; align-items: center; gap: 6px; }
+#as-links .links-search { flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 8px; font: 11.5px/1.4 var(--mono); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; }
+#as-links .links-search:focus { outline: none; border-color: var(--tab-accent); }
+#as-links .links-clearx { flex: 0 0 auto; width: 26px; height: 26px; padding: 0; line-height: 1; font-size: 12px; }
+#as-links .links-clearx[disabled] { opacity: .35; }
+#as-links .links-count { flex: 0 0 auto; font-size: 11px; color: var(--dimmer); white-space: nowrap; }
+#as-links .links-filterline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
+#as-links .links-filterline .chip.is-on { border-color: var(--tab-accent); color: var(--tab-accent); }
+#as-links .links-status { font-size: 11.5px; color: var(--text); overflow-wrap: anywhere; }
+#as-links .links-status.is-bad { color: #ffb4ac; }
+#as-links .links-list { display: flex; flex-direction: column; gap: 6px; }
+#as-links .links-row { border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); padding: 7px 9px; }
+#as-links .links-row.is-away { opacity: .72; }
+#as-links .links-row-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+#as-links .links-name { flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+#as-links .links-name:hover { text-decoration: underline; }
+#as-links .links-when { flex: 0 0 auto; font-size: 10.5px; color: var(--dimmer); white-space: nowrap; }
+#as-links .links-desc { margin: 3px 0 0; font-size: 11.5px; color: var(--dim); overflow-wrap: anywhere; }
+#as-links .links-row-foot { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+#as-links .links-row-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; margin-top: 4px; }
+#as-links .links-url { flex: 1 1 180px; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; font-size: 10.5px; color: var(--dimmer); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: copy; }
+#as-links .links-url:hover { color: var(--dim); text-decoration: underline; }
+#as-links .links-url.is-copied { color: var(--tab-accent); }
+#as-links .links-chips { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+#as-links .links-initchip { cursor: pointer; }
+#as-links .links-initchip.is-on { border-color: var(--tab-accent); color: var(--tab-accent); background: var(--tab-raised); }
+#as-links .links-initchip.is-away { opacity: .7; }
+#as-links .links-noinit { color: var(--dimmer); font-style: italic; }
+#as-links .links-row-actions { display: flex; gap: 4px; margin-left: auto; }
+#as-links .links-row-actions button { height: 22px; padding: 0 7px; font-size: 10.5px; }
+#as-links .links-row-actions button.is-armed { color: var(--amber); border-color: var(--amber); }
+#as-links .links-form { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; background: var(--panel-2); }
+#as-links .links-form-row { display: flex; gap: 6px; }
+/* `.as-group input[type="text"]` is the panel's own rule (flex 1 1 250px, min-width 250px), and in a COLUMN form that
+   grows an input to fill the height: this block wins on the id and pins every field to its own height and width. */
+#as-links .links-form input[type="text"] { flex: 0 0 auto; min-width: 0; height: 26px; padding: 0 8px; font: 11.5px/1.4 var(--mono); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+#as-links .links-form .links-form-row input[type="text"] { flex: 1 1 0; }
+#as-links .links-field-desc { width: 100%; }
+#as-links .links-form input[type="text"]:focus { outline: none; border-color: var(--tab-accent); }
+#as-links .links-form input[type="text"]::placeholder { color: var(--dimmer); }
+#as-links .init-link-kinds { display: flex; gap: 4px; flex-wrap: wrap; }
+#as-links .init-link-kind { position: relative; display: inline-flex; }
+#as-links .init-link-kind input { position: absolute; opacity: 0; pointer-events: none; }
+#as-links .init-link-kind .chip { cursor: pointer; }
+#as-links .init-link-kind input:checked + .chip { border-color: var(--tab-accent); color: var(--tab-accent); background: var(--tab-raised); }
+#as-links .init-link-kind input:focus-visible + .chip { outline: 2px solid var(--tab-accent); outline-offset: 1px; }
+#as-links .links-picks { display: flex; gap: 4px; flex-wrap: wrap; max-height: 96px; overflow: auto; }
+#as-links .links-pick { position: relative; display: inline-flex; cursor: pointer; }
+#as-links .links-pick input { position: absolute; opacity: 0; pointer-events: none; }
+#as-links .links-pick.is-on { border-color: var(--tab-accent); color: var(--tab-accent); background: var(--tab-raised); }
+#as-links .links-pick input:focus-visible + span { outline: 2px solid var(--tab-accent); outline-offset: 1px; }
+#as-links .init-link-write-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#as-links .init-link-write-row button { height: 24px; padding: 0 9px; font-size: 11px; }
+#as-links .links-empty { margin: 6px 0; }

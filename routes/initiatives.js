@@ -410,7 +410,7 @@ export function createInitiativesRoutes({
     archiveBlockers,
   });
 
-  return async function initiativesRoutes(req, res, route, url) {
+  const initiativesRoutes = async function initiativesRoutes(req, res, route, url) {
     if (route !== INITIATIVES_PATH && !route.startsWith(`${INITIATIVES_PATH}/`)) return false;
     const config = getConfig() || {};
     const params = url?.searchParams || new URL(req.url || "/", "http://127.0.0.1").searchParams;
@@ -418,4 +418,10 @@ export function createInitiativesRoutes({
     // parse and every write. The guard above keeps the prefix this file's; the read is the memo it built.
     return writes(req, res, route, url, config, params);
   };
+  // THE MEMO IS DROPPED BY A WRITE ON ANOTHER PREFIX TOO. The board-wide links registry answers its own writes, and
+  // the Initiatives tab draws the same links: without this hook a link saved from the Links tab would be missing from
+  // an initiative's own section until the memo's two-second staleness expired, which is exactly the drift the one
+  // registry exists to prevent. The composition root calls this from the links route's onChange.
+  initiativesRoutes.dropView = dropView;
+  return initiativesRoutes;
 }

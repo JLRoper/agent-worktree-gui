@@ -1326,9 +1326,10 @@
         <div class="ha-search-list" id="ha-search-list" role="group" aria-label="hot agent results"></div>
         <div class="ha-search-more mono" id="ha-search-more"></div>
       </div>
-      <!-- The float's own row: the assistant sessions — each one a real agent thread of its own — and the three
-           panes that belong to the PANEL rather than to one session: the ROLE library, the sentry's Watchdog, and
-           the Matrix/Element BRIDGE (one agent, no worktree, no queue of its own). Everything that is about ONE
+      <!-- The float's own row: the assistant sessions — each one a real agent thread of its own — and the four
+           panes that belong to the PANEL rather than to one session: the ROLE library, the sentry's Watchdog,
+           the Matrix/Element BRIDGE (one agent, no worktree, no queue of its own) and the LINKS registry (every
+           reference the board keeps, one row per url). Everything that is about ONE
            assistant — its card, its settings, its queue, its trees, its alerts, watches, messages and pad — is a
            sub-tab of that assistant's own tab. Only Assistant #1 is in this markup: the rest come from the
            assistant records the server sends, and the painter adds a button and a pane for each — so a second
@@ -1339,6 +1340,7 @@
         <button type="button" data-as-tab="initiatives" title="the big pieces of work: a title, a description and the worktrees behind each one, grouped by project. One initiative may span several projects and several assistants, and a tree with no initiative is normal - nothing is enforced. The chart's Initiative column is fed from this same store, and adding or removing a tree asks you first">Initiatives</button>
         <button type="button" data-as-tab="watchdog" title="the panel's watchdog — the sentry's own switches (watching, the command audit's journal), the pass clock, every rule's escalation level and the bar it fires on. ONE value for the whole panel: an assistant's own settings are in that assistant's Settings tab">Watchdog</button>
         <button type="button" data-as-tab="bridge" title="the Matrix/Element bridge — an agent with NO worktree and NO queue: it talks to you on your phone and files work into an assistant's queue. Connection (pid, bridge.env PATH only, room, senders, last send and receive), the last messages, the policy you write for it, and its alerts. It is not a session's pane: there is one bridge for the panel">Bridge</button>
+        <button type="button" data-as-tab="links" title="every reference the board keeps, in ONE registry: one row per url with its name, description, kind and the initiatives it belongs to. Search is case-insensitive over name, description and url with * as a wildcard; a chip press filters the tab to that initiative, a second press opens its pane; Put away is soft">Links</button>
       </div>
       <!-- The session's own row, under the assistant's tabs: everything that belongs to the ONE assistant the top row
            has selected. Chat is the card you talk to, Settings how it behaves, Queue and Worktrees the work it is
@@ -1374,6 +1376,9 @@
         <!-- The Bridge tab's markup is a frame only: public/assistant.js paints its six sections from
              GET /api/matrix/status, and its policy box from the same answer's `policy`. -->
         <section class="as-pane hidden" data-pane="bridge" id="as-bridge"></section>
+        <!-- The Links tab: the board-wide registry page, painted whole from GET /api/links by public/assistant.js.
+             Board-wide like the Bridge, so it is a LIST and not a session's sub-tab. -->
+        <section class="as-pane hidden" data-pane="links" id="as-links"></section>
       </div>
       <!-- The rail's one grab: the edge it shares with the board. A docked column is sized on that edge, so there
            is one band here rather than the eight a floating window needed. -->
@@ -1555,6 +1560,12 @@
        Published on globalThis as `wtLinkAdd`; test/link-add.test.js imports this same file. Loaded before
        assistant.js, which draws the form and the folded card's count from it. -->
   <script src="/core/link-add.js"></script>
+  <!-- THE LINKS TAB'S TWO PURE RULES. `wtLinkSearch` is the box's meaning: a case-insensitive contains over name,
+       description and url with `*` as a wildcard anywhere (public/core/link-search.js). `wtLinksTab` is the chip's
+       two-step press and the result count (public/core/links-tab.js). Both are loaded before assistant.js and both
+       are imported by a test, so the painter cannot quietly change what either means. -->
+  <script src="/core/link-search.js"></script>
+  <script src="/core/links-tab.js"></script>
   <!-- How fast a run's output reaches the reader's eyes: the word pacer (a paragraph typing out) and the line gate
        (whole lines walking into a console), both driven from app.js by the two Settings > Display rows. Published
        on globalThis as `wtType`; test/type-stream.test.js imports this same file. -->

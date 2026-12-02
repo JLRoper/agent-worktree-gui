@@ -23,8 +23,9 @@ after(stopBootedPanels);
 const sandbox = mkdtempSync(path.join(tmpdir(), "wag-initiative-links-route-"));
 after(() => rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
 const initiativesFile = path.join(sandbox, "logs", "initiatives.json");
+const linksFile = path.join(sandbox, "logs", "links.json");
 
-const panel = await boot({ dir: sandbox, config: { initiativesFile } });
+const panel = await boot({ dir: sandbox, config: { initiativesFile, linksFile } });
 after(() => panel.stop());
 const base = panel.base;
 
@@ -43,11 +44,18 @@ const get = async (route) => {
   const r = await fetch(`${base}${route}`);
   return { status: r.status, json: await r.json() };
 };
-const stored = () => JSON.parse(readFileSync(initiativesFile, "utf8"));
 const cardOf = (doc, id) => (doc.initiatives || []).find((i) => i.id === id);
+// THE ONE REGISTRY IS THE STORE NOW. A row belongs to an initiative through its membership, and its position is the
+// membership's own `order`; this projects exactly what the pane draws, in the pane's order.
 const linksOf = (id) => {
-  const rec = (stored().initiatives || []).find((i) => i.id === id);
-  return Array.isArray(rec?.links) ? rec.links : [];
+  const doc = JSON.parse(readFileSync(linksFile, "utf8"));
+  return (Array.isArray(doc.links) ? doc.links : [])
+    .filter((l) => !l.archivedAt && (Array.isArray(l.initiatives) ? l.initiatives : []).some((m) => m.id === id))
+    .map((l) => {
+      const member = l.initiatives.find((m) => m.id === id);
+      return { ...l, title: l.name, order: member.order };
+    })
+    .sort((a, b) => a.order - b.order);
 };
 
 const JIRA = "https://jira.prog.sefl.com/browse/DMR-39015";
@@ -107,13 +115,14 @@ test("POST refuses a missing kind, a foreign kind and a non-http url - by name, 
   assert.equal(linksOf(initId).length, 1, "only the first link is in the store");
 });
 
-test("a second paste of the same url is not a second row: changed false, duplicate true, the row kept", async () => {
+test("a second paste of the same url is not a second row: the row is kept and the newest wording wins", async () => {
   const out = await send("POST", `/api/initiatives/${initId}/links`, { title: "the ticket again", url: JIRA, kind: "ticket" });
   assert.equal(out.status, 200, out.text);
-  assert.equal(out.json.changed, false);
+  assert.equal(out.json.changed, true, "the newest name is a change, and it wins");
   assert.equal(out.json.duplicate, true);
   assert.equal(out.json.link.id, ticketId);
   assert.equal(linksOf(initId).length, 1);
+  assert.equal(linksOf(initId)[0].title, "the ticket again");
 });
 
 let prId = "";
@@ -173,7 +182,8 @@ test("the section is per initiative, and an unknown initiative is a 404 on all f
   const onOther = await get("/api/initiatives");
   assert.deepEqual(cardOf(onOther.json, otherId).links, [], "the other card has none of this section");
   const wrong = await send("POST", `/api/initiatives/${otherId}/links`, { title: "on the other", url: JIRA, kind: "ticket" });
-  assert.equal(wrong.status, 201, wrong.text);
+  assert.equal(wrong.status, 200, wrong.text);
+  assert.equal(wrong.json.duplicate, true, "the url already had a row, and this press added a chip to it");
   assert.equal(linksOf(initId).length, 1, "writing on one card never touches another");
   assert.equal(linksOf(otherId).length, 1);
 
