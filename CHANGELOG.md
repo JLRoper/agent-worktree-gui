@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.209.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.209.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-891 releases from v0.1.0 (2026-10-20) to v1.209.3 (2026-12-01), 3117 commits between the tags. Every release is anchored by an
+892 releases from v0.1.0 (2026-10-20) to v1.209.4 (2026-12-01), 3124 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.209.4 — 2026-12-01 · 7 commits
+
+[`bcea76c`](https://github.com/JLRoper/agent-worktree-gui/commit/bcea76c721d684d2c70f0a92fc90296b24395d05) · [compare v1.209.3...v1.209.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.3...v1.209.4)
+
+### Docs & tests
+
+- docs: render the changelog - 891 releases ([`8821344`](https://github.com/JLRoper/agent-worktree-gui/commit/8821344e49396432ec82bf3a05e74a9b6bec3397))
+
+### Other
+
+- the project bar labels the base, not the tree's kind ([`bfe2f3e`](https://github.com/JLRoper/agent-worktree-gui/commit/bfe2f3e0d195db5b7a7e45f956cbc7f7defae130))
+- tests and the page gate read the base's words, and a save stores no new key ([`17de71e`](https://github.com/JLRoper/agent-worktree-gui/commit/17de71e6e09dce19172bf915a8c312612b7fcebd))
+- the page gate proves the base: 106 checks, no stale bar assertions ([`8b5892c`](https://github.com/JLRoper/agent-worktree-gui/commit/8b5892c00947b01ddc81dfff6963942c123a2897))
+- re-pin the css split for the base class rename ([`599e05e`](https://github.com/JLRoper/agent-worktree-gui/commit/599e05eb1e23d78cff8143ce39dea202e11da2be))
+- Report a cut refused by policy as a refusal, not a worktree fault ([`8ca0c35`](https://github.com/JLRoper/agent-worktree-gui/commit/8ca0c35e8cdda9ec21397ee4bc51e70af5b20cb9))
+- chore: 1.209.4 - the version this landing carries ([`bcea76c`](https://github.com/JLRoper/agent-worktree-gui/commit/bcea76c721d684d2c70f0a92fc90296b24395d05))
 
 ## v1.209.3 — 2026-12-01 · 3 commits
 
