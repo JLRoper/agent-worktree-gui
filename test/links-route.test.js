@@ -193,7 +193,7 @@ test("an add from the tab files one row under several initiatives, and an add wi
 
 test("file: and javascript: urls and a missing kind are refused at the door, and nothing is written", async () => {
   const before = readFileSync(linksFile, "utf8");
-  for (const url of ["file:///C:/secrets.txt", "javascript:alert(1)"]) {
+  for (const url of ["file:///etc/passwd", "javascript:alert(1)"]) {
     const out = await send("POST", "/api/links", { name: "bad", url, kind: "ticket" });
     assert.equal(out.status, 400, `${url}: ${out.text}`);
     assert.equal(out.json.ok, false);

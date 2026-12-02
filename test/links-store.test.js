@@ -203,7 +203,7 @@ test("the migration is idempotent and every dry run names the rows it would chan
 test("file: and javascript: urls, a missing kind and a foreign kind are refused by name", (t) => {
   const box = sandbox(t);
   const { links } = box.make();
-  for (const url of ["file:///C:/secrets.txt", "javascript:alert(1)", "ftp://example.test/x", "not a url"]) {
+  for (const url of ["file:///etc/passwd", "javascript:alert(1)", "ftp://example.test/x", "not a url"]) {
     const out = links.add({ name: "bad", url, kind: "ticket" });
     assert.equal(out.ok, false, `${url} must be refused`);
     assert.equal(out.cap, "link-url");
