@@ -2560,6 +2560,9 @@ assistant = new Assistant({
   // or an expiry releases it to `queued` with the reason. The mapping lives in the module, so the hold, the server and
   // any test read the three record states the same way.
   permissionStatus: (id) => permissionStateOf(remoteWrites.status(id)),
+  // THE PR RE-READ a stale MERGED verdict earns (lib/assistant/queue-read.js `staleVerdict`): the same host read the
+  // wave evidence uses, so a queue row and a wave member cannot read one pull request two ways.
+  readPr: readWavePrForEvidence,
   // The one act this module cannot perform itself: a RESTART line's gateway/panel restart, queued by
   // the controller and run only once the turn that asked for it has ended.
   onRestart: (spec) => restart.request(spec),
@@ -2687,7 +2690,18 @@ async function readWavePrForEvidence({ number, project }) {
   }
   return {
     ok: true,
-    pr: { number: pr.number, state: pr.state || null, mergedAt: pr.mergedAt || null, headRefOid: pr.headRefOid || null, headRefName: pr.headRefName || null },
+    pr: {
+      number: pr.number,
+      state: pr.state || null,
+      mergedAt: pr.mergedAt || null,
+      headRefOid: pr.headRefOid || null,
+      headRefName: pr.headRefName || null,
+      // GitHub's own merge answer, read on the list the host already returned. A host that does not carry the two
+      // fields answers null, and null is never read as "mergeable" by the READY rule.
+      mergeable: pr.mergeable || null,
+      mergeStateStatus: pr.mergeStateStatus || null,
+      baseRefName: pr.baseRefName || null,
+    },
   };
 }
 

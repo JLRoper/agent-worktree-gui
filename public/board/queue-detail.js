@@ -63,7 +63,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   const {
     queueCache, queueSeq, queueInflight, qmoveOpen, queueJobs, queueDropNotes, QUEUE_FIRST, QUEUE_MORE,
     queueSorted, queueWindowRows, queueWindowOf, queueStampOf, queueMark, queueStateName, queueStateTitle,
-    queueLaneChip, queueHoldBadge, queueQuestionChip, queueProjectName, queueAgentHtml,
+    queueLaneChip, queueReadyChip, queueHoldBadge, queueQuestionChip, queueProjectName, queueAgentHtml,
   } = row;
 
   // ---- the queue sub-tab ------------------------------------------------------------------------
@@ -373,7 +373,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
         <div class="as-task-main">
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
-            ${headHtml(`${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}`)}
+            ${headHtml(`${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}`)}
             <div class="as-task-facts">${agents}${meta.length && !anyWhere ? `<span class="as-task-meta">${meta.join(" · ")}</span>` : ""}</div>
             ${pipelineRow}
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
@@ -576,7 +576,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const n = String(id).replace(/^assistant-/, "");
     const counts = view?.counts || {};
     const head = view
-      ? `${counts.queued || 0} queued · ${counts.running || 0} running${counts.stale ? `, ${counts.stale} stale` : ""} · ${counts.parked || 0} parked · ${counts.done || 0} done`
+      ? `${counts.queued || 0} queued · ${counts.running || 0} running${counts.ready ? `, ${counts.ready} ready` : ""}${counts.stale ? `, ${counts.stale} stale` : ""} · ${counts.parked || 0} parked · ${counts.done || 0} done`
       : cached?.loading
         ? "loading…"
         : "not loaded yet";
@@ -600,11 +600,11 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         <details class="as-qhelp">
           <summary title="what this pane draws, how work gets into it, and how the order works">what this pane is</summary>
           <div class="as-help">
-            <p class="as-qlead">the work this assistant is carrying — queued, running on its thread, parked, done — and how it gets in and out.</p>
+            <p class="as-qlead">the work this assistant is carrying - queued, running, ready (pushed, PR open and mergeable), parked, done - and how it gets in and out.</p>
             <dl class="as-qfacts">
               <div><dt>Add task</dt><dd>files work into THIS assistant's queue, the one this page belongs to, so a task cannot be created into a queue nobody is watching.</dd></div>
               <div><dt>Move</dt><dd>the control on an existing row: the task leaves this queue, arrives in that assistant's with an id of its own, recorded as <code>movedFrom</code>.</dd></div>
-              <div><dt>Order</dt><dd>drag a queued card — the order is written to the file and survives the next read; running, parked and done keep their own sections, and a card with a <code>held by #N</code> badge cannot go above that row.</dd></div>
+              <div><dt>Order</dt><dd>drag a queued card - the order is written to the file and survives the next read; running, ready, parked and done keep their own sections, and a card with a <code>held by #N</code> badge cannot go above that row.</dd></div>
               <div><dt>Waiting and STALE</dt><dd>a queued task whose files touch a running task's files is shown skipped with its reason; a running task whose thread has no live run reads STALE, not phantom progress.</dd></div>
               <div><dt>Where it lives</dt><dd><code>state/assistants/${esc(id)}/queue.json</code> beside the charter, read on every wake before the board; the digest names each task's state, thread, worktree, PR and why it is not going (LIVE, STALE or PARKED).</dd></div>
             </dl>

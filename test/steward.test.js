@@ -56,8 +56,10 @@ function cut(repo, branch, startRef = "master") {
   return wt;
 }
 
-// The rows the scan would hand the steward: branch, path, and the dirty counts it read from `status`.
-function rowsOf(repo) {
+// The rows the scan would hand the steward: branch, path, the dirty counts it read from `status`, and the remote's own
+// answer about the branch. `remoteBranch: "exists"` is the ordinary case these fixtures describe (a pushed parent);
+// the reap test below hands `null` for the case where the remote never said.
+function rowsOf(repo, { remoteBranch = "exists" } = {}) {
   const listing = git(repo, "worktree", "list", "--porcelain");
   const trees = [];
   let cur = null;
@@ -76,6 +78,7 @@ function rowsOf(repo) {
       dirty: lines.filter((l) => !l.startsWith("??")).length,
       untracked: lines.filter((l) => l.startsWith("??")).length,
       verdict: "UNMERGED (1 commit)",
+      remoteBranch,
     };
   });
 }
@@ -310,6 +313,17 @@ test("the five classes against real git: LANDED by content, ROLLUP, ORPHAN, DIRT
   assert.equal(deletable(byBranch.get("dmr-2-dirty")), false);
   assert.equal(deletable(byBranch.get("dmr-2-locked")), false);
   assert.equal(deletable(byBranch.get("dmr-2-turnover")), false, "a turnover tree is not a child that landed");
+});
+
+test("a tree landed only in a LOCAL parent is not deletable: the parent branch can be the only copy", async () => {
+  // The reap rule's remote half (row 858): content in a parent that exists only on this box leaves the child's tree
+  // and the parent branch as the only copy of that work. The class is still LANDED; it is the DELETE that is refused.
+  const { repo, parents } = await getClassificationRepo();
+  const entries = await inspectProject({ project: "classes", repoDir: repo, rows: rowsOf(repo, { remoteBranch: null }), parents, mainBranch: "master" });
+  const child = entries.find((e) => e.branch === "dmr-2-child-landed");
+  assert.equal(child.kind, "LANDED", "its content is still in the parent");
+  assert.equal(child.parentRemote, null, "the remote never said the parent is there");
+  assert.equal(deletable(child), false, "a local-only parent is not enough to reap the tree");
 });
 
 // ---- 3. the refusals ------------------------------------------------------------------------------------------

@@ -1247,6 +1247,7 @@
 #as-initiatives .wave-mstate.is-running { color: var(--tab-run); border-color: var(--tab-run-line); background: var(--tab-run-bg); }
 #as-initiatives .wave-mstate.is-parked { color: var(--tab-warn); border-color: var(--tab-warn-line); background: var(--tab-warn-bg); }
 #as-initiatives .wave-mstate.is-done { color: var(--tab-accent); border-color: var(--tab-run-line); background: transparent; }
+#as-initiatives .wave-mstate.is-ready { color: #8fd0c8; border-color: #244a44; background: #122422; }
 #as-initiatives .wave-mstate.is-abandoned { color: var(--tab-bad); border-color: var(--tab-bad-line); background: var(--tab-bad-bg); }
 /* THE MANIFEST: at a pane that can hold it, a member is a row - 44px id, the owner chip, an 80px state, the title, a
    150px project, the reports chip - so two members compare down a column instead of wrapping into prose. The row is
