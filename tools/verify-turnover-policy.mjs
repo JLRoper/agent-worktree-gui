@@ -1,11 +1,11 @@
-// tools/verify-turnover-policy.mjs - the turnover bar's POLICY select, beside the kind and the branch.
+// tools/verify-turnover-policy.mjs - the turnover bar's POLICY select, beside the base and the branch.
 //
 //   node tools/verify-turnover-policy.mjs
 //   PANEL_SHOTS_DIR=docs/assets/turnover-policy-bar node tools/verify-turnover-policy.mjs
 //
 // WHAT THIS IS. A project's turnover policy is one of free | ask | one-per-feature (default ask), read by
 // lib/project-turnover.js and served by GET /api/project-turnover?project=<name> as `turnoverPolicy` beside
-// `policyLabels` and the `policies` list. Until this landing the page had no control for it: the kind and the branch
+// `policyLabels` and the `policies` list. Until this landing the page had no control for it: the base and the branch
 // were drawn in the turnover bar (public/board-scaffold.js) and the policy was only reachable by editing config.json
 // or POSTing a body by hand. This gate asserts the control the landing adds, and the two halves of the wire shape it
 // depends on.
@@ -30,20 +30,21 @@
 //      route answers 200 with the same list - the `value === undefined` half of setProjectTurnover, proved end to end
 //   7. the two states of the chip row are photographed: policy before the change (free) and after it (one per
 //      feature), plus the refusal, at 1440x900
-//   8. THE KIND'S SENTENCE: each of the four states (turnover, checkout with a named branch, local-turnover, plain
+//   8. THE BASE'S SENTENCE: each of the four states (turnover, checkout with a named branch, local-turnover, plain
 //      checkout) draws its own wording from the read's kindLabels, and the named branch is stated as the winner over
 //      the checkout - each one photographed
-//   9. no page errors
+//   9. the control's label reads "base" and its accessible name says base: the word kind belongs to the tree
+//  10. no page errors
 //
-// WHAT ELSE THIS GATE NOW PROVES: THE KIND'S SENTENCE
+// WHAT ELSE THIS GATE NOW PROVES: THE BASE'S SENTENCE
 // The chip row's helper used to say "A tree cut for this project starts from this branch" whenever the field held a
-// name, whatever KIND the project's record stored. That is a falsehood on a row that stores `checkout`: a cut starts
+// name, whatever shape the project's record stored. That is a falsehood on a row that stores `checkout`: a cut starts
 // at the named branch only because lib/jobs.js prefers a named branch over the checkout, and a branch that has landed
 // keeps winning. The bar now draws its sentence FROM the stored baseRefKind, with the words routes/project-turnover.js
 // answers in `kindLabels` (imported from lib/base-ref-kind.js), and states plainly when a named branch wins:
 //
-//   checkout        a cut starts at the checkout's own branch, and the named branch is where its work rolls up into
-//   turnover        a cut starts from the named turnover branch
+//   checkout        a cut starts at the checkout's branch, fetched first, with the named branch as its roll-up
+//   turnover        a cut starts from the branch this project names
 //   local-turnover  a cut starts from the local turnover branch the panel finds, and asks when none exists
 //   checkout+named  the named branch WINS, even when the checkout stands on main and after the branch has landed
 //
@@ -183,14 +184,15 @@ try {
   check("GET /api/project-turnover answers the three policies and their words", [real.body.policies, Object.keys(real.body.policyLabels)], [["free", "ask", "one-per-feature"], ["free", "ask", "one-per-feature"]]);
   const LABELS = real.body.policyLabels;
   note(`policyLabels: ${JSON.stringify(LABELS)}`);
-  // The KIND's words come from lib/base-ref-kind.js through the route; the gate asserts them here and the bar's
-  // sentence is then checked against THESE strings, so a page with its own drifting copy cannot pass.
+  // The BASE's words come from lib/base-ref-kind.js through the route; the gate asserts them here and the bar's
+  // sentence is then checked against THESE strings, so a page with its own drifting copy cannot pass. The control
+  // reads `base`: the word kind belongs to the tree (lib/branch-kind.js), and the stored key stays baseRefKind.
   const KIND_WORDS = {
-    checkout: "the checkout's own branch",
-    turnover: "the named turnover branch",
+    checkout: "the checkout's branch, fetched first",
+    turnover: "the branch this project names",
     "local-turnover": "local turnover branch - ask if none exist",
   };
-  check("GET /api/project-turnover answers the three kinds with lib/base-ref-kind.js's labels", [real.body.kinds, real.body.kindLabels], [["checkout", "turnover", "local-turnover"], KIND_WORDS]);
+  check("GET /api/project-turnover answers the three bases with lib/base-ref-kind.js's labels", [real.body.kinds, real.body.kindLabels], [["checkout", "turnover", "local-turnover"], KIND_WORDS]);
   const KIND_OF = { alpha: "turnover", beta: "checkout", gamma: "local-turnover", delta: "checkout" };
 
   browser = await pw.chromium.launch({ headless: true }).catch(async (err) => {
@@ -252,14 +254,15 @@ try {
         status: text(status),
         statusError: Boolean(status?.classList.contains("clone-err")),
         branch: bar?.querySelector("[data-turnover-input]")?.value ?? null,
-        // The KIND's select, the two sentences under the controls, and the chip's tooltip: the whole claim about where
-        // a cut starts is read from these, not from the page's source.
+        // The BASE's select, the pair sentence and the sentence under the controls, and the chip's tooltip: the whole
+        // claim about where a cut starts is read from these, not from the page's source.
         kind: kindSel?.value || "",
         kindTexts: kindSel ? [...kindSel.options].map((o) => text(o)) : [],
+        kindLabel: (kindSel?.closest("label")?.firstChild?.textContent || "").replace(/\s+/g, " ").trim(),
         kindTitle: kindSel?.getAttribute("title") || "",
         kindAria: kindSel?.getAttribute("aria-label") || "",
         kindLine: text(bar?.querySelector("[data-turnover-kind-line]")),
-        policyLine: text(bar?.querySelector("[data-turnover-policy-line]")),
+        pairLine: text(bar?.querySelector("[data-turnover-pair-line]")),
         chipTitle: document.querySelector(`button[data-turnover-chip="${n}"]`)?.title || "",
       };
     }, name);
@@ -285,11 +288,15 @@ try {
     check(`${name}'s select has the project's own policy selected`, st?.value, policy);
     ok(`${name}'s select has an accessible name naming the project`, String(st?.aria || "").includes(name), st?.aria);
     check(`${name}'s bar draws its branch field beside the policy`, st?.branch, branch);
-    // The one line under the policy select, drawn from the read's own `policyLabels` and not from a copy in the page.
-    check(`${name}'s bar states its policy's effect in one line, from the read's label`, st?.policyLine, `policy: ${LABELS[policy]}`);
-    // The kind's select is the record's kind, with the route's labels (lib/base-ref-kind.js).
-    check(`${name}'s kind select has the project's own kind selected`, st?.kind, KIND_OF[name]);
-    check(`${name}'s kind options carry the read's kindLabels verbatim`, st?.kindTexts, [KIND_WORDS.checkout, KIND_WORDS.turnover, KIND_WORDS["local-turnover"]]);
+    // The ONE sentence under the two controls, saying what the pair means together. Its policy half is the read's own
+    // label, so the page cannot describe the policy differently from the writer.
+    check(`${name}'s bar states what base and policy mean together, with the read's own policy label`, st?.pairLine, `base says where a cut starts, and policy says who decides when a new feature branch is needed - ${LABELS[policy]}.`);
+    // The BASE select is the record's shape, drawn with the route's labels (lib/base-ref-kind.js), and its label says
+    // base: the word kind belongs to the tree, not to where a cut starts.
+    ok(`${name}'s base select is labelled "base", not "kind"`, st?.kindLabel === "base", st?.kindLabel);
+    ok(`${name}'s base select has an accessible name naming the project`, String(st?.kindAria || "") === `the base for ${name}`, st?.kindAria);
+    check(`${name}'s base select has the project's own shape selected`, st?.kind, KIND_OF[name]);
+    check(`${name}'s base options carry the read's kindLabels verbatim`, st?.kindTexts, [KIND_WORDS.checkout, KIND_WORDS.turnover, KIND_WORDS["local-turnover"]]);
   }
   ok("the four bars show three different policies, each from its own project record", new Set(Object.values(readStates).map((s) => s.value)).size === 3);
   // The before picture: the chip row with the select on the project's current policy, branch and kind beside it.
@@ -332,15 +339,15 @@ try {
   for (const name of ["alpha", "beta", "gamma", "delta"]) kindStates[name] = await barState(name);
   const EXPECTED = {
     // turnover: the named branch IS the cut.
-    alpha: `kind ${KIND_WORDS.turnover}: a cut starts from the named turnover branch ${ALPHA_BRANCHES[0].branch}, and its worker merges back into it locally (no push, no pull request). A named branch wins over the checkout even when the checkout stands on main, and a branch that has landed keeps winning for as long as it exists.`,
-    // checkout + a named branch: the defect's own row. The sentence must not let the kind claim the cut.
-    beta: `kind ${KIND_WORDS.checkout}: a cut starts at the checkout's own branch, and ${BETA_BRANCHES[0]} is where its work rolls up into. A named branch wins: lib/jobs.js cuts from ${BETA_BRANCHES[0]} even when the checkout stands on main, so the kind's checkout is not in force, and a branch that has landed keeps winning for as long as it exists.`,
-    gamma: `kind ${KIND_WORDS["local-turnover"]}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`,
-    delta: `kind ${KIND_WORDS.checkout}: a cut starts at the checkout's own branch, and no branch is named for its work to roll up into.`,
+    alpha: `base ${KIND_WORDS.turnover}: a cut starts from ${ALPHA_BRANCHES[0].branch}, the branch this project names, and its worker merges back into it locally (no push, no pull request). A named branch wins over the checkout even when the checkout stands on main, and a branch that has landed keeps winning for as long as it exists.`,
+    // checkout + a named branch: the defect's own row. The sentence must not let the shape claim the cut.
+    beta: `base ${KIND_WORDS.checkout}: a cut starts at the checkout's branch, fetched first, and ${BETA_BRANCHES[0]} is where its work rolls up into. A named branch wins: lib/jobs.js cuts from ${BETA_BRANCHES[0]} even when the checkout stands on main, so the checkout base is not in force, and a branch that has landed keeps winning for as long as it exists.`,
+    gamma: `base ${KIND_WORDS["local-turnover"]}: a cut starts from the local turnover branch the panel finds (a pushed, unmerged branch named YYYYMMDD_HHMM_<KEY>_<slug>), and it asks when none exists instead of cutting from main.`,
+    delta: `base ${KIND_WORDS.checkout}: a cut starts at the checkout's branch, fetched first, and no branch is named for its work to roll up into.`,
   };
   for (const name of ["alpha", "beta", "gamma", "delta"]) {
-    check(`${name}'s helper sentence is the one wording for kind ${KIND_OF[name]}`, kindStates[name].kindLine, EXPECTED[name]);
-    check(`${name}'s chip states the SAME sentence as its bar`, kindStates[name].chipTitle, `${EXPECTED[name]} Click to change the kind, the branch or the policy.`);
+    check(`${name}'s helper sentence is the one wording for base ${KIND_OF[name]}`, kindStates[name].kindLine, EXPECTED[name]);
+    check(`${name}'s chip states the SAME sentence as its bar`, kindStates[name].chipTitle, `${EXPECTED[name]} Click to change the base, the branches or the policy.`);
   }
   // The defect itself: beta's record says checkout while lib/jobs.js cuts from its named branch. The old hint's
   // unconditional "starts from this branch" must be gone from every state, and beta's row must say which one wins.
@@ -349,9 +356,9 @@ try {
     !Object.values(kindStates).some((s) => /starts from this branch/i.test(s.kindLine)),
   );
   ok(
-    "beta's row says the named branch wins, names the checkout kind as not in force, and says a landed branch keeps winning",
+    "beta's row says the named branch wins, names the checkout base as not in force, and says a landed branch keeps winning",
     /A named branch wins: lib\/jobs\.js cuts from feature\/beta-rollup even when the checkout stands on main/.test(kindStates.beta.kindLine) &&
-      /so the kind's checkout is not in force/.test(kindStates.beta.kindLine) &&
+      /so the checkout base is not in force/.test(kindStates.beta.kindLine) &&
       /a branch that has landed keeps winning for as long as it exists/.test(kindStates.beta.kindLine),
     kindStates.beta.kindLine,
   );
@@ -403,7 +410,7 @@ try {
   check("the route answered the policy-only body with 200", answers.map((a) => a.status), [200]);
   ok("the select redraws on the answered policy", afterChange?.value === "one-per-feature", afterChange?.value);
   ok("the bar's line names the policy it now holds", /one per feature - ask, and refuse a second branch/.test(afterChange?.status || ""), afterChange?.status);
-  check("...and the line under the policy select states one per feature, from the route's own label", afterChange?.policyLine, `policy: ${LABELS["one-per-feature"]}`);
+  check("...and the line under the pair states one per feature, from the route's own label", afterChange?.pairLine, `base says where a cut starts, and policy says who decides when a new feature branch is needed - ${LABELS["one-per-feature"]}.`);
   check("the branch field still shows the project's branch", afterChange?.branch, ALPHA_BRANCHES[0].branch);
   const afterShot = await shot("alpha", "turnover-policy-after.png");
   ok("the chip row was photographed after the change", Boolean(afterShot), afterShot || "no clip");
@@ -421,7 +428,7 @@ try {
   // "free - add a turnover branch without asking" here; a page that draws the read's answer cannot.
   const FAKE_LABELS = { free: "FREE from the read", ask: "ASK from the read", "one-per-feature": "ONE PER FEATURE from the read" };
   // The KIND's words get the same treatment: a page that built its sentence from a copy in the page would still read
-  // "the checkout's own branch" here, whatever this fake answered.
+  // "the checkout's branch" here, whatever this fake answered.
   const FAKE_KIND = { checkout: "CHECKOUT from the read", turnover: "TURNOVER from the read", "local-turnover": "LOCAL TURNOVER from the read" };
   const fakeReadHandler = async (route) => {
     if (route.request().method() !== "GET") return route.continue();
@@ -452,7 +459,7 @@ try {
   check("the KIND select draws the words the READ answered, not a copy in the page", fakeRead?.kindTexts, [FAKE_KIND.checkout, FAKE_KIND.turnover, FAKE_KIND["local-turnover"]]);
   ok(
     "...and the helper sentence is built from those words, from the READ's kind",
-    String(fakeRead?.kindLine || "").startsWith(`kind ${FAKE_KIND.checkout}:`),
+    String(fakeRead?.kindLine || "").startsWith(`base ${FAKE_KIND.checkout}:`),
     fakeRead?.kindLine,
   );
   await page.unroute(TURNOVER_ROUTE, fakeReadHandler);

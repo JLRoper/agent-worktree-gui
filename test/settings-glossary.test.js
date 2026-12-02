@@ -79,8 +79,11 @@ test("the Repo tab explains the turnover, gate, rules and cleanup chips, and not
   assert.match(repo, /id="chips-heading"/, "the chips have a heading row");
   const chips = words(block("settings-glossary-chips"));
   for (const chip of ["turnover:", "gate:", "rules:", "cleanup:"]) assert.match(chips, new RegExp(chip.replace(":", "\\:")), `${chip} is explained`);
-  assert.match(chips, /the checkout's own branch/);
+  assert.match(chips, /base asks where a cut starts/, "the control is named base");
+  assert.match(chips, /the checkout's branch, fetched first/);
+  assert.match(chips, /policy says who decides when a new feature branch is needed/);
   assert.match(chips, /local turnover branch - ask if none exist/);
+  assert.match(chips, /config\.json keeps the setting as baseRefKind/, "the stored key is named so no file looks migrated");
   assert.match(chips, /merges back into it locally, with no push and no pull request/);
   assert.match(chips, /reads "not set" until the reader records one/, "the gate chip's unrecorded state is named");
   assert.match(chips, /DETECTED from the checkout/, "the gate editor's candidates are named");

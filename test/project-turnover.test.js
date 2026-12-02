@@ -504,7 +504,7 @@ test("turnoverOut is the read's one shape, and a project it cannot find says why
   assert.deepEqual(turnoverOut(registry, "beta"), {
     maxChars: TURNOVER_MAX_CHARS,
     kinds: ["checkout", "turnover", "local-turnover"],
-    kindLabels: { checkout: "the checkout's own branch", turnover: "the named turnover branch", "local-turnover": "local turnover branch - ask if none exist" },
+    kindLabels: { checkout: "the checkout's branch, fetched first", turnover: "the branch this project names", "local-turnover": "local turnover branch - ask if none exist" },
     policies: ["free", "ask", "one-per-feature"],
     policyLabels: {
       free: "free - add a turnover branch without asking",
@@ -523,6 +523,25 @@ test("turnoverOut is the read's one shape, and a project it cannot find says why
   const missing = turnoverOut(registry, "nope");
   assert.equal(missing.turnoverBranch, null);
   assert.match(missing.error, /unknown project/);
+});
+
+// A LABEL IS A DISPLAY STRING, NOT A STORED FACT. The control reads `base` and its options read as shapes, but the
+// only names a save may write are the ones config.json already had: `baseRefKind`, `turnoverBranches` and
+// `turnoverPolicy`. Renaming the words therefore migrates nothing, and a re-save of the same shape adds no key at all.
+test("a label change stores no new key: the save is still baseRefKind and the branch list", () => {
+  const before = { name: "alpha", turnoverBranch: "feature/turnover", turnoverPolicy: "one-per-feature" };
+  const saved = projectTurnoverRow(before, "alpha", [{ branch: "feature/turnover", key: "init 4" }], "turnover", { policy: "one-per-feature" });
+  assert.deepEqual(Object.keys(saved).sort(), ["name", "turnoverBranches", "turnoverPolicy"], "the same three keys the row had");
+  assert.equal(Object.hasOwn(saved, "baseRefKind"), false, "the derived shape is absence, not a new stored value");
+  assert.equal(Object.keys(saved).some((k) => /label|^base$|^kind$/i.test(k)), false, "no key is named after the control or its words");
+  // The words are drawn from the read and never reach the row.
+  const words = turnoverOut({ projects: [before] }, "alpha").kindLabels;
+  const json = JSON.stringify(saved);
+  for (const label of Object.values(words)) assert.equal(json.includes(label), false, `the label "${label}" is not stored`);
+  // A shape that DIFFERS still stores the one key this setting has ever had.
+  const checkout = projectTurnoverRow({ name: "alpha", turnoverBranch: "feature/turnover" }, "alpha", undefined, "checkout");
+  assert.deepEqual(Object.keys(checkout).sort(), ["baseRefKind", "name", "turnoverBranch"]);
+  assert.equal(checkout.baseRefKind, "checkout");
 });
 
 // The one lookup a cut asks. Registry first (the settings save updates that record, so the next SPAWN must see the new
