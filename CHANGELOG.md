@@ -4,16 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.210.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.210.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-894 releases from v0.1.0 (2026-10-20) to v1.210.0 (2026-12-02), 3130 commits between the tags. Every release is anchored by an
+895 releases from v0.1.0 (2026-10-20) to v1.210.1 (2026-12-02), 3135 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.210.1 — 2026-12-02 · 5 commits
+
+[`c41ded7`](https://github.com/JLRoper/agent-worktree-gui/commit/c41ded7e1d7b65b516404526082837d8794ea3d4) · [compare v1.210.0...v1.210.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.0...v1.210.1)
+
+### Docs & tests
+
+- tests: build the queue row fixture from the run's own drive root ([`67a062c`](https://github.com/JLRoper/agent-worktree-gui/commit/67a062cdf7707abf32053475c972c0b33ba54dfb))
+- docs: render the changelog - 894 releases ([`92eea82`](https://github.com/JLRoper/agent-worktree-gui/commit/92eea82888e4dc55bb2f9dfb18bc326fa3164288))
+- docs: render the changelog - 894 releases ([`fc639c0`](https://github.com/JLRoper/agent-worktree-gui/commit/fc639c03b48fabf8ef04b53c2ea7ea7584630ee3))
+
+### Other
+
+- queue rows: a research child closes in its parent by content ([`bcde6c6`](https://github.com/JLRoper/agent-worktree-gui/commit/bcde6c65ce6c10f59790bae287c48aa0e302b944))
+- chore: 1.210.1 - the version this landing carries ([`c41ded7`](https://github.com/JLRoper/agent-worktree-gui/commit/c41ded7e1d7b65b516404526082837d8794ea3d4))
 
 ## v1.210.0 — 2026-12-02 · 3 commits
 
