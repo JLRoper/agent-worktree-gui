@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.209.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.209.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-888 releases from v0.1.0 (2026-10-20) to v1.209.0 (2026-12-01), 3102 commits between the tags. Every release is anchored by an
+889 releases from v0.1.0 (2026-10-20) to v1.209.1 (2026-12-01), 3109 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.209.1 — 2026-12-01 · 7 commits
+
+[`1ef5b01`](https://github.com/JLRoper/agent-worktree-gui/commit/1ef5b019845ef2b04de9518f42157b062359db5d) · [compare v1.209.0...v1.209.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.0...v1.209.1)
+
+### Docs & tests
+
+- docs: the review rule keeps its rank, and the stated-kind page carries the two done rules ([`f425c1f`](https://github.com/JLRoper/agent-worktree-gui/commit/f425c1ff15b4b77357b5f32bef49c1f2758ad2ce))
+- tests: the review settle fixtures name no drive path, so the path gate stays clean ([`4a39b20`](https://github.com/JLRoper/agent-worktree-gui/commit/4a39b20c73836361b1d8e3bdc6d00303b9cd9b56))
+- docs: render the changelog - 888 releases ([`e93210d`](https://github.com/JLRoper/agent-worktree-gui/commit/e93210d71f036c5ef651a20200862e8b030b09a7))
+- docs(report): the release tag back-fill anchors v1.207.0 and v1.208.0 and audits four off-main tags ([`59e7664`](https://github.com/JLRoper/agent-worktree-gui/commit/59e7664c2838328d2e288ee208353a6fb84a1536))
+
+### Other
+
+- queue: the review wait reads as a wait, and the sweep proves the landed.js read ([`7ce6793`](https://github.com/JLRoper/agent-worktree-gui/commit/7ce679376e54cf75abf13563f486357f194f083a))
+- chore(version-tags): pin the four off-main tags by name, and record the gate it leaves ([`9876746`](https://github.com/JLRoper/agent-worktree-gui/commit/987674688c4efcad847e0d3e6601fe053f67b2a1))
+- chore: 1.209.1 - the version this landing carries ([`1ef5b01`](https://github.com/JLRoper/agent-worktree-gui/commit/1ef5b019845ef2b04de9518f42157b062359db5d))
 
 ## v1.209.0 — 2026-12-01 · 2 commits
 
