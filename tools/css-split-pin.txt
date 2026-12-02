@@ -1008,6 +1008,7 @@
 |.todo-line|display:block;min-width:0;overflow-wrap:anywhere;
 |.todo-proposal|flex:none;font-size:10px;line-height:1.5;padding:0 6px;border-radius:999px;border:1px solid #5a4a22;background:#221d10;color:#e0b341;
 |.turnover-form .host-line|max-width:none;min-width:0;
+|.turnover-form .turnover-base,.turnover-form .turnover-policy|display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
 |.turnover-form .turnover-body|display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;
 |.turnover-form .turnover-drop:hover|color:var(--text);border-color:#5a3030;
 |.turnover-form .turnover-drop|flex:0 0 auto;padding:1px 7px;border-radius:9px;border:1px solid var(--line);background:#20242c;color:var(--dimmer);cursor:pointer;
@@ -1015,7 +1016,6 @@
 |.turnover-form .turnover-hint|white-space:normal;
 |.turnover-form .turnover-input|flex:1 1 auto;min-width:160px;max-width:420px;
 |.turnover-form .turnover-key|flex:0 1 240px;min-width:140px;
-|.turnover-form .turnover-kind,.turnover-form .turnover-policy|display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
 |.turnover-form .turnover-list|display:flex;flex-direction:column;gap:4px;min-width:0;
 |.turnover-form .turnover-policy .turnover-select|max-width:480px;
 |.turnover-form .turnover-row .turnover-input|flex:1 1 auto;
