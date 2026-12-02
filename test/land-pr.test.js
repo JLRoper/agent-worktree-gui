@@ -192,7 +192,7 @@ test("primaryCheckout names the primary checkout, not the linked tree asking", (
 
 function copyTools(dest) {
   mkdirSync(path.join(dest, "tools"), { recursive: true });
-  for (const f of ["land.mjs", "land-pr.mjs", "changelog.mjs", "changelog-scope.mjs", "changelog-scope.json", "release-history.mjs", "release-tag.mjs", "verify-version-tags.mjs"]) {
+  for (const f of ["land.mjs", "land-pr.mjs", "changelog.mjs", "changelog-scope.mjs", "changelog-scope.json", "release-history.mjs", "release-tag.mjs", "verify-version-tags.mjs", "version-number.mjs"]) {
     writeFileSync(
       path.join(dest, "tools", f),
       readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF),
@@ -281,6 +281,18 @@ function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
   // The primary goes back to the base before the linked tree takes the branch: the landing runs FROM a worktree
   // and renders IN the primary checkout, which is the whole shape of the command.
   git(work, ["checkout", "-q", "main"]);
+  if (extra.otherLanding) {
+    // A concurrent landing that took the same number: main declares 1.1.0 from a commit the branch does not carry,
+    // and its claim is the one the remote's v1.1.0 names. This is the row-870 race, built from the remote's side.
+    const otherPkg = path.join(work, "package.json");
+    writeFileSync(otherPkg, readFileSync(otherPkg, "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'), "utf8");
+    writeFileSync(path.join(work, "other-lane.txt"), "the other lane's change\n", "utf8");
+    git(work, ["add", "-A"]);
+    git(work, ["commit", "-q", "-m", "chore: 1.1.0 - the version this landing carries"]);
+    git(work, ["push", "-q", "origin", "main"]);
+    git(work, ["tag", "-f", "-a", "v1.1.0", "-m", "v1.1.0"]);
+    git(work, ["push", "-q", "--force", "origin", "refs/tags/v1.1.0"]);
+  }
   git(work, ["worktree", "add", "-q", linked, "feature"]);
 
   const stateFile = path.join(dir, "gh.json");
@@ -544,6 +556,45 @@ test("a squash that did not carry the branch is refused before the checkout move
 // The landing prompt's command, run as written: a squash is the route the reader asked for, so it is asked for
 // FIRST and no rebase is tried behind it. The fake host below makes one squash commit whose tree is the branch's,
 // which is what the tool must prove before it moves the checkout or renders.
+test("a branch whose bump was taken moves the number at landing and says which number it moved to", () => {
+  const box = sandbox(undefined, { otherLanding: true });
+  try {
+    const check = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const checkText = `${check.stdout || ""}${check.stderr || ""}`;
+    assert.equal(check.status, 0, checkText);
+    assert.match(checkText, /the branch's bump 1\.1\.0 is already carried by origin\/main \(1\.1\.0\)/, "the finding is named");
+    assert.match(checkText, /the number must move to 1\.2\.0 \(--check writes nothing\)/, "and the number it would move to");
+    assert.equal(JSON.parse(git(box.work, ["show", "main:package.json"])).version, "1.1.0", "--check writes nothing");
+
+    const r = box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${checkText}${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    assert.match(text, /land-pr: the bump PR #7 carried \(1\.1\.0\) is already on origin\/main \(1\.1\.0\)/);
+    assert.match(text, /so the number moved to 1\.2\.0 \(commit [0-9a-f]{7} pushed to feature\)/);
+    assert.match(text, /changelog --check reads current - \d+ releases/);
+
+    // The branch was pushed with the moved number, so the merge carried it like any other bump.
+    assert.equal(git(box.work, ["log", "-1", "--format=%s", "feature"]), "chore: 1.2.0 - the version this landing carries");
+    assert.equal(git(box.work, ["rev-parse", "feature"]), git(box.work, ["rev-parse", "origin/feature"]), "the move was pushed");
+
+    // Main carries the number, and the release tag names the commit that first declared it - the squash commit,
+    // whose parent is the other landing's 1.1.0.
+    const state = JSON.parse(readFileSync(box.stateFile, "utf8"));
+    const merged = state.view.mergeCommit.oid;
+    assert.equal(JSON.parse(git(box.work, ["show", `${merged}:package.json`])).version, "1.2.0");
+    assert.equal(JSON.parse(git(box.work, ["show", `${merged}^:package.json`])).version, "1.1.0");
+    assert.equal(git(box.work, ["rev-parse", "v1.2.0^{commit}"]), merged, "the tag names the declaring commit, not the render tip");
+
+    // And the changelog's release for 1.2.0 carries this landing, one section above the other lane's 1.1.0.
+    const changelog = readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8");
+    assert.match(changelog, /## v1\.2\.0 /);
+    const section = changelog.slice(changelog.indexOf("## v1.2.0 "), changelog.indexOf("## v1.1.0 "));
+    assert.match(section, /squash: feature/, "this landing is named under the number it moved to");
+  } finally {
+    box.done();
+  }
+});
+
 test("--squash lands the PR as one squash commit, with the admin bypass, and never tries the rebase first", () => {
   const box = sandbox();
   try {

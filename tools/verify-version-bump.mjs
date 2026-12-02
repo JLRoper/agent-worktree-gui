@@ -58,7 +58,7 @@ try {
     copyFileSync(path.join(REPO, ".githooks", h), path.join(WORK, ".githooks", h));
     chmodSync(path.join(WORK, ".githooks", h), 0o755);
   }
-  for (const f of ["version.mjs", "release-history.mjs"]) {
+  for (const f of ["version.mjs", "version-number.mjs", "release-history.mjs"]) {
     copyFileSync(path.join(REPO, "tools", f), path.join(WORK, "tools", f));
   }
   // The tool and the hooks are part of main before any branch is cut: `apply` only commits and tags on a clean

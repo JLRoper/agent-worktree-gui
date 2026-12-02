@@ -22,10 +22,16 @@
 //                      bump, anchor the commit with an annotated v<version> tag, and CLAIM the number by pushing
 //                      that tag to origin. Run by the landing agent, deliberately; never by check and never by a
 //                      hook. The number is computed above the higher of the branch and the base, so a branch cut
-//                      before main moved still bumps above main. In a tree that already carries other changes it
-//                      writes the number and stops — no commit, no tag, no claim — because a tag belongs to a
-//                      commit that carries the bump and nothing else; it says which of the two happened.
-//                      --no-claim writes and tags without reaching the network; `claim` is then the step.
+//                      before main moved still bumps above main. BEFORE it is written the number is judged
+//                      against the remote: origin/main's package.json is refreshed and the v-tags are read, and
+//                      a number either of them holds (another lane landed it, or claimed it) is refused in a
+//                      sentence naming the number and the tag that holds it - a bump to a taken number merges as
+//                      a no-op, and its tag then names the other lane's commit. In a tree that already carries
+//                      other changes it writes the number and stops - no commit, no tag, no claim - because a tag
+//                      belongs to a commit that carries the bump and nothing else; it says which of the two
+//                      happened. --no-claim writes and tags without pushing the claim; the two reads above still
+//                      happen, because a number chosen blind is the defect they exist to stop, and `claim` is
+//                      then the step.
 //   claim [--level <l>]  give this branch's number its claim: push refs/tags/v<version> to origin. git refuses
 //                      to create a ref that already exists, atomically, for every lane and every machine, so a
 //                      rejected push means the number is taken. The tool then re-derives the next free number at
@@ -59,8 +65,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { findDeclaration, readReleaseHistory } from "./release-history.mjs";
+import { LEVELS, compareVersions, inferLevel, nextVersion, takenNumber, takenSentence } from "./version-number.mjs";
 
-const LEVELS = ["patch", "minor", "major"];
 const RANK = { patch: 0, minor: 1, major: 2 };
 const DOC = "docs/versioning.md";
 
@@ -210,29 +216,8 @@ function versionAtHead() {
   return text === null ? null : versionIn(text);
 }
 
-// Versions as numbers, so "behind" is a comparison rather than an inequality: the old check treated every value
-// that was not equal as a bump, which is how 0.84.0 passed against main's 0.87.0.
-function semver(v) {
-  const m = String(v == null ? "" : v).trim().match(/^(\d+)\.(\d+)\.(\d+)/);
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-}
-
-function compareVersions(a, b) {
-  const x = semver(a);
-  const y = semver(b);
-  if (!x || !y) return null;
-  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
-  return 0;
-}
-
-function nextVersion(current, level) {
-  const m = String(current || "").match(/^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/);
-  if (!m) return null;
-  const [major, minor, patch] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  if (level === "major") return `${major + 1}.0.0`;
-  if (level === "minor") return `${major}.${minor + 1}.0`;
-  return `${major}.${minor}.${patch + 1}`;
-}
+// Versions as numbers, so "behind" is a comparison rather than an inequality - the arithmetic is
+// tools/version-number.mjs's, shared with the landing that re-checks the number it carries.
 
 // ---------- the tree, and the one commit a tag may name ----------
 
@@ -258,11 +243,16 @@ function commitSubject(commit) {
 }
 
 // The reads above are silent by design (a gate makes them on every push); the WRITES report git's own stderr,
-// because a refusal is the whole answer and swallowing it leaves an agent guessing.
-function gitRun(args) {
+// because a refusal is the whole answer and swallowing it leaves an agent guessing. `timeout` is the caller's
+// because a network read (a fetch, an ls-remote) must be bounded at seconds, not at a minute.
+function gitRun(args, { timeout = 60000 } = {}) {
   try {
     const out = execFileSync("git", args, {
-      cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60000,
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
     });
     return { ok: true, out: out.trim(), err: "" };
   } catch (e) {
@@ -323,17 +313,6 @@ function remoteTagMap(remote) {
 
 function hasRemote(remote) {
   return gitRun(["remote", "get-url", remote]).ok;
-}
-
-// The level a lost claim re-bumps at when the caller did not state one: the shape of the jump the branch had
-// already made above its base. A minor over the base is a minor; anything else is a patch.
-function inferLevel(version, baseVersion) {
-  const a = semver(version);
-  const b = semver(baseVersion);
-  if (!a || !b) return "patch";
-  if (a[0] !== b[0]) return "major";
-  if (a[1] !== b[1]) return "minor";
-  return "patch";
 }
 
 // Rewrite the bump commit so it declares `candidate` instead of `declared`, and re-anchor its tag. Only the
@@ -483,6 +462,66 @@ function claimVersion({ level, remote = "origin", maxAttempts = 12 }) {
       `${pushed.err || pushed.out}. Nothing was claimed: fix the push, then run: node tools/version.mjs claim` };
   }
   return { code: 1, notes, error: `gave up after ${maxAttempts} claim${maxAttempts === 1 ? "" : "s"}: every number it tried was taken` };
+}
+
+// ---------- the bump's first question: is this number still free? ----------
+//
+// The number is chosen on a branch from what main said when the branch was cut, and spent on main minutes later,
+// by a merge nothing on this machine watches. Between those two moments another lane can land the same number: the
+// branch's bump then merges as a no-op (its package.json change is already on main), the release tag stays on the
+// commit that got there first, and the change rides in under a number its own tag does not describe. Measured on
+// 2026-12-02: a lane claimed 1.210.2 at 01:11 and another bump to 1.210.2 landed at 01:22, so v1.210.2 names
+// f499a264 while the replay guard, the actual fix, landed one commit later at cc11a4b under the same number.
+//
+// Two reads close the window before the number is written: origin/main's package.json, refreshed because this
+// clone's copy can be hours old, and the v-tags on the remote, because a claim is a ref on origin and not a tag in
+// somebody's checkout. A number either of them holds is refused BEFORE the write, in a sentence that names the
+// number and the tag that holds it.
+
+const firstLine = (text) => String(text || "").split("\n").map((l) => l.trim()).filter(Boolean)[0] || "unknown error";
+
+// The two reads, bounded and honest about what they could not reach. A base that cannot be refreshed or tags that
+// cannot be read degrade to this clone with a note, never a refusal: the tag push is still the authority, and it
+// refuses a taken number whatever this read saw. The notes are printed whether the number is free or not, so a
+// pass never hides that it compared a stale copy.
+function readBumpRange({ baseRef, remote }) {
+  const notes = [];
+  let baseVersion = baseRef ? versionAt(baseRef) : null;
+  let baseFresh = false;
+  const split = /^([^/]+)\/(.+)$/.exec(String(baseRef || ""));
+  if (split && hasRemote(split[1])) {
+    const fetched = gitRun(["fetch", "--quiet", "--prune", split[1], split[2]], { timeout: 20000 });
+    if (fetched.ok) {
+      baseVersion = versionAt(baseRef);
+      baseFresh = true;
+    } else {
+      notes.push(`  base      ${baseRef} could not be refreshed (${firstLine(fetched.err)}); it is read from this clone`);
+    }
+  }
+  let tags = null;
+  if (remote && hasRemote(remote)) {
+    const read = remoteTagMap(remote);
+    if (read.ok) {
+      tags = read.tags;
+    } else {
+      notes.push(`  tags      ${remote} could not be read (${firstLine(read.err)}); only this clone's tags are checked`);
+    }
+  }
+  return { baseVersion, baseFresh, tags, notes };
+}
+
+// The guard the write sits behind: the range as it is now, and the tag that holds the number when something does.
+function bumpTakenAt({ version, baseRef, remote }) {
+  const range = readBumpRange({ baseRef, remote });
+  const held = range.tags ? range.tags.get(version) : null;
+  const tag = held ? { name: `v${version}`, commit: held.commit } : null;
+  const baseHeld = range.baseVersion ? (range.tags ? range.tags.get(range.baseVersion) : null) : null;
+  const baseTag = baseHeld
+    ? { name: `v${range.baseVersion}`, commit: baseHeld.commit }
+    : range.baseVersion && tagAt(`v${range.baseVersion}`)
+      ? { name: `v${range.baseVersion}`, commit: tagAt(`v${range.baseVersion}`).commit }
+      : null;
+  return { range, facts: takenNumber({ version, baseVersion: range.baseVersion, tag, baseTag }) };
 }
 
 // ---------- the three modes ----------
@@ -713,6 +752,33 @@ function modeApply(level, argv = []) {
     console.error(`version apply: "${floor}" is not a major.minor.patch version I can bump`);
     return 2;
   }
+  // The pre-write guard: the number is chosen from this clone's view of the base and spent on main minutes later,
+  // so before it is written the remote is asked what it carries now. A number origin/main already carries, or one
+  // whose tag is already on origin, belongs to another landing and is refused here - naming the number and the tag
+  // that holds it - rather than committed, claimed and merged as a no-op. Nothing is written at this point.
+  let liveBase = baseVersion;
+  if (hasRemote(remote)) {
+    const guard = bumpTakenAt({ version: next, baseRef, remote });
+    for (const line of guard.range.notes) console.log(line);
+    liveBase = guard.range.baseVersion == null ? baseVersion : guard.range.baseVersion;
+    if (guard.facts.taken) {
+      console.error(`version apply: refused - ${takenSentence(guard.facts, { baseRef: baseRef || "origin/main", remote })}`);
+      if (guard.facts.tag) console.error(`  tag       ${guard.facts.tag.name} holds the number`);
+      console.error("  nothing   was written: a bump to a number another release already owns lands as a no-op, and its tag would name that release's commit");
+      if (guard.range.baseFresh) console.error(`  base      ${baseRef} was read after a refresh, so this is what ${remote} carries now`);
+      const fetched = gitRun(["fetch", "--quiet", "--tags", remote], { timeout: 20000 });
+      if (tagAt(`v${next}`)) {
+        console.log(`  claim     v${next} was fetched into this clone, so the same command now takes the number above it`);
+      } else {
+        console.error(`  claim     v${next} could not be fetched (${firstLine(fetched.err)}); run: git fetch --tags ${remote}`);
+      }
+      return 1;
+    }
+    console.log(
+      `  free      ${next} is above ${baseRef || "the base"}${liveBase ? ` (${liveBase})` : ""} and no ${remote} tag names it` +
+        `${guard.range.baseFresh ? ", both read after a refresh" : ""}`,
+    );
+  }
   // Dirtiness is read BEFORE the write: package.json is about to be the only change the bump commit may carry,
   // so anything already here is somebody else's work and does not belong under a version number.
   const dirty = dirtyFiles();
@@ -730,8 +796,8 @@ function modeApply(level, argv = []) {
   writeFileSync(PKG, out);
   console.log(`version apply: ${want}`);
   console.log(`  package.json  ${old} -> ${next}`);
-  if (baseVersion && compareVersions(baseVersion, old) > 0) {
-    console.log(`  base          ${baseRef} reads ${baseVersion}, so the number was taken above the base, not above this branch`);
+  if (liveBase && compareVersions(liveBase, old) > 0) {
+    console.log(`  base          ${baseRef} reads ${liveBase}, so the number was taken above the base, not above this branch`);
   }
   for (const s of skipped) {
     console.log(`  skipped       v${s.version} is already anchored at ${String(s.at).slice(0, 10)} — taken, so this branch takes ${next}`);
@@ -1069,8 +1135,9 @@ const code =
                 "  node tools/version.mjs suggest                     print the level the commits read as (advice; writes nothing)",
                 "  node tools/version.mjs check [--base <ref>]        exit 1 unless HEAD's version is above the base ref's",
                 "  node tools/version.mjs apply <patch|minor|major> [--no-claim] [--remote <name>]",
-                "                                                    write the new version above the base, commit it, tag",
-                "                                                    that commit and claim the number by pushing its tag",
+                "                                                    refuse a number origin/main or a tag already holds,",
+                "                                                    else write it above the base, commit it, tag that",
+                "                                                    commit and claim the number by pushing its tag",
                 "  node tools/version.mjs claim [--level <l>] [--max <n>] [--remote <name>]",
                 "                                                    push v<version> to claim it; if it is taken, re-bump",
                 "                                                    above it at the same level and push again",
