@@ -693,10 +693,13 @@ test("a research row closes on a local commit, with the sha in its reason", () =
   const { tasks: running } = setTaskState(added, 1, "running", { by: "assistant-1" });
   // The tree's RECORDED kind reads research, and it holds no PR: its verdict can only ever be unmerged.
   const rowFor = () => ({ path: "wt-research", branch: "wtgui/q", verdict: "OPEN", branchKind: "research", pr: null });
-  // No commit yet: the row stays running, exactly as the PR rule leaves an unmerged tree.
-  const waiting = settleTasks(running, { jobs: jobsFor("done"), rowFor, isLive: () => false, localCommitFor: () => ({ sha: null }) });
-  assert.equal(waiting.changed.length, 0);
+  // No commit and no note named: the row is REFUSED with the plain reason, not closed on silence and not left
+  // pretending a commit is still on its way.
+  const waiting = settleTasks(running, { jobs: jobsFor("done"), rowFor, isLive: () => false, localCommitFor: () => ({ sha: null, why: "its branch holds no commit main lacks by patch-id" }) });
   assert.equal(waiting.tasks[0].state, "running");
+  assert.equal(waiting.changed[0].code, "close-refused");
+  assert.match(waiting.tasks[0].reason, /^nothing to close on: its tree holds no commit/);
+  assert.match(waiting.tasks[0].reason, /the row names no note$/);
   // The commit its branch holds and its parent does not: that is the row's done, and the reason says so with the sha.
   const out = settleTasks(running, { jobs: jobsFor("done"), rowFor, isLive: () => false, localCommitFor: () => ({ sha: LOCAL_SHA }) });
   assert.equal(out.changed.length, 1);
@@ -807,6 +810,8 @@ test("the sweep closes a research row through the real landed.js read, with no r
   git("commit", "-q", "-m", "the base");
   git("checkout", "-q", "-b", "wtgui/answer");
   writeFileSync(path.join(tree, "answer.md"), "the answer\n", "utf8");
+  mkdirSync(path.join(tree, "docs", "reports"), { recursive: true });
+  writeFileSync(path.join(tree, "docs", "reports", "answer.html"), "<p>the answer</p>\n", "utf8");
   git("add", "-A");
   git("commit", "-q", "-m", "the answer");
   const sha = git("rev-parse", "HEAD");
@@ -828,7 +833,7 @@ test("the sweep closes a research row through the real landed.js read, with no r
   const view = assistant.queueView("assistant-1").tasks[0];
   assert.equal(view.state, "done");
   assert.equal(view.doneBy, "panel");
-  assert.equal(view.reason, `local commit only (research) ${sha}`);
+  assert.equal(view.reason, `local commit only (research) ${sha} - note docs/reports/answer.html`, "the reason names the sha and the note the commit wrote");
   const onDisk = JSON.parse(readFileSync(path.join(dir, "assistants", "assistant-1", "queue.json"), "utf8"));
   assert.equal(onDisk.tasks[0].state, "done", "the file agrees with the view");
 });
