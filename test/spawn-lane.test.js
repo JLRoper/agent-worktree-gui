@@ -19,7 +19,10 @@
 //   7. EVERY claimed file is in the lane, not the row's head file (queue row 483): two rows whose shared files are
 //      BEHIND both heads are still one lane, the second is refused BY NAME with the shared file named, nothing is cut,
 //      and the refusal raises the card row 419 added.
+//   8. a tree that carries unlanded commits is a NOTE (`allowed: true`), never a second verdict: the lane still
+//      refuses the row and `ok` is still false (queue row 727).
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -376,4 +379,45 @@ test("the lane covers EVERY claimed file: an overlap behind both rows' heads is 
   const line = view.digest.find((l) => l.includes(`#${next.id} queued`));
   assert.ok(line.includes(`SKIP: ${sentence(pre.body)}`), `the digest prints the cut's sentence verbatim:\n${line}`);
   assert.match(line, /waiting on #1 \(lane public\/console\.css\)$/, `the order names the holder and the lane:\n${line}`);
+});
+
+// ---------------------------------------------------------------------------------------------
+// QUEUE ROW 727: the lane is untouched by a tree that carries unlanded commits.
+//
+// The work note (`tree-unlanded`, `allowed: true`) is a fact beside the answer, never a second verdict. A row whose
+// own tree carries unlanded commits is still REFUSED when a live peer holds one of its files, and the refusal is
+// still the lane's sentence - the note must not soften it, replace it or make `ok` true.
+// ---------------------------------------------------------------------------------------------
+test("a lane refusal still stands when the row's own tree carries unlanded commits", async (t) => {
+  const p = fixture(t);
+  const holder = queue(p, { title: "the rule change", files: ["public/style.css"], thread: "t-holder" });
+  running(p, holder.id);
+  standRun(p, { rowId: holder.id, jobId: "job-holder", runId: "run_holder", thread: "t-holder" });
+  const next = queue(p, { title: "the same rule, next", files: ["public/style.css"] });
+
+  // A real repository beside the fixture project: a clean worktree whose branch carries two commits main does not.
+  const email = ["tester", "example.invalid"].join(String.fromCharCode(64));
+  const repoDir = path.join(p.dir, "lanerepo");
+  mkdirSync(repoDir, { recursive: true });
+  const run = (cwd, ...args) =>
+    execFileSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", `user.email=${email}`, "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" });
+  run(repoDir, "init", "-q", "-b", "main");
+  writeFileSync(path.join(repoDir, "README.md"), "seed\n");
+  run(repoDir, "add", "-A");
+  run(repoDir, "commit", "-q", "-m", "seed");
+  const tree = slash(path.join(repoDir, ".worktrees", "ahead"));
+  run(repoDir, "worktree", "add", "-q", "-b", "wtgui/lane-ahead", tree);
+  run(tree, "commit", "-q", "--allow-empty", "-m", "unlanded one");
+  run(tree, "commit", "-q", "--allow-empty", "-m", "unlanded two");
+
+  const out = await ask(p, { task: next.id, tree, project: "" });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.ok, false, "the lane still refuses: a second worker on the file is the defect the lane exists for");
+  assert.equal(out.body.checks[0].check, "lane");
+  assert.equal(out.body.checks[0].code, "file_busy");
+  assert.equal(out.body.reason, out.body.checks[0].reason, "the obstacle is the answer, not the note beside it");
+  const work = out.body.checks.find((c) => c.code === "tree-unlanded");
+  assert.ok(work, "the tree's unlanded commits are reported beside the refusal");
+  assert.equal(work.allowed, true, "as a note, and the note is not the reason the SPAWN is refused");
+  assert.equal(out.body.treeState.ahead, 2, "the count is measured, not guessed from a board row");
 });

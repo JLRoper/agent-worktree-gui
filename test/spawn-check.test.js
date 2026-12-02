@@ -261,7 +261,7 @@ test("a tree that still holds unlanded commits is reported, with the branch and 
   assert.equal(out.body.ok, true, "the cut allows a SPAWN into a tree with unlanded work - the reuse rule may even pick it");
   assert.equal(out.body.checks[0].code, "tree-unlanded");
   assert.match(out.body.reason, /still holds work of its own: its branch wtgui\/land-the-review-chip-lane-58597e carries 2 unlanded commits that main does not have/);
-  assert.match(out.body.remedy, /land wtgui\/land-the-review-chip-lane-58597e first, or name a free tree/);
+  assert.match(out.body.remedy, /land wtgui\/land-the-review-chip-lane-58597e first, or start the worker here and tell its brief the branch already carries 2 unlanded commits/);
 });
 
 test("a tree the board reads MERGED is not reported as holding work, but is warned by name as a landed tree", async (t) => {
@@ -408,7 +408,97 @@ test("a clean tree ahead of main answers with its count and the cut's allowance"
   const work = out.body.checks.find((c) => c.code === "tree-unlanded");
   assert.ok(work, `the unlanded work is reported: ${JSON.stringify(out.body.checks)}`);
   assert.match(work.reason, /its branch wtgui\/fit-ahead carries 7 unlanded commits that main does not have/);
+  assert.equal(work.allowed, true, "the fact is marked as a NOTE, so no caller can classify it as a refusal");
+  assert.deepEqual(
+    out.body.checks.filter((c) => c.allowed !== true),
+    [],
+    "a clean tree with unlanded commits carries no refusal at all",
+  );
   assert.equal(out.body.treeState.ahead, 7);
   assert.equal(out.body.treeState.dirty, 0);
   assert.equal(out.body.treeState.source, "git");
+});
+
+// ---------------------------------------------------------------------------------------------
+// QUEUE ROW 727: the other three answers are UNCHANGED.
+//
+// A clean tree carrying unlanded commits is REPORTED (ok true, a `tree-unlanded` note). The two facts beside it in
+// `treeFitnessRefusal` still refuse, and so does a live run standing in the tree: the marker that lets the work note
+// through must not let anything else through, and a turnover landing on its own container is the case those guards
+// exist for.
+// ---------------------------------------------------------------------------------------------
+
+test("a clean tree far behind main still refuses, and unlanded commits ride as evidence rather than as the reason", async (t) => {
+  const p = fixture(t);
+  const run = gitRepo(p);
+  const tree = slash(path.join(p.dir, "fit-stale"));
+  run(p.checkout, "worktree", "add", "-q", "-b", "wtgui/fit-stale", tree);
+  // Fifty commits is the written-down line (`TRIVIAL_BEHIND`): a same-day drift is normal, a tree a week stale is not.
+  for (let i = 1; i <= 51; i += 1) run(p.checkout, "commit", "-q", "--allow-empty", "-m", `main moves ${i}`);
+  assert.equal(run(tree, "rev-list", "--count", "HEAD..main").trim(), "51", "the fixture tree is genuinely far behind");
+  assert.equal(run(tree, "status", "--porcelain").trim(), "", "and genuinely clean");
+
+  const out = await ask(p, { tree });
+  assert.equal(out.body.ok, false, "far behind still refuses: a worker there would commit onto a dead base");
+  const fitness = out.body.checks.find((c) => c.check === "tree");
+  assert.ok(fitness, `the fitness refusal is in the answer: ${JSON.stringify(out.body.checks)}`);
+  assert.equal(fitness.code, "tree_stale");
+  assert.match(fitness.reason, /trails main by 51 commits/);
+  assert.equal(fitness.allowed, undefined, "a refusal carries no note marker");
+  assert.equal(out.body.reason, fitness.reason, "the obstacle, not a note, is the answer");
+  assert.equal(out.body.checks.some((c) => c.code === "tree-unlanded"), false, "a refused tree is not also sold as merely busy");
+});
+
+test("a tree a live run stands in still refuses, and says it also carries unlanded commits", async (t) => {
+  const p = fixture(t);
+  const run = gitRepo(p);
+  const tree = slash(path.join(p.dir, "fit-held"));
+  run(p.checkout, "worktree", "add", "-q", "-b", "wtgui/fit-held", tree);
+  for (let i = 1; i <= 4; i += 1) run(tree, "commit", "-q", "--allow-empty", "-m", `unlanded ${i}`);
+  standRun(p, { id: "job-7271", thread: "t-held-work", tree });
+
+  const out = await ask(p, { tree });
+  assert.equal(out.body.ok, false, "the one-live-run guard is untouched: a second worker on one tree refuses");
+  assert.equal(out.body.checks[0].code, "tree_busy");
+  assert.match(out.body.reason, /already has a live run \(job-7271 on thread t-held-work, running\)/);
+  assert.match(out.body.remedy, /wait for job job-7271 on thread t-held-work to end/);
+  assert.deepEqual(
+    { ahead: out.body.treeState.ahead, dirty: out.body.treeState.dirty, holder: out.body.treeState.holder?.id },
+    { ahead: 4, dirty: 0, holder: "job-7271" },
+    "the counts travel on the answer even when the tree is refused, so the refusal is not the only evidence",
+  );
+  assert.equal(
+    out.body.checks.some((c) => c.code === "tree-unlanded"),
+    true,
+    "the work is still reported beside the holder, and it is what treeState quotes",
+  );
+  assert.equal(
+    out.body.checks.filter((c) => c.allowed !== true).map((c) => c.code).includes("tree-unlanded"),
+    false,
+    "but it is marked as a note, so the holder stays the only refusal",
+  );
+});
+
+test("the unlanded-work note's own doc matches what it answers", async (t) => {
+  const p = fixture(t);
+  const run = gitRepo(p);
+  const tree = slash(path.join(p.dir, "fit-note"));
+  run(p.checkout, "worktree", "add", "-q", "-b", "wtgui/fit-note", tree);
+  run(tree, "commit", "-q", "--allow-empty", "-m", "one unlanded commit");
+
+  const out = await ask(p, { tree });
+  const work = out.body.checks.find((c) => c.code === "tree-unlanded");
+  assert.ok(work, "the note is reported for one commit");
+  // The doc block says a note, and the answer says a note: `allowed` is the marker, and the sentence says N and the
+  // branch so a brief can be written against the tree without a second read.
+  assert.equal(work.allowed, true);
+  assert.equal(work.check, "work");
+  assert.match(work.reason, /still holds work of its own: its branch wtgui\/fit-note carries 1 unlanded commit that main does not have/);
+  // The remedy names BOTH honest routes, and starting here is one of them: a turnover landing runs on the container
+  // it owns, so the note must not read as "do not start here" (queue row 727, item 3).
+  assert.match(work.remedy, /land wtgui\/fit-note first, or start the worker here and tell its brief the branch already carries 1 unlanded commit/);
+  // Nothing else is wrong with this tree, so the note is the whole answer and `ok` is the cut's own word.
+  assert.equal(out.body.ok, true);
+  assert.equal(out.body.reason, work.reason);
+  assert.equal(out.body.remedy, work.remedy);
 });
