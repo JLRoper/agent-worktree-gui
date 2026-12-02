@@ -227,6 +227,22 @@
    carries the box's own accent so it reads as part of the box rather than a warning. */
 .tq-again { display: inline-block; margin: 4px 0 0; font: 11px/1.4 var(--mono, var(--ui)); color: var(--q-accent); opacity: .9; }
 .tq-question { margin: 8px 0 9px; font: var(--q-size, 13px)/1.5 var(--ui); color: var(--q-question); white-space: pre-wrap; word-break: break-word; }
+/* THE BODY IS BOUNDED. A WORKER's question is whatever its run raised, and one looping question repeated until it
+   filled the card left the choices and the answer row below it out of reach. A long body scrolls inside its own box
+   (`is-bounded`, drawn by `questionPrompt`), and `.tq-qbar` beside it carries the character count and the control
+   that opens the rest. An ordinary question is shorter than the bound: no scroll, no bar, nothing changed. */
+.tq-question.is-bounded { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+:root.q-compact .tq-question.is-bounded { max-height: 210px; }
+/* The count and the control sit on one quiet line between the body and the choices. The count is the raised
+   question's own length; the cut sentence under it, when the panel's store bound dropped characters, names both. */
+.tq-qbar { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 9px; font-size: 10.5px; color: var(--q-note); }
+.tq-qcount { min-width: 0; word-break: break-word; }
+.tq-more { flex: none; padding: 2px 9px; border: 1px solid var(--q-choice-line); border-radius: 5px; background: transparent; color: var(--q-head); font: 10.5px/1.4 var(--ui); cursor: pointer; }
+.tq-more:hover { background: var(--q-choice-hover); border-color: var(--q-choice-hover-line); }
+.tq-more:focus-visible { outline: 1px solid var(--q-accent); outline-offset: 1px; }
+/* A cut question says so here, plainly, with the count: the panel never drops text without telling the reader. */
+.tq-cut { margin: -3px 0 9px; font-size: 10.5px; line-height: 1.45; color: var(--q-note); word-break: break-word; }
+.tq-cut::before { content: "✂ "; opacity: .75; }
 /* The four-direction strip: one muted line under the question saying what shape the card has. It annotates and never
    gates - the choices below it stay live whatever it says - so it takes the quiet note colour, and only a complete
    card earns the accent. */
@@ -340,7 +356,10 @@ button.tq-send:disabled, button.tq-choice:disabled { opacity: .55; cursor: defau
 .turn-question-done.is-closed { margin: 8px 0 6px 18px; padding: 8px 11px; white-space: normal; overflow: visible; text-overflow: clip; border: 1px dashed var(--q-line); border-left: 2px solid var(--q-line); border-radius: 7px; background: rgba(255,255,255,.03); }
 :root.q-width-set .turn-question-done.is-closed { margin: 8px auto 6px; max-width: min(var(--q-width, 900px), calc(100% - 18px)); }
 .tqd-head { font-size: 11px; color: #ff9c9c; letter-spacing: .01em; }
-.tqd-question { margin: 6px 0 6px; font: calc(var(--q-size, 13px) - 0.5px)/1.5 var(--ui); color: var(--q-question); opacity: .78; white-space: pre-wrap; word-break: break-word; }
+.tqd-question { margin: 6px 0 6px; font: calc(var(--q-size, 13px) - 0.5px)/1.5 var(--ui); color: var(--q-question); opacity: .78; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; }
+/* A trace says the same thing the live card did when the panel's store bound cut the question. */
+.tqd-cut { margin: 0 0 6px; font-size: 10.5px; line-height: 1.45; color: var(--q-note); word-break: break-word; }
+.tqd-cut::before { content: "✂ "; opacity: .75; }
 .tqd-choices { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 5px; }
 .tqd-choice { padding: 2px 8px; border: 1px dashed var(--q-choice-line); border-radius: 999px; color: var(--q-note); font: calc(var(--q-size, 13px) - 1.5px)/1.6 var(--ui); }
 .tqd-when { font-size: 10px; color: var(--q-note); opacity: .85; }

@@ -2290,6 +2290,10 @@ setInterval(() => {
 // selection to that is the same bug as losing a draft.
 const questionPicks = new Map(); // `${turnId}${copy}` -> Set(choice index)
 const questionDrafts = new Map(); // `${turnId}${copy}` -> typed answer
+// Which question bodies the reader has opened with "Show the rest". A long question is drawn in a bounded scroll
+// box so the choices below it stay reachable; opening it is a VIEW state, not an answer, and it survives the
+// repaint that a board poll would otherwise use to close the text again.
+const questionMoreOpen = new Set(); // `${turnId}${copy}`
 // One answer per QUESTION, not one per click and not one per card. The key is the gateway's request id when
 // the prompt names one, so two copies of the same question (the worktree session and the assistant session)
 // share a single flight; a prompt with no id falls back to the turn, which is the finest identity it has.
@@ -2465,6 +2469,28 @@ function questionOwner(q, turn, copy = "") {
   </div>`;
 }
 
+// HOW LONG IS TOO LONG FOR ONE CARD BODY. A question under this many characters is drawn exactly as it always was:
+// no bar, no count, no scroll. Over it (or when the panel's store bound cut the text), the body is drawn in a
+// bounded scroll box with a count and a control for the rest, so the choices and the answer row below it are still
+// on the card. The bound itself is CSS (public/console-turns.css `.tq-question.is-bounded`); this number only decides
+// when the reader is TOLD about it.
+const QUESTION_LONG_CHARS = 800;
+
+// 200000 -> "200,000". Same grouping the panel's store-side cut sentence uses (lib/clarify-body.js `groupDigits`),
+// written here because the page is a classic script and cannot import it.
+function fmtCount(n) {
+  return String(Math.max(0, Math.trunc(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+// What the card says when the panel kept only part of the question the run raised. Empty for an ordinary question.
+// The count it quotes is the stored text's own length, so the sentence cannot disagree with what is on the card.
+function questionCutNote(cut, kept) {
+  const dropped = Math.max(0, Math.trunc(Number(cut) || 0));
+  const shown = Math.max(0, Math.trunc(Number(kept) || 0));
+  if (!dropped) return "";
+  return `cut at ${fmtCount(shown)} characters: ${fmtCount(dropped)} are not shown`;
+}
+
 function questionPrompt(turn, copy = "") {
   const q = turn.question;
   if (!q) return "";
@@ -2556,10 +2582,29 @@ function questionPrompt(turn, copy = "") {
   const relativeNote = parts.relative.length
     ? `<div class="tq-relnote mono" title="a relative path is resolved against the asking turn's tree, and this question carries none">relative path, not a link: ${esc(parts.relative.join(", "))} - the card has no tree to resolve it against</div>`
     : "";
+  // THE BODY IS BOUNDED. A WORKER's question is whatever its run raised, and one looping question repeated until it
+  // filled the card used to leave the choices and the answer row past a wall of text. The stored text is already cut
+  // at the panel's 8000 (lib/clarify-body.js); over QUESTION_LONG_CHARS the card draws it in a scroll box with a count
+  // and a control for the rest, and when the panel's bound cut it, the card says so by name. Under both it is drawn
+  // exactly as it always was, with no bar at all.
+  const qBody = String(q.question || "");
+  const qChars = Math.max(0, Number(q.questionChars) || qBody.length);
+  const qCut = Math.max(0, Number(q.questionCut) || 0);
+  const longBody = qCut > 0 || qChars > QUESTION_LONG_CHARS;
+  const bodyOpen = Boolean(longBody) && typeof questionMoreOpen !== "undefined" && questionMoreOpen.has(key);
+  const bodyBounded = longBody && !bodyOpen;
+  const countLine = `${fmtCount(qChars)} characters`;
+  const bodyBar = longBody
+    ? `<div class="tq-qbar mono">
+      <span class="tq-qcount" data-qcount>${esc(countLine)}</span>
+      <button type="button" class="tq-more" data-qmore="${esc(turn.id)}" data-qcopy="${esc(copy)}" aria-expanded="${bodyOpen}" title="open the whole question text in place, or fold it back to the card's height">${bodyOpen ? "Show less" : "Show the rest"}</button>
+    </div>${qCut > 0 ? `<div class="tq-cut mono" data-qcut>${esc(questionCutNote(qCut, qBody.length))}</div>` : ""}`
+    : "";
   return `<div class="turn-question${sending ? " is-sending" : ""}" data-question-for="${esc(turn.id)}${esc(copy)}"${sending ? ' aria-busy="true"' : ""}>
     <div class="tq-head mono">${sending ? "⏳ sending your answer — the agent is being released" : "❓ waiting on you — the agent is parked until you answer"}</div>
     ${again}
-    <div class="tq-question">${parts.html}</div>
+    <div class="tq-question${bodyBounded ? " is-bounded" : ""}"${longBody ? " data-qbody" : ""}>${parts.html}</div>
+    ${bodyBar}
     ${questionShape(q)}
     ${relativeNote}
     ${questionLinks(q)}
@@ -2570,6 +2615,23 @@ function questionPrompt(turn, copy = "") {
     ${clock}
     <div class="tq-warn mono" data-qwarn="${esc(turn.id)}${esc(copy)}"></div>
   </div>`;
+}
+
+// Open or fold one question's body, on every copy of its card. A view toggle only: it sends nothing, changes no
+// pick and greys no control. The state lives in `questionMoreOpen` so the next repaint draws the card the way the
+// reader left it, rather than folding a question they had just opened.
+function toggleQuestionBody(turnId, copy = "") {
+  const key = `${turnId}${copy}`;
+  const open = !questionMoreOpen.has(key);
+  if (open) questionMoreOpen.add(key);
+  else questionMoreOpen.delete(key);
+  for (const btn of document.querySelectorAll("[data-qmore]")) {
+    if (String(btn.dataset.qmore || "") !== String(turnId) || String(btn.dataset.qcopy || "") !== String(copy)) continue;
+    const body = btn.closest(".turn-question")?.querySelector("[data-qbody]");
+    if (body) body.classList.toggle("is-bounded", !open);
+    btn.textContent = open ? "Show less" : "Show the rest";
+    btn.setAttribute("aria-expanded", String(open));
+  }
 }
 
 // The one sentence a spent window says, and the two things every surface has to agree on: when the card is over
@@ -2654,9 +2716,15 @@ function questionAnswered(turn) {
         : "✕ closed unanswered - nothing was sent";
     const asked = done.askedAt ? ` · asked ${fmtClock(done.askedAt)}` : "";
     const closed = done.at ? ` · closed ${fmtClock(done.at)}` : "";
+    // The dead card draws the same bounded text the live one did, so when the panel's bound cut it, the trace says
+    // so by name too. Guarded for the card renderer's own test slices, which hand this function nothing but `esc`.
+    const cut = Number(done.questionCut) > 0 && typeof questionCutNote === "function"
+      ? `<div class="tqd-cut mono">${esc(questionCutNote(done.questionCut, String(done.question || "").length))}</div>`
+      : "";
     return `<div class="turn-question-done is-closed" title="${esc(`${why || "closed unanswered"}${asked}${closed}`)}">
     <div class="tqd-head mono">${esc(head)}</div>
     <div class="tqd-question">${esc(String(done.question))}</div>
+    ${cut}
     ${choices.length ? `<div class="tqd-choices">${choices.map((c) => `<span class="tqd-choice" title="this choice was offered and is no longer open">${esc(c.replace(RECOMMENDED_RE, "$1"))}</span>`).join("")}</div>` : ""}
     <div class="tqd-when mono">${esc(`${asked}${closed}`.replace(/^ · /, ""))}</div>
   </div>`;
@@ -8047,6 +8115,15 @@ document.addEventListener("pointerup", (e) => {
   if (qOwner) {
     e.preventDefault();
     void askOwnerQuestion(qOwner.dataset.qowner, qOwner.dataset.qrequest, qOwner.dataset.qownerAction);
+    return;
+  }
+  // "Show the rest" on a long question: a view toggle on the card's body, never an answer. Checked before the
+  // choices because it is not one, and it sends nothing to the gateway.
+  const qMore = e.target.closest && e.target.closest("[data-qmore]");
+  if (qMore) {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleQuestionBody(qMore.dataset.qmore, qMore.dataset.qcopy || "");
     return;
   }
   // A choice in the agent's question is the same kind of decision: answered on the release, so a repaint
