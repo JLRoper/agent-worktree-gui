@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.210.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.210.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-896 releases from v0.1.0 (2026-10-20) to v1.210.2 (2026-12-02), 3139 commits between the tags. Every release is anchored by an
+897 releases from v0.1.0 (2026-10-20) to v1.210.3 (2026-12-02), 3143 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.210.3 — 2026-12-02 · 4 commits
+
+[`8ce356c`](https://github.com/JLRoper/agent-worktree-gui/commit/8ce356c8055015e457b1ec8b483f741d657e1524) · [compare v1.210.2...v1.210.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.2...v1.210.3)
+
+### Docs & tests
+
+- docs: render the changelog - 896 releases ([`cbf2115`](https://github.com/JLRoper/agent-worktree-gui/commit/cbf2115017d4441dbff501dcae0ba05ac58d97e2))
+
+### Other
+
+- replay guard: resolve a SPAWN IN's bare worktree name before judging it ([`cc11a4b`](https://github.com/JLRoper/agent-worktree-gui/commit/cc11a4b852f4f775d947412e6ac391693aa90250))
+- queue rows: a research row cut at the root closes on its own note ([`6384424`](https://github.com/JLRoper/agent-worktree-gui/commit/6384424f82692bce8529c17b7af8c8cc22de18a1))
+- chore: 1.210.3 - the version this landing carries ([`8ce356c`](https://github.com/JLRoper/agent-worktree-gui/commit/8ce356c8055015e457b1ec8b483f741d657e1524))
 
 ## v1.210.2 — 2026-12-02 · 4 commits
 
