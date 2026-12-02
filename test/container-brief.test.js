@@ -30,6 +30,9 @@ const sweep = (...dirs) => {
   }
 };
 
+// A cutting fixture states its KIND (lib/branch-kind.js, the 1.208.0 guardrail); `research` is the kind that may stand at the repository root.
+const KIND = "research";
+
 function makeRepo() {
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-container-repo-"));
   runGit(dir, ["init", "-q", "-b", "main"]);
@@ -107,7 +110,7 @@ test("a worker is told the two labels and --rm, with its own tree written into t
     sweep(dir, repo);
   });
 
-  const job = await jobs.create({ prompt: "run a container for a measurement", cwd: repo, existing: false, project: "fixture" });
+  const job = await jobs.create({ prompt: "run a container for a measurement", cwd: repo, existing: false, project: "fixture", kind: KIND });
   assert.notEqual(job.status, "failed", `the run was accepted: ${job.error || ""}`);
   const body = stub.last();
   assert.ok(body.includes("Work in "), `this is a worker's brief, not the assistant's turn:\n${body}`);

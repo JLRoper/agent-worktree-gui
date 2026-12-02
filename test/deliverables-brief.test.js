@@ -32,6 +32,9 @@ process.env.API_SERVER_KEY = "";
 const git = (dir, args) => runGit(dir, args);
 const commit = (dir, message = "work") => git(dir, ["commit", "-q", "--allow-empty", "-m", message]);
 
+// A cutting fixture states its KIND (lib/branch-kind.js, the 1.208.0 guardrail); `research` is the kind that may stand at the repository root.
+const KIND = "research";
+
 function makeRepo(branch = "main") {
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-deliver-repo-"));
   git(dir, ["init", "-q", "-b", branch]);
@@ -132,7 +135,7 @@ test("a built brief carries the marker, the definition and the incomplete-row ru
     sweep(dir, repo);
   });
 
-  const job = await jobs.create({ prompt: "write the report", cwd: repo, existing: false, project: "fixture" });
+  const job = await jobs.create({ prompt: "write the report", cwd: repo, existing: false, project: "fixture", kind: KIND });
   assert.notEqual(job.status, "failed", `the run was accepted: ${job.error || ""}`);
   const body = stub.last();
   assert.ok(body.includes("Work in "), `this is a worker's brief, not the assistant's turn:\n${body}`);
@@ -167,7 +170,7 @@ test("a brief with no TODO items still carries the paragraph — it is not part 
   });
 
   // The list the brief carries is the EMPTY form — nothing written down for this tree yet, and no store behind it.
-  await jobs.create({ prompt: "write the report", cwd: repo, existing: false, project: "fixture" });
+  await jobs.create({ prompt: "write the report", cwd: repo, existing: false, project: "fixture", kind: KIND });
   const body = stub.last();
   assert.match(body, /nothing has been written down for this tree yet/, "this brief really has no TODO items");
   assert.match(body, /A finished row with no deliverable is an incomplete row/, `the paragraph rides regardless:\n${body}`);
