@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.211.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.211.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-901 releases from v0.1.0 (2026-10-20) to v1.211.0 (2026-12-02), 3153 commits between the tags. Every release is anchored by an
+902 releases from v0.1.0 (2026-10-20) to v1.211.1 (2026-12-02), 3156 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.211.1 — 2026-12-02 · 3 commits
+
+[`d4828ac`](https://github.com/JLRoper/agent-worktree-gui/commit/d4828acdb33352bcf224ab8ce9955a49074437a0) · [compare v1.211.0...v1.211.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.211.0...v1.211.1)
+
+### Fixed
+
+- fix: read a spawn's task id against the asking assistant's queue ([`57d20fa`](https://github.com/JLRoper/agent-worktree-gui/commit/57d20fa6fa4ff8533ae210cd0b0ff06598f7c762))
+
+### Docs & tests
+
+- docs: render the changelog - 901 releases ([`a907113`](https://github.com/JLRoper/agent-worktree-gui/commit/a9071139627e0862542c79b740e984bf046db206))
+
+### Other
+
+- chore: 1.211.1 - the version this landing carries ([`d4828ac`](https://github.com/JLRoper/agent-worktree-gui/commit/d4828acdb33352bcf224ab8ce9955a49074437a0))
 
 ## v1.211.0 — 2026-12-02 · 3 commits
 
