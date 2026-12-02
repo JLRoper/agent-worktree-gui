@@ -35,15 +35,15 @@
 <main>
 
 <h1>Release tags - v1.207.0 and v1.208.0 back-filled, four off-main tags audited</h1>
-<p class="sub">agent-worktree-gui at v1.209.0 (<code>package.json:3</code>), <code>origin/main</code> at <code>e93210d71f</code>, 2026-12-01. Two annotated tags written on the commits that declared their numbers and pushed by exact refspec. Four off-main tags read and left alone. No branch pushed for the repair, and no file changed to repair a tag: the one file in this branch is this page.</p>
+<p class="sub">agent-worktree-gui at v1.209.0 (<code>package.json:3</code>), <code>origin/main</code> at <code>e93210d71f</code>, 2026-12-01. Two annotated tags written on the commits that declared their numbers and pushed by exact refspec. Four off-main tags read, audited and left in place, then pinned by name on the reader's decision. No branch pushed for the repair, and no tag moved or deleted: the only files this row touches are this page and the pin file.</p>
 
 <div class="cards">
   <div class="card"><b>2</b><span>annotated tags written and pushed</span></div>
   <div class="card"><b>888</b><span>version bumps in package.json's history</span></div>
   <div class="card"><b>877</b><span>tagged and annotated at their own commit (was 875)</span></div>
-  <div class="card"><b>6 &rarr; 4</b><span>gate findings, before and after</span></div>
+  <div class="card"><b>6 &rarr; 0</b><span>findings failing the gate, after the four were pinned</span></div>
   <div class="card"><b>4</b><span>off-main tags audited, none changed</span></div>
-  <div class="card"><b>14</b><span>historical findings pinned by name, untouched</span></div>
+  <div class="card"><b>18</b><span>historical findings pinned by name at the end of this row</span></div>
 </div>
 
 <h2>1. The repair</h2>
@@ -206,9 +206,36 @@ at the commit that first declared them as origin publishes them, against main at
 
 FAIL - 4 findings across 888 version bumps, 14 pinned by name and not counted here</pre>
 <p>Before the repair the same run read <b>FAIL - 6 findings</b>, the extra two being the <code>missing</code> pair this page is about. The gate still exits 1, and the four findings above are the whole of what is left: they are exactly the four tags the row asked to be audited, and none of them is a finding this work created.</p>
-<p>The 14 pins in <code>tools/version-tags-pins.json</code> were not touched. They are the same 14 as before this run, they still name live findings, and the gate prints each one with its reason; no pin went stale, so nothing had to be removed.</p>
+<p>The 14 pins already in <code>tools/version-tags-pins.json</code> were not touched by the repair. They are the same 14 as before this run, they still name live findings, and the gate prints each one with its reason; no pin went stale, so nothing had to be removed. Section 6 records the four that were added after this measurement, and the gate it left.</p>
 
-<h2>6. What was run</h2>
+<h2>6. After the audit - the reader's decision, and the gate it left</h2>
+<p>The audit above ends at <b>FAIL 4 findings</b>. That is not where the row ends: asked what should happen to the four, the reader's answer was to pin them by name in <code>tools/version-tags-pins.json</code>, with the branch that holds each and the reason it is a shape this history has rather than a defect a tag write can repair. Four pins were added on top of the fourteen already there; no tag was moved, deleted or re-pointed, and no branch was pushed to do it.</p>
+<p>Why a pin and not a tag write: all three remedies that touch the tags need something main does not have. Re-pointing needs a commit on main that carries the number, and main never carried 1.201.7, 1.202.17, 1.203.27 or 1.203.4 - it took the next number instead. Deleting needs somebody to give up the only name some of these commits have. Pinning writes down what is true - the number, the commit, the branch - and keeps every one of the four printed on every run, which is the difference between a decision and a silence.</p>
+<table>
+  <tr><th>Pin added</th><th>Commit it names</th><th>Branch named in the reason</th><th>Main carried instead</th></tr>
+  <tr><td><code>off-main 1.201.7</code></td><td><code>0358d41ece</code></td><td><code>origin/wtgui/read-row-733-s-detail-first-593f9f</code></td><td>1.201.5, then 1.201.8</td></tr>
+  <tr><td><code>off-main 1.202.17</code></td><td><code>72b8aae025</code></td><td><code>wtgui/land-the-block-layer-already-committed-bfa606</code></td><td>1.202.16, then 1.202.18</td></tr>
+  <tr><td><code>off-main 1.203.27</code></td><td><code>c2fe26d830</code></td><td><code>20261130_0021_testBoardLookupsTestJsFails3TestsMain</code></td><td>1.203.26, then 1.203.28</td></tr>
+  <tr><td><code>off-main 1.203.4</code></td><td><code>aa84efb227</code></td><td><code>20261129_2108_TASK-787_row-787-read-its-full-de</code></td><td>1.203.3, then 1.203.5</td></tr>
+</table>
+<p>The gate after the pins, same tree, same remote:</p>
+<pre>version-tags: 888 version bumps in package.json's history (v0.1.0 .. v1.209.0), 877 tagged and annotated
+at the commit that first declared them as origin publishes them, against main at e93210d71f
+  ... 18 historical findings are pinned by name in tools/version-tags-pins.json, each printed with its reason
+
+  pinned       v1.201.7 points at 0358d41ece, which is not an ancestor of main - the tag is held by origin/wtgui/read-row-733-s-detail-first-593f9f ...
+  pinned       v1.202.17 points at 72b8aae025, which is not an ancestor of main - the tag is held by wtgui/land-the-block-layer-already-committed-bfa606 ...
+  pinned       v1.203.27 points at c2fe26d830, which is not an ancestor of main - the tag is held by 20261130_0021_testBoardLookupsTestJsFails3TestsMain, origin/20261130_0021_testBoardLookupsTestJsFails3TestsMain ...
+  pinned       v1.203.4 points at aa84efb227, which is not an ancestor of main - the tag is held by 20261129_2108_TASK-787_row-787-read-its-full-de ...
+
+  every bump carries an annotated tag at its own commit on origin, every tag names a commit main carries,
+  and no v<version> tag points elsewhere
+  18 historical findings are pinned by name in tools/version-tags-pins.json and printed above -
+  nothing unpinned remains, and a pin that stops naming a finding will fail this gate
+PASS</pre>
+<p>The pin file is the only thing that changed to get there: <code>git diff</code> on this row touches <code>tools/version-tags-pins.json</code> and this page, and nothing else. A pin that stops naming a finding fails the gate by design, so if one of these four tags is ever deleted or re-pointed the pin has to go in the same change - the four entries cannot rot into a silence.</p>
+
+<h2>7. What was run</h2>
 <pre>git fetch origin --tags --force                                   ok
 git merge-base --is-ancestor &lt;bump&gt; origin/main (both)           exit 0
 git tag -a v1.207.0 b602f3ec8a -m ... -m ...                     ok
@@ -216,12 +243,15 @@ git tag -a v1.208.0 7eda7a888e -m ... -m ...                     ok
 git cat-file -p v1.207.0 / v1.208.0                              format matches v1.209.0
 git push origin refs/tags/v1.207.0 refs/tags/v1.208.0            2 new tags
 git ls-remote --tags origin                                       both peeled, beside v1.209.0
-npm run verify:version-tags                                       FAIL 6 -&gt; FAIL 4</pre>
-<p>No branch was pushed. No pull request was opened. No source file, pin file, changelog or package version was changed: the version stays at 1.209.0, which is what main carries.</p>
+npm run verify:version-tags                                       FAIL 6 -&gt; FAIL 4
+# after the reader's decision:
+edit tools/version-tags-pins.json                                  4 pins added, 14 kept
+npm run verify:version-tags                                       PASS, 18 pinned, 0 failing</pre>
+<p>No branch was pushed. No pull request was opened. No changelog and no package version was changed: the version stays at 1.209.0, which is what main carries. The tree this row leaves behind differs from its base by this page and <code>tools/version-tags-pins.json</code>, and by nothing else.</p>
 
 <footer>
   <p>Measured against <code>origin/main</code> at <code>e93210d71f</code> (<code>docs: render the changelog - 888 releases</code>), agent-worktree-gui v1.209.0, 2026-12-01. A later main is a new report, not an edit to this one.</p>
-  <p>Sources: <code>tools/version.mjs:275-281</code> (annotation format), <code>tools/verify-version-tags.mjs:29</code> (the off-main rule), <code>tools/verify-version-tags.mjs:307</code> (the pin file), <code>.githooks/pre-push</code> (tags move no branch), <code>package.json:3</code> (the version line).</p>
+  <p>Sources: <code>tools/version.mjs:275-281</code> (annotation format), <code>tools/verify-version-tags.mjs:29</code> (the off-main rule), <code>tools/verify-version-tags.mjs:307</code> (the pin file), <code>tools/version-tags-pins.json</code> (the four pins this row adds), <code>.githooks/pre-push</code> (tags move no branch), <code>package.json:3</code> (the version line).</p>
 </footer>
 
 </main>
