@@ -18,6 +18,11 @@ needs, and the tests that pin it. It replaces the older "three kinds" prose wher
   project's turnover policy, registered under the project's turnover list, named in the family. A **lone turnover is
   this same tree**: a row whose work needs no children cuts the container itself and the worker works ON it. There is
   no one-off sub-kind.
+- **A turnover landing runs ON the container.** The landing row's worker starts in the container it owns, and the
+  unlanded commits the container carries are a fact the pre-flight reports, never a refusal: `GET
+  /api/assistant/spawn-check` answers `ok: true` with a `tree-unlanded` note naming the branch and the count. Only a
+  live run in the tree, uncommitted files, or a base main has left far behind refuse it. The child-at-the-tip cut is
+  the workaround this replaces.
 - **Children are optional, and addable at any time.** Any tree may gain children; a child's kind is whatever its own
   line states. The one-per-feature ask still governs a new container under the project's `ask` / `one-per-feature`
   policy.
