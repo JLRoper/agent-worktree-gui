@@ -227,7 +227,44 @@ test("a SPAWN FROM cut records the branch it was cut from, with a kind, so the l
   assert.ok(await p.jobs.liftKind({ tree: job.cwd, branch: job.branch }), "the lift finds it (200, not 404)");
 });
 
-// ---- 4: the NON-assistant route writes exactly one record ---------------------------------------------------------
+// ---- 4: a TURNOVER SPAWN lands ON the container its row owns ------------------------------------------------------
+//
+// Queue row 727. A turnover row's landing runs in the container the row already owns; the container carries the
+// feature's unlanded commits, and that is a FACT the pre-flight reports (`tree-unlanded`, `allowed: true`), never a
+// refusal. The child-at-the-tip cut - a throwaway child cut from the container just to give the landing somewhere to
+// stand - is the workaround this replaces, so the proof is that no second tree appears.
+test("a turnover SPAWN lands on its own container, with the unlanded commits reported and nothing refused", async (t) => {
+  const p = await panel(t);
+  const container = slash(path.join(p.repo.tree, ".worktrees", "rollup-container"));
+  p.repo.inDir(p.repo.tree, "worktree", "add", "-q", container, "feature/roll-up");
+  const row = fileRow(p.assistant, { title: "land the roll-up on its own container", kind: "turnover" });
+  assert.equal(p.repo.inDir(container, "status", "--porcelain").trim(), "", "the container is clean");
+  assert.equal(p.repo.inDir(container, "rev-list", "--count", "main..HEAD").trim(), "1", "and carries the feature's unlanded commit");
+
+  // THE PRE-FLIGHT FIRST: the answer the author reads before writing the line.
+  const pre = await p.assistant.spawnCheck({ assistantId: "assistant-1", taskId: row.id, project: "demo", tree: container });
+  assert.equal(pre.ok, true, `a turnover landing on its own container is accepted: ${JSON.stringify(pre.checks)}`);
+  const note = pre.checks.find((c) => c.code === "tree-unlanded");
+  assert.ok(note, "the unlanded commit is reported");
+  assert.equal(note.allowed, true, "and it is a note, not the obstacle");
+  assert.match(note.reason, /carries 1 unlanded commit that main does not have/);
+  assert.equal(pre.treeState.ahead, 1, "the count rides on the answer too");
+
+  // THE CUT ITSELF: the same line carried out, in the container, with no child tree cut beside it.
+  const before = p.repo.inDir(p.repo.tree, "worktree", "list", "--porcelain").trim().split(String.fromCharCode(10)).filter((l) => l.startsWith("worktree ")).length;
+  const job = await p.assistant.startSpawn(
+    { target: container, project: "demo", existing: true, taskId: row.id, kind: "turnover", prompt: "land the roll-up on its own container" },
+    { source: "assistant" },
+  );
+  assert.equal(slash(job.cwd), container, "the worker stands in the container it owns");
+  const after = p.repo.inDir(p.repo.tree, "worktree", "list", "--porcelain").trim().split(String.fromCharCode(10)).filter((l) => l.startsWith("worktree ")).length;
+  assert.equal(after, before, "no child tree was cut at the tip: the landing runs ON the container");
+  // The row is linked to the run, the way every accepted SPAWN links it.
+  const linked = p.assistant.queueMutate("assistant-1", "edit", { id: row.id, title: row.title }).task;
+  assert.ok(linked, "the row is still in this assistant's queue, so the cut did not refuse it");
+});
+
+// ---- 5: the NON-assistant route writes exactly one record ---------------------------------------------------------
 test("the non-assistant cut still writes exactly one record, with the same shape", async (t) => {
   const base = mkdtempSync(path.join(os.tmpdir(), "wtgui-spawn-kind-http-"));
   const scanRoot = path.join(base, "repos");
