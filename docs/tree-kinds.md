@@ -1,8 +1,8 @@
 # Tree kinds, parents and the cut
 
-The one page that states the model the panel cuts by, the refusals that hold it, and the tests that pin it. It
-replaces the older "three kinds" prose where that prose disagreed: a kind is now **stated on the line**, never
-derived from a brief.
+The one page that states the model the panel cuts by, the refusals that hold it, the two done rules a research tree
+needs, and the tests that pin it. It replaces the older "three kinds" prose where that prose disagreed: a kind is now
+**stated on the line**, never derived from a brief.
 
 ## The model
 
@@ -76,10 +76,60 @@ Before a plain cut from main, the panel fetches the project's remote and compare
 A repository with no remote, or a fetch that cannot run, skips the check: a cut must not stop because a fixture has no
 upstream.
 
+## The backfill's reading of a brief
+
+`inferKindFromBrief` (`lib/branch-kind.js`) survives for the backfill of trees cut before the kind was stated
+(`tools/backfill-branch-kinds.mjs`): no live cut reads a brief. It answers one of the two child kinds:
+
+1. **A review verb makes it research, whatever else the brief names.** The words are review, reviews, reviewed,
+   reviewing, audit, audits, audited, auditing, inspect, inspects, inspected, inspecting, critique and read-only. The
+   PR, the merge, the push or the version bump a review brief names is the OBJECT being reviewed, not work to land, so
+   `Review IT/sales-web PR 3` reads as research even though it names a PR.
+2. **Otherwise a code or landing word makes it implementation** - one of the code verbs (implement, fix, add, change,
+   refactor, patch, rename, upgrade, wire, build, test), a landing verb (land, push, PR, merge, ship, release, version
+   bump), a file path with a known extension, or a commit. `land PR 12`, `fix lib/x.js` and `push the branch` all stay
+   implementation.
+3. **Anything else is research.** `Research the seam` and `What is the difference between the two kinds?` are research
+   even though they mention the code.
+
+A review tree is already refused a push and a PR by the tree-kind refusal in `lib/push-permissions.js`, with no
+permission card offered.
+
+## Research done is a local commit
+
+`settleTasks` (`lib/assistant/queue-read.js`) used to close a running row only when its tree's PR read MERGED, so a row
+with a worktree and no PR could never finish. A row whose tree's RECORDED kind is research now closes on a LOCAL
+COMMIT:
+
+- the run on the row's thread has ended `done`, and
+- the tree's branch holds at least one commit its parent does not, read by `lib/assistant/landed.js` `localCommit` with
+  the same two proofs `judgeLanded` uses (tree equality, then `git cherry` patch-id), never by an ahead-by-N count, and
+- the row is marked done with the reason `local commit only (research) <sha>`.
+
+No PR is read and none is required for that row. A tree with no commit yet stays running, exactly as an unmerged
+implementation tree does.
+
+## A review row's done is the reviewed PR
+
+A row that reviews somebody else's pull request carries one optional field, `reviewPr`, shaped `<owner>/<repo>#<n>`
+(for example `IT/sales-web#3`). While a row names one, that PR is the only authority on its done:
+
+- the row closes only when the reviewed PR reads MERGED (through the PR field the board already stamped with
+  `lib/project.js` `prFor`), with the reason `its reviewed PR <owner>/<repo>#<n> reads MERGED at <sha>`;
+- while the PR reads OPEN or CLOSED, the row stays running and stale, and its reason names the PR and the head sha it
+  is waiting on (`IT/sales-web#3 reads OPEN at <sha> - a review row closes only when the reviewed PR reads MERGED`).
+
+The wait is the assistant's own park write, with the reason `WAITING ON <coder|reviewer> - <repo>#<n> at <sha>`;
+`settleTasks` never parks on its own. The coder's new head is what wakes the row: the reason is rewritten when the
+PR's state or head moves, and a coder who pushes again re-opens the same wait with the new sha.
+
+A review row that names no readable PR is not closed on silence. The panel closes it only on MERGED, so a PR it cannot
+read leaves the row running until the PR reads MERGED or a person closes the row.
+
 ## Where the model is enforced
 
 - `lib/branch-kind.js` - the three words, `rootBranchName` (`main` and `origin/main` are the root), `planCut`
-  (validation only), the refusal sentences.
+  (validation only), the refusal sentences, and the review words the backfill reads (`reviewSignal`).
 - `lib/assistant/actions.js` - the `KIND` token and the grammar line every assistant preamble carries.
 - `lib/assistant.js` - the missing/unknown word and the row mismatch, refused before anything is cut.
 - `lib/assistant/apply.js` - the refusal card a harvest raises instead of a failed run.
@@ -87,6 +137,10 @@ upstream.
   turnover container cut, the fresh-base step), `rememberParent` (the record).
 - `lib/fresh-base.js` - the fetch, the comparison, the fast-forward and the card's two write routes.
 - `lib/features/spawn.js` - a `SPAWN IN` checked against the standing tree's record.
+- `lib/assistant/landed.js` - `localCommit`: the commit a branch holds that its parent does not.
+- `lib/assistant/queue-read.js` - `settleTasks`: the research done rule, the review wait, `parseReviewPr`.
+- `lib/assistant/queue.js` - the row schema: `reviewPr` and the settle's `reviewWait` record.
+- `lib/assistant/queue-ops.js` - the two reads the sweep hands the settle: the local commit and the reviewed PR.
 
 `tools/backfill-branch-kinds.mjs` keeps its heuristics for trees cut before the kind was stated: it is the one place a
 brief is still read for a kind, and it writes `statedKind: null` with a `by` that names the backfill.
@@ -96,8 +150,10 @@ brief is still read for a kind, and it writes `statedKind: null` with a `by` tha
 | file | what it pins |
 | --- | --- |
 | `test/branch-kind.test.js` | the three words, `rootBranchName`, `planCut`'s three refusals, and that a stated research/implementation under any parent is legal and un-re-pointed |
+| `test/branch-kind-inference.test.js` | the backfill's reading: a review brief is research, a landing brief is implementation |
 | `test/spawn-kind.test.js` | a SPAWN-cut tree records the line's stated kind and its parent; a line with no KIND is refused by name; a row/line mismatch is refused in the row's name |
 | `test/spawn-from.test.js` | the `FROM <ref>` line and grammar, the parent record, the sha refusal, `origin/main` recorded as `main`, and the `KIND` token in the preamble |
 | `test/fresh-base.test.js` | the pure decision and the git read: current, ahead, fast-forward, dirty and diverged, and the card's two write routes |
 | `test/landing-cut.test.js` | a stated implementation at the root is refused; a stated turnover cuts the container itself |
 | `test/backfill-branch-kinds.test.js` | the backfill's heuristics are unchanged and write a null kind with a reason |
+| `test/assistant-queue.test.js` | a research row closes on its commit, a review row waits on OPEN and closes on MERGED |

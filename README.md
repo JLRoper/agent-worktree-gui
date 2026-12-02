@@ -526,7 +526,8 @@ The full model, its refusal sentences and the tests that pin them are on one pag
 [docs/tree-kinds.md](docs/tree-kinds.md). The row's Kind column draws T for the container, R and I for the two local
 kinds (press R or I to lift that tree), and the chart hangs a tree under the branch it was cut from. The end-to-end flow
 - one worker per worktree, the parent as the only merger, the gate and one pull request after every child - is in
-[docs/turnover-workflow.md](docs/turnover-workflow.md).
+[docs/turnover-workflow.md](docs/turnover-workflow.md). The same page carries the two done rules a research tree needs:
+its local commit, and the reviewed PR a review row waits on.
 
 ### Agents
 
