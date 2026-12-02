@@ -1,4 +1,5 @@
-// WHICH KIND A BRIEF NAMES: the inference `planCut` falls back to, driven over real brief texts.
+// WHICH KIND A BRIEF NAMES: the inference a brief gets when no KIND is stated, driven over real brief texts. No live
+// cut reads it - `planCut` validates the stated word - but the review rank below is the rule it must keep.
 //
 // The rule is lib/branch-kind.js `inferKindFromBrief`: a brief that NAMES CODE or LANDING WORK is implementation, a
 // brief that NAMES REVIEW WORK is research whatever else it names, and anything else is research. "Names code" is the
