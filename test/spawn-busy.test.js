@@ -210,7 +210,7 @@ test("the same refusal through the harvest is one line, not a refusal plus a gen
   const first = await p.assistant.startSpawn({ existing: true, target: p.tree, prompt: "hold this tree" }, { source: "assistant" });
   p.hold(first);
 
-  await p.assistant.harvest(turn("turn-duplicate", `SPAWN IN ${p.tree} | start a second worker here`));
+  await p.assistant.harvest(turn("turn-duplicate", `SPAWN KIND research IN ${p.tree} | start a second worker here`));
 
   assert.equal(spawns(p.jobs).length, 1, "the line was not carried out");
   const refused = p.assistant.journal.filter((e) => e.kind === "spawn-refused");

@@ -284,8 +284,8 @@ test("rule 5: a campaign cannot span two projects and a cut that would is refuse
   const alpha = makeRepo(root, "alpha");
   const beta = makeRepo(root, "beta");
   const projects = [
-    { name: "alpha", path: alpha, mainBranch: "main", remote: null },
-    { name: "beta", path: beta, mainBranch: "main", remote: null },
+    { name: "alpha", path: alpha, mainBranch: "main", remote: null, turnoverPolicy: "free" },
+    { name: "beta", path: beta, mainBranch: "main", remote: null, turnoverPolicy: "free" },
   ];
   const projectFor = (name) => projects.find((p) => p.name === name) || null;
   const config = {
@@ -327,13 +327,13 @@ test("rule 5: a campaign cannot span two projects and a cut that would is refuse
 
   const CAMPAIGN = "campaign probeCampaign";
   const brief = "Add probe/wordcount.py with count_words and count_lines, and commit it on your own branch.";
-  const first = await spawner({ project: "alpha", prompt: brief, turnoverKey: CAMPAIGN });
+  const first = await spawner({ project: "alpha", prompt: brief, turnoverKey: CAMPAIGN, kind: "turnover" });
   assert.ok(first?.id, "the first cut made a job in alpha");
 
   let second = null;
   let secondError = null;
   try {
-    second = await spawner({ project: "beta", prompt: brief, turnoverKey: CAMPAIGN });
+    second = await spawner({ project: "beta", prompt: brief, turnoverKey: CAMPAIGN, kind: "turnover" });
   } catch (e) {
     secondError = e;
   }

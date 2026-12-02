@@ -43,48 +43,63 @@ const turn = (id, line) => ({ id, thread: ASSISTANT_THREAD, lines: [{ kind: "tex
 
 // ---- 1: the line, and the grammar it is documented in ----------------------------------------------------------
 test("`FROM <ref>` is read off a SPAWN line and the prompt offers the shape", () => {
-  const plain = parseActions("SPAWN FROM feature/roll-up demo | carry the docs").spawn[0];
+  const plain = parseActions("SPAWN KIND research FROM feature/roll-up demo | carry the docs").spawn[0];
   assert.equal(plain.target, "demo", "the ref is not part of the project name");
   assert.equal(plain.from, "feature/roll-up");
   assert.equal(plain.existing, false);
   assert.equal(plain.prompt, "carry the docs");
+  assert.equal(plain.kind, "research", "the KIND token is read off the line");
 
   // The task id may lead the line or follow FROM, like it may lead a plain SPAWN or follow IN.
-  assert.equal(parseActions("SPAWN #12 FROM feature/roll-up demo | x").spawn[0].taskId, 12);
-  const after = parseActions("SPAWN FROM feature/roll-up #12 demo | x").spawn[0];
+  assert.equal(parseActions("SPAWN #12 KIND research FROM feature/roll-up demo | x").spawn[0].taskId, 12);
+  const after = parseActions("SPAWN FROM feature/roll-up KIND research #12 demo | x").spawn[0];
   assert.equal(after.taskId, 12);
   assert.equal(after.target, "demo");
   assert.equal(after.from, "feature/roll-up");
 
   // Quotes a model likes to add around a path are stripped off the ref too.
-  assert.equal(parseActions('SPAWN FROM "feature/roll-up" demo | x').spawn[0].from, "feature/roll-up");
+  assert.equal(parseActions('SPAWN FROM "feature/roll-up" KIND research demo | x').spawn[0].from, "feature/roll-up");
+  // KIND is read after FROM, AS and the id alike: a model writes the words in whatever order it thinks them.
+  const afterKind = parseActions("SPAWN FROM feature/roll-up AS probeChildA KIND turnover #841 demo | x").spawn[0];
+  assert.equal(afterKind.kind, "turnover");
+  assert.equal(afterKind.phrase, "probeChildA");
+  assert.equal(afterKind.from, "feature/roll-up");
+  assert.equal(afterKind.taskId, 841);
+  // A line with no KIND still PARSES: the refusal is the spawner's, so the reader gets a card naming the line rather
+  // than a line that vanished into the unparsed count.
+  assert.equal(parseActions("SPAWN FROM feature/roll-up demo | x").spawn[0].kind, null);
 
   // `AS <phrase>` may also FOLLOW the ref. The grammar offers it before `FROM`, and a model that thinks of the parent
   // first writes `SPAWN FROM <ref> AS <phrase> #841 <project>` - which is exactly what happened on 2026-12-01: the
   // phrase stayed in the target, the parser counted the line as read, and the cut refused it as
   // `unknown project: AS <phrase> #841 kafka-topic-workspace`. It is the same cut, so it must read as one.
-  const afterAs = parseActions("SPAWN FROM feature/roll-up AS probeChildA #841 demo | x").spawn[0];
+  const afterAs = parseActions("SPAWN FROM feature/roll-up AS probeChildA KIND research #841 demo | x").spawn[0];
   assert.equal(afterAs.target, "demo", "a phrase after the ref is not part of the project name");
   assert.equal(afterAs.phrase, "probeChildA");
   assert.equal(afterAs.taskId, 841);
   assert.equal(afterAs.from, "feature/roll-up");
-  const badAs = parseActions("SPAWN FROM feature/roll-up AS bad-phrase demo | x");
+  const badAs = parseActions("SPAWN FROM feature/roll-up AS bad-phrase KIND research demo | x");
   assert.equal(badAs.spawn.length, 0, "a malformed phrase after the ref leaves no spawn");
   assert.equal(badAs.unparsed.length, 1, "and is refused by name instead of becoming the project");
   assert.match(badAs.unparsed[0].reason, /phrase after AS is refused/);
 
   // Nothing changes for the shapes that were already there: a plain SPAWN names no parent, and a SPAWN IN is a tree
   // that already stands, so it can name none.
-  assert.equal(parseActions("SPAWN demo | x").spawn[0].from, null);
-  const inside = parseActions("SPAWN IN demo/.worktrees/one | x").spawn[0];
+  assert.equal(parseActions("SPAWN KIND research demo | x").spawn[0].from, null);
+  const inside = parseActions("SPAWN KIND research IN demo/.worktrees/one | x").spawn[0];
   assert.equal(inside.existing, true);
   assert.equal(inside.from, null);
   assert.equal(inside.target, "demo/.worktrees/one");
 
   // The prompt has to offer the shape: a line it is not told about is a line the panel drops without a word.
   const grammar = actionGrammar({ spawn: "auto" }).join("\n");
-  assert.match(grammar, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] FROM <parent ref>/m);
+  assert.match(grammar, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] \[KIND <kind>\] FROM <parent ref>/m);
   assert.match(grammar, /refuses the line and cuts nothing/);
+  // The token is TAUGHT, with its three words: a grammar the model is not told is a line the panel refuses.
+  assert.match(grammar, /`KIND` is required on every SPAWN/);
+  assert.match(grammar, /KIND research/, "the preamble names research");
+  assert.match(grammar, /KIND implementation/, "the preamble names implementation");
+  assert.match(grammar, /KIND turnover/, "the preamble names turnover");
 });
 
 // ---- the panel: a real store, a real assistant, the real spawner ------------------------------------------------
@@ -213,7 +228,7 @@ async function panel(t) {
 // ---- 3: the cut -------------------------------------------------------------------------------------------------
 test("a SPAWN FROM cuts at the named branch and records it as the cut parent, with the resolved sha", async (t) => {
   const p = await panel(t);
-  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", from: "feature/roll-up", prompt: "carry the roll-up docs" }, { source: "assistant" });
+  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", from: "feature/roll-up", kind: "research", prompt: "carry the roll-up docs" }, { source: "assistant" });
   assert.ok(job?.id, "the cut started a run");
 
   // The tree stands at the NAMED branch's commit, not where the checkout is: that is the whole point of the line.
@@ -234,9 +249,8 @@ test("a SPAWN FROM cuts at the named branch and records it as the cut parent, wi
   assert.equal(stored.parentSha, p.repo.rollUpSha);
   assert.equal(job.origin?.fromRef, "feature/roll-up", "the origin names what was asked for");
 
-  // The worker is told where the work goes: the tree is a RESEARCH tree (the brief is docs, so lib/branch-kind.js
-  // `planCut` reads it as research, and a research tree merges into nothing) - and the cut still landed at the named
-  // branch's commit, which is what this case is about.
+  // The worker is told where the work goes: the LINE stated research, so the tree is a research tree (it merges into
+  // nothing) - and the cut still landed at the named branch's commit, which is what this case is about.
   const brief = p.gw.posts.at(-1)?.input || "";
   assert.match(brief, /LANDING:/);
   assert.match(brief, /This is a research tree/);
@@ -259,7 +273,7 @@ test("a project whose record has no remote still takes a FROM cut from a local b
   assert.equal(p.repo.inDir(p.repo.tree, "remote"), "", "the fixture checkout has no remote at all");
 
   // The line that failed: the phrase sits AFTER the ref, and the cut has only a LOCAL branch to start from.
-  await p.assistant.harvest(turn("turn-remote-null", "SPAWN FROM feature/roll-up AS probeChildA demo | carry the roll-up docs"));
+  await p.assistant.harvest(turn("turn-remote-null", "SPAWN FROM feature/roll-up AS probeChildA KIND research demo | carry the roll-up docs"));
   const [job] = p.spawns();
   assert.ok(job, `the line cut a tree in a project with no remote: ${JSON.stringify(p.assistant.journal.filter((e) => e.kind === "spawn-failed"))}`);
   assert.equal(p.assistant.journal.some((e) => /unknown project/.test(e.text)), false, "the phrase is not read as part of the project name");
@@ -276,31 +290,44 @@ test("a project whose record has no remote still takes a FROM cut from a local b
 });
 
 // ---- 4: a landing branch, named on purpose ------------------------------------------------------------------------
-test("a SPAWN FROM main records main as the cut parent and still says push and open a PR", async (t) => {
+test("a SPAWN FROM main records main as the cut parent, and origin/main is recorded as main", async (t) => {
   const p = await panel(t);
-  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", from: "main", prompt: "a branch for a reviewable PR" }, { source: "assistant" });
+  // The remote's own main, as a remote-tracking ref: `FROM origin/main` is the named landing cut item 4 allows, and
+  // the parent it records must be `main` - not `origin/main`, which is not a branch on this machine.
+  p.repo.git("update-ref", "refs/remotes/origin/main", p.repo.mainSha);
+  const job = await p.assistant.startSpawn({ target: "demo", project: "demo", from: "origin/main", kind: "research", prompt: "a branch for a reviewable answer" }, { source: "assistant" });
   const stored = p.recordOf(job);
-  assert.equal(stored.parent, "main", "a named landing branch is a name the chart can show, not 'unknown'");
+  assert.equal(stored.parent, "main", "a remote-tracking main is recorded as main, the branch the chart and the paragraph name");
   assert.equal(stored.parentSource, "cut");
   assert.equal(stored.parentSha, p.repo.mainSha);
-  assert.match(p.gw.posts.at(-1)?.input || "", /cut from `main` - a landing branch[\s\S]*push it and open a pull request/);
+  assert.equal(p.repo.inDir(job.cwd, "rev-parse", "HEAD"), p.repo.mainSha);
+  assert.equal(job.origin?.fromRef, "origin/main", "the origin still names what the line asked for");
+  assert.match(p.gw.posts.at(-1)?.input || "", /This is a research tree/, "the KIND decides the paragraph");
 
-  // A project that HAS a turnover branch does not rewrite the paragraph for a cut the caller pinned to main: the
-  // tree does not start from the turnover branch, so telling the worker to roll into it would be a false sentence.
+  // A PLAIN SPAWN on a project with a turnover branch still cuts from it and rolls up: the ordinary implementation.
   p.project.turnoverBranch = "feature/roll-up";
-  const pinned = await p.assistant.startSpawn({ target: "demo", project: "demo", from: "main", prompt: "another branch off main" }, { source: "assistant" });
-  const brief = p.gw.posts.at(-1)?.input || "";
-  assert.equal(p.recordOf(pinned).parent, "main");
-  assert.match(brief, /cut from `main` - a landing branch[\s\S]*push it and open a pull request/);
-  assert.doesNotMatch(brief, /turnover branch is `feature\/roll-up`/, "a named parent is not overridden by the project's turnover branch");
-
-  // The case ae6888ca built is untouched: a plain SPAWN on that project cuts from the turnover branch and rolls up.
-  const plain = await p.assistant.startSpawn({ target: "demo", project: "demo", prompt: "the ordinary fix on this project" }, { source: "assistant" });
+  const plain = await p.assistant.startSpawn({ target: "demo", project: "demo", kind: "implementation", prompt: "the ordinary fix on this project" }, { source: "assistant" });
   assert.equal(p.recordOf(plain).parent, "feature/roll-up", "a plain cut still follows the project's turnover branch");
-  // The brief names code, so the tree is an implementation tree, and it lands where it was cut from: its own paragraph
-  // names the turnover branch as the destination instead of the parent's old "push and open a pull request".
   assert.match(p.gw.posts.at(-1)?.input || "", /cut from `feature\/roll-up` - a turnover branch/);
   assert.match(p.gw.posts.at(-1)?.input || "", /merge it into `feature\/roll-up` LOCALLY/);
+});
+
+// ---- 4b: a sha names no branch, so a SPAWN may not pin one ----
+test("a SPAWN FROM a commit sha is refused by name with its two remedies, and nothing is cut", async (t) => {
+  const p = await panel(t);
+  const before = p.trees();
+  await assert.rejects(
+    () => p.assistant.startSpawn({ target: "demo", project: "demo", from: p.repo.rollUpSha, kind: "research", prompt: "cut from a commit" }, { source: "assistant" }),
+    (e) => {
+      assert.match(e.message, /names a commit, not a branch/, "the refusal says what a sha is not");
+      assert.match(e.message, /Name the BRANCH/, "and offers the branch");
+      assert.match(e.message, /REMOTE that carries it/, "and the remote");
+      assert.doesNotMatch(e.message, /is not a ref/, "the sha resolved; the refusal is about the shape");
+      return true;
+    },
+  );
+  assert.equal(p.gw.posts.length, 0, "the gateway was never asked");
+  assert.deepEqual(p.trees(), before, "nothing was cut");
 });
 
 // ---- 5: a ref that names nothing ----------------------------------------------------------------------------------
@@ -308,7 +335,7 @@ test("a FROM that resolves to nothing refuses the line, cuts nothing and posts n
   const p = await panel(t);
   const before = p.trees();
   await assert.rejects(
-    () => p.assistant.startSpawn({ target: "demo", project: "demo", from: "no/such-branch", prompt: "cut from a branch nobody has" }, { source: "assistant" }),
+    () => p.assistant.startSpawn({ target: "demo", project: "demo", from: "no/such-branch", kind: "research", prompt: "cut from a branch nobody has" }, { source: "assistant" }),
     (e) => {
       assert.match(e.message, /no\/such-branch is not a ref in/);
       return true;
@@ -320,10 +347,11 @@ test("a FROM that resolves to nothing refuses the line, cuts nothing and posts n
 
   // Through the harvest the refusal is written down, which is the only way the assistant finds out its line did not
   // run: the debt is settled failed and the reason names the line and the ref.
-  await p.assistant.harvest(turn("turn-bad-from", "SPAWN FROM no/such-branch demo | cut from a branch nobody has"));
+  await p.assistant.harvest(turn("turn-bad-from", "SPAWN KIND research FROM no/such-branch demo | cut from a branch nobody has"));
   const failed = p.assistant.journal.filter((e) => e.kind === "spawn-failed");
   assert.equal(failed.length, 1, `one refusal, one journal line: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
   assert.match(failed[0].text, /SPAWN FROM no\/such-branch demo/);
+  assert.doesNotMatch(failed[0].text, /states no KIND/, "the line was read; its ref was the problem");
   assert.match(failed[0].text, /is not a ref in/);
   assert.equal(p.spawns().length, 0, "the line produced no run");
   assert.deepEqual(p.trees(), before, "and no tree");
@@ -343,12 +371,13 @@ test("a SPAWN IN cannot be cut from a ref: an existing tree keeps the parent it 
 test("the ask-mode card carries the ref on its evidence, and the press cuts from it", async (t) => {
   const p = await panel(t);
   p.assistant.settings.spawn = "ask";
-  await p.assistant.harvest(turn("turn-card-from", "SPAWN FROM feature/roll-up demo | carry the roll-up docs"));
+  await p.assistant.harvest(turn("turn-card-from", "SPAWN KIND research FROM feature/roll-up demo | carry the roll-up docs"));
   assert.equal(p.gw.posts.length, 0, "a card starts nothing");
 
   const card = p.assistant.alerts.find((a) => a.rule === "spawn" && a.status === "open");
   assert.ok(card, "the line became a card");
   assert.equal(card.spawn.from, "feature/roll-up");
+  assert.equal(card.spawn.kind, "research", "the card keeps the stated kind, so the press cuts the same tree");
   assert.equal(card.spawn.project, "demo");
   assert.ok(card.evidence.some((e) => e.label === "cut from" && e.value === "feature/roll-up"), `the card says where it is cut from: ${JSON.stringify(card.evidence)}`);
   assert.match(card.title, /from feature\/roll-up/);

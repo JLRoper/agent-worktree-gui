@@ -157,7 +157,8 @@ import { countOperation, noteFact } from "./lib/read-profile.js";
 import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
-import { allowTurnoverAsk, permissionStateOf } from "./lib/turnover-ask.js";
+import { allowTurnoverAsk, permissionStateOf, resumeRowAfterAsk } from "./lib/turnover-ask.js";
+import { FRESH_BASE_CHOICES, FRESH_BASE_LABELS, applyFreshBaseChoice } from "./lib/fresh-base.js";
 import { BASE_REF_KIND_LABELS, LOCAL_TURNOVER_KIND } from "./lib/base-ref-kind.js";
 import { TURNOVER_PATH, createProjectTurnoverRoutes } from "./routes/project-turnover.js";
 // The cleanup chip's one route (routes/project-cleanup.js): POST /api/projects/:id/cleanup, a dry run that returns
@@ -1576,7 +1577,7 @@ jobs.campaignOwnerFor = (name, key = "") =>
 // is what the restart is asked with - so the answered card rebuilds the same cut rather than a lookalike.
 // A DENY and an EXPIRY need nothing here: the record stops being pending, the row's `permission` hold reads false and
 // the queue settle returns it to `queued` with the record's reason (lib/assistant/queue.js).
-jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", prompt = "", row = null, todos = [] } = {}) => {
+jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why = "", prompt = "", row = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
   const found = (registry.projects || []).find((p) => p && p.name === project) || null;
   const rowId = Number(row) > 0 ? Number(row) : null;
   return remoteWrites.request({
@@ -1602,12 +1603,53 @@ jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", pro
         rowId,
         prompt,
         todos: Array.isArray(todos) ? todos : [],
+        extra: { kind: kind || undefined, from: from || undefined, phrase: phrase || undefined },
         remember: (made, madeKey) => rememberTurnoverBranch(project, made, madeKey),
       }),
   });
 };
-// The container is a ROW, not just a branch: the same adoption a spawn's own tree gets, so it draws (and its children
-// hang under it) on the next snapshot rather than the next slow scan.
+// THE FRESH-BASE CARD (reader decision 2026-12-01, item 2). A cut from main whose checkout is dirty or diverged parks
+// the row here with three routes: stash and fast-forward, cut from the remote, or cancel. The record is a permission
+// record that GRANTS NOTHING (grants: false) - the panel is asking which way to cut, not for a push - so its three
+// answers are its own words rather than once/session/always/deny. The answer is resumed by the one route the panel's
+// permission box and the popup share; the choice is read back off the record because a resume runs after `answer()`.
+jobs.requestFreshBase = ({ project, row = null, branch = "", upstream = "", behind = 0, ahead = 0, dirty = 0, files = [], why = "", prompt = "", todos = [], kind = null, from = null, phrase = null, title = "" } = {}) => {
+  const found = (registry.projects || []).find((p) => p && p.name === project) || null;
+  const rowId = Number(row) > 0 ? Number(row) : null;
+  const id = `rw_fresh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  return remoteWrites.request({
+    id,
+    kind: "fresh-base",
+    worktree: String(found?.path || ""),
+    project: project || "",
+    branch,
+    remote: String(upstream || "").split("/")[0] || "",
+    title: String(title || "").trim() || `${project || "this project"}: main is not fresh - ${why}`,
+    command: `before cutting from ${branch || "main"} in ${project || "this project"}: compare the checkout with ${upstream || "its upstream"}`,
+    description:
+      `${why}. There are ${Number(behind) || 0} commit(s) to take and ${Number(ahead) || 0} of the checkout's own` +
+      `${Number(dirty) ? `, with ${Number(dirty)} uncommitted file(s)` : ""}. ` +
+      `"${FRESH_BASE_LABELS["stash-ff"]}", "${FRESH_BASE_LABELS["cut-from-remote"]}", or "${FRESH_BASE_LABELS.cancel}".`,
+    allowed: FRESH_BASE_CHOICES,
+    grants: false,
+    resume: async () => {
+      const state = remoteWrites.status(id);
+      const choice = String(state?.choice || "").trim().toLowerCase();
+      if (!choice || choice === "cancel") return { ok: true, cancelled: true, row: rowId };
+      const repoDir = String(found?.path || "").trim();
+      if (!repoDir) return { ok: false, error: `the project ${project || "(none)"} has no checkout directory to act on` };
+      const applied = await applyFreshBaseChoice({ repoDir, branch: branch || "main", upstream, choice });
+      if (!applied.ok) return { ok: false, error: applied.error || "the fresh-base route failed" };
+      const extra = { kind: kind || undefined, phrase: phrase || undefined, skipFreshBase: true };
+      // `cut-from-remote` names the remote's main on the restarted line: the checkout is never touched, and the cut
+      // starts at the tip the reader was shown. `stash-ff` leaves the fresh checkout as the parent, so no FROM is added.
+      if (choice === "cut-from-remote") extra.from = upstream || `origin/${branch || "main"}`;
+      else if (from) extra.from = from;
+      const started = await resumeRowAfterAsk({ assistant, rowId, project, prompt, todos, extra });
+      return { ok: Boolean(started.ok), choice, stash: applied.stash || null, sha: applied.sha || null, row: rowId, started, error: started.ok ? "" : started.error || "" };
+    },
+  });
+};
 jobs.adoptTree = (name, treePath) => scheduler.adoptWorktree(name, treePath).catch(() => false);
 // Where the work of a card whose run the gateway has forgotten still is: the tree the turn ran in, and the PR its
 // branch has. Read from the board's own rows — a scan already carries the PR per branch (lib/scheduler.js), so this
@@ -6775,45 +6817,20 @@ const server = createServer(async (req, res) => {
       // brief (the name the reader typed, else the parent) decides research or implementation. A child of a turnover
       // branch is never turnover - that kind is the container itself (lib/branch-kind.js `planCut`).
       const brief = String(body.name || body.brief || row.branch || "");
-      let plan = planCut({ project: project.name, parent: askedParent, mainBranch: project.mainBranch || null, kind: kindFromAnswer(body.kind), brief });
-      // AN IMPLEMENTATION IS ALWAYS A CHILD OF A TURNOVER BRANCH. Asked for with a main parent, the feature's turnover
-      // tree is made (or found) FIRST, under the project's turnover policy, and the child is cut from IT: one press,
-      // two trees, and the child's parent is the container. `ask` parks the whole press on the permission card - the
-      // answer cuts the container and the child it was asked about, and `one-per-feature` reuses the branch the
-      // feature already has.
-      const parentIsMain = isMainName(askedParent, project.mainBranch || null);
-      const autoContainer = plan.kind === "implementation" && parentIsMain;
-      const feature = autoContainer ? planTurnoverCut({ project, key: turnoverKeyFrom(body.turnoverKey), name: brief }) : null;
-      // The branch joins the project's list when the container is really cut, so a second cut for this feature REUSES
-      // it and `one-per-feature` can answer with the branch the project already has.
-      const rememberFeature = async (branch, key) => {
-        const saved = await rememberTurnoverBranch(project.name, branch, key);
-        if (saved.error) log(`child: ${branch} was cut but its record on ${project.name} failed (${saved.error})`);
-      };
+      // THE KIND IS STATED ON THE PRESS, AND PLAN CUT ONLY VALIDATES IT (lib/branch-kind.js). A press with no kind is
+      // refused by name with the three words; an implementation at the root is refused with its two remedies. The
+      // child is never re-pointed at another branch: the feature container is a KIND turnover SPAWN, which is the tree
+      // that lands, and the ＋ dialog cuts children of the branch the row is on.
+      const plan = planCut({ project: project.name, parent: askedParent, mainBranch: project.mainBranch || null, kind: kindFromAnswer(body.kind), brief });
+      if (plan.ok === false) {
+        return sendJson(res, 409, { error: plan.refusal.message, remedy: plan.refusal.remedy, code: plan.refusal.code, parent: askedParent, path: row.path });
+      }
       // The whole press as ONE function: the answer's resume and the direct path run the same cuts and the same
       // records. It throws on the first refusal; the direct path turns that into a 409 and the parked one records it
       // on the answer.
       const cutAll = async () => {
-        let parentBranch = askedParent;
-        let container = null;
-        if (autoContainer) {
-          const made = await jobs.cutTurnoverTreeFor({
-            repoDir: project.path,
-            project: project.name,
-            branch: feature.branch,
-            base: askedParent,
-            mainBranch: project.mainBranch || null,
-            key: feature.key || "",
-          });
-          if (!made.ok) throw new Error(made.error);
-          await rememberFeature(made.branch, feature.key);
-          parentBranch = made.branch;
-          container = { branch: made.branch, path: made.path, parent: made.parent || askedParent, reused: made.reused === true, kind: "turnover" };
-          await scheduler.adoptWorktree(project.name, made.path).catch(() => false);
-          log(`child: the feature container ${made.branch} is a tree at ${made.path}${made.reused ? " (reused)" : `, cut from ${askedParent}`}`);
-          // The child's parent is the container now, so the record's reason names it.
-          plan = planCut({ project: project.name, parent: parentBranch, mainBranch: project.mainBranch || null, kind: plan.stated ? plan.kind : null, brief });
-        }
+        const parentBranch = askedParent;
+        const container = null;
         const out = await cutChildWorktree({
           repoDir: project.path,
           parentBranch,
@@ -6888,36 +6905,6 @@ const server = createServer(async (req, res) => {
         broadcastSnapshot();
         return { out, parentBranch, container, kind: plan.kind, localOnly: Boolean(plan.localOnly && body.landing !== true), pipeline };
       };
-      // THE ASK. Under `ask` (and `one-per-feature` with no branch for this key) the container's creation is the
-      // reader's answer; the card is the press's next step, not a refusal.
-      if (feature?.action === "ask" && remoteWrites && typeof remoteWrites.request === "function") {
-        const request = remoteWrites.request({
-          kind: "turnover",
-          worktree: row.path,
-          project: project.name,
-          branch: feature.branch,
-          title: `${project.name}: new turnover branch ${feature.branch}`,
-          command: `add the feature's turnover branch ${feature.branch} to ${project.name}${feature.key ? ` (key ${feature.key})` : ""}, then cut the ${plan.kind} tree from it`,
-          description: `this project's turnover policy is ${feature.policy}, so a new turnover branch waits for you. Allow adds exactly this branch to the project and cuts the feature container, then cuts the ${plan.kind} tree you asked for from it; Deny cuts nothing.`,
-          allowed: ["once", "deny"],
-          grants: false,
-          resume: cutAll,
-        });
-        log(`child: asked (${request.id}) to cut the feature container ${feature.branch} on ${project.name} (policy ${feature.policy}) before the ${plan.kind} child`);
-        return sendJson(res, 202, {
-          ok: true,
-          asked: true,
-          id: request.id,
-          deadline: request.deadline,
-          timeoutSeconds: request.timeoutSeconds,
-          project: project.name,
-          parent: askedParent,
-          branch: feature.branch,
-          kind: plan.kind,
-          container: { branch: feature.branch, action: "ask", key: feature.key || null, policy: feature.policy },
-          note: "the question is in the dock, bottom right - allowing it cuts the feature's turnover tree and this child",
-        });
-      }
       let done;
       try {
         done = await cutAll();
@@ -7712,7 +7699,12 @@ const server = createServer(async (req, res) => {
       // nothing happen", not a card that says "starting" forever.
       const linked = await spawnFeature.linkSpawn(body, aimed.target, aimed.cwdProject);
       if (!linked.ok) return sendJson(res, linked.status, linked.payload);
-      const job = await jobs.create({ ...body, ...linked.fields });      return sendJson(res, 202, { job });
+      // THE READER'S OWN CARD STATES A KIND TOO. The card has no kind control, and a cut with no word is refused
+      // (lib/branch-kind.js `planCut`), so the panel states the one a plain New-agent run is: a tree of its own on its
+      // own branch that commits and never lands on its own - research. A caller that sends `kind` keeps its word; a
+      // SPAWN line always carries one, which `startSpawn` checks before this route is reached.
+      const job = await jobs.create({ ...body, ...linked.fields, kind: kindFromAnswer(body.kind) || "research" });
+      return sendJson(res, 202, { job });
     }
 
     // Continue a conversation: same named thread, no new worktree, run where the agent is.

@@ -68,7 +68,7 @@ test("a well-formed SPAWN that started no run is reported as unactioned", async 
   // because the only question asked was "did the call throw".
   const { assistant } = await board(t, { spawner: async () => null });
   assistant.setSettings({ commandAudit: "report", spawn: "auto" });
-  await assistant.harvest(turn("turn-spawn-1", "Cutting a tree for this.\n\nSPAWN wtgui | write the docs"));
+  await assistant.harvest(turn("turn-spawn-1", "Cutting a tree for this.\n\nSPAWN KIND research wtgui | write the docs"));
 
   const audit = assistant.findAudit("turn-spawn-1");
   assert.ok(audit, "the turn has a ledger even though one of its lines produced nothing");
@@ -91,7 +91,7 @@ test("a well-formed SPAWN that started no run is reported as unactioned", async 
   const raised = kinds(assistant, "command-unactioned");
   assert.equal(raised.length, 1, "journaled once, as command-unactioned");
   assert.match(raised[0].text, /turn-spawn-1/, "naming the turn");
-  assert.match(raised[0].text, /SPAWN wtgui/, "and the line itself");
+  assert.match(raised[0].text, /SPAWN (?:KIND \w+ )?wtgui/, "and the line itself");
 
   // The digest is what the assistant reads on every turn: a line it wrote that never happened has to be in it,
   // or it re-reads its own prose and believes it acted.
@@ -147,11 +147,11 @@ test("a restart mid-turn reports unactioned on the next pass, and enforce replay
 
   // The turn the restart cut in half: `jobs.load()` writes it back as interrupted with no endedAt, and its own
   // lines are still in the store. This process never harvested it, because harvest only runs when a turn ENDS.
-  const cut = turn("turn-cut-1", "SPAWN wtgui | write the docs", {
+  const cut = turn("turn-cut-1", "SPAWN KIND research wtgui | write the docs", {
     status: "interrupted",
     endedAt: null,
     startedAt: new Date(Date.now() - 120_000).toISOString(),
-    lines: [{ kind: "text", text: "SPAWN wtgui | write the docs", at: Date.now() - 60_000 }],
+    lines: [{ kind: "text", text: "SPAWN KIND research wtgui | write the docs", at: Date.now() - 60_000 }],
   });
 
   const first = await assistant.checkCommandAudit([cut]);
@@ -240,7 +240,7 @@ test("commandAudit off is the default and stays silent", async (t) => {
   assert.deepEqual(assistant.state().commandAuditModes, ["off", "report", "enforce"]);
 
   assistant.setSettings({ spawn: "auto" });
-  await assistant.harvest(turn("turn-off-1", "SPAWN wtgui | write the docs\n\nTO nobody without a colon"));
+  await assistant.harvest(turn("turn-off-1", "SPAWN KIND research wtgui | write the docs\n\nTO nobody without a colon"));
 
   assert.equal(assistant.alerts.length, 0, "no card");
   assert.equal(assistant.commandAudits.length, 0, "and no ledger at all");

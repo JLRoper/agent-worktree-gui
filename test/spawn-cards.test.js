@@ -85,7 +85,7 @@ test("a SPAWN line becomes one card that names its turn, and starts nothing", as
   await assistant.harvest({
     id: "turn-a",
     thread: ASSISTANT_THREAD,
-    lines: [textLine("SPAWN agent-worktree-gui | write the docs for the board", T0)],
+    lines: [textLine("SPAWN KIND research agent-worktree-gui | write the docs for the board", T0)],
   });
 
   const cards = assistant.state().alerts.filter((a) => a.spawn);
@@ -115,7 +115,7 @@ test("a SPAWN line becomes one card that names its turn, and starts nothing", as
   await assistant.harvest({
     id: "turn-a",
     thread: ASSISTANT_THREAD,
-    lines: [textLine("SPAWN agent-worktree-gui | write the docs for the board", T0)],
+    lines: [textLine("SPAWN KIND research agent-worktree-gui | write the docs for the board", T0)],
   });
   assert.equal(assistant.state().alerts.filter((a) => a.spawn).length, 1);
 
@@ -139,7 +139,7 @@ test("a card still open after two minutes escalates once, naming the turn and th
   await assistant.harvest({
     id: "turn-b",
     thread: ASSISTANT_THREAD,
-    lines: [textLine("SPAWN agent-worktree-gui | port the flavour roster to the new schema", T0)],
+    lines: [textLine("SPAWN KIND research agent-worktree-gui | port the flavour roster to the new schema", T0)],
   });
   const card = assistant.state().alerts.find((a) => a.spawn);
   assert.ok(card);
@@ -184,7 +184,7 @@ test("a card clicked inside the window is never escalated", async (t) => {
   await assistant.harvest({
     id: "turn-c",
     thread: ASSISTANT_THREAD,
-    lines: [textLine("SPAWN agent-worktree-gui | fix the narrow column", T0)],
+    lines: [textLine("SPAWN KIND research agent-worktree-gui | fix the narrow column", T0)],
   });
   const card = assistant.state().alerts.find((a) => a.spawn);
 
@@ -214,7 +214,7 @@ test("a SPAWN line that produced nothing is journaled as lost and alerted", asyn
       status: "done",
       startedAt: iso(ended - 2 * MIN),
       endedAt: iso(ended),
-      lines: [textLine("SPAWN agent-worktree-gui | run the release checks and report", ended)],
+      lines: [textLine("SPAWN KIND research agent-worktree-gui | run the release checks and report", ended)],
     }),
   ];
   now = T0;
@@ -226,7 +226,7 @@ test("a SPAWN line that produced nothing is journaled as lost and alerted", asyn
   assert.equal(lost[0].severity, "bad");
   assert.match(lost[0].detail, /turn turn-lost/);
   assert.match(lost[0].detail, /run the release checks and report/);
-  assert.equal(lost[0].evidence.find((e) => e.label === "line")?.value, "SPAWN agent-worktree-gui");
+  assert.equal(lost[0].evidence.find((e) => e.label === "line")?.value, "SPAWN agent-worktree-gui", "the evidence names the line by its target, not its kind token");
   assert.ok(
     assistant.state().journal.some((j) => j.kind === "spawnlost" && /neither a worker nor a card/.test(j.text)),
     "it is journaled as a lost line, which is the record the panel never had",
@@ -244,7 +244,7 @@ test("a lost line is still inside the window one minute after its turn ended", a
   let now = T0 - 10 * MIN;
   const { assistant, state } = harness(t, { now: () => now });
   const ended = T0 - MIN;
-  state.board = [job({ id: "turn-early", status: "done", endedAt: iso(ended), lines: [textLine("SPAWN agent-worktree-gui | later", ended)] })];
+  state.board = [job({ id: "turn-early", status: "done", endedAt: iso(ended), lines: [textLine("SPAWN KIND research agent-worktree-gui | later", ended)] })];
   now = T0;
   assistant.checkSpawns(state.board);
   assert.equal(assistant.state().alerts.filter((a) => a.rule === "spawnlost").length, 0, "a minute is not two");
@@ -257,7 +257,7 @@ test("a lost line is still inside the window one minute after its turn ended", a
 test("a turn the harvest did read is not a lost line", async (t) => {
   let now = T0 - 10 * MIN;
   const { assistant, started, state } = harness(t, { now: () => now });
-  const turn = job({ id: "turn-ok", status: "done", endedAt: iso(T0), lines: [textLine("SPAWN agent-worktree-gui | the docs", T0)] });
+  const turn = job({ id: "turn-ok", status: "done", endedAt: iso(T0), lines: [textLine("SPAWN KIND research agent-worktree-gui | the docs", T0)] });
   state.board = [turn];
   await assistant.harvest(turn);
   assert.equal(assistant.state().alerts.filter((a) => a.spawn).length, 1, "the harvest opened the card");

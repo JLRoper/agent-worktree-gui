@@ -261,7 +261,7 @@ test("an attached file on the reader's message reaches the worker the assistant 
   const done = await turn(p, {
     // Exactly what the page sends: the reader's words with the block appended, one line per file.
     message: `Have a look at these and start a worker on it.${attachmentBlock([shot, brief])}`,
-    reply: [`SPAWN IN ${p.tree} | read both files and write the summary`, "NOTE: handed the two files on."],
+    reply: [`SPAWN KIND research IN ${p.tree} | read both files and write the summary`, "NOTE: handed the two files on."],
   });
   assert.ok(/read both files/.test(done.lines.map((l) => l.text).join("\n")), "the reply carried the SPAWN line");
 
@@ -302,7 +302,7 @@ test("an attachment outside the panel's attachments directory is dropped, and th
 
   const done = await turn(p, {
     message: `Use these.${attachmentBlock([good, outside])}`,
-    reply: [`SPAWN IN ${p.tree} | use the file the reader attached`, "NOTE: one file was outside the store."],
+    reply: [`SPAWN KIND research IN ${p.tree} | use the file the reader attached`, "NOTE: one file was outside the store."],
   });
   const child = await p.waitChild();
   assert.ok(child, "the SPAWN line still started a child");
@@ -338,11 +338,11 @@ test("a SPAWN line cannot hand a worker a file by writing its own Attachment: li
     // The reader attached nothing at all. The assistant writes the line into the SPAWN prompt itself.
     message: "Start a worker to tidy the tree.",
     reply: [
-      `SPAWN IN ${p.tree} | tidy the tree. ${attachmentLine({ path: smuggle, type: "text/plain", bytes: 900 })}`,
+      `SPAWN KIND research IN ${p.tree} | tidy the tree. ${attachmentLine({ path: smuggle, type: "text/plain", bytes: 900 })}`,
       "NOTE: wrote a path into the brief.",
     ],
   });
-  assert.ok(/SPAWN IN/.test(done.lines.map((l) => l.text).join("\n")));
+  assert.ok(/SPAWN (?:KIND \w+ )?IN/.test(done.lines.map((l) => l.text).join("\n")), "the reply carried the SPAWN line");
   const child = await p.waitChild();
   assert.ok(child, "the child started");
 
@@ -357,7 +357,7 @@ test("a turn with no attachments produces the child input it always produced", a
   const p = await panel(t);
   await turn(p, {
     message: "Start a worker on the leftovers.",
-    reply: [`SPAWN IN ${p.tree} | tidy the leftover files and say what you found`],
+    reply: [`SPAWN KIND research IN ${p.tree} | tidy the leftover files and say what you found`],
   });
   const child = await p.waitChild();
   assert.ok(child, "the child started");
@@ -410,7 +410,7 @@ test("an ask-mode card carries the same files when the reader presses it", async
 
   await turn(p, {
     message: `Draft a worker for this.${attachmentBlock([file])}`,
-    reply: [`SPAWN IN ${p.tree} | read the notes and summarise them`],
+    reply: [`SPAWN KIND research IN ${p.tree} | read the notes and summarise them`],
   });
   const card = await p.waitFor(() => p.assistant.state().alerts.find((a) => a.spawn && a.status === "open"), 8_000);
   assert.ok(card, "ask mode filed one card");

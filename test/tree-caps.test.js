@@ -131,7 +131,7 @@ test("item caps: a fourth cut against a saturated turnover branch is refused by 
   const added = fx.task({ title: "the fourth child" });
 
   await assert.rejects(
-    () => fx.assistant.startSpawn({ target: "demo", from: TURNOVER, prompt: brief, taskId: added.id }, { source: "assistant" }),
+    () => fx.assistant.startSpawn({ target: "demo", from: TURNOVER, kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" }),
     (err) => {
       assert.equal(err.code, "spawn-lane", "the cap refuses through the lane's own path");
       assert.match(err.message, /three live child trees/, "the refusal names the cap that fired");
@@ -157,7 +157,7 @@ test("item caps: two children are not saturated, so the third cut still cuts", a
   liveChild(fx, { name: "two-bbbb22", thread: "t-cap-2", runId: "run_cap_2" });
   const added = fx.task({ title: "the third child" });
 
-  const job = await fx.assistant.startSpawn({ target: "demo", from: TURNOVER, prompt: brief, taskId: added.id }, { source: "assistant" });
+  const job = await fx.assistant.startSpawn({ target: "demo", from: TURNOVER, kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" });
   assert.ok(job?.id, "the third tree is under the cap and is cut");
   assert.equal(fx.made.length, 1);
   assert.equal(fx.row(added.id).cut?.refused, undefined);
@@ -175,7 +175,7 @@ test("item caps: a fourth live tree for one assistant is refused by name, with t
   const added = fx.task({ title: "the fourth tree for one assistant" });
 
   await assert.rejects(
-    () => fx.assistant.startSpawn({ target: "demo", prompt: brief, taskId: added.id }, { source: "assistant" }),
+    () => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" }),
     (err) => {
       assert.equal(err.code, "spawn-lane", "the cap refuses through the lane's own path");
       assert.match(err.message, /three live trees per assistant/, "the refusal names the cap that fired");
@@ -199,7 +199,7 @@ test("item caps: a SPAWN IN is not a cut, so the caps do not apply to it", async
   liveChild(fx, { name: "c-cccc33", parent: "main", thread: "t-own-3", runId: "run_own_3" });
   const added = fx.task({ title: "work in a tree that already stands" });
 
-  const job = await fx.assistant.startSpawn({ target: first.tree, existing: true, prompt: brief, taskId: added.id }, { source: "assistant" });
+  const job = await fx.assistant.startSpawn({ target: first.tree, existing: true, kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" });
   assert.ok(job?.id, "a SPAWN IN starts in a tree that already stands and is not a new live tree");
   assert.equal(fx.made.length, 1);
 });
@@ -216,7 +216,7 @@ test("item caps: a project's own turnover branch is capped even when the SPAWN n
   liveChild(fx, { name: "three-cccc33", thread: "t-cap-3", runId: "run_cap_3" });
 
   await assert.rejects(
-    () => fx.assistant.startSpawn({ target: "demo", prompt: brief, taskId: added.id }, { source: "assistant" }),
+    () => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" }),
     (err) => {
       assert.match(err.message, /branch cap fired/);
       assert.ok(err.message.includes(TURNOVER), "the project's branch is named");

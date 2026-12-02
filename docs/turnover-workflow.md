@@ -5,6 +5,8 @@ trees, and how the collected work reaches the landing branch as one reviewed cha
 mechanics are in [A child worktree, and rolling it back into its parent](child-worktrees-and-rollups.md);
 this page is the flow those mechanics serve.
 
+The kinds and the parent rule the flow rests on are on one page: [Tree kinds, parents and the cut](tree-kinds.md).
+
 ## The flow
 
 1. **One worker, one worktree.** Each concurrent worker owns its own worktree for its own paths. Two workers

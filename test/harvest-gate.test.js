@@ -102,7 +102,7 @@ test("a second assistant's finished turn is harvested as its own", async (t) => 
       id: "turn-second",
       thread: second.threadId,
       assistant: true,
-      lines: [textLine("Cutting a tree for this.\n\nSPAWN agent-worktree-gui | write the docs\n\nNOTE: keep the log")],
+      lines: [textLine("Cutting a tree for this.\n\nSPAWN KIND research agent-worktree-gui | write the docs\n\nNOTE: keep the log")],
     }),
   });
   await tick();
@@ -118,7 +118,7 @@ test("Assistant #1's finished turn still harvests", async (t) => {
   const { assistant } = await panel(t);
   assistant.observe({
     type: "job",
-    job: turn({ id: "turn-primary", lines: [textLine("SPAWN agent-worktree-gui | write the docs")] }),
+    job: turn({ id: "turn-primary", lines: [textLine("SPAWN KIND research agent-worktree-gui | write the docs")] }),
   });
   await tick();
 

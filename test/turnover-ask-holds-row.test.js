@@ -113,7 +113,7 @@ function panel(t, { policy = "ask", branches = [] } = {}) {
   // THE CARD, wired exactly as server.js wires it: the resume is the real `allowTurnoverAsk`, handed the project's
   // checkout, its base and the row the cut named.
   let asked = 0;
-  jobs.requestTurnoverBranch = ({ project: name, key = "", branch = "", policy: said = "", prompt = "", row = null, todos = [] } = {}) => {
+  jobs.requestTurnoverBranch = ({ project: name, key = "", branch = "", policy: said = "", prompt = "", row = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
     asked += 1;
     return remoteWrites.request({
       kind: "turnover",
@@ -125,7 +125,7 @@ function panel(t, { policy = "ask", branches = [] } = {}) {
       description: `this project's turnover policy is ${said}, so a new turnover branch waits for you.`,
       allowed: ["once", "deny"],
       grants: false,
-      resume: async () => allowTurnoverAsk({ assistant, jobs, repoDir: r.dir, project: name, mainBranch: "main", key, branch, rowId: row, prompt, todos, remember }),
+      resume: async () => allowTurnoverAsk({ assistant, jobs, repoDir: r.dir, project: name, mainBranch: "main", key, branch, rowId: row, prompt, todos, remember, extra: { kind, from, phrase } }),
     });
   };
   // One queued row, in the queue the panel seeds for Assistant #1 at boot.
@@ -138,7 +138,7 @@ const jobsNow = (jobs) => jobs.list();
 
 // One SPAWN of row 1: the same spec the harvest builds (a project by name, a fresh cut, the row it carries).
 const spawnRow = (assistant) =>
-  assistant.startSpawn({ target: "demo", project: "demo", existing: false, taskId: 1, prompt: PROMPT }, { source: "assistant" });
+  assistant.startSpawn({ target: "demo", project: "demo", existing: false, taskId: 1, kind: "turnover", prompt: PROMPT }, { source: "assistant" });
 
 // The server's answer route, in order: take the resumable action, answer, then run it unless the answer was a deny.
 async function answerCard(p, id, choice) {
@@ -185,7 +185,7 @@ test("1. an ask PARKS the row on the permission record and leaves no failed job"
 });
 
 // ---- 2. ALLOW ----------------------------------------------------------------------------------------------
-test("2. the allowed card cuts the container and the child and starts the SAME row", async (t) => {
+test("2. the allowed card cuts the container itself, and starts the SAME row ON it", async (t) => {
   const p = panel(t);
   await spawnRow(p.assistant);
   const card = String(rowNow(p.assistant).hold.value);
@@ -195,22 +195,21 @@ test("2. the allowed card cuts the container and the child and starts the SAME r
   assert.equal(resumed.ok, true, `the allowed cut ran: ${resumed.error || ""}`);
   assert.equal(resumed.made.ok, true, "the feature's container was cut");
 
-  // Two trees: the container stands on the branch the card named, the child is cut from it.
+  // ONE tree: a lone turnover IS the container (item 5), so the row's worker stands on it - there is no child cut.
   const containerPath = path.join(p.dir, ".worktrees", containerBranch.replace(/[\\/]+/g, "-"));
   assert.equal(existsSync(containerPath), true, "the container's tree exists");
-  const child = resumed.started;
-  assert.equal(child.ok, true, `the row's fresh cut started: ${child.error || ""}`);
-  assert.ok(child.job, "the worker exists");
-  const cut = p.jobs.get(child.job);
+  const started = resumed.started;
+  assert.equal(started.ok, true, `the row's cut started: ${started.error || ""}`);
+  assert.ok(started.job, "the worker exists");
+  const cut = p.jobs.get(started.job);
   assert.ok(cut, "the run is in the store");
-  assert.equal(cut.thread, child.thread);
-  assert.ok(existsSync(cut.cwd), `the child tree exists at ${cut.cwd}`);
-  assert.notEqual(path.resolve(cut.cwd), path.resolve(containerPath), "the child is its own tree");
-  assert.equal(execFileSync("git", ["-C", cut.cwd, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim(), cut.branch);
-  assert.equal(execFileSync("git", ["-C", cut.cwd, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), execFileSync("git", ["-C", containerPath, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), "the child starts at the container's tip");
+  assert.equal(cut.thread, started.thread);
+  assert.equal(path.resolve(cut.cwd), path.resolve(containerPath), "the worker works ON the container");
+  assert.equal(execFileSync("git", ["-C", cut.cwd, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim(), containerBranch);
   const book = JSON.parse(readFileSync(path.join(p.dir, "logs", "branch-parents.json"), "utf8"));
-  const childRec = Object.values(book).find((rec) => rec.branch === cut.branch);
-  assert.equal(childRec.parent, containerBranch, "the child's parent is the container");
+  const rec = Object.values(book).find((x) => x.branch === cut.branch);
+  assert.equal(rec.kind, "turnover", "the container's own cut is the one record that may carry turnover");
+  assert.equal(rec.parent, "main", "cut from the project's base");
 
   // The SAME row runs: it was not left parked and no second row was filed.
   const row = rowNow(p.assistant);
@@ -270,7 +269,8 @@ test("4. an expired card returns the row to queued WITH the expiry named", async
 
 // ---- 5. NO ASK ---------------------------------------------------------------------------------------------
 test("5. one-per-feature with a branch for the key, and a project at free, both cut without a card", async (t) => {
-  // 5a. one-per-feature: the key already has a branch, so the cut reuses it and asks nothing.
+  // 5a. one-per-feature: the key already has a branch, so the cut reuses it, asks nothing, and puts the row's worker on
+  // the container that already stands.
   const existing = "20261127_1422_TASK-1_fix-the-push-gate";
   const p = panel(t, { policy: "one-per-feature", branches: [{ branch: existing, key: "task 1" }] });
   const made = await spawnRow(p.assistant);
@@ -284,10 +284,10 @@ test("5. one-per-feature with a branch for the key, and a project at free, both 
   assert.equal(row.thread, run.thread);
   const containerPath = path.join(p.dir, ".worktrees", existing.replace(/[\\/]+/g, "-"));
   assert.equal(existsSync(containerPath), true, "the existing branch's container is put on a tree");
-  assert.notEqual(path.resolve(run.cwd), path.resolve(containerPath), "the child is its own tree, cut from the container");
-  assert.equal(execFileSync("git", ["-C", run.cwd, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), execFileSync("git", ["-C", containerPath, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), "from the container's tip");
+  assert.equal(path.resolve(run.cwd), path.resolve(containerPath), "the worker stands on the container the key reuses");
+  assert.equal(run.branch, existing);
 
-  // 5b. free: a brand new branch is made at once, and still no card.
+  // 5b. free: a brand new branch is made at once, no card, and the worker stands on it.
   const q = panel(t, { policy: "free" });
   const free = await spawnRow(q.assistant);
   assert.notEqual(free.asked, true, "a free project never asks");
@@ -296,10 +296,11 @@ test("5. one-per-feature with a branch for the key, and a project at free, both 
   assert.equal(q.remoteWrites.list().length, 0);
   assert.equal(rowNow(q.assistant).state, "running");
   const freeRun = q.jobs.get(free.id);
-  const cut = q.jobs.get(free.id);
+  assert.match(String(freeRun.branch), /^2026\d{4}_\d{4}_fixPushGate$/, "the container is the phrase-named branch the cut made itself");
   const book = JSON.parse(readFileSync(path.join(q.dir, "logs", "branch-parents.json"), "utf8"));
-  const childRec = Object.values(book).find((rec) => rec.branch === freeRun.branch);
-  assert.match(String(childRec.parent), /^2026\d{4}_\d{4}_fixPushGate$/, "the child hangs under the phrase-named branch the cut made itself");
+  const rec = Object.values(book).find((x) => x.branch === freeRun.branch);
+  assert.equal(rec.kind, "turnover", "the lone turnover is the container");
+  assert.equal(rec.parent, "main", "and hangs beside main");
 });
 
 // ---- the seams the cases above stand on ---------------------------------------------------------------

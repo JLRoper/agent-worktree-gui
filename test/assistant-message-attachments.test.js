@@ -235,7 +235,7 @@ test("an image on the Director's turn reaches the assistant it messages — and 
   // The reader's message, exactly as the page sends it: the words, then one line per file. The receiving
   // assistant's own reply is prepared first: its turn is the one this message starts, and it answers by
   // starting a worker on the file it was handed.
-  p.gw.setReply(ASSISTANT_THREAD, [`SPAWN IN ${p.tree} | read the screenshot and write the summary`]);
+  p.gw.setReply(ASSISTANT_THREAD, [`SPAWN KIND research IN ${p.tree} | read the screenshot and write the summary`]);
   await directorTurn(p, {
     message: `Have a look at this and hand it on.${attachmentBlock([shot])}`,
     reply: [`MESSAGE assistant-1 | the reader's screenshot is on your turn — start a worker to read it.`],

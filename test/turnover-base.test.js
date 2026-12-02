@@ -182,7 +182,7 @@ test("a cut on the option asks the reader when nothing qualifies, and cuts nothi
   jobs.askReader = (q) => asked.push(q);
 
   await assert.rejects(
-    () => jobs.makeWorktree(s.tree, "work on the turnover branch", { baseKind: TURNOVER_BASE_KIND }),
+    () => jobs.makeWorktree(s.tree, "work on the turnover branch", { baseKind: TURNOVER_BASE_KIND, statedKind: "research" }),
     /no local turnover branch/i,
     "the cut refuses instead of falling back to main",
   );
@@ -195,7 +195,7 @@ test("a cut on the option asks the reader when nothing qualifies, and cuts nothi
   // …and the same repo WITH the valid branch on the remote is cut on it.
   s.git("push", "-q", "origin", `${VALID}:refs/heads/${VALID}`);
   s.git("fetch", "-q", "origin");
-  const made = await jobs.makeWorktree(s.tree, "work on the turnover branch", { baseKind: TURNOVER_BASE_KIND });
+  const made = await jobs.makeWorktree(s.tree, "work on the turnover branch", { baseKind: TURNOVER_BASE_KIND, statedKind: "research" });
   assert.equal(made.startRef, VALID);
   assert.equal(made.startSha, s.validSha);
   assert.equal(made.parentName, VALID);
@@ -271,7 +271,7 @@ test("a run cut on the option receives the rule in its brief", async (t) => {
     await gw.close();
   });
 
-  const job = await jobs.create({ prompt: "cut on the local turnover branch", project: "demo", cwd: s.tree, worktree: true, baseRefKind: TURNOVER_BASE_KIND });
+  const job = await jobs.create({ prompt: "cut on the local turnover branch", project: "demo", cwd: s.tree, worktree: true, baseRefKind: TURNOVER_BASE_KIND, kind: "research" });
   const input = gw.posts.at(-1)?.input || "";
   assert.match(input, /TURNOVER BASE:/, "the brief carries the rule");
   assert.match(input, new RegExp(`local turnover branch \`${VALID}\``));

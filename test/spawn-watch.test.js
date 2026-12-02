@@ -66,7 +66,7 @@ test("a card whose run appears before the deadline is closed without a word", as
 
 test("a card with no run behind it is named after the deadline — age, tree and all", async (t) => {
   const { assistant } = await board(t);
-  const card = assistant.addSpawnAlert({ target: "wtgui", existing: false, prompt: "write the docs" });
+  const card = assistant.addSpawnAlert({ target: "wtgui", existing: false, kind: "research", prompt: "write the docs" });
   await settle();
 
   const after = cardOf(assistant, card.id);
@@ -111,7 +111,7 @@ test("auto-start starts the pending spawn exactly once", async (t) => {
   assistant.setSettings({ spawnAutoStart: true });
   assert.equal(assistant.settings.spawnAutoStart, true, "the switch is a real setting");
 
-  const card = assistant.addSpawnAlert({ target: "wtgui", existing: false, prompt: "write the docs" });
+  const card = assistant.addSpawnAlert({ target: "wtgui", existing: false, kind: "research", prompt: "write the docs" });
   await settle();
 
   assert.equal(calls.length, 1, "started once, through the same spawner the Start button uses");
@@ -135,7 +135,7 @@ test("auto-start never retries a spawn it already tried", async (t) => {
     },
   });
   assistant.setSettings({ spawnAutoStart: true });
-  const card = assistant.addSpawnAlert({ target: "wtgui", existing: false, prompt: "write the docs" });
+  const card = assistant.addSpawnAlert({ target: "wtgui", existing: false, kind: "research", prompt: "write the docs" });
   await settle();
 
   assert.equal(calls.length, 1, "one attempt");
@@ -158,7 +158,7 @@ test("a spawn card the reader cancelled is never auto-started", async (t) => {
     },
   });
   assistant.setSettings({ spawnAutoStart: true });
-  const card = assistant.addSpawnAlert({ target: "wtgui", existing: false, prompt: "write the docs" });
+  const card = assistant.addSpawnAlert({ target: "wtgui", existing: false, kind: "research", prompt: "write the docs" });
   assistant.alertAction(card.id, "dismiss");
   await settle();
 
@@ -175,7 +175,7 @@ test("a spawn card the reader cancelled is never auto-started", async (t) => {
 
 test("a panel restart re-arms the deadline and does not report the same card twice", async (t) => {
   const { assistant: first, dir } = await board(t);
-  const card = first.addSpawnAlert({ target: "wtgui", existing: false, prompt: "write the docs" });
+  const card = first.addSpawnAlert({ target: "wtgui", existing: false, kind: "research", prompt: "write the docs" });
   await settle();
   assert.equal(kinds(first, "spawn-unstarted").length, 1);
   first.writeNow(); // the scratchpad the next process will read

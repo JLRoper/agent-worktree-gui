@@ -71,7 +71,7 @@ test("item titles: a brief that opens with a negation cannot name a tree", async
   const jobs = jobsAt(t, root);
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
 
-  const made = await jobs.makeWorktree(repo, NEGATED_BRIEF, { project: "demo", title: "", mainBranch: "main" });
+  const made = await jobs.makeWorktree(repo, NEGATED_BRIEF, { project: "demo", title: "", mainBranch: "main", statedKind: "research" });
   const name = path.basename(made.path);
   assert.doesNotMatch(name, /remove|do-not|choice/i, `the tree name ${name} must not invert the brief`);
   assert.match(name, /^agent-[0-9a-f]{6}$/, "with no row title the tree says nothing, rather than the opposite");
@@ -83,7 +83,7 @@ test("item titles: a row title names the tree, and the brief does not add words 
   const jobs = jobsAt(t, root);
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
 
-  const made = await jobs.makeWorktree(repo, NEGATED_BRIEF, { project: "demo", title: rowTitle({ title: ROW_TITLE }), mainBranch: "main" });
+  const made = await jobs.makeWorktree(repo, NEGATED_BRIEF, { project: "demo", title: rowTitle({ title: ROW_TITLE }), mainBranch: "main", statedKind: "research" });
   const name = path.basename(made.path);
   assert.match(name, /^keep-the-clarify-card-choices-w/, `the row's words name the tree, got ${name}`);
   assert.doesNotMatch(name, /remove|do-not/i);

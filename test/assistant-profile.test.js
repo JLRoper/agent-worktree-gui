@@ -206,7 +206,7 @@ test("a SPAWN is judged by the assistant's own spawn switch and by nothing else"
   const id = assistant.createAssistant({ roleId: "assistant-agent-manager" }).created.id;
   // `ask`: the line becomes a card, whichever project it names — there is no list to fall outside of.
   assistant.setSettingsFor(id, { spawn: "ask" });
-  const job = turnOf(assistant, id, "SPAWN beta | do something in beta");
+  const job = turnOf(assistant, id, "SPAWN KIND research beta | do something in beta");
   await assistant.applyActions(job, parseActions(job.lines[0].text));
   const card = assistant.alerts.find((a) => a.spawn && a.status === "open");
   assert.ok(card, "the line became a card");
@@ -216,7 +216,7 @@ test("a SPAWN is judged by the assistant's own spawn switch and by nothing else"
 
   // `off`: nothing exists behind the line, and the journal says why.
   assistant.setSettingsFor(id, { spawn: "off" });
-  const off = turnOf(assistant, id, "SPAWN alpha | never mind");
+  const off = turnOf(assistant, id, "SPAWN KIND research alpha | never mind");
   await assistant.applyActions(off, parseActions(off.lines[0].text));
   const skipped = assistant.journal.find((j) => j.kind === "spawn-skipped");
   assert.ok(skipped, "the switch is what refuses it");

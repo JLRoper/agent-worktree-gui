@@ -10,13 +10,13 @@ Everything below was measured on a test instance of its own (see [the worked exa
 the numbers are its own. The flow these mechanics serve - one worker per worktree, the parent as the only
 merger, the gate and the pull request after every child - is in [The turnover workflow](turnover-workflow.md).
 
-> **The kind model changed after this page was measured.** `turnover` now names the FEATURE CONTAINER - the tree
-> standing on a turnover branch - and a cut makes a research or implementation tree by its brief, never turnover. An
-> implementation asked for with `main` as its parent first cuts the feature's turnover tree under the project's
-> `turnoverPolicy` and then cuts the child from it; a research tree may still stand beside `main`; and a cut is never
-> blocked on a card. The authority is README's **Tree kinds and the turnover policy**, beside `lib/branch-kind.js`.
+> **The kind model changed after this page was measured.** The kind is now STATED on the SPAWN line
+> (`KIND research|implementation|turnover`) and validated, never derived from a brief; an implementation may stand
+> under any parent kind and is never re-pointed, and the one shape refused is implementation at the repository root;
+> `turnover` names the FEATURE CONTAINER, and a lone turnover cuts that container itself. The one page that states the
+> model, its refusals and its tests is [Tree kinds, parents and the cut](tree-kinds.md).
 > The paragraphs below that still say "two kinds" or "a parent that names neither kind is refused" are the
-> measurements' own history; read them with that section in hand.
+> measurements' own history; read them with that page in hand.
 
 ## The ＋ in the last column
 

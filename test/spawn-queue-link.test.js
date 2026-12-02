@@ -63,27 +63,27 @@ function harness(t, { spawn = "auto" } = {}) {
 // ---------------------------------------------------------------------------------------------
 
 test("a task id leads both SPAWN forms, and bare digits are accepted beside #", () => {
-  const bare = parseActions("SPAWN #12 agent-worktree-gui | write the docs").spawn[0];
+  const bare = parseActions("SPAWN KIND research #12 agent-worktree-gui | write the docs").spawn[0];
   assert.deepEqual(
     { target: bare.target, existing: bare.existing, taskId: bare.taskId },
     { target: "agent-worktree-gui", existing: false, taskId: 12 },
   );
-  const inside = parseActions("SPAWN IN #4 C:/tmp/a-tree | fix the tests").spawn[0];
+  const inside = parseActions("SPAWN KIND research IN #4 C:/tmp/a-tree | fix the tests").spawn[0];
   assert.deepEqual(
     { target: inside.target, existing: inside.existing, taskId: inside.taskId },
     { target: "C:/tmp/a-tree", existing: true, taskId: 4 },
   );
-  const ledIn = parseActions("SPAWN 9 IN C:/tmp/a-tree | fix").spawn[0];
+  const ledIn = parseActions("SPAWN KIND research 9 IN C:/tmp/a-tree | fix").spawn[0];
   assert.equal(ledIn.existing, true, "the id may lead the whole target");
   assert.equal(ledIn.target, "C:/tmp/a-tree");
   assert.equal(ledIn.taskId, 9);
 
   // No id: the line is exactly what it always was.
-  const plain = parseActions("SPAWN agent-worktree-gui | write the docs").spawn[0];
+  const plain = parseActions("SPAWN KIND research agent-worktree-gui | write the docs").spawn[0];
   assert.equal(plain.taskId, null);
   assert.equal(plain.target, "agent-worktree-gui");
   // A project whose own name starts with digits is not an id.
-  const named = parseActions("SPAWN 3d-viewer | open the scene").spawn[0];
+  const named = parseActions("SPAWN KIND research 3d-viewer | open the scene").spawn[0];
   assert.equal(named.taskId, null);
   assert.equal(named.target, "3d-viewer");
   // A quoted target still resolves, with the id inside the quotes read as the id.
@@ -101,7 +101,7 @@ test("a SPAWN naming a task writes that row running at the cut, with its thread 
   assert.equal(added.state, "queued");
   const journalledBefore = assistant.journal.length;
 
-  await assistant.harvest(turn("turn-link", `SPAWN #${added.id} agent-worktree-gui | write the docs`));
+  await assistant.harvest(turn("turn-link", `SPAWN KIND research #${added.id} agent-worktree-gui | write the docs`));
 
   assert.equal(started.length, 1, "the worker was started");
   assert.equal(started[0].taskId, added.id, "the spawn spec carries the row it serves");
@@ -127,7 +127,7 @@ test("a task already carried takes the new run as its current agent and keeps th
   const { assistant, task, rowOf, turn } = harness(t);
   const added = task({ title: "second attempt" });
   assistant.queueMutate("assistant-1", "edit", { id: added.id, thread: "wtgui-first-attempt-111111" });
-  await assistant.harvest(turn("turn-again", `SPAWN #${added.id} agent-worktree-gui | try again`));
+  await assistant.harvest(turn("turn-again", `SPAWN KIND research #${added.id} agent-worktree-gui | try again`));
   const row = rowOf(added.id);
   assert.equal(row.thread, "wtgui-first-attempt-111111", "`thread` stays the legacy FIRST agent");
   assert.deepEqual(row.threads, ["wtgui-first-attempt-111111", THREAD], "the new run is appended as the current one");
@@ -141,7 +141,7 @@ test("a task already carried takes the new run as its current agent and keeps th
 test("a SPAWN naming a missing task is refused and cuts nothing", async (t) => {
   const { assistant, started, task, rowOf, turn } = harness(t);
   const added = task({ title: "the only row" });
-  await assistant.harvest(turn("turn-missing", "SPAWN #99 agent-worktree-gui | work that was never filed"));
+  await assistant.harvest(turn("turn-missing", "SPAWN KIND research #99 agent-worktree-gui | work that was never filed"));
 
   assert.equal(started.length, 0, "the gateway was never asked");
   assert.match(String(assistant.journal.find((j) => j.kind === "spawn-refused")?.text), /no task #99 in Assistant #1's queue/);
@@ -155,7 +155,7 @@ test("a SPAWN naming a done task is refused and cuts nothing", async (t) => {
   const { assistant, started, task, rowOf, turn } = harness(t);
   const added = task({ title: "already finished" });
   assistant.queueMutate("assistant-1", "state", { id: added.id, state: "done" });
-  await assistant.harvest(turn("turn-done", `SPAWN #${added.id} agent-worktree-gui | do it again`));
+  await assistant.harvest(turn("turn-done", `SPAWN KIND research #${added.id} agent-worktree-gui | do it again`));
 
   assert.equal(started.length, 0);
   assert.match(String(assistant.journal.find((j) => j.kind === "spawn-refused")?.text), /is done \(already finished\)/);
@@ -171,7 +171,7 @@ test("a SPAWN naming an id that lives in another assistant's queue is refused, a
 
   // Assistant #1 has no row #1; the id exists in Reviewer's file. Ids are per file, so this is the mistake the
   // check has to name rather than read as a typo.
-  await assistant.harvest(turn("turn-foreign", "SPAWN #1 agent-worktree-gui | work filed in the wrong queue"));
+  await assistant.harvest(turn("turn-foreign", "SPAWN KIND research #1 agent-worktree-gui | work filed in the wrong queue"));
 
   assert.equal(started.length, 0, "nothing was cut");
   const why = String(assistant.journal.find((j) => j.kind === "spawn-refused")?.text);
@@ -185,7 +185,7 @@ test("a SPAWN naming a parked task is refused: a park is a hold, not a start", a
   const { assistant, started, task, rowOf, turn } = harness(t);
   const added = task({ title: "waiting on something" });
   assistant.queueMutate("assistant-1", "state", { id: added.id, state: "parked", reason: "waiting on the deploy" });
-  await assistant.harvest(turn("turn-parked", `SPAWN #${added.id} agent-worktree-gui | start it anyway`));
+  await assistant.harvest(turn("turn-parked", `SPAWN KIND research #${added.id} agent-worktree-gui | start it anyway`));
   assert.equal(started.length, 0);
   assert.match(String(assistant.journal.find((j) => j.kind === "spawn-refused")?.text), /is parked \(waiting on the deploy\) - a park is a hold/);
   // …and the refusal names the FIX, not only the obstacle: the queue action that unparks the row.
@@ -201,7 +201,7 @@ test("a SPAWN with no task id still cuts, and links nothing", async (t) => {
   const { assistant, started, task, rowOf, turn } = harness(t);
   const added = task({ title: "the row nobody named" });
   const journalledBefore = assistant.journal.length;
-  await assistant.harvest(turn("turn-plain", "SPAWN agent-worktree-gui | a brief with no row behind it"));
+  await assistant.harvest(turn("turn-plain", "SPAWN KIND research agent-worktree-gui | a brief with no row behind it"));
 
   assert.equal(started.length, 1, "the cut is unchanged");
   assert.equal(started[0].taskId, null);
@@ -221,7 +221,7 @@ test("a SPAWN with no task id still cuts, and links nothing", async (t) => {
 test("ask mode carries the id on the card and writes the row when the reader presses Start", async (t) => {
   const { assistant, started, task, rowOf, turn } = harness(t, { spawn: "ask" });
   const added = task({ title: "press to start" });
-  await assistant.harvest(turn("turn-card", `SPAWN #${added.id} agent-worktree-gui | the card's brief`));
+  await assistant.harvest(turn("turn-card", `SPAWN KIND research #${added.id} agent-worktree-gui | the card's brief`));
 
   assert.equal(started.length, 0, "a card starts nothing");
   const card = assistant.state().alerts.find((a) => a.spawn);
@@ -240,7 +240,7 @@ test("ask mode carries the id on the card and writes the row when the reader pre
 test("a card whose task finished while it waited is refused at the press, and cuts nothing", async (t) => {
   const { assistant, started, task, rowOf, turn } = harness(t, { spawn: "ask" });
   const added = task({ title: "started, then finished" });
-  await assistant.harvest(turn("turn-card-done", `SPAWN #${added.id} agent-worktree-gui | a card that waits`));
+  await assistant.harvest(turn("turn-card-done", `SPAWN KIND research #${added.id} agent-worktree-gui | a card that waits`));
   const card = assistant.state().alerts.find((a) => a.spawn);
   assistant.queueMutate("assistant-1", "state", { id: added.id, state: "done" });
 
@@ -262,7 +262,7 @@ test("a replayed SPAWN whose row is already linked settles against that run and 
   const added = task({ title: "cut before the crash" });
   // The crash window: the cut wrote the row (thread + tree), and the intent that records the line was never
   // settled — exactly what a process killed between `linkSpawnTask` and `settleSpawnIntent` leaves behind.
-  await assistant.startSpawn({ target: "agent-worktree-gui", prompt: "the brief that already cut", taskId: added.id }, { source: "assistant" });
+  await assistant.startSpawn({ target: "agent-worktree-gui", kind: "research", prompt: "the brief that already cut", taskId: added.id }, { source: "assistant" });
   assert.equal(started.length, 1);
   state.board = [{ id: "job-old", thread: THREAD, status: "running", cwd: TREE, startedAt: iso(T0 - 60_000) }];
   assistant.spawnIntents = [
@@ -283,7 +283,7 @@ test("a replayed SPAWN whose row is already linked settles against that run and 
   ];
   assistant.harvested.clear();
 
-  await assistant.harvest(turn("turn-replay", `SPAWN #${added.id} agent-worktree-gui | the brief that already cut`));
+  await assistant.harvest(turn("turn-replay", `SPAWN KIND research #${added.id} agent-worktree-gui | the brief that already cut`));
 
   assert.equal(started.length, 1, "nothing was cut a second time");
   assert.equal(assistant.spawnIntents[0].outcome, "job", "the debt is settled against the run that exists");
@@ -300,7 +300,7 @@ test("a replayed SPAWN whose row is already linked settles against that run and 
 test("the task id survives a restart, so the next process can re-link instead of cutting again", async (t) => {
   const { assistant, task, turn, dir } = harness(t);
   const added = task({ title: "survives the restart" });
-  await assistant.harvest(turn("turn-survive", `SPAWN #${added.id} agent-worktree-gui | the brief that survives`));
+  await assistant.harvest(turn("turn-survive", `SPAWN KIND research #${added.id} agent-worktree-gui | the brief that survives`));
   assistant.writeNow();
 
   // A second instance over the same state directory is what a panel restart is to this record. The id has to
@@ -321,7 +321,7 @@ test("the task id survives a restart, so the next process can re-link instead of
 test("a debt the watchdog called lost is re-linked too, when its row already names the run", async (t) => {
   const { assistant, started, state, task, turn } = harness(t);
   const added = task({ title: "lost while nobody looked" });
-  await assistant.startSpawn({ target: "agent-worktree-gui", prompt: "the briefing that already ran", taskId: added.id }, { source: "assistant" });
+  await assistant.startSpawn({ target: "agent-worktree-gui", kind: "research", prompt: "the briefing that already ran", taskId: added.id }, { source: "assistant" });
   assert.equal(started.length, 1);
   state.board = [{ id: "job-lost", thread: THREAD, status: "running", cwd: TREE, startedAt: iso(T0) }];
   assistant.spawnIntents = [
@@ -341,7 +341,7 @@ test("a debt the watchdog called lost is re-linked too, when its row already nam
     },
   ];
 
-  await assistant.harvest(turn("turn-lost-debt", `SPAWN #${added.id} agent-worktree-gui | the briefing that already ran`));
+  await assistant.harvest(turn("turn-lost-debt", `SPAWN KIND research #${added.id} agent-worktree-gui | the briefing that already ran`));
 
   assert.equal(started.length, 1, "the lost line is not cut a second time");
   assert.equal(assistant.spawnIntents[0].outcome, "job", "and the debt is settled against the run that exists");

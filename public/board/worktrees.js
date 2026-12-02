@@ -583,7 +583,7 @@ function cutDialogHtml(choices, { parent, parents = [], question = "", name = ""
       : `<div class="cut-note">from ${esc(parent)}${rows[0]?.role === "turnover" ? " - the feature's turnover branch" : ""}.</div>`;
   const tail = question
     ? "nothing has been cut. choose one of the two kinds and press Cut."
-    : `its branch: wtgui/&lt;name&gt;-&lt;tag&gt;, cut from the branch above. nothing is started in it and nothing is pushed. leave the kind unchosen and the panel decides: the brief reads as research (answer only) or implementation (merges into its turnover branch locally, never pushes) - and the cut always goes ahead. An implementation asked for with main as its parent first cuts the feature's turnover tree, then cuts this child from it.`;
+    : `its branch: wtgui/&lt;name&gt;-&lt;tag&gt;, cut from the branch above. nothing is started in it and nothing is pushed. THE KIND IS STATED, NEVER GUESSED: research answers a question and never merges, implementation merges into the branch it is cut from - and an implementation cannot stand at the repository root, so name its turnover branch as the parent (or cut the container first with a KIND turnover SPAWN). A tree of either kind may gain children later.`;
   return (
     `<div class="cut-head">${question ? esc(question) : `cut a child worktree off ${esc(parent)}`}</div>` +
     parentHtml +

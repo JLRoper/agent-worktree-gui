@@ -611,7 +611,7 @@ test("a SPAWN line that matches a settled debt is refused, not carried out again
   await assistant.skipLandedReplays({ force: true });
   assert.equal(assistant.spawnIntents[0].outcome, "landed", "the debt is settled first");
 
-  await assistant.applyActions({ id: "turn-settled", thread: "panel-assistant", lines: [] }, parseActions(`SPAWN ${name} | the brief whose tree is not there`));
+  await assistant.applyActions({ id: "turn-settled", thread: "panel-assistant", lines: [] }, parseActions(`SPAWN KIND research ${name} | the brief whose tree is not there`));
   assert.equal(started.length, 0, "the settled line cut no tree and started no run");
   const line = assistant.journal.find((j) => j.kind === "spawn-replay-refused");
   assert.ok(line, "the refusal is journalled");
@@ -620,7 +620,7 @@ test("a SPAWN line that matches a settled debt is refused, not carried out again
   assert.equal(assistant.spawnIntents.length, 1, "the refusal did not book a second debt for the same line");
 
   // …and the same words in a NEW turn are a new line: the guard is about one line, not about the brief.
-  await assistant.applyActions({ id: "turn-new", thread: "panel-assistant", lines: [] }, parseActions(`SPAWN ${name} | the brief whose tree is not there`));
+  await assistant.applyActions({ id: "turn-new", thread: "panel-assistant", lines: [] }, parseActions(`SPAWN KIND research ${name} | the brief whose tree is not there`));
   assert.equal(started.length, 1, "a new turn's line is still carried");
 });
 

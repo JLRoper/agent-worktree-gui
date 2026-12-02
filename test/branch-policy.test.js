@@ -182,7 +182,7 @@ test("a worker's run body names the parent its tree was really cut from", async 
   const jobsA = makeJobs(dirA, stub.url);
   t.after(() => jobsA.dispose());
 
-  const jobA = await jobsA.create({ prompt: "fix the roll-up in lib/jobs.js", cwd: turnover, existing: false, project: "Menu" });
+  const jobA = await jobsA.create({ prompt: "fix the roll-up in lib/jobs.js", cwd: turnover, existing: false, project: "Menu", kind: "implementation" });
   const bodyA = stub.last();
   assert.equal(jobA.status !== "failed", true, `the run was accepted: ${jobA.error || ""}`);
   assert.match(bodyA, new RegExp("cut from `" + TURNOVER_BRANCH + "`"), `the body names the real parent, not main:\n${bodyA}`);
@@ -204,10 +204,10 @@ test("a worker's run body names the parent its tree was really cut from", async 
   git(turnover, ["checkout", "-q", "main"]);
   const jobsB = makeJobs(dirA, stub.url);
   t.after(() => jobsB.dispose());
-  const refused = await jobsB.create({ prompt: "fix the landing guard", cwd: turnover, existing: false, project: "agent-worktree-gui", branchPolicy: "allow", remote: "github" });
+  const refused = await jobsB.create({ prompt: "fix the landing guard", cwd: turnover, existing: false, project: "agent-worktree-gui", branchPolicy: "allow", remote: "github", kind: "implementation" });
   assert.equal(refused.status, "failed", "the cut refuses rather than putting an implementation at the root");
   assert.match(String(refused.error || ""), /an implementation tree cannot stand at the repository root/, "the refusal says why");
-  assert.match(String(refused.error || ""), /SPAWN #<id> agent-worktree-gui/, "and names the line to write instead");
+  assert.match(String(refused.error || ""), /KIND turnover/, "and names the container it should cut instead");
   assert.equal(existsSync(path.join(turnover, ".worktrees", String(refused.branch || "never-cut"))), false, "no tree was cut for it");
 
   // 3. A tree nobody can name (cut by hand, no record, no upstream) gets the blanket rule and NO invented parent.
@@ -250,6 +250,7 @@ test("a project's turnover branch is the parent of a tree cut on a master checko
     cwd: repo,
     existing: false,
     project: "Menu",
+    kind: "implementation",
     turnoverBranch: "dmr-7-turnover",
     branchPolicy: "allow",
     remote: "origin",
@@ -329,14 +330,17 @@ test("a stage whose artifact is not a pull request is local-only: commit and rep
   t.after(() => jobs.dispose());
 
   // 1. The same tree, cut from main, for a stage whose artifact IS the pull request: the parent's rule, unchanged.
-  await jobs.create({ prompt: "land the patch", cwd: repo, existing: false, project: "agent-worktree-gui", branchPolicy: "allow", remote: "github", remoteWrite: "pr" });
+  const pr = await jobs.create({ prompt: "land the patch", cwd: repo, existing: false, project: "agent-worktree-gui", branchPolicy: "allow", remote: "github", remoteWrite: "pr", kind: "turnover", turnoverBranch: "feature/land-the-patch" });
+  assert.notEqual(pr.status, "failed", `the pr stage's cut was accepted: ${pr.error || ""}`);
+  assert.equal(pr.status, "running", `the pr stage's worker started: ${JSON.stringify(pr).slice(0, 600)}`);
+  for (let i = 0; i < 40 && !stub.last(); i += 1) await new Promise((r) => setTimeout(r, 25));
   const prBody = stub.last();
   assert.match(prBody, /cut from `main`/, `a pr stage keeps the parent's paragraph:\n${prBody}`);
-  assert.match(prBody, /push it and open a pull request/, "a stage that lands by PR is still told to open one");
+  assert.match(prBody, /push `feature\/land-the-patch` and open the pull request/, "a stage that lands by PR is still told to open one");
   assert.match(prBody, /gh pr create --fill/);
 
   // 2. The same cut, for a stage that writes a document: local-only, whatever the parent is.
-  await jobs.create({ prompt: "write the draft", cwd: repo, existing: false, project: "agent-worktree-gui", branchPolicy: "allow", remote: "github", remoteWrite: "local" });
+  await jobs.create({ prompt: "write the draft", cwd: repo, existing: false, project: "agent-worktree-gui", branchPolicy: "allow", remote: "github", remoteWrite: "local", kind: "research" });
   const body = stub.last();
   assert.match(body, /This stage's artifact is not a pull request, so this tree is local-only/, `the stage's own case is rendered:\n${body}`);
   assert.match(body, /commit on `[^`]+` and report the commit/, "it is told to commit on the stage branch and report the commit");
