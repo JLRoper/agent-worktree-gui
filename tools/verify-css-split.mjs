@@ -437,6 +437,14 @@ const ACCEPTED_REMOVALS = [
     decls: "display:none;",
     by: "row 833 - the assistant button's alert count is removed",
   },
+  {
+    // Row 860 renamed the turnover bar's first control: it says where a cut STARTS, so its class is .turnover-base
+    // now and the word kind belongs to the tree (lib/branch-kind.js). The selector left the sheet's list; the
+    // declaration block is the one the list's other member, .turnover-policy, still carries.
+    sel: ".turnover-form .turnover-kind",
+    decls: "display:inline-flex;align-items:center;gap:6px;white-space:nowrap;",
+    by: "row 860 - the turnover bar's base control, renamed from kind",
+  },
 ];
 
 function halfStream() {
