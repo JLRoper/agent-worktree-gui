@@ -105,6 +105,30 @@
       "sha": "db287788d601342a2ac46f0c364281cd2ba85deb",
       "reason": "main first declared 1.191.0 at db287788d6 (the CSS split landing, #940) and no v1.191.0 exists on origin or in this checkout; CHANGELOG.md carries its section. Real: a released number with no anchor. Waiting on a tag write.",
       "repair": "git tag -a v1.191.0 db287788d6 -m \"v1.191.0\" && git push origin v1.191.0"
+    },
+    {
+      "kind": "off-main",
+      "version": "1.201.7",
+      "sha": "0358d41ece60e28444b536083bfaf1b45f131143",
+      "reason": "A branch's number that main moved past, audited 2026-12-01: 1.201.7 was claimed on wtgui/read-row-733-s-detail-first-593f9f, which still holds this commit on origin, while main carried 1.201.5 at 5ae3229ccf and then 1.201.8 at ec15087428, so the number was renumbered at landing rather than released from this commit. Pinned with the branch named and no tag write owed: re-pointing is impossible because main never carried 1.201.7, and deleting the tag would leave the commit's only name a branch that may be cut away."
+    },
+    {
+      "kind": "off-main",
+      "version": "1.202.17",
+      "sha": "72b8aae025d9742c17197c3ce3eeec92eee65fe7",
+      "reason": "The same shape, audited 2026-12-01: 1.202.17 was claimed on wtgui/land-the-block-layer-already-committed-bfa606, a local branch whose origin copy is gone and which still holds this commit, while main carried 1.202.16 at c76ac37930 and then 1.202.18 at 4d3c803702. Pinned with the branch named: main never carried 1.202.17 so no commit exists to re-point the tag at, and the tag is the only repository-wide record of this commit left."
+    },
+    {
+      "kind": "off-main",
+      "version": "1.203.27",
+      "sha": "c2fe26d830b1edb1b50ee9e88fb4354fe4770a78",
+      "reason": "The same shape, audited 2026-12-01: 1.203.27 was claimed on 20261130_0021_testBoardLookupsTestJsFails3TestsMain, which holds this commit locally and on origin with tip 78dbe80e, while main carried 1.203.26 at 661e5e27b5 and then 1.203.28 at 8dea1c3cae. Pinned with the branch named and no tag write owed: main never carried 1.203.27, and the branch that still holds it is where a reader can find the commit."
+    },
+    {
+      "kind": "off-main",
+      "version": "1.203.4",
+      "sha": "aa84efb227b4d9a67795e115dfaa2114536a6668",
+      "reason": "The same shape, audited 2026-12-01: 1.203.4 was claimed on 20261129_2108_TASK-787_row-787-read-its-full-de, a local branch whose origin copy is gone and whose tip 6bde96ee still holds this commit, while main carried 1.203.3 at 1294385ad0 and then 1.203.5 at d1a223d69d. Pinned with the branch named, like v1.202.17: main never carried 1.203.4, so the tag can be kept or deleted but never re-pointed."
     }
   ]
 }
