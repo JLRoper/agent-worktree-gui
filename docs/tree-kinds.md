@@ -45,6 +45,16 @@ a tree that already stands: it may state the word, and a record with a different
 tree keeps the kind it was cut with. The reader's own **New agent** card states `research` for them: it has no kind
 control, and a card's run is a tree of its own that never lands unbidden.
 
+**The `<task id>` is read against the asking assistant's queue, and no other.** A row id is a number in ONE
+assistant's queue, so `#872` in Assistant #3's queue and `#872` in Assistant #2's queue are two different tasks with
+two different trees. A cutting line resolves its id in the queue of the assistant whose turn wrote it; a line naming
+an id its own queue does not hold is refused by name, and the refusal prints the row and the tree of every queue that
+does hold it, so a reader can see which tree the line would have taken. An id that cannot be scoped (an assistant the
+panel does not have, or none named at all) never chooses a tree. The same rule follows the id past the line: the
+permission card a turnover or fresh-base cut parks on restarts the asking assistant's row, a replayed SPAWN reads its
+debt's row from the queue that wrote it, and the project-wide campaign key `task <id>` is refused when the container
+it names is recorded by another assistant's row rather than cutting into that tree.
+
 A container branch named on the cut (`turnoverBranch`) is the answer, not a question: the project's turnover policy has
 nothing left to ask. A cut on a project with no recorded turnover policy is free, exactly as its branch policy is.
 
@@ -146,6 +156,9 @@ read leaves the row running until the PR reads MERGED or a person closes the row
   turnover container cut, the fresh-base step), `rememberParent` (the record).
 - `lib/fresh-base.js` - the fetch, the comparison, the fast-forward and the card's two write routes.
 - `lib/features/spawn.js` - a `SPAWN IN` checked against the standing tree's record.
+- `lib/turnover-ask.js` - `rowScope`: the asking assistant's queue is the only queue a parked cut's row is read from;
+  an id that cannot be scoped refuses and names the queues that hold it, with their rows and trees.
+- `lib/spawn-check.js` - `rowRefusal`: a foreign id is refused with every queue that holds it, each row and its tree.
 - `lib/assistant/landed.js` - `localCommit`: the commit a branch holds that its parent does not.
 - `lib/assistant/queue-read.js` - `settleTasks`: the research done rule, the review wait, `parseReviewPr`.
 - `lib/assistant/queue.js` - the row schema: `reviewPr` and the settle's `reviewWait` record.
@@ -165,4 +178,5 @@ brief is still read for a kind, and it writes `statedKind: null` with a `by` tha
 | `test/fresh-base.test.js` | the pure decision and the git read: current, ahead, fast-forward, dirty and diverged, and the card's two write routes |
 | `test/landing-cut.test.js` | a stated implementation at the root is refused; a stated turnover cuts the container itself |
 | `test/backfill-branch-kinds.test.js` | the backfill's heuristics are unchanged and write a null kind with a reason |
+| `test/spawn-row-scope.test.js` | a spawn id is read against the asking assistant's queue: two queues resolve to that row, a foreign id refuses naming both rows and both trees, a unique id is unchanged, a keyless line still cuts, and the card answer and the campaign key obey the same scope |
 | `test/assistant-queue.test.js` | a research row closes on its commit, a review row waits on OPEN and closes on MERGED |
