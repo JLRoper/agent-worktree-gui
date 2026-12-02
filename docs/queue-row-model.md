@@ -111,10 +111,12 @@ own flag). A stale claim goes to `prReadFor`, the host's PR read, and the row cl
 MERGED at the branch tip. A re-read that answers OPEN can still make the row READY; a re-read that answers nothing
 leaves it open with the stale sentence on its reason.
 
-### A research row is done on its local commit
+### A research child closes in its parent, exactly as an implementation child does
 
-Unchanged: `localCommitFor` answers the commit the branch holds that its parent does not, by tree equality and cherry
-patch-id, never by an ahead-by-N count.
+The spec names research and implementation together: a child tree's DONE is its commit in the parent's tree by
+content (tree equality or cherry patch-id), with the parent branch on the remote. A research tree pushes nothing of
+its own, so a local commit alone is not a landing and never closes a research CHILD. A research tree that is a row of
+its own, with no recorded parent, still closes on its local commit, which is the only answer it can give.
 
 ### An implementation child is done when its commit is in its parent's tree, with that branch on the remote
 
@@ -161,7 +163,7 @@ deletes.
 
 | file | what it pins |
 | --- | --- |
-| `test/queue-row-model.test.js` | the five words, `readyAt`, READY on a pushed branch with an open mergeable PR, READY refused on gone/unknown/unmergeable, READY close only with the base moved, the stale MERGED re-read (OPEN, silence, MERGED at the tip), the children gate and its named refusal, an implementation child in a remote parent, the local-parent refusal, and `childrenOf`'s five fields |
+| `test/queue-row-model.test.js` | the five words, `readyAt`, READY on a pushed branch with an open mergeable PR, READY refused on gone/unknown/unmergeable, READY close only with the base moved, the stale MERGED re-read (OPEN, silence, MERGED at the tip), the children gate and its named refusal, an implementation child in a remote parent, a research child in a remote parent (and the local commit that does not close it), the local-parent refusal, and `childrenOf`'s five fields |
 | `test/steward.test.js` | a tree landed in a LOCAL parent is not deletable; the pushed-parent class is |
 | `test/assistant-queue.test.js` | the older settle rules still hold: research commit, review PR, failed run requeue, no-tree close |
 | `test/assistant-queue-ui.test.js` | the READY marker and word, beside the other four |

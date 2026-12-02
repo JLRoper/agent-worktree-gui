@@ -161,6 +161,30 @@ test("an implementation child closes on its commit in the parent, with the paren
   assert.match(local.tasks[0].reason, /not in 20261201_2334_ROW-858_queueRowModel/);
 });
 
+test("a research child closes in its parent by content, and a local commit alone does not close it", () => {
+  const research = rowOf({ branchKind: "research", branch: "research/child-abc123", parent: "20261201_2334_ROW-858_queueRowModel", pr: null, verdict: "UNMERGED (1 commit)" });
+  const local = { sha: "abc1234", why: "1 commit not in the parent" };
+  const refused = settleTasks(runningTask(), {
+    jobs: jobsDone(), rowFor: () => research, isLive: () => false, localCommitFor: () => local,
+    childLandedFor: () => ({ landed: false, parentOnRemote: true, why: "the patch is absent from its parent" }),
+  });
+  assert.equal(refused.tasks[0].state, "running");
+  assert.match(refused.tasks[0].reason, /its commit is not in 20261201_2334_ROW-858_queueRowModel \(the patch is absent/);
+  const closed = settleTasks(runningTask(), {
+    jobs: jobsDone(), rowFor: () => research, isLive: () => false, localCommitFor: () => local,
+    childLandedFor: () => ({ landed: true, parentOnRemote: true, why: "already in its parent by tree equality" }),
+  });
+  assert.equal(closed.tasks[0].state, "done");
+  assert.match(closed.tasks[0].reason, /its commit is in 20261201_2334_ROW-858_queueRowModel by content/);
+  // A parent branch that exists only on this box is not the remote, and the child does not close.
+  const onlyLocal = settleTasks(runningTask(), {
+    jobs: jobsDone(), rowFor: () => research, isLive: () => false, localCommitFor: () => local,
+    childLandedFor: () => ({ landed: false, parentOnRemote: false, why: "the same content, but the parent is local" }),
+  });
+  assert.equal(onlyLocal.tasks[0].state, "running");
+  assert.match(onlyLocal.tasks[0].reason, /parent branch is not on the remote/);
+});
+
 test("childrenOf derives each child's thread, tree, branch, commit and state from the three records that know them", () => {
   const parent = rowOf();
   const rows = [
