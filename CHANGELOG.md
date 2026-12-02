@@ -4,16 +4,61 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.205.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.209.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-884 releases from v0.1.0 (2026-10-20) to v1.205.2 (2026-12-01), 3094 commits between the tags. Every release is anchored by an
+888 releases from v0.1.0 (2026-10-20) to v1.209.0 (2026-12-01), 3102 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.209.0 — 2026-12-01 · 2 commits
+
+[`dc2f367`](https://github.com/JLRoper/agent-worktree-gui/commit/dc2f367062db5ef74ade0f72e55813a2bb6ee877) · [compare v1.208.0...v1.209.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.208.0...v1.209.0)
+
+### Other
+
+- review rows: a review brief is research, and its row waits on the reviewed PR ([`5a4da1c`](https://github.com/JLRoper/agent-worktree-gui/commit/5a4da1c6a446f561fff51c4b0dfc75a832363692))
+- chore: 1.209.0 - the version this landing carries ([`dc2f367`](https://github.com/JLRoper/agent-worktree-gui/commit/dc2f367062db5ef74ade0f72e55813a2bb6ee877))
+
+## v1.208.0 — 2026-12-01 · 1 commit
+
+[`7eda7a8`](https://github.com/JLRoper/agent-worktree-gui/commit/7eda7a888e3a7a6e4bebe7dc8c275af86cf9c9d4) · [compare v1.207.0...v1.208.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.207.0...v1.208.0)
+
+### Other
+
+- Cut guardrails: a stated KIND on every SPAWN, no sha pins, a fresh base ([`7eda7a8`](https://github.com/JLRoper/agent-worktree-gui/commit/7eda7a888e3a7a6e4bebe7dc8c275af86cf9c9d4))
+
+## v1.207.0 — 2026-12-01 · 2 commits
+
+[`b602f3e`](https://github.com/JLRoper/agent-worktree-gui/commit/b602f3ec8af80446484b4e92ba1c167692d53c28) · [compare v1.206.0...v1.207.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.206.0...v1.207.0)
+
+### Docs & tests
+
+- docs: the Ask owner page names its worktree relatively, not a folder on this machine ([`36b8e34`](https://github.com/JLRoper/agent-worktree-gui/commit/36b8e3469839b55262dc3e455406a2e3a0188945))
+
+### Other
+
+- remove the tree pipeline rung: a pipeline is a task's stage sequence ([`b602f3e`](https://github.com/JLRoper/agent-worktree-gui/commit/b602f3ec8af80446484b4e92ba1c167692d53c28))
+
+## v1.206.0 — 2026-12-01 · 3 commits
+
+[`adbdba1`](https://github.com/JLRoper/agent-worktree-gui/commit/adbdba17b90ea868c5cd362c8e0e75fcbd1379c2) · [compare v1.205.2...v1.206.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.205.2...v1.206.0)
+
+### Added
+
+- feat(clarify): a permanent Ask owner control on every card ([`d157ce1`](https://github.com/JLRoper/agent-worktree-gui/commit/d157ce1da64a63019897d6f1faf8a0426331704d))
+
+### Docs & tests
+
+- docs: render the changelog - 884 releases ([`48878d1`](https://github.com/JLRoper/agent-worktree-gui/commit/48878d152fea07fa3c81be214e9499cd6b9846f2))
+
+### Other
+
+- chore: 1.206.0 - the version this landing carries ([`adbdba1`](https://github.com/JLRoper/agent-worktree-gui/commit/adbdba17b90ea868c5cd362c8e0e75fcbd1379c2))
 
 ## v1.205.2 — 2026-12-01 · 6 commits
 
