@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.210.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.211.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-900 releases from v0.1.0 (2026-10-20) to v1.210.6 (2026-12-02), 3150 commits between the tags. Every release is anchored by an
+901 releases from v0.1.0 (2026-10-20) to v1.211.0 (2026-12-02), 3153 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.211.0 — 2026-12-02 · 3 commits
+
+[`9eb4ea0`](https://github.com/JLRoper/agent-worktree-gui/commit/9eb4ea0ecdd671d2b8ca6942b35bdf4e573ef3d0) · [compare v1.210.6...v1.211.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.6...v1.211.0)
+
+### Added
+
+- feat: name state backups with a short stamp under backups/ ([`ac71f12`](https://github.com/JLRoper/agent-worktree-gui/commit/ac71f123d654bb85a323cc974f8468c84d9fc0b4))
+
+### Docs & tests
+
+- docs: render the changelog - 900 releases ([`b77ff6f`](https://github.com/JLRoper/agent-worktree-gui/commit/b77ff6fdc8eec4f2adcc1cdd3c21f1b523bb4f74))
+
+### Other
+
+- chore: 1.211.0 - the version this landing carries ([`9eb4ea0`](https://github.com/JLRoper/agent-worktree-gui/commit/9eb4ea0ecdd671d2b8ca6942b35bdf4e573ef3d0))
 
 ## v1.210.6 — 2026-12-02 · 2 commits
 
