@@ -1,7 +1,8 @@
 // A tree cut on a LOCAL TURNOVER BRANCH - the third base-ref kind.
 //
-// The two kinds that already exist are the checkout's own branch (lib/jobs.js `startRefOf`) and the branch a project
-// NAMES in its settings (lib/project-turnover.js, wired into the cut by ae6888ca). The third kind has no name to read:
+// The two shapes that already exist are the checkout's branch, fetched first (lib/jobs.js `startRefOf`), and the branch
+// a project NAMES in its settings (lib/project-turnover.js, wired into the cut by ae6888ca). The third shape has no
+// name to read:
 // the panel has to FIND the branch, and a branch only counts when THREE things are true together -
 //
 //   1. its name is the turnover shape `YYYYMMDD_HHMM_<KEY>_<slug>`;
