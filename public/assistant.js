@@ -51,11 +51,11 @@
   // shape once, and this key is never written again.
   const TAB_KEY = "wm.assistantTab";
   // The panes that belong to the PANEL, not to one assistant. Role is a library every assistant picks a role from,
-  // the watchdog is the panel's own sentry, and the Bridge is the panel's one Matrix/Element agent — none is one
-  // session's to own, so all three stay on the float's row. Everything else that used to be here (alerts, watches,
-  // messages, the pad) is a session's OWN: it moved into SUBTABS, where each pane is filled for the assistant whose
-  // tab it sits in.
-  const LISTS = ["role", "initiatives", "watchdog", "bridge"];
+  // the watchdog is the panel's own sentry, the Bridge is the panel's one Matrix/Element agent, and Links is the
+  // board-wide registry of the references every initiative keeps - none is one session's to own, so all four stay on
+  // the float's row. Everything else that used to be here (alerts, watches, messages, the pad) is a session's OWN: it
+  // moved into SUBTABS, where each pane is filled for the assistant whose tab it sits in.
+  const LISTS = ["role", "initiatives", "watchdog", "bridge", "links"];
   // What a session holds: the card you talk to, how it behaves, the work it is carrying (its queue, its trees) and
   // what it has seen and said (its alerts, watches, messages, pad). Every one of these renders for the ACTIVE
   // session through paneIdFor, so #2's Alerts is #2's list rather than a panel-wide one wearing #2's name.
@@ -2233,6 +2233,7 @@
     else if (view.assistant === "initiatives") renderAssistantInitiatives();
     else if (view.assistant === "watchdog") renderWatchdog();
     else if (view.assistant === "bridge") renderBridge();
+    else if (view.assistant === "links") renderLinks();
   }
 
   // ---- chat: the assistant as one of the agents -------------------------------------------------
@@ -4416,7 +4417,7 @@
       ${link.description ? `<p class="init-link-desc">${esc(link.description)}</p>` : ""}
       <div class="init-link-actions">
         <button type="button" class="init-mini init-link-edit" data-init-linkedit="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="change this link's title, url, description or kind - the position stays where it is">Edit</button>
-        <button type="button" class="init-mini init-link-del${armed ? " is-armed" : ""}" data-init-linkdel="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="${armed ? "press again and the link is gone" : "remove this link - the first press asks, the second deletes"}">${armed ? "Delete for good?" : "Delete"}</button>
+        <button type="button" class="init-mini init-link-del${armed ? " is-armed" : ""}" data-init-linkdel="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="${armed ? "press again and this initiative's chip goes - the reference itself stays on the board" : "remove this reference from this initiative - the reference stays on the Links tab, where it can be put away"}">${armed ? "Remove from here?" : "Remove"}</button>
       </div>
     </div>`;
   }
@@ -4610,7 +4611,7 @@
       const d = await initLinkSend("DELETE", `/api/initiatives/${encodeURIComponent(String(id))}/links/${encodeURIComponent(String(linkId))}`, {});
       adoptInitiatives(d);
       initLinkArm = "";
-      setLinkStatus(id, `removed "${String(d.deleted?.title || "").slice(0, 60)}" - the rows under it keep their order`, false);
+      setLinkStatus(id, `removed "${String(d.deleted?.title || "").slice(0, 60)}" from this initiative - the reference stays on the Links tab`, false);
     } catch (err) {
       setLinkStatus(id, String((err && err.message) || err), true);
     } finally {
@@ -7115,6 +7116,567 @@
     for (const d of host.querySelectorAll?.("details.as-rule-thresholds") || []) {
       d.addEventListener("toggle", () => rememberThresholdOpen(d));
     }
+  }
+
+  // ---- the links tab: one board-wide registry ------------------------------------------------------
+  //
+  // The Links tab is the PANEL's, like the Bridge: ONE registry for the whole board, one row per normalised url, and
+  // each row carries the initiatives it belongs to. The Initiatives tab's own Links sections still draw one
+  // initiative's subset in its own order, but they read that subset from the same store (lib/initiatives.js `linksFor`
+  // delegates to lib/links.js), so the two surfaces cannot drift.
+  //
+  // NOTHING HERE DELETES A LINK BECAUSE AN INITIATIVE WENT AWAY. Put away is soft (`archivedAt`), a row may carry no
+  // chip at all (a board-wide reference not filed yet), and a membership whose initiative is gone is dropped by the
+  // VIEW, never by the store. A chip's first press filters this tab; a second press, on a tab already filtered to that
+  // chip, opens that initiative's own pane (public/core/links-tab.js `chipPress`). The search box is one rule with a
+  // test too (public/core/link-search.js): a case-insensitive contains over name, description and url, `*` anywhere.
+  const LINK_READ_GAP_MS = 6000;
+  const LINK_URL_CLIP = 88;
+  let linkDoc = null;
+  let linkErr = "";
+  let linkReadAt = 0;
+  let linkTried = false;
+  let linkLoading = false;
+  // The tab's own narrowing and open books. They live in module state because the float is rebuilt on every snapshot:
+  // a filter set a moment ago, a draft half typed, or the form the reader opened must survive the repaint that follows.
+  let linkSearch = "";
+  let linkFilter = "";
+  let linkAway = false;
+  let linkAddOpen = false;
+  let linkEditId = "";
+  let linkArm = "";
+  let linkStatus = null; // { text, bad }
+  const linkNewDraft = { name: "", url: "", description: "", kind: "", initiatives: new Set() };
+  const linkEditDrafts = new Map(); // link id -> { name, url, description, kind, initiatives: Set }
+  const linkSearchApi = () => globalThis.wtLinkSearch || null;
+  const linkRuleApi = () => globalThis.wtLinksTab || null;
+  const linkKnown = () => (Array.isArray(linkDoc?.initiatives) ? linkDoc.initiatives : []);
+  const linkInitiative = (id) => linkKnown().find((init) => String(init.id) === String(id)) || null;
+  const linkKindsNow = () => (Array.isArray(linkDoc?.linkKinds) && linkDoc.linkKinds.length ? linkDoc.linkKinds : LINK_KIND_FALLBACK);
+  const linkCaps = () => linkDoc?.caps || {};
+  const linkUrlLabel = (url) => {
+    const text = String(url == null ? "" : url);
+    return text.length > LINK_URL_CLIP ? `${text.slice(0, LINK_URL_CLIP - 1)}…` : text;
+  };
+  const linkWhen = (link) => {
+    const iso = link?.updatedAt || link?.createdAt;
+    const at = Date.parse(String(iso || ""));
+    if (!Number.isFinite(at)) return "";
+    return `${link?.archivedAt ? "put away" : "edited"} ${relTime(iso)} ago`;
+  };
+  const linkFind = (id) => [...(Array.isArray(linkDoc?.links) ? linkDoc.links : []), ...(Array.isArray(linkDoc?.archived) ? linkDoc.archived : [])].find((l) => String(l.id) === String(id)) || null;
+
+  async function loadLinks({ force = false } = {}) {
+    if (linkLoading) return;
+    if (!force && linkTried && Date.now() - linkReadAt < LINK_READ_GAP_MS) return;
+    linkLoading = true;
+    linkTried = true;
+    try {
+      const r = await apiFetch("/api/links", {}, { timeoutMs: 12000 });
+      const d = await r.json().catch(() => ({}));
+      // A 409 is the store saying it cannot be read: that is an ANSWER, and the pane draws its sentence rather than
+      // "no answer". Every other non-2xx is an error the reader can retry.
+      if (!r.ok && !Array.isArray(d.links)) throw new Error(d.error || `HTTP ${r.status}`);
+      linkDoc = d;
+      linkErr = r.ok ? "" : String(d.error || `HTTP ${r.status}`);
+    } catch (err) {
+      linkErr = String((err && err.message) || err);
+    } finally {
+      linkLoading = false;
+      linkReadAt = Date.now();
+      // A READ THE READER ASKED FOR IS PAINTED EVEN WITH THE CARET IN THE SEARCH BOX: Refresh is a press, not a poll,
+      // and a read that lands without drawing looks like a dead button. A poll stays guarded (see renderLinks).
+      if (state.assistantView?.assistant === "links") renderLinks(Boolean(force));
+    }
+  }
+  // A write answers the whole document the next GET would, so the pane adopts it rather than re-reading.
+  function adoptLinks(d) {
+    if (!d || !Array.isArray(d.links)) return;
+    linkDoc = d;
+    linkErr = "";
+    linkTried = true;
+    linkReadAt = Date.now();
+  }
+  function linkSource() {
+    return linkAway ? (Array.isArray(linkDoc?.archived) ? linkDoc.archived : []) : (Array.isArray(linkDoc?.links) ? linkDoc.links : []);
+  }
+  function linkShown() {
+    const source = linkSource();
+    const byChip = linkFilter ? source.filter((l) => (Array.isArray(l.initiatives) ? l.initiatives : []).some((m) => String(m.id) === String(linkFilter))) : source;
+    const api = linkSearchApi();
+    return api ? api.filterLinks(byChip, linkSearch) : byChip;
+  }
+  function linkCountText() {
+    const api = linkRuleApi();
+    const source = linkSource();
+    const shown = linkShown();
+    const narrowed = Boolean(String(linkSearch || "").trim() || linkFilter);
+    return api ? api.countLine({ shown: shown.length, total: source.length, narrowed }) : `${shown.length} of ${source.length}`;
+  }
+  function linkFilterTitle() {
+    const api = linkRuleApi();
+    return api ? api.filterTitle(linkKnown(), linkFilter) : "";
+  }
+  function linkKindChipsHtml(key, chosen, disabled) {
+    return linkKindsNow()
+      .map(
+        (kind) =>
+          `<label class="init-link-kind ${linkKindClass(kind)}" title="${esc(`file this as ${linkKindLabel(kind).toLowerCase()}`)}"><input type="radio" name="links-kind-${esc(key)}" value="${esc(kind)}" data-links-kind${chosen === kind ? " checked" : ""}${disabled ? " disabled" : ""}><span class="chip">${esc(linkKindLabel(kind))}</span></label>`,
+      )
+      .join("");
+  }
+  // The initiatives a row is filed under, as toggles. A checkbox each, so Space and a screen reader both work; the
+  // chip is the input's label. NOTHING PRESSED IS A REAL ANSWER: the row then draws a "no initiative" chip.
+  function linkPicksHtml(chosen) {
+    const all = linkKnown();
+    if (!all.length) return `<span class="as-hint">no initiative exists yet - this link is filed with none, and its row says so</span>`;
+    return `<div class="links-picks" role="group" aria-label="initiatives this link belongs to">${all
+      .map((init) => {
+        const on = chosen instanceof Set ? chosen.has(String(init.id)) : false;
+        return `<label class="chip links-pick${on ? " is-on" : ""}" title="${esc(`${init.title}${init.archivedAt ? " (put away)" : ""}`)}"><input type="checkbox" data-links-pick="${esc(init.id)}"${on ? " checked" : ""}><span>${esc(oneLine(init.title, 42))}</span></label>`;
+      })
+      .join("")}</div>`;
+  }
+  function linkFormHtml(key, draft) {
+    const caps = linkCaps();
+    const capName = Number(caps.linkTitle) || 120;
+    const capDesc = Number(caps.linkDescription) || 500;
+    const capUrl = Number(caps.linkUrl) || 2048;
+    const detected = draft.kind || linkKindOf(draft.url);
+    return `<div class="links-form" data-links-form="${esc(key)}">
+        <div class="links-form-row">
+          <input type="text" class="init-notefield links-field-name" data-links-field="name" maxlength="${capName}" spellcheck="false" placeholder="name - what this points at" value="${esc(draft.name)}" aria-label="link name">
+          <input type="text" class="init-notefield links-field-url" data-links-field="url" maxlength="${capUrl}" spellcheck="false" placeholder="https://..." value="${esc(draft.url)}" aria-label="link url - http(s) only">
+        </div>
+        <input type="text" class="init-notefield links-field-desc" data-links-field="description" maxlength="${capDesc}" spellcheck="false" placeholder="description (optional) - why this matters" value="${esc(draft.description)}" aria-label="link description (optional)">
+        <div class="init-link-kinds" role="radiogroup" aria-label="link kind - required">${linkKindChipsHtml(key, detected, false)}</div>
+        ${linkPicksHtml(draft.initiatives)}
+        <div class="init-link-write-row">
+          <button type="button" class="init-mini primary" data-links-save="${esc(key)}">${key === "new" ? "File link" : "Save link"}</button>
+          <button type="button" class="init-mini" data-links-cancel="${esc(key)}">Cancel</button>
+          <span class="as-hint">${capName} name / ${capDesc} description / ${capUrl} url - kind required, http(s) only, over-cap refused</span>
+        </div>
+      </div>`;
+  }
+  function linkChipHtml(link, member) {
+    const init = linkInitiative(member.id);
+    const title = init ? init.title : String(member.id);
+    const on = String(linkFilter) === String(member.id);
+    const next = on ? "opens this initiative's pane" : "filters the tab to this initiative";
+    return `<button type="button" class="chip links-initchip${on ? " is-on" : ""}${init?.archivedAt ? " is-away" : ""}" data-links-chip="${esc(member.id)}" aria-pressed="${on ? "true" : "false"}" title="${esc(`${title} - ${next}`)}">${esc(oneLine(title, 42))}</button>`;
+  }
+  function linkRowHtml(link) {
+    if (String(linkEditId) === String(link.id)) {
+      const draft = linkEditDrafts.get(String(link.id)) || { name: link.name, url: link.url, description: link.description || "", kind: link.kind, initiatives: new Set() };
+      return `<article class="links-row is-editing" data-links-row="${esc(link.id)}">${linkFormHtml(link.id, draft)}</article>`;
+    }
+    const members = Array.isArray(link.initiatives) ? link.initiatives : [];
+    const chips = members.length
+      ? members.map((m) => linkChipHtml(link, m)).join("")
+      : `<span class="chip links-noinit" title="no initiative holds this link - it is a board-wide reference, and filing it again is one press in Amend">no initiative</span>`;
+    const armed = String(linkArm) === String(link.id);
+    const actions = linkAway
+      ? `<button type="button" class="init-mini" data-links-restore="${esc(link.id)}" title="bring it back exactly where it was - memberships, order and wording are untouched">Restore</button>`
+      : `<button type="button" class="init-mini" data-links-edit="${esc(link.id)}" title="change the name, the description, the url, the kind or the initiatives - the row keeps its place">Amend</button>
+         <button type="button" class="init-mini${armed ? " is-armed" : ""}" data-links-away="${esc(link.id)}" title="${armed ? "press again and it leaves the list - Restore brings it back" : "put it away - the first press asks, the second does it; nothing is deleted"}">${armed ? "Put away?" : "Put away"}</button>`;
+    return `<article class="links-row${link.archivedAt ? " is-away" : ""}" data-links-row="${esc(link.id)}">
+        <div class="links-row-head">
+          <span class="chip links-kind ${linkKindClass(link.kind)}" title="${esc(`${linkKindLabel(link.kind)} - the kind this reference is filed as`)}">${esc(linkKindLabel(link.kind))}</span>
+          <a class="links-name" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${link.url} - opens in a new tab`)}">${esc(link.name)}</a>
+          ${linkWhen(link) ? `<span class="links-when as-hint" title="${esc(String(link.updatedAt || link.createdAt || ""))}">${esc(linkWhen(link))}</span>` : ""}
+        </div>
+        ${link.description ? `<p class="links-desc">${esc(link.description)}</p>` : ""}
+        <div class="links-row-foot">
+          <button type="button" class="links-url mono" data-links-copy="${esc(link.id)}" title="${esc(`copy ${link.url}`)}">${esc(linkUrlLabel(link.url))}</button>
+        </div>
+        <div class="links-row-meta">
+          <span class="links-chips">${chips}</span>
+          <span class="links-row-actions">${actions}</span>
+        </div>
+      </article>`;
+  }
+  function linkRowsHtml() {
+    const shown = linkShown();
+    const total = linkSource().length;
+    if (shown.length) return shown.map(linkRowHtml).join("");
+    const api = linkSearchApi();
+    const sentence = api ? api.emptySentence({ query: linkSearch, filterTitle: linkFilterTitle(), total }) : "";
+    if (total) {
+      return `<div class="as-empty links-empty" data-links-empty>
+          <h5>${esc(sentence || "nothing matches")}</h5>
+          <p class="as-help">${linkFilter ? "The tab is narrowed to one initiative, and the search box may be narrowed too. Clear both to see every active row." : "Nothing is hidden: the search is a contains over the name, the description and the url, and * matches any run of characters."}</p>
+          <div class="as-actions"><button type="button" data-links-clearall>Clear the search and the filter</button></div>
+        </div>`;
+    }
+    return `<div class="as-empty links-empty" data-links-empty>
+        <h5>${linkAway ? "nothing is put away" : "nothing filed yet"}</h5>
+        <p class="as-help">${
+          linkAway
+            ? "Put away is soft: a row you put away waits here, with its initiatives and its place, until you restore it."
+            : "A link is one reference the board keeps - a ticket, a document, a pull request. One row per url, and the initiatives it belongs to are chips on that row."
+        }</p>
+        ${linkAway ? "" : `<div class="as-actions"><button type="button" class="primary" data-links-add>File the first link</button></div>`}
+      </div>`;
+  }
+  function paintLinkRows() {
+    const host = as$("as-links");
+    if (!host) return;
+    const body = host.querySelector("[data-links-rows]");
+    if (body) body.innerHTML = linkRowsHtml();
+    const count = host.querySelector("[data-links-count]");
+    if (count) count.textContent = linkCountText();
+  }
+  function renderLinks(force = false) {
+    const host = as$("as-links");
+    if (!host) return;
+    // A poll must never take the reader's caret out of the search box or a form. The reader's own press is forced.
+    if (!force && typingInside("#as-links")) return;
+    if (!linkTried) {
+      host.innerHTML = `<div class="as-empty">reading the links…</div>`;
+      void loadLinks();
+      return;
+    }
+    if (!linkDoc) {
+      host.innerHTML = `<div class="as-empty">could not read the links: ${esc(linkErr || "no answer")} <button type="button" data-links-refresh>Try again</button></div>`;
+      return;
+    }
+    if (!linkLoading && Date.now() - linkReadAt > LINK_READ_GAP_MS) void loadLinks();
+    const unreadable = linkDoc.readable === false;
+    const awayCount = Array.isArray(linkDoc.archived) ? linkDoc.archived.length : 0;
+    const filterTitle = linkFilterTitle();
+    const storeLine = unreadable
+      ? `<div class="as-ask is-bad" role="alert"><b>The links store cannot be read, so nothing may be written.</b> ${esc(linkDoc.error || "")} The file is left exactly as it is: fix or move it, then try again.</div>`
+      : linkDoc.found === false
+        ? `<p class="as-help">nothing filed yet - the first link creates <span class="mono">${esc(String(linkDoc.file || "links.json").split(/[\\/]/).pop())}</span> beside the panel's other state</p>`
+        : `<p class="as-help">${Number(linkDoc.counts?.links) || 0} active link${(Number(linkDoc.counts?.links) || 0) === 1 ? "" : "s"}${awayCount ? `, ${awayCount} put away` : ""}${linkDoc.migratedFrom ? ` - folded from ${Number(linkDoc.migratedFrom.initiatives) || 0} initiative${Number(linkDoc.migratedFrom.initiatives) === 1 ? "" : "s"}` : ""} in <span class="mono" title="${esc(linkDoc.file || "")}">${esc(String(linkDoc.file || "links.json").split(/[\\/]/).pop())}</span></p>`;
+    const toolbar = `<div class="links-toolbar">
+        <h4>Links <span class="as-hint">the references the board keeps - one row per url, and the initiatives each one belongs to</span></h4>
+        <div class="as-actions links-actions">
+          <button type="button" data-links-add aria-expanded="${linkAddOpen ? "true" : "false"}"${unreadable ? " disabled" : ""} title="${linkAddOpen ? "close the form - a saved link closes it too" : "file a link - no initiative is a real answer"}">${linkAddOpen ? "Close" : "New link"}</button>
+          <button type="button" data-links-away-toggle aria-pressed="${linkAway ? "true" : "false"}" title="show the rows that are put away - Restore brings one back exactly where it was">${linkAway ? "Active" : `Put away${awayCount ? ` (${awayCount})` : ""}`}</button>
+          <button type="button" data-links-refresh title="read the registry again">Refresh</button>
+        </div>
+      </div>`;
+    const searchRow = `<div class="links-searchrow">
+        <input type="search" class="links-search" data-links-search value="${esc(linkSearch)}" spellcheck="false" placeholder="search name, description or url - * is a wildcard" aria-label="search the links">
+        <button type="button" class="links-clearx" data-links-clearfilter title="clear the initiative filter" aria-label="clear the initiative filter"${linkFilter ? "" : " disabled"}>✕</button>
+        <span class="links-count" data-links-count>${esc(linkCountText())}</span>
+      </div>`;
+    const filterLine = linkFilter
+      ? `<div class="links-filterline"><span class="chip is-on">${esc(oneLine(filterTitle || linkFilter, 60))}</span><span class="as-hint">filtered to this initiative - press the same chip on a row to open its pane</span></div>`
+      : "";
+    const addForm = linkAddOpen ? linkFormHtml("new", linkNewDraft) : "";
+    const statusLine = linkStatus ? `<div class="links-status${linkStatus.bad ? " is-bad" : ""}" role="status">${esc(linkStatus.text)}</div>` : "";
+    host.innerHTML = `<div class="as-group links-shell">
+        ${toolbar}
+        ${storeLine}
+        ${searchRow}
+        ${filterLine}
+        ${statusLine}
+        ${addForm}
+        <div class="links-list" data-links-rows>${linkRowsHtml()}</div>
+      </div>`;
+  }
+  function linkFormValues(key) {
+    const host = as$("as-links");
+    const form = host ? host.querySelector(`[data-links-form="${CSS.escape(String(key))}"]`) : null;
+    const val = (field) => String(form?.querySelector(`[data-links-field="${field}"]`)?.value ?? "");
+    const picks = form ? [...form.querySelectorAll("[data-links-pick]:checked")].map((el) => String(el.dataset.linksPick || "")) : [];
+    return {
+      present: Boolean(form),
+      name: val("name"),
+      url: val("url"),
+      description: val("description"),
+      kind: String(form?.querySelector("[data-links-kind]:checked")?.value || ""),
+      initiatives: picks.filter(Boolean),
+    };
+  }
+  // THE FORM ON SCREEN IS THE ANSWER, including its empties. A cleared description and "no initiative pressed" are
+  // things the reader can mean, so the draft is read ONLY when the node is gone (a repaint between a keystroke and the
+  // press); falling back field by field would silently put back the description or the chips the reader just removed.
+  function linkDraftValues(key) {
+    const draft = key === "new" ? linkNewDraft : linkEditDrafts.get(String(key)) || null;
+    const live = linkFormValues(key);
+    if (!live.present) {
+      const url = String(draft?.url || "");
+      return {
+        name: String(draft?.name || ""),
+        url,
+        description: String(draft?.description || ""),
+        kind: String(draft?.kind || "") || linkKindOf(url),
+        initiatives: [...(draft?.initiatives || [])],
+      };
+    }
+    return {
+      name: live.name,
+      url: live.url,
+      description: live.description,
+      kind: live.kind || String(draft?.kind || "") || linkKindOf(live.url),
+      initiatives: live.initiatives,
+    };
+  }
+  async function linkSend(method, route, body) {
+    const r = await apiFetch(route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) }, { timeoutMs: 12000 });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(d.error || `HTTP ${r.status}`), { data: d, status: r.status });
+    return d;
+  }
+  async function linkSaveNew() {
+    const values = linkDraftValues("new");
+    if (!String(values.name).trim()) {
+      linkStatus = { text: "a link needs a name - one line saying what it points at", bad: true };
+      renderLinks(true);
+      return;
+    }
+    try {
+      const d = await linkSend("POST", "/api/links", {
+        name: values.name,
+        url: values.url,
+        description: values.description,
+        kind: values.kind,
+        initiatives: values.initiatives,
+        initiative: values.initiatives[0] || "",
+      });
+      adoptLinks(d);
+      linkNewDraft.name = "";
+      linkNewDraft.url = "";
+      linkNewDraft.description = "";
+      linkNewDraft.kind = "";
+      linkNewDraft.initiatives = new Set();
+      linkAddOpen = false;
+      linkStatus = {
+        text: d.duplicate
+          ? `that url is already a row - "${String(d.link?.name || "").slice(0, 60)}" took the wording and the initiative`
+          : `filed "${String(d.link?.name || "").slice(0, 60)}" as a ${linkKindLabel(d.link?.kind).toLowerCase()}`,
+        bad: false,
+      };
+    } catch (err) {
+      linkStatus = { text: String((err && err.message) || err), bad: true };
+    }
+    renderLinks(true);
+  }
+  async function linkSaveEdit(id) {
+    const values = linkDraftValues(id);
+    if (!String(values.name).trim()) {
+      linkStatus = { text: "a link needs a name - one line saying what it points at", bad: true };
+      renderLinks(true);
+      return;
+    }
+    try {
+      const d = await linkSend("PATCH", "/api/links", {
+        id,
+        name: values.name,
+        url: values.url,
+        description: values.description,
+        kind: values.kind,
+        initiatives: values.initiatives,
+      });
+      adoptLinks(d);
+      linkEditDrafts.delete(String(id));
+      linkEditId = "";
+      linkStatus = { text: `saved "${String(d.link?.name || "").slice(0, 60)}"${(d.fields || []).length ? ` - ${d.fields.join(" and ")} changed` : " - the row was already what you sent"}`, bad: false };
+    } catch (err) {
+      linkStatus = { text: String((err && err.message) || err), bad: true };
+    }
+    renderLinks(true);
+  }
+  async function linkPutAway(id) {
+    if (String(linkArm) !== String(id)) {
+      linkArm = String(id);
+      renderLinks(true);
+      return;
+    }
+    try {
+      const d = await linkSend("POST", "/api/links/archive", { id });
+      adoptLinks(d);
+      linkArm = "";
+      linkStatus = { text: `put away "${String(d.link?.name || "").slice(0, 60)}" - the Put away view restores it exactly where it was`, bad: false };
+    } catch (err) {
+      linkStatus = { text: String((err && err.message) || err), bad: true };
+    }
+    renderLinks(true);
+  }
+  async function linkRestore(id) {
+    try {
+      const d = await linkSend("POST", "/api/links/restore", { id });
+      adoptLinks(d);
+      linkStatus = { text: `restored "${String(d.link?.name || "").slice(0, 60)}"`, bad: false };
+    } catch (err) {
+      linkStatus = { text: String((err && err.message) || err), bad: true };
+    }
+    renderLinks(true);
+  }
+  function linkEditStart(id) {
+    const link = linkFind(id);
+    if (!link) return;
+    linkArm = "";
+    linkStatus = null;
+    linkEditDrafts.set(String(id), {
+      name: link.name,
+      url: link.url,
+      description: link.description || "",
+      kind: link.kind,
+      initiatives: new Set((Array.isArray(link.initiatives) ? link.initiatives : []).map((m) => String(m.id))),
+    });
+    linkEditId = String(id);
+    renderLinks(true);
+    as$("as-links")?.querySelector(`[data-links-form="${CSS.escape(String(id))}"] [data-links-field="name"]`)?.focus({ preventScroll: true });
+  }
+  function linkCopy(id, button) {
+    const link = linkFind(id);
+    if (!link) return;
+    const api = globalThis.wtCopyFull;
+    const done = api && typeof api.writeClipboard === "function" ? api.writeClipboard(link.url) : Promise.resolve(false);
+    void Promise.resolve(done)
+      .catch(() => false)
+      .then((ok) => {
+        if (!button) return;
+        button.textContent = ok ? "copied" : "copy refused";
+        button.classList.toggle("is-copied", Boolean(ok));
+        globalThis.setTimeout(() => {
+          if (state.assistantView?.assistant !== "links") return;
+          paintLinkRows();
+        }, 1200);
+      });
+  }
+
+  // One listener set for the life of the page, on the pane's own host: its rows are rebuilt constantly, and a listener
+  // per row would be a listener per snapshot.
+  function wireLinksPane() {
+    const host = as$("as-links");
+    if (!host || host.dataset.linksWired) return;
+    host.dataset.linksWired = "1";
+    host.addEventListener("click", (e) => {
+      const el =
+        e.target && e.target.closest
+          ? e.target.closest(
+              "[data-links-refresh], [data-links-add], [data-links-away-toggle], [data-links-clearfilter], [data-links-clearall], [data-links-edit], [data-links-away], [data-links-restore], [data-links-cancel], [data-links-save], [data-links-copy], [data-links-chip]",
+            )
+          : null;
+      if (!el) return;
+      // A control answers for itself: the row's own press must not also do anything else.
+      e.preventDefault();
+      if (el.dataset.linksChip !== undefined) {
+        const api = linkRuleApi();
+        const next = api ? api.chipPress({ filter: linkFilter }, el.dataset.linksChip) : { filter: String(el.dataset.linksChip || ""), open: "" };
+        linkFilter = next.filter;
+        // A second press OPENS the initiative's own pane; the filter is left set, so coming back finds the same list.
+        if (next.open) {
+          openInitiativeCard(next.open);
+          return;
+        }
+        renderLinks(true);
+        return;
+      }
+      if (el.dataset.linksCopy !== undefined) {
+        linkCopy(el.dataset.linksCopy, el);
+        return;
+      }
+      if (el.dataset.linksSave !== undefined) {
+        if (String(el.dataset.linksSave) === "new") void linkSaveNew();
+        else void linkSaveEdit(String(el.dataset.linksSave));
+        return;
+      }
+      if (el.dataset.linksCancel !== undefined) {
+        if (String(el.dataset.linksCancel) === "new") linkAddOpen = false;
+        else {
+          linkEditDrafts.delete(String(el.dataset.linksCancel));
+          linkEditId = "";
+        }
+        renderLinks(true);
+        return;
+      }
+      if (el.dataset.linksEdit !== undefined) {
+        linkEditStart(el.dataset.linksEdit);
+        return;
+      }
+      if (el.dataset.linksAway !== undefined) {
+        void linkPutAway(el.dataset.linksAway);
+        return;
+      }
+      if (el.dataset.linksRestore !== undefined) {
+        void linkRestore(el.dataset.linksRestore);
+        return;
+      }
+      if (el.hasAttribute("data-links-clearfilter")) {
+        if (!linkFilter) return;
+        linkFilter = "";
+        renderLinks(true);
+        return;
+      }
+      if (el.hasAttribute("data-links-clearall")) {
+        linkSearch = "";
+        linkFilter = "";
+        renderLinks(true);
+        return;
+      }
+      if (el.hasAttribute("data-links-away-toggle")) {
+        linkAway = !linkAway;
+        linkArm = "";
+        linkEditId = "";
+        renderLinks(true);
+        return;
+      }
+      if (el.hasAttribute("data-links-add")) {
+        linkAddOpen = !linkAddOpen;
+        linkEditId = "";
+        linkStatus = null;
+        renderLinks(true);
+        if (linkAddOpen) as$("as-links")?.querySelector('[data-links-form="new"] [data-links-field="name"]')?.focus({ preventScroll: true });
+        return;
+      }
+      if (el.hasAttribute("data-links-refresh")) void loadLinks({ force: true });
+    });
+    // THE SEARCH BOX FILTERS AS THE READER TYPES, and it repaints ONLY the rows and the count: the box itself is the
+    // node holding the caret, so a full render here would take the sentence out from under the keystroke.
+    host.addEventListener("input", (e) => {
+      const field = e.target && e.target.closest ? e.target.closest("[data-links-field]") : null;
+      const form = e.target && e.target.closest ? e.target.closest("[data-links-form]") : null;
+      if (field && form) {
+        const key = String(form.dataset.linksForm || "");
+        const draft = key === "new" ? linkNewDraft : linkEditDrafts.get(key);
+        if (draft) draft[field.dataset.linksField] = field.value;
+        // A url typed into the add form re-detects its kind until the reader picks one: the pre-fill is the detector's
+        // answer, and the reader's own press is the confirmation.
+        if (field.dataset.linksField === "url" && key === "new" && !linkNewDraft.kind) {
+          const kind = linkKindOf(field.value);
+          const radio = form.querySelector(`[data-links-kind][value="${CSS.escape(kind)}"]`);
+          if (radio) radio.checked = true;
+        }
+        return;
+      }
+      const box = e.target && e.target.closest ? e.target.closest("[data-links-search]") : null;
+      if (box) {
+        linkSearch = String(box.value || "");
+        paintLinkRows();
+      }
+    });
+    // The initiative toggles and the kind radios: a change is the reader's answer, kept in the draft so a repaint that
+    // the write forces draws the same form back.
+    host.addEventListener("change", (e) => {
+      const form = e.target && e.target.closest ? e.target.closest("[data-links-form]") : null;
+      if (!form) return;
+      const key = String(form.dataset.linksForm || "");
+      const draft = key === "new" ? linkNewDraft : linkEditDrafts.get(key);
+      if (!draft) return;
+      if (e.target.matches?.("[data-links-pick]")) {
+        if (!(draft.initiatives instanceof Set)) draft.initiatives = new Set(draft.initiatives || []);
+        const id = String(e.target.dataset.linksPick || "");
+        if (e.target.checked) draft.initiatives.add(id);
+        else draft.initiatives.delete(id);
+        return;
+      }
+      if (e.target.matches?.("[data-links-kind]")) draft.kind = String(e.target.value || "");
+    });
+    host.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!linkAddOpen && !linkEditId) return;
+      e.stopPropagation();
+      linkAddOpen = false;
+      linkEditDrafts.delete(String(linkEditId));
+      linkEditId = "";
+      renderLinks(true);
+    });
   }
 
   // ---- the bridge: one agent, no worktree, no queue ------------------------------------------------
@@ -10080,6 +10642,8 @@
     // The Initiatives tab's one listener set, wired before the first render for the same reason: a restored frame can
     // open straight onto it, and a card painted before its listener exists is a card whose buttons do nothing.
     wireInitiativesPane();
+    // The Links tab's listener set, on the same rule: the pane can be the restored frame's first paint.
+    wireLinksPane();
     if (state.assistantOpen) renderAssistant();
   })();
 

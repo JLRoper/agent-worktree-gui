@@ -243,14 +243,14 @@ export function createInitiativeWrites({
             ? "reordered the links on"
             : `${method === "DELETE" ? "deleted a link on" : "edited a link on"}`;
       log(`initiatives: ${linkWhat} "${linkOwner.title}" (${linkOwner.id}) by ${linkBy}${linkChanged ? "" : " - nothing changed"}`);
-      sendJson(res, verb === "add" && linkChanged ? 201 : 200, {
+      sendJson(res, verb === "add" && linkChanged && !out.duplicate ? 201 : 200, {
         ok: true,
         asked: false,
         changed: linkChanged,
         ...(verb === "add" ? { duplicate: Boolean(out.duplicate), link: out.link } : {}),
         ...(verb === "reorder" ? { links: out.links } : {}),
         ...(verb === "item" && method === "PATCH" ? { link: out.link, fields: out.fields || [] } : {}),
-        ...(verb === "item" && method === "DELETE" ? { deleted: out.deleted, links: out.initiative?.links || [] } : {}),
+        ...(verb === "item" && method === "DELETE" ? { deleted: out.deleted, links: out.links || out.initiative?.links || [] } : {}),
         ...(await rebuildView()),
       });
       return true;

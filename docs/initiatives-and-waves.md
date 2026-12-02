@@ -73,10 +73,34 @@ Cutting a child worktree from a row, and rolling it back into its parent, is a d
 
 ## The links on an initiative
 
-Each initiative carries its own ordered Links section, under its notes: the ticket the work started from, the pull
-request that ships a slice, the document that explains it, each with a title, an http(s) url, a description and a
-kind (ticket, documentation, pull request or unknown). `unknown` is a prompt to fix the url, not a resting place:
-a link filed there is asking the reader to say what it is, and the next person to open the card has to answer it.
+A link is a reference the whole board keeps, not a flag on one initiative. One registry, `links.json`, beside
+`initiatives.json`, holds ONE ROW PER NORMALISED URL: the name, the description, the kind (ticket, documentation,
+pull request or unknown) and the initiatives the link belongs to, each membership carrying that initiative's own order.
+
+| surface | what it draws | where it writes |
+|---|---|---|
+| the Links tab, after Bridge | every active row, newest change first, with its chips, a search over name/description/url and a soft Put away | `/api/links` |
+| an initiative's own Links section | that initiative's subset, in the reader's order | the same `/api/links` store, through `lib/initiatives.js` |
+
+The same ticket filed under two initiatives is ONE row with two chips. Filing it again under a third adds a chip
+without touching the other two; the newest name and description win, and the chip's tooltip names the initiative it is
+for. A row with no chip is a real state (a board-wide reference not filed yet), and a chip press in the tab filters the
+tab on the first press and opens that initiative's pane on a second press. Put away is soft: memberships and order stay,
+Restore returns the row exactly where it was, and nothing deletes a link because an initiative was archived. Deleting an
+initiative never deletes links: `archive` leaves every membership on the registry, so Restore brings the card and its
+chips back together.
+
+The guardrails are the ones the per-initiative section always had, and they live in `lib/links.js`: the url must be
+http(s), the kind is required and one of the four, and the caps are `LINK_TITLE_MAX` 120, `LINK_DESCRIPTION_MAX` 500,
+`LINK_URL_MAX` 2048 and `LINKS_MAX` 100 per initiative. `unknown` is a prompt to fix the url, not a resting place: a link
+filed there is asking the reader to say what it is.
+
+`links.json` is created by the one-time migration on the first boot after this landed: every initiative's stored links
+are folded in keyed by normalised url, first occurrence creating the record, a later one adding its initiative and taking
+the newer wording, and each membership keeping the position it held. The boot logs a dry run first (the counts and every
+row it would change), then applies; `migratedFrom` makes the second boot a no-op. `POST /api/links/migrate` runs the
+same plan on demand, a dry run unless `{apply: true}`, and the legacy arrays on `initiatives.json` are left in place as
+the backup rather than cleared.
 
 ## Who reads AGENTS.md
 
