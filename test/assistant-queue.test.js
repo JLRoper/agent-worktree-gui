@@ -689,10 +689,10 @@ test("a done thread whose PR is not MERGED stays running and stale — the panel
 const LOCAL_SHA = "4f9c2ab77d1e0c3d5a6b7c8d9e0f1a2b3c4d5e6f";
 
 test("a research row closes on a local commit, with the sha in its reason", () => {
-  const { tasks: added } = addTask([], { title: "answer the question", thread: "T1", worktree: "C:/wt-research" });
+  const { tasks: added } = addTask([], { title: "answer the question", thread: "T1", worktree: "wt-research" });
   const { tasks: running } = setTaskState(added, 1, "running", { by: "assistant-1" });
   // The tree's RECORDED kind reads research, and it holds no PR: its verdict can only ever be unmerged.
-  const rowFor = () => ({ path: "C:/wt-research", branch: "wtgui/q", verdict: "OPEN", branchKind: "research", pr: null });
+  const rowFor = () => ({ path: "wt-research", branch: "wtgui/q", verdict: "OPEN", branchKind: "research", pr: null });
   // No commit yet: the row stays running, exactly as the PR rule leaves an unmerged tree.
   const waiting = settleTasks(running, { jobs: jobsFor("done"), rowFor, isLive: () => false, localCommitFor: () => ({ sha: null }) });
   assert.equal(waiting.changed.length, 0);
@@ -710,7 +710,7 @@ test("a research row closes on a local commit, with the sha in its reason", () =
 test("a row's stated research kind takes the local-commit rule when the board scanned no row for it", () => {
   // A tree the scan has stopped reporting (removed, renamed, or never scanned) leaves `rowFor` null; the row's own
   // `kind: research` is the record left, and it is enough - the same field the cut reads as the row's stated kind.
-  const { tasks: added } = addTask([], { title: "audit the lane", thread: "T1", worktree: "C:/wt-research", kind: "research" });
+  const { tasks: added } = addTask([], { title: "audit the lane", thread: "T1", worktree: "wt-research", kind: "research" });
   const { tasks: running } = setTaskState(added, 1, "running");
   const out = settleTasks(running, { jobs: jobsFor("done"), isLive: () => false, localCommitFor: () => ({ sha: LOCAL_SHA }) });
   assert.equal(out.tasks[0].state, "done");
@@ -718,25 +718,25 @@ test("a row's stated research kind takes the local-commit rule when the board sc
 });
 
 test("an implementation row keeps the PR rule: a local commit does not close it, and a MERGED PR does", () => {
-  const { tasks: added } = addTask([], { title: "land the change", thread: "T1", worktree: "C:/wt-impl" });
+  const { tasks: added } = addTask([], { title: "land the change", thread: "T1", worktree: "wt-impl" });
   const { tasks: running } = setTaskState(added, 1, "running");
-  const rowFor = () => ({ path: "C:/wt-impl", verdict: "OPEN", branchKind: "implementation", pr: { number: 12, state: "OPEN" } });
+  const rowFor = () => ({ path: "wt-impl", verdict: "OPEN", branchKind: "implementation", pr: { number: 12, state: "OPEN" } });
   const notMerged = settleTasks(running, { jobs: jobsFor("done"), rowFor, isLive: () => false, localCommitFor: () => ({ sha: LOCAL_SHA }) });
   assert.equal(notMerged.changed.length, 0, "a commit on an implementation branch is not its landing");
   assert.equal(notMerged.tasks[0].state, "running");
-  const mergedRow = () => ({ path: "C:/wt-impl", verdict: "MERGED", branchKind: "implementation", pr: { number: 12, state: "MERGED" } });
+  const mergedRow = () => ({ path: "wt-impl", verdict: "MERGED", branchKind: "implementation", pr: { number: 12, state: "MERGED" } });
   const landed = settleTasks(running, { jobs: jobsFor("done"), rowFor: mergedRow, isLive: () => false });
   assert.equal(landed.tasks[0].state, "done");
   assert.match(landed.tasks[0].reason, /^PR reads MERGED/);
 });
 
 test("a review row stays running while its reviewed PR reads OPEN, naming the PR and its head sha", () => {
-  const { tasks: added } = addTask([], { title: "review the coder's PR", thread: "T1", worktree: "C:/wt-review", reviewPr: "IT/sales-web#3" });
+  const { tasks: added } = addTask([], { title: "review the coder's PR", thread: "T1", worktree: "wt-review", reviewPr: "IT/sales-web#3" });
   assert.equal(added[0].reviewPr, "IT/sales-web#3", "the field survives the queue schema");
   const { tasks: running } = setTaskState(added, 1, "running");
   // The reviewer's own tree reads MERGED on the board: the row must NOT close on it, because a reviewed PR is the only
   // authority a review row has.
-  const rowFor = () => ({ path: "C:/wt-review", verdict: "MERGED", branchKind: "research", pr: { number: 99, state: "MERGED" } });
+  const rowFor = () => ({ path: "wt-review", verdict: "MERGED", branchKind: "research", pr: { number: 99, state: "MERGED" } });
   const read = () => ({ number: 3, state: "OPEN", headSha: "abc1234def5678" });
   const out = settleTasks(running, { jobs: jobsFor("done"), rowFor, isLive: () => false, reviewPrFor: read });
   assert.equal(out.tasks[0].state, "running", "OPEN does not close a review row");
@@ -756,7 +756,7 @@ test("a review row stays running while its reviewed PR reads OPEN, naming the PR
 });
 
 test("a review row stays running while its reviewed PR reads CLOSED, and closes when it reads MERGED", () => {
-  const { tasks: added } = addTask([], { title: "review the coder's PR", thread: "T1", worktree: "C:/wt-review", reviewPr: "IT/sales-web#3" });
+  const { tasks: added } = addTask([], { title: "review the coder's PR", thread: "T1", worktree: "wt-review", reviewPr: "IT/sales-web#3" });
   const { tasks: running } = setTaskState(added, 1, "running");
   const closed = settleTasks(running, { jobs: jobsFor("done"), isLive: () => false, reviewPrFor: () => ({ state: "CLOSED", headSha: "abc1234" }) });
   assert.equal(closed.tasks[0].state, "running", "CLOSED is not a landing");
@@ -769,7 +769,7 @@ test("a review row stays running while its reviewed PR reads CLOSED, and closes 
 });
 
 test("a review row whose reviewed PR cannot be read stays running rather than closing on silence", () => {
-  const { tasks: added } = addTask([], { title: "review the coder's PR", thread: "T1", worktree: "C:/wt-review", reviewPr: "IT/sales-web#3" });
+  const { tasks: added } = addTask([], { title: "review the coder's PR", thread: "T1", worktree: "wt-review", reviewPr: "IT/sales-web#3" });
   const { tasks: running } = setTaskState(added, 1, "running");
   // No reader, no answer: "closes ONLY when the PR reads MERGED" means silence is not a merge.
   const out = settleTasks(running, { jobs: jobsFor("done"), isLive: () => false });
