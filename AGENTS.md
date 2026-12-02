@@ -46,3 +46,6 @@ The batched gate: `npm run test:batches` runs the suite as four bounded `node --
 
 The two-list diagram, the per-assistant id hazard, the member key and a worked example:
 [docs/initiatives-and-waves.md](docs/initiatives-and-waves.md).
+
+State backups, the short stamp under `backups/`, and the migration that repairs epoch names:
+[docs/state-backups.md](docs/state-backups.md).
