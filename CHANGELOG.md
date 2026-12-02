@@ -17,7 +17,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ## v1.210.1 — 2026-12-02 · 5 commits
 
-[`c41ded7`](https://github.com/JLRoper/agent-worktree-gui/commit/c41ded7e1d7b65b516404526082837d8794ea3d4) · [compare v1.210.0...v1.210.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.0...v1.210.1)
+[`6241718`](https://github.com/JLRoper/agent-worktree-gui/commit/6241718eb4f4a60a050372382638c2d3391a4d40) · [compare v1.210.0...v1.210.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.0...v1.210.1)
 
 ### Docs & tests
 
@@ -27,8 +27,8 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ### Other
 
-- queue rows: a research child closes in its parent by content ([`bcde6c6`](https://github.com/JLRoper/agent-worktree-gui/commit/bcde6c65ce6c10f59790bae287c48aa0e302b944))
-- chore: 1.210.1 - the version this landing carries ([`c41ded7`](https://github.com/JLRoper/agent-worktree-gui/commit/c41ded7e1d7b65b516404526082837d8794ea3d4))
+- queue rows: a research child closes in its parent by content ([`39a7e9a`](https://github.com/JLRoper/agent-worktree-gui/commit/39a7e9a9a220769f36b86ba2d522d98a09f67361))
+- chore: 1.210.1 - the version this landing carries ([`6241718`](https://github.com/JLRoper/agent-worktree-gui/commit/6241718eb4f4a60a050372382638c2d3391a4d40))
 
 ## v1.210.0 — 2026-12-02 · 3 commits
 
