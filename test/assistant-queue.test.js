@@ -20,7 +20,8 @@
 //      and a row filed with `by: "assistant-4"` into another assistant's queue lands queued, naming the filer in
 //      `createdBy` and owning nobody — and neither a re-read nor a later edit hands it to the queue's own assistant.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -782,6 +783,54 @@ test("the reviewPr shape is parsed strictly: a bare number or a branch is no wat
   for (const bad of ["", "3", "#3", "owner/repo", "owner/repo#", "owner/repo#x", "owner/repo#3#4", "no-repo#3", null, undefined]) {
     assert.equal(parseReviewPr(bad), null, `${JSON.stringify(bad)} is not a review ref`);
   }
+});
+
+test("the sweep closes a research row through the real landed.js read, with no reader faked", async (t) => {
+  // The unit tests above hand the settle its two reads. This one proves the WIRING: the panel's own sweep
+  // (lib/assistant/queue-ops.js) supplies the landed.js local-commit read, the sweep replays once while that read is
+  // in flight, and the row lands done in the queue file. A real git tree is the fixture: main carries one commit and
+  // the row's branch one more, which is exactly what the rule asks for.
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-research-sweep-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const tree = path.join(dir, "tree");
+  mkdirSync(tree);
+  const git = (...args) => {
+    const r = spawnSync("git", ["-C", tree, ...args], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr || r.stdout}`);
+    return String(r.stdout || "").trim();
+  };
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "queue-test");
+  git("config", "user.name", "queue test");
+  writeFileSync(path.join(tree, "README.md"), "the base\n", "utf8");
+  git("add", "-A");
+  git("commit", "-q", "-m", "the base");
+  git("checkout", "-q", "-b", "wtgui/answer");
+  writeFileSync(path.join(tree, "answer.md"), "the answer\n", "utf8");
+  git("add", "-A");
+  git("commit", "-q", "-m", "the answer");
+  const sha = git("rev-parse", "HEAD");
+
+  const assistantFile = path.join(dir, "assistant.json");
+  await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
+  const job = { id: "job-r1", runId: "run_r1", thread: "T-research", status: "done", startedAt: "2026-12-01T10:00:00.000Z" };
+  const row = { path: tree, branch: "wtgui/answer", head: sha.slice(0, 8), verdict: "", branchKind: "research", pr: null };
+  const assistant = new Assistant({
+    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
+    jobs: { list: () => [job], firstOfThread: () => job, create: async (body) => ({ id: "job-1", ...body }) },
+    getRows: () => [row],
+    getProjects: () => [],
+    onLog: () => {},
+  });
+  assistant.queueMutate("assistant-1", "add", { title: "answer the question", owner: "assistant-1", worktree: tree, kind: "research", thread: "T-research" }, { by: "reader" });
+  assistant.queueMutate("assistant-1", "state", { id: 1, state: "running" }, { by: "reader" });
+  await assistant.sweepQueues();
+  const view = assistant.queueView("assistant-1").tasks[0];
+  assert.equal(view.state, "done");
+  assert.equal(view.doneBy, "panel");
+  assert.equal(view.reason, `local commit only (research) ${sha}`);
+  const onDisk = JSON.parse(readFileSync(path.join(dir, "assistants", "assistant-1", "queue.json"), "utf8"));
+  assert.equal(onDisk.tasks[0].state, "done", "the file agrees with the view");
 });
 
 test("settleTasks leaves a live thread, a thread-less task and a parked task alone", () => {
