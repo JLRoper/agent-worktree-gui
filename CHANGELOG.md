@@ -11,21 +11,26 @@ Pass that version here and read only what came after it:
 npm run changelog -- --since v0.80.0
 ```
 
-903 releases from v0.1.0 (2026-10-20) to v1.212.0 (2026-12-02), 3158 commits between the tags. Every release is anchored by an
+903 releases from v0.1.0 (2026-10-20) to v1.212.0 (2026-12-02), 3160 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
 
-## v1.212.0 — 2026-12-02 · 2 commits
+## v1.212.0 — 2026-12-02 · 4 commits
 
-[`719fabb`](https://github.com/JLRoper/agent-worktree-gui/commit/719fabb1b03c90ce95e3062093579929a32e29f2) · [compare v1.211.1...v1.212.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.211.1...v1.212.0)
+[`690fdc9`](https://github.com/JLRoper/agent-worktree-gui/commit/690fdc980fd465fb1aac0f664651dd830008b021) · [compare v1.211.1...v1.212.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.211.1...v1.212.0)
 
-### Added
+### Fixed
 
-- feat: one board-wide links registry and a Links tab after Bridge ([`d673934`](https://github.com/JLRoper/agent-worktree-gui/commit/d67393497a0d7157d4c5d5711aeb1ba1574baa01))
+- fix: the pre-flight resolves the assistant exactly, so its unknown-assistant answer can fire ([`36995f4`](https://github.com/JLRoper/agent-worktree-gui/commit/36995f479fc1fd5418f97a940e7c1f4ce54f31df))
+
+### Docs & tests
+
+- docs: name the row-scope test and the two reads in tree-kinds ([`f643d73`](https://github.com/JLRoper/agent-worktree-gui/commit/f643d7314acee64ee2a0867b412b651aa7fb6869))
+- docs: render the changelog - 902 releases ([`b519ea3`](https://github.com/JLRoper/agent-worktree-gui/commit/b519ea3c43d4f95268cb26a2ccae5d8624a25d20))
 
 ### Other
 
-- chore: 1.212.0 - the version this landing carries ([`719fabb`](https://github.com/JLRoper/agent-worktree-gui/commit/719fabb1b03c90ce95e3062093579929a32e29f2))
+- A board-wide Links tab on one links registry (KEY-741984) (#1076) ([`690fdc9`](https://github.com/JLRoper/agent-worktree-gui/commit/690fdc980fd465fb1aac0f664651dd830008b021))
 
 ## v1.211.1 — 2026-12-02 · 3 commits
 
