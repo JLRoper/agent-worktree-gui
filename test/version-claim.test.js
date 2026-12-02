@@ -1,12 +1,15 @@
-// A lane claims its number by pushing its tag, so the lane that loses the race re-bumps unaided.
+// A lane claims its number by pushing its tag, and a lane that would bump to an already claimed number is refused
+// by name before it writes anything.
 //
 // WHY: two lanes cut from one base compute the same "next" number, and nothing is asked whether it is still free
-// until the merge — the measured 1.32.0 collision (docs/research/version-integrity/parallel-lanes-and-one-version.md,
-// F1) and the clone-local "anchored once" guard that let a taken number be written anyway (E4). The claim makes the
-// tag on origin the reservation: git refuses to create a ref that exists, atomically, for every clone, so a
-// rejected push is the signal to take the next number. These cases drive the shipped tool through the race in a
-// throwaway remote, because what is being pinned is git's own ref behaviour plus the rewrite the tool makes in
-// response: the bump commit amended, the tag re-anchored at the new commit, and no 1.0.1 left in the history.
+// until the merge - the measured 1.32.0 collision (docs/research/version-integrity/parallel-lanes-and-one-version.md,
+// F1) and the clone-local "anchored once" guard that let a taken number be written anyway (E4). Two reads now happen
+// before the bump writes: origin/main's package.json is refreshed and the v-tags on the remote are read, so a number
+// another lane landed or claimed is refused in a sentence naming the number and the tag that holds it. The claim
+// still makes the tag on origin the reservation: git refuses to create a ref that exists, atomically, for every
+// clone, and a refusal there re-bumps the commit unaided - the backstop for a claim that arrives between the guard's
+// read and the push. These cases drive the shipped tool through the race in a throwaway remote, because what is
+// being pinned is git's own ref behaviour plus the rewrite the tool makes in response.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +24,7 @@ const pkg = (version) => `{\n  "name": "claim-fixture",\n  "version": "${version
 
 function copyTools(dest) {
   mkdirSync(path.join(dest, "tools"), { recursive: true });
-  for (const f of ["version.mjs", "release-history.mjs"]) {
+  for (const f of ["version.mjs", "version-number.mjs", "release-history.mjs"]) {
     writeFileSync(
       path.join(dest, "tools", f),
       readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF),
@@ -92,7 +95,7 @@ function remoteTags(work) {
   return out;
 }
 
-test("two lanes pick one number: the second is refused the claim and re-bumps unaided", () => {
+test("two lanes pick one number: the second bump is refused by name, and its next run takes the number above", () => {
   const box = sandbox();
   try {
     const a = box.clone("lane-a");
@@ -108,12 +111,23 @@ test("two lanes pick one number: the second is refused the claim and re-bumps un
     const aBump = git(a, ["rev-parse", "HEAD"]);
     assert.equal(remoteTags(a).get("v1.0.1"), aBump, "the claim names the commit that declares the number");
 
-    // ---- lane B chose the same number before A claimed it: the push is refused and B re-bumps itself ----
+    // ---- lane B chose the same number before A claimed it: the bump is refused BY NAME, and the claim it found
+    //      is fetched into this clone, so the next run takes the number above it ----
     const rb = tool(b, ["apply", "patch"]);
-    assert.equal(rb.code, 0, `${rb.out}${rb.err}`);
-    assert.match(rb.out, /claim\s+v1\.0\.1 is taken: origin carries it at [0-9a-f]{10}/, "it discovers the claim");
-    assert.match(rb.out, /re-bumped 1\.0\.1 -> 1\.0\.2 \(patch\)/, "and re-bumps at the same level, unaided");
-    assert.match(rb.out, /claim\s+v1\.0\.2 is on origin at [0-9a-f]{10}/);
+    assert.equal(rb.code, 1, `${rb.out}${rb.err}`);
+    assert.match(
+      rb.err,
+      /version apply: refused - 1\.0\.1 is taken: v1\.0\.1 already names [0-9a-f]{10} on origin, and origin\/main carries 1\.0\.0/,
+      "the refusal names the number and the tag that holds it",
+    );
+    assert.equal(versionOf(b), "1.0.0", "nothing was written");
+    assert.equal(git(b, ["log", "-1", "--format=%s"]), "feat: lane b adds another thing", "no bump commit was made");
+    assert.equal(git(b, ["tag", "--list", "v1.0.1"]).trim(), "v1.0.1", "the claim was fetched into this clone");
+
+    const rb2 = tool(b, ["apply", "patch"]);
+    assert.equal(rb2.code, 0, `${rb2.out}${rb2.err}`);
+    assert.match(rb2.out, /skipped\s+v1\.0\.1 is already anchored at [0-9a-f]{10}/, "it steps past the fetched claim");
+    assert.match(rb2.out, /claim\s+v1\.0\.2 is on origin at [0-9a-f]{10}/, "and claims the number above it");
 
     assert.equal(versionOf(b), "1.0.2", "the branch carries the number the tool printed");
     assert.equal(git(b, ["log", "-1", "--format=%s"]), "chore: 1.0.2 - the version this landing carries");

@@ -29,15 +29,25 @@
 // against the branch tip before the landing is called finished. A squash collapses commits, so only the TREE
 // proves nothing was dropped.
 //
+// A BRANCH WHOSE BUMP WAS TAKEN MOVES ITS NUMBER HERE. The number is chosen on the branch, from what main said
+// when the branch was cut, and spent at the merge; when main takes that same number in between, the merge
+// re-creates the bump commit as a no-op, the release tag stays on the commit that got there first, and the change
+// lands one commit after the release its number names (v1.210.2 named f499a264 while the replay guard landed at
+// cc11a4b). So before anything is merged the branch's package.json is read against origin/main's again; when it is
+// not above it, the number is moved on the branch's own tip, pushed, and the PR is read again. The release tag then
+// names the commit that first declares the number, which is the one the merge re-creates from that push.
+//
 // The render itself stays in tools/land.mjs - the incremental path, the one-file commit, the docs-only push and
 // the proof are already there, and a second implementation would drift from it. This tool's own output is the
 // landing's record: the merge commit, the tip the checkout moved to, and the release count the check printed.
 
 import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { repoRoot } from "./release-history.mjs";
 import { moveReleaseTag } from "./release-tag.mjs";
+import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
 
@@ -255,6 +265,139 @@ export function verifyMergedTree({ mergedTree, tipTree, expectedTree, tipCommit,
   };
 }
 
+// ---------- the number, re-checked at landing time ----------
+
+// The decision, pure: the branch's number against the base's, and the tags the remote already carries. `carry` is
+// the ordinary landing (the branch is above the base). `move` is the row-870 case: the base has caught up with, or
+// passed, the branch's number, so merging it would re-create the bump commit as a no-op. `unknown` is said rather
+// than guessed when either side is unreadable.
+export function landingBump({ branchVersion, baseVersion, tags = [], level = null, baseRef = "origin/main" }) {
+  if (!branchVersion || !baseVersion) {
+    return {
+      action: "unknown",
+      why: `the branch's package.json reads ${branchVersion || "nothing"} and ${baseRef} reads ${baseVersion || "nothing"}, so there is no number to compare`,
+    };
+  }
+  const order = compareVersions(branchVersion, baseVersion);
+  if (order === null) {
+    return { action: "unknown", why: `${branchVersion} and ${baseVersion} are not both major.minor.patch numbers, so there is no number to compare` };
+  }
+  if (order > 0) {
+    return { action: "carry", version: branchVersion, baseVersion, why: `the branch's bump ${branchVersion} is above ${baseRef}'s ${baseVersion}` };
+  }
+  const at = level || inferLevel(branchVersion, baseVersion);
+  const held = new Set(tags || []);
+  let to = nextVersion(baseVersion, at);
+  for (let guard = 0; to && guard < 64; guard += 1) {
+    const cmp = compareVersions(to, baseVersion);
+    if (cmp !== null && cmp > 0 && !held.has(to)) break;
+    to = nextVersion(to, at);
+  }
+  if (!to) {
+    return { action: "unknown", why: `no free number above ${baseRef}'s ${baseVersion} at ${at}` };
+  }
+  return {
+    action: "move",
+    from: branchVersion,
+    baseVersion,
+    to,
+    level: at,
+    why:
+      `the branch's bump ${branchVersion} is already carried by ${baseRef} (${baseVersion}), so the merge would ` +
+      `re-create it as a no-op and its tag would name the base's commit - the number must move to ${to}`,
+  };
+}
+
+// The version a ref's package.json declares, or null when the ref or the file cannot be read.
+function versionFromRef(root, ref) {
+  const shown = gitOk(root, ["show", `${ref}:package.json`]);
+  if (shown === null) return null;
+  try {
+    const v = JSON.parse(shown).version;
+    return v == null ? null : String(v).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+// Every v<major>.<minor>.<patch> tag the remote carries, as a list of numbers. Bounded, and a remote that cannot be
+// read degrades to this checkout's tags with a note: the tag move at the end reads origin for itself, so a number
+// missed here costs a step, never a wrong anchor.
+export function remoteVersionTags(root, remote) {
+  if (!remote) return { versions: [], note: "no remote named, so only this checkout's tags were read" };
+  const local = () =>
+    (gitOk(root, ["tag", "-l"]) || "")
+      .split("\n")
+      .map((t) => /^v(\d+\.\d+\.\d+)$/.exec(t.trim()))
+      .filter(Boolean)
+      .map((m) => m[1]);
+  let text;
+  try {
+    text = run("git", ["-C", root, "ls-remote", "--tags", remote], { cwd: root, timeout: 15000 });
+  } catch (e) {
+    const said = String((e.stderr || e.message || "").trim().split("\n").filter(Boolean)[0] || "unknown error");
+    return { versions: local(), note: `could not read ${remote}'s tags (${said}), so only this checkout's tags were read` };
+  }
+  const versions = [];
+  for (const line of String(text || "").split("\n")) {
+    const ref = line.split("\t")[1] || "";
+    const m = /^refs\/tags\/v(\d+\.\d+\.\d+)$/.exec(ref);
+    if (m) versions.push(m[1]);
+  }
+  return { versions, note: null };
+}
+
+// Move the number on the branch itself, so the merge carries it like any other bump and the tag names the commit
+// the merge re-creates from it. Only a clean tip can be written: a bump commit carries package.json and nothing
+// else, and a tree with somebody's edits in it must not become a commit under a version number.
+function moveBranchBump({ root, to, remote, branch }) {
+  const dirty = (gitOk(root, ["status", "--porcelain", "-uno"]) || "").split("\n").filter(Boolean);
+  if (dirty.length) {
+    return {
+      ok: false,
+      error: `this tree carries ${dirty.length} tracked change${dirty.length === 1 ? "" : "s"} (${dirty.slice(0, 3).join("; ")}), so a bump commit would carry somebody else's work`,
+    };
+  }
+  const file = path.join(root, "package.json");
+  let text;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return { ok: false, error: `no package.json at ${file}` };
+  }
+  let wrote = false;
+  const out = text.replace(/^([ \t]*"version"[ \t]*:[ \t]*")[^"]*(")/m, (_m, a, b) => {
+    wrote = true;
+    return a + to + b;
+  });
+  if (!wrote) return { ok: false, error: "could not find a top-level \"version\" line to write" };
+  writeFileSync(file, out);
+  try {
+    git(root, ["add", "--", "package.json"]);
+    git(root, ["commit", "-q", "-m", `chore: ${to} - the version this landing carries`, "--", "package.json"]);
+  } catch (e) {
+    return {
+      ok: false,
+      error: `the number is written but the bump commit refused - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`,
+    };
+  }
+  const sha = git(root, ["rev-parse", "HEAD"]);
+  try {
+    git(root, ["push", remote, `HEAD:refs/heads/${branch}`]);
+  } catch (e) {
+    return {
+      ok: false,
+      sha,
+      error: `the bump commit ${short(sha)} is local, but the push to ${remote} was refused - ${String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error")}`,
+    };
+  }
+  const there = (gitOk(root, ["ls-remote", remote, `refs/heads/${branch}`]) || "").split(/\s+/)[0] || "";
+  if (there !== sha) {
+    return { ok: false, sha, error: `the push returned, but ${remote}/${branch} reads ${short(there) || "nothing"}, not ${short(sha)}` };
+  }
+  return { ok: true, sha };
+}
+
 // A rebase merge GitHub refuses because of what the branch carries. A turnover branch that merged the base into
 // itself has merge commits, and GitHub will not rebase those - PR #956 hit exactly that, and the merge step could
 // not run at all. Only this refusal licenses the squash fallback; any other error is reported as it always was.
@@ -296,7 +439,7 @@ const USAGE = [
   "  tools/land.mjs's incremental path, and confirm the check.",
   "  <pr>        the pull request number or URL; omit it for the pull request of the current branch",
   "  --check     judge only: read the PR, GitHub's mergeable/mergeStateStatus and the primary checkout, say what",
-  "              would happen, touch nothing",
+  "              would happen and which number the landing would move to, touch nothing",
   "  --base      the base branch this landing lands (default main)",
 ];
 
@@ -380,7 +523,7 @@ function main(argv) {
   // an already-merged PR has to say rather than fail.
   const branchName = gitOk(root, ["symbolic-ref", "--short", "-q", "HEAD"]);
   const headRef = pr.head ? `refs/remotes/${remote}/${pr.head}` : null;
-  const tipCommit =
+  const readTip = () =>
     pr.headCommit && gitHas(root, `${pr.headCommit}^{commit}`)
       ? pr.headCommit
       : headRef && gitHas(root, `${headRef}^{commit}`)
@@ -388,13 +531,30 @@ function main(argv) {
         : branchName && pr.head && branchName === pr.head
           ? git(root, ["rev-parse", "HEAD"])
           : null;
-  const tipTree = tipCommit ? gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]) : null;
+  let tipCommit = readTip();
+  let tipTree = tipCommit ? gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]) : null;
   const { count: tracked, lines: dirtyLines } = trackedChanges(primary);
   const remoteKnown = Boolean(gitOk(primary, ["rev-parse", "--verify", "--quiet", baseRef]));
   const ahead = remoteKnown ? Number(git(primary, ["rev-list", "--count", `${baseRef}..HEAD`]) || 0) : 0;
   const behind = remoteKnown ? Number(git(primary, ["rev-list", "--count", `HEAD..${baseRef}`]) || 0) : 0;
 
-  const plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+  let plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+
+  // The number, read the way the bump tool reads it: the branch's declared version against the base's, now. A
+  // branch whose bump is not above the base is landing after the base took its number; merging it would carry the
+  // change with no bump of its own, which is the race this re-check exists to catch.
+  const baseVersion = versionFromRef(primary, baseRef);
+  const branchVersion = tipCommit ? versionFromRef(root, tipCommit) : null;
+  const tagRead = remoteVersionTags(primary, remote);
+  const cutBase = tipCommit ? gitOk(root, ["merge-base", tipCommit, baseRef]) : null;
+  const cutVersion = cutBase ? versionFromRef(root, cutBase) : null;
+  const bump = landingBump({
+    branchVersion,
+    baseVersion,
+    tags: tagRead.versions,
+    level: cutVersion && branchVersion ? inferLevel(branchVersion, cutVersion) : null,
+    baseRef,
+  });
 
   if (opt.check) {
     const read = mergeRead(pr);
@@ -403,12 +563,62 @@ function main(argv) {
     );
     console.log(`land-pr: primary checkout ${primary} is on ${primaryBranch || "a detached HEAD"}, ${ahead} ahead and ${behind} behind ${baseRef}`);
     console.log(`land-pr: ${plan.action === "refuse" ? "refused" : "would proceed"} - ${plan.why}`);
+    if (tagRead.note) console.log(`land-pr: ${tagRead.note}`);
+    if (bump.action === "move") console.log(`land-pr: ${bump.why} (--check writes nothing)`);
+    else if (bump.action === "unknown") console.log(`land-pr: the number was not judged - ${bump.why}`);
     return plan.action === "refuse" ? 1 : 0;
   }
 
   if (plan.action === "refuse") {
     console.error(`land-pr: refused - ${plan.why}`);
     return 1;
+  }
+
+  // The re-check acted on, before anything is merged: the number is moved on the branch's own tip and pushed, and
+  // then the PR is read again - the head sha moved with the push, and GitHub recomputes mergeability. A re-run
+  // finds the branch above the base and carries it, so this is idempotent.
+  if (bump.action === "move") {
+    if (tagRead.note) console.log(`land-pr: ${tagRead.note}`);
+    if (pr.merged) {
+      console.log(
+        `land-pr: PR #${pr.number} is already MERGED, so the number cannot move - its bump (${bump.from}) is already ` +
+          `on ${baseRef}; the tag and the render still run, and the changelog will name this landing under ${baseRef}'s number`,
+      );
+    } else if (!pr.head || branchName !== pr.head) {
+      console.error(
+        `land-pr: refused - ${bump.why}; this tree is on ${branchName || "a detached HEAD"}, not ${pr.head || "the PR's branch"}, ` +
+          "so the number cannot be written and pushed from here - run this from the PR's own tree",
+      );
+      return 1;
+    } else {
+      const moved = moveBranchBump({ root, to: bump.to, remote, branch: pr.head });
+      if (!moved.ok) {
+        console.error(`land-pr: refused - ${bump.why}; the number could not be moved - ${moved.error}`);
+        return 1;
+      }
+      console.log(
+        `land-pr: the bump PR #${pr.number} carried (${bump.from}) is already on ${baseRef} (${bump.baseVersion}) - ` +
+          `the merge would re-create it as a no-op, so the number moved to ${bump.to} (commit ${short(moved.sha)} pushed to ${pr.head})`,
+      );
+      try {
+        pr = ghView(gh, String(pr.number));
+      } catch (e) {
+        console.error(
+          `land-pr: the number moved to ${bump.to} and was pushed, but gh could not read the PR back - ` +
+            `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}; nothing was merged`,
+        );
+        return 1;
+      }
+      // The head is the commit that was just pushed: no re-read can be fresher, and GitHub's own view of it is
+      // the merge's business.
+      tipCommit = moved.sha;
+      tipTree = tipCommit ? gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]) : null;
+      plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+      if (plan.action === "refuse") {
+        console.error(`land-pr: the number moved to ${bump.to} and was pushed, but the landing stopped - ${plan.why}`);
+        return 1;
+      }
+    }
   }
 
   let mergedVia = null;

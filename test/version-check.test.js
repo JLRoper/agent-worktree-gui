@@ -24,7 +24,7 @@ const LF = String.fromCharCode(10);
 
 function copyTool(dest) {
   mkdirSync(path.join(dest, "tools"), { recursive: true });
-  for (const f of ["version.mjs", "release-history.mjs"]) {
+  for (const f of ["version.mjs", "version-number.mjs", "release-history.mjs"]) {
     writeFileSync(
       path.join(dest, "tools", f),
       readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF),

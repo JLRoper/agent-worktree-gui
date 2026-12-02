@@ -175,6 +175,7 @@ function copyTools(dest) {
     "release-tag.mjs",
     "verify-version-tags.mjs",
     "version.mjs",
+    "version-number.mjs",
   ]) {
     writeFileSync(path.join(dest, "tools", f), readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF), "utf8");
   }

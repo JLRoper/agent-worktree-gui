@@ -316,7 +316,7 @@ async function hookFixture(t) {
   await mkdir(path.join(work, ".githooks"), { recursive: true });
   await mkdir(path.join(work, "tools"), { recursive: true });
   await writeFile(path.join(work, ".githooks", "pre-push"), await readFile(path.join(ROOT, ".githooks", "pre-push")));
-  for (const tool of ["version.mjs", "release-history.mjs", "absolute-paths.mjs"]) {
+  for (const tool of ["version.mjs", "version-number.mjs", "release-history.mjs", "absolute-paths.mjs"]) {
     await writeFile(path.join(work, "tools", tool), await readFile(path.join(ROOT, "tools", tool)));
   }
   await writeFile(path.join(work, ALLOW_FILE), "# nothing recorded yet\n", "utf8");

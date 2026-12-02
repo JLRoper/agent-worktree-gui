@@ -349,6 +349,7 @@ async function gateFixture(t) {
   await mkdir(path.join(work, "tools"), { recursive: true });
   await writeFile(path.join(work, ".githooks", "pre-push"), await readFile(path.join(REPO_ROOT, ".githooks", "pre-push")));
   await writeFile(path.join(work, "tools", "version.mjs"), await readFile(path.join(REPO_ROOT, "tools", "version.mjs")));
+  await writeFile(path.join(work, "tools", "version-number.mjs"), await readFile(path.join(REPO_ROOT, "tools", "version-number.mjs")));
   await writeFile(path.join(work, "tools", "release-history.mjs"), await readFile(path.join(REPO_ROOT, "tools", "release-history.mjs")));
   await writeFile(path.join(work, "package.json"), `${JSON.stringify({ name: "gate-fixture", version: "0.34.0" }, null, 2)}\n`, "utf8");
   await writeFile(path.join(work, "README.md"), "fixture\n", "utf8");

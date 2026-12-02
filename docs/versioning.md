@@ -51,6 +51,17 @@ branch carries a tag the gate can read. On a dirty tree it writes the number and
 because a tag belongs to a commit that carries the bump and nothing else; commit the change by hand, then
 `node tools/version.mjs tag`.
 
+A bump may not take a number another release already holds. Before `apply` writes, it refreshes `origin/main` and
+reads the `v*` tags on the remote; a number the base already carries, or one a tag already names, is refused before
+anything is written, in a sentence naming the number and the tag that holds it (`1.210.2 is taken: v1.210.2 already
+names f499a264 on origin, and origin/main carries 1.210.1`). The claim that caused the refusal is fetched into the
+clone, so a second run takes the number above it. This is the bump-time half of the race; `npm run land:pr` is the
+landing-time half. It re-reads the branch's number against `origin/main` just before the merge, and when the base has
+caught up with it, moves the number on the branch's own tip, pushes that commit, and says which number it moved to -
+so the merge carries the bump like any other, and the release tag names the commit that first declared it. A branch
+whose bump was taken therefore lands one release above the number it originally chose, never as a no-op under the
+base's number.
+
 The MOVE is the landing's, not a hand step after it. A rebase merge re-creates the bump commit, so the tag still
 names the branch's pre-merge sha and `npm run verify:version-tags` reads `wrong-commit` on `origin` the moment the
 landing is called finished — that is how v1.66.6 was left on `e0a2875` while `main` carried `d11bb9bf`. So
