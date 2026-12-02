@@ -78,8 +78,9 @@ upstream.
 
 ## The backfill's reading of a brief
 
-`inferKindFromBrief` (`lib/branch-kind.js`) survives for the backfill of trees cut before the kind was stated
-(`tools/backfill-branch-kinds.mjs`): no live cut reads a brief. It answers one of the two child kinds:
+`inferKindFromBrief` (`lib/branch-kind.js`) is the reading a brief gets when nothing states a kind, and no live cut
+reads a brief: `planCut` validates the stated word, and the backfill (`lib/branch-kind-backfill.js`) does not call it
+either, because a backfill writes only what the evidence states. It answers one of the two child kinds:
 
 1. **A review verb makes it research, whatever else the brief names.** The words are review, reviews, reviewed,
    reviewing, audit, audits, audited, auditing, inspect, inspects, inspected, inspecting, critique and read-only. The
