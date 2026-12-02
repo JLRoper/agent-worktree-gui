@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.209.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.209.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-890 releases from v0.1.0 (2026-10-20) to v1.209.2 (2026-12-01), 3114 commits between the tags. Every release is anchored by an
+891 releases from v0.1.0 (2026-10-20) to v1.209.3 (2026-12-01), 3117 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.209.3 — 2026-12-01 · 3 commits
+
+[`5f55a90`](https://github.com/JLRoper/agent-worktree-gui/commit/5f55a90e58d8faebbabd2559e2c6f65203074182) · [compare v1.209.2...v1.209.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.2...v1.209.3)
+
+### Docs & tests
+
+- docs: render the changelog - 890 releases ([`9bea2d6`](https://github.com/JLRoper/agent-worktree-gui/commit/9bea2d6cbe1cc2957172251f272fd363431cbd3e))
+
+### Other
+
+- State a KIND in every cutting brief fixture, so the brief tests measure the brief ([`684963d`](https://github.com/JLRoper/agent-worktree-gui/commit/684963ddc2eb38a905a6258ad6fdba416cbdaf62))
+- chore: 1.209.3 - the version this landing carries ([`5f55a90`](https://github.com/JLRoper/agent-worktree-gui/commit/5f55a90e58d8faebbabd2559e2c6f65203074182))
 
 ## v1.209.2 — 2026-12-01 · 5 commits
 
