@@ -28,7 +28,10 @@
 //   1. the record exists           404 - the question fell off the store's cap, so there is nothing to quote.
 //   2. it has a question           400 - a row from a build that kept no text cannot be quoted.
 //   3. its item is still MISSED    400 - answered, still open or answered in a reply is not a miss, and the button is
-//                                  not drawn on those either; the route refuses what the page never offers.
+//                                  not drawn on those either; the route refuses what the page never offers. One
+//                                  exception is proved from the job store: an open row whose asking turn has settled
+//                                  (done, failed, cancelled) is a leftover, because the card is drawn dead then. The
+//                                  route records the close the settle missed and the press carries on as the MISS it is.
 //   4. it was not already re-asked 409 - the durable record, and the in-flight claim for two presses that arrive
 //                                  together. This is the one-send-per-item rule.
 //   5. the thread is still here    404 - a deleted agent (or a thread the panel no longer holds) is NAMED, never sent
@@ -49,6 +52,11 @@ import { clarifyItems, collapseKey, fourDirectionsOf, readerReplies, reaskQuoteC
 export const CLARIFY_HISTORY_PATH = "/api/clarify/history";
 export const CLARIFY_REASK_PATH = "/api/clarify/reask";
 export const CLARIFY_PATH = "/api/clarify";
+
+// The three words the panel records as the end of a turn (lib/jobs.js TERMINAL_STATUS). A history row that
+// still reads open beside one of these is a leftover, because the page's own gate gives the terminal status the
+// last word and draws that card dead. Only this route looks through it, and only to let the card's re-ask work.
+const SETTLED_TURN = new Set(["done", "failed", "cancelled"]);
 
 const ageOf = (iso, now = Date.now()) => {
   const at = Date.parse(String(iso || ""));
@@ -122,9 +130,26 @@ export function createClarifyHistoryRoutes({
       return true;
     }
     // ---- 3. it is still a MISS ---------------------------------------------------------------------------------
-    const items = clarifyItems(all, { replies: typeof jobs.list === "function" ? readerReplies(jobs.list()) : [] });
+    const jobsAll = typeof jobs.list === "function" ? jobs.list() : [];
+    const items = clarifyItems(all, { replies: readerReplies(jobsAll) });
     const item = items.find((i) => i.group === collapseKey(entry)) || null;
     const state = String(item?.state || entry.status || "").trim();
+    // Which job asked, for the one case where a store row and the turn disagree: an open row whose asking turn
+    // has settled is a leftover, not a wait. The page's own gate gives the terminal status the last word and draws
+    // that card dead, so the question is answerable nowhere and is a MISS for the re-ask too.
+    const jobOf = (id) => {
+      const wanted = String(id || "").trim();
+      if (!wanted) return null;
+      if (typeof jobs.get === "function") {
+        const one = jobs.get(wanted);
+        if (one) return one;
+      }
+      return jobsAll.find((j) => String(j?.id || "") === wanted) || null;
+    };
+    const settled = (id) => {
+      const j = jobOf(id);
+      return Boolean(j) && SETTLED_TURN.has(String(j.status || "").trim());
+    };
     if (state === "answered") {
       sendJson(res, 400, {
         error: "that question was answered, so there is nothing to re-ask",
@@ -133,11 +158,22 @@ export function createClarifyHistoryRoutes({
       return true;
     }
     if (state === "open") {
-      sendJson(res, 400, {
-        error: "that question is still waiting on the card, so there is nothing to re-ask",
-        code: "open",
-      });
-      return true;
+      const waiting = (Array.isArray(item?.attempts) ? item.attempts : []).filter(
+        (a) => String(a?.status || "").trim() === "open",
+      );
+      const live = waiting.some((a) => !settled(a.jobId));
+      if (!waiting.length || live) {
+        sendJson(res, 400, {
+          error: "that question is still waiting on the card, so there is nothing to re-ask",
+          code: "open",
+        });
+        return true;
+      }
+      // Every open attempt belongs to a turn that has ended. Record the close each row should have received from
+      // the settle, with the word the page shows, then let this press carry on as the MISS it is.
+      const at = new Date(now()).toISOString();
+      for (const a of waiting) store.closed(a.key, { why: "the turn ended", at });
+      journal(`${entry.key}: ${waiting.length} stale open row(s) closed because the asking turn had settled`);
     }
     if (state === "replied") {
       sendJson(res, 400, {

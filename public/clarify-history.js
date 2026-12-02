@@ -691,7 +691,7 @@ function clarifyHistoryLandSoon(entry, thread) {
 
 // ---- the re-ask: one press, one message, and the reader lands where the answer will appear -------------------------
 /**
- * The press on a CLOSED row's Re-ask button.
+ * The press on a CLOSED row's Re-ask button, and on the closed card a turn that ended leaves behind.
  *
  * ONE press, no second confirm: the message is posted as it is, and the server's own thread-send path starts the turn.
  * The body is the reader's line plus the question quoted from the STORED record (the server builds it from
@@ -699,24 +699,37 @@ function clarifyHistoryLandSoon(entry, thread) {
  * on. Three refusals come back as sentences rather than silence: an item already re-asked, a thread that holds a live
  * run, and a session that is gone.
  *
+ * The popup hands a seq; the card on a turn hands the question's stored KEY, because that card was drawn from the job
+ * record and never saw the store's row. Either names the same record and the route accepts both, so the two surfaces
+ * share this one function, one request shape and one landing.
+ *
  * The page guards the double press twice: `clarifyHist.reasking` makes a second press a no-op before a round trip is
  * started, and the durable record in the store answers the press that a repaint put back.
  */
-async function clarifyHistoryReask(seq, btn = null) {
-  const key = Number(seq) || 0;
-  const entry = clarifyHist.entries.find((e) => Number(e.seq) === key);
-  if (!entry || !key) return false;
-  if (clarifyHist.reasking.has(key)) return false;
-  clarifyHist.reasking.add(key);
+async function clarifyHistoryReask(target, btn = null) {
+  const askedKey = typeof target === "string" ? target.trim() : "";
+  const seq = Number(target) || 0;
+  if (!askedKey && !seq) return false;
+  const entry = askedKey
+    ? clarifyHist.entries.find((e) => String(e.key || "") === askedKey) || null
+    : clarifyHist.entries.find((e) => Number(e.seq) === seq) || null;
+  // The record's own seq when it is known, so a press on the popup and a press on the card are one guard; a key
+  // names the guard when the popup has never been opened and the store's rows are not in memory.
+  const guard = Number(entry?.seq) || seq || askedKey;
+  if (clarifyHist.reasking.has(guard)) return false;
+  clarifyHist.reasking.add(guard);
   if (btn) {
     btn.disabled = true;
     btn.textContent = "sending…";
   }
+  // The request names the record and nothing else: the server builds the quote from the store, so a body built from
+  // this page's display line can never be what gets sent.
+  const request = Number(entry?.seq) ? { seq: Number(entry.seq) } : askedKey ? { key: askedKey } : { seq };
   try {
     const res = await apiFetch("/api/clarify/reask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ seq: key }),
+      body: JSON.stringify(request),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body?.ok !== true) {
@@ -726,8 +739,8 @@ async function clarifyHistoryReask(seq, btn = null) {
       if (body?.already || body?.code === "already_reasked") void clarifyHistoryFetch();
       return false;
     }
-    clarifyHistoryClose();
-    const thread = String(body.thread || entry.thread || "");
+    if (clarifyHist.open) clarifyHistoryClose();
+    const thread = String(body.thread || entry?.thread || "");
     const job = body.job && typeof body.job === "object" ? body.job : null;
     clarifyHistoryReaskLand(thread, job);
     if (typeof showNote === "function") {
@@ -739,7 +752,7 @@ async function clarifyHistoryReask(seq, btn = null) {
     if (typeof showBanner === "function") showBanner(`the re-ask did not reach the panel: ${String((e && e.message) || e)}`);
     return false;
   } finally {
-    clarifyHist.reasking.delete(key);
+    clarifyHist.reasking.delete(guard);
     if (btn && btn.isConnected) {
       btn.disabled = false;
       btn.textContent = "↻ Re-ask this question";
