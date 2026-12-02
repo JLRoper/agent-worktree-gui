@@ -485,6 +485,8 @@ test("a merged PR is the last authority when git cannot see the landing (a squas
 const replayBoard = async (t, project) => {
   const store = await mkdtemp(path.join(tmpdir(), "wtgui-replay-"));
   const started = [];
+  // One project, or several: the cross-project case needs a registry a bare name could be matched in more than once.
+  const projects = (Array.isArray(project) ? project : [project]).map((p) => ({ name: path.basename(p), path: p, mainBranch: "main", remote: "origin" }));
   const assistant = new Assistant({
     config: {
       jobsFile: path.join(store, "jobs.json"),
@@ -498,7 +500,7 @@ const replayBoard = async (t, project) => {
       firstOfThread: () => null,
       busyFor: () => ({ held: false, where: null, by: [] }),
     },
-    getProjects: () => [{ name: path.basename(project), path: project, mainBranch: "main", remote: "origin" }],
+    getProjects: () => projects,
     spawner: async (spec) => {
       started.push(spec);
       return null;
@@ -683,4 +685,147 @@ test("a SPAWN IN a leftover directory is refused, and the refusal names the chec
 
   const own = await resolveExistingTarget({ target: p, projects });
   assert.equal(own.ok, true, "a project's own checkout is still a tree to start in");
+});
+
+// ---- a SPAWN IN that names its tree by a BARE WORKTREE NAME -----------------------------------------
+//
+// `judgeLanded` stats whatever string it is handed relative to this process's cwd, so a debt whose target is a bare
+// directory name read as GONE, and gone settles the debt as landed. Measured 2026-12-02: two SPAWN IN lines naming
+// `baseLabel-9b043b` were settled as "already landed - its tree is gone" while row #859's four commits waited. The
+// guard now resolves the name to the path the CUT would start in, and a name it cannot resolve stays owed.
+
+test("a bare SPAWN IN name is resolved to its live worktree, so the debt stays owed and the line still starts", async (t) => {
+  const p = repo("replay-bare-name");
+  // A tree of this project, holding a commit main does not have, named only by its directory name on the debt.
+  git(p, "checkout", "-q", "-b", "wtgui/named-brief-abc123");
+  writeFileSync(path.join(p, "named.txt"), "unlanded\n", "utf8");
+  git(p, "add", ".");
+  git(p, "commit", "-q", "-m", "the brief main does not hold");
+  git(p, "checkout", "-q", "main");
+  const wt = path.join(p, ".worktrees", "named-brief-abc123");
+  git(p, "worktree", "add", "-q", wt, "wtgui/named-brief-abc123");
+
+  const { assistant, started } = await replayBoard(t, p);
+  assistant.settings.spawn = "auto";
+  assistant.spawnIntents = [debt({ turnId: "turn-bare-name", target: "named-brief-abc123", existing: true, outcome: null, prompt: "the named brief" })];
+
+  // The resolution itself lands on the tree the cut would start in, not on this process's cwd.
+  const where = await assistant.replayTreeFor(assistant.spawnIntents[0]);
+  assert.equal(where.ok, true);
+  assert.equal(path.resolve(where.path).toLowerCase(), path.resolve(wt).toLowerCase());
+  assert.equal(where.resolved, true, "the name was resolved, not taken as written");
+
+  // The measured shape too: the debt names a row whose own `worktree` field carries the full path (row #859). That
+  // field is used first, and only because its directory name is the name on the line.
+  assistant.assistants = [{ id: "assistant-1", name: "Assistant 1" }];
+  const queueFile = assistant.queuePathOf({ id: "assistant-1" });
+  mkdirSync(path.dirname(queueFile), { recursive: true });
+  writeFileSync(queueFile, JSON.stringify({ nextId: 8, tasks: [{ id: 7, title: "the named row", state: "queued", project: "replay-bare-name", worktree: wt }] }), "utf8");
+  const byRow = await assistant.replayTreeFor({ ...assistant.spawnIntents[0], taskId: 7 });
+  assert.equal(byRow.ok, true);
+  assert.equal(path.resolve(byRow.path).toLowerCase(), path.resolve(wt).toLowerCase(), "the row's own worktree is the tree");
+
+  const out = await assistant.skipLandedReplays();
+  assert.equal(out.length, 0, "a live tree holding work is not settled");
+  assert.equal(assistant.spawnIntents[0].outcome, null, "the debt stays owed");
+  assert.equal(started.length, 0, "the pass starts nothing itself");
+  assert.equal(assistant.journal.some((j) => j.kind === "replay-skipped"), false, "nothing was settled as landed");
+
+  // The line is carried on the next turn: the guard did not settle it as landed, so it is not refused as a replay.
+  await assistant.applyActions({ id: "turn-bare-name", thread: "panel-assistant", lines: [] }, parseActions("SPAWN IN named-brief-abc123 | the named brief"));
+  assert.equal(started.length, 1, "the line reached the spawner instead of being refused as already landed");
+  assert.equal(started[0].existing, true);
+  assert.equal(started[0].target, "named-brief-abc123");
+});
+
+test("a bare SPAWN IN name that matches no worktree stays OWED, and the journal says why", async (t) => {
+  const p = repo("replay-bare-none");
+  const { assistant, started } = await replayBoard(t, p);
+  // The trap: the row names the project's own checkout (already on main, so `landed`), while the line names a tree
+  // that does not exist. A guard that trusted the row's worktree without tying it to the name would settle this debt
+  // as landed against another brief's tree.
+  assistant.assistants = [{ id: "assistant-1", name: "Assistant 1" }];
+  const queueFile = assistant.queuePathOf({ id: "assistant-1" });
+  mkdirSync(path.dirname(queueFile), { recursive: true });
+  writeFileSync(queueFile, JSON.stringify({ nextId: 8, tasks: [{ id: 7, title: "a row that moved on", state: "queued", project: "replay-bare-none", worktree: p }] }), "utf8");
+  assistant.spawnIntents = [debt({ turnId: "turn-bare-none", target: "no-such-tree-fd9c21", existing: true, taskId: 7, outcome: null, prompt: "the missing brief" })];
+
+  const out = await assistant.skipLandedReplays();
+  assert.equal(out.length, 0, "an unresolvable name is not a landing");
+  assert.equal(assistant.spawnIntents[0].outcome, null, "the debt stays owed");
+  assert.equal(assistant.spawnIntents[0].landedWhy || null, null, "no landing reason was written");
+  assert.equal(started.length, 0);
+  const line = assistant.journal.find((j) => j.kind === "replay-unresolved");
+  assert.ok(line, "the held pass is journalled");
+  assert.match(String(line.text), /no-such-tree-fd9c21/, "the line names the target");
+  assert.match(String(line.text), /could not be resolved/);
+  assert.match(String(line.text), /stays owed/);
+  assert.match(String(line.text), /nothing was settled/);
+
+  // The shape the 2026-12-02 skip was measured in: a debt already reported LOST. It stays lost rather than reading
+  // landed, so the digest keeps naming it and the reader still sees the work waiting.
+  assistant.spawnIntents[0].outcome = "lost";
+  const second = await assistant.skipLandedReplays({ force: true });
+  assert.equal(second.length, 0, "a lost debt with an unresolvable name is not settled either");
+  assert.equal(assistant.spawnIntents[0].outcome, "lost", "it is still reported lost, not landed");
+  assert.equal(assistant.spawnIntents[0].landedAt, undefined, "no landing time was written");
+  assert.match(assistant.digest(), /the missing brief/, "the digest keeps advertising the debt");
+});
+
+test("a FULL path is judged exactly as before: a missing one is still gone and settled", async (t) => {
+  const p = repo("replay-full-path");
+  // A live tree whose directory name is the basename of the missing path. Resolving a full path by NAME would find
+  // this tree and leave the debt owed; a full path must not be resolved at all.
+  git(p, "checkout", "-q", "-b", "wtgui/twins-brief-4a8e01");
+  writeFileSync(path.join(p, "twins.txt"), "unlanded\n", "utf8");
+  git(p, "add", ".");
+  git(p, "commit", "-q", "-m", "the twin brief");
+  git(p, "checkout", "-q", "main");
+  git(p, "worktree", "add", "-q", path.join(p, ".worktrees", "twins-brief-4a8e01"), "wtgui/twins-brief-4a8e01");
+  const missing = path.join(p, ".worktrees", "old-place", "twins-brief-4a8e01");
+
+  const { assistant, started } = await replayBoard(t, p);
+  assistant.spawnIntents = [debt({ turnId: "turn-full-path", target: missing, tree: missing, existing: true, branch: "wtgui/twins-brief-4a8e01" })];
+
+  const out = await assistant.skipLandedReplays();
+  assert.equal(out.length, 1, "a missing full path is still settled");
+  assert.equal(assistant.spawnIntents[0].outcome, "landed");
+  assert.match(String(assistant.spawnIntents[0].landedWhy), /tree is gone/);
+  assert.equal(assistant.journal.some((j) => j.kind === "replay-unresolved"), false, "a full path is never resolved by name");
+  assert.equal(started.length, 0);
+});
+
+test("a bare name matching ANOTHER project's worktree is not resolved into that tree", async (t) => {
+  const a = repo("cross-home");
+  const b = repo("cross-other");
+  // Project B has a live worktree whose directory name is the bare name the debt carries. It is NOT this debt's tree.
+  git(b, "checkout", "-q", "-b", "wtgui/shared-name-7c1d02");
+  writeFileSync(path.join(b, "shared.txt"), "b's work\n", "utf8");
+  git(b, "add", ".");
+  git(b, "commit", "-q", "-m", "b's brief");
+  git(b, "checkout", "-q", "main");
+  git(b, "worktree", "add", "-q", path.join(b, ".worktrees", "shared-name-7c1d02"), "wtgui/shared-name-7c1d02");
+
+  const { assistant } = await replayBoard(t, [a, b]);
+  // The row the debt names belongs to project A and names no worktree: the line is about A, so A is the search space.
+  assistant.assistants = [{ id: "assistant-1", name: "Assistant 1" }];
+  const queueFile = assistant.queuePathOf({ id: "assistant-1" });
+  mkdirSync(path.dirname(queueFile), { recursive: true });
+  writeFileSync(queueFile, JSON.stringify({ nextId: 8, tasks: [{ id: 7, title: "a row of project A", state: "queued", project: "cross-home" }] }), "utf8");
+  const intent = debt({ turnId: "turn-cross", target: "shared-name-7c1d02", existing: true, taskId: 7, outcome: null, prompt: "the cross project brief" });
+  assistant.spawnIntents = [intent];
+
+  const where = await assistant.replayTreeFor(intent);
+  assert.equal(where.ok, false, "the name is not resolved into the other project's tree");
+  assert.doesNotMatch(String(where.why), /holds work/, "no verdict was taken from the other project's tree");
+
+  const out = await assistant.skipLandedReplays();
+  assert.equal(out.length, 0);
+  assert.equal(assistant.spawnIntents[0].outcome, null, "the debt stays owed");
+  assert.match(String(assistant.journal.find((j) => j.kind === "replay-unresolved")?.text || ""), /stays owed/);
+
+  // With no row to say which project the line is about, a name is not matched across projects either.
+  const alone = await assistant.replayTreeFor({ target: "shared-name-7c1d02", existing: true });
+  assert.equal(alone.ok, false);
+  assert.match(String(alone.why), /no one project/);
 });
