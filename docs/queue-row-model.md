@@ -115,8 +115,21 @@ leaves it open with the stale sentence on its reason.
 
 The spec names research and implementation together: a child tree's DONE is its commit in the parent's tree by
 content (tree equality or cherry patch-id), with the parent branch on the remote. A research tree pushes nothing of
-its own, so a local commit alone is not a landing and never closes a research CHILD. A research tree that is a row of
-its own, with no recorded parent, still closes on its local commit, which is the only answer it can give.
+its own, so a local commit alone is not a landing and never closes a research CHILD.
+
+### A research row cut at the root closes on its own note, never on the base
+
+A research tree cut at the repository root records the project's base as its parent - `main` or `master`, the branch
+it started from - because the cut book has no word for "no parent". That parent carries nothing: the tree's work was
+never meant to land in it, and a research tree pushes nothing, so a content proof against the base can never hold and
+the row would refuse forever with "its commit is not in main". So a research row whose recorded parent IS the base
+(the bare `main` or `master`, the row's own measured base branch, or that base with its remote on it) is settled as a
+row with NO parent: it closes on its own local commit, with the reason naming the sha and the note path
+(`local commit only (research) <sha> - note <path>`); a tree that holds no commit closes on the note path the row
+names in its `files`, with the reason naming it (`local note only (research) <path> - the tree holds no commit, so the
+note is the proof`); a row with neither is refused with a plain reason, and never closed on silence. The note is the
+prose the tree wrote, read by `lib/note-path.js` from the files the branch's commits changed (the report first, then
+the research note). Implementation rows are untouched: a base parent is still read there as the row says it.
 
 ### An implementation child is done when its commit is in its parent's tree, with that branch on the remote
 
@@ -151,7 +164,8 @@ deletes.
   settle's closes.
 - `lib/assistant/queue-ops.js` - `childrenReader`, `readOnce`, `treeLandedReader`, `childLandedFor`, `prReadFor`,
   `baseMovedFor`, and the sweep that replays them.
-- `lib/assistant/landed.js` - `baseMoved`.
+- `lib/assistant/landed.js` - `baseMoved`, and `localCommit`'s `note` (the prose the branch wrote).
+- `lib/note-path.js` - `notePathOf`: which path a research row names as its note.
 - `lib/project.js` - the PR brief's `headRefOid`, `mergeable`, `mergeStateStatus`, `baseRefName`.
 - `lib/scan.js`, `lib/store.js` - `verdictHead` and `verdictStale`.
 - `lib/steward.js` - `parentRemote` and the delete rule.
@@ -163,7 +177,7 @@ deletes.
 
 | file | what it pins |
 | --- | --- |
-| `test/queue-row-model.test.js` | the five words, `readyAt`, READY on a pushed branch with an open mergeable PR, READY refused on gone/unknown/unmergeable, READY close only with the base moved, the stale MERGED re-read (OPEN, silence, MERGED at the tip), the children gate and its named refusal, an implementation child in a remote parent, a research child in a remote parent (and the local commit that does not close it), the local-parent refusal, and `childrenOf`'s five fields |
+| `test/queue-row-model.test.js` | the five words, `readyAt`, READY on a pushed branch with an open mergeable PR, READY refused on gone/unknown/unmergeable, READY close only with the base moved, the stale MERGED re-read (OPEN, silence, MERGED at the tip), the children gate and its named refusal, an implementation child in a remote parent, a research child in a remote parent (and the local commit that does not close it), a research root with a committed note, a research root with a named note and no commit, a research root with neither (the refusal), the base parent that is not a carrying parent, the note-path picker, the local-parent refusal, and `childrenOf`'s five fields |
 | `test/steward.test.js` | a tree landed in a LOCAL parent is not deletable; the pushed-parent class is |
 | `test/assistant-queue.test.js` | the older settle rules still hold: research commit, review PR, failed run requeue, no-tree close |
 | `test/assistant-queue-ui.test.js` | the READY marker and word, beside the other four |

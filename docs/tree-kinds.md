@@ -110,10 +110,13 @@ COMMIT:
 - the run on the row's thread has ended `done`, and
 - the tree's branch holds at least one commit its parent does not, read by `lib/assistant/landed.js` `localCommit` with
   the same two proofs `judgeLanded` uses (tree equality, then `git cherry` patch-id), never by an ahead-by-N count, and
-- the row is marked done with the reason `local commit only (research) <sha>`.
+- the row is marked done with the reason `local commit only (research) <sha>`, or
+  `local commit only (research) <sha> - note <path>` when the commits wrote a note.
 
-No PR is read and none is required for that row. A tree with no commit yet stays running, exactly as an unmerged
-implementation tree does.
+No PR is read and none is required for that row. A research row cut at the root, whose recorded parent is the
+project's base, is settled as a row with no parent: the base carries nothing, and the note is the work. A tree with no
+commit closes on the note path the row names in its `files`, and a row with neither is refused with a plain reason
+(`docs/queue-row-model.md` states the rule and both refusals).
 
 ## A review row's done is the reviewed PR
 

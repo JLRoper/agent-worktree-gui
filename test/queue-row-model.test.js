@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { TASK_OPEN, TASK_READER_STATES, TASK_STATES, addTask, pickTask, setTaskState, settleTasks } from "../lib/assistant/queue.js";
 import { childrenOf, decorateTasks, queueCounts, queueDigest, staleVerdict } from "../lib/assistant/queue-read.js";
+import { notePathOf } from "../lib/note-path.js";
 
 const THREAD = "T1";
 const STARTED = "2026-12-01T10:00:00.000Z";
@@ -159,10 +160,20 @@ test("an implementation child closes on its commit in the parent, with the paren
   const local = settleTasks(runningTask(), { jobs: jobsDone(), rowFor: () => impl, isLive: () => false, childLandedFor: () => ({ ...landed, landed: false, parentOnRemote: false }) });
   assert.equal(local.tasks[0].state, "running");
   assert.match(local.tasks[0].reason, /not in 20261201_2334_ROW-858_queueRowModel/);
+  // IMPLEMENTATION IS UNCHANGED BY THE RESEARCH ROOT RULE: a base recorded as the parent is still read as the parent
+  // the commit must be in, and a local commit alone does not close it.
+  const atBase = rowOf({ branchKind: "implementation", branch: "wtgui/child-abc123", parent: "main", baseBranch: "main", baseRef: "origin/main", pr: null, verdict: "UNMERGED (1 commit)" });
+  const baseParent = settleTasks(runningTask(), {
+    jobs: jobsDone(), rowFor: () => atBase, isLive: () => false,
+    localCommitFor: () => ({ sha: "abc1234", note: "docs/reports/answer.html" }),
+    childLandedFor: () => ({ landed: false, parentOnRemote: true, why: "the patch is absent from main" }),
+  });
+  assert.equal(baseParent.tasks[0].state, "running");
+  assert.match(baseParent.tasks[0].reason, /its commit is not in main/);
 });
 
 test("a research child closes in its parent by content, and a local commit alone does not close it", () => {
-  const research = rowOf({ branchKind: "research", branch: "research/child-abc123", parent: "20261201_2334_ROW-858_queueRowModel", pr: null, verdict: "UNMERGED (1 commit)" });
+  const research = rowOf({ branchKind: "research", branch: "research/child-abc123", parent: "20261201_2334_ROW-858_queueRowModel", baseBranch: "main", baseRef: "origin/main", pr: null, verdict: "UNMERGED (1 commit)" });
   const local = { sha: "abc1234", why: "1 commit not in the parent" };
   const refused = settleTasks(runningTask(), {
     jobs: jobsDone(), rowFor: () => research, isLive: () => false, localCommitFor: () => local,
@@ -183,6 +194,94 @@ test("a research child closes in its parent by content, and a local commit alone
   });
   assert.equal(onlyLocal.tasks[0].state, "running");
   assert.match(onlyLocal.tasks[0].reason, /parent branch is not on the remote/);
+});
+
+test("a research row cut at the root closes on its local commit and names the note that commit wrote", () => {
+  // The base recorded as the parent is where the tree STARTED, not where its work lands: the content proof that a
+  // research CHILD takes is refused here by construction (a research tree pushes nothing), so it must not be asked.
+  const root = rowOf({ branchKind: "research", branch: "research/root", parent: "main", baseBranch: "main", baseRef: "origin/main", pr: null, verdict: "" });
+  const out = settleTasks(runningTask({ kind: "research" }), {
+    jobs: jobsDone(),
+    rowFor: () => root,
+    isLive: () => false,
+    localCommitFor: () => ({ sha: "abc1234", note: "docs/reports/answer.html", why: "1 commit not in main by patch-id" }),
+    childLandedFor: () => ({ landed: false, parentOnRemote: true, why: "a research tree never lands in the base" }),
+  });
+  assert.equal(out.tasks[0].state, "done");
+  assert.equal(out.tasks[0].reason, "local commit only (research) abc1234 - note docs/reports/answer.html");
+  assert.equal(out.changed[0].why, out.tasks[0].reason, "the journal line carries the same sentence");
+  // The same base said with its remote on it (`origin/main`) is the same non-carrying parent.
+  const remoteNamed = { ...root, parent: "origin/main", baseBranch: null, baseRef: null };
+  const qualified = settleTasks(runningTask({ kind: "research" }), {
+    jobs: jobsDone(), rowFor: () => remoteNamed, isLive: () => false,
+    localCommitFor: () => ({ sha: "abc1234" }),
+    childLandedFor: () => ({ landed: false, parentOnRemote: true, why: "never asked" }),
+  });
+  assert.equal(qualified.tasks[0].state, "done");
+  assert.equal(qualified.tasks[0].reason, "local commit only (research) abc1234");
+  // Another base branch said with the same remote is still the base, even when the row measured against origin/main.
+  const otherBase = { ...root, parent: "origin/master", baseBranch: "main", baseRef: "origin/main" };
+  const master = settleTasks(runningTask({ kind: "research" }), {
+    jobs: jobsDone(), rowFor: () => otherBase, isLive: () => false,
+    localCommitFor: () => ({ sha: "abc1234" }),
+  });
+  assert.equal(master.tasks[0].state, "done");
+  // A feature branch that merely ENDS in `/main` is not the base, and the content proof is still demanded for it.
+  const feature = { ...root, parent: "feature/main" };
+  const notBase = settleTasks(runningTask({ kind: "research" }), {
+    jobs: jobsDone(), rowFor: () => feature, isLive: () => false,
+    localCommitFor: () => ({ sha: "abc1234" }),
+    childLandedFor: () => ({ landed: false, parentOnRemote: true, why: "the patch is absent from feature/main" }),
+  });
+  assert.equal(notBase.tasks[0].state, "running");
+  assert.match(notBase.tasks[0].reason, /its commit is not in feature\/main/);
+});
+
+test("a research row cut at the root with no commit closes on the note the row names, for main and master alike", () => {
+  for (const base of ["main", "master"]) {
+    const root = rowOf({ branchKind: "research", branch: "research/root", parent: base, baseBranch: base, baseRef: `origin/${base}`, pr: null, verdict: "" });
+    const out = settleTasks(runningTask({ kind: "research", files: ["docs/research/answer.md", "docs/reports/answer.html"] }), {
+      jobs: jobsDone(),
+      rowFor: () => root,
+      isLive: () => false,
+      localCommitFor: () => ({ sha: null, why: `its branch holds no commit ${base} lacks by patch-id` }),
+    });
+    assert.equal(out.tasks[0].state, "done", `the ${base} root closes on its note`);
+    assert.equal(out.tasks[0].reason, "local note only (research) docs/reports/answer.html - the tree holds no commit, so the note is the proof");
+  }
+});
+
+test("a research row cut at the root with neither a commit nor a note is refused, with the reason", () => {
+  const root = rowOf({ branchKind: "research", branch: "research/root", parent: "main", baseBranch: "main", baseRef: "origin/main", pr: null, verdict: "" });
+  const out = settleTasks(runningTask({ kind: "research" }), {
+    jobs: jobsDone(),
+    rowFor: () => root,
+    isLive: () => false,
+    localCommitFor: () => ({ sha: null, why: "its branch holds no commit origin/main lacks by patch-id" }),
+  });
+  assert.equal(out.tasks[0].state, "running");
+  assert.equal(out.changed[0].code, "close-refused");
+  assert.equal(
+    out.tasks[0].reason,
+    "nothing to close on: its tree holds no commit (its branch holds no commit origin/main lacks by patch-id), and the row names no note",
+  );
+  // A row whose only claim is a directory, a code file or an absolute path names no note either.
+  const claimed = settleTasks(runningTask({ kind: "research", files: ["docs/reports", "lib/queue-read.js", `${ROOT}/answer.md`] }), {
+    jobs: jobsDone(),
+    rowFor: () => root,
+    isLive: () => false,
+    localCommitFor: () => ({ sha: null }),
+  });
+  assert.equal(claimed.tasks[0].state, "running");
+  assert.match(claimed.tasks[0].reason, /names no note/);
+});
+
+test("the note-path picker names prose, prefers the report, and never a code file, a directory or an absolute path", () => {
+  assert.equal(notePathOf(["docs/research/answer.md", "docs/reports/answer.html"]), "docs/reports/answer.html");
+  assert.equal(notePathOf(["lib/queue-read.js", "docs/research/answer.md"]), "docs/research/answer.md");
+  assert.equal(notePathOf(["docs/research", "lib/queue-read.js"]), null);
+  assert.equal(notePathOf([`${ROOT}/answer.md`, "../answer.md", "docs/*.md"]), null);
+  assert.equal(notePathOf([]), null);
 });
 
 test("childrenOf derives each child's thread, tree, branch, commit and state from the three records that know them", () => {
