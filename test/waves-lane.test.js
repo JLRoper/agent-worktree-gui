@@ -11,6 +11,7 @@
 //   * a wave with no member says so instead of drawing a green nothing;
 //   * an unreadable store is SAID, not drawn as "no waves".
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import "../public/core/waves-lane.js";
@@ -640,6 +641,70 @@ test("the chip's state is per task, and closing one leaves the other's answer ca
   assert.equal(lane.reportsFor(two), null);
   const html = lane.memberHtml(reportMember({ id: 5 }));
   assert.match(html, />reports<\/button>/, "a task nobody read yet says reports, not another task's count");
+});
+
+// ---- the end group and the tree each row names (row 882) -------------------------------------------------------------
+// The reader's three asks, in markup terms: the two end chips are ONE group with the list outside it; the count is the
+// chip's own label with the CSS that keeps it whole; and each row's meta names the tree the file came from.
+test("the reports chip sits beside the deliverables chip in one end group, and the open list stays outside it", () => {
+  lane.resetReports();
+  const member = reportMember({ id: 4, assistantId: "assistant-3", assistantLabel: "Assistant #3" });
+  const key = lane.reportKey(member);
+  lane.setReports(key, {
+    status: "ok",
+    reports: [{ name: "a.html", path: "docs/reports/a.html", rel: "docs/reports/a.html", title: "The report", at: null, source: "tree", tree: "C:/p/.worktrees/one", branch: "feat/one", url: "/x" }],
+  });
+  lane.openReports(key);
+  const html = lane.memberHtml(member);
+  // ONE group holds both buttons, the deliverables button first and the reports chip immediately after it.
+  const group = html.match(/<span class="wave-member-ends">([\s\S]*?)<\/span><div class="wave-reports-list"/);
+  assert.ok(group, `the two chips are one group and the list follows it: ${html.slice(html.indexOf("wave-member-ends"), html.indexOf("wave-member-ends") + 600)}`);
+  const inside = group[1];
+  assert.match(inside, /class="chip wave-deliver/, "the deliverables button is in the group");
+  assert.match(inside, /class="chip wave-reports/, "the reports chip is in the group");
+  assert.ok(inside.indexOf("wave-deliver") < inside.indexOf("wave-reports"), "deliverables comes first, reports immediately beside it");
+  // The list is a BLOCK UNDER the line: it is after the group closes, not inside the inline-flex group.
+  assert.ok(html.indexOf("</span><div class=\"wave-reports-list\"") > html.indexOf("<span class=\"wave-member-ends\">"));
+  assert.equal((html.match(/wave-reports-list/g) || []).length, 1, "exactly one list, outside the group");
+});
+
+test("a long count is the chip's own whole label, and the sheet sizes and keeps it on one line", () => {
+  lane.resetReports();
+  const member = reportMember();
+  const key = lane.reportKey(member);
+  lane.setReports(key, { status: "ok", reports: Array.from({ length: 10000 }, () => ({})) });
+  const html = lane.memberHtml(member);
+  // The count is inside the chip's text, not spilling into a second element or a tooltip.
+  assert.match(html, /<button type="button" class="chip wave-reports"[^>]*>reports 10000<\/button>/);
+  // The rules that keep it whole: content width, one line, no clipping, and no growth past the row's last track.
+  const css = readFileSync(new URL("../public/initiatives.css", import.meta.url), "utf8");
+  const start = css.indexOf("#as-initiatives .wave-member .wave-reports {");
+  const rule = css.slice(start, css.indexOf("}", start));
+  assert.ok(start >= 0, "the reports chip has its own rule");
+  assert.match(rule, /width: max-content/);
+  assert.match(rule, /min-width: max-content/);
+  assert.match(rule, /white-space: nowrap/);
+  assert.match(rule, /overflow: visible/);
+  assert.match(rule, /max-width: 100%/);
+  assert.match(rule, /font-variant-numeric: tabular-nums/);
+});
+
+test("every report row names its own tree, and two rows from two trees read differently", () => {
+  const one = lane.reportRowHtml({ title: "From the first tree", rel: "docs/reports/a.html", at: null, source: "tree", tree: "C:/p/.worktrees/first", branch: "feat/first" });
+  const two = lane.reportRowHtml({ title: "From the second tree", rel: "docs/reports/b.html", at: null, source: "deliverable", tree: "C:/p/.worktrees/second", branch: "feat/second" });
+  assert.match(one, /from feat\/first/);
+  assert.match(two, /from feat\/second/);
+  assert.doesNotMatch(one + two, /from tree|from deliverable/, "a row that knows its tree never falls back to the source word");
+  assert.match(one, /data-report-tree="feat\/first"/);
+  assert.match(two, /data-report-tree="feat\/second"/);
+});
+
+test("a row whose tree is gone still names the directory it had", () => {
+  const gone = lane.reportRowHtml({ title: "The gone tree's report", rel: null, path: "C:/p/.worktrees/gone/docs/reports/x.html", at: null, source: "deliverable", tree: "C:/p/.worktrees/gone", branch: null });
+  // No branch survives, so the directory is the name - and it is still specific, not "from deliverable".
+  assert.match(gone, /from C:\/p\/\.worktrees\/gone/);
+  assert.doesNotMatch(gone, /from deliverable/);
+  assert.match(gone, /data-report-tree="C:\/p\/\.worktrees\/gone"/);
 });
 
 // ---- the bar's two presses, and who owns it (row 291) ---------------------------------------------------------------

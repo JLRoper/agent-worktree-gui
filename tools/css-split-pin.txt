@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3459, split sheets 19, split rules 3377
+# sheets 21, rules 3472, split sheets 19, split rules 3390
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2452,8 +2452,8 @@
 @container (max-width:430px)|#as-initiatives .init-shell .as-actions button|padding:0 6px;
 @container (max-width:760px)|#as-initiatives .wave-lanes[data-lane-drawing="table"] .wave-manifest-head|display:none;
 @container (max-width:760px)|#as-initiatives .wave-member[data-member-draw="table"] .wave-lane-cell|flex:1 1 100%;order:-2;
+@container (max-width:760px)|#as-initiatives .wave-member[data-member-draw="table"] .wave-member-ends|margin-left:auto;
 @container (max-width:760px)|#as-initiatives .wave-member[data-member-draw="table"] .wave-member-title|flex:1 1 100%;order:-1;
-@container (max-width:760px)|#as-initiatives .wave-member[data-member-draw="table"] .wave-reports|margin-left:auto;
 @container (max-width:760px)|#as-initiatives .wave-member[data-member-draw="table"]|display:flex;flex-wrap:wrap;gap:3px var(--tab-s2);padding:5px var(--tab-s2);
 @container (max-width:820px)|#as-initiatives .wave-field-title,#as-initiatives .wave-field-template,#as-initiatives .wave-form-error|grid-column:1 / -1;
 @container (max-width:820px)|#as-initiatives .wave-form|grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -2475,8 +2475,13 @@
 @container (min-width:900px)|#as-initiatives .wave-close|flex-direction:row;align-items:flex-start;
 @container (min-width:900px)|#as-initiatives .wave-lanes|grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
 @container (min-width:900px)|#as-initiatives .wave-member .chip|justify-self:start;
+@container (min-width:900px)|#as-initiatives .wave-member .wave-member-ends|grid-row:1;grid-column:-2 / -1;margin-left:0;justify-self:end;
 @container (min-width:900px)|#as-initiatives .wave-member .wave-owner|justify-self:start;
-@container (min-width:900px)|#as-initiatives .wave-member .wave-reports|margin-left:0;justify-self:start;
+@container (min-width:900px)|#as-initiatives .wave-member:not([data-member-draw]) .wave-member-id|grid-column:1;
+@container (min-width:900px)|#as-initiatives .wave-member:not([data-member-draw]) .wave-member-project|grid-column:5;
+@container (min-width:900px)|#as-initiatives .wave-member:not([data-member-draw]) .wave-member-title|grid-column:4;
+@container (min-width:900px)|#as-initiatives .wave-member:not([data-member-draw]) .wave-mstate|grid-column:3;
+@container (min-width:900px)|#as-initiatives .wave-member:not([data-member-draw]) .wave-owner|grid-column:2;
 @container (min-width:900px)|#as-initiatives .wave-member|display:grid;grid-template-columns:44px auto 80px minmax(0,1fr) 150px auto;gap:var(--tab-s2);align-items:center;width:100%;
 @keyframes initcardflash|0%|box-shadow:0 0 0 2px rgba(198,206,84,.72),0 0 22px rgba(126,231,135,.30),inset 0 0 0 999px rgba(154,178,76,.16);
 @keyframes initcardflash|100%|box-shadow:0 0 0 0 rgba(198,206,84,0),0 0 10px rgba(126,231,135,0),inset 0 0 0 999px rgba(154,178,76,0);
@@ -2863,17 +2868,25 @@
 |#as-initiatives .wave-manifest|min-width:0;border:1px solid var(--tab-line);border-radius:var(--tab-r2);background:var(--tab-surface);overflow:hidden;
 |#as-initiatives .wave-member .chip|height:18px;padding:0 6px;border-radius:var(--tab-r-pill);font-family:var(--tab-font-ui);font-size:10px;
 |#as-initiatives .wave-member .wave-owner|flex:0 0 auto;
-|#as-initiatives .wave-member .wave-reports|margin-left:auto;
+|#as-initiatives .wave-member .wave-reports|flex:0 0 auto;width:max-content;min-width:max-content;max-width:100%;white-space:nowrap;overflow:visible;text-overflow:clip;font-variant-numeric:tabular-nums;justify-self:end;
+|#as-initiatives .wave-member-ends .chip|flex:0 0 auto;
+|#as-initiatives .wave-member-ends|display:inline-flex;align-items:center;justify-content:flex-end;gap:var(--tab-s1);flex:0 0 auto;min-width:max-content;max-width:100%;margin-left:auto;white-space:nowrap;
 |#as-initiatives .wave-member-id|flex:0 0 auto;font-family:var(--tab-font-mono);font-weight:600;font-size:11px;color:var(--tab-ink-3);font-variant-numeric:tabular-nums;
 |#as-initiatives .wave-member-project|min-width:0;overflow-wrap:anywhere;padding:0 5px;border-radius:var(--tab-r1);background:var(--tab-raised);font-family:var(--tab-font-mono);font-size:10px;color:var(--tab-ink-3);
 |#as-initiatives .wave-member-title|flex:1 1 12ch;min-width:0;overflow-wrap:anywhere;color:var(--tab-ink-2);
 |#as-initiatives .wave-member>*|min-width:0;max-width:100%;
+|#as-initiatives .wave-member[data-member-draw="card"] .wave-member-ends|margin-left:auto;
 |#as-initiatives .wave-member[data-member-draw="card"] .wave-member-title|flex:1 1 100%;order:-1;
-|#as-initiatives .wave-member[data-member-draw="card"] .wave-reports|margin-left:auto;
 |#as-initiatives .wave-member[data-member-draw="card"]|display:flex;flex-wrap:wrap;align-items:center;gap:3px var(--tab-s2);padding:5px var(--tab-s2);
 |#as-initiatives .wave-member[data-member-draw="table"] .chip,#as-initiatives .wave-member[data-member-draw="table"] .wave-owner|justify-self:start;
-|#as-initiatives .wave-member[data-member-draw="table"] .wave-reports-list|grid-column:1 / -1;
-|#as-initiatives .wave-member[data-member-draw="table"] .wave-reports|margin-left:0;justify-self:start;
+|#as-initiatives .wave-member[data-member-draw="table"] .wave-lane-cell|grid-column:1;
+|#as-initiatives .wave-member[data-member-draw="table"] .wave-member-ends|grid-row:1;grid-column:-2 / -1;margin-left:0;justify-self:end;
+|#as-initiatives .wave-member[data-member-draw="table"] .wave-member-id|grid-column:2;
+|#as-initiatives .wave-member[data-member-draw="table"] .wave-member-project|grid-column:6;
+|#as-initiatives .wave-member[data-member-draw="table"] .wave-member-title|grid-column:5;
+|#as-initiatives .wave-member[data-member-draw="table"] .wave-mstate|grid-column:4;
+|#as-initiatives .wave-member[data-member-draw="table"] .wave-owner|grid-column:3;
+|#as-initiatives .wave-member[data-member-draw="table"] .wave-reports-list|grid-row:2;grid-column:1 / -1;
 |#as-initiatives .wave-member[data-member-draw="table"]:last-child|border-bottom:0;
 |#as-initiatives .wave-member[data-member-draw="table"]|width:100%;padding:4px var(--tab-s2);border:0;border-bottom:1px solid var(--tab-line);border-radius:0;background:var(--tab-surface);
 |#as-initiatives .wave-members|display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:var(--tab-s2);min-width:0;
