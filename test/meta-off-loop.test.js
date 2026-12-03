@@ -35,7 +35,7 @@ execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "c
 run("update-ref", "refs/remotes/origin/main", "HEAD");
 run("remote", "add", "origin", "https://example.invalid/repo.git");
 
-const project = { name: "repo", path: repo.replace(/\\/g, "/"), remote: "origin", mainBranch: "main" };
+const project = { name: "repo", path: repo.replace(/\\/g, "/"), remote: "origin", mainBranch: "main", tier: "recent" };
 
 test("projectMeta answers the same fields from one ref listing", async () => {
   const meta = await projectMeta(project);
