@@ -3653,6 +3653,11 @@
   // THE ARCHIVED VIEW'S SEARCH WORDS. One string over titles AND descriptions; the filter itself is
   // initArchivedMatches, and the box is drawn only in the archived view.
   let initSearch = "";
+  // THE ACTIVE LIST'S SEARCH WORDS (row 890). One field over the card's title, description and tag words, using the
+  // Links tab's own matcher (public/core/link-search.js). It is a VIEW over the list, not a move: the cards keep
+  // their stored order and the arrows keep reading the server's `position` against the whole active list, so a card
+  // the search hides is still a place a move can land on.
+  let initQuery = "";
   // ---- the tag filter (the row at the top of the pane) ------------------------------------------------------------
   // EVERY TAG IS PRESSED AT DEFAULT, which is exactly why the default is NOT a Set holding every id: `null` means
   // "all of them", so a tag created a minute later is pressed too without anyone adding it. A Set holds the reader's
@@ -5075,6 +5080,55 @@
     return words.every((word) => hay.includes(word));
   }
 
+  // ---- the active list's search: ONE field over the title, the description and the tag words -----------------------
+  // THE RULE IS THE LINKS TAB'S (public/core/link-search.js), not a second matcher: `patternFor` compiles the query
+  // (`*` is the only wildcard, everything else is literal, the comparison is case-insensitive) and `rowMatches`
+  // reads it against the fields named here. What is initiative-shaped is only the RECORD - a card carries tag
+  // OBJECTS, so the searchable words are each tag's ident and name, the two strings its chip and tooltip already
+  // show. The Links tab defaults to its own four fields; this tab names its three and shares the rule.
+  const INIT_FIND_FIELDS = ["title", "description", "tags"];
+  const initFindApi = () => globalThis.wtLinkSearch || null;
+  function initFindRow(init, tags) {
+    const words = (Array.isArray(tags) ? tags : []).map((tag) => `${String(tag?.ident || "")} ${String(tag?.name || "")}`);
+    return {
+      title: String(init?.title || ""),
+      description: String(init?.description || ""),
+      tags: words.join(" "),
+    };
+  }
+  function initFindMatch(init, query, tags) {
+    const api = initFindApi();
+    if (!api) return true;
+    const re = api.patternFor(query);
+    if (!re) return true;
+    return api.rowMatches(initFindRow(init, tags), re, INIT_FIND_FIELDS);
+  }
+  // THE COUNT BESIDE THE BOX is a result count, not a total: "3 of 12 initiatives" while a query is on, "12
+  // initiatives" at rest - the Links tab's own reading of the same line. A total of zero is its own answer, never
+  // "0 of 0".
+  function initFindCountText(shown, total, query) {
+    const n = Math.max(0, Number(shown) || 0);
+    const all = Math.max(0, Number(total) || 0);
+    const noun = `initiative${all === 1 ? "" : "s"}`;
+    return String(query || "").trim() ? `${n} of ${all} ${noun}` : `${all} ${noun}`;
+  }
+  // THE FILTERED-EMPTY LIST IS NOT AN EMPTY BOARD. The cards exist and one narrowing - the search, the tag filter,
+  // or both - is hiding them; the sentence names WHICH and where the word was looked for, and the way back is on the
+  // block rather than in a hint. The tag-only case keeps its own block (data-init-tagempty) because it has its own
+  // verified wording; this one is drawn whenever a query is the thing that left nothing.
+  function initFindEmptyHtml({ query = "", tagLabel = "", total = 0, tagFiltering = false } = {}) {
+    const q = String(query || "").trim();
+    const n = Math.max(0, Number(total) || 0);
+    const cards = `${n} active initiative${n === 1 ? "" : "s"}`;
+    const hides = `the search is hiding ${n === 1 ? "it" : "them"}`;
+    const both = tagFiltering ? ", together with the tag filter" : "";
+    return `<div class="as-empty init-empty" data-init-findempty>
+        <h5>${esc(`no active initiative matches "${q}"${tagFiltering && tagLabel ? ` and carries ${tagLabel}` : ""}`)}</h5>
+        <p class="init-empty-copy">${esc(`${cards} ${n === 1 ? "exists" : "exist"} - ${hides}${both}. The search reads titles, descriptions and tags, case-insensitively, and * matches any run of characters.`)}</p>
+        <div class="as-actions"><button type="button" data-init-findclear>Clear the search</button>${tagFiltering ? `<button type="button" data-init-tagclear>Clear the tag filter</button>` : ""}</div>
+      </div>`;
+  }
+
   // ---- the board's tags: the chips a card draws, the filter row and the registry editor ---------------------------
   // THE REGISTRY RIDES THE PANE'S ONE READ (GET /api/initiatives -> `tags`), so nothing here fetches it separately: a
   // tag write answers the registry alone (routes/initiatives.js), which is enough to repaint every chip because a card
@@ -5455,6 +5509,7 @@
     "data-init-refresh", "data-init-task-card", "data-init-tasks-more", "data-init-assistant", "data-init-create",
     "data-init-save", "data-init-cancel", "data-init-field", "data-init-about", "data-init-density",
     "data-init-up", "data-init-down", "data-init-archive", "data-init-restore", "data-init-filter", "data-init-search",
+    "data-init-find", "data-init-findclear",
     "data-init-notesave", "data-init-noteeditsave", "data-init-noteedit", "data-init-notedel", "data-init-notecancel",
     "data-init-notes-fold",
     // The links section (row 742): its fold, its Add and Save/Cancel, each row's Edit and Delete, and the two arrows -
@@ -5690,7 +5745,15 @@
     const tagSel = initTagSelected();
     const tagFiltering = initTagFilterActive();
     const tagMatch = (init) => !tagFiltering || wtInitiativeFold.tagFilterMatch(init.tagIds, tagSel, initTagMode);
-    const activeShown = list.filter(tagMatch);
+    // THE SEARCH COMPOSES WITH THE TAGS (row 890), never replaces them: `activeShown` is the active list narrowed by
+    // BOTH, in the list's stored order. The search reads the card's title, description and tag words through the
+    // Links tab's matcher (`initFindMatch`), and the tag row below keeps its own any/all meaning. A hidden card is
+    // only hidden from the VIEW: `activePlaces` carries each card's real index for the arrow fallback, and the
+    // server's `position` (used first by `initCardHtml`) is untouched, so a ctrl move still names a real place.
+    const findNarrowed = Boolean(String(initQuery || "").trim());
+    const findMatch = (init) => initFindMatch(init, initQuery, initTagsFor(init));
+    const activeShown = list.filter(tagMatch).filter(findMatch);
+    const activePlaces = new Map(list.map((init, at) => [init, at]));
     const archivedShown = archivedAll.filter((init) => initArchivedMatches(init, initSearch) && tagMatch(init));
     const showingArchived = initView === "archived";
     const storeLine = unreadable
@@ -5730,13 +5793,18 @@
       : "";
     // THE FILTER HID EVERYTHING, which is not the same fact as no initiatives at all: the cards exist, the row above
     // is narrowing them out, and the one thing the reader needs is the way back. It names what is being shown ("any of
-    // SSO, DMR") rather than "no results", because the second reads as an empty board.
-    const emptyFiltered = !showingArchived && list.length && !activeShown.length
+    // SSO, DMR") rather than "no results", because the second reads as an empty board. A QUERY IS ITS OWN EMPTY BLOCK
+    // (row 890, `initFindEmptyHtml`), drawn below when the search is what left nothing - so the tag-only wording
+    // that this pane's verifier pins is unchanged.
+    const emptyFiltered = !showingArchived && list.length && !activeShown.length && tagFiltering && !findNarrowed
       ? `<div class="as-empty init-empty" data-init-tagempty>
           <h5>no active initiative carries ${esc(initTagSelectionLabel())}</h5>
           <p class="init-empty-copy">${list.length} active initiative${list.length === 1 ? "" : "s"} exist and the tag filter is hiding ${list.length === 1 ? "it" : "them"} - press a tag back on, switch to any, or clear the filter.</p>
           <div class="as-actions"><button type="button" data-init-tagclear>Clear the tag filter</button></div>
         </div>`
+      : "";
+    const emptySearched = !showingArchived && list.length && !activeShown.length && findNarrowed
+      ? initFindEmptyHtml({ query: initQuery, tagLabel: initTagSelectionLabel(), total: list.length, tagFiltering })
       : "";
     const tier = initDoc.tier && initDoc.tier.id ? initDoc.tier : { id: "all", label: "ask me for everything", hint: "every create, edit, attach and detach waits for your answer" };
     const focusToken = initFocusToken(host);
@@ -5776,6 +5844,16 @@
           </div>
           ${showingArchived ? `<input type="search" class="init-search" data-init-search placeholder="search archived titles and descriptions" aria-label="search the archived initiatives - a word from a title or a description finds it" spellcheck="false" autocomplete="off" value="${esc(initSearch)}">` : ""}
         </div>
+        ${/* THE ACTIVE LIST'S SEARCH (row 890), above the tag row and above every card: ONE field over the card's
+             title, description and tag words, read by the Links tab's own matcher, with the live count and the x.
+             The archived view keeps its own box above, because its search is a different question (every word of the
+             query in the title or the description) and the two must not silently overwrite one another. The row is
+             drawn in the active view only: switching lists never eats a query. */ ""}
+        ${showingArchived ? "" : `<div class="init-searchrow" data-init-findrow>
+          <input type="search" class="init-search" data-init-find value="${esc(initQuery)}" spellcheck="false" autocomplete="off" placeholder="search title, description or tags" aria-label="search the initiatives - a word from the title, the description or a tag finds it" title="a case-insensitive contains over each card's title, its description, and every tag's ident and name - * matches any run of characters">
+          <span class="init-searchcount" data-init-findcount title="${esc(`the search reads each card's title, description and tag words - ${activeShown.length} of ${list.length} drawn`)}">${esc(initFindCountText(activeShown.length, list.length, initQuery))}</span>
+          <button type="button" class="init-mini init-searchclear" data-init-findclear aria-label="clear the initiative search" title="clear the search - Escape in the box does the same"${findNarrowed ? "" : " disabled"}>✕</button>
+        </div>`}
         ${/* THE TAG FILTER ROW, at the top of the pane and above every card: one toggle per tag (all of them pressed at
              rest), the any/all switch beside them, a visible Clear and the way into the registry editor. It sits UNDER
              the Active/Archived switch and composes WITH it and with the archived search rather than replacing either:
@@ -5785,19 +5863,26 @@
           ${storeLine}
           <p class="as-help init-tier" data-init-tier="${esc(tier.id)}">Initiative and wave changes: <b>${esc(tier.label)}</b> - ${esc(tier.hint)}. Settings, Board tab changes the level.</p>
           ${initErr ? `<span class="as-hint init-read">read failed: ${esc(initErr)}${esc(initRetryReason())}</span>` : ""}
-          ${tagFiltering && !showingArchived && activeShown.length && activeShown.length !== list.length ? `<span class="as-hint init-tagcount" data-init-tagcount>showing ${activeShown.length} of ${list.length} active - the tag filter is ${esc(initTagSelectionLabel())}</span>` : ""}
+          ${(tagFiltering || findNarrowed) && !showingArchived && activeShown.length && activeShown.length !== list.length
+            ? `<span class="as-hint init-tagcount" data-init-tagcount>showing ${activeShown.length} of ${list.length} active - ${
+                findNarrowed
+                  ? `the search${tagFiltering ? ` and the tag filter (${esc(initTagSelectionLabel())})` : ""} is narrowing`
+                  : `the tag filter is ${esc(initTagSelectionLabel())}`
+              }</span>`
+            : ""}
         </div>
         ${newForm}
       </div>
       ${empty}
       ${emptyFiltered}
+      ${emptySearched}
       ${showingArchived
         ? archivedAll.length
           ? archivedShown.length
             ? archivedShown.map(initArchivedCardHtml).join("")
             : `<div class="as-empty init-empty" data-init-noarch>nothing archived matches ${esc(initSearch ? `"${initSearch}"` : "")}${initSearch && tagFiltering ? " and " : ""}${tagFiltering ? esc(initTagSelectionLabel()) : ""} - the search reads titles and descriptions, and the tag filter is applied to this list too</div>`
           : `<div class="as-empty init-empty" data-init-noarch>nothing is archived yet - open an initiative and its card carries Archive. A wave or a task that is still open refuses the move; a clean one goes away with its trees, waves and task links untouched, and Restore brings it back to its place.</div>`
-        : activeShown.map((init, at) => initCardHtml(init, at, list.length)).join("")}`;
+        : activeShown.map((init, at) => initCardHtml(init, activePlaces.get(init) ?? at, list.length)).join("")}`;
     // THE READER'S PLACE IS CARRIED ACROSS THE REPAINT, on the ROW they were looking at and not on the old
     // scrollTop. This pane is rebuilt from a poll, and a rebuild is not a no-op for the content above the reader: a
     // task row is filed or retires out of an open fold, a relative stamp crosses a minute and rewraps a line. A
@@ -6348,6 +6433,16 @@
         renderAssistantInitiatives(true);
         return;
       }
+      // THE SEARCH'S x (row 890): one press empties the query, repaints the whole active list and puts the caret back
+      // in the box, so the next search is typed without reaching for the mouse. Escape in the box does the same.
+      const findClear = e.target && e.target.closest ? e.target.closest("[data-init-findclear]") : null;
+      if (findClear) {
+        e.preventDefault();
+        initQuery = "";
+        renderAssistantInitiatives(true);
+        host.querySelector("[data-init-find]")?.focus({ preventScroll: true });
+        return;
+      }
       // THE TAG FILTER AND THE REGISTRY EDITOR, answered before the press rule for two reasons that are the arrows':
       // the filter row sits OUTSIDE every card (so the rule would stop at "outside"), while the +N chip and the apply
       // picker sit INSIDE one (so the rule would call them "self" and hand them to a list that knows none of them).
@@ -6816,6 +6911,21 @@
       e.preventDefault();
       void openTaskRef(String(card.dataset.initTaskOwn || ""), String(card.dataset.initTaskCard || ""));
     });
+    // ESCAPE CLEARS THE SEARCH, AND ONLY FROM ITS OWN BOX (row 890). The key is answered when the caret is in the
+    // initiative search: the query goes, the list is repainted whole, and the caret stays in the box for the next
+    // word. A key pressed in ANOTHER field of this pane - the archived search, a note, a link form, a tag form - is
+    // that field's, so this branch never reaches into it. The press is stopped here rather than bubbling to the
+    // rail's own Escape, which would close the whole float under a reader who only meant to clear a search.
+    host.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const box = e.target && e.target.closest ? e.target.closest("[data-init-find]") : null;
+      if (!box || !String(initQuery || "").trim()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      initQuery = "";
+      renderAssistantInitiatives(true);
+      host.querySelector("[data-init-find]")?.focus({ preventScroll: true });
+    });
     // The words are kept outside the DOM: a snapshot repaints the card under the caret, and a draft the painter cannot
     // read back would erase what the reader had typed.
     // THE OPEN WAVE FORM'S DRAFT. Typing in it must survive the snapshot repaint, so the value goes into `waveForm`
@@ -6853,6 +6963,25 @@
       return false;
     };
     host.addEventListener("input", (e) => {
+      // THE ACTIVE LIST'S SEARCH (row 890). Same shape as the archived box below - filter in the page, repaint the
+      // list under the box, put the caret back where it was - and a separate branch because the two boxes mean
+      // different things and neither may write the other's words. `initTyping()` already holds a poll repaint while
+      // the caret is in a field, so a keystroke is never lost between renders.
+      const find = e.target && e.target.closest ? e.target.closest("[data-init-find]") : null;
+      if (find) {
+        initQuery = String(find.value ?? "");
+        renderAssistantInitiatives(true);
+        const again = host.querySelector("[data-init-find]");
+        if (again) {
+          again.focus({ preventScroll: true });
+          try {
+            again.setSelectionRange(again.value.length, again.value.length);
+          } catch {
+            /* a browser that refuses the range leaves the caret where it is */
+          }
+        }
+        return;
+      }
       // THE ARCHIVED SEARCH (row 297). It filters in the page, over the document already read, and repaints the list
       // under the box; the box is put back with focus and the caret at the end, because a repaint replaces the input
       // node it was typed into. A poll repaint is already held while a field has the caret (initTyping), so the words

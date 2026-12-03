@@ -794,6 +794,18 @@
 }
 #as-initiatives .init-search::placeholder { color: var(--tab-ink-3); }
 #as-initiatives .init-search:focus-visible { outline: none; border-color: var(--tab-accent); }
+/* THE ACTIVE LIST'S SEARCH ROW (row 890): the one field over title, description and tag words, the live result
+   count, and the clear-x. The input reuses .init-search above - the archived view's box is the same control - and
+   the row sits above the tag filter, so the first narrowing a reader reaches for is also the first one drawn. */
+#as-initiatives .init-searchrow { display: flex; align-items: center; gap: var(--tab-s2); margin: 0 0 var(--tab-s2); }
+#as-initiatives .init-searchrow .init-search { flex: 1 1 auto; min-width: 0; }
+#as-initiatives .init-searchcount { flex: 0 0 auto; font-size: var(--tab-fs-meta); color: var(--tab-ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#as-initiatives .init-searchclear { flex: 0 0 auto; min-width: var(--tab-control); }
+#as-initiatives .init-searchclear[disabled] { opacity: 0.4; }
+/* ONE x, NOT TWO. A type="search" box gets the browser's own cancel button, and this row already draws the pane's
+   clear control beside the count; the native one would sit inside the field and clear the box without the press
+   that puts the caret back, so it is hidden here and nowhere else. */
+#as-initiatives .init-searchrow .init-search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 /* ---- AN ARCHIVED CARD ---------------------------------------------------------------------------- */
 /* The plate, not the ledger row: an archived initiative is out of the list and is drawn as one self-contained card,
    with its counts, the stamp that says who put it away, and the one control that matters. The description is clamped

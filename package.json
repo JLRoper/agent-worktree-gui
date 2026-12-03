@@ -98,6 +98,7 @@
     "verify:chart-turnover-cut": "node tools/verify-chart-turnover-cut.mjs",
     "verify:chart-edges": "node tools/verify-chart-edges.mjs",
     "verify:initiatives-tab": "node tools/verify-initiatives-tab.mjs",
+    "verify:initiatives-search": "node tools/verify-initiatives-search.mjs",
     "verify:initiatives-order": "node tools/verify-initiatives-order-archive.mjs",
     "verify:initiatives-scroll": "node tools/verify-initiatives-scroll.mjs",
     "verify:initiatives-creep": "node tools/verify-initiatives-creep.mjs",
