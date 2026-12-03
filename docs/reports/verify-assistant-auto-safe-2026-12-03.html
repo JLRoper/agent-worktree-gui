@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>verify-assistant: the auto-safe reply, delivered and measured</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  .meta code, code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; }
+  code { background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 13px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>verify-assistant: the auto-safe reply, delivered and measured</h1>
+  <p class="meta">
+    Frozen at <code>agent-worktree-gui</code> version 1.223.3, branch
+    <code>20261203_0618_KEY-741984_verifyAssistantRed</code>, PR #1099 merged as
+    <code>d8c38b9</code> onto main <code>5c4230f</code>, 2026-12-03. The red was proved on a clean
+    <code>git archive</code> export of the tip this branch was cut from (<code>d96e85c5</code>, package
+    1.223.2; the first export was <code>efbaa3b7</code>, which differs only in CHANGELOG.md and carries
+    the same <code>tools/verify-assistant.mjs</code>, blob <code>167ae3fa</code>).
+  </p>
+
+  <div class="card summary">
+    <p><strong>Result: the auto-safe section is <span class="pass">green</span> and the tool exits 0.</strong>
+    Before: <code>FAIL auto-safe sends the assistant's own reply - 0 !== 1</code>, then
+    <code>TypeError: Cannot read properties of undefined (reading 'origin')</code> at
+    <code>tools/verify-assistant.mjs:365</code>, exit <strong>1</strong>. After: <strong>159 ok, 0 FAIL,
+    exit 0</strong>, on three consecutive runs in the tree and on a clean export of the merged
+    <code>origin/main</code>. The loop sections were green before and are green after. No product code
+    changed: the harness had drifted from the code it drives, and the crashed run had been hiding three
+    more drifts behind line 365.</p>
+    <table>
+      <tr><th>Section</th><th>Before (origin/main d96e85c5)</th><th>After (1.223.3)</th></tr>
+      <tr><td>auto-safe reply</td><td class="fail">FAIL, then TypeError at :365</td><td class="pass">3 checks ok</td></tr>
+      <tr><td>loop, alert escalation</td><td class="pass">2 checks ok</td><td class="pass">2 checks ok</td></tr>
+      <tr><td>whole tool</td><td class="fail">exit 1, stopped at :365</td><td class="pass">159 ok, 0 fail, exit 0</td></tr>
+    </table>
+  </div>
+
+  <h2>The red, and the line that caused it</h2>
+  <p>
+    The failing assertion is right: at <code>auto-safe</code> autonomy the assistant's own <code>TO</code>
+    line must reach the store as a job tagged <code>assistant-reply</code>. What the fixture fed it was a
+    job whose <code>cwd</code> is a fabricated path that exists on no host. Since commit
+    <code>69d10e3c</code> ("a reply never starts a run in a tree that is not its own"), the delivery asks
+    <code>lib/own-tree.js</code> <code>replyTree</code> first
+    (<code>lib/assistant.js:6958</code>), and a path that is not a tree of its own is refused by name
+    (<code>lib/assistant.js:6960-6964</code>) before <code>jobs.create</code> is ever called:
+  </p>
+  <pre><code>reply into wtgui-worker-b refused: its tree ... is not a tree of its own any more
+(its tree is gone) - nothing was sent and no run was started.</code></pre>
+  <p>
+    That is the <code>reply-tree-refused</code> journal line a scratch probe printed for the exact fixture.
+    <code>created.length</code> therefore stayed 0, the <code>0 !== 1</code> failed, and the next line
+    dereferenced <code>created[0]</code> and threw. The wake path was never reached with a tree that can
+    exist, so this was not a defect in the wake path.
+  </p>
+
+  <h3>The drift commit touched the guard and its tests, but not this gate</h3>
+  <p>
+    <code>69d10e3c</code> changed <code>lib/assistant.js</code>, <code>lib/own-tree.js</code>,
+    <code>server.js</code>, <code>package.json</code>, added <code>test/reply-tree.test.js</code> and
+    extended <code>tools/verify-restart-idempotence.mjs</code>. <code>tools/verify-assistant.mjs</code> was
+    not in its file list, so the one gate whose fixture is a bare fabricated cwd kept asserting a delivery
+    the code had started refusing. The loop sections passed because they never deliver a <code>TO</code>.
+  </p>
+
+  <h2>What changed in the harness</h2>
+  <table>
+    <tr><th>Where</th><th>Drift</th><th>Fix</th></tr>
+    <tr>
+      <td><code>tools/verify-assistant.mjs:112-131</code></td>
+      <td>The delivery fixture had no tree on disk.</td>
+      <td><code>initRepo</code> creates one scratch repository in the harness temp dir; the auto-safe thread
+      points <code>cwd</code>, <code>worktreePath</code> and <code>projectPath</code> at it. No commit is
+      needed: <code>ownTree</code> only asks git which directory answers for the path.</td>
+    </tr>
+    <tr>
+      <td><code>tools/verify-assistant.mjs:388-401</code></td>
+      <td>The 20 ms timer raced an async delivery that now awaits a git spawn, and <code>created[0]</code>
+      was dereferenced unguarded.</td>
+      <td><code>await a.harvest(...)</code> waits for the <code>TO</code> the turn carried
+      (<code>lib/assistant/apply.js:913</code> returns one promise for the turn). The assertions read
+      <code>sent[0]?.origin</code>, so a future refusal prints a FAIL line instead of a TypeError, and a
+      third check proves the reply runs in the tree (<code>sent[0]?.cwd</code>).</td>
+    </tr>
+    <tr>
+      <td><code>tools/verify-assistant.mjs:388</code></td>
+      <td>An earlier section's sentry can tick into the shared <code>created</code> sink during an await
+      (it wakes its own open loop alert as <code>assistant-wake</code>).</td>
+      <td>The assertions name <code>origin.kind === "assistant-reply"</code>: the property is still "one
+      reply was sent" and "draft mode sent none", not "the store was asked for nothing by anyone".</td>
+    </tr>
+    <tr>
+      <td><code>tools/verify-assistant.mjs:436-448</code></td>
+      <td>A cutting <code>SPAWN</code> with no <code>KIND</code> is refused by name since the 2026-12-01
+      reader decision (<code>lib/assistant/apply.js:790-814</code>), and the parsed shape gained
+      AS/ROW/FROM/EPHEMERAL and promptClipped/lineLength.</td>
+      <td>Every fixture that expects a cut states <code>KIND implementation</code>; the parse check names
+      target/existing/kind/prompt instead of deep-equal against the old object.</td>
+    </tr>
+    <tr>
+      <td><code>tools/verify-assistant.mjs:601-612</code></td>
+      <td>The leftover rule refuses a path that is not a worktree any more
+      (<code>lib/own-tree.js:104</code>, <code>treeOnDisk</code>), and <code>jobTreePath</code> answers a
+      run's own <code>cwd</code> before its <code>worktreePath</code> (<code>lib/job-trees.js:54-63</code>).
+      The fixture dirs were plain directories and the jobs set only <code>worktreePath</code>, so the rule
+      skipped before judging: 7 FAILs.</td>
+      <td>The fixture dirs are real repositories and the jobs carry <code>cwd</code> as a production job
+      does. The section is green, and the rule is actually exercised.</td>
+    </tr>
+  </table>
+
+  <h2>Evidence: commands and what they answered</h2>
+  <table>
+    <tr><th>Command</th><th>Where</th><th>Answer</th></tr>
+    <tr>
+      <td><code>node tools/verify-assistant.mjs</code></td>
+      <td>clean archive of <code>d96e85c5</code> (1.223.2)</td>
+      <td class="fail">exit 1; FAIL 0 !== 1; TypeError at :365; loop sections ok</td>
+    </tr>
+    <tr>
+      <td><code>node tools/verify-assistant.mjs</code></td>
+      <td>this branch, 1.223.3, three runs</td>
+      <td class="pass">exit 0, 159 ok, 0 FAIL each time</td>
+    </tr>
+    <tr>
+      <td><code>node tools/verify-assistant.mjs</code></td>
+      <td>clean archive of merged <code>origin/main</code> <code>5c4230f</code></td>
+      <td class="pass">exit 0, 159 ok, 0 FAIL; auto-safe section 3 ok</td>
+    </tr>
+    <tr>
+      <td><code>node --test test/reply-tree.test.js</code></td>
+      <td>this branch</td>
+      <td class="pass">6 tests, 6 pass, 0 fail</td>
+    </tr>
+    <tr>
+      <td><code>node --test test/spawn-kind.test.js</code></td>
+      <td>this branch</td>
+      <td class="pass">7 tests, 7 pass, 0 fail</td>
+    </tr>
+    <tr>
+      <td><code>node --test test/assistant-alerts-owners.test.js</code></td>
+      <td>this branch</td>
+      <td class="pass">11 tests, 11 pass, 0 fail</td>
+    </tr>
+    <tr>
+      <td><code>node --test test/assistant-event-wakes.test.js</code></td>
+      <td>this branch</td>
+      <td class="pass">4 tests, 4 pass, 0 fail</td>
+    </tr>
+    <tr>
+      <td><code>npm run verify:row-chips</code></td>
+      <td>this branch</td>
+      <td class="pass">101 checks, 0 failed</td>
+    </tr>
+    <tr>
+      <td><code>node tools/absolute-paths.mjs</code></td>
+      <td>this branch</td>
+      <td class="pass">clean, 2996 tracked files, none new</td>
+    </tr>
+    <tr>
+      <td><code>node tools/version.mjs check</code></td>
+      <td>HEAD 1.223.3 vs origin/main 1.223.2</td>
+      <td class="pass">ok, strictly above the base</td>
+    </tr>
+  </table>
+
+  <h2>The auto-safe section, as it now reads</h2>
+  <pre><code>the assistant's own actions: draft by default, sent only when allowed
+  ok   draft mode turns a TO line into a draft alert, not a reply
+  ok   draft mode sent nothing
+  ok   NOTE and WATCH lines were carried out
+  ok   auto-safe sends the assistant's own reply
+  ok   the reply is tagged as the assistant's
+  ok   and it runs in the thread's own tree, which is what the delivery checked</code></pre>
+
+  <h2>What was not done</h2>
+  <ul>
+    <li>No product code changed. The reply guard, the busy refusal, the KIND refusal and the leftover
+    rule are all measured as they are; the fixtures moved to meet them.</li>
+    <li>The full suite was not run: the row asks for the tool end to end and targeted tests on what the
+    harness drives, and names no full run.</li>
+    <li>The wake path itself was not touched. It is exercised by <code>test/assistant-event-wakes.test.js</code>
+    (4 pass) and by the wake sections of this gate, which stayed green throughout.</li>
+    <li>The assertion was not loosened. "auto-safe sends the assistant's own reply" still requires exactly
+    one reply job with <code>origin.kind = assistant-reply</code>, and now also requires it to run in the
+    thread's tree.</li>
+  </ul>
+
+  <footer>
+    Landing: PR #1099, merge <code>d8c38b9</code>, tag <code>v1.223.3</code>, main <code>5c4230f</code>.
+    This page is frozen at that version; a later main is a new page, never an edit to this one.
+  </footer>
+</main>
+</body>
+</html>
