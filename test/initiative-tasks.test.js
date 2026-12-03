@@ -108,7 +108,10 @@ test("one assistant's fold lists every queue row on this initiative's trees, new
   // The second assistant's list is its own: a parked row with no clock sorts after the queued one that has one.
   const builder = oneAssistant(doc, "init_a", "assistant-2");
   assert.deepEqual(builder.taskRows.map((r) => r.id), [11, 9]);
-  assert.deepEqual(builder.counts, { queued: 1, running: 0, done: 0, parked: 1 });
+  // The route writes FIVE counts, one pass (docs/queue-row-model.md): `ready` is the fifth, and a fixture with no
+  // ready row pins it at zero while still holding the whole object exact - a key the route stopped writing, or one it
+  // gained, both fail this deepEqual. The nonzero side is pinned end to end by test/initiatives-route.test.js.
+  assert.deepEqual(builder.counts, { queued: 1, running: 0, ready: 0, done: 0, parked: 1 });
 });
 
 test("a task with no initiative link never appears under an initiative", () => {
