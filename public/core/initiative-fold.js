@@ -12,8 +12,10 @@
 //     here so it can be tested without a browser: the layout says where line two ends, this backs that offset up to
 //     a whole word.
 //   * THE PER-ASSISTANT STRIP is four chips in a fixed order, zeros included, because a strip that grew a chip when
-//     a count stopped being zero would shift the row sideways every time work moved. The order, the labels and the
-//     tones are one list here, so the pane cannot draw three of them and forget the fourth.
+//     a count stopped being zero would shift the row sideways every time work moved. The fifth state the route
+//     counts - ready - is the one exception, drawn only while it has work, because a zero ready chip would widen
+//     every strip for a state most rows never enter. The order, the labels and the tones are one list here, so the
+//     pane cannot draw three of them and forget the fourth.
 //
 // Published on globalThis as `wtInitiativeFold`, loaded as a classic script by public/index.html (before
 // assistant.js) and imported by test/initiative-fold.test.js - the same load contract public/core/search-dismiss.js
@@ -104,35 +106,57 @@
   // ---- the per-assistant strip --------------------------------------------------------------------
   // The order a task moves through, which is also the order the reader reads the strip in: queued first because it
   // is the state before running. `tone` is the chip class the panel already has for that state - running `good`,
-  // parked `warn`, and nothing new: a fourth colour for the state that has not started yet would make the strip
-  // read as four different things instead of one count of four buckets.
+  // parked `warn`, and nothing new for the two quiet states: a fourth colour for the state that has not started yet
+  // would make the strip read as four different things instead of one count of four buckets.
+  //
+  // READY IS THE FIFTH, AND THE ONE CHIP DRAWN ONLY WHEN IT HAS A COUNT. The queue's five states are queued,
+  // running, ready, parked and done (lib/assistant/queue.js), and ready is the row whose work is finished and whose
+  // branch is pushed with an open, mergeable pull request - waiting on a reviewer, not on a run. A zero ready chip
+  // would widen every strip on the tab for a state most rows never enter, so a strip with no ready work keeps the
+  // four always-drawn chips and a strip with ready work draws all five; the chips then add up to the task count the
+  // row shows, which the four-chip strip could not do while it dropped the ready bucket. Its blue is the Links
+  // classifier's own ready literal (public/core/link-kind.js `READY_TONE`), asked for at draw time because that
+  // module loads after this one: the same word paints one colour on both surfaces.
   const COUNT_CHIPS = Object.freeze([
     { key: "queued", label: "queued", tone: "", what: "queued on this initiative's worktrees - filed and not started yet" },
     { key: "running", label: "running", tone: "good", what: "running on this initiative's worktrees, right now" },
+    { key: "ready", label: "ready", tone: "is-ready", optional: true, what: "ready on this initiative's worktrees - finished work waiting on a reviewer, not on a run" },
     { key: "done", label: "completed", tone: "", what: "completed on this initiative's worktrees" },
     { key: "parked", label: "parked", tone: "warn", what: "parked on this initiative's worktrees - waiting on something outside the assistant" },
   ]);
 
   /**
-   * The four chips, in order, always four: a zero is drawn as a zero rather than left out, so the strip never
-   * shifts sideways as work moves between the states.
+   * The chips, in order: four always, five when the ready count is above zero.
+   *
+   * A zero among the four is drawn as a zero rather than left out, so those columns never shift sideways. A zero
+   * ready is left out, per the reader's rule: five chips when ready is counted, four when it is not. `style` is the
+   * chip's own ink when it has one - only ready does, and only while it is drawn.
    */
   function countChips(counts) {
     const c = counts || {};
-    return COUNT_CHIPS.map((chip) => {
-      const n = Math.max(0, Math.floor(Number(c[chip.key]) || 0));
-      const tone = n ? chip.tone : "";
-      return {
-        key: chip.key,
-        label: chip.label,
-        count: n,
-        zero: n === 0,
-        tone,
-        cls: `chip${tone ? ` ${tone}` : ""}${n ? "" : " is-zero"}`,
-        text: `${n} ${chip.label}`,
-        title: `${n} task${n === 1 ? "" : "s"} ${chip.what}`,
-      };
-    });
+    const readyInk = () => {
+      const classifier = root.wtLinkKind;
+      const tone = classifier && classifier.READY_TONE;
+      return tone && tone.color ? String(tone.color) : "";
+    };
+    return COUNT_CHIPS
+      .map((chip) => ({ chip, n: Math.max(0, Math.floor(Number(c[chip.key]) || 0)) }))
+      .filter(({ chip, n }) => !chip.optional || n > 0)
+      .map(({ chip, n }) => {
+        const tone = n ? chip.tone : "";
+        const ink = chip.key === "ready" && n ? readyInk() : "";
+        return {
+          key: chip.key,
+          label: chip.label,
+          count: n,
+          zero: n === 0,
+          tone,
+          cls: `chip${tone ? ` ${tone}` : ""}${n ? "" : " is-zero"}`,
+          style: ink ? `color:${ink}` : "",
+          text: `${n} ${chip.label}`,
+          title: `${n} task${n === 1 ? "" : "s"} ${chip.what}`,
+        };
+      });
   }
 
   // ---- the exact tasks, under one assistant --------------------------------------------------------

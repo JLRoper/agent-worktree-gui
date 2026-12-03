@@ -100,6 +100,13 @@
     unknown: { color: "#7f8a9a", background: "#10151c", border: "#232a36", dashed: true },
   };
 
+  // ---- the ready blue, named once -----------------------------------------------------------------
+  // A `ready` task is finished work waiting on a reviewer, and the Initiatives pane already paints that state in
+  // this literal (initiatives.css `--tab-ready`): the ticket chip above wears it because a ticket is the thing a
+  // reader can pick up. The per-assistant strip's fifth count chip counts exactly that state, so it asks for this
+  // entry by name rather than declaring a second blue. The alias adds no key to TONES: the four kinds stay four.
+  const READY_TONE = TONES.ticket;
+
   const keyOf = (kind) => String(kind == null ? "" : kind).trim().toLowerCase();
 
   // The tone for a stored value, with the unknown fallback `labelOf` has: a foreign kind is not a fifth colour.
@@ -116,5 +123,5 @@
     return `color:${tone.color};background:${tone.background};${border}`;
   }
 
-  root.wtLinkKind = { KINDS, LABELS, TONES, kindOf, labelOf, toneOf, chipStyle };
+  root.wtLinkKind = { KINDS, LABELS, TONES, READY_TONE, kindOf, labelOf, toneOf, chipStyle };
 })(globalThis);

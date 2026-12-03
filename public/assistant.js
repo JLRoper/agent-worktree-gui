@@ -3862,11 +3862,14 @@
   // ONE ASSISTANT BESIDE ITS COUNTS, AND THE FOLD THAT OPENS ITS EXACT TASKS.
   // Four chips, in the order a task moves through them - queued, running, completed, parked - and all four always
   // drawn, zeros included: a strip that grew a chip the moment a count stopped being zero would shift the row
-  // sideways every time work moved between the states. The order, the labels, the tones and the zero-marking are one
-  // rule in public/core/initiative-fold.js (with a test beside it), so the strip cannot be drawn here with three of
-  // the four or with a colour the rest of the panel does not use.
+  // sideways every time work moved between the states. The fifth state the route counts - ready, work finished and
+  // waiting on a reviewer - is the one exception: it is drawn only while it has a count, so a ready-only initiative
+  // shows one chip beside its task count of 1 instead of none, and a strip with no ready work keeps its four. The
+  // order, the labels, the tones and the zero-marking are one rule in public/core/initiative-fold.js (with a test
+  // beside it), so the strip cannot be drawn here with three of the four or with a colour the rest of the panel does
+  // not use - and the ready chip's ink is that module's, from the Links classifier's own map.
   // The counts come from the same queue read that feeds every other surface: GET /api/initiatives counts the rows
-  // whose state is queued in the same pass it counts the other three.
+  // whose state is queued in the same pass it counts the other four.
   //
   // THE FOLD BESIDE THE NAME is a real button with the same chevron the tab's other folds use, and `aria-expanded`
   // says which way it goes. It sits inside the initiative card, so the card's press rule answers it as a control that
@@ -3877,7 +3880,7 @@
     const running = Number(c.running) || 0;
     const chips = wtInitiativeFold
       .countChips(c)
-      .map((chip) => `<span class="${chip.cls}" title="${esc(chip.title)}">${chip.text}</span>`)
+      .map((chip) => `<span class="${chip.cls}"${chip.style ? ` style="${esc(chip.style)}"` : ""} title="${esc(chip.title)}">${chip.text}</span>`)
       .join("");
     const who = String(a.name || a.id);
     // THE INITIATIVE, NAMED BY THE TITLE THE CARD SHOWS. The press writes the reader's question with this exact string -
