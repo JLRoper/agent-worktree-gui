@@ -2893,6 +2893,14 @@ const PREFIX_MOUNTS = [
     handles: createLinksRoutes({
       links,
       initiatives,
+      // A LINK THAT NAMES A TASK reads its owner HERE, from that assistant's queue, on every GET: the name, the role
+      // label and the row's state are never stored on the link. The adapter is written against the module-level
+      // `assistant` rather than capturing it, because the routes are mounted before the manager finishes booting and a
+      // read that arrives during that window must answer "no owner" instead of throwing.
+      owners: {
+        taskHolders: (id) => (assistant && typeof assistant.taskHolders === "function" ? assistant.taskHolders(id) : []),
+        taskOwnerOf: (own, id) => (assistant && typeof assistant.taskOwnerOf === "function" ? assistant.taskOwnerOf(own, id) : null),
+      },
       getConfig: () => config,
       sendJson,
       readBody,
