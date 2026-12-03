@@ -56,6 +56,22 @@ trees, the queue files name each child's thread and state, and the job store ans
 `assembly` is the ONE branch that lands, and `roundOwesAssembly` refuses a close while it is owed. That gate is
 unchanged.
 
+## The row's run budget
+
+A row may state `budget`: the run's wall-clock budget in whole seconds, filed and edited through the same doors as the
+rest of the row (`add`, `edit`) and drawn as a `budget Ns` pill on the card's head when it names one. It is carried onto
+the job at the cut as the job's `budget`, which is the number sent to the gateway as `run_budget` and the number
+`lib/jobs.js` `budgetSecondsFor` judges the run's age by. A `SPAWN` line may state the same field with
+`BUDGET <seconds>`, and the line governs when both state one.
+
+A row that names none leaves the job's `budget` null, and the panel's `jobStallBudgetSeconds` (1800 by default) applies
+exactly as it did before. The quiet window is unchanged: a run still has to be BOTH silent past the window AND older
+than its budget before the reaper stops it, and the reap sentence quotes the row's own number when it has one.
+
+A value that is not a positive number of seconds is refused by name at the door that was asked - `queue-budget` from
+`add`/`edit`, `budget-not-positive` from the cut - with the value quoted. A hand-edited file carrying one reads as
+"names none" rather than making the queue unreadable; the same module (`lib/run-budget.js`) answers all three readers.
+
 ## The states
 
 | state | meaning | written by |

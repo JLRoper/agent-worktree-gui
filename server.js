@@ -259,6 +259,9 @@ import { createPipelineBundleImportRoutes } from "./lib/pipeline-bundle-import.j
 import { childTranscript, collectPrompt, subagentsFor, subagentRoster } from "./lib/subagents.js";
 import { modelCatalogue, refreshModelCatalogue } from "./lib/hermes-models.js";
 import { createSpawn } from "./lib/features/spawn.js";
+// The run's wall-clock budget, read the ONE way (queue row 915): a reply continues the thread's own budget, and a
+// thread that names none takes the panel's default.
+import { budgetSeconds } from "./lib/run-budget.js";
 // What a failed gateway probe MEANS: one sentence, keyed on whether there was a status code, a transport
 // error, or no answer at all (a timeout). The spawn card and the two run-start routes quote the same text.
 import { gatewayRefusalText } from "./lib/gateway-refusal.js";
@@ -3531,7 +3534,10 @@ async function startThreadReply({ thread = "", text = "", displayPrompt = null, 
     cwd: dir,
     // A model picked on the card wins; otherwise the thread's own choice, then whatever the first turn used.
     model: model ?? jobs.modelFor(first.thread) ?? first.model,
-    budget: budget ?? first.budget ?? 1800,
+    // The budget a reply runs under: the one the card stated, else the thread's own (a run started from a row with a
+    // budget keeps it across replies), else the panel's default. Read through lib/run-budget.js so a numeric string
+    // and a number mean the same thing, and a reply can never run on a different number than the reap judges it by.
+    budget: budgetSeconds(budget) ?? budgetSeconds(first.budget) ?? jobs.stallBudgetSeconds,
     maxTurns: maxTurns ?? first.maxTurns,
     yolo: yolo ?? first.yolo,
     // A reply continues the SAME agent, so it keeps the tree that agent was created for — as the CARD's field, so a

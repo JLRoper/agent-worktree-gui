@@ -72,6 +72,9 @@
 /* READY'S OWN CHIP: the wait and the distance behind main, both facts the state word cannot say. It is a fact, not a
    press, so it reads as a quiet pill beside the title like `waiting on #N`. */
 .as-qpane .as-task-ready { flex: none; align-self: center; font-size: 9px; line-height: 1.6; color: #8fd0c8; background: #122422; border: 1px solid #244a44; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+/* The row's own run budget (queue row 915): one pill on the head, drawn only when the row names a number. Muted
+   against the state word on purpose - it is a fact about a FUTURE cut on a queued row, not a live condition. */
+.as-qpane .as-task-budget { flex: none; align-self: center; font-size: 9px; line-height: 1.6; color: #c9c29a; background: #22201a; border: 1px solid #4a4430; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
 .as-qpane .as-task-head .as-task-hold { align-self: center; margin-left: 0; }
 .as-qpane .as-task-question { cursor: pointer; color: #ffd7a8; background: #2a2014; border-color: #4a3a1f; }
 .as-qpane .as-task-question:hover { color: #ffe9c9; border-color: #6a5228; }

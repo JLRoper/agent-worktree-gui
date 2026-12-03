@@ -23,7 +23,10 @@
 //                                                the run it names instead of the tree fallback; `edit` also takes
 //                                                `wave` - the wave id the card joins, absent to leave it where it is
 //                                                and null or empty to take it out - because membership is the task's own
-//                                                field and no wave record lists its members. `add` also takes
+//                                                field and no wave record lists its members. `edit` and `add` take
+//                                                `budget` - the run's wall-clock budget in seconds, carried onto the
+//                                                job at the cut (queue row 915); a number that is not positive is
+//                                                refused 400 with `queue-budget`. `add` also takes
 //                                                `pipeline` + `stage`: a row can be FILED
 //                                                onto a stage in the one write that creates it, instead of an add and a
 //                                                pipeline write with a crash window between them. `pipeline` puts an
@@ -100,7 +103,7 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
             ? 404
             : err && err.code === "queue-write-failed"
               ? 500
-              : err && /^(queue-state|queue-title|queue-owner|queue-hold|queue-order|pipeline-bundle|pipeline-id|pipeline-stage|pipeline-clock)$/.test(String(err.code || ""))
+              : err && /^(queue-state|queue-title|queue-owner|queue-hold|queue-order|queue-budget|pipeline-bundle|pipeline-id|pipeline-stage|pipeline-clock)$/.test(String(err.code || ""))
                 ? 400
                 : 500;
         sendJson(res, code, { error: String((err && err.message) || err) });

@@ -63,7 +63,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   const {
     queueCache, queueSeq, queueInflight, qmoveOpen, queueJobs, queueDropNotes, QUEUE_FIRST, QUEUE_MORE,
     queueSorted, queueWindowRows, queueWindowOf, queueStampOf, queueMark, queueStateName, queueStateTitle,
-    queueLaneChip, queueReadyChip, queueHoldBadge, queueQuestionChip, queueProjectName, queueAgentHtml,
+    queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip, queueProjectName, queueAgentHtml,
   } = row;
 
   // ---- the queue sub-tab ------------------------------------------------------------------------
@@ -373,7 +373,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
         <div class="as-task-main">
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
-            ${headHtml(`${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}`)}
+            ${headHtml(`${queueReadyChip(t)}${queueBudgetChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}`)}
             <div class="as-task-facts">${agents}${meta.length && !anyWhere ? `<span class="as-task-meta">${meta.join(" · ")}</span>` : ""}</div>
             ${pipelineRow}
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
@@ -614,6 +614,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
           <summary title="file a task into this assistant's own queue — one press opens the form">+ Add task</summary>
           <div class="as-line"><label class="as-grow" title="what has to happen — one line is enough">title <input type="text" id="as-qtitle-${esc(n)}" class="as-grow" spellcheck="false" maxlength="200" placeholder="e.g. land the queue sub-tab's PR"></label></div>
           <div class="as-line"><label class="as-grow" title="optional: the detail an assistant needs to do it without asking">detail <input type="text" id="as-qdetail-${esc(n)}" class="as-grow" spellcheck="false" maxlength="400" placeholder="optional"></label></div>
+          <div class="as-line"><label title="optional: the run's wall-clock budget in seconds - the SPAWN that carries this row sends it as run_budget, and the reap judges the run's age by it; blank takes the panel's default">budget s <input type="text" id="as-qbudget-${esc(n)}" inputmode="numeric" spellcheck="false" maxlength="7" placeholder="1800 default"></label></div>
           <div class="as-line"><label title="optional: comma-separated paths this task will touch — a queued task that overlaps a running task's files is skipped with the reason">files <input type="text" id="as-qfiles-${esc(n)}" spellcheck="false" maxlength="300" placeholder="lib/assistant/queue.js, public/assistant.js"></label>
             <button type="button" class="primary" data-as-qact="add" data-as-qown="${esc(id)}" title="add this task to ${esc(rec?.name || "this assistant")}'s own queue">Add task</button>
             <span class="as-err" id="as-qerr-${esc(n)}">${cached?.error ? esc(cached.error) : ""}</span>
