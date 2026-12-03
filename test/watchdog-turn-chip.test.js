@@ -1,16 +1,17 @@
 // What the page says about a turn the panel's watchdog started.
 //
 // The watchdog does not ask a question: it POSTs its own announcement as the turn's prompt, so the prompt literally
-// begins "Watchdog: LONG RUN …". Drawn as-is, the head spends its one line on the sentry's own name, and the reader
-// has to work out from the words whether the turn is a reply in the conversation or the panel reporting a run. The
-// chip names the watchdog, the tooltip says which watchdog it is, and the inline prompt drops the opener so the
-// request itself is what the head shows. The assistant's own purple chips are untouched: this is a different actor.
+// begins "Watchdog: LONG RUN ...". The old chip read that PREFIX, which gave one fact two sources: a turn whose
+// origin said the assistant wrote it could wear a watchdog chip as well, and a turn whose origin said watchdog could
+// wear none. The chip now comes from the origin record and from nothing else (turnSource in public/turns.js), the
+// prompt no longer adds one, and the inline prompt still drops the opener when the record says watchdog so the
+// request is what the head shows.
 //
 // Read out of the page and run with no browser, like test/session-replaced-ui.test.js.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sliceRegion } from "../tools/panel-testkit.mjs";
+import { sliceRegion, sliceBetween } from "../tools/panel-testkit.mjs";
 import { readStyleSheets } from "./style-sheets.js";
 
 const src = readFileSync(new URL("../public/turns.js", import.meta.url), "utf8");
@@ -20,92 +21,88 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const region = sliceRegion(src, "turn origin");
 // Name the anchor inside the region before asserting on it: a failure then says the code left its section rather
 // than that a class vanished.
-assert.match(region, /function watchdogHtml\(turn\) \{/, "watchdogHtml is not in the turn origin section");
+assert.match(region, /function turnSource\(turn\) \{/, "turnSource is not in the turn origin section");
 assert.match(region, /function originHtml\(turn\) \{/, "originHtml is not in the turn origin section");
 
-const { originHtml, isWatchdogTurn, watchdogPromptText, WATCHDOG_TITLE } = new Function(
+const display = sliceBetween(src, "const ATTACH_BLOCK_RE", "// What the reader attached to this turn");
+const head = sliceBetween(src, "function turnHead(turn, index, open, copy = \"\", inline = false) {", "function inlinePrompt(turn, inline) {");
+const { originHtml, turnSource, watchdogPromptText, displayPrompt, WATCHDOG_TITLE } = new Function(
   "esc",
-  `${region}; return { originHtml, isWatchdogTurn, watchdogPromptText, WATCHDOG_TITLE };`,
+  `${region}; ${display}; return { originHtml, turnSource, watchdogPromptText, displayPrompt, WATCHDOG_TITLE };`,
 )(esc);
 
-// The store's own shape: a real watchdog job from ~/.wag/state/jobs.json.
+// The head calls the one derivation exactly once, and no prompt-prefix chip producer survives to sit beside it.
+assert.equal((head.match(/\$\{originHtml\(turn\)\}/g) || []).length, 1, "the head draws originHtml once");
+assert.doesNotMatch(head, /watchdogHtml|isWatchdogTurn\(/);
+
+const words = (html) => html.replace(/<[^>]*>/g, "").trim();
+const title = (html) => (/title="([^"]*)"/.exec(html) || [])[1] || "";
+
+// The store's own shape: the ledger turn lib/assistant.js opens carries `origin: {kind: "watchdog", alerts, reason}`.
 const WATCHDOG = {
   id: "612bcbae",
   thread: "panel-assistant",
   prompt: "Watchdog: LONG RUN 71641c06 - Move board and charter markers out of system briefing has been running 71 min",
-  origin: null,
+  origin: { kind: "watchdog", alerts: ["a1b2c3"], reason: "LONG RUN 71641c06 - Move board and charter markers has been running 71 min" },
 };
 
-test("a watchdog turn wears a dark lowercase chip, not the prompt's own words", () => {
+test("a watchdog turn wears one dark lowercase chip, from its origin record", () => {
   const html = originHtml(WATCHDOG);
+  assert.equal((html.match(/class="turn-origin/g) || []).length, 1, "exactly one chip");
   assert.match(html, /class="turn-origin is-watchdog mono"/, "the chip carries the dark variant's class");
-  assert.equal(html.replace(/<[^>]*>/g, "").trim(), "watchdog", "the chip reads lowercase watchdog and nothing else");
+  assert.equal(words(html), "watchdog", "the chip reads lowercase watchdog and nothing else");
   // The prompt is not drawn on the chip: the words live in the inline prompt, once.
-  assert.doesNotMatch(html.replace(/<[^>]*>/g, ""), /LONG RUN/);
+  assert.doesNotMatch(words(html), /LONG RUN/);
 });
 
-test("the tooltip names the panel's watchdog", () => {
-  const title = /title="([^"]*)"/.exec(originHtml(WATCHDOG))[1];
-  assert.equal(title, WATCHDOG_TITLE);
-  assert.match(title, /the panel's watchdog/);
+test("the tooltip names the panel's watchdog and carries the record's reason", () => {
+  const t = title(originHtml(WATCHDOG));
+  assert.match(t, /the panel's watchdog/);
+  assert.match(t, /has been running 71 min/, "the reason the sentry gave is in the title");
+  assert.equal(title(originHtml({ id: "x", prompt: "Watchdog: a bare one", origin: { kind: "watchdog" } })), WATCHDOG_TITLE);
 });
 
-test("the inline prompt drops the sentry's opener, so the head is not saying it twice", () => {
+test("the prompt prefix alone draws NO chip: the record is the only source", () => {
+  // The exact prompt from the store, with no origin recorded, is a turn nobody has said the source of.
+  const silent = { id: "612bcbae", thread: "panel-assistant", prompt: WATCHDOG.prompt, origin: null };
+  assert.equal(originHtml(silent), "", "no origin, no chip");
+  assert.equal(turnSource(silent), null);
+  // And a prompt that says nothing about a watchdog still wears the chip its ORIGIN records.
+  const quiet = { id: "612bcbae", prompt: "please look at this run", origin: WATCHDOG.origin };
+  assert.equal(words(originHtml(quiet)), "watchdog");
+});
+
+test("the inline prompt drops the sentry's opener only when the origin says watchdog", () => {
   assert.equal(
-    watchdogPromptText(WATCHDOG.prompt),
+    displayPrompt(WATCHDOG.prompt, WATCHDOG),
     "LONG RUN 71641c06 - Move board and charter markers out of system briefing has been running 71 min",
   );
-  // Only at the START: a prompt that mentions the watchdog mid-sentence keeps its words.
-  assert.equal(watchdogPromptText("why did Watchdog: fire"), "why did Watchdog: fire");
-  // The prefix is the word AND the space; a bare "Watchdog:" is a different string and stays as it is.
-  assert.equal(watchdogPromptText("Watchdog:"), "Watchdog:");
-  assert.equal(watchdogPromptText(""), "");
-  assert.equal(watchdogPromptText(null), "");
+  // The same words on a turn with no such record keep their first two words.
+  assert.equal(displayPrompt(WATCHDOG.prompt, { ...WATCHDOG, origin: null }), WATCHDOG.prompt);
+  assert.equal(displayPrompt(WATCHDOG.prompt, { ...WATCHDOG, origin: { kind: "assistant-reply", by: "assistant" } }), WATCHDOG.prompt);
+  // Only at the START, and only the word AND the space: a bare "Watchdog:" is a different string.
+  assert.equal(watchdogPromptText("why did Watchdog: fire", WATCHDOG), "why did Watchdog: fire");
+  assert.equal(watchdogPromptText("Watchdog:", WATCHDOG), "Watchdog:");
+  assert.equal(watchdogPromptText("", WATCHDOG), "");
+  assert.equal(watchdogPromptText(null, WATCHDOG), "");
 });
 
-test("isWatchdogTurn is the prefix test, and nothing else", () => {
-  assert.equal(isWatchdogTurn(WATCHDOG), true);
-  assert.equal(isWatchdogTurn({ prompt: "Watchdog: FAILED 0359dfb2 - a run" }), true);
-  assert.equal(isWatchdogTurn({ prompt: "watchdog: lower case is not the sentry" }), false);
-  assert.equal(isWatchdogTurn({ prompt: "Watchdog" }), false);
-  assert.equal(isWatchdogTurn({ prompt: "" }), false);
-  assert.equal(isWatchdogTurn({}), false);
-  assert.equal(isWatchdogTurn(null), false);
-});
-
-test("an ordinary turn draws nothing - the chip is not a badge on every head", () => {
-  assert.equal(originHtml({ prompt: "fix the turn head" }), "");
-  assert.equal(originHtml({}), "");
-  assert.equal(originHtml(null), "");
-});
-
-test("the assistant's purple chips are untouched, and a watchdog turn draws its chip first", () => {
-  // Every origin kind the page already drew, unchanged: the same words, the same single class, no dark variant.
-  const kinds = [
-    { origin: { kind: "assistant-reply", by: "assistant" }, words: "from the assistant" },
-    { origin: { kind: "assistant-wake", reason: "a queue crossed its bar" }, words: "assistant woke itself" },
-    { origin: { kind: "assistant-spawn", project: "agent-worktree-gui" }, words: "started by the assistant" },
-    { origin: { kind: "row-refresh", evidence: ["the branch moved"] }, words: "from the row's" },
-    { origin: { kind: "subagent-delivery", subagents: [{ index: 2, title: "the map" }] }, words: "from subagent #2" },
-  ];
-  for (const k of kinds) {
-    const html = originHtml({ prompt: "an ordinary request", ...k });
-    assert.match(html, /class="turn-origin mono"/, `${k.origin.kind} keeps its own chip`);
-    assert.doesNotMatch(html, /is-watchdog/, `${k.origin.kind} is not the watchdog's chip`);
-    assert.match(html.replace(/<[^>]*>/g, ""), new RegExp(k.words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  }
-  // A watchdog turn that also carries an origin (a reply the sentry's announcement caused) draws both, chip first.
+test("a watchdog turn never carries a second chip", () => {
+  // A prompt that begins with the old prefix, and an origin saying the assistant wrote the turn: one chip, and it
+  // is the assistant's. This is the fold: there is no prompt-prefix chip left to sit beside the record's.
   const both = originHtml({ ...WATCHDOG, origin: { kind: "assistant-reply", by: "assistant" } });
-  assert.ok(both.indexOf("is-watchdog") < both.indexOf("\u21b3"), "the watchdog chip comes before the attribution");
-  assert.match(both.replace(/<[^>]*>/g, ""), /watchdog/);
-  assert.match(both.replace(/<[^>]*>/g, ""), /from the assistant/);
+  assert.equal((both.match(/class="turn-origin/g) || []).length, 1, "one chip");
+  assert.equal(words(both), "assistant");
+  assert.doesNotMatch(both, /is-watchdog/);
+  // And the request still drops the opener only because the record no longer says watchdog, not because of the chip.
+  assert.equal(displayPrompt(WATCHDOG.prompt, { ...WATCHDOG, origin: { kind: "assistant-reply", by: "assistant" } }), WATCHDOG.prompt);
 });
 
 test("nothing from the job store is trusted as markup", () => {
-  const html = originHtml({ prompt: 'Watchdog: <script>alert(1)</script> "quoted"' });
+  const html = originHtml({ id: "x", prompt: 'Watchdog: <script>alert(1)</script> "quoted"', origin: { kind: "watchdog", reason: "<script>alert(1)</script>" } });
   assert.doesNotMatch(html, /<script>/);
-  assert.doesNotMatch(html, /alert\(1\)/);
-  assert.match(html, /title="[^"]*the panel&#39;s watchdog|title="[^"]*the panel's watchdog/);
+  assert.match(title(html), /&lt;script&gt;/, "the reason is drawn as text, escaped");
+  assert.match(title(html), /the panel's watchdog/);
 });
 
 test("the dark variant is a grey box beside .turn-origin, and the purple chip keeps its colours", () => {
