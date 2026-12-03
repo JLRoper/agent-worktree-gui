@@ -17,6 +17,7 @@ import { stringifyInChunks } from "./lib/json-chunks.js";
 import { createLoopLag, withActivity, markActivity, currentActivity, realMonotonicMs } from "./lib/loop-lag.js";
 import { PerformanceObserver } from "node:perf_hooks";
 import { Pool } from "./lib/pool.js";
+import { createBootSlice } from "./lib/boot-slice.js";
 import { hasLinkedWorktrees } from "./lib/linked-worktrees.js";
 import { createSnapshotCache } from "./lib/snapshot-cache.js";
 // What a stream PUSH has to say once the reader already has the board: the panes and rows that moved, nothing else
@@ -9377,15 +9378,12 @@ try {
   }
   for (const p of registry.projects) store.ensureProject(p);
   if (!config.defaultCwd) config.defaultCwd = registry.projects[0]?.path || process.cwd();
-  // One early board, after the first boot project with rows: the reader gets a partial board while the rest scans,
-  // instead of waiting for the full pass. The final broadcastSnapshot in the finally is still the complete board;
-  // this only draws sooner (the trace's 37 s silence was the thing the reader felt).
-  let bootSliceSnapshotSent = false;
-  scheduler.onBootSlice = () => {
-    if (bootSliceSnapshotSent) return;
-    bootSliceSnapshotSent = true;
-    broadcastSnapshot();
-  };
+  // The cached board's full snapshot before the first row, then one every 10 s while the boot walks: the board frame
+  // already reaches each attaching client, but the panes (todos, collisions, jobs) otherwise wait for the first
+  // project's rows. The final broadcast in the finally is still the complete board.
+  const bootSlice = createBootSlice({ snapshot: () => broadcastSnapshot(), intervalMs: 10_000 });
+  bootSlice.start();
+  scheduler.onBootSlice = () => bootSlice.slice();
   await scheduler.start();
   // The heap sentinel starts with the board, not with module load: it must never run while `jobs` and the route
   // maps are still in their temporal dead zone. One unref'd 30s timer; it warns once and never acts.

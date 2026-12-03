@@ -119,6 +119,30 @@ test("the first fresh read of a cached path clears the flag in the same put, so 
   assert.equal(store.rows.size, 1, "one row, not two: the identity is the key");
 });
 
+test("the full head and commit date ride the entry so a boot can seed the scan cache", () => {
+  const { file, dir } = tmp();
+  try {
+    const store = storeWith([
+      {
+        path: "demo/repo/.worktrees/a-222222",
+        name: "a-222222",
+        branch: "wtgui/a-222222",
+        head: "abc1234",
+        headFull: "abcdef0123456789abcdef0123456789abcdef01",
+        lastCommit: "2026-12-02T10:00:00+00:00",
+        verdict: "UNMERGED (1 commit)",
+      },
+    ]);
+    new TreeCache({ file }).writeFrom(store);
+    const entry = readTreeCache(file).trees[0];
+    assert.equal(entry.sha, "abc1234");
+    assert.equal(entry.headFull, "abcdef0123456789abcdef0123456789abcdef01");
+    assert.equal(entry.lastCommit, "2026-12-02T10:00:00+00:00");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a row whose read failed, whose path is not a tree, or which is known gone is not written", () => {
   assert.equal(entryFromRow(PROJECT, { path: "x/y", error: "fatal: not a git repository" }), null);
   assert.equal(entryFromRow(PROJECT, { path: "x/y", verdict: "RELEASED" }), null);
