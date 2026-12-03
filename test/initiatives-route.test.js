@@ -196,10 +196,10 @@ test("the read groups the trees by project and counts the assistants by state, n
   assert.deepEqual(view.projects.map((p) => p.name), ["project-a", "project-b"]);
   assert.deepEqual(view.projects.map((p) => p.trees.length), [2, 2]);
   assert.deepEqual(view.projects[0].trees.map((t) => t.name), ["sso-one", "sso-two"]);
-  // The four tasks are on the four trees of this initiative: one of each state, and the four states the strip
-  // draws all counted by the same read.
+  // The four tasks are on the four trees of this initiative: one of each state, and every state the strip draws
+  // counted by the same read (the route ships the ready count alongside the four task states).
   assert.equal(view.assistants.length, 1);
-  assert.deepEqual(view.assistants[0].counts, { queued: 1, running: 1, done: 1, parked: 1 });
+  assert.deepEqual(view.assistants[0].counts, { queued: 1, running: 1, ready: 0, done: 1, parked: 1 });
   assert.ok(view.assistants[0].lastAt, "a running task makes the assistant count as working now");
 
   // The chart column's field is on the rows themselves, and only on rows that have one. /api/state answers the LAST

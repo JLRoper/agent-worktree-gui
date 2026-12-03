@@ -1,0 +1,121 @@
+// The boot opens the board; it must not read ninety worktrees before the first paint, and it must not pay a meta
+// walk for an old repo whose checkout has no linked worktrees at all. These cases drive the real fullPassProject
+// against the real Store, with the pool and git stubbed.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import { DEFAULT_SEED_FILE, Hosts } from "../lib/hosts.js";
+import { buildPrIndex } from "../lib/project.js";
+import { Scheduler } from "../lib/scheduler.js";
+import { Store } from "../lib/store.js";
+
+const ROOT = mkdtempSync(path.join(tmpdir(), "wag-boot-cap-")).replace(/\\/g, "/");
+const PROJECT = {
+  name: "agent-worktree-gui",
+  path: ROOT,
+  remote: "origin",
+  mainBranch: "main",
+  tier: "recent",
+};
+
+function harness({ project = PROJECT, config = {} } = {}) {
+  const store = new Store();
+  const paths = [];
+  const metaCalls = [];
+  const scheduler = new Scheduler({
+    config: { projects: [project], scanMode: "all", threads: 4, bootRowsPerProject: 10, ...config },
+    store,
+    pool: {
+      isBusy: () => false,
+      meta: async (p) => {
+        metaCalls.push(p.name);
+        return { meta: { remoteRef: "origin/main", hasRemote: true, remoteTip: "d55e04d" }, trees: [] };
+      },
+      run: async ({ wtPath, depth }) => {
+        paths.push({ path: wtPath, depth });
+        const name = path.basename(wtPath);
+        return { path: wtPath, name, branch: `b-${name}`, head: "d55e04d", ahead: 1, behind: 0, dirty: 0, untracked: 0 };
+      },
+    },
+    getProjects: () => [project],
+    hosts: new Hosts({ file: null, seedFile: DEFAULT_SEED_FILE }),
+  });
+  scheduler.reconcile = async () => ({ ok: true, listed: 0 });
+  scheduler.sessionRoots = async () => new Map();
+  scheduler.claudeRoots = async () => new Map();
+  scheduler.remoteAnswers = async () => ({ heads: new Set(), prs: buildPrIndex([]), upstreams: new Map(), remoteRefs: null });
+  scheduler.onBootSlice = () => {};
+  scheduler.bootReport = {
+    projects: 0,
+    perProject: [],
+    metaMs: 0,
+    reconcileMs: 0,
+    boardMs: 0,
+    remoteMs: 0,
+    rowsMs: 0,
+    trees: 0,
+    rowsScanned: 0,
+    recentRead: 0,
+    remoteAnswers: 0,
+    remoteAnswerMs: 0,
+  };
+  store.patchProject(project.name, { path: project.path, remote: project.remote, mainBranch: project.mainBranch });
+  return { scheduler, store, paths, metaCalls };
+}
+
+test("a boot caps a recent project's row read and leaves the rest due for the tick", async () => {
+  const { scheduler, store, paths } = harness();
+  const now = Date.now();
+  for (let i = 0; i < 12; i += 1) {
+    store.seedCached({
+      project: PROJECT.name,
+      path: `${ROOT}/t${String(i).padStart(2, "0")}`,
+      name: `t${i}`,
+      branch: `b${i}`,
+      sha: "d55e04d",
+      readAt: new Date(now - i * 60_000).toISOString(),
+    });
+  }
+  const report = scheduler.bootReport;
+  await scheduler.fullPassProject(PROJECT, { boot: true, rows: true, fetch: false });
+
+  assert.equal(paths.length, 10, "only ten rows are read at boot");
+  assert.equal(report.rowsDeferred, 2, "the two oldest rows are deferred");
+  assert.equal(report.rowsScanned, 10, "the boot report counts only what it read");
+  assert.equal(store.rowsFor(PROJECT.name).length, 12, "the deferred rows stay on the board");
+  const read = new Set(paths.map((p) => p.path));
+  assert.equal(read.has(`${ROOT}/t10`), false);
+  assert.equal(read.has(`${ROOT}/t11`), false);
+
+  scheduler.enqueueDue(PROJECT, Date.now() + 30 * 60_000);
+  for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  const after = new Set(paths.map((p) => p.path));
+  assert.ok(after.has(`${ROOT}/t10`), "the tick reads the oldest deferred row");
+  assert.ok(after.has(`${ROOT}/t11`), "the tick reads the second deferred row");
+});
+
+test("an old project with no linked worktrees is skipped before its meta walk", async () => {
+  const oldRoot = mkdtempSync(path.join(tmpdir(), "wag-old-empty-")).replace(/\\/g, "/");
+  mkdirSync(path.join(oldRoot, ".git", "worktrees"), { recursive: true });
+  const old = { ...PROJECT, name: "old-empty", path: oldRoot, tier: "old" };
+  const { scheduler, metaCalls } = harness({ project: old });
+
+  await scheduler.fullPassProject(old, { boot: true, rows: true, fetch: false });
+
+  assert.equal(metaCalls.length, 0, "no meta read for an old checkout with no worktrees");
+  assert.equal(scheduler.stats.tierParked, 1);
+});
+
+test("an old project with a linked worktree is still mapped once", async () => {
+  const oldRoot = mkdtempSync(path.join(tmpdir(), "wag-old-tree-")).replace(/\\/g, "/");
+  mkdirSync(path.join(oldRoot, ".git", "worktrees", "wt-1"), { recursive: true });
+  const old = { ...PROJECT, name: "old-tree", path: oldRoot, tier: "old" };
+  const { scheduler, metaCalls } = harness({ project: old });
+
+  await scheduler.fullPassProject(old, { boot: true, rows: true, fetch: false });
+
+  assert.equal(metaCalls.length, 1, "the one-time map still runs");
+});

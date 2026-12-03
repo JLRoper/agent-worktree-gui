@@ -17,7 +17,7 @@ function harness({ fail = true } = {}) {
   const calls = [];
   const patches = [];
   const fake = {
-    cfg: { fetchSeconds: 600 },
+    cfg: { fetchSeconds: 600, fetchRetryMs: 200 },
     hosts: null,
     lastFetch: new Map(),
     lastFetchFailed: new Map(),
@@ -70,4 +70,50 @@ test("a success clears the failure stamp and a later failure re-arms it", async 
   };
   await Scheduler.prototype.maybeFetch.call(fake, project, true);
   assert.equal(fake.lastFetchFailed.has(project.path), true, "a later failure re-arms it");
+});
+
+test("a transient SSH reset is retried once before it is recorded", async () => {
+  let calls = 0;
+  const patches = [];
+  const fake = {
+    cfg: { fetchSeconds: 600, fetchRetryMs: 200 },
+    hosts: null,
+    lastFetch: new Map(),
+    lastFetchFailed: new Map(),
+    stats: { fetches: 0 },
+    store: { patchProject: (name, patch) => patches.push({ name, patch }) },
+    gitIn: async () =>
+      ++calls === 1
+        ? { ok: false, err: "kex_exchange_identification: read: Connection reset by peer" }
+        : { ok: true, out: "" },
+  };
+  await Scheduler.prototype.maybeFetch.call(fake, project);
+  assert.equal(calls, 2, "the transient reset got one retry");
+  assert.equal(fake.stats.fetches, 1);
+  assert.equal(fake.lastFetchFailed.has(project.path), false);
+  assert.equal(patches.at(-1).patch.fetchNote, null);
+});
+
+test("a fetch pass starts its lanes apart instead of in one tick", async () => {
+  const starts = [];
+  const fake = {
+    cfg: { fetchSeconds: 600, fetchConcurrency: 2, fetchStaggerMs: 25 },
+    fetching: false,
+    lastFetch: new Map(),
+    lastFetchFailed: new Map(),
+    getProjects: () => [
+      { name: "a", path: "a", remote: "origin", tier: "recent" },
+      { name: "b", path: "b", remote: "origin", tier: "recent" },
+    ],
+    projectTier: () => "recent",
+    maybeFetch: async () => {
+      starts.push(Date.now());
+      // A real fetch holds its lane for at least a handshake; an instant stub lets the first lane drain the whole
+      // queue before the staggered second lane wakes, which would test nothing about the stagger.
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    },
+  };
+  await Scheduler.prototype.fetchPass.call(fake);
+  assert.equal(starts.length, 2);
+  assert.ok(starts[1] - starts[0] >= 15, `lanes started ${starts[1] - starts[0]}ms apart`);
 });

@@ -818,6 +818,10 @@ async function unwindReview(id) {
 }
 
 function tickApprovals() {
+  // This file is a classic script the shell loads BEFORE app.js, which owns the `state` binding. A tick that
+  // fires while the page is still coming up (or on a page that never loaded app.js) must not throw
+  // "state is not defined": there is nothing to paint yet, and the next tick will find the state.
+  if (typeof state === "undefined") return;
   for (const r of state.approvals.values()) {
     const el = document.querySelector(`[data-approval-left="${CSS.escape(r.id)}"]`);
     if (!el) continue;

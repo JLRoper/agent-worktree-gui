@@ -35,6 +35,9 @@ function makeRepo(name, ageDays, parent = scanRoot) {
 }
 
 const oldRepo = makeRepo("old-repo", 20);
+// An old repo with NO linked worktree is now skipped before its meta walk (2026-12-03); this case is the one
+// that must still be mapped once to create the rows the board draws, so give it the worktree it would have.
+mkdirSync(path.join(oldRepo, ".git", "worktrees", "wt-old"), { recursive: true });
 const newRepo = makeRepo("new-repo", 0);
 
 const store = new Store();
