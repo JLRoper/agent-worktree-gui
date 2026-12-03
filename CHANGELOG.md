@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.214.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.214.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-907 releases from v0.1.0 (2026-10-20) to v1.214.3 (2026-12-02), 3174 commits between the tags. Every release is anchored by an
+908 releases from v0.1.0 (2026-10-20) to v1.214.5 (2026-12-02), 3178 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.214.5 — 2026-12-02 · 4 commits
+
+[`5c3a3fe`](https://github.com/JLRoper/agent-worktree-gui/commit/5c3a3fe4703398a91728dc26cc3bfac0b11c37d7) · [compare v1.214.3...v1.214.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.214.3...v1.214.5)
+
+### Fixed
+
+- fix: a TODO IN target resolves to one list key, or is refused by name ([`c1902b4`](https://github.com/JLRoper/agent-worktree-gui/commit/c1902b41b53dcd91eb3c6a77baa109cb3c5f8356))
+
+### Docs & tests
+
+- docs: render the changelog - 907 releases ([`30a3da8`](https://github.com/JLRoper/agent-worktree-gui/commit/30a3da880910066ba60bba8a2ec602bf943024bc))
+- test: build the TODO scope fixture paths without a drive-letter literal ([`d3b8abf`](https://github.com/JLRoper/agent-worktree-gui/commit/d3b8abf8b66a00c32c0b34e169ce4681fbc6d808))
+
+### Other
+
+- chore: 1.214.5 - the version this landing carries ([`5c3a3fe`](https://github.com/JLRoper/agent-worktree-gui/commit/5c3a3fe4703398a91728dc26cc3bfac0b11c37d7))
 
 ## v1.214.3 — 2026-12-02 · 4 commits
 
