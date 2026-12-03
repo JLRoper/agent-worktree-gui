@@ -79,5 +79,42 @@
     return LABELS[String(kind == null ? "" : kind)] || LABELS.unknown;
   }
 
-  root.wtLinkKind = { KINDS, LABELS, kindOf, labelOf };
+  // ---- one kind to colour mapping, drawn by BOTH surfaces ---------------------------------------------
+  //
+  // THE LINKS TAB AND THE INITIATIVE PANE DRAW THE SAME KIND. They used to answer the colour question in two places -
+  // the pane's four rules in initiatives.css and nothing at all in the tab - so a Pull request read amber on one
+  // surface and the default chip grey on the other. The map now lives here, beside the classifier that decides the
+  // kind, and both renderers write it onto the chip as an inline style: one answer, one source, and no sheet can
+  // drift from it.
+  //
+  // The values are the pane's own four colours, unchanged: a ticket is the ready blue, a pull request the warn amber,
+  // a document the violet a turn that wrote something wears, and unknown is the sunken grey that asks to be fixed
+  // (dashed, because it is a prompt rather than a settled filing). THEY ARE WRITTEN AS LITERALS on purpose: the tab's
+  // `--tab-*` tokens are declared on `#as-initiatives` alone, so a chip in the Links tab that read `--tab-ready-bg`
+  // would resolve to nothing and paint the default grey - the exact drift this map exists to end. `--violet-bg` is the
+  // one root token, and it is the same value the pane draws.
+  const TONES = {
+    ticket: { color: "#9ecbff", background: "rgba(56, 139, 253, 0.12)", border: "rgba(56, 139, 253, 0.38)" },
+    documentation: { color: "#d7c4ff", background: "var(--violet-bg)", border: "#232a36" },
+    "pull request": { color: "#ffd7a8", background: "rgba(210, 153, 34, 0.12)", border: "rgba(210, 153, 34, 0.4)" },
+    unknown: { color: "#7f8a9a", background: "#10151c", border: "#232a36", dashed: true },
+  };
+
+  const keyOf = (kind) => String(kind == null ? "" : kind).trim().toLowerCase();
+
+  // The tone for a stored value, with the unknown fallback `labelOf` has: a foreign kind is not a fifth colour.
+  function toneOf(kind) {
+    return TONES[keyOf(kind)] || TONES.unknown;
+  }
+
+  // The chip's inline style. Inline rather than a class because the two surfaces live in different sheets and a
+  // second copy of the map is exactly what this replaced; the class the renderers already write (`is-<kind>`) stays
+  // as the hook a test or a sheet may read, and carries no colour of its own.
+  function chipStyle(kind) {
+    const tone = toneOf(kind);
+    const border = tone.dashed ? `border-color:${tone.border};border-style:dashed` : `border-color:${tone.border}`;
+    return `color:${tone.color};background:${tone.background};${border}`;
+  }
+
+  root.wtLinkKind = { KINDS, LABELS, TONES, kindOf, labelOf, toneOf, chipStyle };
 })(globalThis);

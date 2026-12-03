@@ -90,3 +90,55 @@ test("index.html loads the classifier before assistant.js, which is the one call
   assert.ok(core > 0, "the script tag is in the page");
   assert.ok(assistant > core, "the classifier is loaded before assistant.js");
 });
+
+// ---- ONE KIND TO COLOUR, DRAWN BY BOTH SURFACES (row 886) ------------------------------------------
+//
+// The reader's ask: the Links tab's kind chip must read the same colour as the initiative pane's chip for the same
+// kind. The map is HERE, beside the classifier, and both renderers write it as an inline style - so this test proves
+// three things a later edit must keep true: every kind has a tone, no two kinds share one, and BOTH surfaces call the
+// one function that draws it. The four colour rules that used to live in initiatives.css are gone, and that is
+// asserted too: a second copy in a sheet is exactly the drift the row exists to end.
+test("every kind has its own colour, and a foreign kind falls back to unknown's", () => {
+  const TONES = linkKind.TONES;
+  assert.deepEqual(Object.keys(TONES).sort(), KINDS.slice().sort(), "one tone per kind, no fifth");
+  const signatures = KINDS.map((kind) => JSON.stringify(TONES[kind]));
+  assert.equal(new Set(signatures).size, KINDS.length, "no two kinds draw the same colour");
+  for (const kind of KINDS) {
+    assert.match(TONES[kind].color, /^(#[0-9a-f]{6}|var\(--[\w-]+\))$/i, `${kind}'s ink is a colour or a token`);
+    assert.ok(TONES[kind].background, `${kind} has a background`);
+    assert.ok(TONES[kind].border, `${kind} has a border`);
+  }
+  assert.deepEqual(linkKind.toneOf("epic"), TONES.unknown, "a foreign kind is not a fifth colour");
+  assert.deepEqual(linkKind.toneOf(undefined), TONES.unknown);
+  assert.equal(TONES.unknown.dashed, true, "unknown is dashed: a prompt to fix the url, not a settled filing");
+});
+
+test("the chip's style is one function, and it carries the tone's colour, background and border", () => {
+  assert.equal(linkKind.chipStyle("ticket"), "color:#9ecbff;background:rgba(56, 139, 253, 0.12);border-color:rgba(56, 139, 253, 0.38)");
+  assert.equal(linkKind.chipStyle("pull request"), "color:#ffd7a8;background:rgba(210, 153, 34, 0.12);border-color:rgba(210, 153, 34, 0.4)");
+  assert.match(linkKind.chipStyle("unknown"), /border-style:dashed$/, "unknown's border is dashed");
+  assert.equal(linkKind.chipStyle("epic"), linkKind.chipStyle("unknown"), "a foreign kind draws as unknown");
+});
+
+test("BOTH surfaces draw the one map: the initiative pane's chip and the Links tab's chip", () => {
+  const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
+  // The one helper the two renderers read the map through.
+  assert.match(assistant, /const linkKindStyle = \(kind\) => .*wtLinkKind\.chipStyle/, "the page reads the classifier's chipStyle");
+  // The pane's DISPLAY chip and the tab's DISPLAY chip each write it onto the chip. The form pickers are a third and
+  // fourth caller of `linkKindClass` only, which is why the count is pinned: a new display chip must come here.
+  const drawn = assistant.match(/style="\$\{esc\(linkKindStyle\(link\.kind\)\)\}"/g) || [];
+  assert.equal(drawn.length, 2, `one style at each surface, found ${drawn.length}`);
+  const pane = assistant.indexOf('<span class="chip init-link-chip ${linkKindClass(link.kind)}"');
+  const tab = assistant.indexOf('<span class="chip links-kind ${linkKindClass(link.kind)}"');
+  assert.ok(pane > 0 && tab > 0, "both display chips exist");
+  assert.ok(assistant.indexOf("linkKindStyle(link.kind)", pane) > pane && assistant.indexOf("linkKindStyle(link.kind)", pane) < pane + 260, "the pane's chip draws the map");
+  assert.ok(assistant.indexOf("linkKindStyle(link.kind)", tab) > tab && assistant.indexOf("linkKindStyle(link.kind)", tab) < tab + 260, "the tab's chip draws the map");
+});
+
+test("the sheets carry no second copy of the kind colours", () => {
+  const sheets = ["../public/initiatives.css", "../public/panes.css"].map((rel) => readFileSync(new URL(rel, import.meta.url), "utf8"));
+  for (const css of sheets) {
+    assert.doesNotMatch(css, /\.init-link-chip\.is-(ticket|documentation|pull-request|unknown)\s*\{[^}]*color:/, "no sheet colours the pane's chip any more");
+    assert.doesNotMatch(css, /\.links-kind\.is-(ticket|documentation|pull-request|unknown)\s*\{[^}]*color:/, "no sheet colours the tab's chip either");
+  }
+});

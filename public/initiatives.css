@@ -1647,12 +1647,11 @@
 #as-initiatives .init-link-actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--tab-s1); }
 #as-initiatives .init-link-actions .init-mini { min-height: 24px; padding: 0 var(--tab-s2); font-size: 11px; }
 #as-initiatives .init-link-del.is-armed { color: #ffd7d2; border-color: var(--tab-bad-line); background: var(--tab-bad-bg); }
-/* THE KIND CHIP, in the four colours the tab already has: a ticket is the ready blue, a pull request the warn amber,
-   a document the violet a turn that wrote something wears, and unknown is the sunken grey that asks to be fixed. */
-#as-initiatives .init-link-chip.is-ticket { color: #9ecbff; background: var(--tab-ready-bg); border-color: var(--tab-ready-line, var(--tab-line)); }
-#as-initiatives .init-link-chip.is-documentation { color: #d7c4ff; background: var(--violet-bg); border-color: var(--tab-line); }
-#as-initiatives .init-link-chip.is-pull-request { color: #ffd7a8; background: var(--tab-warn-bg); border-color: var(--tab-warn-line, var(--tab-line)); }
-#as-initiatives .init-link-chip.is-unknown { color: var(--tab-ink-3); background: var(--tab-sunken); border-style: dashed; }
+/* THE KIND CHIP'S COLOUR IS NOT IN THIS SHEET. The four tones live in public/core/link-kind.js beside the classifier
+   that decides the kind (`chipStyle`), and BOTH surfaces - this pane's chip and the Links tab's - write that one map
+   onto their chip as an inline style. It moved there because a second copy here was the drift the reader saw: the
+   pane's Pull request was amber and the tab's was the default grey. The class (`is-ticket`, `is-pull-request`, ...)
+   is still written by the renderer as a hook; it carries no colour of its own. */
 /* THE FOUR CHIPS AS ONE CHOICE. The radio is visually hidden but still focusable, so Space and the arrow keys move the
    selection; the chip beside it shows it, and the focus ring is drawn on the chip (a 2px ring in the link's blue, the
    tab's own focus rule). An unchecked chip is dimmed rather than gone: the four are always there to choose between. */
