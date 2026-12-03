@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.223.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.224.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-927 releases from v0.1.0 (2026-10-20) to v1.223.4 (2026-12-03), 3243 commits between the tags. Every release is anchored by an
+928 releases from v0.1.0 (2026-10-20) to v1.224.0 (2026-12-03), 3247 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.224.0 — 2026-12-03 · 4 commits
+
+[`268473e`](https://github.com/JLRoper/agent-worktree-gui/commit/268473ebdd85fbdc82c0468cd915444c99973876) · [compare v1.223.4...v1.224.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.223.4...v1.224.0)
+
+### Added
+
+- feat(initiatives): recency order on entry, with pins that keep their place ([`4e622cc`](https://github.com/JLRoper/agent-worktree-gui/commit/4e622ccf6ee6fcf5f24dbd56dcfb66f72340bce1))
+
+### Docs & tests
+
+- docs: record the auto-safe red as harness drift ([`62cdfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/62cdfb0ec1ad0282235790b392ce4b3595f84e56))
+- docs: render the changelog - 927 releases ([`5426a55`](https://github.com/JLRoper/agent-worktree-gui/commit/5426a55ce51661adaa49cbfb7decc471f8313947))
+
+### Other
+
+- chore: 1.224.0 - the version this landing carries ([`268473e`](https://github.com/JLRoper/agent-worktree-gui/commit/268473ebdd85fbdc82c0468cd915444c99973876))
 
 ## v1.223.4 — 2026-12-03 · 2 commits
 
