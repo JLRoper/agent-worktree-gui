@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.217.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.218.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-915 releases from v0.1.0 (2026-10-20) to v1.217.0 (2026-12-03), 3200 commits between the tags. Every release is anchored by an
+916 releases from v0.1.0 (2026-10-20) to v1.218.0 (2026-12-03), 3205 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.218.0 — 2026-12-03 · 5 commits
+
+[`a691f66`](https://github.com/JLRoper/agent-worktree-gui/commit/a691f66fbfce26d2530b0b6eb5c3fa14c28afd0d) · [compare v1.217.0...v1.218.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.217.0...v1.218.0)
+
+### Fixed
+
+- fix(server): keep the boot Stage A meta seed while carrying rowOnly ([`0195de6`](https://github.com/JLRoper/agent-worktree-gui/commit/0195de66e0ea30eb46bd58bf6f374d6f70ff3018))
+
+### Docs & tests
+
+- test(spawn): name the SPAWN IN target relatively for the path guard ([`d9ea77a`](https://github.com/JLRoper/agent-worktree-gui/commit/d9ea77a00f863db004cce109ab07c23a14b51c8f))
+- docs: render the changelog - 915 releases ([`030a9dc`](https://github.com/JLRoper/agent-worktree-gui/commit/030a9dcfb31a3e3b0209dfe0e191cc41c7e144ff))
+- test(spawn): pin the documented AS-before-KIND order with the exact refused line ([`927203d`](https://github.com/JLRoper/agent-worktree-gui/commit/927203dab1ea6fd333f2c53d0f6336a9a2ec1320))
+
+### Other
+
+- chore: 1.218.0 - the version this landing carries ([`a691f66`](https://github.com/JLRoper/agent-worktree-gui/commit/a691f66fbfce26d2530b0b6eb5c3fa14c28afd0d))
 
 ## v1.217.0 — 2026-12-03 · 3 commits
 
