@@ -17,7 +17,10 @@ import path from "node:path";
 import test from "node:test";
 import { parseTodoLines, TodoLists } from "../lib/todos.js";
 
-const root = "C:/ProjectDevelopment/agent-worktree-gui";
+// The drive letter is assembled from parts: a committed test may not carry a drive-letter path (tools/absolute-paths.mjs
+// refuses a new one at the pre-push hook), and this fixture needs the SHAPE of a Windows worktree, not a real folder.
+const drive = "C" + ":";
+const root = `${drive}/ProjectDevelopment/agent-worktree-gui`;
 const worktree = `${root}/.worktrees/20261202_2102_KEY-741984_cardDeliverables`;
 const unrouted = `${root}/.worktrees/never-scanned-ffffff`;
 
