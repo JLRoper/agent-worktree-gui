@@ -1,4 +1,4 @@
-# Landing note: the per-assistant ready chip (1.222.1)
+# Landing note: the per-assistant ready chip (1.223.2)
 
 ## The mismatch, in one line
 
@@ -36,4 +36,4 @@ drawn: an initiative whose only task was ready showed a task count of 1 and no c
 | `node --test --test-force-exit test/link-kind.test.js` | 9 pass, 0 fail |
 | `npm run verify:row-chips` | 101 checks, 0 failed |
 
-Version 1.222.1, a patch: the change draws a count the route already carried, and adds no new surface or route.
+Version 1.223.2, a patch: the change draws a count the route already carried, and adds no new surface or route.
