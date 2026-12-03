@@ -31,8 +31,10 @@ import test from "node:test";
 
 import { Jobs } from "../lib/jobs.js";
 import { Assistant, ASSISTANT_THREAD } from "../lib/assistant.js";
+import { parseActions } from "../lib/assistant/actions.js";
 import { createSpawn } from "../lib/features/spawn.js";
 import { ParentBook } from "../lib/parents.js";
+import { planTurnoverCut } from "../lib/project-turnover.js";
 import { configureRepo, git, post, slash, startPanel, waitForRow } from "../tools/panel-testkit.mjs";
 
 const kindRecordOf = (jobs, branch) => [...jobs.treeParents.values()].find((rec) => rec && rec.branch === branch) || null;
@@ -167,6 +169,54 @@ test("a SPAWN-cut tree records the kind its row stated, and the lift finds it", 
   assert.ok(lifted, "the lift finds the SPAWN-cut tree's record (the route answers 200, not 404)");
   assert.equal(lifted.lifted, true);
   assert.equal(lifted.kind, "research", "a lift keeps the kind and adds the reader's answer");
+});
+
+// ---- 1b: AS BEFORE KIND, the order the grammar prints (queue row 894) ----------------------------------------------
+//
+// `SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] [<task id>] [ROW <row id>] <project> | <brief>` is the shape the
+// preamble prints, so AS before KIND is the order a model is TOLD to write. At 1.216.1 the parser read KIND once at the
+// head of the line and again only inside the task-id branch: the AS phrase was consumed, the word after it was never
+// looked for, and the line was refused at the cut as "the SPAWN states no KIND" although it said turnover. Measured on
+// the live panel (queue row 894, the exact line below with the live project's name). The parse is asserted here AND
+// carried through the real harvest, because a parser that reads the word while a cut drops it would read right too.
+test("a SPAWN that writes AS before KIND keeps its KIND and cuts the tree it describes", async (t) => {
+  const p = await panel(t);
+  // The turnover branch this container names is added without a permission card, so the cut is what the line does;
+  // the ask path has its own tests and would park the row instead of cutting. server.js wires the same two calls.
+  p.project.turnoverPolicy = "free";
+  p.jobs.turnoverCutFor = (name, key = "", opts = {}) => planTurnoverCut({ project: p.project, key, name: opts.name || "", landing: false });
+  // The refused line names `origin/main`; this harness repo has no remote, so the tracking ref is written directly.
+  // The marker ORDER is what this test is about, not where the ref comes from.
+  p.repo.git("update-ref", "refs/remotes/origin/main", p.repo.git("rev-parse", "main"));
+  const row = fileRow(p.assistant, { title: "read the seams", kind: "turnover" });
+
+  // THE EXACT REFUSED SHAPE, with this harness's project in place of the live one.
+  const line = `SPAWN AS spawnRowTokenR2 KIND turnover FROM origin/main #${row.id} demo | read the seams where the two halves meet`;
+  const parsed = parseActions(line).spawn[0];
+  assert.equal(parsed.kind, "turnover", "the KIND after the AS phrase is read");
+  assert.equal(parsed.kindRaw, "turnover", "and kept as the line wrote it, for a refusal that has to quote it");
+  assert.equal(parsed.phrase, "spawnRowTokenR2", "the phrase is still the phrase");
+  assert.equal(parsed.from, "origin/main", "the ref after KIND is still the ref");
+  assert.equal(parsed.taskId, row.id, "the id after the ref is still the row");
+  assert.equal(parsed.target, "demo", "and the project is the last token, not a marker left in it");
+
+  // …and the harvest cuts on it: no refusal, a job, and the record the push rule reads.
+  await p.assistant.harvest({ id: "turn-kind-after-as", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: line, at: Date.now(), lid: 1 }] });
+  assert.equal(p.assistant.journal.filter((e) => e.kind === "spawn-refused").length, 0, "nothing was refused for a missing KIND");
+  const job = [...p.jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
+  assert.ok(job?.cwd, `the line cut a tree: ${JSON.stringify([...p.jobs.jobs.values()].map((j) => j.error || j.state))} / journal ${JSON.stringify(p.assistant.journal.map((e) => `${e.kind}: ${e.text}`))}`);
+  const rec = p.kindRecordOf(job.branch);
+  assert.equal(rec.kind, "turnover", "the tree is recorded as the kind the line stated");
+  assert.equal(rec.localOnly, false, "a container is never local only");
+
+  // THE OTHER HALF OF THE ROW: a line that writes AS and truly states no KIND is still refused by name. Reading KIND
+  // after the phrase must not turn the marker's presence into a kind nobody wrote.
+  const silent = fileRow(p.assistant, { title: "read the other seams" });
+  await p.assistant.harvest({ id: "turn-kind-after-as-missing", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN AS spawnRowTokenR2 FROM origin/main #${silent.id} demo | read the other seams`, at: Date.now(), lid: 1 }] });
+  const refused = p.assistant.journal.filter((e) => e.kind === "spawn-refused");
+  assert.equal(refused.length, 1, `the silent line is refused: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
+  assert.match(refused[0].text, /states no KIND/);
+  assert.equal([...p.jobs.jobs.values()].filter((j) => j.origin?.kind === "assistant-spawn").length, 1, "and it cut nothing");
 });
 
 // ---- 2: a row that says NOTHING -----------------------------------------------------------------------------------
