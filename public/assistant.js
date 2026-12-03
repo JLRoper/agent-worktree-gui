@@ -7661,7 +7661,8 @@
   // chip at all (a board-wide reference not filed yet), and a membership whose initiative is gone is dropped by the
   // VIEW, never by the store. A chip's first press filters this tab; a second press, on a tab already filtered to that
   // chip, opens that initiative's own pane (public/core/links-tab.js `chipPress`). The search box is one rule with a
-  // test too (public/core/link-search.js): a case-insensitive contains over name, description and url, `*` anywhere.
+  // test too (public/core/link-search.js): a space means AND, every term is a case-insensitive substring of the
+  // name, the description or the url, and a quoted phrase keeps its space.
   const LINK_READ_GAP_MS = 6000;
   const LINK_URL_CLIP = 88;
   let linkDoc = null;
@@ -7926,7 +7927,7 @@
         </div>
       </div>`;
     const searchRow = `<div class="links-searchrow">
-        <input type="search" class="links-search" data-links-search value="${esc(linkSearch)}" spellcheck="false" placeholder="search name, description or url - * is a wildcard" aria-label="search the links">
+        <input type="search" class="links-search" data-links-search value="${esc(linkSearch)}" spellcheck="false" placeholder="search name, description or url" aria-label="search the links - every word has to be there, and double quotes keep a phrase together" title="a case-insensitive search over each row's name, description and url: a space means every word has to be there, and double quotes keep a phrase together">
         <button type="button" class="links-clearx" data-links-clearfilter title="clear the initiative filter" aria-label="clear the initiative filter"${linkFilter ? "" : " disabled"}>✕</button>
         <span class="links-count" data-links-count>${esc(linkCountText())}</span>
       </div>`;

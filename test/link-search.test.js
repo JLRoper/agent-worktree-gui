@@ -15,6 +15,7 @@
 //   6. NOTHING ELSE IS A PATTERN. `.`, `(`, `[`, `?`, `+` and `&` are escaped, so a pasted url fragment searches
 //      for that text and not for a regular expression.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 await import("../public/core/link-search.js");
@@ -131,6 +132,13 @@ test("the matcher reads the caller's fields, and a row matches when every term i
   assert.equal(search.rowMatches(null, "alpha", ["name"]), false);
   assert.equal(search.rowMatches(row, "   ", ["name"]), true, "no terms matches every row");
   assert.deepEqual(search.filterRows([row], "alpha gamma", ["name", "description"]).map((r) => r.name), ["Alpha beta"]);
+});
+
+test("the Links tab's box hands its query to this one matcher", () => {
+  const src = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
+  assert.ok(src.includes("api.filterLinks(byChip, linkSearch)"), "the tab filters through filterLinks, not a second rule");
+  assert.ok(src.includes('placeholder="search name, description or url"'), "the placeholder no longer promises a wildcard");
+  assert.ok(src.includes("a space means every word has to be there, and double quotes keep a phrase together"), "the box states the rule");
 });
 
 test("the empty sentence names the narrowing that produced the zero", () => {
