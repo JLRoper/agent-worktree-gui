@@ -267,9 +267,14 @@ test("a malformed SPAWN line journals its refusal with the reason and its length
 test("a spawn asked to use a dirty or stale-base tree is refused by name, before anything runs", async (t) => {
   const p = await panel(t);
 
-  // (a) DIRTY: a real worktree with one uncommitted file - the shape of the three PNGs left in row 677's tree.
+  // (a) DIRTY: a real worktree with one uncommitted file over a commit of its own - the shape of the three PNGs left
+  // in row 677's tree. (A dirty tree with NO commit of its own is the RECOVERY case now, queue row 899, and is
+  // pinned by `test/dead-tree-liveness.test.js` instead: this test is about a tree that holds work of its own.)
   const dirty = slash(path.join(p.repo.tree, ".worktrees", "dirty-tree"));
   p.repo.git("worktree", "add", "-q", "-b", "wtgui/dirty-tree", dirty);
+  writeFileSync(path.join(dirty, "committed.png"), "the tree's own work\n");
+  p.repo.inDir(dirty, "add", "-A");
+  p.repo.inDir(dirty, "commit", "-q", "-m", "a commit of its own");
   writeFileSync(path.join(dirty, "uncommitted.png"), "not committed\n");
 
   const before = p.gw.posts.length;
@@ -396,4 +401,39 @@ test("a row re-issued into a dirty tree is refused by the ROW rule, and no secon
   assert.ok(card, "the refusal is on a card, not only in a journal line");
   assert.match(String(card.detail || ""), /ROW rule refused/);
   assert.ok(String(card.detail || "").includes(dir));
+});
+
+// ---------------------------------------------------------------------------------------------
+// 6. a killed run's tree is a RECOVERY: SPAWN IN starts there, and the brief says to read what is there
+// ---------------------------------------------------------------------------------------------
+//
+// Queue row 899, measured 2026-12-03: a worker was killed mid-edit, and its tree had no commit of its own and
+// uncommitted files. The cut called it "already finished" (NO COMMITS) and "cannot take a new worker" (dirty) at the
+// same time, so the work could be neither continued nor replaced. It is a RECOVERY: the tree is reused and the worker
+// is told to read what the previous run left before it overwrites anything.
+test("a dirty tree with no commit of its own and no live run is a recovery: SPAWN IN starts and the brief says so", async (t) => {
+  const p = await panel(t);
+  const killed = slash(path.join(p.repo.tree, ".worktrees", "killed-tree"));
+  p.repo.git("worktree", "add", "-q", "-b", "wtgui/killed-tree", killed);
+  writeFileSync(path.join(killed, "half-written.js"), "the killed worker's edit\n");
+  assert.equal(p.repo.inDir(killed, "rev-list", "--count", "main..HEAD"), "0", "nothing was committed there");
+
+  const before = p.gw.posts.length;
+  await p.assistant.harvest(turn("turn-recovery-1", `SPAWN KIND research IN ${killed} | continue the work in this tree`));
+
+  assert.equal(p.gw.posts.length, before + 1, "the recovery tree took the worker");
+  const job = p.spawns().find((j) => slash(j.cwd) === killed);
+  assert.ok(job?.id, `the run is in that tree: ${JSON.stringify(p.spawns().map((j) => j.cwd))}`);
+  assert.equal(job.reuse?.case, "recovery", "the card records how the tree was reused");
+  assert.equal(p.repo.inDir(killed, "rev-parse", "--abbrev-ref", "HEAD"), "wtgui/killed-tree", "on the tree's own branch");
+  assert.match(p.repo.inDir(killed, "status", "--porcelain"), /^\?\? half-written\.js$/m, "the killed worker's file is still uncommitted");
+
+  const input = String(p.gw.posts[before].input || "");
+  assert.match(input, /REUSE ON A RECOVERY/, "the worker is told why the tree is not clean");
+  assert.match(input, /Read what is already there before you overwrite anything/, "and what to do first");
+  assert.match(input, /killed-tree/, "the paragraph names the tree");
+
+  const refusal = kinds(p.assistant, "spawn-refused").find((e) => /turn-recovery-1/.test(e.text));
+  assert.equal(refusal, undefined, "nothing refused the line");
+  assert.equal(p.assistant.alerts.filter((a) => a.rule === "spawn-refused" && a.status === "open").length, 0, "and no refusal card was raised");
 });
