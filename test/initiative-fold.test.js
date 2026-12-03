@@ -227,14 +227,20 @@ test("the module is loaded before the pane that reads it", () => {
   assert.ok(pane > 0 && mod < pane, "and loads it before assistant.js");
 });
 
-test("queued is counted by the same pass that counts the other three", () => {
-  assert.match(route, /const counts = \{ queued: 0, running: 0, done: 0, parked: 0 \};/);
+test("queued is counted by the same pass that counts the other four", () => {
+  // FIVE STORED STATES, one pass (docs/queue-row-model.md): a ready row is work finished on the tree and waiting on
+  // the reviewer, and it is counted here beside the other four rather than in a second read. The route's five-key
+  // answer is pinned end to end by test/initiatives-route.test.js, which is what makes this literal the stale half.
+  assert.match(route, /const counts = \{ queued: 0, running: 0, ready: 0, done: 0, parked: 0 \};/);
   assert.equal((route.match(/for \(const task of mine\) \{/g) || []).length, 1, "one loop over this initiative's tasks");
   assert.equal((route.match(/counts\.queued \+= 1/g) || []).length, 1, "one place counts queued");
+  assert.equal((route.match(/counts\.ready \+= 1/g) || []).length, 1, "one place counts ready");
   const loop = route.indexOf("for (const task of mine)");
   const queued = route.indexOf('counts.queued += 1');
+  const ready = route.indexOf('counts.ready += 1');
   const handed = route.indexOf("people.push(");
   assert.ok(queued > loop && queued < handed, "the queued count is taken inside that loop, before the row is handed to the view");
+  assert.ok(ready > loop && ready < handed, "the ready count is taken inside that loop too, before the row is handed to the view");
 });
 
 test("a history line names the actor and what he did, and 'reader' reads as you", () => {
