@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.221.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.221.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-920 releases from v0.1.0 (2026-10-20) to v1.221.0 (2026-12-03), 3220 commits between the tags. Every release is anchored by an
+921 releases from v0.1.0 (2026-10-20) to v1.221.1 (2026-12-03), 3224 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.221.1 — 2026-12-03 · 4 commits
+
+[`68491d9`](https://github.com/JLRoper/agent-worktree-gui/commit/68491d9a59c32a8e843bbf9b583674bf8345be61) · [compare v1.221.0...v1.221.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.221.0...v1.221.1)
+
+### Docs & tests
+
+- docs: render the changelog - 920 releases ([`a2e814a`](https://github.com/JLRoper/agent-worktree-gui/commit/a2e814a1b66b1d02b5dec0a802b0785e0f2dc29e))
+- test(initiatives): the link row's stub carries the classifier's chipStyle ([`d49e5ff`](https://github.com/JLRoper/agent-worktree-gui/commit/d49e5ffdac150a61eb2dd25d9a64b8f0a3cd430e))
+- test(initiatives): the queued count names the ready state the route writes ([`53f588f`](https://github.com/JLRoper/agent-worktree-gui/commit/53f588f8fff431243eed00212ca83ba6dd6cb30e))
+
+### Other
+
+- chore: 1.221.1 - the version this landing carries ([`68491d9`](https://github.com/JLRoper/agent-worktree-gui/commit/68491d9a59c32a8e843bbf9b583674bf8345be61))
 
 ## v1.221.0 — 2026-12-03 · 3 commits
 
