@@ -5,8 +5,10 @@ wrote, the reply it gave, and every line of the console. It reads the server's t
 /api/assistant/search`), not the five turns a card holds, so a filter reaches the whole thread - and not the tab you
 happen to have open: each assistant's own threads are searched and merged into one ordered index while the question
 is answered, so a phrase that exists only in Assistant #2's turns is found while Assistant #1's tab is selected.
-Every result row names its assistant, and opening a hit switches the panel to that assistant. `*` and `?` are
-wildcards and a plain filter is a substring.
+Every result row names its assistant, and opening a hit switches the panel to that assistant. A space between words
+means **AND** (every word has to appear, in the prompt, the reply or one console line), each word is a
+case-insensitive **substring** with a wildcard on both sides already, and **double quotes** keep a phrase together so
+`"delete wave"` matches only where the two words are adjacent. A query of only spaces filters nothing.
 
 Everything below is doable without the mouse, because a search you have to reach for is a search you do not use.
 

@@ -5,8 +5,9 @@ The **Hot Agent search** is a control in the panel's floating header, the icon-o
 search (`Ctrl+Q`) asks about *one assistant's own transcript*, this one asks about the **turns you wrote to worker
 agents** - every run the panel started in a project tree, across every tree it has run one in. It reads
 `GET /api/hot-agent/search` (`routes/hot-agent-search.js` over `lib/hot-agent/search.js`), so it reaches the whole
-store rather than the five turns a card holds. `*` and `?` are wildcards and a plain filter is a substring, the same
-rule as the turn search beside it (`public/core/turn-search.js`).
+store rather than the five turns a card holds. `*` and `?` are wildcards and a plain filter is a substring
+(`public/core/turn-search.js`, this box's own rule; the assistant's turn search beside it reads the board's one
+rule, public/core/link-search.js, where a space means AND).
 
 ## What a row is, and what it is not
 

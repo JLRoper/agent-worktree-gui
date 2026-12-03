@@ -609,8 +609,9 @@
   // hold. So the box asks the server: /api/assistant/search, routes/assistant-search.js over
   // lib/assistant/search.js, which reads the SAME job store the card was built from - `prompt`, `finalMessage`
   // and `lines[]` - and answers `matched` beside `displayed` so the count can never imply the list is complete.
-  // The query's meaning (`*`/`?` wildcards, a plain substring, case-insensitive, metacharacters escaped) is
-  // public/core/turn-search.js in both places, so a hit cannot mean one thing here and another in the count.
+  // The query's meaning (a space means AND, every term a case-insensitive substring, a double quoted phrase kept
+  // together, metacharacters escaped) is public/core/link-search.js in both places - the server's match and the
+  // mark inside the turn - so a hit cannot mean one thing here and another in the count.
   //
   // THE CORPUS IS EVERY ASSISTANT. The box used to send the open tab's id, so a phrase in Assistant #2's turns was
   // invisible while #1 was selected. The request no longer names an assistant: the server searches each assistant's
@@ -1027,22 +1028,25 @@
     return d < 30 ? `${d}d` : `${Math.floor(d / 30)}mo`;
   }
 
-  // Mark the first place the query appears inside `scope`. TEXT nodes only, walked in order, so the mark can never
+  // Mark the first place one of the query's TERMS appears inside `scope`: the same parser the server matched with
+  // (public/core/link-search.js), so the mark lands on a word the search actually required rather than on the whole
+  // phrase a two word query never asked to be adjacent. TEXT nodes only, walked in order, so the mark can never
   // rewrite a tag or an attribute: the renderer already escaped the prompt, and this keeps the same promise. Returns
   // the mark it made (or null), because the caller brightens THAT one - on a step inside one turn, the first mark in
   // the message can be the row before the one now current.
   function markInsideTurn(scope, query) {
-    const compiled = globalThis.wtTurnSearch?.compile(query);
-    if (!scope || !compiled) return null;
+    const parsed = globalThis.wtLinkSearch?.parseQuery(query);
+    if (!scope || !parsed || !parsed.re) return null;
+    const pattern = parsed.re;
     const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (!node.nodeValue || !compiled.re.test(node.nodeValue)) return NodeFilter.FILTER_SKIP;
+        if (!node.nodeValue || !pattern.test(node.nodeValue)) return NodeFilter.FILTER_SKIP;
         if (node.parentElement && node.parentElement.closest("mark.as-search-mark")) return NodeFilter.FILTER_SKIP;
         return NodeFilter.FILTER_ACCEPT;
       },
     });
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const m = compiled.re.exec(node.nodeValue);
+      const m = pattern.exec(node.nodeValue);
       if (!m || !m[0].length) continue;
       const range = document.createRange();
       range.setStart(node, m.index);

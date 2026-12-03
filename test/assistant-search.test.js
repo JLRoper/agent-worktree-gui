@@ -8,7 +8,7 @@
 //     matched against how many it displayed. A cap that hid the thing he typed under a pile of tool lines would be
 //     a cap that hides the answer.
 //
-// The escaping itself is test/turn-search.test.js's subject (the matcher both the page and the server compile);
+// The parsing and escaping are test/link-search.test.js's subject (the matcher the page and the server share);
 // this file only proves the search engine refuses to throw on a bracket or a dot, which is the server-side half.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -134,14 +134,24 @@ test("a query for a bracket or a dot answers zero, never an exception", () => {
   assert.equal(search("[").hits[0].field, "input");
 });
 
-test("* and ? are wildcards, and a plain query is a substring", () => {
-  const star = search("public*js");
-  assert.equal(star.wildcard, true);
-  assert.equal(star.matched, 3, "the prompt, the reply and the tool line all hold public/app.js");
+test("a space means AND, a quote keeps a phrase, and a plain query is a substring", () => {
+  const both = search("sweeps pill");
+  assert.equal(both.wildcard, false);
+  assert.equal(both.matched, 2, "t3's prompt and its reply hold both words");
+  assert.deepEqual(both.hits.map((h) => h.field).sort(), ["input", "reply"], "the two console lines hold only one term and are excluded");
+  assert.ok(
+    both.hits.every((h) => h.hit.toLowerCase().includes("sweeps") || h.hit.toLowerCase().includes("pill")),
+    "the excerpt marks one of the terms the search required",
+  );
+  assert.equal(search("sweeps kafka").matched, 0, "a second term that no field holds excludes the turn");
   assert.equal(search("public.app").matched, 0, "a dot is not any-character");
   assert.equal(search("blic/app").matched, 3, "a plain query is a substring, not a prefix");
   assert.equal(search("PUBLIC/APP").matched, 3, "case is not part of the query's meaning");
-  assert.equal(search("hello?").matched, 1, "? is exactly one character");
+  assert.equal(search("hello there").matched, 1, "the prompt holds both words");
+  assert.equal(search('"hello there"').matched, 1, "a quoted phrase matches where the words are adjacent");
+  assert.equal(search('"there hello"').matched, 0, "the phrase is read in the order it was typed");
+  assert.equal(search('"hello there').matched, 1, "an unbalanced quote is still one term");
+  assert.equal(search("   ").matched, 0, "a query of only spaces is no search at all");
 });
 
 test("the threads given bound the search, so a worker's turn cannot answer as the assistant's", () => {
