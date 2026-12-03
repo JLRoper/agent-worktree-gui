@@ -20,11 +20,12 @@
 // board-wide reference not filed yet) and it then draws as a no-initiative row; an initiative that was archived keeps
 // its chip, because Restore brings the card back and the chip has to be there when it does.
 import { LINK_DESCRIPTION_MAX, LINK_KINDS, LINK_TITLE_MAX, LINK_URL_MAX, LINKS_MAX } from "../lib/initiatives.js";
+import { deriveTaskRef } from "../lib/link-task.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const LINKS_PATH = "/api/links";
 
-export function createLinksRoutes({ links, initiatives, getConfig, sendJson, readBody, authorised, log = () => {}, onChange = () => {} } = {}) {
+export function createLinksRoutes({ links, initiatives, owners = null, getConfig, sendJson, readBody, authorised, log = () => {}, onChange = () => {} } = {}) {
   if (!links || typeof links.all !== "function") throw new Error("createLinksRoutes needs the Links store");
   if (!initiatives || typeof initiatives.initiativeById !== "function") throw new Error("createLinksRoutes needs the Initiatives store");
   if (typeof getConfig !== "function") throw new Error("createLinksRoutes needs getConfig from the composition root");
@@ -41,17 +42,40 @@ export function createLinksRoutes({ links, initiatives, getConfig, sendJson, rea
   };
   const byIdOf = (list) => new Map(list.map((init) => [init.id, init]));
 
-  // ONE ROW as the tab draws it: the record's own words, and a chip per initiative still on the board. The store keeps
-  // a membership whose initiative is gone so a restore cannot lose it; this view is where it stops being drawn.
+  // ONE ROW as the tab draws it: the record's own words, a chip per initiative still on the board, and the OWNER OF
+  // ITS TASK resolved at read time. The store keeps the qualified key only; the name, the role label and the row's
+  // state come from the assistant's queue on every read, so a rename or a finished row cannot be answered from a
+  // stale copy. `owner.found === false` is the honest "that task is gone" state - the assistant is still on the board,
+  // so the row keeps a way to ask it, but no longer claims it owns anything.
+  const taskHolders = (id) => (owners && typeof owners.taskHolders === "function" ? owners.taskHolders(id) : []);
+  const ownerOfRef = (ref) => (ref && owners && typeof owners.taskOwnerOf === "function" ? owners.taskOwnerOf(ref.assistant, ref.id) : null);
   const viewOf = (rec, known) => {
     const out = links.view(rec);
     out.initiatives = out.initiatives
       .filter((m) => known.has(m.id))
       .map((m) => ({ ...m, title: known.get(m.id).title, archivedAt: known.get(m.id).archivedAt }));
+    out.owner = out.task ? ownerOfRef(out.task) : null;
     return out;
   };
 
+  // THE ONE-TIME DERIVATION. A link filed before the key existed names its row only inside its free text ("Review row
+  // #708 - opened ..."). The first read that can answer derives the key ONCE and records it on the record, marked
+  // `derived`, so the answer stops depending on the text and every later read is a lookup. Best effort by design: no
+  // id in the text, or two assistants whose queues both hold that number, writes NOTHING - a guess here would name the
+  // wrong assistant on a row the reader is about to ask a question about.
+  const ensureTaskKey = (rec) => {
+    if (!rec || rec.task) return rec;
+    const ref = deriveTaskRef(rec, taskHolders);
+    if (!ref) return rec;
+    const out = links.recordTask({ id: rec.id, task: ref, by: "panel" });
+    if (!out.ok || !out.changed) return rec;
+    log(`links: derived task #${ref.id} for "${String(rec.name || "").slice(0, 80)}" on ${ref.assistant} from the row's own text`);
+    return links.byId(rec.id) || rec;
+  };
+
   const documentOf = () => {
+    // Derive before the rows are read, so the answer being returned already carries the keys this pass recorded.
+    for (const rec of [...links.all(), ...links.archived()]) if (!rec.task) ensureTaskKey(rec);
     const knownList = knownInitiatives();
     const known = byIdOf(knownList);
     const active = links.all().map((rec) => viewOf(rec, known));
@@ -159,6 +183,9 @@ export function createLinksRoutes({ links, initiatives, getConfig, sendJson, rea
         description: payload.description,
         url: payload.url,
         kind: payload.kind,
+        // An explicit assistant-qualified key from a caller is honoured and stored as given; when none is sent the
+        // derivation below reads the link's own words, once, and records what exactly one queue can prove.
+        task: payload.task,
         initiative: single,
         by,
       });
@@ -190,7 +217,7 @@ export function createLinksRoutes({ links, initiatives, getConfig, sendJson, rea
         asked: false,
         changed,
         duplicate: Boolean(out.duplicate),
-        link: viewOf(links.byId(out.link.id), byIdOf(knownInitiatives())),
+        link: viewOf(ensureTaskKey(links.byId(out.link.id)), byIdOf(knownInitiatives())),
         ...documentOf(),
       });
       return true;
