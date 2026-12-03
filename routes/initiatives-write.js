@@ -520,6 +520,56 @@ export function createInitiativeWrites({
       return true;
     }
 
+    // A PIN IS THE SAME KIND OF WRITE AS A REORDER: the reader's own bookkeeping, saved at once, never a permission
+    // question. It writes two fields (`pinned`, `pinOrder`) and leaves `order` and `lastChangedAt` exactly as they
+    // are - which is what lets an unpin return the card to its own place - so the answer is the whole document, like
+    // the reorder's, and the page can draw the block from it without a second read.
+    if (route === `${INITIATIVES_PATH}/pin`) {
+      const refused = unreadable();
+      if (refused) {
+        sendJson(res, 409, refused);
+        return true;
+      }
+      const id = String(payload.id || "").trim();
+      if (!id) {
+        sendJson(res, 400, { ok: false, error: "a pin needs the initiative id" });
+        return true;
+      }
+      if (payload.pinned !== undefined && typeof payload.pinned !== "boolean") {
+        sendJson(res, 400, { ok: false, error: "pinned is true (pin the card) or false (take the pin off); send neither to toggle it" });
+        return true;
+      }
+      const out = initiatives.pin({ id, pinned: payload.pinned, by: actorOf(payload) });
+      if (out.notFound) {
+        sendJson(res, 404, out);
+        return true;
+      }
+      if (!out.ok) {
+        sendJson(res, out.refused === "unreadable" ? 409 : 400, out);
+        return true;
+      }
+      if (out.changed !== false) onChange("pinned");
+      const view = await rebuildView();
+      // THE BLOCK IN ITS OWN ORDER, not in the store's positional order: a pinned card's place is `pinOrder`, and the
+      // whole point of the flag is that the block keeps the order the pins were made in.
+      const blocked = view.initiatives
+        .filter((init) => init.pinned === true)
+        .sort((a, b) => (Number.isInteger(a.pinOrder) ? a.pinOrder : Number.MAX_SAFE_INTEGER) - (Number.isInteger(b.pinOrder) ? b.pinOrder : Number.MAX_SAFE_INTEGER));
+      const pinned = blocked.map((init, at) => ({ id: init.id, place: at + 1, title: init.title }));
+      sendJson(res, 200, {
+        ok: true,
+        asked: false,
+        changed: out.changed !== false,
+        pinned: out.initiative ? out.initiative.pinned === true : false,
+        pinOrder: out.initiative ? out.initiative.pinOrder : null,
+        // The block, plainly: the ids in the order the pinned cards draw in, so a caller can assert a pin without
+        // reading the whole fold (the reorder's `order` line is the same idea).
+        pinnedBlock: pinned,
+        ...view,
+      });
+      return true;
+    }
+
     // ---- the one write that asks ------------------------------------------------------------------------------------
     if (route === `${INITIATIVES_PATH}/move`) {
       const tree = String(payload.tree || payload.path || "").trim();

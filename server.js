@@ -59,6 +59,7 @@ import { answerDeletes, answerLine, answeredChecks } from "./lib/verify-landed.j
 import { deleteWorktreeRow } from "./lib/worktree-remove.js";
 import { ReleaseRequests, agentCleanupFrom, releaseWorktree, releasesEnabled } from "./lib/worktrees.js";
 import { INITIATIVE_TIER_INFO, initiativeTierFrom } from "./lib/initiative-permissions.js";
+import { INITIATIVE_ORDER_INFO, initiativeOrderModeFrom } from "./lib/initiative-view-order.js";
 import { Deliverables } from "./lib/deliverables.js";
 import { ReviewInbox } from "./lib/review-inbox.js";
 // The collisions between two live runs (lib/collisions.js): the detector, the record per pair and the reader's ruling.
@@ -631,6 +632,11 @@ async function loadConfig() {
   // default: the file stays keyless until the reader moves the select, and the setting applies live (the route reads
   // this object on every request).
   cfg.initiativePermissions = initiativeTierFrom(cfg.initiativePermissions);
+  // The order the Initiatives tab draws in: `recency` (sort the unpinned cards by last modification when the tab is
+  // entered) or `position` (the reader's own arrangement). lib/initiative-view-order.js owns the two and the default,
+  // which is `recency`; the key is not written for the default, so the file stays keyless until the header switch is
+  // pressed. Read live on every request, like the tier.
+  cfg.initiativeOrder = initiativeOrderModeFrom(cfg.initiativeOrder);
   // The Matrix bridge the Gateway tab starts. Paths and a room id ONLY: the password lives in bridge.env beside
   // the script, and neither this server nor the page ever reads that file (lib/matrix-bridge.js states the rule
   // and existsSync is the whole of what it does with the path). A missing block normalises to empty strings, so a
@@ -3215,6 +3221,10 @@ const settingsOut = () => ({
   // the file. `initiativeTiers` is the four rows, so no surface invents a fifth label.
   initiativeTier: initiativeTierFrom(config.initiativePermissions),
   initiativeTiers: INITIATIVE_TIER_INFO.map((row) => ({ id: row.id, label: row.label, hint: row.hint })),
+  // The order the Initiatives tab draws in, and the two labels. It travels with every snapshot for the tier's reason:
+  // a tab opened before another browser moved the switch has to agree with the file.
+  initiativeOrder: initiativeOrderModeFrom(config.initiativeOrder),
+  initiativeOrders: INITIATIVE_ORDER_INFO.map((row) => ({ id: row.id, label: row.label, hint: row.hint })),
   spawnEnabled: true,
 });
 

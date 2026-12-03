@@ -31,6 +31,7 @@
 //   POST /api/settings/scan-roots         {roots} - the folders the board scans, as a whole list.
 //   POST /api/settings/cleanup            {agentCleanup} - the board's veto on an agent releasing its own tree.
 //   POST /api/settings/initiative-tier    {tier} - how often a change to an initiative asks the reader: all, remove, own, none.
+//   POST /api/settings/initiative-order   {mode} - the order the Initiatives tab draws in: recency (sort on entry) or position.
 //   POST /api/settings/chart-top          {count} - how many trees a project's chart draws before its arrow.
 //   POST /api/settings/collapse-after     {seconds} - how long a collapsed parent keeps its children's folds.
 //   GET  /api/settings/prompt-budget    the prompt's sections, caps and the three turns the Prompt tab draws.
@@ -68,6 +69,7 @@ import { readPermissions } from "../lib/gateway-permissions.js";
 import { chartColumnsFrom } from "../lib/chart-columns.js";
 // The initiative permission tier: the four levels, the value a save may write, and the row the Settings select draws.
 import { INITIATIVE_TIERS, initiativeTierFrom, initiativeTierInfo } from "../lib/initiative-permissions.js";
+import { INITIATIVE_ORDER_MODES, initiativeOrderModeFrom, initiativeOrderModeInfo } from "../lib/initiative-view-order.js";
 // Where config.yaml and the skill roots live: the same function the CLI patch and the gateway client read, so the
 // Permissions tab and the Skills tab report on the home a run actually uses rather than a guessed one.
 import { hermesHome } from "../lib/jobs.js";
@@ -688,6 +690,41 @@ export function createSettingsRoutes({
       dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, initiativeTier: config.initiativePermissions, tier: info, settings: settingsOut() });
+      return true;
+    }
+
+    // THE ORDER THE INITIATIVES TAB DRAWS IN (lib/initiative-view-order.js): `recency` sorts the unpinned cards by
+    // their last modification when the tab is entered, `position` draws the order the arrows set. Server-side like the
+    // tier above and for the same reasons: the mode lives in this panel's config.json, so it survives a restart and
+    // applies to whichever browser is open, and the tab reads it on the document it already draws. A value outside the
+    // two is refused by name rather than stored as a third, unreadable mode.
+    if (route === "/api/settings/initiative-order" && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req).catch(() => ({}));
+      const asked = String(body.mode ?? body.initiativeOrder ?? "")
+        .trim()
+        .toLowerCase();
+      if (!INITIATIVE_ORDER_MODES.includes(asked)) {
+        sendJson(res, 400, { error: `the initiative order is one of ${INITIATIVE_ORDER_MODES.join(", ")}, not ${asked || "(none)"}` });
+        return true;
+      }
+      try {
+        await patchPanelConfig({ initiativeOrder: asked });
+      } catch (e) {
+        sendJson(res, 500, { error: `could not write config.json: ${String((e && e.message) || e)}` });
+        return true;
+      }
+      config.initiativeOrder = initiativeOrderModeFrom(asked);
+      const info = initiativeOrderModeInfo(asked);
+      log(`initiatives: the list is drawn ${info.label} - ${info.hint}`);
+      // The mode travels with the initiatives document (routes/initiatives-read.js `orderMode`), whose own memo keys
+      // on it; dropping the board text keeps the snapshots from describing the mode from before this save.
+      dropBoardText();
+      broadcast({ type: "settings", settings: settingsOut() });
+      sendJson(res, 200, { ok: true, mode: config.initiativeOrder, orderMode: { id: info.id, label: info.label, hint: info.hint }, settings: settingsOut() });
       return true;
     }
 

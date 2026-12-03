@@ -141,6 +141,10 @@
   // own send all land on the same one, so "where the reader was" has a single author.
   function setView(patch, { render = true } = {}) {
     const next = { ...state.assistantView, ...patch };
+    // A TAB ENTERED IS A LIST ENTERED: the Initiatives tab sorts its cards when it is opened (and only then, plus a
+    // Refresh and an order switch), so the move is recorded here - the one door every tab change goes through - and
+    // the next paint with a document sorts from the store. `initEntry` is the flag the pane's own section declares.
+    if (next.assistant === "initiatives" && state.assistantView.assistant !== "initiatives") initEntryPending = true;
     // An armed hard restart is a question the reader has walked out on: changing tab or tab-pane puts every
     // assistant's Cancel/Confirm pair back to a single button before anything repaints.
     if (next.subTab !== state.assistantView.subTab || next.assistant !== state.assistantView.assistant) {
@@ -4877,14 +4881,18 @@
     // drag, no batched "apply" that could leave the tab and the store disagreeing.
     const position = Number(init.position) > 0 ? Number(init.position) : at + 1;
     const total = Math.max(1, Number(count) || 1);
+    // A PINNED CARD KEEPS ITS PLACE AND NEVER REORDERS (the reader's ask), so its two arrows are drawn disabled with
+    // the sentence that says why: a press would write a positional move the pinned block never shows. `pinned` is the
+    // record's own flag, and Unpin is the one control that gives the arrows back.
+    const pinned = init.pinned === true;
     // BOTH GESTURES ARE ON THE TITLE (row 887): a plain press is one place, Ctrl+press is the top or the bottom of the
     // active list, and the sentence at an end says the press would do nothing rather than leaving a dead arrow. The
     // same helper the press reads, so the card's promise and the write cannot drift apart.
-    const upHint = initArrowHint({ up: true, position, total });
-    const downHint = initArrowHint({ up: false, position, total });
+    const upHint = initArrowHint({ up: true, position, total, pinned });
+    const downHint = initArrowHint({ up: false, position, total, pinned });
     const orderHtml = `<span class="init-order" role="group" aria-label="move this initiative in the list - a plain press is one place, Ctrl+press is the top or the bottom">
-          <button type="button" class="init-arrow" data-init-up="${esc(init.id)}"${blocked || position <= 1 ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place up, or to the top with Ctrl`)}" title="${esc(upHint)}">▲</button>
-          <button type="button" class="init-arrow" data-init-down="${esc(init.id)}"${blocked || position >= total ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place down, or to the bottom with Ctrl`)}" title="${esc(downHint)}">▼</button>
+          <button type="button" class="init-arrow" data-init-up="${esc(init.id)}"${blocked || pinned || position <= 1 ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place up, or to the top with Ctrl`)}" title="${esc(upHint)}">▲</button>
+          <button type="button" class="init-arrow" data-init-down="${esc(init.id)}"${blocked || pinned || position >= total ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place down, or to the bottom with Ctrl`)}" title="${esc(downHint)}">▼</button>
         </span>`;
     const fold = (name) => initFolds.has(`${init.id}::${name}`);
     const projectsHtml = projects.length
@@ -4963,7 +4971,7 @@
     // are carried by the markup so a repaint, a poll or a reload keeps the hue the reader chose; the dots keep their
     // own colours because their colours ARE each wave's state.
     const initHue = initHues.get(String(init.id));
-    return `<article class="as-group init-card${open ? "" : " is-titlecard"}${!open && route.dots.length ? " has-route" : ""}${initHue == null ? "" : " has-init-hue"}" data-init-card="${esc(init.id)}"${initHue == null ? "" : ` style="--init-hue:${Number(initHue)}"`}>
+    return `<article class="as-group init-card${open ? "" : " is-titlecard"}${pinned ? " is-pinned" : ""}${!open && route.dots.length ? " has-route" : ""}${initHue == null ? "" : " has-init-hue"}" data-init-card="${esc(init.id)}"${initHue == null ? "" : ` style="--init-hue:${Number(initHue)}"`}>
       <!-- THE NAME'S ROW (row 295, ask 3): at a wide pane this row spans BOTH columns and sits above them, and nothing
            else is in its flow - a control beside the title would take width from it and break the words one place
            earlier than the folded row does. Edit therefore rides the facts row below. -->
@@ -4976,7 +4984,9 @@
       </div>
       ${descHtml}
       <div class="init-chips">
+        ${pinned ? `<span class="chip init-pinbadge" data-init-pinbadge="${esc(init.id)}" title="pinned - it stays above the unpinned cards in the order the pins were made, and it never reorders; Unpin returns it to the place it held">pinned</span>` : ""}
         ${orderHtml}
+        <button type="button" class="init-mini init-pin${pinned ? " is-pinned" : ""}" data-init-pin="${esc(init.id)}" aria-pressed="${pinned ? "true" : "false"}"${blocked ? " disabled" : ""} title="${esc(pinned ? "take the pin off - the card returns to the place it held in the list, and its arrows work again" : "pin this initiative - it draws above the other cards, keeps the order the pins were made in, and never reorders")}">${pinned ? "Unpin" : "Pin"}</button>
         <span class="chip" title="${init.projectCount} project${init.projectCount === 1 ? "" : "s"} this initiative spans">${init.projectCount} project${init.projectCount === 1 ? "" : "s"}</span>
         <span class="chip" title="${init.treeCount} worktree${init.treeCount === 1 ? "" : "s"} behind this piece of work">${init.treeCount} worktree${init.treeCount === 1 ? "" : "s"}</span>
         <span class="chip" title="${init.assistantCount} assistant${init.assistantCount === 1 ? "" : "s"} have worked on this initiative's worktrees">${init.assistantCount} assistant${init.assistantCount === 1 ? "" : "s"}</span>
@@ -5091,6 +5101,98 @@
     return words.every((word) => hay.includes(word));
   }
 
+  // ---- the order in force: entry sorts, a held sequence draws (the reader's ask) ------------------------------------
+  // THE SORT RUNS ON ENTRY ONLY. `initHeldOrder` is the id sequence the tab recorded when it was ENTERED (opened,
+  // re-opened, refreshed, or switched between the two orders), and every paint after that REPLAYS it: a poll, an edit
+  // and a settling task cannot move a card under the reader's hand. The module (public/core/initiative-sort.js) owns
+  // the rules - pins first in their own order, then the order in force - and this pane owns only the two events:
+  // `initEnter` sorts, `initOrdered` replays.
+  let initOrderMode = wtInitiativeSort.DEFAULT_MODE; // what the header says is in force, adopted from the read's orderMode
+  let initHeldOrder = []; // the id sequence recorded at entry; empty until the first paint with a document
+  let initEntryPending = true; // a tab opened, refreshed or switched: the next paint with a document enters
+  let initOrderNote = ""; // the sentence a failed mode save leaves under the switch (empty once a save succeeds)
+
+  // ENTERING SORTS, and it is the ONLY call that does. A document is required (there is nothing to order before the
+  // first read answers); the next paint after the read picks it up, because the flag is left standing.
+  function initEnter() {
+    const list = Array.isArray(initDoc?.initiatives) ? initDoc.initiatives : [];
+    initHeldOrder = wtInitiativeSort.entryIds(list);
+    initEntryPending = false;
+  }
+
+  // WHAT THE PANE DRAWS, in the reader's order: pins first (the live flags), then the held entry sequence or the
+  // stored position. Handed the list the search and the tag filter have already narrowed, so a filtered set keeps its
+  // pinned cards first and pages its own result from page one.
+  function initOrdered(rows) {
+    return wtInitiativeSort.compose({ list: rows, mode: initOrderMode, ids: initHeldOrder });
+  }
+
+  // THE READ IS THE ONE AUTHOR OF THE MODE. The document carries it (`orderMode`), so a tab opened before another
+  // browser moved the switch adopts the new one and re-enters - and a mode saved under a DIFFERENT tab is not a
+  // reason to re-sort the list under the reader.
+  function initOrderAdopt(doc) {
+    const mode = wtInitiativeSort.modeOf(doc?.orderMode?.id);
+    if (mode === initOrderMode) return;
+    initOrderMode = mode;
+    initEntryPending = true;
+  }
+
+  // THE HEADER'S SWITCH. Two buttons, one pressed: the reader can always read which order is in force without
+  // hovering, and each title carries what that order does on entry and to an arrow press.
+  function initOrderSwitchHtml() {
+    const mode = wtInitiativeSort.modeOf(initOrderMode);
+    const modes = Array.isArray(initDoc?.orderMode?.modes) && initDoc.orderMode.modes.length ? initDoc.orderMode.modes : wtInitiativeSort.MODES;
+    return `<div class="init-seg init-orderseg" role="group" aria-label="the order the active list is drawn in">
+            ${modes
+              .map(
+                (row) =>
+                  `<button type="button" class="init-view" data-init-ordermode="${esc(row.id)}" aria-pressed="${row.id === mode ? "true" : "false"}" title="${esc(row.hint || "")}">${esc(row.label)}</button>`,
+              )
+              .join("")}
+          </div>`;
+  }
+
+  // THE MODE LINE, under the switch: one sentence saying what the order in force means right now. It is drawn in the
+  // active view only (the archived list has no arrows and no entry sort), and it names the pin rule because that is
+  // the one thing a reader cannot infer from the order of the cards.
+  function initOrderLineHtml() {
+    const info = wtInitiativeSort.modeInfo(initOrderMode);
+    const pins = (Array.isArray(initDoc?.initiatives) ? initDoc.initiatives : []).filter((i) => i.pinned === true).length;
+    const pinLine = pins ? `${pins === 1 ? "1 pinned card keeps" : `${pins} pinned cards keep`} its place at the top` : "pin a card and it stays at the top";
+    const failed = initOrderNote ? `<span class="as-ask is-bad init-ordernote" role="alert">${esc(initOrderNote)}</span>` : "";
+    return `<span class="as-hint init-orderline" data-init-orderline>${esc(`${info.label}: ${info.hint}`)} - ${esc(pinLine)}</span>${failed}`;
+  }
+
+  // SAVING THE MODE. The press is an ENTRY: the list re-sorts at once in the new order (the reader asked for that
+  // order), the write goes to the panel's config, and a refusal puts the old mode back rather than leaving the header
+  // saying something the file does not.
+  async function initOrderModeSave(mode) {
+    const want = wtInitiativeSort.modeOf(mode);
+    if (want === initOrderMode) return true;
+    const before = initOrderMode;
+    initOrderMode = want;
+    initEnter();
+    initPage = 1;
+    renderAssistantInitiatives(true);
+    try {
+      const d = await initPost("/api/settings/initiative-order", { mode: want });
+      const saved = wtInitiativeSort.modeOf(d?.mode);
+      if (initDoc) initDoc = { ...initDoc, orderMode: { ...(initDoc.orderMode || {}), id: saved, label: d?.orderMode?.label || "", hint: d?.orderMode?.hint || "" } };
+      if (saved !== initOrderMode) {
+        initOrderMode = saved;
+        initEntryPending = true;
+      }
+      initOrderNote = "";
+      return true;
+    } catch (err) {
+      initOrderMode = before;
+      initEntryPending = true;
+      initOrderNote = `could not save the order: ${String((err && err.message) || err)} - the list stays ${wtInitiativeSort.modeInfo(before).label}`;
+      renderAssistantInitiatives(true);
+      return false;
+    }
+  }
+
   // ---- the active list's search: ONE field over the title, the description and the tag words -----------------------
   // THE RULE IS THE LINKS TAB'S (public/core/link-search.js), not a second matcher: `patternFor` compiles the query
   // (`*` is the only wildcard, everything else is literal, the comparison is case-insensitive) and `rowMatches`
@@ -5153,7 +5255,7 @@
     const tagMatch = (init) => !tagFiltering || wtInitiativeFold.tagFilterMatch(init.tagIds, tagSel, initTagMode);
     const findNarrowed = Boolean(String(initQuery || "").trim());
     const findMatch = (init) => initFindMatch(init, initQuery, initTagsFor(init));
-    const activeShown = list.filter(tagMatch).filter(findMatch);
+    const activeShown = initOrdered(list.filter(tagMatch).filter(findMatch));
     const activePlaces = new Map(list.map((init, at) => [init, at]));
     const archivedShown = archivedAll.filter((init) => initArchivedMatches(init, initSearch) && tagMatch(init));
     return { list, archivedAll, tagFiltering, findNarrowed, activeShown, activePlaces, archivedShown };
@@ -5558,7 +5660,7 @@
     "data-init-refresh", "data-init-task-card", "data-init-tasks-more", "data-init-assistant", "data-init-create",
     "data-init-save", "data-init-cancel", "data-init-field", "data-init-about", "data-init-density",
     "data-init-up", "data-init-down", "data-init-archive", "data-init-restore", "data-init-filter", "data-init-search",
-    "data-init-find", "data-init-findclear",
+    "data-init-find", "data-init-findclear", "data-init-pin", "data-init-ordermode",
     "data-init-notesave", "data-init-noteeditsave", "data-init-noteedit", "data-init-notedel", "data-init-notecancel",
     "data-init-notes-fold",
     // The links section (row 742): its fold, its Add and Save/Cancel, each row's Edit and Delete, and the two arrows -
@@ -5774,6 +5876,11 @@
         : `<div class="as-empty">reading the initiatives…</div>`;
       return;
     }
+    // THE ORDER IN FORCE IS DECIDED BEFORE THE LIST IS COMPOSED, and entry is the only moment that sorts: a tab that
+    // was just opened (or refreshed, or switched) records the store's order now; every later paint replays it, so a
+    // poll, an edit or a settling task cannot move a card under the reader's hand.
+    initOrderAdopt(initDoc);
+    if (initEntryPending) initEnter();
     const { list, archivedAll, tagFiltering, findNarrowed, activeShown, activePlaces, archivedShown } = initShownOf();
     const unreadable = initDoc.readable === false;
     // The counts the filter draws come from the arrays the server answered with, so a chip cannot disagree with the
@@ -5885,6 +5992,9 @@
             <button type="button" class="init-view" data-init-filter="active" aria-pressed="${showingArchived ? "false" : "true"}" title="the initiatives still on the map - the ones the chart counts, the waves drive and the arrows move">Active <span class="chip">${activeCount}</span></button>
             <button type="button" class="init-view" data-init-filter="archived" aria-pressed="${showingArchived ? "true" : "false"}" title="the initiatives you put away - searchable by a word from the title or the description, and one press from coming back">Archived <span class="chip">${archivedCount}</span></button>
           </div>
+          ${/* THE ORDER SWITCH (the reader's ask): which order the ACTIVE list draws in, pressed and named in the header.
+               It is absent from the archived view, which has no arrows, no entry sort and nothing to pin above. */ ""}
+          ${showingArchived ? "" : initOrderSwitchHtml()}
           ${showingArchived ? `<input type="search" class="init-search" data-init-search placeholder="search archived titles and descriptions" aria-label="search the archived initiatives - a word from a title or a description finds it" spellcheck="false" autocomplete="off" value="${esc(initSearch)}">` : ""}
         </div>
         ${/* THE ACTIVE LIST'S SEARCH (row 890), above the tag row and above every card: ONE field over the card's
@@ -5904,6 +6014,7 @@
         ${initTagFilterRowHtml()}
         <div class="init-meta">
           ${storeLine}
+          ${showingArchived ? "" : initOrderLineHtml()}
           <p class="as-help init-tier" data-init-tier="${esc(tier.id)}">Initiative and wave changes: <b>${esc(tier.label)}</b> - ${esc(tier.hint)}. Settings, Board tab changes the level.</p>
           ${initErr ? `<span class="as-hint init-read">read failed: ${esc(initErr)}${esc(initRetryReason())}</span>` : ""}
           ${(tagFiltering || findNarrowed) && !showingArchived && activeShown.length && activeShown.length !== list.length
@@ -6210,7 +6321,10 @@
   // is the array the route moves, so an archived initiative is never counted in either target (the store keeps its
   // slot and Restore still returns it there). The hint and the press read one rule, so a card cannot promise one move
   // and make another, and a gesture with nothing to do returns the sentence instead of a phantom write.
-  function initArrowHint({ up = false, position = 1, total = 0 } = {}) {
+  function initArrowHint({ up = false, position = 1, total = 0, pinned = false } = {}) {
+    // A PINNED CARD NEVER REORDERS, so neither gesture has a target: the sentence says why, and Unpin is the way
+    // back to the arrows. It comes first so a pinned card at the top of the block does not claim "already the first".
+    if (pinned) return "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again";
     const at = Math.max(1, Number(position) || 1);
     const count = Math.max(0, Number(total) || 0);
     if (!count) return "no active initiative to move - every initiative is archived, and an archived one is never counted in a move, so restore one first";
@@ -6222,8 +6336,10 @@
       : "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move";
   }
   // The press's target, or `to: null` and the sentence the card's note shows. A one-item list and an empty active
-  // list both answer the second shape: the move does nothing, and the tab says so rather than looking dead.
-  function initArrowPlan({ up = false, ctrl = false, position = 1, total = 0 } = {}) {
+  // list both answer the second shape: the move does nothing, and the tab says so rather than looking dead. A pinned
+  // card is a third no-op: it has no place in the list to move, so the press answers with the pin's own sentence.
+  function initArrowPlan({ up = false, ctrl = false, position = 1, total = 0, pinned = false } = {}) {
+    if (pinned) return { to: null, why: initArrowHint({ up, position, total, pinned: true }) };
     const at = Math.max(1, Number(position) || 1);
     const count = Math.max(0, Number(total) || 0);
     if (!count || count === 1) return { to: null, why: initArrowHint({ up, position: at, total: count }) };
@@ -6236,13 +6352,23 @@
   async function initReorder(id, to, ctrl = false) {
     const init = initById(id);
     if (!init) return;
+    // A POSITIONAL EDIT IN A RECENCY VIEW IS UNDONE BY THE NEXT SORT (the row's own reason), so a move switches the
+    // list to by position FIRST - for a ctrl jump and a plain step alike - and says so in the card's note. The switch
+    // is a real write on its own: if it is refused the move is not made either, because a card that quietly moved in
+    // an order the tab is not drawing would be the defect this rule exists to stop.
+    const ctrlMove = Boolean(ctrl);
+    const wasRecency = initOrderMode === "recency";
+    if (wasRecency) {
+      const switched = await initOrderModeSave("position");
+      if (!switched) return;
+    }
     try {
       // A CTRL MOVE NAMES ITS ACTOR (row 887): the same route and the same 1-based `to`, with `by` on the body so the
       // record's orderBy names the reader for the jump it made. A plain press keeps the body it has always sent.
-      const d = await initPost("/api/initiatives/reorder", ctrl ? { id, to, by: "reader" } : { id, to });
+      const d = await initPost("/api/initiatives/reorder", ctrlMove ? { id, to, by: "reader" } : { id, to });
       adoptInitiatives(d);
       const listed = Array.isArray(d.initiatives) ? d.initiatives.length : 0;
-      const where = ctrl
+      const where = ctrlMove
         ? Number(d.to) === 1
           ? "the top of the list"
           : Number(d.to) === listed
@@ -6268,7 +6394,34 @@
       else if (!onPage) note = `moved to ${where} - saved, but the search or the tag filter is hiding it, so no page of this view draws it`;
       else if (pages > 1) note = `moved to ${where} - saved, on page ${onPage} of ${pages}${onPage !== wasPage ? " (the page it landed on)" : ""}`;
       else note = `moved to ${where} - saved`;
+      // THE SWITCH IS SAID OUT LOUD. A reader who pressed an arrow in the by last change view gets the move AND the
+      // reason the list is now drawn by position: a positional edit in a recency view is undone by the next sort.
+      if (wasRecency && d.changed !== false) note = `${note} - the list is drawn by position now, so the move is not undone by the next entry sort`;
       setInitNote(id, note, false);
+    } catch (err) {
+      setInitNote(id, String((err && err.message) || err), true);
+    }
+    renderAssistantInitiatives(true);
+  }
+
+  // PIN OR UNPIN, one press, one write (the reader's ask). The card is the reader's bookmark: pinning lifts it into
+  // the block at the top without touching its stored position or its modification time, and unpinning puts it back at
+  // the place the entry sequence still names. Nothing is re-sorted here - a pin is a press, and the list only sorts
+  // when the tab is entered - so the cards above and below stay exactly where the reader is looking.
+  async function initPin(id, want) {
+    const init = initById(id);
+    if (!init) return;
+    const pinned = want === undefined ? init.pinned !== true : want === true;
+    try {
+      const d = await initPost("/api/initiatives/pin", { id, pinned });
+      adoptInitiatives(d);
+      setInitNote(
+        id,
+        pinned
+          ? `pinned "${init.title}" - it draws above the other cards and keeps the order the pins were made in; Unpin returns it to the place it held`
+          : `unpinned "${init.title}" - it is back at the place it held, and its arrows work again`,
+        false,
+      );
     } catch (err) {
       setInitNote(id, String((err && err.message) || err), true);
     }
@@ -6304,6 +6457,11 @@
     try {
       const d = await initPost("/api/initiatives/restore", { id });
       adoptInitiatives(d);
+      // A RESTORED CARD IS A CARD THE LIST DID NOT HOLD AT ENTRY, so the list is entered again: it takes its place by
+      // the rule in force (its own modification time, or the position it went away with) instead of landing on top as
+      // an unknown id. That is the same "re-entering sorts again from the store" rule, spent on the one press that
+      // changes which cards exist.
+      initEnter();
       // THE RESTORED CARD'S PAGE (row 888), the same rule a reorder follows: the position it came back to is in the
       // whole active list, and the page is the card's place in the view the reader is about to see.
       const backAt = initShownOf().activeShown.findIndex((row) => row.id === id);
@@ -6497,13 +6655,32 @@
         // never count an archived initiative. A gesture with nothing to do writes nothing and says so in the card's
         // note; the plain press keeps row 297's one step and its body.
         const ctrl = Boolean(e.ctrlKey || e.metaKey);
-        const plan = initArrowPlan({ up: Boolean(arrow.dataset.initUp), ctrl, position: at, total: listed.length });
+        const plan = initArrowPlan({ up: Boolean(arrow.dataset.initUp), ctrl, position: at, total: listed.length, pinned: init.pinned === true });
         if (plan.to == null) {
           setInitNote(id, plan.why, false);
           renderAssistantInitiatives(true);
           return;
         }
         void initReorder(id, plan.to, ctrl);
+        return;
+      }
+      // THE PIN (the reader's ask), answered before the press rule because it sits inside a card. One press is one
+      // write: `pinned` names the state wanted, so a double press cannot toggle twice, and the answer is the whole
+      // document the next GET would draw.
+      const pinBtn = e.target && e.target.closest ? e.target.closest("[data-init-pin]") : null;
+      if (pinBtn) {
+        e.preventDefault();
+        const id = String(pinBtn.dataset.initPin || "");
+        const init = initById(id);
+        if (init) void initPin(id, init.pinned !== true);
+        return;
+      }
+      // THE ORDER SWITCH (the reader's ask): the mode is a setting, and the press re-sorts the list at once because a
+      // switch of order is an entry. Answered here for the arrows' reason: it sits outside every card.
+      const orderBtn = e.target && e.target.closest ? e.target.closest("[data-init-ordermode]") : null;
+      if (orderBtn) {
+        e.preventDefault();
+        void initOrderModeSave(String(orderBtn.dataset.initOrdermode || ""));
         return;
       }
       // THE PAGER (row 888), answered before the press rule for the arrows' reason: it sits outside every card, so the
@@ -6527,8 +6704,12 @@
       const viewBtn = e.target && e.target.closest ? e.target.closest("[data-init-filter]") : null;
       if (viewBtn) {
         e.preventDefault();
+        const wasArchived = initView === "archived";
         initView = String(viewBtn.dataset.initFilter || "") === "archived" ? "archived" : "active";
         initPage = 1;
+        // COMING BACK TO THE ACTIVE LIST IS RE-ENTERING IT (the reader's ask: re-entering sorts again from the store).
+        // The archived view has no order of its own to sort, so only the return sets the flag.
+        if (wasArchived && initView === "active") initEntryPending = true;
         renderAssistantInitiatives(true);
         return;
       }
@@ -6981,9 +7162,11 @@
         // THE READER'S RETRY NEVER WAITS. The backoff is the pane's patience with a store that is failing; a press is a
         // person saying "now", so it bypasses the wait and asks at once, whether or not the pane is held. The table is
         // cleared first so the press draws the reading placeholder rather than a map the read has not refreshed yet.
+        // A REFRESH IS AN ENTRY: the reader is asking for the store's order again, so the next paint sorts.
         initDoc = null;
         initErr = "";
         initReadAt = 0;
+        initEntryPending = true;
         void loadInitiatives({ force: true });
         renderAssistantInitiatives(true);
         return;

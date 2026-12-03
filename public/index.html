@@ -1539,6 +1539,11 @@
        its own results. Published on globalThis as `wtInitiativePages`; test/initiative-pages.test.js imports this same
        file. Loaded before assistant.js, whose pager and reorder read it. -->
   <script src="/core/initiative-pages.js"></script>
+  <!-- THE INITIATIVES TAB'S ORDER (the reader's ask): pins first in their own order, then the order in force - the
+       recency sequence the tab records when it is ENTERED, or the stored position. Published on globalThis as
+       `wtInitiativeSort`; test/initiative-sort.test.js imports this same file. Loaded before assistant.js, whose paint
+       composes the list through it. -->
+  <script src="/core/initiative-sort.js"></script>
   <!-- The Initiatives tab's WAVE LANE: one wave's position, title, derived state word, both gate chips and its member
        rows, as strings built from the read (public/core/waves-lane.js). Published on globalThis as `wtWavesLane`;
        test/waves-lane.test.js imports this same file. Loaded before assistant.js, which draws the lane in every
