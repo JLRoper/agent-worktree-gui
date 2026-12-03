@@ -10753,6 +10753,10 @@
       const titleEl = as$(`as-qtitle-${n}`);
       const detailEl = as$(`as-qdetail-${n}`);
       const filesEl = as$(`as-qfiles-${n}`);
+      // THE ROW'S RUN BUDGET (queue row 915): the field the add door has carried since the row could name one. Read as
+      // text here, refused by the route with the sentence that says what was wrong - so the check lives in ONE place
+      // (lib/run-budget.js) and this form cannot disagree with a script posting the same number.
+      const budgetEl = as$(`as-qbudget-${n}`);
       const pipeEl = as$(`as-qpipeline-${n}`);
       const stageEl = as$(`as-qstage-${n}`);
       // No owner picker: the owner IS the assistant whose page this is. A task is created into the queue the reader
@@ -10781,6 +10785,9 @@
           detail: String(detailEl?.value || "").trim(),
           files: String(filesEl?.value || "").trim(),
           owner: own,
+          // Sent only when the reader typed one: an empty field is the row naming NO budget, which is the panel
+          // default, not a zero the route would have to refuse.
+          ...(String(budgetEl?.value || "").trim() ? { budget: String(budgetEl.value).trim() } : {}),
           ...(pipeline ? { pipeline, stage } : {}),
         });
       } finally {

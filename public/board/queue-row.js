@@ -301,6 +301,16 @@ window.WMApp.queueRow = function queueRow(deps) {
     return `<span class="as-task-wait" data-as-qwait="${esc(String(at))}" title="${esc(title)}">waiting on #${esc(String(at))}</span>`;
   }
 
+  // THE ROW'S OWN RUN BUDGET (queue row 915), when it names one: the number the cut sends as `run_budget`, and the
+  // number the reap judges this run's age by. Drawn only when the row states a number - a chip reading "1800s" on every
+  // row that names none would be the panel default repeated as if the row had chosen it.
+  function queueBudgetChip(t) {
+    const n = Number(t?.budget);
+    if (!Number.isFinite(n) || n <= 0) return "";
+    const title = `run budget ${n}s - the SPAWN that carries this row sends ${n} seconds as the run's budget, and the reap stops it only when its stream has also been silent past the quiet window`;
+    return `<span class="as-task-budget" data-as-qbudget="${esc(String(n))}" title="${esc(title)}">budget ${esc(String(n))}s</span>`;
+  }
+
   // READY'S TWO NUMBERS, on the row's head: how long the reviewer has held the work and how far behind main its PR sits.
   // A state word alone cannot tell a row ready for a minute from one ready since Monday, and the whole reason the state
   // exists is that the wait is somebody else's.
@@ -628,7 +638,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     queueCache, queueSeq, queueInflight, qmoveOpen, queueJobs, QUEUE_FIRST,
     queueWindowRows, queueStampOf,
     // the head's own pieces, called by taskCardHtml in public/board/queue-detail.js
-    queueMark, queueStateName, queueStateTitle, queueLaneChip, queueReadyChip, queueHoldBadge, queueQuestionChip,
+    queueMark, queueStateName, queueStateTitle, queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip,
     queueProjectName, queueAgentHtml,
     // the reader's order, and the rule a drop is judged by
     queueSorted, queueDropBlocked, queueCardsIn, queueIdsIn,

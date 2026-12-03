@@ -35,15 +35,22 @@ needs, and the tests that pin it. It replaces the older "three kinds" prose wher
 ## The SPAWN line
 
 ```
-SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] [<task id>] [ROW <row id>] <project> | <brief>
-SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] FROM <parent ref> [<task id>] [ROW <row id>] <project> | <brief>
-SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] IN [<task id>] [ROW <row id>] <tree> | <brief in that tree>
+SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] [BUDGET <seconds>] [<task id>] [ROW <row id>] <project> | <brief>
+SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] [BUDGET <seconds>] FROM <parent ref> [<task id>] [ROW <row id>] <project> | <brief>
+SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] [BUDGET <seconds>] IN [<task id>] [ROW <row id>] <tree> | <brief in that tree>
 ```
 
 `KIND` is read wherever it sits among the markers, and it is required on every SPAWN that cuts. A `SPAWN IN` starts in
 a tree that already stands: it may state the word, and a record with a different kind refuses it by name, because a
 tree keeps the kind it was cut with. The reader's own **New agent** card states `research` for them: it has no kind
 control, and a card's run is a tree of its own that never lands unbidden.
+
+`BUDGET <seconds>` is the run's wall-clock budget, and it is the same field a queue row carries: the number the cut
+sends to the gateway as `run_budget` and the number the quiet reaper judges the run's age by (queue row 915). A line
+that states none uses the row's own `budget`; a row and a line that both state one let the line govern, because a brief
+written for a long build must not be overruled by a number filed before the length was known. Both absent means the
+panel's `jobStallBudgetSeconds`, 1800 by default. A word that is not a positive number of seconds refuses the line by
+name, with the value quoted.
 
 **The `<task id>` is read against the asking assistant's queue, and no other.** A row id is a number in ONE
 assistant's queue, so `#872` in Assistant #3's queue and `#872` in Assistant #2's queue are two different tasks with
