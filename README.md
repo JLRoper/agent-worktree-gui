@@ -1153,6 +1153,7 @@ has commits`, `already exists`) are untouched by it.
 
     RESTART gateway        (restart the Hermes gateway — queued until this turn has ended)
     RESTART panel          (restart this panel — queued until this turn has ended)
+    RESTART panel force    (the same bounce on purpose, even when package.json names the version already served)
 `RULE:` lets the assistant maintain its own standing answers while it watches — the case that prompted it was
 "an interrupted agent gets exactly one continue". Such a rule is part of the normal rules list from then on, so
 it can answer a question (or, at `auto`, pick a choice) on the strength of it; the Scratchpad marks it
@@ -1169,7 +1170,11 @@ queued and the action starts only once the assistant's thread has no turn runnin
 would kill the very answer that asked for it. The request must carry a **reason** — an entry with no reason is the
 one nothing on the board can explain later, and the next boot reads the interrupted turn as new work and asks for
 the same restart again — so a missing or blank one is refused with a 400 before anything is queued, and a queued
-wait can be withdrawn with `POST /api/restart/cancel` without bouncing the panel to do it. Nothing is stopped before
+wait can be withdrawn with `POST /api/restart/cancel` without bouncing the panel to do it. A plain `RESTART panel`
+is also refused when the checkout's `package.json` names the version this process already serves, because that
+bounce would put the same build back; `RESTART panel force | <why>` is the stated way past that guard for a
+deliberate same-version bounce (a boot-timing proof, a health bounce), and the reason is required either way.
+Nothing is stopped before
 the provider key is verified in
 `$HERMES_HOME/.env`: a gateway that comes up without one binds its port, answers `/health`, and then dies on
 every run with `No LLM provider configured`. A refusal is journaled, not thrown at the model. Everything the
