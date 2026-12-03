@@ -222,7 +222,12 @@ function applyApprovalsFold(dock = $("approvals")) {
 function applyRemoteWrites(rw) {
   state.rwPolicy = (rw && rw.policy) || state.rwPolicy;
   state.rwPending.clear();
-  for (const r of (rw && rw.pending) || []) if (r && r.id) state.rwPending.set(r.id, r);
+  for (const r of (rw && rw.pending) || []) {
+    // A snapshot built before the answer can arrive after it: a request this page has already answered is not a
+    // card again, and the receipt in `rwDecided` is the proof it was answered (the 90 s receipt outlives the race).
+    if (!r || !r.id || state.rwDecided.has(String(r.id))) continue;
+    state.rwPending.set(r.id, r);
+  }
   // Reviews ride the snapshot too (the panel keeps them for its own window), so a reload inside the receipt's 90 s
   // comes back to the record of a write nobody was asked about instead of losing it.
   state.rwReviews.clear();
@@ -423,7 +428,11 @@ function applySnapshotPanes(data) {
   }
   if (Array.isArray(data.approvals)) {
     state.approvals.clear();
-    for (const r of data.approvals) if (r && r.id) state.approvals.set(r.id, r);
+    for (const r of data.approvals) {
+      // The same stale-snapshot race as the panel's own cards: an answered approval is not drawn again.
+      if (!r || !r.id || state.rwDecided.has(String(r.id))) continue;
+      state.approvals.set(r.id, r);
+    }
     // Instrumented on purpose (0.91.0): `/api/approvals` is the approval-transport plugin's own long-poll feed,
     // while this is what the page's snapshot carried. When the two disagree — the plugin feed empty while a
     // worker is genuinely parked — this line and `state.approvalsSeen` say which feed the reader's card came from.

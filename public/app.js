@@ -237,7 +237,8 @@ window.WMApp.approvals = {
   approvalAgentName, approvalCard, DECIDED_TTL_MS, DECIDED_SHOWN, remoteWriteBoxHtml, remoteWriteDecidedHtml,
   reviewAgentName, remoteWriteReviewHtml, rwGroupHtml, renderApprovals, revealAgentHome, rwAgentFor, rwUnresolved,
   dockNote, dockGoto, keepReview, unwindReview, tickApprovals, approvalSent, approvalKey, approvalAlreadySent,
-  noteApprovalSent, answerApproval, answerRemoteWrite,
+  noteApprovalSent, answerApproval, answerRemoteWrite, dockRequestId, dockAsks, askIsOrphaned, orphanedAskHtml,
+  retireAnsweredAsk, dismissAsk,
 };
 
 // ---- the reply box's queue and its send and steer paths live in public/board/replies.js, and are re-exported here ----
@@ -6834,6 +6835,14 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (e.target.closest("#approvals")) {
+    // The one control an ORPHANED ask offers: its asker is gone, so the card is cleared rather than answered.
+    const dismissAskBtn = e.target.closest("[data-dismiss-ask]");
+    if (dismissAskBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      void dismissAsk(dismissAskBtn.dataset.dismissAsk, dismissAskBtn.dataset.askFeed || "write");
+      return;
+    }
     const dismiss = e.target.closest("[data-rw-dismiss]");
     if (dismiss) {
       e.preventDefault();

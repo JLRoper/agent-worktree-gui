@@ -1603,6 +1603,7 @@ jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why
       `this project's turnover policy is ${policy}, so a new turnover branch waits for you. Allow creates the feature container and cuts the implementation tree from it, starting the row the cut asked for; Deny cuts nothing and leaves the project as it is.`,
     allowed: ["once", "deny"],
     grants: false,
+    dedupeKey: `turnover-branch:${project}:${branch}`,
     resume: async () =>
       allowTurnoverAsk({
         assistant,
@@ -1645,6 +1646,7 @@ jobs.requestFreshBase = ({ project, row = null, rowOnly = false, assistantId = n
       `"${FRESH_BASE_LABELS["stash-ff"]}", "${FRESH_BASE_LABELS["cut-from-remote"]}", or "${FRESH_BASE_LABELS.cancel}".`,
     allowed: FRESH_BASE_CHOICES,
     grants: false,
+    dedupeKey: `fresh-base:${project}:${branch || "main"}:${rowId ?? "no-row"}`,
     resume: async () => {
       const state = remoteWrites.status(id);
       const choice = String(state?.choice || "").trim().toLowerCase();
@@ -7314,7 +7316,7 @@ const server = createServer(async (req, res) => {
       // question, so a press in the popup reaches the same `remoteWrites.answer` the box uses - and its resume (a new
       // turnover branch, a merge, an initiative move) runs exactly as it would have from the box. `null` here means
       // the id is none of the three feeds.
-      if (!r?.ok && remoteWrites.status(body.id).status === "pending") {
+      if (!r?.ok && remoteWrites.holds(body.id)) {
         const resume = remoteWrites.takeResume(body.id);
         const out = remoteWrites.answer(body.id, body.choice, { by: body.by || "reader" });
         if (!out.ok) return sendJson(res, 409, out);
@@ -7337,9 +7339,25 @@ const server = createServer(async (req, res) => {
       return sendJson(res, r.ok ? 200 : 409, r);
     }
 
+    // The one control an ORPHANED ask may offer. Its asker is gone, so Allow once / Deny would record a choice no
+    // process will collect; dismissing it says so in the record and takes the card off every page. A LIVE request is
+    // refused by name: dismissing it would deny a writer that is still waiting without telling it anything.
+    if (route === "/api/approvals/dismiss" && req.method === "POST") {
+      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req);
+      const id = String(body?.id || "").trim();
+      if (!id) return sendJson(res, 400, { error: "a dismiss needs the request id" });
+      const why = "the asker was gone; the reader dismissed it";
+      const card = remoteWrites.holds(id);
+      const out = card ? remoteWrites.dismiss(id, { by: body.by || "reader" }) : approvals.dismiss(id, body.by || "reader");
+      if (!out?.ok) return sendJson(res, 409, out || { error: "unknown or already-resolved request" });
+      permissionsHistory.expired(id, { why });
+      return sendJson(res, 200, card ? { ...out, state: remoteWrites.state() } : out);
+    }
+
     if (route.startsWith("/api/approvals/") && req.method === "GET") {
       const id = decodeURIComponent(route.slice("/api/approvals/".length));
-      return sendJson(res, 200, approvals.status(id));
+      return sendJson(res, 200, approvals.poll(id));
     }
 
     // ---- the TODO list of one worktree -------------------------------------------------------------------------
@@ -7592,7 +7610,7 @@ const server = createServer(async (req, res) => {
     // What the parked hook long-polls. A request nobody answered reads as `deny` once its window closes.
     if (route === "/api/remote-write/status" && req.method === "GET") {
       const id = url.searchParams.get("id") || "";
-      const st = remoteWrites.status(id);
+      const st = remoteWrites.poll(id);
       // The one-shot grant is handed to the hook that asked for it: it is spent as soon as the hook has been told,
       // so a second push cannot ride the same answer.
       if (st.status === "answered" && st.choice === "once") remoteWrites.spend(remoteWrites.treeOfDecision(id));

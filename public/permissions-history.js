@@ -210,7 +210,12 @@ function permissionsHistoryRowHtml(entry, index) {
   const policy = C.policyLine(live ? { policy: live.policy } : entry);
   const choices = (live?.choices || entry.choices || ["once", "deny"]).map((c) => String(c));
   const deadline = Number(live?.deadline || entry.deadline) || 0;
-  const buttons = live
+  // AN ORPHANED ASK IS NOT A QUESTION THIS POPUP CAN ANSWER: its asker stopped polling, so Allow once / Deny
+  // could only be refused. The row says so instead of offering a handshake that cannot happen (the dock's card
+  // draws its own Dismiss for the same request).
+  const buttons = live?.orphaned
+    ? `<span class="ph-note mono is-over" data-ph-over>its asker is gone, so no choice is offered here - dismiss it in the approvals dock</span>`
+    : live
     ? `<span class="ph-choices">${choices
         .map(
           (c) =>
