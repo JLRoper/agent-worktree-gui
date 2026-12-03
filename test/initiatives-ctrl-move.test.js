@@ -20,13 +20,21 @@ import { readFileSync } from "node:fs";
 import { sliceBetween } from "../tools/panel-testkit.mjs";
 import { Initiatives } from "../lib/initiatives.js";
 
+// The classifier the pane's chips read their colour from, loaded exactly as public/index.html loads it (a classic
+// script that publishes `wtLinkKind`): the row renderer reaches the map through `linkKindStyle`, so the stub below
+// hands it the real `chipStyle` rather than a second answer this test invented.
+await import("../public/core/link-kind.js");
+const linkKind = globalThis.wtLinkKind;
+
 const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
 
 const esc = (s) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // The row renderer, cut from the file that draws it, with its module state stubbed: the editing branch is off and no
-// link is armed or busy, which is the row the reader sees at rest.
+// link is armed or busy, which is the row the reader sees at rest. The helper list is the renderer's own dependency
+// list: `linkKindStyle` is the one the chip's colour comes through, and it is the real classifier's `chipStyle`, so a
+// stub can never hand the renderer a row the page cannot draw.
 const rowSrc = sliceBetween(assistant, "function initLinkRowHtml(init, link, index, total) {", "\n  // THE SECTION.");
 const initLinkRowHtml = new Function(
   "esc",
@@ -36,9 +44,10 @@ const initLinkRowHtml = new Function(
   "initDoc",
   "linkKindLabel",
   "linkKindClass",
+  "linkKindStyle",
   "initLinkKindChipsHtml",
   `${rowSrc}; return initLinkRowHtml;`,
-)(esc, new Map(), "", new Set(), { caps: {} }, (kind) => String(kind), () => "", () => "");
+)(esc, new Map(), "", new Set(), { caps: {} }, (kind) => String(kind), () => "", linkKind.chipStyle, () => "");
 
 // The two helpers the card and the press share, cut together so a change to one cannot leave the other behind.
 const planSrc = sliceBetween(assistant, "function initArrowHint(", "async function initReorder(");
@@ -95,6 +104,12 @@ test("a link row puts Edit and Remove in the head, left of the counter and the a
   ];
   assert.deepEqual([...tabOrder].sort((a, b) => a - b), tabOrder, "the tab order reads the buttons before the arrows");
   assert.ok(!/tabindex=/.test(html), "no tabindex reorders the group");
+  // THE KIND CHIP IN THE HEAD DRAWS THE SHARED MAP: its inline style is the classifier's own `chipStyle` answer, the
+  // one helper the pane and the Links tab both read (public/core/link-kind.js). The stub hands the renderer that real
+  // function, so this case also proves the row's dependency list is complete.
+  const chipStart = at(head, '<span class="chip init-link-chip');
+  const chip = head.slice(chipStart, head.indexOf("</span>", chipStart));
+  assert.ok(chip.includes(`style="${linkKind.chipStyle("pull request")}"`), "the row's kind chip carries the classifier's chipStyle");
 });
 
 test("Ctrl+up jumps to the top and Ctrl+down to the bottom of the active list", () => {
