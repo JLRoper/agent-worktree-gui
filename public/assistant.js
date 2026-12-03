@@ -4378,7 +4378,10 @@
   }
   // ONE LINK, as a row: the grip and the arrows, the kind chip, the title as the anchor (a real href, a new tab and
   // rel=noopener so the panel keeps its window), the description under it and the two controls the reader owns. The
-  // row being edited becomes the form instead of the words, exactly as a note's row does.
+  // CONTROLS SIT IN THE HEAD, LEFT OF THE POSITION COUNTER AND THE ARROWS (row 887): the row costs one line less than
+  // the stacked Edit/Remove block did, the hit areas keep their 24px floor, and the DOM order is the tab order - Edit
+  // and Remove read before the up and down arrows, exactly as the reader asked. The row being edited becomes the form
+  // instead of the words, exactly as a note's row does.
   function initLinkRowHtml(init, link, index, total) {
     const editing = initLinkEdit.get(String(init.id))?.linkId === String(link.id);
     const armed = initLinkArm === String(link.id);
@@ -4408,6 +4411,10 @@
         <span class="init-link-grip" draggable="true" data-init-link-grip="${esc(link.id)}" aria-hidden="true" title="drag to reorder - or use the arrows beside it">⠿</span>
         <span class="chip init-link-chip ${linkKindClass(link.kind)}" data-init-link-chip="${esc(link.kind)}" title="${esc(`${kindLabel} - the kind this link is filed as`)}">${esc(kindLabel)}</span>
         <a class="init-link-title" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${url} - opens in a new tab`)}">${esc(title)}</a>
+        <span class="init-link-actions">
+          <button type="button" class="init-mini init-link-edit" data-init-linkedit="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="change this link's title, url, description or kind - the position stays where it is">Edit</button>
+          <button type="button" class="init-mini init-link-del${armed ? " is-armed" : ""}" data-init-linkdel="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="${armed ? "press again and this initiative's chip goes - the reference itself stays on the board" : "remove this reference from this initiative - the reference stays on the Links tab, where it can be put away"}">${armed ? "Remove from here?" : "Remove"}</button>
+        </span>
         <span class="init-link-pos as-hint" title="position ${Number(link.order) || index + 1} of ${total}">${Number(link.order) || index + 1}</span>
         <span class="init-link-arrows">
           <button type="button" class="init-mini init-link-up" data-init-linkup="${esc(init.id)}|${esc(link.id)}"${index === 0 || busy ? " disabled" : ""} aria-label="${esc(`move ${title} up`)}" title="${index === 0 ? "already first - this is the top of the list" : "move this link up one place - the same write the drag makes"}">↑</button>
@@ -4415,10 +4422,6 @@
         </span>
       </div>
       ${link.description ? `<p class="init-link-desc">${esc(link.description)}</p>` : ""}
-      <div class="init-link-actions">
-        <button type="button" class="init-mini init-link-edit" data-init-linkedit="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="change this link's title, url, description or kind - the position stays where it is">Edit</button>
-        <button type="button" class="init-mini init-link-del${armed ? " is-armed" : ""}" data-init-linkdel="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="${armed ? "press again and this initiative's chip goes - the reference itself stays on the board" : "remove this reference from this initiative - the reference stays on the Links tab, where it can be put away"}">${armed ? "Remove from here?" : "Remove"}</button>
-      </div>
     </div>`;
   }
   // THE SECTION. The head is the fold control (a real button, aria-expanded, the count inside it), the body holds the
@@ -4828,9 +4831,14 @@
     // drag, no batched "apply" that could leave the tab and the store disagreeing.
     const position = Number(init.position) > 0 ? Number(init.position) : at + 1;
     const total = Math.max(1, Number(count) || 1);
-    const orderHtml = `<span class="init-order" role="group" aria-label="move this initiative in the list">
-          <button type="button" class="init-arrow" data-init-up="${esc(init.id)}"${blocked || position <= 1 ? " disabled" : ""} aria-label="move ${esc(init.title)} one place up" title="${position <= 1 ? "already the first initiative in the reader's list" : "move this initiative one place up - it saves the moment you press, no Save button"}">▲</button>
-          <button type="button" class="init-arrow" data-init-down="${esc(init.id)}"${blocked || position >= total ? " disabled" : ""} aria-label="move ${esc(init.title)} one place down" title="${position >= total ? "already the last initiative in the reader's list" : "move this initiative one place down - it saves the moment you press, no Save button"}">▼</button>
+    // BOTH GESTURES ARE ON THE TITLE (row 887): a plain press is one place, Ctrl+press is the top or the bottom of the
+    // active list, and the sentence at an end says the press would do nothing rather than leaving a dead arrow. The
+    // same helper the press reads, so the card's promise and the write cannot drift apart.
+    const upHint = initArrowHint({ up: true, position, total });
+    const downHint = initArrowHint({ up: false, position, total });
+    const orderHtml = `<span class="init-order" role="group" aria-label="move this initiative in the list - a plain press is one place, Ctrl+press is the top or the bottom">
+          <button type="button" class="init-arrow" data-init-up="${esc(init.id)}"${blocked || position <= 1 ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place up, or to the top with Ctrl`)}" title="${esc(upHint)}">▲</button>
+          <button type="button" class="init-arrow" data-init-down="${esc(init.id)}"${blocked || position >= total ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place down, or to the bottom with Ctrl`)}" title="${esc(downHint)}">▼</button>
         </span>`;
     const fold = (name) => initFolds.has(`${init.id}::${name}`);
     const projectsHtml = projects.length
@@ -5674,8 +5682,17 @@
           ${initNoteFor("new")}
         </div>`
       : "";
+    // AN ALL-ARCHIVED MAP IS NOT AN EMPTY ONE (row 887). The active view draws no card and therefore no arrows, so the
+    // block says why the arrows are gone and that an archived record is never counted in a move - otherwise the reader
+    // reads "No initiatives yet" over a store that holds several. A genuinely empty store keeps the sentence it had.
     const empty = !showingArchived && !list.length
-      ? `<div class="as-empty init-empty" data-init-empty>
+      ? archivedAll.length
+        ? `<div class="as-empty init-empty" data-init-empty>
+          <h5>No active initiatives</h5>
+          <p class="init-empty-copy">Every initiative is archived (${archivedCount}), and the arrows move the active list only - an archived initiative is never counted in either move. Restore one and it comes back at the place it went away with.</p>
+          <div class="as-actions"><button type="button" class="primary" data-init-new="empty"${unreadable ? " disabled" : ""}>New initiative</button></div>
+        </div>`
+        : `<div class="as-empty init-empty" data-init-empty>
           <h5>No initiatives yet</h5>
           <p class="init-empty-copy">An initiative is a title, a description and the worktrees behind it. One may span several projects and several assistants, and a worktree with none is normal: nothing is enforced.</p>
           <div class="as-actions"><button type="button" class="primary" data-init-new="empty"${unreadable ? " disabled" : ""}>New initiative</button></div>
@@ -6015,13 +6032,53 @@
   // and adopts the whole document the answer carries - the same lane the next GET would answer - so the tab cannot
   // paint an order the store does not hold. A poll cannot fight the press either: the write drops the server's
   // memoised read and the answer replaces the document the pane draws from.
-  async function initReorder(id, to) {
+  //
+  // TWO GESTURES ON ONE PAIR OF ARROWS (row 887). A plain press keeps row 297's one step. Ctrl (or Cmd) on Up takes
+  // the card to the TOP of the ACTIVE list and Ctrl on Down takes it to the BOTTOM, through the SAME
+  // POST /api/initiatives/reorder with `id`, `to` and `by` - no second route. `total` is always the active list, which
+  // is the array the route moves, so an archived initiative is never counted in either target (the store keeps its
+  // slot and Restore still returns it there). The hint and the press read one rule, so a card cannot promise one move
+  // and make another, and a gesture with nothing to do returns the sentence instead of a phantom write.
+  function initArrowHint({ up = false, position = 1, total = 0 } = {}) {
+    const at = Math.max(1, Number(position) || 1);
+    const count = Math.max(0, Number(total) || 0);
+    if (!count) return "no active initiative to move - every initiative is archived, and an archived one is never counted in a move, so restore one first";
+    if (count === 1) return "the only active initiative - a plain press and a Ctrl press would both do nothing; archived initiatives are never counted";
+    if (up && at <= 1) return "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here";
+    if (!up && at >= count) return "already the last active initiative - plain down and Ctrl+down (to the bottom) would both do nothing here";
+    return up
+      ? "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move"
+      : "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move";
+  }
+  // The press's target, or `to: null` and the sentence the card's note shows. A one-item list and an empty active
+  // list both answer the second shape: the move does nothing, and the tab says so rather than looking dead.
+  function initArrowPlan({ up = false, ctrl = false, position = 1, total = 0 } = {}) {
+    const at = Math.max(1, Number(position) || 1);
+    const count = Math.max(0, Number(total) || 0);
+    if (!count || count === 1) return { to: null, why: initArrowHint({ up, position: at, total: count }) };
+    const to = ctrl ? (up ? 1 : count) : up ? at - 1 : at + 1;
+    const target = Math.min(Math.max(to, 1), count);
+    if (target === at) return { to: null, why: initArrowHint({ up, position: at, total: count }) };
+    return { to: target, why: "" };
+  }
+
+  async function initReorder(id, to, ctrl = false) {
     const init = initById(id);
     if (!init) return;
     try {
-      const d = await initPost("/api/initiatives/reorder", { id, to });
+      // A CTRL MOVE NAMES ITS ACTOR (row 887): the same route and the same 1-based `to`, with `by` on the body so the
+      // record's orderBy names the reader for the jump it made. A plain press keeps the body it has always sent.
+      const d = await initPost("/api/initiatives/reorder", ctrl ? { id, to, by: "reader" } : { id, to });
       adoptInitiatives(d);
-      setInitNote(id, d.changed === false ? "the list is already in that order" : `moved to position ${d.to} - saved`, false);
+      const listed = Array.isArray(d.initiatives) ? d.initiatives.length : 0;
+      const where = ctrl
+        ? Number(d.to) === 1
+          ? "the top of the list"
+          : Number(d.to) === listed
+            ? "the bottom of the list"
+            : `position ${d.to}`
+        : `position ${d.to}`;
+      setInitNote(id, d.changed === false ? "the list is already in that order" : `moved to ${where} - saved`, false);
     } catch (err) {
       setInitNote(id, String((err && err.message) || err), true);
     }
@@ -6241,7 +6298,17 @@
         if (!init) return;
         const listed = Array.isArray(initDoc?.initiatives) ? initDoc.initiatives : [];
         const at = Number(init.position) > 0 ? Number(init.position) : listed.findIndex((row) => row.id === id) + 1;
-        void initReorder(id, arrow.dataset.initUp ? at - 1 : at + 1);
+        // CTRL IS THE JUMP (row 887): `total` is the ACTIVE list the route moves, so the top and the bottom it names
+        // never count an archived initiative. A gesture with nothing to do writes nothing and says so in the card's
+        // note; the plain press keeps row 297's one step and its body.
+        const ctrl = Boolean(e.ctrlKey || e.metaKey);
+        const plan = initArrowPlan({ up: Boolean(arrow.dataset.initUp), ctrl, position: at, total: listed.length });
+        if (plan.to == null) {
+          setInitNote(id, plan.why, false);
+          renderAssistantInitiatives(true);
+          return;
+        }
+        void initReorder(id, plan.to, ctrl);
         return;
       }
       const viewBtn = e.target && e.target.closest ? e.target.closest("[data-init-filter]") : null;

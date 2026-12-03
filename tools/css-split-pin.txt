@@ -2603,7 +2603,7 @@
 |#as-initiatives .init-history|position:relative;margin:var(--tab-s1) 0 0;border-left:1px solid var(--tab-line);padding-left:var(--tab-s4);
 |#as-initiatives .init-lbl-sm,#as-initiatives .init-lbl-xs|display:none;
 |#as-initiatives .init-link-actions .init-mini|min-height:24px;padding:0 var(--tab-s2);font-size:11px;
-|#as-initiatives .init-link-actions|display:flex;flex-wrap:wrap;gap:var(--tab-s1);
+|#as-initiatives .init-link-actions|display:inline-flex;flex:0 0 auto;align-items:center;gap:var(--tab-s1);
 |#as-initiatives .init-link-arrows .init-mini|min-height:24px;min-width:24px;padding:0 var(--tab-s1);font-size:12px;line-height:1;
 |#as-initiatives .init-link-arrows|display:inline-flex;flex:0 0 auto;gap:var(--tab-s1);
 |#as-initiatives .init-link-cap|flex:1 1 100%;

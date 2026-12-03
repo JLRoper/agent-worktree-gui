@@ -1641,7 +1641,10 @@
 #as-initiatives .init-link-arrows { display: inline-flex; flex: 0 0 auto; gap: var(--tab-s1); }
 #as-initiatives .init-link-arrows .init-mini { min-height: 24px; min-width: 24px; padding: 0 var(--tab-s1); font-size: 12px; line-height: 1; }
 #as-initiatives .init-link-desc { margin: 0; font-size: var(--tab-fs-body); line-height: var(--tab-lh-body); color: var(--tab-ink-2); overflow-wrap: anywhere; }
-#as-initiatives .init-link-actions { display: flex; flex-wrap: wrap; gap: var(--tab-s1); }
+/* THE TWO CONTROLS ARE HEAD FURNITURE NOW (row 887): they sit LEFT of the position counter and the arrows, drawn as
+   one inline group so a narrow head wraps them together rather than splitting Edit from Remove. Their 24px floor is
+   the hit area the stacked block had, and the DOM order is the tab order - Edit and Remove read before the arrows. */
+#as-initiatives .init-link-actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--tab-s1); }
 #as-initiatives .init-link-actions .init-mini { min-height: 24px; padding: 0 var(--tab-s2); font-size: 11px; }
 #as-initiatives .init-link-del.is-armed { color: #ffd7d2; border-color: var(--tab-bad-line); background: var(--tab-bad-bg); }
 /* THE KIND CHIP, in the four colours the tab already has: a ticket is the ready blue, a pull request the warn amber,
