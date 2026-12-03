@@ -197,6 +197,17 @@
 #as-links .links-url { flex: 1 1 180px; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; font-size: 10.5px; color: var(--dimmer); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: copy; }
 #as-links .links-url:hover { color: var(--dim); text-decoration: underline; }
 #as-links .links-url.is-copied { color: var(--tab-accent); }
+/* THE TASK LINE (row 886): the id the link names, the assistant that owns it BY NAME, where a derived key came from,
+   and the board's own M badge. It is one line under the url: the id in the console's mono, the owner in the row's
+   reading colour, the two qualifiers dimmer because they are about the answer rather than the reference, and the badge
+   last so a press sits where the eye stops. A gone task keeps the id and drops the claim (its words say so); it is
+   italic so the state survives without colour alone. */
+#as-links .links-taskline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: 11px; color: var(--dim); }
+#as-links .links-task { flex: 0 0 auto; color: var(--tab-ink-3, var(--dimmer)); }
+#as-links .links-taskowner { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+#as-links .links-taskowner.is-gone { color: var(--dimmer); font-style: italic; }
+#as-links .links-taskderived { color: var(--dimmer); font-size: 10.5px; }
+#as-links .links-owner { flex: 0 0 auto; }
 #as-links .links-chips { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 #as-links .links-initchip { cursor: pointer; }
 #as-links .links-initchip.is-on { border-color: var(--tab-accent); color: var(--tab-accent); background: var(--tab-raised); }

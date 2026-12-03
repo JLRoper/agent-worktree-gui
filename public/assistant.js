@@ -2649,6 +2649,32 @@
     return startAssistantLine(box, `I have a question about #${id}${title ? ` ${title}` : ""}... `);
   }
 
+  // THE LINKS TAB'S OWN M BADGE (row 886, ask 3). A link row that names a task carries the board's tag for the
+  // assistant that owns it; a press opens THAT assistant's Chat on the thread its queue runs, with the reader's own
+  // sentence already typed: "We have a question about <link name> (<url>), related to task #<id>." The sentence is
+  // built by public/core/link-owner.js, so the words are one function with a test, and it goes into the composer
+  // through `startAssistantLine` - the float's own DRAFT path, the same one the wave lane's owner chip uses. Nothing
+  // is sent, Enter stays the reader's, and a repaint hands the sentence back instead of erasing it.
+  //
+  // A LINK WHOSE TASK IS GONE STILL OPENS. The stored key names the assistant and the id, so the press works even when
+  // the row has left that queue; the ROW is what stops claiming ownership (its line says the task is no longer there),
+  // and this opener needs nothing from the queue but the assistant's thread.
+  function openLinkQuestion(at) {
+    const own = String(at?.assistantId || "").trim();
+    if (!showAssistantPane(own, "chat")) {
+      showBanner(`the link's task was owned by ${own || "an assistant"}, which is not on the board any more - it has no composer to ask in`);
+      return false;
+    }
+    const rec = sessionById(own);
+    const box = chatBoxOf(own, String(rec?.threadId || ""));
+    if (!box) return false;
+    const api = globalThis.wtLinkOwner;
+    const line = api && typeof api.questionLine === "function"
+      ? api.questionLine({ name: at?.name, url: at?.url, taskId: at?.taskId })
+      : `We have a question about ${String(at?.name || "this link")} (${String(at?.url || "")}), related to task #${String(at?.taskId || "").trim()}.`;
+    return startAssistantLine(box, line);
+  }
+
   // A queue row is a CONSOLE row. `openAgentThread` opens the project, the row and the card; the reader asked for the
   // TURN too, because the worst landing is a card header in view with the console it is about somewhere below it. So
   // this unfolds the newest turn (a live one is open by default, but the reader may have folded it), scrolls that
@@ -7336,6 +7362,41 @@
     const next = on ? "opens this initiative's pane" : "filters the tab to this initiative";
     return `<button type="button" class="chip links-initchip${on ? " is-on" : ""}${init?.archivedAt ? " is-away" : ""}" data-links-chip="${esc(member.id)}" aria-pressed="${on ? "true" : "false"}" title="${esc(`${title} - ${next}`)}">${esc(oneLine(title, 42))}</button>`;
   }
+  // THE BOARD'S OWN M BADGE. The tag is not re-derived here: `ownerTagOf` is the chart's rule ("Manager 2" -> "M2"),
+  // read from the board's own export the page already carries, so a links row and the worktree column cannot spell one
+  // assistant two ways. A page without the board (a test harness) draws the owner's name rather than a made-up tag.
+  function linkOwnerTag(owner) {
+    const api = window.WMApp && window.WMApp.merge;
+    if (api && typeof api.ownerTagOf === "function") return String(api.ownerTagOf({ assistant: { name: owner?.name || "", label: owner?.label || "" } }) || "");
+    return String(owner?.name || "");
+  }
+  // THE ROW'S TASK FACT: the id the link names, the assistant that owns it BY NAME (read from its queue at read time,
+  // never a copy on the link), whether that owner was derived from the row's own text, and the M badge whose press
+  // opens that assistant's chat with the reader's question already started. A link with no stored key draws nothing
+  // here; a key whose assistant has left the board keeps the id and claims nobody.
+  function linkTaskHtml(link) {
+    const api = globalThis.wtLinkOwner;
+    const task = link && link.task;
+    const id = api && typeof api.taskId === "function" ? api.taskId(task) : "";
+    if (!task || !id) return "";
+    const owner = link && link.owner ? link.owner : null;
+    const words = api && typeof api.ownerLine === "function" ? api.ownerLine(owner, task) : { kind: "unknown", text: "" };
+    const derived = api && typeof api.derivedLine === "function" ? api.derivedLine(task) : "";
+    const ownerName = String(owner?.name || "").trim();
+    const tag = owner ? linkOwnerTag(owner) : "";
+    const badgeTitle = api && typeof api.badgeWords === "function" ? api.badgeWords({ ...owner, tag }, task) : "";
+    const badge = tag
+      ? `<button type="button" class="owner-tag links-owner" data-links-owner="${esc(owner?.assistantId || "")}" data-links-task="${esc(id)}" data-links-name="${esc(link.name || "")}" data-links-url="${esc(link.url || "")}" aria-label="${esc(badgeTitle)}" title="${esc(badgeTitle)}">${esc(tag)}</button>`
+      : "";
+    const who = ownerName || "an assistant";
+    const inQueue = Boolean(ownerName) && owner?.found !== false;
+    return `<div class="links-taskline" data-links-taskline="${esc(id)}" data-links-taskstate="${esc(words.kind)}">
+          <span class="links-task mono" title="${esc(`task #${id}${inQueue ? ` in ${who}'s queue` : ""}`)}">#${esc(id)}</span>
+          ${words.text ? `<span class="links-taskowner${words.kind === "gone" ? " is-gone" : ""}">${esc(words.text)}</span>` : ""}
+          ${derived ? `<span class="as-hint links-taskderived" title="the owner was parsed from this row's own text, not recorded when the link was filed">${esc(derived)}</span>` : ""}
+          ${badge}
+        </div>`;
+  }
   function linkRowHtml(link) {
     if (String(linkEditId) === String(link.id)) {
       const draft = linkEditDrafts.get(String(link.id)) || { name: link.name, url: link.url, description: link.description || "", kind: link.kind, initiatives: new Set() };
@@ -7360,6 +7421,7 @@
         <div class="links-row-foot">
           <button type="button" class="links-url mono" data-links-copy="${esc(link.id)}" title="${esc(`copy ${link.url}`)}">${esc(linkUrlLabel(link.url))}</button>
         </div>
+        ${linkTaskHtml(link)}
         <div class="links-row-meta">
           <span class="links-chips">${chips}</span>
           <span class="links-row-actions">${actions}</span>
@@ -7621,12 +7683,21 @@
       const el =
         e.target && e.target.closest
           ? e.target.closest(
-              "[data-links-refresh], [data-links-add], [data-links-away-toggle], [data-links-clearfilter], [data-links-clearall], [data-links-edit], [data-links-away], [data-links-restore], [data-links-cancel], [data-links-save], [data-links-copy], [data-links-chip]",
+              "[data-links-refresh], [data-links-add], [data-links-away-toggle], [data-links-clearfilter], [data-links-clearall], [data-links-edit], [data-links-away], [data-links-restore], [data-links-cancel], [data-links-save], [data-links-copy], [data-links-chip], [data-links-owner]",
             )
           : null;
       if (!el) return;
       // A control answers for itself: the row's own press must not also do anything else.
       e.preventDefault();
+      if (el.hasAttribute("data-links-owner")) {
+        void openLinkQuestion({
+          assistantId: el.getAttribute("data-links-owner") || "",
+          taskId: el.getAttribute("data-links-task") || "",
+          name: el.getAttribute("data-links-name") || "",
+          url: el.getAttribute("data-links-url") || "",
+        });
+        return;
+      }
       if (el.dataset.linksChip !== undefined) {
         const api = linkRuleApi();
         const next = api ? api.chipPress({ filter: linkFilter }, el.dataset.linksChip) : { filter: String(el.dataset.linksChip || ""), open: "" };
@@ -10740,6 +10811,9 @@
   // assistant about the task with the sentence already typed. Neither sends anything.
   window.__assistantTaskRef = openTaskRef;
   window.__assistantQuestionAbout = openQuestionAbout;
+  // The Links tab's M badge (row 886): the assistant that owns a link's task, its Chat on screen, and the reader's
+  // sentence about the link and the task already in the composer's draft. Nothing is sent.
+  window.__assistantLinkQuestion = openLinkQuestion;
   // The task id in the transcript: app.js's renderer asks this for the assistant that owns an id while the console is
   // being built (public/render-jobs.js -> core/console-markdown.js). null means no one owner, and the words stay plain.
   window.__assistantTaskLink = taskOwnerOf;

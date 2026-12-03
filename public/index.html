@@ -1555,6 +1555,12 @@
        that refuses a missing or foreign kind, and test/link-kind.test.js imports this same file. Loaded before
        assistant.js, which pre-fills the Add-link form from it. -->
   <script src="/core/link-kind.js"></script>
+  <!-- THE OWNER'S WORDS on a link row, and the sentence its M badge starts (public/core/link-owner.js): who owns the
+       task the row names, the honest wording when that task is gone, the "derived from the row's text" note, and
+       "We have a question about <name> (<url>), related to task #<id>." Published on globalThis as `wtLinkOwner`;
+       test/link-owner.test.js imports this same file. Loaded before assistant.js, which draws the row and presses
+       the badge from it. -->
+  <script src="/core/link-owner.js"></script>
   <!-- THE LINKS ADD FORM'S OPEN BOOK, and the one count a minimized card carries (public/core/link-add.js): closed
        until Add is pressed in the Links head, the title focused on open, closed on a second press and after a save.
        Published on globalThis as `wtLinkAdd`; test/link-add.test.js imports this same file. Loaded before

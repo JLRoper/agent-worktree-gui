@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3472, split sheets 19, split rules 3390
+# sheets 21, rules 3474, split sheets 19, split rules 3392
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2607,10 +2607,6 @@
 |#as-initiatives .init-link-arrows .init-mini|min-height:24px;min-width:24px;padding:0 var(--tab-s1);font-size:12px;line-height:1;
 |#as-initiatives .init-link-arrows|display:inline-flex;flex:0 0 auto;gap:var(--tab-s1);
 |#as-initiatives .init-link-cap|flex:1 1 100%;
-|#as-initiatives .init-link-chip.is-documentation|color:#d7c4ff;background:var(--violet-bg);border-color:var(--tab-line);
-|#as-initiatives .init-link-chip.is-pull-request|color:#ffd7a8;background:var(--tab-warn-bg);border-color:var(--tab-warn-line,var(--tab-line));
-|#as-initiatives .init-link-chip.is-ticket|color:#9ecbff;background:var(--tab-ready-bg);border-color:var(--tab-ready-line,var(--tab-line));
-|#as-initiatives .init-link-chip.is-unknown|color:var(--tab-ink-3);background:var(--tab-sunken);border-style:dashed;
 |#as-initiatives .init-link-del.is-armed|color:#ffd7d2;border-color:var(--tab-bad-line);background:var(--tab-bad-bg);
 |#as-initiatives .init-link-desc|margin:0;font-size:var(--tab-fs-body);line-height:var(--tab-lh-body);color:var(--tab-ink-2);overflow-wrap:anywhere;
 |#as-initiatives .init-link-grip:active|cursor:grabbing;
@@ -2988,6 +2984,7 @@
 |#as-links .links-name:hover|text-decoration:underline;
 |#as-links .links-name|flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:600;color:var(--text);text-decoration:none;overflow-wrap:anywhere;
 |#as-links .links-noinit|color:var(--dimmer);font-style:italic;
+|#as-links .links-owner|flex:0 0 auto;
 |#as-links .links-pick input:focus-visible+span|outline:2px solid var(--tab-accent);outline-offset:1px;
 |#as-links .links-pick input|position:absolute;opacity:0;pointer-events:none;
 |#as-links .links-pick.is-on|border-color:var(--tab-accent);color:var(--tab-accent);background:var(--tab-raised);
@@ -3007,6 +3004,11 @@
 |#as-links .links-shell|padding:10px 12px 16px;display:flex;flex-direction:column;gap:8px;
 |#as-links .links-status.is-bad|color:#ffb4ac;
 |#as-links .links-status|font-size:11.5px;color:var(--text);overflow-wrap:anywhere;
+|#as-links .links-taskderived|color:var(--dimmer);font-size:10.5px;
+|#as-links .links-taskline|display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:11px;color:var(--dim);
+|#as-links .links-taskowner.is-gone|color:var(--dimmer);font-style:italic;
+|#as-links .links-taskowner|min-width:0;overflow-wrap:anywhere;color:var(--text);
+|#as-links .links-task|flex:0 0 auto;color:var(--tab-ink-3,var(--dimmer));
 |#as-links .links-toolbar h4 .as-hint|text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px;
 |#as-links .links-toolbar h4|margin:0;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dimmer);
 |#as-links .links-toolbar|display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;
