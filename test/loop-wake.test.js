@@ -29,7 +29,7 @@ import { sweepBoard } from "../lib/panel-watch.js";
 const T0 = Date.parse("2026-12-03T10:42:00.000Z");
 const MINUTE = 60_000;
 const iso = (ms = 0) => new Date(T0 + ms).toISOString();
-const TREE = "C:/repo/.worktrees/row-904-loop";
+const TREE = "/repo/.worktrees/row-904-loop";
 
 const THREE = [
   { id: "assistant-1", name: "Assistant #1", threadId: ASSISTANT_THREAD, rules: [] },
