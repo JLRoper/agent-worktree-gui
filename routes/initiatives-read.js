@@ -31,6 +31,7 @@ import {
 // stores by id here (and only here), so a card never stores a word the registry could have renamed.
 import { TAG_DESCRIPTION_MAX, TAG_IDENT_MAX, TAG_IDENT_MIN, TAG_NAME_MAX, tagsView } from "../lib/initiative-tags.js";
 import { INITIATIVE_TIER_INFO, initiativeTierInfo } from "../lib/initiative-permissions.js";
+import { INITIATIVE_ORDER_INFO, initiativeOrderModeInfo } from "../lib/initiative-view-order.js";
 import { WAVE_GATE_CHOICES, taskWithOwner, waveIsOpen, waveLane, waveMemberOpen } from "../lib/waves.js";
 // The thread a row is on NOW, which is the last one it was carried by (lib/assistant/queue.js `currentThread`): the
 // task fold names the run and the thread the same way the queue tab does, from the row itself.
@@ -90,9 +91,13 @@ function taskRowOf(task, nowMs, rowFor) {
  * The whole tab's document, built from the store plus the two things only the composition root knows: which project a
  * path belongs to, and what the board's row for it says. Pure enough to run over a fixture: every seam is a function.
  */
-export function initiativesView({ initiatives, projectForPath, rowFor, assistants = [], queueFor = () => null, now = Date.now(), tier = null, waves = null, templateExists = null, evidenceFor = null, boardTasks = null, ownerLabel = null, tagStore = null }) {
+export function initiativesView({ initiatives, projectForPath, rowFor, assistants = [], queueFor = () => null, now = Date.now(), tier = null, waves = null, templateExists = null, evidenceFor = null, boardTasks = null, ownerLabel = null, tagStore = null, orderMode = "recency" }) {
   const status = initiatives.statusOf();
   const list = initiatives.initiativeList();
+  // THE ORDER IN FORCE, read from config on every request and carried on the document the tab draws. The page's
+  // header switch says which one it is and the pane sorts on entry by it; `modes` is the vocabulary, so the switch
+  // cannot invent a third value and a reader never has to guess what "the order" means.
+  const order = initiativeOrderModeInfo(orderMode);
   // The archived records, read once: the tab's Archived view and the counts. A store handed in by a fixture that
   // predates archive answers no list, and the view draws an empty one rather than failing.
   const archivedList = typeof initiatives.archivedList === "function" ? initiatives.archivedList() : [];
@@ -225,6 +230,12 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
       createdAt: init.createdAt,
       updatedAt: init.updatedAt,
       updatedBy: init.updatedBy,
+      // THE RECENCY VIEW'S THREE FACTS, on the card rather than derived by the page: the stored modification time, the
+      // pin and its place in the pinned block. The page replays the order it sorted on entry against these, so a card
+      // never moves on a repaint; the stamp is the one the store wrote, never a scan of the queue or the links.
+      lastChangedAt: init.lastChangedAt,
+      pinned: init.pinned === true,
+      pinOrder: init.pinOrder,
       // The reader's place in the list, and the stored number behind it: the card draws its arrows from this, so the
       // first card's up arrow and the last card's down arrow are disabled by the same read that draws the words.
       // `orderBy` is who moved it last - carried so a caller can prove the write recorded an actor, not drawn.
@@ -326,6 +337,14 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
     // `tiers` is the four labels, so a second surface cannot draw a different list.
     tier: { id: level.id, label: level.label, hint: level.hint },
     tiers: INITIATIVE_TIER_INFO.map((row) => ({ id: row.id, label: row.label, hint: row.hint })),
+    // The order the active list is drawn in (lib/initiative-view-order.js), with the two labels so the header switch
+    // is drawn from the same vocabulary the config validates.
+    orderMode: {
+      id: order.id,
+      label: order.label,
+      hint: order.hint,
+      modes: INITIATIVE_ORDER_INFO.map((row) => ({ id: row.id, label: row.label, hint: row.hint })),
+    },
     // The wave store's own status, so the lane can say "this file cannot be read" without a second request. Null when
     // the composition root handed in no wave store (a fixture that predates waves), which the lane draws as no waves.
     waveStatus: waveStatus

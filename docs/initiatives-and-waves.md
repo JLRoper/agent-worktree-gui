@@ -102,6 +102,38 @@ row it would change), then applies; `migratedFrom` makes the second boot a no-op
 same plan on demand, a dry run unless `{apply: true}`, and the legacy arrays on `initiatives.json` are left in place as
 the backup rather than cleared.
 
+## The order the tab draws in
+
+The list keeps the reader's positional order - the 1..n `order` the arrows write - and the ACTIVE view also has an
+entry order: when the tab is entered it sorts every unpinned card by `lastChangedAt`, newest first, and it holds that
+sequence for as long as the tab stays on screen. A poll, an edit, a pin and a settling task therefore never move a card
+under the reader's hand; re-entering (opening the tab, Refresh, the Active/Archived switch back, or the order switch)
+sorts again from the store.
+
+`lastChangedAt` is STORED, never derived. The writers stamp it in the same save that makes the change: `create`, an
+edit of the title, the description or the tags (`update`), a link added, amended or removed (`addLink`/`editLink`/
+`deleteLink`, including the registry-backed path through `stampChanged`), and a tree attached or detached (`move`). A
+NOTE does not stamp it (the log is the card's memory, not its content), a REORDER does not (it writes `order` and
+`orderAt`), and a task's STATE change never reaches `initiatives.json` at all - which is the rule the whole recency view
+is built on: every settling worker would otherwise reshuffle the list all day. A record written before the field
+existed reads `updatedAt`, then `createdAt`, so an older store keeps an honest order.
+
+A pin is a FLAG with its own place, not a move to the top: `pinned` plus `pinOrder` (one past the highest in use, so the
+block keeps the order the pins were made in), and `POST /api/initiatives/pin {id, pinned}` writes those two fields only.
+`order` and `lastChangedAt` are untouched, the pinned card's arrows are disabled (it never reorders), and unpinning
+clears both fields - the card returns to the place it held in the positional order and to its own place in the recency
+sequence, because the entry sequence still names it.
+
+The header says which order is in force and switches between the two. The mode is the PANEL's setting, not this store's:
+`config.json`'s `initiativeOrder` (`recency` or `position`, default `recency`), written by
+`POST /api/settings/initiative-order {mode}`, carried on the read as `orderMode`, and part of the read memo's key so a
+save is visible on the next read. A positional move - plain or Ctrl - forces `position` first, because a positional edit
+made in the recency view is undone by the next entry sort; the card's note says the switch happened.
+
+The composition is `public/core/initiative-sort.js` (pins first, then the order in force) and it is handed the list the
+search and the tag filter have ALREADY narrowed: a filtered set keeps its pinned cards first and pages its own result
+from page one (`public/core/initiative-pages.js`).
+
 ## Who reads AGENTS.md
 
 This repository's AGENTS.md is not loaded automatically. A worker reads it only when its brief names it: the per-run cwd patch that would put AGENTS.md in the worker's working directory is unapplied, and native injection is unproven. Do not assume a worker has read these rules, and put the one rule the brief depends on into the brief itself.

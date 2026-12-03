@@ -1765,7 +1765,21 @@
   #as-initiatives .init-card .init-title { font-size: var(--tab-fs-display); }
 }
 
-/* ---- 9. FOCUS: one 2px ring, in the link's blue, on every control in the tab --------------------- */
+/* ---- 9. THE READER'S ORDER: the order switch, the mode line, and a pinned card ------------------ */
+/* THE HEADER SWITCH sits beside Active/Archived and uses the same segment, one group apart: the two pressed groups
+   answer two different questions (which list, and in which order), and a reader can see both at once. */
+#as-initiatives .init-orderseg { margin-left: auto; }
+#as-initiatives .init-orderline { display: block; }
+#as-initiatives .init-ordernote { display: block; margin-top: var(--tab-s1); }
+/* THE PIN is a chip-row control like Edit and Archive, and a pinned card says so twice: the button reads Unpin and the
+   card carries a 2px accent on its left edge, drawn inside the box so nothing moves by a pixel when it is pressed. */
+#as-initiatives .init-mini.init-pin { min-height: 20px; padding: 0 var(--tab-s2); font-size: 10.5px; }
+#as-initiatives .init-mini.init-pin.is-pinned { color: var(--tab-accent); border-color: var(--tab-accent); }
+#as-initiatives .init-chip-pin, #as-initiatives .init-pinbadge { color: var(--tab-accent); border-color: var(--tab-accent); }
+#as-initiatives .init-card.is-pinned { box-shadow: inset 2px 0 0 var(--tab-accent), var(--tab-e1); }
+#as-initiatives .init-card.is-pinned.is-titlecard { box-shadow: inset 2px 0 0 var(--tab-accent); }
+
+/* ---- 10. FOCUS: one 2px ring, in the link's blue, on every control in the tab --------------------- */
 #as-initiatives button:focus-visible,
 #as-initiatives a:focus-visible,
 #as-initiatives select:focus-visible,

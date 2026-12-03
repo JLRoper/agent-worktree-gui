@@ -74,6 +74,7 @@
 
 import { normTreePath } from "../lib/initiatives.js";
 import { initiativeTierFrom } from "../lib/initiative-permissions.js";
+import { initiativeOrderModeFrom } from "../lib/initiative-view-order.js";
 import { taskWithOwner, waveEvidenceNeeds, waveFileExistsPaths } from "../lib/waves.js";
 import { readQueueFile } from "../lib/assistant/queue.js";
 // The read's cache is a file beside the store (see cachedView): the tab's first read after a restart must not wait on
@@ -144,6 +145,9 @@ export function createInitiativesRoutes({
   // `config.initiativePermissions`, and a card that still asked under a level the reader has just relaxed would be a
   // setting that only applies after a restart.
   const tierOf = () => initiativeTierFrom(getConfig()?.initiativePermissions);
+  // THE ORDER IN FORCE is the panel's own preference (config.json `initiativeOrder`), read on every request for the
+  // tier's reason: a save applies to the next read rather than to the next boot, and every browser agrees.
+  const orderModeOf = () => initiativeOrderModeFrom(getConfig()?.initiativeOrder);
   // Who is making the change. The page sends nothing and means the reader; an assistant sends its own id, and that id
   // is what the history records and what the `own` tier compares against the attachment's actor.
   const actorOf = (payload) => String(payload?.by || payload?.actor || "").trim() || "reader";
@@ -214,6 +218,7 @@ export function createInitiativesRoutes({
         queueFor: (id) => (typeof assistant?.queueView === "function" ? assistant.queueView(id, queueContext) : null),
         ownerLabel: (rec) => (typeof assistant?.roleLabelOf === "function" ? assistant.roleLabelOf(rec) : ""),
         tier: tierOf(),
+        orderMode: orderModeOf(),
         waves,
         templateExists,
         boardTasks: tasks,
@@ -299,6 +304,9 @@ export function createInitiativesRoutes({
           doc: raw.doc,
           key: typeof raw.key === "string" ? raw.key : null,
           tier: typeof raw.tier === "string" ? raw.tier : null,
+          // The order in force when the document was folded. A cache written before this key existed carries none and
+          // rebuilds once, the same way one written before the tier did.
+          mode: typeof raw.mode === "string" ? raw.mode : null,
         };
       }
     } catch {
@@ -326,11 +334,12 @@ export function createInitiativesRoutes({
   // (the route's own rule), so it is part of the key the memo is answered against, not a field captured at boot.
   function rebuildView(key = waveStoreKey()) {
     const tier = tierOf();
+    const mode = orderModeOf();
     if (building) return building;
     building = (async () => {
       try {
         const doc = await view();
-        viewCache = waveStoreKey() === key && tierOf() === tier ? { at: Date.now(), doc, key, tier } : null;
+        viewCache = waveStoreKey() === key && tierOf() === tier && orderModeOf() === mode ? { at: Date.now(), doc, key, tier, mode } : null;
         if (viewCache) saveViewCache(viewCache);
         return doc;
       } finally {
@@ -354,7 +363,8 @@ export function createInitiativesRoutes({
     // and a tab that says it is fine.
     const key = waveStoreKey();
     const tier = tierOf();
-    if (viewCache && (viewCache.key !== key || viewCache.tier !== tier)) viewCache = null;
+    const mode = orderModeOf();
+    if (viewCache && (viewCache.key !== key || viewCache.tier !== tier || viewCache.mode !== mode)) viewCache = null;
     if (viewCache) {
       if (Date.now() - viewCache.at > VIEW_STALE_MS && !building) {
         void rebuildView(key).catch(() => {
@@ -370,7 +380,7 @@ export function createInitiativesRoutes({
     // not this read's answer.
     if (building) {
       await building.catch(() => null);
-      if (viewCache && viewCache.key === key && viewCache.tier === tier) return viewCache.doc;
+      if (viewCache && viewCache.key === key && viewCache.tier === tier && viewCache.mode === mode) return viewCache.doc;
     }
     return rebuildView(key);
   };

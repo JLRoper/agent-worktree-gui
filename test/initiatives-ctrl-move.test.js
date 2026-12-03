@@ -145,8 +145,8 @@ test("the card's two arrows name both gestures and say when there is nothing to 
   // The card draws these titles through the two consts above the markup, and the press path reads the plan built on
   // the same helper.
   const hintAt = sliceBetween(assistant, "const upHint = initArrowHint(", "const orderHtml =");
-  assert.match(hintAt, /initArrowHint\(\{ up: true, position, total \}\)/);
-  assert.match(hintAt, /initArrowHint\(\{ up: false, position, total \}\)/);
+  assert.match(hintAt, /initArrowHint\(\{ up: true, position, total, pinned \}\)/);
+  assert.match(hintAt, /initArrowHint\(\{ up: false, position, total, pinned \}\)/);
   const order = sliceBetween(assistant, "const orderHtml =", "const fold = (name)");
   assert.match(order, /title="\$\{esc\(upHint\)\}"/);
   assert.match(order, /title="\$\{esc\(downHint\)\}"/);
@@ -185,10 +185,10 @@ test("the ctrl move uses the existing reorder route with id, to and by, and adop
     "const viewBtn =",
   );
   assert.match(press, /e\.ctrlKey \|\| e\.metaKey/);
-  assert.match(press, /initArrowPlan\(\{ up: Boolean\(arrow\.dataset\.initUp\), ctrl, position: at, total: listed\.length \}\)/);
+  assert.match(press, /initArrowPlan\(\{ up: Boolean\(arrow\.dataset\.initUp\), ctrl, position: at, total: listed\.length, pinned: init\.pinned === true \}\)/);
   assert.match(press, /initReorder\(id, plan\.to, ctrl\)/);
   const reorder = sliceBetween(assistant, "async function initReorder(", "// ARCHIVE, AND THE REFUSAL");
-  assert.match(reorder, /"\/api\/initiatives\/reorder", ctrl \? \{ id, to, by: "reader" \} : \{ id, to \}/);
+  assert.match(reorder, /"\/api\/initiatives\/reorder", ctrlMove \? \{ id, to, by: "reader" \} : \{ id, to \}/);
   assert.match(reorder, /adoptInitiatives\(d\)/);
 });
 
