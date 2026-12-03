@@ -1,63 +1,136 @@
-// link-search.js - the board's one search rule: a case-insensitive CONTAINS with `*` as a wildcard ANYWHERE in the
-// query, read against the fields the caller names.
+// link-search.js - the board's ONE search rule: a query is a list of TERMS, a space between them means AND, every
+// term is a case-insensitive SUBSTRING of one of the caller's fields, and a double quoted phrase is one term with
+// its space kept.
 //
-// WHY A MODULE AND NOT A REGEX IN THE PAINTER. The search box is one rule with a test, and the two facts that make it
-// surprising are both here: `*` matches any run of characters (including none), and the query is read against several
-// fields of a row - a url fragment is as findable as a word in the name. A rewrite of the painter must not be able to
-// change what the box means.
+// WHY A MODULE AND NOT A REGEX IN EACH PAINTER. Three boxes in the assistant panel ask the same question - the
+// assistant's turn search, the Initiatives tab and the Links tab - and a rewrite of any one painter must not be
+// able to change what a word means. The parser (`parseQuery`) and the matcher (`rowMatches`, `filterRows`) live
+// here, the two tabs name their own fields, and lib/assistant/search.js calls the same two functions on the
+// server, so a hit cannot mean one thing in one box and another somewhere else.
 //
-// IT IS NOT THE LINKS TAB'S PRIVATE RULE ANY MORE (row 890). The Links tab names its four fields (name, title,
-// description, url) and the Initiatives tab names its three (title, description, tags); both go through `patternFor`
-// and `rowMatches`, so the two boxes cannot grow different meanings for `*`, case or an escaped `.`.
+// THE RULE, once:
 //
-// NOTHING IS REGEX-SPECIAL BUT `*`. Every other character is escaped, so a query with `.`, `(`, `[` or `+` searches
-// for that character rather than for a pattern, and a pasted url with `?` and `&` is searchable as it reads.
+//   1. A SPACE MEANS AND. `wave delete` finds only a row that holds BOTH words, each anywhere in any of the
+//      caller's fields. Two words therefore match FEWER rows than one, never more.
+//   2. EVERY TERM IS A SUBSTRING, CASE-INSENSITIVE. The wildcard on each side of a term is implicit: a term's
+//      pattern is unanchored, so it matches inside a longer run of characters rather than a whole field.
+//   3. DOUBLE QUOTES KEEP A SPACE INSIDE ONE TERM. `"delete wave"` is one term and matches only where the two
+//      words are adjacent. An UNBALANCED quote takes the rest of the query as one term rather than dropping it.
+//   4. EMPTY TERMS COLLAPSE, so doubled spaces are one separator and a query of only spaces has no terms. No
+//      terms is no narrowing, and every row shows.
+//   5. A TYPED `*` IS REDUNDANT, NOT SPECIAL: it spans any run of characters, which is already what a term does
+//      at its own two ends. A term of stars alone has nothing to match and is dropped.
+//   6. NOTHING ELSE IS REGEX-SPECIAL. `.`, `(`, `[`, `?`, `+` and `&` are escaped, so a pasted url is searchable
+//      as it reads and a query for `[` is a bracket rather than a throw.
 //
-// Published on globalThis as `wtLinkSearch`; loaded as a classic script by public/index.html before assistant.js and
-// imported by test/link-search.test.js (the same load contract public/core/link-kind.js has).
+// Published on globalThis as `wtLinkSearch`; loaded as a classic script by public/index.html before assistant.js
+// and imported by the tests and by lib/assistant/search.js (the same load contract public/core/link-kind.js has).
 (function (root) {
   "use strict";
 
-  // The three fields a query reads. `name` is the registry's word; `title` is the legacy spelling of the same field, so
-  // a document read from an older shape still matches.
+  // The four fields a link row can be found by. `name` is the registry's word; `title` is the legacy spelling of
+  // the same field, so a document read from an older shape still matches.
   const FIELDS = ["name", "title", "description", "url"];
 
   const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  // The compiled query, or null for "no query" (everything matches). `*` is the only wildcard; a query of `*` alone is
-  // an empty pattern and matches every row, which is what a reader typing it means.
+  // One term as a pattern FRAGMENT: every character literal except `*`, which spans any run. No anchors and no
+  // surrounding wildcards are written, because an unanchored `.test` already answers "anywhere in this text": the
+  // wildcard on each side of a term is the absence of an anchor, not two characters of source.
+  function termSource(term) {
+    return String(term)
+      .split("*")
+      .map(escapeRegExp)
+      .join("[\\s\\S]*");
+  }
+
+  // THE PARSER. `text` is the query trimmed, `terms` are the folded words to require (trimmed, deduped, lowercased
+  // once), `patterns` are their compiled patterns (one each, so a row of five fields is not recompiled per row), and
+  // `re` matches ANY one term, which is what a highlight or an excerpt window needs. `re` is null when there are no
+  // terms: no terms is no narrowing.
+  function parseQuery(query) {
+    const text = String(query == null ? "" : query).trim();
+    const terms = [];
+    const seen = new Set();
+    let term = "";
+    let quoted = false;
+    let touched = false;
+    const push = () => {
+      const word = term.trim().toLowerCase();
+      term = "";
+      touched = false;
+      // A term of stars alone has nothing to match, and an empty one is a doubled space or a pair of quotes.
+      if (!word || /^\*+$/.test(word)) return;
+      if (seen.has(word)) return;
+      seen.add(word);
+      terms.push(word);
+    };
+    for (const ch of text) {
+      if (ch === '"') {
+        // Quotes delimit rather than search: toggling here is what keeps a space inside the phrase, and an
+        // unbalanced quote simply runs to the end of the query as one term.
+        quoted = !quoted;
+        touched = true;
+        continue;
+      }
+      if (!quoted && /\s/.test(ch)) {
+        if (touched || term) push();
+        continue;
+      }
+      term += ch;
+      touched = true;
+    }
+    push();
+    const patterns = terms.map((word) => new RegExp(termSource(word)));
+    const re = !terms.length ? null : patterns.length === 1 ? patterns[0] : new RegExp(terms.map(termSource).join("|"));
+    return { text, terms, patterns, re };
+  }
+
+  const isParsed = (q) => Boolean(q && typeof q === "object" && Array.isArray(q.terms) && Array.isArray(q.patterns));
+
+  // The compiled form of a raw query as ONE pattern. A legacy compiler for the callers that ask for one regex over
+  // the WHOLE query (public/core/deliver-scopes.js); the boxes this module serves go through `parseQuery`.
   function patternFor(query) {
     const raw = String(query == null ? "" : query).trim();
     if (!raw) return null;
-    const parts = raw.split("*").map(escapeRegExp);
-    return new RegExp(parts.join(".*"), "i");
+    return new RegExp(termSource(raw), "i");
   }
 
   function matches(text, query) {
-    const re = query instanceof RegExp ? query : patternFor(query);
-    if (!re) return true;
-    return re.test(String(text == null ? "" : text));
+    const parsed = isParsed(query) ? query : parseQuery(query);
+    if (!parsed.terms.length) return true;
+    const folded = String(text == null ? "" : text).toLowerCase();
+    return parsed.patterns.every((re) => re.test(folded));
   }
 
-  // A row matches when ANY of `fields` does. `fields` is the CALLER'S record shape and defaults to the Links tab's
-  // four: the Initiatives tab names title, description and its tag words, and gets the same `*` rule without a second
-  // matcher (public/assistant.js `initFindMatch`). A row with no description cannot match a query only the description
-  // could have answered, which is the honest reading of "contains over these fields".
+  // A row matches when EVERY term does, and a term matches when ANY of `fields` holds it. `fields` is the CALLER'S
+  // record shape and defaults to the Links tab's four: the Initiatives tab names title, description and its tag
+  // words, and gets the same rule without a second matcher (public/assistant.js `initFindMatch`).
   function rowMatches(link, query, fields = FIELDS) {
-    const re = query instanceof RegExp ? query : patternFor(query);
-    if (!re) return true;
+    // A caller that hands over a compiled RegExp is on the old single-pattern contract: one pattern over the
+    // fields, the query's own `*` spanning. The boxes in the panel pass a query or a parsed object instead.
+    if (query instanceof RegExp) {
+      if (!link || typeof link !== "object") return false;
+      const names = Array.isArray(fields) && fields.length ? fields : FIELDS;
+      return names.some((field) => query.test(String(link[field] == null ? "" : link[field])));
+    }
+    const parsed = isParsed(query) ? query : parseQuery(query);
+    if (!parsed.terms.length) return true;
     if (!link || typeof link !== "object") return false;
     const names = Array.isArray(fields) && fields.length ? fields : FIELDS;
-    return names.some((field) => re.test(String(link[field] == null ? "" : link[field])));
+    // Each field is folded once per row, not once per term: the terms were folded at parse time.
+    const haystack = names.map((field) => String(link[field] == null ? "" : link[field]).toLowerCase());
+    return parsed.patterns.every((re) => haystack.some((text) => re.test(text)));
   }
 
   // Filter any list of records by the same rule. `filterLinks` is this with the Links tab's own field names, so the
-  // compiling, the escaping and the empty answer live in exactly one place.
+  // parsing, the escaping and the empty answer live in exactly one place.
   function filterRows(list, query, fields = FIELDS) {
-    const re = patternFor(query);
     const rows = Array.isArray(list) ? list : [];
-    if (!re) return rows.slice();
-    return rows.filter((row) => rowMatches(row, re, fields));
+    const parsed = query instanceof RegExp ? null : isParsed(query) ? query : parseQuery(query);
+    if (!parsed) return rows.filter((row) => rowMatches(row, query, fields));
+    if (!parsed.terms.length) return rows.slice();
+    return rows.filter((row) => rowMatches(row, parsed, fields));
   }
 
   function filterLinks(list, query) {
@@ -76,5 +149,16 @@
     return "";
   }
 
-  root.wtLinkSearch = { FIELDS, escapeRegExp, patternFor, matches, rowMatches, filterRows, filterLinks, emptySentence };
+  root.wtLinkSearch = {
+    FIELDS,
+    escapeRegExp,
+    termSource,
+    parseQuery,
+    patternFor,
+    matches,
+    rowMatches,
+    filterRows,
+    filterLinks,
+    emptySentence,
+  };
 })(globalThis);
