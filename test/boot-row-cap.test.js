@@ -129,3 +129,35 @@ test("an old project with a linked worktree is still mapped once", async () => {
 
   assert.equal(metaCalls.length, 1, "the one-time map still runs");
 });
+
+test("a cached boot skips the meta walk and refreshes the header one tick at a time", async () => {
+  const { scheduler, store, metaCalls } = harness();
+  store.patchProject(PROJECT.name, {
+    remoteRef: "origin/main",
+    hasRemote: true,
+    remoteTip: "abc1234",
+    remoteTipSubject: "the old tip",
+    remoteTipDate: "2026-12-02T10:00:00+00:00",
+    localMain: "abc1234",
+    mainAhead: 0,
+    mainBehind: 0,
+  });
+  store.seedCached({
+    project: PROJECT.name,
+    path: `${ROOT}/cached`,
+    name: "cached",
+    branch: "b-cached",
+    sha: "d55e04d",
+    readAt: new Date().toISOString(),
+  });
+
+  await scheduler.fullPassProject(PROJECT, { boot: true, rows: true, fetch: false });
+
+  assert.equal(metaCalls.length, 0, "the boot took the cached meta, not the pool");
+  assert.equal(scheduler.metaStale.has(PROJECT.name), true, "the project is queued for a background refresh");
+
+  await scheduler.refreshBootMeta();
+  assert.equal(metaCalls.length, 1, "one tick refreshed exactly one project");
+  assert.equal(scheduler.metaStale.size, 0);
+  assert.equal(store.projects.get(PROJECT.name).remoteTip, "d55e04d", "the fresh tip is patched");
+});
