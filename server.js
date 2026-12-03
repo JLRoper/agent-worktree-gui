@@ -9059,6 +9059,7 @@ const server = createServer(async (req, res) => {
           // A reload keeps the store, so the rows are the same rows: the cache keeps recording them and the page keeps
           // its completion gate. Missing these here is how a reloaded panel would stop writing the file.
           onRowRead: () => treeCache.schedule(store),
+          onProjectMeta: () => treeCache.schedule(store),
           onScanComplete: (info) => broadcastTreeList(info),
           traffic: interactiveTraffic,
         });
@@ -9377,6 +9378,22 @@ try {
     await registry.refresh().catch((e) => log(`project discovery failed: ${String((e && e.message) || e)}`));
   }
   for (const p of registry.projects) store.ensureProject(p);
+  // Stage A: the tree cache carries the last full pass's project meta; seed it after discovery so a restart does not
+  // pay the meta walk. A project the cache does not know (or an aged entry) falls back in fullPassProject.
+  for (const p of cachedTreeList?.projects || []) {
+    if (!p?.remoteRef || !p.remoteTip) continue;
+    store.patchProject(p.name, {
+      remoteRef: p.remoteRef,
+      hasRemote: p.hasRemote,
+      remoteTip: p.remoteTip,
+      remoteTipSubject: p.remoteTipSubject,
+      remoteTipDate: p.remoteTipDate,
+      localMain: p.localMain,
+      mainAhead: p.mainAhead,
+      mainBehind: p.mainBehind,
+      metaAt: p.metaAt || null,
+    });
+  }
   if (!config.defaultCwd) config.defaultCwd = registry.projects[0]?.path || process.cwd();
   // The cached board's full snapshot before the first row, then one every 10 s while the boot walks: the board frame
   // already reaches each attaching client, but the panes (todos, collisions, jobs) otherwise wait for the first
@@ -9471,3 +9488,4 @@ if (process.env.PANEL_PARENT_WATCH_STDIN === "1") {
   process.stdin.on("close", () => void shutdown(0));
   process.stdin.on("error", () => void shutdown(0));
 }
+
