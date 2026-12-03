@@ -90,6 +90,16 @@ test("a boot caps a recent project's row read and leaves the rest due for the ti
   assert.equal(read.has(`${ROOT}/t10`), false);
   assert.equal(read.has(`${ROOT}/t11`), false);
 
+  // The deferred rows are spread over the backlog window, not all due on the first tick.
+  const deferred = store.rowsFor(PROJECT.name).filter((row) => !read.has(row.path));
+  assert.equal(deferred.length, 2);
+  for (const row of deferred) assert.ok(Date.parse(row.nextReadAt) > Date.now() + 30_000, `deferred due later: ${row.nextReadAt}`);
+  scheduler.enqueueDue(PROJECT, Date.now() + 1_000);
+  for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  const early = new Set(paths.map((p) => p.path));
+  assert.equal(early.has(`${ROOT}/t10`), false, "the backlog's first row is not due one second in");
+  assert.equal(early.has(`${ROOT}/t11`), false, "the backlog's second row is not due one second in");
+
   scheduler.enqueueDue(PROJECT, Date.now() + 30 * 60_000);
   for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve));
   const after = new Set(paths.map((p) => p.path));

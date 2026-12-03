@@ -8,7 +8,8 @@
 // and a NEW head is a new key, so a commit is never hidden by the cache.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -78,4 +79,41 @@ test("a new head is a new key, so a commit is never hidden by the cache", async 
   assert.equal(second.head, r.git("rev-parse", "HEAD").slice(0, 7));
   assert.equal(second.ahead, 2, "the new head was read, not served from the old key");
   assert.notEqual(second.lastCommit, first.lastCommit, "and the date is the new commit's");
+});
+
+test("a cached head and commit date skip the log spawn", async (t) => {
+  const r = repo(t);
+  const date = r.git("log", "-1", "--format=%cI", "feature");
+  const logDir = mkdtempSync(path.join(tmpdir(), "wag-scan-spawn-"));
+  const logFile = path.join(logDir, "spawn.log");
+  t.after(() => rmSync(logDir, { recursive: true, force: true }));
+  const prior = process.env.WAG_GIT_COUNT_LOG;
+  process.env.WAG_GIT_COUNT_LOG = logFile;
+  createRequire(import.meta.url)("../tools/git-spawn-counter.cjs");
+  const lines = () => {
+    try {
+      return readFileSync(logFile, "utf8").split("\n").filter(Boolean);
+    } catch {
+      return [];
+    }
+  };
+  forgetScanCaches({ all: true });
+  const coldStart = lines().length;
+  await scanWorktree(r.dir, CTX, "fast");
+  const coldLines = lines().slice(coldStart);
+  assert.match(coldLines.join("\n"), /\blog\b/, "a cold scan asks git for the date");
+
+  forgetScanCaches({ all: true });
+  const seededStart = lines().length;
+  const seeded = await scanWorktree(
+    r.dir,
+    { ...CTX, rowCache: { headFull: r.featureHead, lastCommit: date } },
+    "fast",
+  );
+  const seededLines = lines().slice(seededStart);
+  assert.equal(seeded.lastCommit, date, "the cached date is the row's date");
+  assert.doesNotMatch(seededLines.join("\n"), /\blog\b/, "the seeded date skips the log spawn");
+  assert.equal(seededLines.length, coldLines.length - 1, "exactly one git process saved");
+  if (prior === undefined) delete process.env.WAG_GIT_COUNT_LOG;
+  else process.env.WAG_GIT_COUNT_LOG = prior;
 });
