@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.227.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.228.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-932 releases from v0.1.0 (2026-10-20) to v1.227.0 (2026-12-03), 3257 commits between the tags. Every release is anchored by an
+933 releases from v0.1.0 (2026-10-20) to v1.228.0 (2026-12-03), 3263 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.228.0 — 2026-12-03 · 6 commits
+
+[`0ffc168`](https://github.com/JLRoper/agent-worktree-gui/commit/0ffc168b6d498a90a8a43479fde92d8950c32775) · [compare v1.227.0...v1.228.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.227.0...v1.228.0)
+
+### Docs & tests
+
+- docs: render the changelog - 932 releases ([`a0c5593`](https://github.com/JLRoper/agent-worktree-gui/commit/a0c559332076ed10dea3bc17bb087c5250537775))
+
+### Other
+
+- Give every search box one parser where a space means AND ([`593e52a`](https://github.com/JLRoper/agent-worktree-gui/commit/593e52a1fb523f4eef66f5f8841271acdffcf17f))
+- Let the Initiatives boxes read the one AND parser ([`8f8599a`](https://github.com/JLRoper/agent-worktree-gui/commit/8f8599ad63fbd3dd75f97600f020d971c6892fde))
+- Move the assistant turn search onto the board's one matcher ([`0d32942`](https://github.com/JLRoper/agent-worktree-gui/commit/0d32942855c48b275f87fbb1602b5e6105e2fb80))
+- State the AND rule in the Links box instead of a wildcard ([`883c19b`](https://github.com/JLRoper/agent-worktree-gui/commit/883c19b9a7e2fa4c3c9b4cc19e22f292fcd0eda8))
+- chore: 1.228.0 - the version this landing carries ([`0ffc168`](https://github.com/JLRoper/agent-worktree-gui/commit/0ffc168b6d498a90a8a43479fde92d8950c32775))
 
 ## v1.227.0 — 2026-12-03 · 3 commits
 
