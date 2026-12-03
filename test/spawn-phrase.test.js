@@ -88,7 +88,7 @@ test("a malformed phrase refuses the line by name, with the reason, and cuts not
 // ---- 3: the prompt's own statement of the shape ------------------------------------------------------------------
 test("the prompt offers `AS <phrase>` on every SPAWN shape it lists", () => {
   const grammar = actionGrammar({ spawn: "auto" }).join("\n");
-  assert.match(grammar, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] \[KIND <kind>\] \[<task id>\] <project name>/m);
+  assert.match(grammar, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] \[KIND <kind>\] \[<task id>\] \[ROW <row id>\] <project name>/m);
   assert.match(grammar, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] \[KIND <kind>\] FROM <parent ref>/m);
   assert.match(grammar, /one camelCase token, a lower-case first letter, then letters and digits only, at most 40 characters/);
   assert.match(grammar, /A phrase that is not one refuses the line by name and cuts nothing/);

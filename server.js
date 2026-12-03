@@ -1583,7 +1583,7 @@ jobs.campaignOwnerFor = (name, key = "") =>
 // is what the restart is asked with - so the answered card rebuilds the same cut rather than a lookalike.
 // A DENY and an EXPIRY need nothing here: the record stops being pending, the row's `permission` hold reads false and
 // the queue settle returns it to `queued` with the record's reason (lib/assistant/queue.js).
-jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why = "", prompt = "", row = null, assistantId = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
+jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why = "", prompt = "", row = null, rowOnly = false, assistantId = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
   const found = (registry.projects || []).find((p) => p && p.name === project) || null;
   const rowId = Number(row) > 0 ? Number(row) : null;
   return remoteWrites.request({
@@ -1610,7 +1610,7 @@ jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why
         assistantId,
         prompt,
         todos: Array.isArray(todos) ? todos : [],
-        extra: { kind: kind || undefined, from: from || undefined, phrase: phrase || undefined },
+        extra: { kind: kind || undefined, from: from || undefined, phrase: phrase || undefined, rowOnly: rowOnly === true ? true : undefined },
         remember: (made, madeKey) => rememberTurnoverBranch(project, made, madeKey),
       }),
   });
@@ -1620,7 +1620,7 @@ jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why
 // record that GRANTS NOTHING (grants: false) - the panel is asking which way to cut, not for a push - so its three
 // answers are its own words rather than once/session/always/deny. The answer is resumed by the one route the panel's
 // permission box and the popup share; the choice is read back off the record because a resume runs after `answer()`.
-jobs.requestFreshBase = ({ project, row = null, assistantId = null, branch = "", upstream = "", behind = 0, ahead = 0, dirty = 0, files = [], why = "", prompt = "", todos = [], kind = null, from = null, phrase = null, title = "" } = {}) => {
+jobs.requestFreshBase = ({ project, row = null, rowOnly = false, assistantId = null, branch = "", upstream = "", behind = 0, ahead = 0, dirty = 0, files = [], why = "", prompt = "", todos = [], kind = null, from = null, phrase = null, title = "" } = {}) => {
   const found = (registry.projects || []).find((p) => p && p.name === project) || null;
   const rowId = Number(row) > 0 ? Number(row) : null;
   const id = `rw_fresh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -1647,7 +1647,7 @@ jobs.requestFreshBase = ({ project, row = null, assistantId = null, branch = "",
       if (!repoDir) return { ok: false, error: `the project ${project || "(none)"} has no checkout directory to act on` };
       const applied = await applyFreshBaseChoice({ repoDir, branch: branch || "main", upstream, choice });
       if (!applied.ok) return { ok: false, error: applied.error || "the fresh-base route failed" };
-      const extra = { kind: kind || undefined, phrase: phrase || undefined, skipFreshBase: true };
+      const extra = { kind: kind || undefined, phrase: phrase || undefined, skipFreshBase: true, rowOnly: rowOnly === true ? true : undefined };
       // `cut-from-remote` names the remote's main on the restarted line: the checkout is never touched, and the cut
       // starts at the tip the reader was shown. `stash-ff` leaves the fresh checkout as the parent, so no FROM is added.
       if (choice === "cut-from-remote") extra.from = upstream || `origin/${branch || "main"}`;
@@ -9059,7 +9059,6 @@ const server = createServer(async (req, res) => {
           // A reload keeps the store, so the rows are the same rows: the cache keeps recording them and the page keeps
           // its completion gate. Missing these here is how a reloaded panel would stop writing the file.
           onRowRead: () => treeCache.schedule(store),
-          onProjectMeta: () => treeCache.schedule(store),
           onScanComplete: (info) => broadcastTreeList(info),
           traffic: interactiveTraffic,
         });
@@ -9378,22 +9377,6 @@ try {
     await registry.refresh().catch((e) => log(`project discovery failed: ${String((e && e.message) || e)}`));
   }
   for (const p of registry.projects) store.ensureProject(p);
-  // Stage A: the tree cache carries the last full pass's project meta; seed it after discovery so a restart does not
-  // pay the meta walk. A project the cache does not know (or an aged entry) falls back in fullPassProject.
-  for (const p of cachedTreeList?.projects || []) {
-    if (!p?.remoteRef || !p.remoteTip) continue;
-    store.patchProject(p.name, {
-      remoteRef: p.remoteRef,
-      hasRemote: p.hasRemote,
-      remoteTip: p.remoteTip,
-      remoteTipSubject: p.remoteTipSubject,
-      remoteTipDate: p.remoteTipDate,
-      localMain: p.localMain,
-      mainAhead: p.mainAhead,
-      mainBehind: p.mainBehind,
-      metaAt: p.metaAt || null,
-    });
-  }
   if (!config.defaultCwd) config.defaultCwd = registry.projects[0]?.path || process.cwd();
   // The cached board's full snapshot before the first row, then one every 10 s while the boot walks: the board frame
   // already reaches each attaching client, but the panes (todos, collisions, jobs) otherwise wait for the first
@@ -9488,4 +9471,3 @@ if (process.env.PANEL_PARENT_WATCH_STDIN === "1") {
   process.stdin.on("close", () => void shutdown(0));
   process.stdin.on("error", () => void shutdown(0));
 }
-

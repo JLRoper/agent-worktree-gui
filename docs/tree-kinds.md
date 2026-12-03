@@ -35,9 +35,9 @@ needs, and the tests that pin it. It replaces the older "three kinds" prose wher
 ## The SPAWN line
 
 ```
-SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] [<task id>] <project> | <brief>
-SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] FROM <parent ref> [<task id>] <project> | <brief>
-SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] IN [<task id>] <tree> | <brief in that tree>
+SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] [<task id>] [ROW <row id>] <project> | <brief>
+SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] FROM <parent ref> [<task id>] [ROW <row id>] <project> | <brief>
+SPAWN [EPHEMERAL] [AS <phrase>] [KIND <kind>] IN [<task id>] [ROW <row id>] <tree> | <brief in that tree>
 ```
 
 `KIND` is read wherever it sits among the markers, and it is required on every SPAWN that cuts. A `SPAWN IN` starts in
@@ -54,6 +54,19 @@ panel does not have, or none named at all) never chooses a tree. The same rule f
 permission card a turnover or fresh-base cut parks on restarts the asking assistant's row, a replayed SPAWN reads its
 debt's row from the queue that wrote it, and the project-wide campaign key `task <id>` is refused when the container
 it names is recorded by another assistant's row rather than cutting into that tree.
+
+**`ROW <id>` links the row without making the id the campaign key (queue row 891).** A leading task id is two things
+at once: the row the panel writes at the cut, and the campaign key `task <id>` the cut files under. When that key is
+already a campaign another project files, a line cannot carry the id, so its cut was keyless and the row it answered
+stayed `queued` - no thread, no tree - while the run was live (measured 2026-12-03 on rows 880, 886 and 887, each
+linked by hand afterwards). `ROW <id>` is the link on its own: the cut is keyless exactly as a line with no id is
+(no `task <id>` branch, no campaign owner looked up), and the row is written with the same linking write an
+id-carrying SPAWN performs - thread, run id, worktree, `running`, started_at and the cut receipt, in one record - at
+the same moment, so the row and the card cannot disagree. The id is read against the asking assistant's queue only,
+and it refuses by name when the row is done, parked, in another assistant's queue, or already carried by a live run;
+the remedy names the token. A line that writes both (`SPAWN #12 ROW 34`) names two rows and is refused (`row-two-ids`)
+rather than one of them being chosen. A brief's words are never a link: a row is linked only when the line writes the
+token.
 
 A container branch named on the cut (`turnoverBranch`) is the answer, not a question: the project's turnover policy has
 nothing left to ask. A cut on a project with no recorded turnover policy is free, exactly as its branch policy is.
@@ -73,6 +86,7 @@ The sentences live in `lib/branch-kind.js` (`kindMissingRefusal`, `kindUnknownRe
 | `kind-unknown` | `KIND <word>` that is not one of the three | "`KIND <word>` is not a kind - the three words are research, implementation and turnover" |
 | `kind-mismatch` | the row states one kind and the line another | the line governs: "#<id> is filed as a <row> tree, but the SPAWN says `KIND <line>` ..." - the row is refused by name |
 | `implementation-at-root` | `KIND implementation` with a main parent | "an implementation tree cannot stand at the repository root (<parent>) ... Cut the feature container itself with `KIND turnover`, or name its turnover branch" |
+| `row-two-ids` | a line names a leading task id and a different `ROW <id>` | "this SPAWN names two rows: #<id> leads it and ROW <id> follows ... name one row" |
 | sha pin | `SPAWN FROM <sha>` | "`SPAWN FROM <sha>` names a commit, not a branch ... Name the BRANCH ... or the REMOTE that carries it" |
 
 A row with no kind is advisory only: the line's word stands and nothing is compared.
