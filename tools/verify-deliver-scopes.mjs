@@ -14,8 +14,13 @@
 //      list's own row shape, not a second list.
 //   3. OPENING IS SEEING, FOR THAT SCOPE ONLY. The task's mark moves in the store, the board's watermark does NOT, and
 //      the wave head still glows. Then the wave's open moves the wave's mark and leaves the task's where it was.
-//   4. THE x REMOVES THE ROW AND LEAVES THE FILE. The store's list loses the row; the report on disk survives.
-//   5. HEALTH: zero page errors and zero console errors on the panel page.
+//   4. THE FRAME IS THE READER'S. The head drags the list by the hand's travel and stops on the screen on every edge;
+//      the corner resizes it to the 280x160 floor and to the viewport ceiling, and the release keeps exactly what the
+//      move drew; a store repaint (deliverFetch, the page's own read) leaves the place and the size alone.
+//   5. THE SEARCH NARROWS ON WHAT THE ROW SAYS. A query the title answers draws the row, a query nothing answers draws
+//      the no-match sentence (never the empty-list one), the count is a result count, and the clear-x restores the list.
+//   6. THE x REMOVES THE ROW AND LEAVES THE FILE. The store's list loses the row; the report on disk survives.
+//   7. HEALTH: zero page errors and zero console errors on the panel page.
 //
 // Sandbox only: its own config, port and state directory, one throwaway git repo it makes and removes, and an apiServer
 // pointed at a dead port. The live panel on 7331 and ~/.wag are never touched. Without Playwright the script says
@@ -312,6 +317,155 @@ try {
         check("opening the wave moved the wave's mark", afterWave.json?.scopes?.["wave:wave_01"]?.seq, 3);
         check("the task's mark is where it was", afterWave.json?.scopes?.[`task:${key}`]?.seq, 3);
         check("the board's watermark is where it was", afterWave.json?.seenSeq, 0);
+
+        console.log("\n== the frame: the head drags, the corner resizes ==");
+        // Read the popup's drawn rectangle and the two style lengths the module writes. The page zoom is 1 here, so a
+        // style length and a rect length are the same number; a gate that ran zoomed would have to divide.
+        const frameOf = () =>
+          page.evaluate(() => {
+            const pop = document.getElementById("ds-pop");
+            if (!pop || pop.hidden) return null;
+            const r = pop.getBoundingClientRect();
+            return {
+              left: r.left,
+              top: r.top,
+              right: r.right,
+              bottom: r.bottom,
+              width: r.width,
+              height: r.height,
+              style: { left: pop.style.left, top: pop.style.top, width: pop.style.width, height: pop.style.height },
+              view: { w: window.innerWidth, h: window.innerHeight },
+              head: Boolean(pop.querySelector("[data-scope-drag]")),
+              grip: Boolean(pop.querySelector("[data-scope-grip]")),
+              search: Boolean(pop.querySelector("[data-scope-search]")),
+            };
+          });
+        const inside = (f) =>
+          f.left >= 8 - 0.5 && f.top >= 8 - 0.5 && f.right <= f.view.w - 8 + 0.5 && f.bottom <= f.view.h - 8 + 0.5;
+        const before = await frameOf();
+        ok("the panel draws a draggable head and a corner grip", Boolean(before?.head && before?.grip), JSON.stringify({ head: before?.head, grip: before?.grip }));
+        // One drag by the hand's own travel. The stop is the screen, so the expectation is the clamp's answer, not a
+        // fixed number: a list already near the right edge lands on it.
+        const headBox = await page.locator("#ds-pop [data-scope-drag]").boundingBox();
+        await page.mouse.move(headBox.x + 24, headBox.y + headBox.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(headBox.x + 24 + 140, headBox.y + headBox.height / 2 + 90, { steps: 12 });
+        await page.mouse.up();
+        const dragged = await frameOf();
+        const wantLeft = Math.max(8, Math.min(before.left + 140, before.view.w - before.width - 8));
+        const wantTop = Math.max(8, Math.min(before.top + 90, before.view.h - before.height - 8));
+        ok(
+          "the head drags the list by the hand's travel, stopped by the screen",
+          Math.abs(dragged.left - wantLeft) <= 2 && Math.abs(dragged.top - wantTop) <= 2,
+          `${before.left.toFixed(1)},${before.top.toFixed(1)} -> ${dragged.left.toFixed(1)},${dragged.top.toFixed(1)} (want ${wantLeft.toFixed(1)},${wantTop.toFixed(1)})`,
+        );
+        ok("and the whole box is still on the screen", inside(dragged), JSON.stringify({ left: dragged.left, top: dragged.top, right: dragged.right, bottom: dragged.bottom }));
+        // A hand that keeps going to the bottom right corner: the box stops with its 8px margin, no part past the edge.
+        const head2 = await page.locator("#ds-pop [data-scope-drag]").boundingBox();
+        await page.mouse.move(head2.x + 24, head2.y + head2.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(dragged.view.w - 2, dragged.view.h - 2, { steps: 12 });
+        await page.mouse.up();
+        const atEdge = await frameOf();
+        ok("a drag to the screen's corner keeps every edge on it", inside(atEdge), JSON.stringify({ left: atEdge.left, top: atEdge.top, right: atEdge.right, bottom: atEdge.bottom, view: atEdge.view }));
+        ok(
+          "and it actually reached the right and bottom margins",
+          Math.abs(atEdge.right - (atEdge.view.w - 8)) <= 2 && Math.abs(atEdge.bottom - (atEdge.view.h - 8)) <= 2,
+          `right ${atEdge.right.toFixed(1)} of ${atEdge.view.w - 8}, bottom ${atEdge.bottom.toFixed(1)} of ${atEdge.view.h - 8}`,
+        );
+        await shotOf(page, "the-list-dragged-to-the-corner", "#ds-pop");
+        // And back to the top left, which is where the corner has room for its floor.
+        const head3 = await page.locator("#ds-pop [data-scope-drag]").boundingBox();
+        await page.mouse.move(head3.x + 24, head3.y + head3.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(2, 2, { steps: 12 });
+        await page.mouse.up();
+        const atHome = await frameOf();
+        ok(
+          "a drag to the top left lands on the 8px margin",
+          Math.abs(atHome.left - 8) <= 2 && Math.abs(atHome.top - 8) <= 2 && inside(atHome),
+          JSON.stringify({ left: atHome.left, top: atHome.top }),
+        );
+
+        // THE CORNER, ONE GESTURE: hard into the floor, read while the pointer is still down, then released. From the
+        // top left the room is larger than the floor, so the floor is the number that stops the hand.
+        const gripBox = await page.locator("#ds-pop [data-scope-grip]").boundingBox();
+        await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(2, 2, { steps: 12 });
+        const floorDown = await frameOf();
+        check("the corner stops on the 280x160 floor while the pointer is still down", [Math.round(floorDown.width), Math.round(floorDown.height)], [280, 160]);
+        await page.mouse.up();
+        const floorUp = await frameOf();
+        check("and the release keeps exactly what the move drew", [Math.round(floorUp.width), Math.round(floorUp.height)], [280, 160]);
+        ok(
+          "and the floor left the top-left edge where the press froze it",
+          Math.abs(floorUp.left - atHome.left) <= 1 && Math.abs(floorUp.top - atHome.top) <= 1,
+          `${floorUp.left},${floorUp.top} from ${atHome.left},${atHome.top}`,
+        );
+
+        // Hard the other way: the ceiling is the room under the frozen top-left edge, not a constant.
+        const grip2 = await page.locator("#ds-pop [data-scope-grip]").boundingBox();
+        await page.mouse.move(grip2.x + grip2.width / 2, grip2.y + grip2.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(floorUp.view.w - 2, floorUp.view.h - 2, { steps: 12 });
+        const ceilDown = await frameOf();
+        const wantW = floorUp.view.w - floorUp.left - 8;
+        const wantH = floorUp.view.h - floorUp.top - 8;
+        ok(
+          "the corner stops at the viewport ceiling while the pointer is still down",
+          Math.abs(ceilDown.width - wantW) <= 2 && Math.abs(ceilDown.height - wantH) <= 2,
+          `${ceilDown.width.toFixed(1)}x${ceilDown.height.toFixed(1)} (want ${wantW.toFixed(1)}x${wantH.toFixed(1)})`,
+        );
+        await page.mouse.up();
+        const ceilUp = await frameOf();
+        ok("and the release keeps the ceiling, with the box still on the screen", inside(ceilUp), JSON.stringify({ right: ceilUp.right, bottom: ceilUp.bottom }));
+        await shotOf(page, "the-list-resized-to-the-screen", "#ds-pop");
+
+        console.log("\n== the search ==");
+        const search = page.locator("#ds-pop [data-scope-search]");
+        ok("the box is drawn with a count and a clear-x", (await page.locator("#ds-pop [data-scope-count]").count()) === 1 && (await page.locator("#ds-pop [data-scope-search-clear]").count()) === 1, "");
+        const readSearch = () =>
+          page.evaluate(() => {
+            const pop = document.getElementById("ds-pop");
+            const clear = pop.querySelector("[data-scope-search-clear]");
+            return {
+              rows: pop.querySelectorAll("[data-scope-seq]").length,
+              count: pop.querySelector("[data-scope-count]")?.textContent || "",
+              value: pop.querySelector("[data-scope-search]")?.value || "",
+              empty: pop.querySelector(".ds-no-match")?.textContent?.trim() || "",
+              clearable: clear ? !clear.disabled : false,
+            };
+          });
+        await search.fill("delivered");
+        const narrowed = await readSearch();
+        check("a query the title answers draws the one row", narrowed.rows, 1);
+        check("and the count is the result count", narrowed.count, "1 of 1 row");
+        ok("with the clear-x awake", narrowed.clearable);
+        await search.fill("zzz-no-such-row");
+        const missed = await readSearch();
+        check("a query nothing answers draws no row", missed.rows, 0);
+        check("the count says zero of the list", missed.count, "0 of 1 row");
+        ok("and the body says the query missed, not that the list is empty", /no row matches/.test(missed.empty) && !/nothing delivered here yet/.test(missed.empty), missed.empty);
+        await shotOf(page, "the-search-that-missed", "#ds-pop");
+        await page.click("#ds-pop [data-scope-search-clear]");
+        const cleared = await readSearch();
+        check("the clear-x puts every row back", cleared.rows, 1);
+        check("and the count returns to the list's own number", cleared.count, "1 row");
+        check("and the box is empty", cleared.value, "");
+        ok("and the clear-x sleeps again", !cleared.clearable);
+
+        // THE REPAINT THE PAGE ITSELF RUNS: deliverFetch is the one store read, and setList repaints the panel from it.
+        const beforeRepaint = await frameOf();
+        await page.evaluate(() => window.deliverFetch?.({ quiet: true }));
+        await sleep(600);
+        const afterRepaint = await frameOf();
+        check(
+          "a store repaint does not move or resize the reader's frame",
+          [afterRepaint.style.left, afterRepaint.style.top, afterRepaint.style.width, afterRepaint.style.height],
+          [beforeRepaint.style.left, beforeRepaint.style.top, beforeRepaint.style.width, beforeRepaint.style.height],
+        );
+        ok("and the row is still drawn after it", (await readSearch()).rows, 1);
 
         console.log("\n== the remove ==");
         await page.click(`#ds-pop [data-scope-forget="3"]`);
