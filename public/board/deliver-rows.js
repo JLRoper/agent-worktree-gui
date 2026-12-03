@@ -214,10 +214,16 @@ async function deliverFetch({ quiet = false } = {}) {
     paintDeliverRows();
   }
   try {
+    const before = deliver.entries.map((e) => `${e.seq}:${e.kind}:${e.target}:${e.title}`).join("|");
     const r = await apiFetch("/api/deliverables");
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(String(d.error || `HTTP ${r.status}`));
     deliver.entries = Array.isArray(d.entries) ? d.entries : [];
+    // A card's files and links buttons are drawn from this list (public/core/card-deliverables.js), so a changed
+    // list is a changed card. Repainting here is what makes a delivery reach a card whose popup is shut - the SSE
+    // frame only wakes the header badge otherwise.
+    const after = deliver.entries.map((e) => `${e.seq}:${e.kind}:${e.target}:${e.title}`).join("|");
+    if (after !== before && typeof scheduleRenderJobs === "function") scheduleRenderJobs();
     const cap = Number(d.cap);
     deliver.cap = Number.isFinite(cap) && cap > 0 ? cap : DELIVER_DEFAULT_CAP;
     const kept = Number(d.kept);

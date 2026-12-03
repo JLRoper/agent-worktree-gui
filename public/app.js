@@ -2927,7 +2927,19 @@ function landApprovalBlock(turnId, requestId) {
   return landParkBlock(key, cards);
 }
 
-// Every deliverable this conversation produced — files and URLs — in the order they were delivered.
+// ---- the card's two deliverable lists -------------------------------------------------------
+// The popup behind a card's files and links buttons answers from ONE conversation. Its primary source is the
+// DELIVERABLES store, read once for the page by deliverFetch (public/board/deliver-rows.js) and narrowed here to
+// this card's thread; the write_file artifacts the panel recorded live are the FALLBACK for a card old enough to
+// have no DELIVER line. The merge itself is public/core/card-deliverables.js, so the rules (one row per target, the
+// store winning, a URL only when delivered) are the same for every card and are tested without a browser.
+function cardDeliverableSplit(conv) {
+  const entries = typeof deliver === "undefined" || !deliver ? [] : deliver.entries || [];
+  return window.wtCardDeliverables.merge(conv.thread, artifactsFor(conv), entries);
+}
+
+// The recorded artifacts this conversation produced - the write_file paths the panel saw live. Since the deliverable
+// store landed this is the FALLBACK for a card with no DELIVER line; cardDeliverableSplit is what the popup reads.
 function artifactsFor(conv) {
   const seen = new Map();
   for (const t of conv.turns) {
@@ -2941,15 +2953,6 @@ function artifactsFor(conv) {
 
 function baseNameOf(p) {
   return String(p || "").split(/[\\/]/).pop();
-}
-
-// Files and links are two different things to act on: a file opens in an editor and can be deleted from
-// disk, a link opens in the browser and can only be dropped from the list. One button each.
-function splitArtifacts(list) {
-  return {
-    files: list.filter((a) => a.kind !== "url"),
-    urls: list.filter((a) => a.kind === "url"),
-  };
 }
 
 function closeArtifactPops() {
@@ -3028,20 +3031,118 @@ async function deleteArtifact(thread, key) {
   }
 }
 
-// One row per deliverable: the name (or the URL) opens it, `copy` takes the full location, `✕` asks
-// before removing it. The path itself is not a column — it is on hover, which is where you look for it.
+// The store's row for a seq, as the page last read it. The open and the forget both act on the seq and nothing else:
+// the route reads the target out of the store, so the page never sends a path back.
+function deliverEntryBySeq(seq) {
+  const want = Number(seq);
+  const entries = typeof deliver === "undefined" || !deliver ? [] : deliver.entries || [];
+  return entries.find((e) => Number(e.seq) === want) || null;
+}
+
+// A delivered link: a tab in the reader's own browser, opened inside the click. There is no request between the
+// press and window.open, because an await before it is a tab the browser blocks. A blocked tab falls back to the
+// panel's own launcher, the same last door /api/deliverables/open uses for a link.
+function openDeliveredLink(url) {
+  const tab = window.open(String(url), "_blank");
+  if (tab) {
+    try {
+      tab.opener = null;
+    } catch {
+      /* a cross-origin tab is already its own */
+    }
+    return;
+  }
+  void openArtifactUrl(String(url));
+}
+
+// A delivered file: the store's own open path, by seq. A file the panel itself serves (one under public/) has a URL
+// and opens as a tab; anything else goes to POST /api/deliverables/open, which hands it to the OS. The route's
+// refusal is said in a banner, and a REUSE says so instead of claiming a second window.
+async function openDeliveredFile(seq) {
+  const entry = deliverEntryBySeq(seq);
+  if (entry && entry.href) {
+    openDeliveredLink(entry.href);
+    return;
+  }
+  try {
+    const r = await apiFetch("/api/deliverables/open", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seq: Number(seq) }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      showBanner(`open deliverable ${seq}: ${d.error || `HTTP ${r.status}`}`);
+      if (r.status === 404) void deliverFetch({ quiet: true });
+      return;
+    }
+    if (d.url) {
+      openDeliveredLink(d.url);
+      return;
+    }
+    if (d.open === "reused") {
+      const s = Math.max(1, Math.round((Number(d.ageMs) || 0) / 1000));
+      const age = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+      showBanner(`already open in ${d.opener || "your browser"} ${age} ago - not opened again, this click started nothing`);
+    }
+  } catch (e) {
+    showBanner(`open deliverable ${seq}: ${e.message}`);
+  }
+}
+
+// The x on a DELIVERED row: forget the row, never the file. The store is what changes; the report on disk is the
+// reader's and survives this press. deliverFetch is the page's ONE store read, so both popups and the card's count
+// repaint from what the store now answers.
+async function forgetDeliverable(thread, seq) {
+  try {
+    const r = await apiFetch("/api/deliverables/forget", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seq: Number(seq) }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      showBanner(`remove deliverable ${seq}: ${d.error || `HTTP ${r.status}`}`);
+      return;
+    }
+    await deliverFetch({ quiet: true });
+    renderArtifactsPop(thread);
+  } catch (e) {
+    showBanner(`remove deliverable ${seq}: ${e.message}`);
+  }
+}
+
+// The glyph a row carries: the store's three kinds, with an unknown kind reading as a file (the deliver list's own
+// rule). An image is its own glyph because the files popup holds both.
+const ARTIFACT_GLYPHS = { link: "\u{1F517}", image: "\u{1F5BC}", file: "\u{1F4C4}" };
+
+// One row per deliverable, from either source. The label is the delivered title where the store has one, the file's
+// own name otherwise. A delivered row opens through the store (a file by its seq, a link in a new tab) and its x
+// forgets the ROW, never the file; an artifact row keeps the old pair (open the path, delete the file from disk),
+// because there is no delivery to forget.
 function artifactRowsHtml(list) {
   return list
     .map((a) => {
-      const isUrl = a.kind === "url";
-      const key = isUrl ? a.url : a.path;
-      const name = isUrl ? String(a.url).replace(/^https?:\/\//, "") : baseNameOf(a.path);
-      const openAttr = isUrl ? `data-open-url="${esc(a.url)}"` : `data-open-path="${esc(a.path)}"`;
+      const delivered = a.source === "deliver";
+      const isLink = a.kind === "link";
+      const key = String(a.target || "");
+      const glyph = ARTIFACT_GLYPHS[a.kind] || ARTIFACT_GLYPHS.file;
+      const openAttr = isLink
+        ? `data-open-deliverable-link="${esc(key)}"`
+        : delivered
+          ? `data-open-deliverable="${esc(a.seq)}"`
+          : `data-open-path="${esc(key)}"`;
+      const delAttr = delivered ? `data-deliver-forget="${esc(a.seq)}"` : `data-del-artifact="${esc(key)}"`;
+      const delTitle = delivered
+        ? "remove this from the list - the file stays on disk"
+        : isLink
+          ? "remove from this list"
+          : "delete this file from disk";
       return `<div class="ap-row" data-artifact-key="${esc(key)}">
-        <span class="ap-kind" title="${isUrl ? "URL" : "file"}">${isUrl ? "\u{1F517}" : "\u{1F4C4}"}</span>
-        <button type="button" class="ap-name${isUrl ? " is-url" : ""}" ${openAttr} title="${esc(key)}">${esc(name)}</button>
-        <button type="button" class="ap-copy mono" data-copy-path="${esc(key)}" title="copy the full ${isUrl ? "URL" : "path"}">copy</button>
-        <button type="button" class="ap-del" data-del-artifact="${esc(key)}" title="${isUrl ? "remove from this list" : "delete this file from disk"}">✕</button>
+        <span class="ap-kind" title="${isLink ? "link" : a.kind === "image" ? "image" : "file"}">${glyph}</span>
+        <button type="button" class="ap-name${isLink ? " is-url" : ""}" ${openAttr} title="${esc(key)}">${esc(a.label || baseNameOf(key))}</button>
+        <button type="button" class="ap-copy mono" data-copy-path="${esc(key)}" title="copy the full ${isLink ? "URL" : "path"}">copy</button>
+        <button type="button" class="ap-del" ${delAttr} title="${esc(delTitle)}">✕</button>
       </div>`;
     })
     .join("");
@@ -3057,11 +3158,11 @@ function artifactsPopHtml(thread, list, openAt, kind) {
     </div>`;
 }
 
-// Rebuild one popup in place (after a delete, or a confirmation was cancelled) without touching the card.
+// Rebuild one popup in place (after a forget, or a confirmation was cancelled) without touching the card.
 function renderArtifactsPop(thread) {
   const conv = conversations().find((c) => c.thread === thread);
   if (!conv) return;
-  const { files, urls } = splitArtifacts(artifactsFor(conv));
+  const { files, urls } = cardDeliverableSplit(conv);
   for (const [kind, list] of [["file", files], ["url", urls]]) {
     const pop = document.querySelector(
       `[data-artifacts-pop="${CSS.escape(thread)}"][data-artifacts-kind="${kind}"]`,
@@ -6256,6 +6357,32 @@ document.addEventListener("click", async (e) => {
     answerRowConfirm("no", delTreeNo.dataset.delTreeNo);
     return;
   }
+  // The x on a DELIVERED row asks about the LIST, not the disk: "remove ... from this list? The file stays on disk",
+  // and the yes forgets the row through the store. The old rows keep their own confirm below ("delete this file on
+  // disk"), because an artifact is a file this panel wrote and a delivery is a hand-back the reader owns.
+  const forgetBtn = e.target.closest("[data-deliver-forget]");
+  if (forgetBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const seq = Number(forgetBtn.dataset.deliverForget);
+    const pop = forgetBtn.closest("[data-artifacts-pop]");
+    const row = forgetBtn.closest(".ap-row");
+    const entry = deliverEntryBySeq(seq);
+    const name = entry ? entry.title || baseNameOf(entry.target) : `deliverable ${seq}`;
+    if (row) {
+      row.innerHTML = `<span class="ap-confirm mono" title="${esc(entry ? entry.target : "")}">Remove ${esc(name)} from this list? The file stays on disk.</span>
+        <button type="button" class="ap-del-no" data-del-no="${esc(seq)}" data-pop="${esc(pop?.dataset.artifactsPop || "")}">cancel</button>
+        <button type="button" class="ap-del-yes" data-deliver-forget-yes="${esc(seq)}" data-pop="${esc(pop?.dataset.artifactsPop || "")}">yes, remove</button>`;
+    }
+    return;
+  }
+  const forgetYes = e.target.closest("[data-deliver-forget-yes]");
+  if (forgetYes) {
+    e.preventDefault();
+    e.stopPropagation();
+    void forgetDeliverable(forgetYes.dataset.pop, Number(forgetYes.dataset.deliverForgetYes));
+    return;
+  }
   const delBtn = e.target.closest("[data-del-artifact]");
   if (delBtn) {
     e.preventDefault();
@@ -6283,6 +6410,20 @@ document.addEventListener("click", async (e) => {
     e.preventDefault();
     e.stopPropagation();
     renderArtifactsPop(delNo.dataset.pop);
+    return;
+  }
+  const openDeliveredLinkBtn = e.target.closest("[data-open-deliverable-link]");
+  if (openDeliveredLinkBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    openDeliveredLink(openDeliveredLinkBtn.dataset.openDeliverableLink);
+    return;
+  }
+  const openDeliveredFileBtn = e.target.closest("[data-open-deliverable]");
+  if (openDeliveredFileBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    void openDeliveredFile(openDeliveredFileBtn.dataset.openDeliverable);
     return;
   }
   const openUrlBtn = e.target.closest("[data-open-url]");
