@@ -1534,6 +1534,11 @@
        `wtInitiativeFold`; test/initiative-fold.test.js imports this same file. Loaded before assistant.js, which
        paints every initiative card through it. -->
   <script src="/core/initiative-fold.js"></script>
+  <!-- THE INITIATIVES TAB'S PAGE ARITHMETIC (row 888): ten cards a page, the page count, the clamped page, the
+       zero-based index's page and the slice, all over the list the CALLER narrowed - so a search or a tag filter pages
+       its own results. Published on globalThis as `wtInitiativePages`; test/initiative-pages.test.js imports this same
+       file. Loaded before assistant.js, whose pager and reorder read it. -->
+  <script src="/core/initiative-pages.js"></script>
   <!-- The Initiatives tab's WAVE LANE: one wave's position, title, derived state word, both gate chips and its member
        rows, as strings built from the read (public/core/waves-lane.js). Published on globalThis as `wtWavesLane`;
        test/waves-lane.test.js imports this same file. Loaded before assistant.js, which draws the lane in every

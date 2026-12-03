@@ -116,7 +116,7 @@ test("a tag chip is its own class, not the count .chip, and the ten colours are 
 
 test("the filter row is at the top of the pane, above the cards, with any/all, a Clear and the registry editor", () => {
   const row = assistant.indexOf("${initTagFilterRowHtml()}");
-  const cards = assistant.indexOf("activeShown.map((init, at) => initCardHtml");
+  const cards = assistant.indexOf("pageItems.map((init, at) => initCardHtml");
   assert.ok(row > 0 && cards > row, "the row is drawn before the cards");
   assert.ok(assistant.includes('data-init-tagmode="any"') && assistant.includes('data-init-tagmode="all"'));
   assert.ok(assistant.includes("data-init-tagclear"));

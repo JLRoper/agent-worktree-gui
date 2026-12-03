@@ -3658,6 +3658,14 @@
   // their stored order and the arrows keep reading the server's `position` against the whole active list, so a card
   // the search hides is still a place a move can land on.
   let initQuery = "";
+  // WHICH PAGE OF CARDS IS ON SCREEN (row 888). Ten cards a page, over the list the pane is DRAWING - the search and
+  // the tag filter have already narrowed it (public/core/initiative-pages.js), so a filtered set pages its own results.
+  // The number is clamped on every paint, reset to page one when the narrowing changes, and moved with a reorder to
+  // the page the card landed on, so the reader never reads a page the list does not have.
+  let initPage = 1;
+  // The next paint scrolls the pane to the pager it drew: a page press is a jump to a new first card, and the scroll
+  // anchor captured before the repaint names a card that is no longer on screen.
+  let initPageJump = false;
   // ---- the tag filter (the row at the top of the pane) ------------------------------------------------------------
   // EVERY TAG IS PRESSED AT DEFAULT, which is exactly why the default is NOT a Set holding every id: `null` means
   // "all of them", so a tag created a minute later is pressed too without anyone adding it. A Set holds the reader's
@@ -5129,6 +5137,44 @@
       </div>`;
   }
 
+  // ---- what the view draws, and its page (row 888) ----------------------------------------------------------------
+  // ONE COMPOSITION for the paint AND the reorder: the search, then the tag filter, over the array the server answered.
+  // The reorder reads this to find the page the moved card landed on; a second, private filter there could name a page
+  // the cards under it are not on. `activePlaces` is each card's REAL index in the unfiltered list, which is the arrow
+  // fallback the search row (890) promised: a hidden card above it must not make a ctrl move ambiguous.
+  function initShownOf(doc = initDoc) {
+    const list = Array.isArray(doc?.initiatives) ? doc.initiatives : [];
+    const archivedAll = Array.isArray(doc?.archived) ? doc.archived : [];
+    const tagSel = initTagSelected();
+    const tagFiltering = initTagFilterActive();
+    const tagMatch = (init) => !tagFiltering || wtInitiativeFold.tagFilterMatch(init.tagIds, tagSel, initTagMode);
+    const findNarrowed = Boolean(String(initQuery || "").trim());
+    const findMatch = (init) => initFindMatch(init, initQuery, initTagsFor(init));
+    const activeShown = list.filter(tagMatch).filter(findMatch);
+    const activePlaces = new Map(list.map((init, at) => [init, at]));
+    const archivedShown = archivedAll.filter((init) => initArchivedMatches(init, initSearch) && tagMatch(init));
+    return { list, archivedAll, tagFiltering, findNarrowed, activeShown, activePlaces, archivedShown };
+  }
+
+  // THE PAGER (row 888). One line directly above the cards, ten cards a page over the set the pane is DRAWING, with the
+  // range in words ("11-20 of 24") and both ends DISABLED rather than missing, so the bar keeps its height at the ends.
+  // It is drawn only when the filtered set needs more than one page: a pager over nine cards is furniture, and the row
+  // above already says how many are showing. Prev and Next are the whole control - a ctrl move to the top lands on
+  // page one by itself, so the reader never has to walk back to it.
+  function initPagerHtml({ page = 1, total = 0 } = {}) {
+    const pages = wtInitiativePages.pageCount(total);
+    if (pages <= 1) return "";
+    const at = wtInitiativePages.clampPage(page, total);
+    const { from, to } = wtInitiativePages.pageRange(at, total);
+    const prevFrom = Math.max(1, from - wtInitiativePages.PAGE_SIZE);
+    const nextTo = Math.min(total, to + wtInitiativePages.PAGE_SIZE);
+    return `<div class="init-pager" data-init-pager role="group" aria-label="page the initiative cards, ${wtInitiativePages.PAGE_SIZE} a page - it pages the list the search and the tag filter are showing">
+        <button type="button" class="init-page" data-init-page="prev"${at <= 1 ? " disabled" : ""} aria-label="the previous page of initiatives" title="${esc(at <= 1 ? "this is the first page" : `the previous page - cards ${prevFrom} to ${from - 1}`)}">Prev</button>
+        <span class="init-page-pos" data-init-pagepos>Page ${at} of ${pages} <span class="as-hint">${from}-${to} of ${total}</span></span>
+        <button type="button" class="init-page" data-init-page="next"${at >= pages ? " disabled" : ""} aria-label="the next page of initiatives" title="${esc(at >= pages ? "this is the last page" : `the next page - cards ${to + 1} to ${nextTo}`)}">Next</button>
+      </div>`;
+  }
+
   // ---- the board's tags: the chips a card draws, the filter row and the registry editor ---------------------------
   // THE REGISTRY RIDES THE PANE'S ONE READ (GET /api/initiatives -> `tags`), so nothing here fetches it separately: a
   // tag write answers the registry alone (routes/initiatives.js), which is enough to repaint every chip because a card
@@ -5725,8 +5771,7 @@
         : `<div class="as-empty">reading the initiatives…</div>`;
       return;
     }
-    const list = initDoc.initiatives || [];
-    const archivedAll = Array.isArray(initDoc.archived) ? initDoc.archived : [];
+    const { list, archivedAll, tagFiltering, findNarrowed, activeShown, activePlaces, archivedShown } = initShownOf();
     const unreadable = initDoc.readable === false;
     // The counts the filter draws come from the arrays the server answered with, so a chip cannot disagree with the
     // list under it. `counts` rides the document too; the arrays are the source and the counts are the same numbers.
@@ -5734,28 +5779,23 @@
     const archivedCount = Number.isFinite(Number(initDoc.counts?.archived)) ? Number(initDoc.counts.archived) : archivedAll.length;
     // What the current view draws: the active cards, or the archived ones that match the search. The archived view
     // never touches the active list, and the active view never draws an archived card - the two are separate arrays on
-    // the wire, so an archived initiative cannot leak into a count by being filtered late.
-    // THE TAG FILTER IS COMPOSED OVER BOTH, and it is the same selection and the same any/all mode in each: the active
-    // list is narrowed by tags, the archived list by its search box AND the tags, so the one row at the top always
-    // means one thing. A tag selection pressed to nothing is NO filter (public/core/initiative-fold.js), which is what
-    // keeps the last unpressed tag from blanking the pane.
-    // `tagFiltering` comes FIRST: the row at rest (every tag pressed, matching any) is the whole board, untagged cards
-    // included, and the filter function alone would read that state as "a card must carry at least one tag". The
-    // switch is the same one Clear's enabled state reads, so the two cannot disagree about what "filtered" means.
-    const tagSel = initTagSelected();
-    const tagFiltering = initTagFilterActive();
-    const tagMatch = (init) => !tagFiltering || wtInitiativeFold.tagFilterMatch(init.tagIds, tagSel, initTagMode);
-    // THE SEARCH COMPOSES WITH THE TAGS (row 890), never replaces them: `activeShown` is the active list narrowed by
-    // BOTH, in the list's stored order. The search reads the card's title, description and tag words through the
-    // Links tab's matcher (`initFindMatch`), and the tag row below keeps its own any/all meaning. A hidden card is
-    // only hidden from the VIEW: `activePlaces` carries each card's real index for the arrow fallback, and the
-    // server's `position` (used first by `initCardHtml`) is untouched, so a ctrl move still names a real place.
-    const findNarrowed = Boolean(String(initQuery || "").trim());
-    const findMatch = (init) => initFindMatch(init, initQuery, initTagsFor(init));
-    const activeShown = list.filter(tagMatch).filter(findMatch);
-    const activePlaces = new Map(list.map((init, at) => [init, at]));
-    const archivedShown = archivedAll.filter((init) => initArchivedMatches(init, initSearch) && tagMatch(init));
+    // the wire, so an archived initiative cannot leak into a count by being filtered late. The one composition lives in
+    // initShownOf above, which the reorder reads too: the search and the tag filter narrow BOTH lists the same way, and
+    // the pager below counts the narrowed list rather than the store.
     const showingArchived = initView === "archived";
+    // THE PAGE IS OVER THE LIST THIS VIEW IS DRAWING (row 888), never the whole store: a search or a tag filter pages
+    // its own results. The clamp runs on every paint, so a poll that archived or deleted cards cannot leave the pane
+    // reading a page the list does not have; the reader's own narrowing resets the page in its own handlers.
+    const shown = showingArchived ? archivedShown : activeShown;
+    // A CARD THIS PAINT IS ABOUT TO LAND (the chart's chip, openInitiativeCard) is pulled onto the page that draws it:
+    // the landing runs on this paint's node, so a target on another page would scroll and flash nothing.
+    if (initLandId) {
+      const landingAt = shown.findIndex((row) => String(row.id) === String(initLandId));
+      if (landingAt >= 0) initPage = wtInitiativePages.pageOf(landingAt);
+    }
+    initPage = wtInitiativePages.clampPage(initPage, shown.length);
+    const pageItems = wtInitiativePages.pageSlice(shown, initPage);
+    const pagerHtml = initPagerHtml({ page: initPage, total: shown.length });
     const storeLine = unreadable
       ? `<div class="as-ask is-bad" role="alert"><b>The initiative store cannot be read, so nothing may be written.</b> ${esc(initDoc.error || "")} The file is left exactly as it is: fix or move it, then try again.</div>`
       : initDoc.found === false
@@ -5876,13 +5916,14 @@
       ${empty}
       ${emptyFiltered}
       ${emptySearched}
+      ${pagerHtml}
       ${showingArchived
         ? archivedAll.length
           ? archivedShown.length
-            ? archivedShown.map(initArchivedCardHtml).join("")
+            ? pageItems.map(initArchivedCardHtml).join("")
             : `<div class="as-empty init-empty" data-init-noarch>nothing archived matches ${esc(initSearch ? `"${initSearch}"` : "")}${initSearch && tagFiltering ? " and " : ""}${tagFiltering ? esc(initTagSelectionLabel()) : ""} - the search reads titles and descriptions, and the tag filter is applied to this list too</div>`
           : `<div class="as-empty init-empty" data-init-noarch>nothing is archived yet - open an initiative and its card carries Archive. A wave or a task that is still open refuses the move; a clean one goes away with its trees, waves and task links untouched, and Restore brings it back to its place.</div>`
-        : activeShown.map((init, at) => initCardHtml(init, activePlaces.get(init) ?? at, list.length)).join("")}`;
+        : pageItems.map((init, at) => initCardHtml(init, activePlaces.get(init) ?? at, list.length)).join("")}`;
     // THE READER'S PLACE IS CARRIED ACROSS THE REPAINT, on the ROW they were looking at and not on the old
     // scrollTop. This pane is rebuilt from a poll, and a rebuild is not a no-op for the content above the reader: a
     // task row is filed or retires out of an open fold, a relative stamp crosses a minute and rewraps a line. A
@@ -5904,6 +5945,18 @@
     // rebuild would restart each row every couple of seconds under a reader's eyes.
     paintInitTaskLists(host);
     restoreInitScroll(keepScroll);
+    // A PAGE PRESS IS A JUMP TO A NEW FIRST CARD: the anchor captured above names a card the new page may not draw, so
+    // the pager the paint placed is put at the pane's reading edge instead. A reorder that lands on another page takes
+    // the same path, which is how a ctrl move to the top or the bottom shows the card it moved.
+    if (initPageJump) {
+      initPageJump = false;
+      const scroller = initScrollerOf(host);
+      const edge = host.querySelector("[data-init-pager]") || host.querySelector(".init-card");
+      if (scroller && edge) {
+        const box = scroller.getBoundingClientRect();
+        scroller.scrollTop = Math.max(0, Math.round(scroller.scrollTop + edge.getBoundingClientRect().top - box.top));
+      }
+    }
     restoreInitFocus(host, focusToken);
     // THE CHIP'S LANDING (openInitiativeCard above). Landed HERE, after the paint and the scroll restore, and not in a
     // rAF from the opener: this is the task that placed the card's node, so the scroll and the flash act on the node
@@ -6193,7 +6246,26 @@
             ? "the bottom of the list"
             : `position ${d.to}`
         : `position ${d.to}`;
-      setInitNote(id, d.changed === false ? "the list is already in that order" : `moved to ${where} - saved`, false);
+      // WHERE THE CARD LANDED IN THE VIEW THE READER IS LOOKING AT (row 888). The move's numbering is the whole active
+      // list's (the route moves that array), but the page is counted over the list this view DRAWS: cards the search or
+      // the tag filter hide do not take a place on it. A plain move within the page leaves the page alone; a ctrl move to
+      // the top or the bottom, or a plain move off the page's end, takes the pane with it and says which page it landed
+      // on. A card the filter hides is named as off-page rather than silently moved out of sight.
+      const view = initShownOf();
+      const landed = view.activeShown.findIndex((row) => row.id === id);
+      const pages = wtInitiativePages.pageCount(view.activeShown.length);
+      const wasPage = wtInitiativePages.clampPage(initPage, view.activeShown.length);
+      const onPage = landed >= 0 ? wtInitiativePages.pageOf(landed) : 0;
+      if (d.changed !== false && onPage) {
+        initPage = onPage;
+        initPageJump = onPage !== wasPage;
+      }
+      let note;
+      if (d.changed === false) note = "the list is already in that order";
+      else if (!onPage) note = `moved to ${where} - saved, but the search or the tag filter is hiding it, so no page of this view draws it`;
+      else if (pages > 1) note = `moved to ${where} - saved, on page ${onPage} of ${pages}${onPage !== wasPage ? " (the page it landed on)" : ""}`;
+      else note = `moved to ${where} - saved`;
+      setInitNote(id, note, false);
     } catch (err) {
       setInitNote(id, String((err && err.message) || err), true);
     }
@@ -6229,6 +6301,11 @@
     try {
       const d = await initPost("/api/initiatives/restore", { id });
       adoptInitiatives(d);
+      // THE RESTORED CARD'S PAGE (row 888), the same rule a reorder follows: the position it came back to is in the
+      // whole active list, and the page is the card's place in the view the reader is about to see.
+      const backAt = initShownOf().activeShown.findIndex((row) => row.id === id);
+      initPage = backAt >= 0 ? wtInitiativePages.pageOf(backAt) : 1;
+      initPageJump = true;
       initView = "active";
       const position = Number(d.restored?.position) > 0 ? Number(d.restored.position) : null;
       setInitNote(id, position ? `restored to position ${position} - its worktrees, waves and task links are intact` : "restored to the active list", false);
@@ -6426,10 +6503,29 @@
         void initReorder(id, plan.to, ctrl);
         return;
       }
+      // THE PAGER (row 888), answered before the press rule for the arrows' reason: it sits outside every card, so the
+      // rule would stop at "outside". One press is one page over the list the view is DRAWING - the search and the tag
+      // filter have already narrowed it - and the page is clamped here as well as on the paint, so a press that races a
+      // poll cannot read a page the list no longer has.
+      const pageBtn = e.target && e.target.closest ? e.target.closest("[data-init-page]") : null;
+      if (pageBtn) {
+        e.preventDefault();
+        const shownNow = initShownOf();
+        const total = (initView === "archived" ? shownNow.archivedShown : shownNow.activeShown).length;
+        const step = String(pageBtn.dataset.initPage || "") === "prev" ? -1 : 1;
+        const want = wtInitiativePages.clampPage(initPage + step, total);
+        if (want !== initPage) {
+          initPage = want;
+          initPageJump = true;
+          renderAssistantInitiatives(true);
+        }
+        return;
+      }
       const viewBtn = e.target && e.target.closest ? e.target.closest("[data-init-filter]") : null;
       if (viewBtn) {
         e.preventDefault();
         initView = String(viewBtn.dataset.initFilter || "") === "archived" ? "archived" : "active";
+        initPage = 1;
         renderAssistantInitiatives(true);
         return;
       }
@@ -6439,6 +6535,7 @@
       if (findClear) {
         e.preventDefault();
         initQuery = "";
+        initPage = 1;
         renderAssistantInitiatives(true);
         host.querySelector("[data-init-find]")?.focus({ preventScroll: true });
         return;
@@ -6452,6 +6549,7 @@
       if (tagToggle) {
         e.preventDefault();
         initTagToggle(String(tagToggle.dataset.initTagtoggle || ""));
+        initPage = 1;
         renderAssistantInitiatives(true);
         return;
       }
@@ -6459,6 +6557,7 @@
       if (tagModeBtn) {
         e.preventDefault();
         initTagMode = String(tagModeBtn.dataset.initTagmode || "") === "all" ? "all" : "any";
+        initPage = 1;
         initTagFilterSave();
         renderAssistantInitiatives(true);
         return;
@@ -6470,6 +6569,7 @@
         // would be the other way to show everything and it is the one a reader cannot tell apart from "nothing works".
         initTagSel = null;
         initTagMode = "any";
+        initPage = 1;
         initTagFilterSave();
         renderAssistantInitiatives(true);
         return;
@@ -6923,6 +7023,7 @@
       e.preventDefault();
       e.stopPropagation();
       initQuery = "";
+      initPage = 1;
       renderAssistantInitiatives(true);
       host.querySelector("[data-init-find]")?.focus({ preventScroll: true });
     });
@@ -6970,6 +7071,7 @@
       const find = e.target && e.target.closest ? e.target.closest("[data-init-find]") : null;
       if (find) {
         initQuery = String(find.value ?? "");
+        initPage = 1;
         renderAssistantInitiatives(true);
         const again = host.querySelector("[data-init-find]");
         if (again) {
@@ -6989,6 +7091,7 @@
       const search = e.target && e.target.closest ? e.target.closest("[data-init-search]") : null;
       if (search) {
         initSearch = String(search.value ?? "");
+        initPage = 1;
         renderAssistantInitiatives(true);
         const again = host.querySelector("[data-init-search]");
         if (again) {

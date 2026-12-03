@@ -104,7 +104,7 @@ test("the filtered-empty list names the narrowing, counts the cards and carries 
 test("the pane draws the box above the tags, composes the two filters and keeps Escape in its own field", () => {
   const box = assistant.indexOf('data-init-find value="${esc(initQuery)}"');
   const tagRow = assistant.indexOf("${initTagFilterRowHtml()}");
-  const cards = assistant.indexOf("activeShown.map((init, at) => initCardHtml");
+  const cards = assistant.indexOf("pageItems.map((init, at) => initCardHtml");
   assert.ok(box > 0 && tagRow > box && cards > tagRow, "the box, then the tag row, then the cards");
   assert.ok(assistant.includes('placeholder="search title, description or tags"'));
   assert.ok(assistant.includes("* matches any run of characters"), "the wildcard is in the box's title and the empty copy");
