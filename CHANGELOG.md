@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.223.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.223.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-925 releases from v0.1.0 (2026-10-20) to v1.223.2 (2026-12-03), 3238 commits between the tags. Every release is anchored by an
+926 releases from v0.1.0 (2026-10-20) to v1.223.3 (2026-12-03), 3241 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.223.3 — 2026-12-03 · 3 commits
+
+[`d8c38b9`](https://github.com/JLRoper/agent-worktree-gui/commit/d8c38b910375df7b3283ff6081cc92de72715030) · [compare v1.223.2...v1.223.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.223.2...v1.223.3)
+
+### Fixed
+
+- fix: verify-assistant drives its auto-safe TO in a real tree ([`d8c38b9`](https://github.com/JLRoper/agent-worktree-gui/commit/d8c38b910375df7b3283ff6081cc92de72715030))
+
+### Docs & tests
+
+- docs: name the landing note's version 1.223.2 ([`efbaa3b`](https://github.com/JLRoper/agent-worktree-gui/commit/efbaa3b714277a7cd9051007c002d501b6cf73aa))
+- docs: render the changelog - 925 releases ([`d96e85c`](https://github.com/JLRoper/agent-worktree-gui/commit/d96e85c5d30beba9ddd71d18ad1af6d1210d89df))
 
 ## v1.223.2 — 2026-12-03 · 3 commits
 
