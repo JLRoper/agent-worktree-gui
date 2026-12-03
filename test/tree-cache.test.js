@@ -143,6 +143,36 @@ test("the full head and commit date ride the entry so a boot can seed the scan c
   }
 });
 
+test("the project entries carry the header meta so a boot can skip the walk", () => {
+  const { file, dir } = tmp();
+  try {
+    const store = storeWith([
+      { path: "demo/repo/.worktrees/a-333333", name: "a-333333", branch: "wtgui/a", head: "abc1234", verdict: "UNMERGED (1 commit)" },
+    ]);
+    store.patchProject(PROJECT, {
+      remoteRef: "origin/main",
+      hasRemote: true,
+      remoteTip: "abc1234",
+      remoteTipSubject: "the tip",
+      remoteTipDate: "2026-12-03T00:00:00+00:00",
+      localMain: "abc1234",
+      mainAhead: 0,
+      mainBehind: 0,
+      metaAt: "2026-12-03T01:00:00Z",
+    });
+    new TreeCache({ file }).writeFrom(store);
+    const written = readJson(file).projects.find((p) => p.name === PROJECT);
+    assert.equal(written.remoteRef, "origin/main");
+    assert.equal(written.remoteTip, "abc1234");
+    assert.equal(written.metaAt, "2026-12-03T01:00:00Z");
+    const read = readTreeCache(file).projects.find((p) => p.name === PROJECT);
+    assert.equal(read.remoteRef, "origin/main", "the meta survives the read");
+    assert.equal(read.metaAt, "2026-12-03T01:00:00Z");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a row whose read failed, whose path is not a tree, or which is known gone is not written", () => {
   assert.equal(entryFromRow(PROJECT, { path: "x/y", error: "fatal: not a git repository" }), null);
   assert.equal(entryFromRow(PROJECT, { path: "x/y", verdict: "RELEASED" }), null);
