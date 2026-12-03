@@ -230,6 +230,7 @@ export function createProjectTurnoverRoutes({ getConfig, registry, setProjectTur
           allowed: ["once", "deny"],
           // The answer is permission for THIS branch creation, not a remote write: no push grant may be left behind.
           grants: false,
+          dedupeKey: `turnover-add:${project}:${names.join(",")}`,
           resume: apply,
         });
         say(`turnover: asked (${request.id}) to add ${names.join(", ")} to ${project}${key ? ` for ${key}` : ""} (policy ${plan.policy})`);

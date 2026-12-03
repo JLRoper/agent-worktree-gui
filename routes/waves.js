@@ -241,6 +241,9 @@ export function createWavesRoutes({
       description,
       allowed: ["once", "deny"],
       grants: false,
+      // The wave this question is about, by the command that names it: a second POST of the same change while
+      // the first is pending is the same ask, and reuses its card and its request id instead of drawing a twin.
+      dedupeKey: `${action}:${initiativeId}:${command}`,
       resume,
     });
     log(`waves: asked (${request.id}) to ${command} on ${initiativeId} as ${by || "reader"}`);

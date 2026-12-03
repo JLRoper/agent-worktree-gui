@@ -283,6 +283,8 @@ function connect({ waitForSnapshot = false } = {}) {
   es.addEventListener("remote-write", (e) => {
     const r = JSON.parse(e.data).request;
     if (!r || !r.id) return;
+    // A re-broadcast (the same ask posted twice) must not resurrect a card this page already answered.
+    if (state.rwDecided.has(String(r.id))) return;
     state.lastEventAt = Date.now();
     state.rwPending.set(r.id, r);
     renderApprovals();
@@ -302,8 +304,19 @@ function connect({ waitForSnapshot = false } = {}) {
       branch: r?.branch || evt.branch || "",
       kind: evt.kind || r?.kind || "push",
       expired: Boolean(evt.expired),
+      // A dismissal is not a denial the reader chose: the asker was gone, and the receipt says so rather than
+      // crediting the reader with a decision about the write.
+      dismissed: Boolean(evt.dismissed),
       at: Date.now(),
     });
+    renderApprovals();
+  });
+  // The asker behind a panel card stopped polling: the card is its own state, with a Dismiss and no choices.
+  es.addEventListener("remote-write-orphaned", (e) => {
+    const evt = JSON.parse(e.data);
+    const r = state.rwPending.get(evt.id) || state.rwPending.get(evt.requestId);
+    if (!r) return;
+    r.orphaned = true;
     renderApprovals();
   });
   // A write that went through WITHOUT a question (this clone's policy is `allow`, or the tree was started to land):
@@ -343,6 +356,7 @@ function connect({ waitForSnapshot = false } = {}) {
   es.addEventListener("approval", (e) => {
     const r = JSON.parse(e.data).request;
     if (!r || !r.id) return;
+    if (state.rwDecided.has(String(r.id))) return; // answered here already: a replay is not a new card
     state.approvals.set(r.id, r);
     renderApprovals();
     // The agent that is blocked now says "waiting on you" instead of just "running".
@@ -360,6 +374,15 @@ function connect({ waitForSnapshot = false } = {}) {
       noteEventLife(r.thread);
       renderConversation(r.thread);
     }
+  });
+  // The asker behind a transport request stopped polling: nobody will collect an answer, so the card is its own
+  // state - one Dismiss, no Allow once and no Deny (public/board/approvals.js `orphanedAskHtml`).
+  es.addEventListener("approval-orphaned", (e) => {
+    const evt = JSON.parse(e.data);
+    const r = state.approvals.get(evt.id) || state.approvals.get(evt.requestId);
+    if (!r) return;
+    r.orphaned = true;
+    renderApprovals();
   });
   es.addEventListener("jobs", (e) => {
     state.lastEventAt = Date.now();

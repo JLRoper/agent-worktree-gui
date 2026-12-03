@@ -21,8 +21,12 @@
 //                          the panel has already let go.
 //   the dock               APPROVAL_LABEL, APPROVALS_FOLDED_KEY and approvalsFolded,
 //                          approvalThreadsShown, approvalAgentName, approvalCard and renderApprovals,
-//                          and the gestures that walk the reader from a dock card to the agent that
-//                          asked: revealAgentHome, dockGoto, rwAgentFor, rwUnresolved, dockNote.
+//                          dockRequestId and dockAsks (ONE card per request id across both live feeds),
+//                          orphanedAskHtml and askIsOrphaned (an ask whose asker is gone: one Dismiss, no
+//                          choices), retireAnsweredAsk (an accepted press retires its card at once) and
+//                          dismissAsk (the orphan's one control), and the gestures that walk the reader from a
+//                          dock card to the agent that asked: revealAgentHome, dockGoto, rwAgentFor, rwUnresolved,
+//                          dockNote.
 //   remote writes          remoteWriteBoxHtml, remoteWriteDecidedHtml, remoteWriteReviewHtml,
 //                          reviewAgentName, rwGroupHtml, keepReview, unwindReview and
 //                          answerRemoteWrite: the panel's own permission for a push, drawn in the
@@ -363,6 +367,94 @@ function closeApprovalCard(card) {
   card.querySelector(".ta-foot")?.remove();
 }
 
+// The dock draws TWO live feeds as one list: the panel's own permission cards (state.rwPending: a push a
+// worker's guard parked, a merge, a wave change) and the approval transport's queue (state.approvals). Both are
+// requests a person can answer, and one request can be named by both - possibly under different RECORD ids, with
+// the same request id. `dockRequestId` is the id the answer route addresses, and it is the merge key.
+function dockRequestId(r) {
+  return String((r && (r.requestId || r.id)) || "").trim();
+}
+
+// One card per request id across both feeds. A record that names a request the list already holds is the same
+// request seen twice (the run's mirrored copy beside the transport's, the same graph re-broadcast) and is not
+// drawn again. A record with no id at all cannot be merged with anything, so it takes the next free slot under its
+// own position - it is still drawn rather than silently dropped. Writes lead, exactly as the dock drew them before.
+function dockAsks({ writes = [], approvals: transport = [] } = {}) {
+  const out = [];
+  const seen = new Set();
+  for (const [feed, list] of [
+    ["write", writes],
+    ["approval", transport],
+  ]) {
+    for (const r of Array.isArray(list) ? list : []) {
+      if (!r) continue;
+      const id = dockRequestId(r);
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      out.push({ feed, id, record: r });
+    }
+  }
+  return out;
+}
+
+// ORPHANED: the process that asked stopped waiting to collect an answer. The panel proves it (lib/approvals.js,
+// lib/remote-writes.js: the asker polls the status route, and its silence is measured), and the page only ever
+// reads the flag. Allow once and Deny promise a handshake that cannot happen, so the card draws ONE Dismiss.
+const ORPHANED_ASK_HEAD = "⚠ the asker is gone - nothing is collecting an answer for this request";
+const ORPHANED_ASK_NOTE =
+  "the process that asked stopped waiting, so a choice pressed here could not reach anything; dismiss this card to clear it";
+
+function askIsOrphaned(r) {
+  return Boolean(r && r.orphaned === true);
+}
+
+// The orphan state, drawn as its own card: what was asked, the note that the asker is gone, and a dismiss - never
+// an Allow or a Deny. `feed` is what the dismiss routes: a panel card leaves lib/remote-writes.js, a transport
+// record leaves lib/approvals.js, and one route settles either.
+function orphanedAskHtml(r, feed) {
+  const id = String(r.id || "");
+  const command = String(r.command || "");
+  const root = String(r.worktree || r.root || "");
+  const summary = globalThis.wtCommandSummary?.html ? globalThis.wtCommandSummary.html(command, { root, esc }) : "";
+  const attrs =
+    feed === "write"
+      ? `data-remote-write="${esc(id)}" data-rw-tree="${esc(r.worktree || "")}"`
+      : `data-approval="${esc(id)}"`;
+  return `<div class="turn-approval is-orphaned" ${attrs} data-ask-id="${esc(dockRequestId(r))}">
+    <div class="ta-head mono">${esc(ORPHANED_ASK_HEAD)}</div>
+    ${summary}
+    <pre class="ta-cmd mono">${esc(command || "(no command text)")}</pre>
+    ${r.note ? `<div class="rw-note mono" data-rw-note>⚠ ${esc(r.note)}</div>` : ""}
+    <div class="ta-note mono">${esc(ORPHANED_ASK_NOTE)}</div>
+    <div class="ta-actions"><button type="button" class="rw-keep" data-dismiss-ask="${esc(id)}" data-ask-feed="${esc(feed)}" title="clear this card - no answer is recorded, because nobody is waiting to collect one">Dismiss</button></div>
+  </div>`;
+}
+
+// A press that WAS accepted retires the card NOW, and leaves the one-line receipt that says what was decided,
+// instead of waiting for a frame that may never come (or for the window's own timer to sweep it). Both the panel's
+// cards and the transport's queue are this shape: a Map of pending records and a Map of decided receipts.
+function retireAnsweredAsk(store, { id, choice, record = null, kind = "", why = "" } = {}) {
+  const key = String(id || "");
+  // Realm-agnostic on purpose: this runs in the page (and in a test's vm context, whose Map is not the host's).
+  const pending = store && store.pending && typeof store.pending.get === "function" && typeof store.pending.delete === "function" ? store.pending : null;
+  if (!key || !pending) return null;
+  const rec = record || pending.get(key) || null;
+  pending.delete(key);
+  const receipt = {
+    id: key,
+    choice: String(choice || ""),
+    why: String(why || ""),
+    command: rec?.command || "",
+    worktree: rec?.worktree || "",
+    branch: rec?.branch || "",
+    thread: rec?.thread || "",
+    kind: kind || rec?.kind || "push",
+    at: Date.now(),
+  };
+  if (store.decided && typeof store.decided.set === "function") store.decided.set(key, receipt);
+  return receipt;
+}
+
 // ---- approvals ------------------------------------------------------------------
 // Requests arrive from the Hermes approval-transport plugin (~/.hermes/plugins/worktree-panel).
 // This only records the human's choice: Hermes owns the policy, the timeout and the fail-closed
@@ -394,6 +486,8 @@ function approvalAgentName(r) {
 }
 
 function approvalCard(r) {
+  // An ask whose asker is gone is its own state: no Allow once, no Deny, one Dismiss.
+  if (askIsOrphaned(r)) return orphanedAskHtml(r, "approval");
   const left = Math.max(0, Math.round(((r.deadline || 0) - Date.now()) / 1000));
   const buttons = (r.allowed || ["once", "deny"])
     .map((c) => {
@@ -401,7 +495,7 @@ function approvalCard(r) {
       return `<button type="button"${cls} data-approval-id="${esc(r.id)}" data-approval-choice="${esc(c)}">${esc(APPROVAL_LABEL[c] || c)}</button>`;
     })
     .join("");
-  return `<div class="approval" data-approval="${esc(r.id)}">
+  return `<div class="approval" data-approval="${esc(r.id)}" data-ask-id="${esc(dockRequestId(r))}">
     <div class="ap-head"><span class="mono ap-agent" title="${esc(r.thread ? `blocked agent: ${r.thread}` : r.surface || "agent")}">${esc(approvalAgentName(r))}</span>${r.thread ? `<button class="sig sig-panel" data-agent-thread="${esc(r.thread)}" title="jump to the agent blocked on this approval">⧉ agent</button>` : ""}<span class="spacer"></span><span class="mono ${left < 20 ? "warn" : "dimmer"}" data-approval-left="${esc(r.id)}">expires in ${left}s</span></div>
     <pre class="ap-cmd mono">${esc(r.command || "(no command text)")}</pre>
     ${r.description ? `<div class="ap-desc dim">${esc(r.description)}</div>` : ""}
@@ -425,6 +519,8 @@ const DECIDED_SHOWN = 3; // the last three, as before: a receipt list is not a l
 // One parked write. The head names the tree, because a reader answering three of these needs to know WHICH tree is
 // asking; the command line is what will actually run.
 function remoteWriteBoxHtml(r) {
+  // An ask whose asker is gone is its own state: no Allow once, no Deny, one Dismiss.
+  if (askIsOrphaned(r)) return orphanedAskHtml(r, "write");
   const deadline = Number(r.deadline) || 0;
   const windowMs = (Number(r.timeoutSeconds) || 0) * 1000;
   const closed = Boolean(deadline) && deadline - Date.now() <= 0;
@@ -437,8 +533,8 @@ function remoteWriteBoxHtml(r) {
   const kind = r.kind === "merge" ? "the panel's own merge flow" : isMove ? "a change to your initiative map" : isTurnover ? "a new turnover branch" : "a push from this worktree";
   return permissionBoxHtml({
     id: r.id,
-    requestId: r.id,
-    forAttr: `data-remote-write="${esc(r.id)}" data-rw-tree="${esc(r.worktree || "")}"`,
+    requestId: dockRequestId(r),
+    forAttr: `data-remote-write="${esc(r.id)}" data-rw-tree="${esc(r.worktree || "")}" data-ask-id="${esc(dockRequestId(r))}"`,
     head: cardOnly ? `⚠ waiting on you - ${esc(r.title || kind)}` : `⚠ waiting on you — ${esc(kind)}: ${esc(r.project || "this project")} is local-only`,
     note: r.note ? `<div class="rw-note mono" data-rw-note>⚠ ${esc(r.note)}</div>` : "",
     command: r.command || "",
@@ -483,8 +579,17 @@ function remoteWriteBoxHtml(r) {
 function remoteWriteDecidedHtml(d) {
   const id = String(d.id || "");
   const denied = String(d.choice || "") === "deny";
-  const verb = denied ? (d.expired ? "not answered — denied" : "denied") : `allowed ${d.choice}`;
-  const what = d.kind === "initiative" ? "initiative move" : d.kind === "turnover" ? "turnover branch" : "remote write";
+  const verb = d.dismissed ? "dismissed (its asker was gone)" : denied ? (d.expired ? "not answered - denied" : "denied") : `allowed ${d.choice}`;
+  const what =
+    d.kind === "initiative"
+      ? "initiative move"
+      : d.kind === "turnover"
+        ? "turnover branch"
+        : d.kind === "wave"
+          ? "wave change"
+          : d.kind === "approval"
+            ? "approval"
+            : "remote write";
   const note = d.note ? `<div class="rw-note mono" data-rw-note>⚠ ${esc(d.note)}</div>` : "";
   return `<div class="rw-record mono${denied ? " is-deny" : ""}" data-rw-record="${esc(id)}" data-rw-tree="${esc(d.worktree || "")}" data-rw-branch="${esc(d.branch || "")}" title="${esc(d.why || "remote write")} — click to go to the agent this write was about">
     <span class="rw-record-text">${denied ? "✕" : "✓"} ${what} ${esc(verb)}${d.command ? `: ${esc(String(d.command).slice(0, 140))}` : ""}</span>
@@ -582,8 +687,12 @@ function renderApprovals() {
   const sec = $("approvals");
   if (!sec) return;
   const now = Date.now();
-  const list = [...state.approvals.values()].sort((a, b) => (a.deadline || 0) - (b.deadline || 0));
-  const writes = [...state.rwPending.values()].sort((a, b) => (a.deadline || 0) - (b.deadline || 0));
+  // ONE CARD PER REQUEST ID, across both live feeds (public/board/approvals.js `dockAsks`): a request the
+  // transport and a run's mirrored copy both name is drawn once, whichever record id each feed gave it.
+  const asks = dockAsks({
+    writes: [...state.rwPending.values()].sort((a, b) => (a.deadline || 0) - (b.deadline || 0)),
+    approvals: [...state.approvals.values()].sort((a, b) => (a.deadline || 0) - (b.deadline || 0)),
+  });
   const decided = [...state.rwDecided.values()]
     .filter((d) => now - (Number(d.at) || 0) < DECIDED_TTL_MS)
     .sort((a, b) => (b.at || 0) - (a.at || 0))
@@ -593,7 +702,7 @@ function renderApprovals() {
   const reviews = [...state.rwReviews.values()]
     .filter((r) => !r.kept && r.state !== "checking" && now - (Number(r.at) || 0) < DECIDED_TTL_MS)
     .sort((a, b) => (b.at || 0) - (a.at || 0));
-  const pending = list.length + writes.length;
+  const pending = asks.length;
   // THE HEAD COUNTS. `⚠ waiting on you` only while something IS waiting; a decided record or a review is never
   // placed under a label that claims a question, which was the reader's whole report.
   const headEl = $("approval-head");
@@ -603,7 +712,7 @@ function renderApprovals() {
   applyApprovalsFold(sec);
   // The card that says "waiting on you →" is part of the same fact: repaint the threads whose answer changed,
   // instead of leaving the chip on a stale card until the next job event happens to arrive.
-  const threadsNow = new Set(list.map((r) => r && r.thread).filter(Boolean));
+  const threadsNow = new Set(asks.map((a) => a.record && a.record.thread).filter(Boolean));
   for (const thread of new Set([...threadsNow, ...approvalThreadsShown])) {
     if (threadsNow.has(thread) === approvalThreadsShown.has(thread)) continue;
     if (document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`)) renderConversation(thread);
@@ -621,8 +730,7 @@ function renderApprovals() {
   // The panel's own questions lead (they are the ones holding a worker's push), then the CLI-transport approvals,
   // then the two groups that are OVER: auto-allowed writes to review, and the receipts of writes already decided.
   listEl.innerHTML =
-    writes.map(remoteWriteBoxHtml).join("") +
-    list.map(approvalCard).join("") +
+    asks.map((a) => (a.feed === "write" ? remoteWriteBoxHtml(a.record) : approvalCard(a.record))).join("") +
     (reviews.length
       ? rwGroupHtml(
           "review",
@@ -716,6 +824,11 @@ function dockGoto(el) {
     const r =
       (writeId && state.rwPending.get(writeId)) || (recordId && state.rwDecided.get(recordId)) || (reviewId && state.rwReviews.get(reviewId)) || null;
     if (!r) return false;
+    // A receipt for an approval carries the thread that was parked on it: go there directly.
+    if (r.thread) {
+      revealAgentHome(r.thread);
+      return true;
+    }
     const job = rwAgentFor(r);
     if (!job) return dockNote(r, rwUnresolved(r));
     revealAgentHome(job.thread || job.id);
@@ -905,11 +1018,51 @@ function noteApprovalSent(id, choice) {
   }
 }
 
+// Dismiss an ORPHANED ask. One control, one route: the card leaves every page and the durable record says the ask
+// was never answered because nobody was left to collect an answer. A live ask is refused by the server by name.
+async function dismissAsk(id, feed = "write") {
+  const key = String(id || "");
+  if (!key) return;
+  const btn = document.querySelector(`[data-dismiss-ask="${CSS.escape(key)}"]`);
+  if (btn) btn.disabled = true;
+  const record = state.rwPending.get(key) || state.approvals.get(key) || null;
+  try {
+    const res = await apiFetch("/api/approvals/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: key, by: "reader" }),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.ok) throw new Error(out.error || `HTTP ${res.status}`);
+    state.rwPending.delete(key);
+    state.approvals.delete(key);
+    state.rwDecided.set(key, {
+      id: key,
+      choice: "deny",
+      dismissed: true,
+      expired: true,
+      why: out.why || "the asker was gone",
+      command: record?.command || "",
+      worktree: record?.worktree || "",
+      branch: record?.branch || "",
+      thread: record?.thread || "",
+      kind: record?.kind || (feed === "approval" ? "approval" : "push"),
+      at: Date.now(),
+    });
+    renderApprovals();
+    showBanner("dismissed - its asker was gone, so no answer was recorded");
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    showBanner(`could not dismiss that ask: ${e.message}`);
+  }
+}
+
 async function answerApproval(id, choice, btn) {
   if (approvalAlreadySent(id, choice)) return;
   noteApprovalSent(id, choice);
   const card = btn?.closest(".approval");
   const err = card?.querySelector(".ap-err");
+  const record = state.approvals.get(String(id)) || null;
   card?.querySelectorAll("button").forEach((b) => (b.disabled = true));
   if (err) err.textContent = "";
   try {
@@ -919,12 +1072,27 @@ async function answerApproval(id, choice, btn) {
       body: JSON.stringify({ id, choice }),
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    if (!res.ok || !j.ok) {
+      // The asker is gone: the choice was refused BY NAME, and the card becomes the orphan state with a Dismiss.
+      // Nothing is recorded, and every copy of the box says so on its own face.
+      if (j.askerGone) {
+        if (record) record.orphaned = true;
+        renderApprovals();
+        showBanner(j.error || "the asker is gone - dismiss that card");
+        approvalSent.delete(approvalKey(id, choice));
+        return;
+      }
       if (err) err.textContent = j.error || `HTTP ${res.status}`;
       card?.querySelectorAll("button").forEach((b) => (b.disabled = false));
       // Nothing was accepted, so the same choice may be pressed again at once.
       approvalSent.delete(approvalKey(id, choice));
+      return;
     }
+    // Accepted: the card retires NOW with its receipt, instead of waiting for a frame or for the window's clock
+    // to take it away after a press that visibly did nothing.
+    retireAnsweredAsk({ pending: state.approvals, decided: state.rwDecided }, { id, choice: j.choice || choice, record, kind: "approval", why: "answered in the dock" });
+    renderApprovals();
+    showBanner(`your answer was recorded (${APPROVAL_LABEL[j.choice || choice] || j.choice || choice}) - the card is gone`);
   } catch (e) {
     if (err) err.textContent = e.message;
     card?.querySelectorAll("button").forEach((b) => (b.disabled = false));
@@ -951,20 +1119,21 @@ async function answerRemoteWrite(id, choice, btn) {
       body: JSON.stringify({ id, choice, by: "reader" }),
     });
     const out = await res.json().catch(() => ({}));
+    // The asker is gone: nobody is collecting an answer, so the press is refused BY NAME and the card becomes the
+    // orphan state. Nothing was granted, and the card no longer offers Allow once or Deny.
+    if (out.askerGone) {
+      if (req) req.orphaned = true;
+      renderApprovals();
+      showBanner(out.error || "the asker is gone - dismiss that card");
+      return;
+    }
     if (!res.ok || !out.ok) throw new Error(out.error || `HTTP ${res.status}`);
-    state.rwPending.delete(id);
-    state.rwDecided.set(id, {
-      id,
-      choice: out.choice || choice,
-      why: out.why || "",
-      command: req?.command || "",
-      // The record has to be able to find its agent after the box is gone: a decided remote write carries no
-      // thread, so the tree and the branch it was about are what `dockGoto` resolves through `state.jobs`.
-      worktree: req?.worktree || "",
-      branch: req?.branch || "",
-      kind: req?.kind || "push",
-      at: Date.now(),
-    });
+    // The card retires NOW, with its receipt: the press is the whole answer, and waiting for a frame (or for the
+    // window's clock) to take the card away is the button that presses and does nothing.
+    retireAnsweredAsk(
+      { pending: state.rwPending, decided: state.rwDecided },
+      { id, choice: out.choice || choice, record: req, kind: req?.kind, why: out.why || "" },
+    );
     renderApprovals();
     // The answer is the panel's, not the push guard's: an initiative move is resumed by the panel itself, and a pane
     // that draws the map (the Initiatives tab) has to hear that the map moved. The event is fired after the state has

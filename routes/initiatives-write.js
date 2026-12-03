@@ -326,6 +326,8 @@ export function createInitiativeWrites({
           description: `${by === "reader" ? "you are" : `${by} is`} adding an initiative to your map of the work. Nothing is created until you answer; Deny leaves the map exactly as it is.`,
           allowed: ["once", "deny"],
           grants: false,
+          // The subject of the question, so a retried POST reuses this card instead of drawing a twin.
+          dedupeKey: `initiative-create:${title.slice(0, TITLE_MAX)}`,
           resume: () => {
             const out = initiatives.create({ title: payload.title, description: payload.description, tagIds: payload.tagIds, by });
             if (out.ok) onChange("created");
@@ -386,6 +388,7 @@ export function createInitiativeWrites({
           description: `${by === "reader" ? "you are" : `${by} is`} changing the words of an initiative on your map of the work. Nothing changes until you answer; Deny leaves it exactly as it is.`,
           allowed: ["once", "deny"],
           grants: false,
+          dedupeKey: `initiative-edit:${existing.id}`,
           resume: () => {
             const out = initiatives.update({ id: existing.id, title: payload.title, description: payload.description, tagIds: payload.tagIds, by });
             if (out.ok && out.changed !== false) onChange("edited");
@@ -651,6 +654,7 @@ export function createInitiativeWrites({
         allowed: ["once", "deny"],
         // The answer is permission for THIS change, not a remote write: no push grant may be left behind by it.
         grants: false,
+        dedupeKey: `initiative-move:${rec.id}:${action}:${tree.replace(/\\/g, "/").toLowerCase()}`,
         resume: () => {
           const out = initiatives.move({ tree, initiative: rec.id, action, by });
           if (out.ok && out.changed) onChange("moved");

@@ -128,6 +128,9 @@ export function createPermissionsHistoryRoutes({
         choices: (Array.isArray(r.allowed) && r.allowed.length ? r.allowed : stored?.choices || ["once", "deny"]).map((c) => String(c)),
         timeoutSeconds: Number(r.timeoutSeconds) || stored?.timeoutSeconds || null,
         deadline: deadline || stored?.deadline || null,
+        // An orphaned ask is drawn as its own state on every surface: the popup offers no choice for a request
+        // whose asker stopped collecting answers.
+        orphaned: r.orphaned === true,
         receivedAt: r.receivedAt || stored?.askedAt || null,
         surface: String(r.surface || stored?.surface || ""),
         thread: String(r.thread || stored?.thread || "") || null,
