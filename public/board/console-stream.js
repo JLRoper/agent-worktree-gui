@@ -152,8 +152,11 @@ function thinkLidPx(box) {
 // So the measurement happens on a hidden sibling of the box (`thinkProbe`): the same width, the same font and leading,
 // no lid on it, out of flow and invisible. The row's own box is only ever written with the answer.
 function thinkLidCut(row, box, head, limit) {
-  const probe = thinkProbe(box);
+  const probe = thinkProbe(box, box.clientWidth);
   const width = probe._w;
+  // Nothing has ever been measured at this console's width, so there is no honest cut yet: the row keeps its
+  // first section and the sweep finishes it once the card is on screen.
+  if (!width) return null;
   const fits = (s) => {
     probe.textContent = s + THINK_DOTS;
     return probe.getBoundingClientRect().height <= limit + 1;
@@ -212,7 +215,7 @@ const THINK_MEASURE_PROPS = Object.freeze([
   "direction",
 ]);
 let thinkMeasureBox = null;
-function thinkProbe(box) {
+function thinkProbe(box, want) {
   if (!thinkMeasureBox || !thinkMeasureBox.isConnected) {
     const host = document.createElement("div");
     host.className = "think-measure";
@@ -225,7 +228,10 @@ function thinkProbe(box) {
     thinkMeasureBox._sig = "";
   }
   const cs = getComputedStyle(box);
-  const width = box.clientWidth;
+  // The box's own width when it has one. A row drawn with no layout (a card in a shut dock) has none, and the
+  // width this console last measured at is the honest one to cut against: the same card comes back at the same
+  // width, and a width of zero would measure every word on a line of its own.
+  const width = want > 0 ? want : thinkMeasureBox._w || 0;
   const sig = `${width}|${cs.fontSize}|${cs.lineHeight}|${cs.fontFamily}|${cs.fontWeight}|${cs.fontStyle}|${cs.letterSpacing}|${cs.wordSpacing}|${cs.whiteSpace}|${cs.wordBreak}|${cs.overflowWrap}|${cs.textIndent}|${cs.tabSize}|${cs.direction}`;
   if (thinkMeasureBox._sig !== sig) {
     for (const prop of THINK_MEASURE_PROPS) thinkMeasureBox.style.setProperty(prop, cs.getPropertyValue(prop));
@@ -254,8 +260,12 @@ function fitThinkRow(row) {
     shown = sec.head;
     dots = sec.hidden;
     const limit = thinkLidPx(box);
-    // A row in a collapsed card has no width to measure yet; the sweep finishes it once it is on screen.
-    if (limit > 0 && box.getClientRects().length) {
+    // A row drawn with no layout (a card in a shut dock, a repaint of one) still gets its cut. The probe measures
+    // at the width this console last drew at, so the cut that follows a show is not the first cut the row has
+    // ever had: without this the row held its whole source section until the 1200 ms sweep, and the reader saw the
+    // text change and the dots arrive a second after the card appeared. With no width known at all there is
+    // nothing to measure against and the sweep finishes it once the card is on screen.
+    if (limit > 0) {
       const cut = thinkLidCut(row, box, shown, limit);
       if (cut != null) {
         shown = shown.slice(0, cut);
@@ -1426,8 +1436,13 @@ function drawRowText(el, text) {
   // box, exactly where the row's own writer (patchThinkRow) writes it.
   const think = el.dataset && el.dataset.thinkRow ? el.querySelector(":scope > .think-text") : null;
   if (think) {
-    // The box draws the thought's FIRST SECTION plus dots while the row is minimized, and the whole thought while it
-    // is open (fitThinkRow owns that rule, and the lid's measured cut); a paint only hands it the source text.
+    const prev = String(el.dataset.ltext ?? "");
+    // A thinking row is never SHORTENED by a paint. Its box draws the first section or the measured cut of the
+    // SOURCE in data-ltext, and the console's type queue paces a line by handing the row a PREFIX of that source:
+    // writing the prefix back as the source threw the rest of the thought away, so the row shrank to what had been
+    // typed and grew again with the next delta - the fold that jumped while the turn streamed. Only a wire rewrite
+    // (a text that is not a prefix of what the row holds) may replace a thought.
+    if (prev.length > next.length && prev.startsWith(next)) return false;
     el.dataset.ltext = next;
     fitThinkRow(el);
     el._drawn = next;
