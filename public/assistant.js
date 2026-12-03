@@ -5091,14 +5091,16 @@
     </article>`;
   }
 
-  // THE ARCHIVED VIEW'S SEARCH: every word the reader types has to appear in the TITLE or the DESCRIPTION, in any case.
-  // One haystack for both fields, because the ask was "a word from either finds it" and a title-only filter is the half
-  // that looks like it works.
+  // THE ARCHIVED VIEW'S SEARCH reads the same rule as the active one (public/core/link-search.js): every term the
+  // reader types has to appear in the TITLE or the DESCRIPTION, in any case, a space is AND, and a quoted phrase
+  // keeps its space. It is the same matcher with two fields instead of three, not a second word splitter.
   function initArchivedMatches(init, query) {
-    const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return true;
-    const hay = `${String(init?.title || "")}\n${String(init?.description || "")}`.toLowerCase();
-    return words.every((word) => hay.includes(word));
+    const api = initFindApi();
+    if (!api) return true;
+    const parsed = initFindParsed(query);
+    if (!parsed) return true;
+    const row = { title: String(init?.title || ""), description: String(init?.description || "") };
+    return api.rowMatches(row, parsed, ["title", "description"]);
   }
 
   // ---- the order in force: entry sorts, a held sequence draws (the reader's ask) ------------------------------------
@@ -5194,11 +5196,12 @@
   }
 
   // ---- the active list's search: ONE field over the title, the description and the tag words -----------------------
-  // THE RULE IS THE LINKS TAB'S (public/core/link-search.js), not a second matcher: `patternFor` compiles the query
-  // (`*` is the only wildcard, everything else is literal, the comparison is case-insensitive) and `rowMatches`
-  // reads it against the fields named here. What is initiative-shaped is only the RECORD - a card carries tag
-  // OBJECTS, so the searchable words are each tag's ident and name, the two strings its chip and tooltip already
-  // show. The Links tab defaults to its own four fields; this tab names its three and shares the rule.
+  // THE RULE IS THE LINKS TAB'S (public/core/link-search.js), not a second matcher: `parseQuery` turns the box's
+  // words into AND'ed terms (a space means AND, double quotes keep a phrase, every term is a case-insensitive
+  // substring) and `rowMatches` reads them against the fields named here. What is initiative-shaped is only the
+  // RECORD - a card carries tag OBJECTS, so the searchable words are each tag's ident and name, the two strings its
+  // chip and tooltip already show. The Links tab defaults to its own four fields; this tab names its three and
+  // shares the rule.
   const INIT_FIND_FIELDS = ["title", "description", "tags"];
   const initFindApi = () => globalThis.wtLinkSearch || null;
   function initFindRow(init, tags) {
@@ -5209,12 +5212,22 @@
       tags: words.join(" "),
     };
   }
+  // The query is parsed ONCE per paint, not once per card: the box's text is the same for every row it filters.
+  let initFindParsedOf = { text: null, parsed: null };
+  function initFindParsed(query) {
+    const api = initFindApi();
+    if (!api) return null;
+    const text = String(query == null ? "" : query);
+    if (initFindParsedOf.text === text && initFindParsedOf.parsed) return initFindParsedOf.parsed;
+    initFindParsedOf = { text, parsed: api.parseQuery(text) };
+    return initFindParsedOf.parsed;
+  }
   function initFindMatch(init, query, tags) {
     const api = initFindApi();
     if (!api) return true;
-    const re = api.patternFor(query);
-    if (!re) return true;
-    return api.rowMatches(initFindRow(init, tags), re, INIT_FIND_FIELDS);
+    const parsed = initFindParsed(query);
+    if (!parsed) return true;
+    return api.rowMatches(initFindRow(init, tags), parsed, INIT_FIND_FIELDS);
   }
   // THE COUNT BESIDE THE BOX is a result count, not a total: "3 of 12 initiatives" while a query is on, "12
   // initiatives" at rest - the Links tab's own reading of the same line. A total of zero is its own answer, never
@@ -5237,7 +5250,7 @@
     const both = tagFiltering ? ", together with the tag filter" : "";
     return `<div class="as-empty init-empty" data-init-findempty>
         <h5>${esc(`no active initiative matches "${q}"${tagFiltering && tagLabel ? ` and carries ${tagLabel}` : ""}`)}</h5>
-        <p class="init-empty-copy">${esc(`${cards} ${n === 1 ? "exists" : "exist"} - ${hides}${both}. The search reads titles, descriptions and tags, case-insensitively, and * matches any run of characters.`)}</p>
+        <p class="init-empty-copy">${esc(`${cards} ${n === 1 ? "exists" : "exist"} - ${hides}${both}. The search reads titles, descriptions and tags, case-insensitively: a space means every word has to be there, and double quotes keep a phrase together.`)}</p>
         <div class="as-actions"><button type="button" data-init-findclear>Clear the search</button>${tagFiltering ? `<button type="button" data-init-tagclear>Clear the tag filter</button>` : ""}</div>
       </div>`;
   }
@@ -5999,11 +6012,11 @@
         </div>
         ${/* THE ACTIVE LIST'S SEARCH (row 890), above the tag row and above every card: ONE field over the card's
              title, description and tag words, read by the Links tab's own matcher, with the live count and the x.
-             The archived view keeps its own box above, because its search is a different question (every word of the
-             query in the title or the description) and the two must not silently overwrite one another. The row is
-             drawn in the active view only: switching lists never eats a query. */ ""}
+             The archived view keeps its own box above, because its search reads two fields rather than three and a
+             different list, but it calls the same matcher and the same rule. The row is drawn in the active view
+             only: switching lists never eats a query. */ ""}
         ${showingArchived ? "" : `<div class="init-searchrow" data-init-findrow>
-          <input type="search" class="init-search" data-init-find value="${esc(initQuery)}" spellcheck="false" autocomplete="off" placeholder="search title, description or tags" aria-label="search the initiatives - a word from the title, the description or a tag finds it" title="a case-insensitive contains over each card's title, its description, and every tag's ident and name - * matches any run of characters">
+          <input type="search" class="init-search" data-init-find value="${esc(initQuery)}" spellcheck="false" autocomplete="off" placeholder="search title, description or tags" aria-label="search the initiatives - a word from the title, the description or a tag finds it" title="a case-insensitive search over each card's title, its description, and every tag's ident and name - a space means every word has to be there, and double quotes keep a phrase together">
           <span class="init-searchcount" data-init-findcount title="${esc(`the search reads each card's title, description and tag words - ${activeShown.length} of ${list.length} drawn`)}">${esc(initFindCountText(activeShown.length, list.length, initQuery))}</span>
           <button type="button" class="init-mini init-searchclear" data-init-findclear aria-label="clear the initiative search" title="clear the search - Escape in the box does the same"${findNarrowed ? "" : " disabled"}>✕</button>
         </div>`}
