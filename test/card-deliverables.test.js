@@ -2,7 +2,7 @@
 //
 // The defect this file pins: the popup was built from conv.turns[].artifacts, which lib/jobs.js fills only from a
 // write_file tool event and from http(s) urls scraped out of prose. A worker that wrote its report through a shell
-// heredoc and then ended with `DELIVER file C:/.../report.html | ...` appeared nowhere on its own card, while two
+// heredoc and then ended with `DELIVER file docs/reports/report.html | ...` appeared nowhere on its own card, while two
 // api urls it merely mentioned were listed as its links. The store has recorded every DELIVER line since
 // lib/deliverables.js landed; the popup now reads it.
 //
@@ -122,8 +122,8 @@ test("a prose url that no DELIVER line names is not a deliverable", () => {
 // 4. A card old enough to have no DELIVER line keeps its recorded write_file files.
 test("an old conversation with write_file artifacts and no deliverables still lists its files", () => {
   const artifacts = [
-    [{ kind: "file", path: "C:/tree/docs/reports/old-report.html", at: 1_800_000_000_000 }],
-    [{ kind: "file", path: "C:/tree/docs/notes.md", at: 1_800_000_060_000 }],
+    [{ kind: "file", path: "tree/docs/reports/old-report.html", at: 1_800_000_000_000 }],
+    [{ kind: "file", path: "tree/docs/notes.md", at: 1_800_000_060_000 }],
     [{ kind: "url", url: "http://localhost:3000/preview", at: 1_800_000_030_000 }],
   ];
   const split = merge("t-old", artifacts.flat(), []);
@@ -144,14 +144,14 @@ test("a delivery and an artifact naming the same file are one row, and the deliv
     {
       seq: 31,
       kind: "file",
-      target: "C:/Tree/Docs/Reports/Recheck.HTML",
+      target: "Tree/Docs/Reports/Recheck.HTML",
       title: "The recheck",
       at: "2026-12-03T02:00:00.000Z",
       thread: "t-same",
       href: null,
     },
   ];
-  const artifacts = [[{ kind: "file", path: "c:/tree/docs/reports/recheck.html", at: 1_800_000_000_000 }]];
+  const artifacts = [[{ kind: "file", path: "tree/docs/reports/recheck.html", at: 1_800_000_000_000 }]];
   const split = merge("t-same", artifacts.flat(), entries);
   assert.equal(split.files.length, 1, "one row per normalised target");
   assert.equal(split.files[0].source, "deliver");
@@ -161,10 +161,10 @@ test("a delivery and an artifact naming the same file are one row, and the deliv
 
 test("the card lists every turn's deliveries once, oldest first, and only its own thread", () => {
   const entries = [
-    { seq: 9, kind: "file", target: "C:/t/late.html", title: "Late", at: "2026-12-03T03:00:00.000Z", thread: "t-order" },
-    { seq: 8, kind: "file", target: "C:/t/early.html", title: "Early", at: "2026-12-03T01:00:00.000Z", thread: "t-order" },
-    { seq: 8, kind: "file", target: "C:/t/EARLY.html", title: "Early again", at: "2026-12-03T01:00:00.000Z", thread: "t-order" },
-    { seq: 7, kind: "file", target: "C:/t/other.html", title: "Another card", at: "2026-12-03T00:00:00.000Z", thread: "t-other" },
+    { seq: 9, kind: "file", target: "t/late.html", title: "Late", at: "2026-12-03T03:00:00.000Z", thread: "t-order" },
+    { seq: 8, kind: "file", target: "t/early.html", title: "Early", at: "2026-12-03T01:00:00.000Z", thread: "t-order" },
+    { seq: 8, kind: "file", target: "t/EARLY.html", title: "Early again", at: "2026-12-03T01:00:00.000Z", thread: "t-order" },
+    { seq: 7, kind: "file", target: "t/other.html", title: "Another card", at: "2026-12-03T00:00:00.000Z", thread: "t-other" },
   ];
   const split = merge("t-order", [], entries);
   assert.deepEqual(split.files.map((r) => r.label), ["Early", "Late"], "oldest first, deduped on the normalised target");
@@ -278,7 +278,7 @@ function artifactRows() {
 test("the popup's file row opens and forgets through the store, and no delivered row offers the disk delete", () => {
   const rows = artifactRows();
   const delivered = rows([
-    { source: "deliver", kind: "file", seq: 3192, target: "C:/tree/docs/reports/recheck.html", label: "The recheck" },
+    { source: "deliver", kind: "file", seq: 3192, target: "tree/docs/reports/recheck.html", label: "The recheck" },
   ]);
   assert.match(delivered, /data-open-deliverable="3192"/, "a delivered file opens by its seq");
   assert.match(delivered, /data-deliver-forget="3192"/, "its x forgets the row");
@@ -291,9 +291,9 @@ test("the popup's file row opens and forgets through the store, and no delivered
   assert.match(link, /data-open-deliverable-link="https:\/\/example\.test\/x"/, "a delivered link opens in a tab");
   assert.match(link, /data-deliver-forget="12"/);
 
-  const old = rows([{ source: "artifact", kind: "file", seq: null, target: "C:/tree/old.html", label: "old.html" }]);
-  assert.match(old, /data-open-path="C:\/tree\/old.html"/, "an old card still opens its recorded path");
-  assert.match(old, /data-del-artifact="C:\/tree\/old.html"/, "and keeps its old delete");
+  const old = rows([{ source: "artifact", kind: "file", seq: null, target: "tree/old.html", label: "old.html" }]);
+  assert.match(old, /data-open-path="tree\/old.html"/, "an old card still opens its recorded path");
+  assert.match(old, /data-del-artifact="tree\/old.html"/, "and keeps its old delete");
   assert.doesNotMatch(old, /data-deliver-forget=/);
 });
 
