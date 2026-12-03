@@ -22,7 +22,9 @@ import test from "node:test";
 import { readStyleSheets } from "./style-sheets.js";
 
 await import("../public/core/initiative-fold.js");
+await import("../public/core/link-kind.js");
 const fold = globalThis.wtInitiativeFold;
+const linkKind = globalThis.wtLinkKind;
 const { DOTS, PREVIEW_LINES, press, cut, countChips } = fold;
 
 const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
@@ -178,6 +180,54 @@ test("a chip's tooltip says which bucket it counts, and counts one task as one",
   const [queued] = countChips({ queued: 1 });
   assert.match(queued.title, /^1 task queued on this initiative's worktrees/);
   assert.match(countChips({ queued: 3 })[0].title, /^3 tasks queued/);
+});
+
+// Row 905: the route counts five states and the strip drew four, so an initiative whose only open work is ready
+// showed zero chips beside a task count of 1. The fifth chip is the same list, in the same order, and the strip's
+// chips now add up to the task count the row shows.
+test("a ready count draws the fifth chip, in the order, and the chips add up to the task count", () => {
+  const chips = countChips({ queued: 1, running: 2, ready: 3, done: 4, parked: 5 });
+  assert.deepEqual(
+    chips.map((c) => c.label),
+    ["queued", "running", "ready", "completed", "parked"],
+    "ready sits between running and completed, where a task enters it",
+  );
+  assert.deepEqual(
+    chips.map((c) => c.text),
+    ["1 queued", "2 running", "3 ready", "4 completed", "5 parked"],
+  );
+  assert.equal(chips.reduce((n, c) => n + c.count, 0), 15, "the chips sum to the task count");
+  const only = countChips({ ready: 1 });
+  assert.equal(only.length, 5, "the four always-drawn chips keep their zeros beside the one that counts");
+  assert.equal(only.reduce((n, c) => n + c.count, 0), 1, "the strip sums to the ready-only task count of 1");
+  const readyOnly = only.find((c) => c.key === "ready");
+  assert.ok(readyOnly, "the ready chip is drawn");
+  assert.equal(readyOnly.text, "1 ready");
+  assert.equal(readyOnly.zero, false);
+});
+
+test("a strip with zero ready keeps four chips and does not lose its other counts", () => {
+  const chips = countChips({ queued: 2, running: 1, ready: 0, done: 3, parked: 4 });
+  assert.equal(chips.length, 4, "a zero ready is not a fifth chip");
+  assert.deepEqual(
+    chips.map((c) => c.text),
+    ["2 queued", "1 running", "3 completed", "4 parked"],
+    "the four always-drawn chips are unchanged",
+  );
+  assert.equal(chips.reduce((n, c) => n + c.count, 0), 10, "the chips still sum to the task count");
+  assert.equal(chips.some((c) => c.key === "ready"), false);
+  assert.equal(countChips({ ready: -1 }).length, 4, "a negative ready is a zero, not a chip");
+});
+
+test("the ready chip's ink is the Links classifier's ready blue, the same one the pane paints", () => {
+  const ready = countChips({ ready: 1 }).find((c) => c.key === "ready");
+  assert.ok(ready, "a ready count draws the ready chip");
+  assert.equal(ready.style, `color:${linkKind.READY_TONE.color}`, "the ink comes from the shared classifier");
+  assert.match(style, new RegExp(`--tab-ready:\\s*${linkKind.READY_TONE.color}\\s*;`), "the pane's ready token is that blue");
+  assert.equal(ready.cls, "chip is-ready", "the pane's state class, beside the same tones the other four wear");
+  assert.equal(countChips({ queued: 1 })[0].style, "", "no other chip carries an inline style");
+  assert.equal(linkKind.READY_TONE, linkKind.TONES.ticket, "the ready blue is the map's own entry, not a second colour");
+  assert.ok(assistant.includes('style="${esc(chip.style)}"'), "the strip writes the ink onto the chip it draws");
 });
 
 // ---- 4. the pane uses the module, and the two-line measure is the browser's --------------------------------------
