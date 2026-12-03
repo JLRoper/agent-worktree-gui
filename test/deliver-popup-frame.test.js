@@ -24,10 +24,10 @@ const START = { x: 100, y: 100, w: 380, h: 300 };
 
 const at = (iso) => new Date(iso).toISOString();
 const ROWS = [
-  { seq: 1, kind: "file", target: "C:/tree-883/docs/reports/Recheck.HTML", title: "The recheck", at: at("2026-12-02T10:00:00Z"), task: "assistant-3#879", thread: "t-883" },
-  { seq: 2, kind: "file", target: "C:/tree-883/docs/other.html", title: "", at: at("2026-12-02T11:00:00Z"), task: "assistant-3#879", thread: "t-883" },
-  { seq: 3, kind: "file", target: "C:/tree-883/docs/alpha-report.html", title: "Alpha report", at: at("2026-12-02T12:00:00Z"), task: "assistant-2#879", thread: "t-other" },
-  { seq: 4, kind: "image", target: "C:/tree-883/loose/nothing.PNG", title: "Screen", at: at("2026-12-02T13:00:00Z"), task: null, thread: "t-883" },
+  { seq: 1, kind: "file", target: "tree-883/docs/reports/Recheck.HTML", title: "The recheck", at: at("2026-12-02T10:00:00Z"), task: "assistant-3#879", thread: "t-883" },
+  { seq: 2, kind: "file", target: "tree-883/docs/other.html", title: "", at: at("2026-12-02T11:00:00Z"), task: "assistant-3#879", thread: "t-883" },
+  { seq: 3, kind: "file", target: "tree-883/docs/alpha-report.html", title: "Alpha report", at: at("2026-12-02T12:00:00Z"), task: "assistant-2#879", thread: "t-other" },
+  { seq: 4, kind: "image", target: "tree-883/loose/nothing.PNG", title: "Screen", at: at("2026-12-02T13:00:00Z"), task: null, thread: "t-883" },
 ];
 const MARKS = {
   "session:t-883": { seq: 999 },
