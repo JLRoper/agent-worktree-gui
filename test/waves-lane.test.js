@@ -652,7 +652,7 @@ test("the reports chip sits beside the deliverables chip in one end group, and t
   const key = lane.reportKey(member);
   lane.setReports(key, {
     status: "ok",
-    reports: [{ name: "a.html", path: "docs/reports/a.html", rel: "docs/reports/a.html", title: "The report", at: null, source: "tree", tree: "C:/p/.worktrees/one", branch: "feat/one", url: "/x" }],
+    reports: [{ name: "a.html", path: "docs/reports/a.html", rel: "docs/reports/a.html", title: "The report", at: null, source: "tree", tree: "p/.worktrees/one", branch: "feat/one", url: "/x" }],
   });
   lane.openReports(key);
   const html = lane.memberHtml(member);
@@ -690,8 +690,8 @@ test("a long count is the chip's own whole label, and the sheet sizes and keeps 
 });
 
 test("every report row names its own tree, and two rows from two trees read differently", () => {
-  const one = lane.reportRowHtml({ title: "From the first tree", rel: "docs/reports/a.html", at: null, source: "tree", tree: "C:/p/.worktrees/first", branch: "feat/first" });
-  const two = lane.reportRowHtml({ title: "From the second tree", rel: "docs/reports/b.html", at: null, source: "deliverable", tree: "C:/p/.worktrees/second", branch: "feat/second" });
+  const one = lane.reportRowHtml({ title: "From the first tree", rel: "docs/reports/a.html", at: null, source: "tree", tree: "p/.worktrees/first", branch: "feat/first" });
+  const two = lane.reportRowHtml({ title: "From the second tree", rel: "docs/reports/b.html", at: null, source: "deliverable", tree: "p/.worktrees/second", branch: "feat/second" });
   assert.match(one, /from feat\/first/);
   assert.match(two, /from feat\/second/);
   assert.doesNotMatch(one + two, /from tree|from deliverable/, "a row that knows its tree never falls back to the source word");
@@ -700,11 +700,11 @@ test("every report row names its own tree, and two rows from two trees read diff
 });
 
 test("a row whose tree is gone still names the directory it had", () => {
-  const gone = lane.reportRowHtml({ title: "The gone tree's report", rel: null, path: "C:/p/.worktrees/gone/docs/reports/x.html", at: null, source: "deliverable", tree: "C:/p/.worktrees/gone", branch: null });
+  const gone = lane.reportRowHtml({ title: "The gone tree's report", rel: null, path: "p/.worktrees/gone/docs/reports/x.html", at: null, source: "deliverable", tree: "p/.worktrees/gone", branch: null });
   // No branch survives, so the directory is the name - and it is still specific, not "from deliverable".
-  assert.match(gone, /from C:\/p\/\.worktrees\/gone/);
+  assert.match(gone, /from p\/\.worktrees\/gone/);
   assert.doesNotMatch(gone, /from deliverable/);
-  assert.match(gone, /data-report-tree="C:\/p\/\.worktrees\/gone"/);
+  assert.match(gone, /data-report-tree="p\/\.worktrees\/gone"/);
 });
 
 // ---- the bar's two presses, and who owns it (row 291) ---------------------------------------------------------------
