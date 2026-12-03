@@ -182,8 +182,8 @@ test("ROW <id> parses wherever a marker may sit, and never becomes the campaign 
   const hashed = read("SPAWN KIND research ROW #891 agent-worktree-gui | link");
   assert.equal(hashed.rowId, 891, "#891 is accepted beside 891, exactly as the leading id is");
 
-  const inside = read("SPAWN IN ROW 891 C:/tmp/a-tree | fix the tests");
-  assert.deepEqual({ existing: inside.existing, rowId: inside.rowId, taskId: inside.taskId, target: inside.target }, { existing: true, rowId: 891, taskId: null, target: "C:/tmp/a-tree" });
+  const inside = read("SPAWN IN ROW 891 a-tree-dir | fix the tests");
+  assert.deepEqual({ existing: inside.existing, rowId: inside.rowId, taskId: inside.taskId, target: inside.target }, { existing: true, rowId: 891, taskId: null, target: "a-tree-dir" });
 
   const from = read("SPAWN FROM main ROW 891 KIND research agent-worktree-gui | x");
   assert.deepEqual({ from: from.from, rowId: from.rowId, taskId: from.taskId }, { from: "main", rowId: 891, taskId: null });
