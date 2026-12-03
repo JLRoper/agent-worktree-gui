@@ -4354,6 +4354,10 @@
   const linkKindOf = (url) => (globalThis.wtLinkKind && typeof globalThis.wtLinkKind.kindOf === "function" ? globalThis.wtLinkKind.kindOf(url) : "unknown");
   const linkKindLabel = (kind) => (globalThis.wtLinkKind && typeof globalThis.wtLinkKind.labelOf === "function" ? globalThis.wtLinkKind.labelOf(kind) : String(kind || "unknown"));
   const linkKindClass = (kind) => `is-${String(kind || "unknown").trim().toLowerCase().replace(/\s+/g, "-")}`;
+  // THE COLOUR COMES FROM THE CLASSIFIER'S OWN MAP (public/core/link-kind.js `chipStyle`), so the chip this pane draws
+  // and the chip the Links tab draws answer the colour question from one place. The class above stays as the hook; it
+  // carries no colour of its own any more.
+  const linkKindStyle = (kind) => (globalThis.wtLinkKind && typeof globalThis.wtLinkKind.chipStyle === "function" ? globalThis.wtLinkKind.chipStyle(kind) : "");
   function setLinkStatus(id, text, bad = false) {
     if (!text) initLinkStatus.delete(String(id));
     else initLinkStatus.set(String(id), { text: String(text), bad });
@@ -4409,7 +4413,7 @@
     return `<div class="init-link" data-init-link="${esc(link.id)}" data-init-link-kind="${esc(link.kind)}" data-init-link-order="${Number(link.order) || index + 1}">
       <div class="init-link-head">
         <span class="init-link-grip" draggable="true" data-init-link-grip="${esc(link.id)}" aria-hidden="true" title="drag to reorder - or use the arrows beside it">⠿</span>
-        <span class="chip init-link-chip ${linkKindClass(link.kind)}" data-init-link-chip="${esc(link.kind)}" title="${esc(`${kindLabel} - the kind this link is filed as`)}">${esc(kindLabel)}</span>
+        <span class="chip init-link-chip ${linkKindClass(link.kind)}" data-init-link-chip="${esc(link.kind)}" style="${esc(linkKindStyle(link.kind))}" title="${esc(`${kindLabel} - the kind this link is filed as`)}">${esc(kindLabel)}</span>
         <a class="init-link-title" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${url} - opens in a new tab`)}">${esc(title)}</a>
         <span class="init-link-actions">
           <button type="button" class="init-mini init-link-edit" data-init-linkedit="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="change this link's title, url, description or kind - the position stays where it is">Edit</button>
@@ -7348,7 +7352,7 @@
          <button type="button" class="init-mini${armed ? " is-armed" : ""}" data-links-away="${esc(link.id)}" title="${armed ? "press again and it leaves the list - Restore brings it back" : "put it away - the first press asks, the second does it; nothing is deleted"}">${armed ? "Put away?" : "Put away"}</button>`;
     return `<article class="links-row${link.archivedAt ? " is-away" : ""}" data-links-row="${esc(link.id)}">
         <div class="links-row-head">
-          <span class="chip links-kind ${linkKindClass(link.kind)}" title="${esc(`${linkKindLabel(link.kind)} - the kind this reference is filed as`)}">${esc(linkKindLabel(link.kind))}</span>
+          <span class="chip links-kind ${linkKindClass(link.kind)}" style="${esc(linkKindStyle(link.kind))}" title="${esc(`${linkKindLabel(link.kind)} - the kind this reference is filed as`)}">${esc(linkKindLabel(link.kind))}</span>
           <a class="links-name" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${link.url} - opens in a new tab`)}">${esc(link.name)}</a>
           ${linkWhen(link) ? `<span class="links-when as-hint" title="${esc(String(link.updatedAt || link.createdAt || ""))}">${esc(linkWhen(link))}</span>` : ""}
         </div>
