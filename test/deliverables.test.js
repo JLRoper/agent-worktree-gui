@@ -468,7 +468,16 @@ test("markSeen persists the watermark, never moves it backwards, and a fresh del
   const treeNow = treeAt(tree);
   store.record({ job: jobFor(tree, { id: "run-1" }), tree: treeNow, finalText: "DELIVER file docs/report.html | The report" });
   const seen = store.markSeen(1, { now: at("2026-11-03T12:00:00.000Z") });
-  assert.deepEqual(seen, { seenSeq: 1, seenAt: "2026-11-03T12:00:00.000Z", unseenCount: 0, moved: true, saved: true });
+  assert.deepEqual(seen, {
+    scope: "board",
+    seq: 1,
+    seenSeq: 1,
+    seenAt: "2026-11-03T12:00:00.000Z",
+    unseenCount: 0,
+    scopes: {},
+    moved: true,
+    saved: true,
+  });
   // The file carries it beside the entries: the restart proof.
   const onDisk = JSON.parse(readFileSync(file, "utf8"));
   assert.equal(onDisk.seenSeq, 1);
@@ -518,7 +527,9 @@ test("POST /api/deliverables/seen is a token-carrying write beside the open, and
   const block = server.slice(at_, server.indexOf('route === "/api/deliverables/open"', at_));
   assert.match(block, /req\.method === "POST"/);
   assert.match(block, /authorised\(req, config\.token\)/, "the token must be passed, not omitted");
-  assert.match(block, /deliverables\.markSeen\(body\.seq\)/, "the watermark is the store's, keyed by the seq the page sent");
+  // The board's watermark is still the store's, keyed by the seq the page sent; the scope rides beside it, because a
+  // task line's open must not move the board's mark (nor the board's move a task's).
+  assert.match(block, /deliverables\.markSeen\(body\.seq, \{ scope: body\.scope/, "the watermark is the store's, and the scope is handed over with it");
   assert.match(block, /seen\.error\) return sendJson\(res, 400/, "a non-integer seq is a 400, not a silent clear");
   // The list's code moved to public/deliverables.js in step 3, its wiring stayed in app.js, and row 643 moved the
   // badge, the rows and the openers on to public/board/deliver-rows.js: read all three, so an assertion follows the

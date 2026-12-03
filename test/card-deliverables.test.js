@@ -23,6 +23,11 @@ import { startPanel } from "../tools/panel-testkit.mjs";
 
 await import("../public/core/card-deliverables.js");
 const { merge } = globalThis.wtCardDeliverables;
+// The row renderer the card's popup and the header list share. It used to be extracted out of public/app.js; the
+// delivered row moved into this module when the popup became the mini copy of the list, so the test drives the
+// shipped renderer itself.
+await import("../public/core/deliver-scopes.js");
+const { rowsHtml } = globalThis.wtDeliverScopes;
 
 const { Deliverables } = await import("../lib/deliverables.js");
 
@@ -264,15 +269,9 @@ test("POST /api/deliverables/forget forgets the row and never deletes the report
   assert.equal((await twice.json()).error.includes("no deliverable 339"), true);
 });
 
-// 5c. The page's wiring: the popup's rows come from the merge, a delivered row opens by seq, and its x forgets.
+// 5c. The page's wiring: the popup's rows are the shared mini rows, a delivered row opens by seq, and its x forgets.
 function artifactRows() {
-  const start = APP.indexOf("const ARTIFACT_GLYPHS");
-  const end = APP.indexOf("\n}\n", APP.indexOf("function artifactRowsHtml("));
-  assert.ok(start > 0 && end > start, "public/app.js carries the glyphs and artifactRowsHtml");
-  const esc = (s) =>
-    String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const baseNameOf = (p) => String(p || "").split(/[\\/]/).pop();
-  return new Function("esc", "baseNameOf", `${APP.slice(start, end + 3)}; return artifactRowsHtml;`)(esc, baseNameOf);
+  return rowsHtml;
 }
 
 test("the popup's file row opens and forgets through the store, and no delivered row offers the disk delete", () => {
