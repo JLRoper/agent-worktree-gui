@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.219.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.220.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-917 releases from v0.1.0 (2026-10-20) to v1.219.0 (2026-12-03), 3208 commits between the tags. Every release is anchored by an
+918 releases from v0.1.0 (2026-10-20) to v1.220.0 (2026-12-03), 3213 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.220.0 — 2026-12-03 · 5 commits
+
+[`cbbc2a9`](https://github.com/JLRoper/agent-worktree-gui/commit/cbbc2a94587b78d895120a4d013eb5235014acb1) · [compare v1.219.0...v1.220.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.219.0...v1.220.0)
+
+### Added
+
+- feat(links): one kind to colour map, drawn by both surfaces ([`837eab2`](https://github.com/JLRoper/agent-worktree-gui/commit/837eab2f1788524650c0af6dee24b7af85cacc66))
+- feat(links): a link's task is an assistant-qualified key, owned at read time ([`27aac39`](https://github.com/JLRoper/agent-worktree-gui/commit/27aac39a8268f57d36f8f47a9887c27b24df7da5))
+- feat(links): the row names its owner, its M badge opens that assistant's chat ([`5cd2c3e`](https://github.com/JLRoper/agent-worktree-gui/commit/5cd2c3e84fe68592edea560eecfcda02e7b27b60))
+
+### Docs & tests
+
+- docs: render the changelog - 917 releases ([`a53e1ba`](https://github.com/JLRoper/agent-worktree-gui/commit/a53e1ba3b6368f1243c69ed203834dc6ff3cefbb))
+
+### Other
+
+- chore: 1.220.0 - the version this landing carries ([`cbbc2a9`](https://github.com/JLRoper/agent-worktree-gui/commit/cbbc2a94587b78d895120a4d013eb5235014acb1))
 
 ## v1.219.0 — 2026-12-03 · 3 commits
 
