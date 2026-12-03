@@ -246,6 +246,15 @@ assistant needs that agent working again.
     (`git log`, `git status`, the tree's TODO list) before anything is overwritten.
 - There is **no clean-tree requirement**. A disrupted tree is dirty with the previous run's work by definition.
   The panel does not refuse it and does not ask for a clean one - it makes the new agent read what is there.
+- **A tree the panel settled is a recovery too, with no run card to name.** When a run is killed mid-edit, its tree
+  can hold files and no commit of its own. That shape used to be read as "finished" (the board's `NO COMMITS`) and
+  as "unfit to take a worker" (the dirty files) at once, so the work could be neither continued nor replaced. It is
+  a RECOVERY: a SPAWN IN starts in that tree, and the brief says to read what is already there (`git log`, including
+  the `wip:` salvage commit, then `git status` and the TODO list) before overwriting anything.
+- **The panel salvages what a stopped run left.** When it reaps a stalled run, or loses one to a gateway restart,
+  it commits that tree's files as `wip: row <id> salvaged from run <id>` before the card settles. A reaped run
+  therefore leaves a clean branch with a commit of its own, and the two gates above cannot disagree about it. The
+  reader's own checkout is never committed into.
 
 **2. Stage ping-pong.** A coder and a reviewer alternate in a capped loop (a pipeline stage that goes back and
 forth). They hold **two trees**, one each:
@@ -264,8 +273,9 @@ forth). They hold **two trees**, one each:
 
 - A new row cuts a **fresh tree from current HEAD** and **inherits no attachment** from any earlier tree. A
   fresh cut says so on the card when the SPAWN carries a row.
-- A cut aimed at a landed or finished tree (the board reads the branch `MERGED`, `ON MAIN`, `ON BASE` or `NO
-  COMMITS`) is **refused by name** when the line carries a queue row, and **warned by name** when it does not.
+- A cut aimed at a landed or finished tree (the board reads the branch `MERGED`, `ON MAIN`, `ON BASE`, or `NO
+  COMMITS` with a clean tree) is **refused by name** when the line carries a queue row, and **warned by name** when
+  it does not. A `NO COMMITS` tree that is dirty with no live run is the recovery above, not this case.
   Both name the tree, the branch and the verdict, and say that the tree's initiative attachment belongs to the
   tree, not to the new run.
 - Row 313 is the shape: it was cut into row 296's landed tree, reviewed itself against a stale base (32 commits
@@ -278,9 +288,10 @@ so the pre-flight and the cut cannot disagree.
 A **named tree** is measured directly from git, not read off the board's scanned row (that row can be minutes old,
 or absent for a tree the scan has not reached). The answer carries `treeState`: `ahead` - the commits the tree
 holds that the project's main does not - `dirty` - the files nobody has committed - `behind`, `branch`, `mainRef`,
-`holder` (the live run standing in it, or `null`) and `source` (`git`, `board row`, or `unmeasured`). A dirty tree,
-or one whose base main has left far behind, is REFUSED with the cut's own sentence (`jobs.create`'s `tree_unfit`,
-built by the same `treeFitnessRefusal`), and the reason quotes both counts. A tree that is clean but ahead of main
+`holder` (the live run standing in it, or `null`) and `source` (`git`, `board row`, or `unmeasured`). A dirty tree
+over a commit of its own, or one whose base main has left far behind, is REFUSED with the cut's own sentence
+(`jobs.create`'s `tree_unfit`, built by the same `treeFitnessRefusal`), and the reason quotes both counts. A dirty
+tree with NO commit of its own and no live run is the recovery, not unfit. A tree that is clean but ahead of main
 is allowed, as the cut allows it, and reported with its commit count and branch under `tree-unlanded`.
 
 ### Attachments

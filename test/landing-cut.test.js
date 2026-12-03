@@ -167,7 +167,38 @@ test("4. a registered turnover branch that has already landed is refused by name
   );
 });
 
-test("5. the job record stamps the queue row a SPAWN named", async (t) => {
+// ---------------------------------------------------------------------------------------------
+// 6. an EMPTY container is unused, not landed: main moving past it does not refuse the cut
+// ---------------------------------------------------------------------------------------------
+//
+// Measured 2026-12-03 07:42 (queue row 899, its fourth gate): a KIND turnover cut resolved its container from the
+// project's registry, the branch had never been committed to, main had moved past the commit it was cut at - and
+// `turnoverLanded`'s two facts (an ancestor of main, main moved on) called it LANDED. "A landed branch is not a
+// container" then refused the cut, though the branch carried nothing at all. An empty container is unused.
+test("6. a container with no commits of its own is unused, not landed, and the cut stands on it", async (t) => {
+  const r = repo(t);
+  const empty = "20261126_1800_TASK-501_emptyFeature";
+  r.git("branch", empty, "main");
+  // Main moves past the empty container: the shape that used to read as a landing.
+  writeFileSync(path.join(r.dir, "docs", "after.txt"), "main moved on\n");
+  r.git("add", "-A");
+  r.git("commit", "-qm", "main moved on");
+  assert.equal(r.git("rev-list", "--count", `${empty}..main`), "1", "the container is behind main, and carries nothing");
+
+  const jobs = jobsAt(r.dir);
+  const project = { name: "demo", mainBranch: "main", turnoverBranches: [{ branch: empty, key: "task 501" }], turnoverPolicy: "free" };
+  const registry = registryOf(project);
+  jobs.turnoverBranchFor = turnoverLookup({ registry });
+  jobs.turnoverCutFor = (name, key, opts) => planTurnoverCut({ project, key, name: opts?.name || "", at: FIXED_AT, landing: opts?.landing === true });
+
+  const made = await jobs.makeWorktree(r.dir, "carry the empty feature", { project: "demo", title: "carry the empty feature", turnoverKey: "task 501", statedKind: "turnover", mainBranch: "main" });
+  assert.equal(made.branch, empty, "the registered container is the tree's branch");
+  assert.equal(existsSync(made.path), true, "its tree stands");
+  assert.equal(r.git("rev-parse", "--abbrev-ref", "HEAD"), "main", "and the test left the checkout where it found it");
+  assert.equal(r.git("rev-list", "--count", `${empty}..main`), "1", "the empty container was not rewritten by the cut");
+});
+
+test("7. the job record stamps the queue row a SPAWN named", async (t) => {
   const r = repo(t);
   const jobs = jobsAt(r.dir);
   // The shortest possible run: `anchorCwd: false` keeps the brief and the cwd bare, and the gateway at port 1 refuses
