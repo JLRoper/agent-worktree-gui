@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.224.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.225.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-928 releases from v0.1.0 (2026-10-20) to v1.224.0 (2026-12-03), 3247 commits between the tags. Every release is anchored by an
+929 releases from v0.1.0 (2026-10-20) to v1.225.0 (2026-12-03), 3250 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.225.0 — 2026-12-03 · 3 commits
+
+[`4df9775`](https://github.com/JLRoper/agent-worktree-gui/commit/4df9775539f768d0ddd3826550de3be6d9b94d2c) · [compare v1.224.0...v1.225.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.224.0...v1.225.0)
+
+### Added
+
+- feat(turns): name the real source in the turn head's one chip ([`4df9775`](https://github.com/JLRoper/agent-worktree-gui/commit/4df9775539f768d0ddd3826550de3be6d9b94d2c))
+
+### Docs & tests
+
+- test(initiatives): keep the tree fixture path relative ([`b693a92`](https://github.com/JLRoper/agent-worktree-gui/commit/b693a925e6d7982f50d9df991ccec54263fd37c1))
+- docs: render the changelog - 928 releases ([`fc0d830`](https://github.com/JLRoper/agent-worktree-gui/commit/fc0d8304651ae0171163f4337d2e8e570579ed36))
 
 ## v1.224.0 — 2026-12-03 · 4 commits
 
