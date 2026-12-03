@@ -806,6 +806,29 @@
    clear control beside the count; the native one would sit inside the field and clear the box without the press
    that puts the caret back, so it is hidden here and nowhere else. */
 #as-initiatives .init-searchrow .init-search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+/* ---- THE PAGER (row 888) ---------------------------------------------------------------------- */
+/* Ten cards a page over the list the search and the tag filter are SHOWING, not the store. One line directly above the
+   cards and below the narrowing row, so the reader meets it after choosing what to page. Both ends stay drawn and
+   DISABLED - the order arrows' own rule - so the bar keeps its height on the first and the last page, and Prev/Next
+   are the whole control: a ctrl move to the top lands on page one by itself. */
+#as-initiatives .init-pager { display: flex; align-items: center; gap: var(--tab-s2); margin: 0 0 var(--tab-s2); }
+#as-initiatives .init-pager .init-page {
+  min-height: var(--tab-control);
+  padding: 0 var(--tab-s3);
+  border: 1px solid var(--tab-line);
+  border-radius: var(--tab-r2);
+  background: transparent;
+  color: var(--tab-ink-2);
+  font-family: var(--tab-font-ui);
+  font-size: var(--tab-fs-meta);
+  line-height: 1.4;
+  cursor: pointer;
+}
+#as-initiatives .init-pager .init-page:hover { background: var(--tab-raised); border-color: var(--tab-line-strong); color: var(--tab-ink); }
+#as-initiatives .init-pager .init-page:active { transform: none; background: var(--tab-sunken); color: var(--tab-ink); }
+#as-initiatives .init-pager .init-page[disabled] { opacity: .4; cursor: not-allowed; }
+#as-initiatives .init-page-pos { flex: 1 1 auto; text-align: center; font-size: var(--tab-fs-meta); color: var(--tab-ink-2); font-variant-numeric: tabular-nums; }
+#as-initiatives .init-page-pos .as-hint { margin-left: var(--tab-s2); }
 /* ---- AN ARCHIVED CARD ---------------------------------------------------------------------------- */
 /* The plate, not the ledger row: an archived initiative is out of the list and is drawn as one self-contained card,
    with its counts, the stamp that says who put it away, and the one control that matters. The description is clamped
