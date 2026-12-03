@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.214.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.214.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-906 releases from v0.1.0 (2026-10-20) to v1.214.2 (2026-12-02), 3170 commits between the tags. Every release is anchored by an
+907 releases from v0.1.0 (2026-10-20) to v1.214.3 (2026-12-02), 3174 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.214.3 — 2026-12-02 · 4 commits
+
+[`df9eac0`](https://github.com/JLRoper/agent-worktree-gui/commit/df9eac026f30464491d071910500a1e90656242e) · [compare v1.214.2...v1.214.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.214.2...v1.214.3)
+
+### Fixed
+
+- fix: the reports chip rides beside deliverables, and each row names its tree ([`de49c8b`](https://github.com/JLRoper/agent-worktree-gui/commit/de49c8b5a41e1b587dc869237d93a1087987ad6c))
+
+### Docs & tests
+
+- docs: render the changelog - 906 releases ([`486235d`](https://github.com/JLRoper/agent-worktree-gui/commit/486235d3c7216405ad9d6f0ee3e7d880d05f2dac))
+- test: keep the report tree-name fixtures off drive-letter paths ([`9dd5b7a`](https://github.com/JLRoper/agent-worktree-gui/commit/9dd5b7ae091bc77843f1961dff4328a18ef9da3e))
+
+### Other
+
+- chore: 1.214.3 - the version this landing carries ([`df9eac0`](https://github.com/JLRoper/agent-worktree-gui/commit/df9eac026f30464491d071910500a1e90656242e))
 
 ## v1.214.2 — 2026-12-02 · 3 commits
 
