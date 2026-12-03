@@ -283,8 +283,9 @@ function conversationHtml(conv) {
       // "0s" would both describe a run that did not happen in this panel. Say when it was last used.
       ? `<span class="mono dim">revived · last active ${esc(relTime(latest.startedAt))} ago</span>`
       : `<span class="mono dim">${esc(outcome)} · ${esc(elapsed(latest))}${latest.tokens?.total ? ` · tokens ${fmtTok(latest.tokens.total)}` : ""}${latest.error ? ` · ${esc(latest.error)}` : ""}</span>${turnRetryHtml(latest, thread)}`;
-  const artifacts = artifactsFor(conv);
-  const artSplit = splitArtifacts(artifacts);
+  // The card's two lists: the thread's deliveries first, the recorded write_file artifacts only where no delivery
+  // names the same file. public/core/card-deliverables.js owns the merge; this line is the card's only read of it.
+  const artSplit = cardDeliverableSplit(conv);
   // The page this card is showing, sliced by the one module that owns the arithmetic. The pager's count, the arrows'
   // disabled ends and this strip are three readings of ONE range; they used to be three copies of the same sums.
   const blocks = (() => {
@@ -386,8 +387,8 @@ function conversationHtml(conv) {
       ${runQuestion ? `<button type="button" class="sig sig-question" data-question-jump="${esc(thread)}" title="the agent stopped to ask you something — click to jump to its question box">waiting on your answer →</button>` : ""}
       ${titleHtml}
       ${meta ? `<span class="mono dim">${esc(meta)}</span>` : ""}
-      ${artSplit.files.length ? `<button type="button" class="btn-artifacts" data-artifacts="${esc(thread)}" data-artifacts-kind="file" title="${artSplit.files.length} file deliverable(s) from this agent — click to open in an editor, copy the path or delete the file">\u{1F4C4} ${artSplit.files.length}</button>` : ""}
-      ${artSplit.urls.length ? `<button type="button" class="btn-artifacts" data-artifacts="${esc(thread)}" data-artifacts-kind="url" title="${artSplit.urls.length} URL(s) / endpoint(s) this agent printed — click to open one in your browser, copy it or remove it from the list">\u{1F517} ${artSplit.urls.length}</button>` : ""}
+      ${artSplit.files.length ? `<button type="button" class="btn-artifacts" data-artifacts="${esc(thread)}" data-artifacts-kind="file" title="${artSplit.files.length} file deliverable(s) this agent handed back - click to open one, copy its path or remove it from this list">\u{1F4C4} ${artSplit.files.length}</button>` : ""}
+      ${artSplit.urls.length ? `<button type="button" class="btn-artifacts" data-artifacts="${esc(thread)}" data-artifacts-kind="url" title="${artSplit.urls.length} link deliverable(s) this agent handed back - click to open one in a new tab, copy it or remove it from this list">\u{1F517} ${artSplit.urls.length}</button>` : ""}
       ${pager}
       <span class="spacer"></span>
       ${latest.yolo ? '<span class="pill yolo" title="this run was started with the --yolo flag (auto-approve, no prompts). The panel does not send it: approvals still come to this card.">yolo</span>' : ""}
@@ -851,6 +852,13 @@ function conversationSignature(conv) {
     .map((a) => a.id)
     .join("|");
   const l = conv.latest;
+  // The card's two deliverable buttons are drawn from the thread's DELIVERABLES and its write_file fallback, and
+  // both arrive after the card was first built: the store read lands on its own schedule and a delivery settles at
+  // any moment. Their seqs/targets are in the signature, so the count and an open popup repaint when that list
+  // changes rather than waiting for an unrelated event. A page older than this file has no cardDeliverableSplit and
+  // contributes nothing, which is what keeps the signature readable on its own.
+  const dl = typeof cardDeliverableSplit === "function" ? cardDeliverableSplit(conv) : { files: [], urls: [] };
+  const delivered = [...dl.files, ...dl.urls].map((r) => (r.seq == null ? `a:${r.target}` : `d:${r.seq}`)).join("|");
   // Which page of turns this card is showing: paging back must survive a repaint, and paging is a
   // structural change (different turn blocks), so it belongs in the signature.
   const pageOffset = state.turnPage.get(conv.thread) || 0;
@@ -882,6 +890,7 @@ function conversationSignature(conv) {
     runQuestions,
     runReattach,
     runSteerable,
+    `dl:${delivered}`,
     l.runId || "",
     l.cwd || "",
     // The row this agent is filed under: the card's cwd line falls back to it, so a change must repaint.

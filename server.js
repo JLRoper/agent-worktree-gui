@@ -8298,6 +8298,28 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, seenSeq: seen.seenSeq, seenAt: seen.seenAt, unseenCount: seen.unseenCount, moved: seen.moved });
     }
 
+    // The reader's x on a DELIVERED row: forget the row, never the file. `seq` names a row the store already has,
+    // and the store does the forgetting; this route never touches a path, so a stray string cannot delete a file.
+    // The two refusals are the store's own sentences: a seq that is not an integer (400) and one the list no longer
+    // carries (404). A write that could not land is a 500 and says the row is only forgotten here.
+    if (route === "/api/deliverables/forget" && req.method === "POST") {
+      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req).catch(() => ({}));
+      const out = deliverables.forget(body.seq);
+      if (out.error && !out.removed) return sendJson(res, out.why === "gone" ? 404 : 400, { error: out.error });
+      if (out.error) {
+        return sendJson(res, 500, {
+          error: `the row was forgotten here but the list could not be written: ${out.error}`,
+          kept: out.kept,
+        });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        forgotten: { seq: out.removed.seq, kind: out.removed.kind, target: out.removed.target, title: out.removed.title },
+        kept: out.kept,
+      });
+    }
+
     // Open ONE recorded deliverable, by the `seq` the page sent back and nothing else. The target comes out of the
     // store — never out of the request — so a stray string from a page cannot launch an arbitrary file, which is the
     // same rule the artifact delete below follows. The token is passed to `authorised`, not omitted: the one-argument

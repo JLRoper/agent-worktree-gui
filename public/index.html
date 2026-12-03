@@ -1617,6 +1617,10 @@
   <!-- The DELIVERABLES list's two narrowings — the text filter and the kind chips — as pure answers. app.js reads
        them by name at paint time (`window.wtDeliverKinds`), and test/deliver-kinds.test.js imports this same file. -->
   <script src="/core/deliver-kinds.js"></script>
+  <!-- A card's files and links popup, as one pure merge: the thread's deliveries from the store, plus the recorded
+       write_file artifacts only where no delivery names the same file. app.js reads it by name at paint time
+       (`window.wtCardDeliverables`), and test/card-deliverables.test.js imports this same file. -->
+  <script src="/core/card-deliverables.js"></script>
   <!-- The Clarify history's pure half: the three states, the order, the honest cap. No DOM; imported by
        test/clarify-history.test.js. -->
   <script src="/core/clarify-history.js"></script>
