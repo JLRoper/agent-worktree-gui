@@ -3112,48 +3112,23 @@ async function forgetDeliverable(thread, seq) {
   }
 }
 
-// The glyph a row carries: the store's three kinds, with an unknown kind reading as a file (the deliver list's own
-// rule). An image is its own glyph because the files popup holds both.
-const ARTIFACT_GLYPHS = { link: "\u{1F517}", image: "\u{1F5BC}", file: "\u{1F4C4}" };
-
-// One row per deliverable, from either source. The label is the delivered title where the store has one, the file's
-// own name otherwise. A delivered row opens through the store (a file by its seq, a link in a new tab) and its x
-// forgets the ROW, never the file; an artifact row keeps the old pair (open the path, delete the file from disk),
-// because there is no delivery to forget.
+// One row per deliverable, from either source, drawn by ONE component. A delivered row is the mini copy of the header
+// list's row (public/core/deliver-scopes.js rowHtml): the kind glyph, the title as its one Open control, the path or
+// url under it, the agent and the age, then copy and the x that forgets the ROW. The rendered markup is the shared
+// module's, so the popup and the header list cannot drift apart; the recorded write_file artifact keeps the old row
+// it always had, because an artifact has a path to open and a file to delete and no delivery to forget.
 function artifactRowsHtml(list) {
-  return list
-    .map((a) => {
-      const delivered = a.source === "deliver";
-      const isLink = a.kind === "link";
-      const key = String(a.target || "");
-      const glyph = ARTIFACT_GLYPHS[a.kind] || ARTIFACT_GLYPHS.file;
-      const openAttr = isLink
-        ? `data-open-deliverable-link="${esc(key)}"`
-        : delivered
-          ? `data-open-deliverable="${esc(a.seq)}"`
-          : `data-open-path="${esc(key)}"`;
-      const delAttr = delivered ? `data-deliver-forget="${esc(a.seq)}"` : `data-del-artifact="${esc(key)}"`;
-      const delTitle = delivered
-        ? "remove this from the list - the file stays on disk"
-        : isLink
-          ? "remove from this list"
-          : "delete this file from disk";
-      return `<div class="ap-row" data-artifact-key="${esc(key)}">
-        <span class="ap-kind" title="${isLink ? "link" : a.kind === "image" ? "image" : "file"}">${glyph}</span>
-        <button type="button" class="ap-name${isLink ? " is-url" : ""}" ${openAttr} title="${esc(key)}">${esc(a.label || baseNameOf(key))}</button>
-        <button type="button" class="ap-copy mono" data-copy-path="${esc(key)}" title="copy the full ${isLink ? "URL" : "path"}">copy</button>
-        <button type="button" class="ap-del" ${delAttr} title="${esc(delTitle)}">✕</button>
-      </div>`;
-    })
-    .join("");
+  return window.wtDeliverScopes.rowsHtml(list);
 }
 
 function artifactsPopHtml(thread, list, openAt, kind) {
   const position = openAt ? ` style="left:${openAt.left}px; top:${openAt.top}px"` : "";
   const hidden = openAt ? "" : " hidden";
   const what = kind === "url" ? "link" : "file";
+  // NO COUNT IN THE HEAD. The list is a narrowed view of the one deliverables list, and a number here would be a
+  // second ledger beside the rows themselves; the head says what the list is and which way it runs.
   return `<div class="artifacts-pop" data-artifacts-pop="${esc(thread)}" data-artifacts-kind="${esc(kind)}"${hidden}${position}>
-      <div class="ap-head mono dimmer">${list.length} ${what}${list.length === 1 ? "" : "s"} — newest last</div>
+      <div class="ap-head mono dimmer">${what}s - newest last</div>
       ${artifactRowsHtml(list)}
     </div>`;
 }
@@ -6249,6 +6224,9 @@ document.addEventListener("click", async (e) => {
         pop.style.left = `${left}px`;
         pop.style.top = `${top}px`;
         state.openArtifacts.set(thread, { left, top, kind });
+        // Opening IS seeing, for THIS conversation only: the session mark moves, the board's watermark and every
+        // wave's glow stay exactly where they were.
+        void window.wtDeliverScopes?.markScopeSeenText?.(`session:${thread}`);
       }
     }
     return;
@@ -9486,6 +9464,16 @@ if (deliverBtn) deliverBtn.dataset.wired = "1";
 paintDeliverBadge(); // the label a screen reader reads before the first response lands
 void deliverFetch({ quiet: true });
 setInterval(deliverPollTick, DELIVER_POLL_MS);
+
+// THE SCOPED LISTS' panel. One floating list per open scope, installed once: a press on any quiet "deliverables"
+// button on a wave's task line or wave head opens it, opening marks THAT scope seen (never the board's mark), and
+// Escape or a press outside closes it. The module owns the buttons, the rows, the open and the remove; this is only
+// the page telling it to exist.
+try {
+  window.wtDeliverScopes?.install();
+} catch (err) {
+  console.error(`[panel] the deliverables scopes panel could not be installed: ${String((err && err.message) || err)}`);
+}
 
 // A second press of the button, an outside click, Esc, or a press of D closes it. mousedown, not click: the
 // reader's next click lands where they aimed, not on the popover that was covering it.

@@ -286,6 +286,9 @@ function conversationHtml(conv) {
   // The card's two lists: the thread's deliveries first, the recorded write_file artifacts only where no delivery
   // names the same file. public/core/card-deliverables.js owns the merge; this line is the card's only read of it.
   const artSplit = cardDeliverableSplit(conv);
+  // A glow, not a count: the same signal a wave's task line carries. It reads THIS conversation's own seen mark, so
+  // opening the card's popup clears it and opening the header list does not.
+  const sessionNew = Boolean(window.wtDeliverScopes?.hasNew(`session:${thread}`));
   // The page this card is showing, sliced by the one module that owns the arithmetic. The pager's count, the arrows'
   // disabled ends and this strip are three readings of ONE range; they used to be three copies of the same sums.
   const blocks = (() => {
@@ -387,8 +390,8 @@ function conversationHtml(conv) {
       ${runQuestion ? `<button type="button" class="sig sig-question" data-question-jump="${esc(thread)}" title="the agent stopped to ask you something — click to jump to its question box">waiting on your answer →</button>` : ""}
       ${titleHtml}
       ${meta ? `<span class="mono dim">${esc(meta)}</span>` : ""}
-      ${artSplit.files.length ? `<button type="button" class="btn-artifacts" data-artifacts="${esc(thread)}" data-artifacts-kind="file" title="${artSplit.files.length} file deliverable(s) this agent handed back - click to open one, copy its path or remove it from this list">\u{1F4C4} ${artSplit.files.length}</button>` : ""}
-      ${artSplit.urls.length ? `<button type="button" class="btn-artifacts" data-artifacts="${esc(thread)}" data-artifacts-kind="url" title="${artSplit.urls.length} link deliverable(s) this agent handed back - click to open one in a new tab, copy it or remove it from this list">\u{1F517} ${artSplit.urls.length}</button>` : ""}
+      ${artSplit.files.length ? `<button type="button" class="btn-artifacts${sessionNew ? " has-new" : ""}" data-artifacts="${esc(thread)}" data-artifacts-kind="file" title="${artSplit.files.length} file deliverable(s) this agent handed back - click to open one, copy its path or remove it from this list">\u{1F4C4} ${artSplit.files.length}</button>` : ""}
+      ${artSplit.urls.length ? `<button type="button" class="btn-artifacts${sessionNew ? " has-new" : ""}" data-artifacts="${esc(thread)}" data-artifacts-kind="url" title="${artSplit.urls.length} link deliverable(s) this agent handed back - click to open one in a new tab, copy it or remove it from this list">\u{1F517} ${artSplit.urls.length}</button>` : ""}
       ${pager}
       <span class="spacer"></span>
       ${latest.yolo ? '<span class="pill yolo" title="this run was started with the --yolo flag (auto-approve, no prompts). The panel does not send it: approvals still come to this card.">yolo</span>' : ""}

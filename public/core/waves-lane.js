@@ -142,7 +142,7 @@
     // THE LANE CELL LEADS THE MANIFEST ROW (O3 only). The member's own columns are untouched: the lane is a fact ABOUT
     // where the row runs, so it comes before the id, and every other cell keeps the order the reader asked for.
     const laneCell = opts.laneCell ? String(opts.laneCell) : "";
-    return `<div class="wave-member" data-wave-member="${esc(member && member.id != null ? member.id : "")}" data-member-state="${esc(state)}"${own ? ` data-member-owner="${esc(own)}"` : ""}${abandoned ? ` data-member-abandoned="${esc(abandoned)}"` : ""}${drawAttr}${openAttrs} title="${esc(why)}">${laneCell}<b class="wave-member-id">${esc(id)}</b>${ownerChip}<span class="chip wave-mstate ${MEMBER_WORDS.includes(state) ? `is-${state}` : ""}">${esc(state)}</span>${titleEl}${project ? `<span class="wave-member-project">${esc(project)}</span>` : ""}${reportsChipHtml(member, esc)}${reportsListHtml(member, esc)}</div>`;
+    return `<div class="wave-member" data-wave-member="${esc(member && member.id != null ? member.id : "")}" data-member-state="${esc(state)}"${own ? ` data-member-owner="${esc(own)}"` : ""}${abandoned ? ` data-member-abandoned="${esc(abandoned)}"` : ""}${drawAttr}${openAttrs} title="${esc(why)}">${laneCell}<b class="wave-member-id">${esc(id)}</b>${ownerChip}<span class="chip wave-mstate ${MEMBER_WORDS.includes(state) ? `is-${state}` : ""}">${esc(state)}</span>${titleEl}${project ? `<span class="wave-member-project">${esc(project)}</span>` : ""}${deliverChipHtml(member, esc)}${reportsChipHtml(member, esc)}${reportsListHtml(member, esc)}</div>`;
   }
 
   // ---- the reports chip: a task's .html reports, listed under its member row ----------------------------------------
@@ -194,13 +194,55 @@
     return { key, open, known, label, tone, title };
   }
 
-  /** The chip: one per member row, and its label carries what the read answered rather than a count it made up. */
+  /**
+   * The chip: one per member row, and its label carries what the read answered rather than a count it made up.
+   */
   function reportsChipHtml(member, esc = defaultEsc) {
     const chip = reportsChipState(member);
     const task = member && member.id != null ? String(member.id) : "";
     const thread = member && member.thread ? String(member.thread) : "";
     const project = member && member.project ? String(member.project) : "";
     return `<button type="button" class="chip wave-reports${chip.tone}" data-wave-reports="${esc(chip.key)}" data-task="${esc(task)}" data-thread="${esc(thread)}" data-project="${esc(project)}" aria-expanded="${chip.open ? "true" : "false"}"${chip.key ? "" : " disabled"} title="${esc(chip.title)}">${esc(chip.label)}</button>`;
+  }
+
+  // ---- the deliverables chip: one quiet button on every task line, one aggregate at the wave head ------------------
+  // The ROWS, the glow and the press are public/core/deliver-scopes.js's: this lane only knows the SCOPE a line names,
+  // and deliberately knows nothing about counts, seen marks or the store. A task's scope is ASSISTANT-QUALIFIED
+  // (`assistant-3#879`) because row ids repeat across queues, so another assistant's #879 can never be merged into a
+  // line; the wave head's scope carries its members' keys, which is what follows a task across re-cuts. A line with no
+  // owner or no id names no task, and a button that cannot open anything is worse than none - so nothing is drawn.
+  /** The task key a member line names, or "" when the read carried no owner or no id. */
+  function memberTaskKey(member) {
+    const who = String((member && member.assistantId) || "").trim();
+    const id = member && member.id != null ? String(member.id) : "";
+    const key = who && /^\d+$/.test(id) ? `${who}#${id}` : "";
+    return /^[^\s#]+#\d+$/.test(key) ? key : "";
+  }
+
+  /** The quiet button on one task line. It is drawn even when the task has delivered nothing: a control that appears
+   *  and disappears as work lands is one the reader cannot aim at. */
+  function deliverChipHtml(member, esc = defaultEsc) {
+    const key = memberTaskKey(member);
+    if (!key) return "";
+    const scope = `task:${key}`;
+    const scopes = root.wtDeliverScopes;
+    if (scopes && typeof scopes.chipHtml === "function") return scopes.chipHtml(scope, esc);
+    // The page loads deliver-scopes before this lane paints; a node test that imports the lane alone still gets a
+    // button with the right scope on it, quiet, with no count.
+    const title = "the deliverables this task handed back - open the list";
+    return `<button type="button" class="chip wave-deliver is-none" data-deliver-scope="${esc(scope)}" data-deliver-kind="task" aria-expanded="false" aria-label="deliverables - ${esc(title)}" title="${esc(title)}">deliverables</button>`;
+  }
+
+  /** The aggregate at the wave head: the union of its members' task keys, so a re-cut row keeps its deliveries. */
+  function waveDeliverChipHtml(wave, esc = defaultEsc) {
+    const id = wave && wave.id ? String(wave.id) : "";
+    if (!id) return "";
+    const tasks = (Array.isArray(wave && wave.members) ? wave.members : []).map(memberTaskKey).filter(Boolean);
+    const scope = `wave:${id}`;
+    const scopes = root.wtDeliverScopes;
+    if (scopes && typeof scopes.chipHtml === "function") return scopes.chipHtml(scope, esc, { tasks: tasks.join(",") });
+    const title = "the deliverables this wave's tasks handed back - open the list";
+    return `<button type="button" class="chip wave-deliver is-none" data-deliver-scope="${esc(scope)}" data-deliver-kind="wave" data-deliver-tasks="${esc(tasks.join(","))}" aria-expanded="false" aria-label="deliverables - ${esc(title)}" title="${esc(title)}">deliverables</button>`;
   }
 
   /** One report: the title as a link into the view route, and its age, path and source as the meta line. */
@@ -524,6 +566,7 @@
         <span class="wave-pos" title="wave ${esc(position || "?")} of this initiative">${esc(position ? `W${position}` : "W?")}</span>
         <span class="wave-title">${esc(wave && wave.title ? wave.title : "")}</span>
         <span class="chip wave-state is-${esc(state)}" data-wave-state-chip="${esc(state)}" title="${esc(why)}">${esc(word)}</span>
+        ${waveDeliverChipHtml(wave, esc)}
         ${current ? `<span class="chip wave-current" title="the lowest-position wave the stated order makes current: running first, then ready, then not entered">current</span>` : ""}
         ${templateLine}
       </div>
@@ -721,8 +764,9 @@
     }
     const bar = target.closest("[data-wave-open]");
     if (!bar) return;
-    // A control INSIDE the bar keeps its press: the reports chip unfolds a list, and a link opens its own page.
-    if (target.closest("[data-wave-reports], a")) return;
+    // A control INSIDE the bar keeps its press: the reports chip unfolds a list, the deliverables chip opens its own
+    // panel, and a link opens its own page.
+    if (target.closest("[data-wave-reports], [data-deliver-scope], a")) return;
     const own = bar.getAttribute("data-wave-open") || "";
     const task = bar.getAttribute("data-wave-task") || "";
     if (!own || !task) return;
@@ -807,6 +851,11 @@
     reportsChipHtml,
     reportRowHtml,
     reportsListHtml,
+    // The deliverables chip a task line and a wave head draw: the scope only, the rows and the glow are
+    // public/core/deliver-scopes.js's.
+    memberTaskKey,
+    deliverChipHtml,
+    waveDeliverChipHtml,
     setReports,
     openReports,
     closeReports,

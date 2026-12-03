@@ -1744,6 +1744,13 @@
        Loaded after deliverables.js and before app.js, which call them by bare name; it declares only, so that
        order costs nothing and nothing here waits on boot. -->
   <script src="/board/deliver-rows.js"></script>
+  <!-- ONE deliverables list, narrowed to a SCOPE: the board, a session, a task (assistantId#rowId) or a wave. The
+       component every surface draws - a quiet "deliverables" button with no count, a glow for what arrived since that
+       scope was last opened, and a mini copy of the header list's rows with its open and its remove - plus the per
+       scope seen marks. A card's popup reads its rows from here, a wave's task line and wave head draw the button
+       from here, and the floating panel is installed by app.js's wiring. It declares and installs nothing that reads
+       another file at load, so sitting after the list's own scripts and before app.js costs nothing. -->
+  <script src="/core/deliver-scopes.js"></script>
   <!-- The header's Clarify popup: one panel built once, the rows by state, the read of /api/clarify/history, the
        keyboard, and the place/size it remembers in localStorage. public/app.js wires the button and the outside
        press; nothing else reaches into it. -->

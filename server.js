@@ -4027,7 +4027,16 @@ jobs.releaseBrief = (opts) => {
 // DELIVERABLES button through the two routes below; the store is handed `panelTrees` for the same reason the TODO and
 // release stores are, and here it does one visible thing: a row's project/tree/branch are re-resolved at read time by
 // the six-hex tag, so an auto-rename moves the row with the tree instead of leaving it pointing at a name that is gone.
-const deliverables = new Deliverables({ file: config.deliverablesFile, log, trees: panelTrees });
+const deliverables = new Deliverables({
+  file: config.deliverablesFile,
+  log,
+  trees: panelTrees,
+  // The queues, flattened the way the wave read flattens them: a delivery carries the TASK it was made for
+  // (`assistantId#rowId`), and the same list is what the one backfill pass joins old entries against. Read lazily on
+  // the store's own schedule, never at boot: a panel with no assistant yet answers an empty list, which files
+  // nothing and leaves every entry in the board list.
+  tasks: () => queueRows(assistant, typeof assistant?.queueContext === "function" ? assistant.queueContext() : null),
+});
 jobs.deliverables = deliverables;
 
 // ---- the REVIEW LANE: what a finished run handed back, and whether the reader has checked it ---------------------
@@ -8293,9 +8302,21 @@ const server = createServer(async (req, res) => {
     if (route === "/api/deliverables/seen" && req.method === "POST") {
       if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
       const body = await readBody(req).catch(() => ({}));
-      const seen = deliverables.markSeen(body.seq);
+      // `scope` names WHICH list the reader has now seen: the board (the default, the header's watermark), a
+      // session, a task line or a wave head. The store keeps one mark per scope, so a task's open cannot clear the
+      // wave aggregate or the badge. An unknown scope is a 400 with the store's own sentence.
+      const seen = deliverables.markSeen(body.seq, { scope: body.scope ?? null });
       if (seen.error) return sendJson(res, 400, { error: seen.error });
-      return sendJson(res, 200, { ok: true, seenSeq: seen.seenSeq, seenAt: seen.seenAt, unseenCount: seen.unseenCount, moved: seen.moved });
+      return sendJson(res, 200, {
+        ok: true,
+        scope: seen.scope,
+        seq: seen.seq,
+        seenSeq: seen.seenSeq,
+        seenAt: seen.seenAt,
+        scopes: seen.scopes,
+        unseenCount: seen.unseenCount,
+        moved: seen.moved,
+      });
     }
 
     // The reader's x on a DELIVERED row: forget the row, never the file. `seq` names a row the store already has,

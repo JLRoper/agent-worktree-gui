@@ -1,0 +1,349 @@
+#!/usr/bin/env node
+// THE DELIVERABLES BUTTON, ON THE REAL PAGE, IN A REAL WAVE.
+//
+// HARNESS: LIVE GATE
+//
+//   node tools/verify-deliver-scopes.mjs [--shots <dir>]
+//
+// WHAT THIS GATE PROVES, and why each half is a measurement rather than a look:
+//
+//   1. THE BUTTON IS ON EVERY TASK LINE, QUIET, AND COUNTS NOTHING. A task with a delivery and a task with none both
+//      draw `deliverables`; the empty one is dashed (`is-none`), the one with a new row glows (`is-new`), and neither
+//      label carries a digit. The wave head draws the aggregate, with its members' task keys on it.
+//   2. THE PRESS OPENS THE MINI LIST, and it holds the delivered row with its title and its target - the header
+//      list's own row shape, not a second list.
+//   3. OPENING IS SEEING, FOR THAT SCOPE ONLY. The task's mark moves in the store, the board's watermark does NOT, and
+//      the wave head still glows. Then the wave's open moves the wave's mark and leaves the task's where it was.
+//   4. THE x REMOVES THE ROW AND LEAVES THE FILE. The store's list loses the row; the report on disk survives.
+//   5. HEALTH: zero page errors and zero console errors on the panel page.
+//
+// Sandbox only: its own config, port and state directory, one throwaway git repo it makes and removes, and an apiServer
+// pointed at a dead port. The live panel on 7331 and ~/.wag are never touched. Without Playwright the script says
+// BROWSER-NOT-RUN and exits 2 rather than passing on a half that never ran.
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { loadPlaywright, notRun, openPage, withBrowser } from "./browser.mjs";
+import { git, post, startPanel, waitForState } from "./panel-testkit.mjs";
+import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
+
+const WATCHDOG_MS = Number(process.env.PANEL_VERIFY_WATCHDOG_MS || 300_000);
+const watchdog = setTimeout(() => {
+  try {
+    process.stderr.write(`WATCHDOG: ${WATCHDOG_MS}ms elapsed without the run finishing.\n`);
+  } catch {
+    /* nothing left to do */
+  }
+  process.exit(1);
+}, WATCHDOG_MS);
+
+let failures = 0;
+let checks = 0;
+const check = (name, got, want) => {
+  checks += 1;
+  const pass = JSON.stringify(got) === JSON.stringify(want);
+  if (!pass) failures += 1;
+  console.log(`${pass ? "PASS" : "FAIL"}  ${name}${pass ? `: ${JSON.stringify(got)}` : `\n        got  ${JSON.stringify(got)}\n        want ${JSON.stringify(want)}`}`);
+};
+const ok = (name, cond, extra = "") => {
+  checks += 1;
+  if (cond) console.log(`PASS  ${name}${extra ? `: ${extra}` : ""}`);
+  else {
+    failures += 1;
+    console.log(`FAIL  ${name}${extra ? ` - ${extra}` : ""}`);
+  }
+};
+const note = (s) => console.log(`      ${s}`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const args = process.argv.slice(2);
+const shotDirArg = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : null;
+const shotsDir = shotDirArg ? path.resolve(shotDirArg) : null;
+if (shotsDir) mkdirSync(shotsDir, { recursive: true });
+
+// ---- the sandbox: one project, one tree, one wave with two tasks, one delivery ----------------------------------
+const sandbox = mkdtempSync(path.join(tmpdir(), "wag-deliver-scopes-"));
+const repos = path.join(sandbox, "repos");
+mkdirSync(repos, { recursive: true });
+const repo = path.join(repos, "scopes-gate");
+mkdirSync(path.join(repo, "docs", "reports"), { recursive: true });
+git(repo, ["init", "-q", "-b", "main"]);
+writeFileSync(path.join(repo, "README.md"), "# scopes-gate\n");
+git(repo, ["add", "-A"]);
+git(repo, ["commit", "-q", "-m", "main: the base"]);
+const tree = path.join(repo, ".worktrees", "scopes-tree");
+git(repo, ["worktree", "add", "-q", "-b", "feat/scopes-tree", tree]);
+const report = path.join(tree, "docs", "reports", "the-delivered-report.html");
+mkdirSync(path.dirname(report), { recursive: true });
+writeFileSync(report, '<!doctype html><title>The delivered report</title><h1>delivered by a run</h1>\n');
+const wavesFile = path.join(sandbox, "logs", "waves.json");
+const deliverablesFile = path.join(sandbox, "logs", "deliverables.json");
+
+const panel = await startPanel({
+  dir: sandbox,
+  config: {
+    refreshSeconds: 3600,
+    worktreeSeconds: 3600,
+    midSeconds: 3600,
+    dormantSeconds: 3600,
+    slowSeconds: 3600,
+    fetchSeconds: 3600,
+    scanMode: "all",
+    apiServer: { url: "http://127.0.0.1:9", key: "sandbox-key" },
+    wavesFile,
+    deliverablesFile,
+  },
+});
+const base = panel.base;
+const GET = async (p) => {
+  const r = await fetch(`${base}${p}`);
+  return { status: r.status, headers: r.headers, json: await r.json().catch(() => ({})) };
+};
+
+let shotNo = 0;
+const shotName = (slug) => path.join(shotsDir, `${String((shotNo += 1)).padStart(2, "0")}-${slug}.png`);
+const shotOf = async (page, slug, selector = null) => {
+  if (!shotsDir) return null;
+  const file = shotName(slug);
+  const target = selector ? page.locator(selector).first() : null;
+  if (target && (await target.count()) > 0) await target.screenshot({ path: file });
+  else await page.screenshot({ path: file });
+  note(`shot ${path.basename(file)}`);
+  return file;
+};
+
+try {
+  console.log(`sandbox: ${base}`);
+  console.log(`panel pid: ${panel.pid}`);
+
+  await waitForState(
+    base,
+    (s) => s.projects.flatMap((p) => (p.worktrees || []).map((w) => w.path)).some((p) => p.replace(/\\/g, "/").toLowerCase() === tree.replace(/\\/g, "/").toLowerCase()),
+    "the task's worktree is on the board",
+    { timeout: 120_000 },
+  );
+
+  // ---- the fixture: one initiative, one wave, two member tasks, one delivery on the first ------------------------
+  console.log("\n== seed ==");
+  check("the initiative tier leaves create free", (await post(base, "/api/settings/initiative-tier", { body: { tier: "remove" } })).status, 200);
+  const made = await post(base, "/api/initiatives", { body: { title: "Deliverables on task lines", description: "One wave, two tasks, one delivery." } });
+  check("the initiative is created", made.status, 201);
+  const initiativeId = made.json?.initiative?.id;
+  ok("the initiative has an id", Boolean(initiativeId), String(initiativeId || ""));
+
+  // The roster is seeded at boot, but a read that lands while the boot pass is still finishing can answer without
+  // it; poll the two doors that carry it rather than reading one empty answer as "no assistant exists".
+  let assistant = null;
+  for (let i = 0; i < 60 && !assistant; i += 1) {
+    const state = (await GET("/api/state")).json || {};
+    const viaState = state.assistant?.assistants?.[0];
+    const viaOwn = viaState ? null : (await GET("/api/assistant")).json?.assistant?.assistants?.[0];
+    assistant = viaState || viaOwn || null;
+    if (!assistant) await sleep(500);
+  }
+  ok("the panel seeded an assistant", Boolean(assistant?.id), String(assistant?.id || ""));
+  const withDelivery = await post(base, "/api/assistant/queue", { body: { assistantId: assistant.id, action: "add", title: "the task with a delivery", worktree: tree, project: "scopes-gate" } });
+  check("the first task is filed", withDelivery.status, 200);
+  const emptyTask = await post(base, "/api/assistant/queue", { body: { assistantId: assistant.id, action: "add", title: "the task with nothing yet", worktree: tree, project: "scopes-gate" } });
+  check("the second task is filed", emptyTask.status, 200);
+  const queue = (await GET(`/api/assistant/queue?assistantId=${assistant.id}`)).json?.queue?.tasks || [];
+  const filled = queue.find((t) => t.title === "the task with a delivery");
+  const quiet = queue.find((t) => t.title === "the task with nothing yet");
+  ok("both filed tasks are in the queue", Boolean(filled?.id && quiet?.id), `${filled?.id} / ${quiet?.id}`);
+  const thread = "scopes-gate-thread";
+
+  const queueFile = path.join(sandbox, "logs", "assistants", assistant.id, "queue.json");
+  const queued = readQueueFile(queueFile);
+  if (queued.error) throw new Error(`the queue cannot be read: ${queued.error}`);
+  writeQueueFile(
+    queueFile,
+    queued.tasks.map((t) => (t.id === filled.id || t.id === quiet.id ? { ...t, thread, waveId: "wave_01" } : t)),
+    queued.nextId,
+  );
+  writeFileSync(
+    wavesFile,
+    `${JSON.stringify(
+      {
+        version: 1,
+        byInitiative: {
+          [initiativeId]: [{ id: "wave_01", initiativeId, position: 1, title: "Deliverables on a row", entryGate: { check: "clean" }, exitGate: null, template: null, auto: false }],
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+  // The delivery the run recorded: one row, already carrying the task key the harvest writes.
+  const key = `${assistant.id}#${filled.id}`;
+  writeFileSync(
+    deliverablesFile,
+    `${JSON.stringify(
+      {
+        version: 1,
+        nextSeq: 4,
+        seenSeq: 0,
+        scopes: {},
+        entries: [
+          {
+            seq: 3,
+            kind: "file",
+            target: report.replace(/\\/g, "/"),
+            title: "The delivered report",
+            at: new Date().toISOString(),
+            project: "scopes-gate",
+            treePath: tree.replace(/\\/g, "/"),
+            thread,
+            jobId: "run-scopes-gate",
+            task: key,
+            agent: "the gate",
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+
+  const seeded = await GET("/api/deliverables");
+  check("the store answers the seeded row", seeded.json?.entries?.length, 1);
+  check("the row carries its assistant-qualified task", seeded.json?.entries?.[0]?.task, key);
+
+  const playwright = loadPlaywright();
+  if (!playwright) {
+    console.log(notRun("the deliverables button on a wave's task lines", "playwright is not installed for this node (see tools/browser.mjs)"));
+    failures += 1;
+  } else {
+    await withBrowser(
+      async ({ context, page, pageErrors, consoleErrors }) => {
+        await openPage(page, base, { selector: "#projects" });
+        const open = await page.evaluate(() => {
+          const el = document.getElementById("assistant");
+          return Boolean(el) && !el.hidden && getComputedStyle(el).display !== "none";
+        });
+        if (!open) await page.click("#btn-assistant");
+        await page.waitForSelector("#assistant:not([hidden])", { timeout: 20_000 });
+        await page.click('#as-tabs [data-as-tab="initiatives"]');
+        await page.waitForSelector("#as-initiatives:not(.hidden)", { timeout: 20_000 });
+        await page.waitForSelector("#as-initiatives .init-card", { timeout: 30_000 });
+        await page.click("#as-initiatives .init-card .init-head-btn");
+        await page.waitForSelector("#as-initiatives .init-card .init-wavefold", { timeout: 20_000 });
+
+        const filledChip = `#as-initiatives [data-wave-member="${filled.id}"] [data-deliver-scope="task:${key}"]`;
+        const quietChip = `#as-initiatives [data-wave-member="${quiet.id}"] [data-deliver-scope="task:${assistant.id}#${quiet.id}"]`;
+        const headChip = `#as-initiatives [data-deliver-scope="wave:wave_01"]`;
+        console.log("\n== the buttons ==");
+        await page.waitForSelector(filledChip, { timeout: 20_000 });
+        await page.waitForSelector(quietChip, { timeout: 20_000 });
+        await page.waitForSelector(headChip, { timeout: 20_000 });
+        const chips = await page.evaluate(
+          ({ filledChip, quietChip, headChip }) => {
+            const read = (selector) => {
+              const el = document.querySelector(selector);
+              if (!el) return null;
+              return {
+                text: el.textContent.trim(),
+                classes: el.className,
+                label: el.getAttribute("aria-label"),
+                tasks: el.getAttribute("data-deliver-tasks"),
+                onMember: Boolean(el.closest(".wave-member")),
+                onHead: Boolean(el.closest(".wave-head")),
+              };
+            };
+            return { filled: read(filledChip), quiet: read(quietChip), head: read(headChip) };
+          },
+          { filledChip, quietChip, headChip },
+        );
+        ok("the task with a delivery draws its button", Boolean(chips.filled), JSON.stringify(chips.filled));
+        ok("the button sits on its task line", chips.filled?.onMember === true, String(chips.filled?.onMember));
+        check("it glows: a row arrived after the mark", /is-new/.test(chips.filled?.classes || ""), true);
+        check("its label is one word", chips.filled?.text, "deliverables");
+        ok("and the label carries no count", !/\d/.test(chips.filled?.text || ""), chips.filled?.text || "");
+        ok("the task with nothing still draws its button", Boolean(chips.quiet), JSON.stringify(chips.quiet));
+        check("quiet: dashed, not glowing", /is-none/.test(chips.quiet?.classes || ""), true);
+        check("the quiet label is the same word", chips.quiet?.text, "deliverables");
+        ok("the quiet label carries no count", !/\d/.test(chips.quiet?.text || ""), chips.quiet?.text || "");
+        ok("the aggregate is at the wave head", chips.head?.onHead === true, JSON.stringify(chips.head));
+        ok("the aggregate names its members' task keys", String(chips.head?.tasks || "").includes(key), String(chips.head?.tasks || ""));
+        check("the aggregate carries no count either", chips.head?.text, "deliverables");
+        await shotOf(page, "the-buttons-on-the-wave", "#as-initiatives .init-wavefold");
+
+        console.log("\n== the task's list ==");
+        await page.click(filledChip);
+        await page.waitForSelector("#ds-pop:not([hidden])", { timeout: 10_000 });
+        await page.waitForSelector(`#ds-pop [data-scope-seq="3"]`, { timeout: 10_000 });
+        const panel = await page.evaluate(() => {
+          const pop = document.getElementById("ds-pop");
+          const row = pop.querySelector('[data-scope-seq="3"]');
+          return {
+            head: pop.querySelector(".ds-head")?.textContent.trim() || "",
+            title: row?.querySelector(".ds-title")?.textContent.trim() || "",
+            target: row?.querySelector(".ds-target")?.textContent.trim() || "",
+            openAttr: row?.querySelector(".ds-title")?.getAttribute("data-scope-open") || "",
+            forgetAttr: row?.querySelector(".ds-forget, [data-scope-forget]")?.getAttribute("data-scope-forget") || "",
+            rows: pop.querySelectorAll("[data-scope-seq]").length,
+          };
+        });
+        check("the list holds the one delivered row", panel.rows, 1);
+        check("the row is the header list's row: the delivered title", panel.title, "The delivered report");
+        check("it names the target", panel.target, "docs/reports/the-delivered-report.html");
+        check("its open control names the row", panel.openAttr, "3");
+        check("its remove control names the row", panel.forgetAttr, "3");
+        await shotOf(page, "the-task-list", "#ds-pop");
+
+        await sleep(400);
+        const afterTask = await GET("/api/deliverables");
+        check("opening the task moved the task's mark", afterTask.json?.scopes?.[`task:${key}`]?.seq, 3);
+        check("and did NOT move the board's watermark", afterTask.json?.seenSeq, 0);
+        ok("the wave's mark is still absent", !afterTask.json?.scopes?.["wave:wave_01"], JSON.stringify(afterTask.json?.scopes || {}));
+        const stillGlows = await page.evaluate((sel) => document.querySelector(sel)?.className || "", filledChip);
+        ok("the task's own glow cleared", !/is-new/.test(stillGlows), stillGlows);
+        const headStillGlows = await page.evaluate((sel) => document.querySelector(sel)?.className || "", headChip);
+        ok("the wave head still glows", /is-new/.test(headStillGlows), headStillGlows);
+
+        console.log("\n== the wave's list ==");
+        await page.click(headChip);
+        await page.waitForSelector("#ds-pop:not([hidden])", { timeout: 10_000 });
+        await page.waitForSelector(`#ds-pop [data-scope-seq="3"]`, { timeout: 10_000 });
+        await sleep(400);
+        const afterWave = await GET("/api/deliverables");
+        check("opening the wave moved the wave's mark", afterWave.json?.scopes?.["wave:wave_01"]?.seq, 3);
+        check("the task's mark is where it was", afterWave.json?.scopes?.[`task:${key}`]?.seq, 3);
+        check("the board's watermark is where it was", afterWave.json?.seenSeq, 0);
+
+        console.log("\n== the remove ==");
+        await page.click(`#ds-pop [data-scope-forget="3"]`);
+        await page.waitForSelector(`#ds-pop [data-scope-forget-yes="3"]`, { timeout: 10_000 });
+        await page.click(`#ds-pop [data-scope-forget-yes="3"]`);
+        await page.waitForFunction(() => !document.querySelector('#ds-pop [data-scope-seq="3"]'), { timeout: 10_000 });
+        const after = await GET("/api/deliverables");
+        check("the store no longer carries the row", after.json?.entries?.length, 0);
+        ok("the report on disk survived the press", existsSync(report), report);
+
+        console.log("\n== health ==");
+        check("no page error was raised", pageErrors.length, 0);
+        check("no console error was raised", consoleErrors.length, 0);
+      },
+    ).catch((err) => {
+      failures += 1;
+      console.log(`FAIL  the browser half could not run: ${String((err && err.message) || err)}`);
+    });
+  }
+} finally {
+  await panel.stop();
+  if (!shotsDir) {
+    try {
+      rmSync(sandbox, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      /* a held git handle on Windows; the OS temp is throwaway */
+    }
+  } else {
+    note(`sandbox kept for the screenshots: ${sandbox}`);
+  }
+  clearTimeout(watchdog);
+}
+
+console.log(`\n-- ${checks} checks, ${failures} failed`);
+process.exit(failures ? 1 : 0);

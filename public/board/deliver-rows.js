@@ -134,6 +134,13 @@ function deliverMarkSeen() {
       }
       deliver.unseen = deliverUnseenCount();
       paintDeliverBadge();
+      // The board's mark is the header badge's; the narrowed lists keep their own. Publishing the answer keeps every
+      // other chip's glow exactly where it was.
+      try {
+        window.wtDeliverScopes?.setMarks(d.scopes, deliver.seenSeq, deliver.seenAt);
+      } catch {
+        /* the header badge is painted either way */
+      }
       return true;
     } catch (e) {
       deliver.seenPosted = 0;
@@ -235,6 +242,19 @@ async function deliverFetch({ quiet = false } = {}) {
     if (Number.isFinite(serverSeen)) deliver.serverSeen = serverSeen;
     deliver.seenSeq = Math.max(Number(deliver.seenSeq) || 0, Number(deliver.serverSeen) || 0);
     deliver.unseen = deliverUnseenCount();
+    // EVERY narrowed list on the page is drawn from this ONE read: a card's popup, a wave's task line, the wave head.
+    // Publishing the rows and the per-scope marks here is what lets a quiet button on a task line gain its glow, and
+    // a wave head its aggregate, without a second fetch of its own.
+    try {
+      window.wtDeliverScopes?.setList({
+        entries: deliver.entries,
+        seenSeq: deliver.seenSeq,
+        seenAt: deliver.seenAt,
+        scopes: d.scopes || {},
+      });
+    } catch {
+      /* a page whose scopes module failed to load still paints the header list */
+    }
     deliver.loading = false;
     deliver.error = "";
     if (quiet) {
