@@ -18,7 +18,7 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const region = sliceRegion(src, "turn origin");
 // Name the anchor inside the region before asserting on it: a failure then says the code left its section rather
 // than that a class vanished.
-assert.match(region, /function messageHtml\(turn\) \{/, "messageHtml is not in the turn origin section");
+assert.match(region, /function turnSource\(turn\) \{/, "turnSource is not in the turn origin section");
 assert.match(region, /function messagePromptText\(text, turn\) \{/, "messagePromptText is not in the turn origin section");
 
 // displayPrompt and the head's inline line live below the region; both are read from the file rather than copied,

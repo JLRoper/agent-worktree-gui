@@ -15,9 +15,9 @@
 //   the fold book's names     turnKey, turnIsOpen and toggleTurn: the three names this renderer has always used,
 //                             answered by public/core/turn-fold.js, which the assistant's own card reads too, so a
 //                             turn cannot be open in one file's answer and shut in the other's.
-//   the head's chips          the watchdog chip (isWatchdogTurn, watchdogHtml, watchdogPromptText), the origin
-//                             chips (originHtml and originAttributionHtml: assistant reply, wake, spawn, row
-//                             refresh, subagent delivery) and sessionReplacedHtml.
+//   the head's chips          turnSource, the one derivation every chip on a head comes from, and originHtml the
+//                             head draws it with; watchdogPromptText and messagePromptText drop an opener, and
+//                             sessionReplacedHtml says a turn had to move to a new gateway session.
 //   the head and its          turnHead, the inline prompt it carries (inlinePrompt, displayPrompt and the
 //   shut forms                attachment paragraph it strips), turnAttachmentsHtml, and the two ways a turn is
 //                             drawn shut: the peek (turnPeekLine, firstSentence, peekHtml, refreshTurnPeek) and
@@ -124,23 +124,40 @@ function toggleTurn(key) {
 // A turn the reader did not start: it answers a delivery, and the head should say which. One child names itself;
 // several are listed in the tooltip, in the same order the collect prompt numbered them.
 //
-// The panel's watchdog starts a turn with its own announcement AS the prompt ("Watchdog: LONG RUN …"), so the
-// head names the watchdog in a chip and the request under it drops the same two words. The chip is dark, not
-// the purple an assistant's attribution wears: the panel reporting a run is not a reply in the conversation.
+// THE ONE DERIVATION OF A TURN'S SOURCE. Every chip on a turn head comes from the turn's own `origin` record and
+// from nothing else, so a turn can never wear two chips and a turn with no origin wears none. The prompt text
+// decides neither the chip nor whether the head drops an opener.
+//
+// The kinds the store writes, and the word each one draws:
+//   watchdog            the panel's sentry announced a run: "watchdog", in the dark box.
+//   assistant-wake      the assistant woke itself. lib/assistant/wakes.js starts the reason with the source in
+//                       square brackets ([cadence], [queuesweep], [watch], [question], [watchdog]), so that bracket
+//                       is the source: "cadence", "sweep", "watch", "question", "watchdog". A bracket this page does
+//                       not know reads "assistant", which is true, rather than a guessed word.
+//   assistant-message   another assistant's message started the turn: the sender's own name (Director, Assistant #2).
+//   assistant-reply     by "reader" is a turn the reader typed, and it is left bare; by the assistant reads "assistant".
+//   assistant-spawn     the assistant cut a tree and started the turn: "assistant", with the tree in the tooltip.
+//   row-refresh         the refresh press on a worktree row: "assistant", with what it found in the tooltip.
+//   subagent-delivery   a subagent's result started the turn: "from subagent #N".
+// Anything else, and any turn with no origin at all, draws nothing: an absent record is not evidence for a word.
 const WATCHDOG_PROMPT_PREFIX = "Watchdog: ";
-const WATCHDOG_TITLE = "the panel's watchdog — a turn the sentry started when it found a run worth reporting";
-function isWatchdogTurn(turn) {
-  return Boolean(turn) && String(turn.prompt || "").startsWith(WATCHDOG_PROMPT_PREFIX);
-}
-// Same box as `.turn-origin` (size, radius, padding); only the colours differ, in public/style.css.
-function watchdogHtml(turn) {
-  if (!isWatchdogTurn(turn)) return "";
-  return ` <span class="turn-origin is-watchdog mono" title="${esc(WATCHDOG_TITLE)}">watchdog</span>`;
-}
+const WATCHDOG_TITLE = "the panel's watchdog: a turn the sentry started when it found a run worth reporting";
+// The bracket lib/assistant/wakes.js writes in front of a wake's reason, and the short word each one draws.
+const WAKE_TAG = /^\[([a-z0-9_-]+)\]/i;
+const WAKE_SOURCE_WORDS = new Map([
+  ["cadence", "cadence"],
+  ["queuesweep", "sweep"],
+  ["watch", "watch"],
+  ["question", "question"],
+  ["watchdog", "watchdog"],
+]);
 // The prompt the head shows, minus the sentry's own opener: the chip already carries it, and repeating it costs
-// the reader the first words of the request in a head that is one line long.
-function watchdogPromptText(text) {
+// the reader the first words of the request in a head that is one line long. Only a turn whose ORIGIN is the
+// watchdog loses the opener, so a reader's request that happens to begin with the same words keeps them.
+function watchdogPromptText(text, turn = null) {
   const s = String(text || "");
+  const source = turnSource(turn);
+  if (!source || source.word !== "watchdog") return s;
   return s.startsWith(WATCHDOG_PROMPT_PREFIX) ? s.slice(WATCHDOG_PROMPT_PREFIX.length) : s;
 }
 // A turn another assistant's message started. The store writes its line as "message from <name>: <request>", so
@@ -156,15 +173,6 @@ function messageOrigin(turn) {
 function messageSenderName(o) {
   return String(o.name || o.from || "another assistant");
 }
-function messageHtml(turn) {
-  const o = messageOrigin(turn);
-  if (!o) return "";
-  const name = messageSenderName(o);
-  const id = String(o.id || o.from || "");
-  const thread = String(o.thread || turn.thread || "");
-  const title = `started by a message from ${name}${id && id !== name ? ` (${id})` : ""}${thread ? ` on thread ${thread}` : ""}`;
-  return ` <span class="turn-origin mono" title="${esc(title)}">${esc(name)}</span>`;
-}
 // The prompt the head shows, minus the sender's opener: the chip already carries the name, and the request is what
 // the head's one line is for. Only a turn whose origin says a message started it is stripped, so a reader's own
 // request that happens to begin with the same words keeps them.
@@ -177,38 +185,46 @@ function messagePromptText(text, turn) {
   const m = /^message from [^:\n]+: /.exec(s);
   return m ? s.slice(m[0].length) : s;
 }
-// The head's chips, in the order they are drawn: who started the turn, then what the turn's own record adds.
-function originHtml(turn) {
-  if (!turn) return "";
-  return watchdogHtml(turn) + originAttributionHtml(turn);
-}
-function originAttributionHtml(turn) {
-  const o = turn.origin;
-  // A message another assistant sent into this thread. Its own chip, before the kinds below, because the sender is
-  // the answer to "who started this turn" — the same question the watchdog chip answers for the sentry.
-  if (o && o.kind === "assistant-message") return messageHtml(turn);
-  // A turn the panel assistant caused: it wrote a reply into this thread, or it woke itself about something.
-  // Saying so on the turn head is the difference between "the agent suddenly changed course" and a move the
-  // reader can trace back to the alert that prompted it.
-  if (o && o.kind === "assistant-reply") {
-    const how = o.by === "reader" ? "sent from the assistant panel" : "written by the assistant";
-    return ` <span class="turn-origin mono" title="${esc(how)}${o.autonomy ? ` · autonomy: ${esc(o.autonomy)}` : ""}">\u21b3 ${esc(o.by === "reader" ? "from the assistant panel" : "from the assistant")}</span>`;
+// WHAT THE HEAD SHOULD SAY about where this turn came from, or null when it should say nothing. This is the only
+// reader of `turn.origin` that draws a chip; the record's kinds and the word each draws are listed at the top of
+// this section, and an unrecognised kind is treated as no record at all rather than guessed at.
+function turnSource(turn) {
+  const o = turn && turn.origin;
+  if (!o || !o.kind) return null;
+  const autonomy = o.autonomy ? ` · autonomy: ${o.autonomy}` : "";
+  if (o.kind === "watchdog") {
+    return { word: "watchdog", dark: true, title: `${WATCHDOG_TITLE}${o.reason ? `: ${o.reason}` : ""}${autonomy}` };
   }
-  if (o && o.kind === "assistant-wake") {
-    return ` <span class="turn-origin mono" title="${esc(o.reason || "the assistant woke itself")}">\u21b3 assistant woke itself</span>`;
+  if (o.kind === "assistant-wake") {
+    const tag = WAKE_TAG.exec(String(o.reason || "").trim());
+    const word = (tag && WAKE_SOURCE_WORDS.get(tag[1].toLowerCase())) || "assistant";
+    return { word, dark: word === "watchdog", title: String(o.reason || "the assistant woke itself") + autonomy };
   }
-  if (o && o.kind === "assistant-spawn") {
+  if (o.kind === "assistant-message") {
+    const name = messageSenderName(o);
+    const id = String(o.id || o.from || "");
+    const thread = String(o.thread || turn.thread || "");
+    const title = `started by a message from ${name}${id && id !== name ? ` (${id})` : ""}${thread ? ` on thread ${thread}` : ""}`;
+    return { word: name, title };
+  }
+  if (o.kind === "assistant-reply") {
+    // A turn the reader typed is bare: the reader knows it was his, and a chip on it would only be noise.
+    if (o.by === "reader") return null;
+    return { word: "assistant", title: `written by the assistant${autonomy}` };
+  }
+  if (o.kind === "assistant-spawn") {
     const where = o.project ? `a worktree cut in ${o.project}` : "a directory that already existed";
     // A SPAWN IN name that had to be resolved to a real tree: the panel says which one it picked here, because
     // a chip that only says "the assistant started this" hides the one fact that was in doubt.
-    const fit = o.resolvedPath ? ` — ${o.resolvedFrom} had been renamed, resolved to ${o.resolvedPath} (${o.resolvedHow || "matched"})` : "";
-    return ` <span class="turn-origin mono" title="${esc(where)}${esc(fit)}">\u21b3 started by the assistant</span>`;
+    const fit = o.resolvedPath ? `; ${o.resolvedFrom} had been renamed, resolved to ${o.resolvedPath} (${o.resolvedHow || "matched"})` : "";
+    return { word: "assistant", title: `${where}${fit}${autonomy}` };
   }
-  if (o && o.kind === "row-refresh") {
+  if (o.kind === "row-refresh") {
     const what = Array.isArray(o.evidence) && o.evidence.length ? o.evidence.join(" · ") : "nothing that moved";
-    return ` <span class="turn-origin mono" title="${esc(`started by the ⟳ on this worktree's row to double-check the TODO, the description and the merge state — what it found: ${what}`)}">\u21b3 from the row's ⟳</span>`;
+    const title = `started by the refresh press on this worktree's row to double-check the TODO, the description and the merge state; what it found: ${what}`;
+    return { word: "assistant", title };
   }
-  if (!o || o.kind !== "subagent-delivery") return "";
+  if (o.kind !== "subagent-delivery") return null;
   const subs = Array.isArray(o.subagents) ? o.subagents : [];
   const one = subs.length === 1 ? subs[0] : null;
   const list = subs.map((s) => `#${s.index} ${s.title || "(untitled)"}`).join("\n");
@@ -216,7 +232,17 @@ function originAttributionHtml(turn) {
   const title = subs.length
     ? `this turn was started by the delivery of:\n${list}`
     : "this turn was started by a subagent delivery";
-  return ` <span class="turn-origin mono" title="${esc(title)}">\u21b3 ${esc(text)}</span>`;
+  return { word: text, title };
+}
+// One chip, in the box the head has always used. The dark variant is the watchdog's alone: the panel reporting a run
+// is not a reply in the conversation, and the colour says so before the word is read.
+function sourceChipHtml(source) {
+  if (!source) return "";
+  return ` <span class="turn-origin${source.dark ? " is-watchdog" : ""} mono" title="${esc(source.title)}">${esc(source.word)}</span>`;
+}
+// The head's chip: exactly one, from turnSource, or nothing at all.
+function originHtml(turn) {
+  return sourceChipHtml(turnSource(turn));
 }
 // ---- end turn origin -----------------------------------------------------------------------
 
@@ -261,7 +287,7 @@ function inlinePrompt(turn, inline) {
 // that paragraph is stripped before the prompt is drawn.
 const ATTACH_BLOCK_RE = /(?:\r?\n){1,2}Attachment: [^\n]*? — (?:read_file it|use vision_analyze on it) before answering\./g;
 function displayPrompt(text, turn = null) {
-  return messagePromptText(watchdogPromptText(String(text || "").replace(ATTACH_BLOCK_RE, "")).trim(), turn).trim();
+  return messagePromptText(watchdogPromptText(String(text || "").replace(ATTACH_BLOCK_RE, ""), turn).trim(), turn).trim();
 }
 
 // What the reader attached to this turn, under its prompt: a link to the file, no x (the file is
