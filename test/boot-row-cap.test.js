@@ -181,6 +181,7 @@ test("a cached boot skips the meta walk and refreshes the header one tick at a t
     localMain: "abc1234",
     mainAhead: 0,
     mainBehind: 0,
+    metaAt: new Date().toISOString(),
   });
   store.seedCached({
     project: PROJECT.name,
@@ -196,9 +197,21 @@ test("a cached boot skips the meta walk and refreshes the header one tick at a t
   assert.equal(metaCalls.length, 0, "the boot took the cached meta, not the pool");
   assert.equal(scheduler.metaStale.has(PROJECT.name), true, "the project is queued for a background refresh");
 
+  let flushes = 0;
+  scheduler.onProjectMeta = () => {
+    flushes += 1;
+  };
   await scheduler.refreshBootMeta();
   assert.equal(metaCalls.length, 1, "one tick refreshed exactly one project");
   assert.equal(scheduler.metaStale.size, 0);
   assert.equal(store.projects.get(PROJECT.name).remoteTip, "d55e04d", "the fresh tip is patched");
+  assert.equal(flushes, 1, "the refreshed meta asks the tree cache to persist");
+
+  // An aged cached meta is not trusted: the next boot walks it in full instead of serving a week-old tip.
+  store.patchProject(PROJECT.name, { metaAt: new Date(Date.now() - 2 * 86_400_000).toISOString() });
+  metaCalls.length = 0;
+  await scheduler.fullPassProject(PROJECT, { boot: true, rows: true, fetch: false });
+  assert.equal(metaCalls.length, 1, "an aged meta falls back to the full walk");
+  assert.equal(scheduler.metaStale.has(PROJECT.name), false, "a full walk is not queued for refresh");
 });
 
