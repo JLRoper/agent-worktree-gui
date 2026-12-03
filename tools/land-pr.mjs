@@ -416,6 +416,51 @@ export function releaseCount(text) {
   return m ? Number(m[1]) : null;
 }
 
+// The one line worth repeating out of a tool's output, with the long dash these tools print turned into a plain
+// one: this file's own sentences carry no long dash, and a reader should not see two spellings of one separator.
+const plainDash = (text) => String(text || "").split(DASHED).join("-");
+
+// What a failed step said, in one line: the sentence a tool or a node process named its failure in ("land: ...",
+// "Error: ...", "fatal: ..."), else the first thing it printed, else node's own message. Stack frames are never
+// repeated - they are exactly why a thrown step reads as noise instead of a next move.
+function failureLine(e) {
+  const lines = `${(e && e.stdout) || ""}\n${(e && e.stderr) || ""}`
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const named = lines.find((line) => /^(?:[A-Za-z_$][\w.$]*Error:|land:|changelog:|fatal:)/.test(line));
+  const picked = named || lines[0] || String((e && e.message) || e || "").split("\n")[0] || "unknown error";
+  return plainDash(picked.replace(/^(?:land|changelog):\s*/, ""));
+}
+
+// The line that names the changelog's state, taken from what `tools/land.mjs --check` printed: its file line when
+// it has one ("CHANGELOG.md is current" or "CHANGELOG.md is stale - it would add v1.2.3"), and its first line when
+// it refused before naming the file. Pure, so the reading is pinned without running a repository.
+export function changelogLine(text) {
+  const lines = String(text || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const named = lines.find((line) => /CHANGELOG\.md is (current|stale)/.test(line));
+  return plainDash((named || lines[0] || "").replace(/^(?:land|changelog):\s*/, ""));
+}
+
+// The changelog, judged by the tool that owns the judgement: tools/land.mjs --check renders in memory and writes
+// nothing, so the landing's own gate and this judge answer from one implementation and cannot disagree about the
+// same history. A failure is the tool's sentence and its exit code, never a stack trace.
+function judgeChangelog(primary) {
+  try {
+    const out = run(process.execPath, [path.join(primary, "tools", "land.mjs"), "--check", "--no-fetch"], {
+      cwd: primary,
+      timeout: 600000,
+    });
+    return { ok: true, count: releaseCount(out), line: changelogLine(out) };
+  } catch (e) {
+    const text = `${e.stdout || ""}\n${e.stderr || ""}`;
+    return { ok: false, count: null, line: changelogLine(text) || failureLine(e) };
+  }
+}
+
 // The primary checkout: `git worktree list` names it first, always, from whichever tree asks. A linked tree
 // renders its own branch's shas, so the render has to happen there, not here.
 export function primaryCheckout(root) {
@@ -562,11 +607,53 @@ function main(argv) {
       `land-pr: PR #${pr.number} reads ${pr.state || "unknown"}${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""}, mergeable ${read.mergeable}, mergeStateStatus ${read.mergeStateStatus}`,
     );
     console.log(`land-pr: primary checkout ${primary} is on ${primaryBranch || "a detached HEAD"}, ${ahead} ahead and ${behind} behind ${baseRef}`);
-    console.log(`land-pr: ${plan.action === "refuse" ? "refused" : "would proceed"} - ${plan.why}`);
+    if (plan.action === "refuse") {
+      console.log(`land-pr: refused - ${plan.why}`);
+      if (tagRead.note) console.log(`land-pr: ${tagRead.note}`);
+      return 1;
+    }
     if (tagRead.note) console.log(`land-pr: ${tagRead.note}`);
-    if (bump.action === "move") console.log(`land-pr: ${bump.why} (--check writes nothing)`);
-    else if (bump.action === "unknown") console.log(`land-pr: the number was not judged - ${bump.why}`);
-    return plan.action === "refuse" ? 1 : 0;
+
+    // THE NUMBER. A MERGED pull request has already spent its number: the "move" the landing would have made is the
+    // record of what it did, never a step still owed, so it must not read as one here. Only an unmerged PR is told
+    // that its number would move.
+    if (bump.action === "move" && pr.merged) {
+      console.log(`land-pr: the branch's number ${bump.from} is already on ${baseRef} - the landing spent it, so there is nothing to move`);
+    } else if (bump.action === "move") {
+      console.log(`land-pr: ${bump.why} (--check writes nothing)`);
+    } else if (bump.action === "unknown") {
+      console.log(`land-pr: the number was not judged - ${bump.why}`);
+    }
+
+    // THE RENDER, judged on the tree the landing renders in. This is the state a landing leaves behind, so it is the
+    // half of the verdict that can tell a finished landing from one whose render is still owed: a MERGED PR whose
+    // checkout carries the merge and whose changelog is current is DONE and reads clean, and a MERGED PR whose file
+    // is not current fails the check by name. Before the merge the file is expected to lag (the landing renders it
+    // at the merged tip), so there it is reported and does not fail anything.
+    const render = judgeChangelog(primary);
+    const renderLine = render.ok
+      ? `land-pr: the changelog is current${render.count === null ? "" : ` - ${render.count} releases`}`
+      : `land-pr: the changelog is not current - ${render.line}`;
+    if (pr.merged && !render.ok) console.error(renderLine);
+    else console.log(renderLine);
+
+    if (!pr.merged) {
+      console.log(`land-pr: would proceed - ${plan.why}`);
+      return 0;
+    }
+    const owed = [];
+    if (behind > 0) owed.push(`the checkout is ${behind} commit${behind === 1 ? "" : "s"} behind ${baseRef}, so the fast-forward is owed`);
+    if (!render.ok) owed.push("the render is owed");
+    if (owed.length) {
+      console.error(
+        `land-pr: not done - PR #${pr.number} is MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""}, but ${owed.join("; ")}; run npm run land:pr to finish it`,
+      );
+      return 1;
+    }
+    console.log(
+      `land-pr: done - PR #${pr.number} is MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""}, the checkout carries it and the changelog is current; nothing is left to land`,
+    );
+    return 0;
   }
 
   if (plan.action === "refuse") {

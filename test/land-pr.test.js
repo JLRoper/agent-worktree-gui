@@ -13,7 +13,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { landPrPlan, mergeRead, parseArgs, primaryCheckout, readPullRequest, rebaseRefused, releaseCount, verifyMergedTree } from "../tools/land-pr.mjs";
+import { changelogLine, landPrPlan, mergeRead, parseArgs, primaryCheckout, readPullRequest, rebaseRefused, releaseCount, verifyMergedTree } from "../tools/land-pr.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
 const CR = String.fromCharCode(13);
@@ -63,6 +63,20 @@ test("releaseCount reads the count out of the line the check prints, and invents
   assert.equal(releaseCount(`changelog: CHANGELOG.md is current ${DASH} 445 releases`), 445);
   assert.equal(releaseCount("changelog: CHANGELOG.md is out of date"), null);
   assert.equal(releaseCount(""), null);
+});
+
+test("changelogLine reads the file's own line out of the check's output, with no long dash left in it", () => {
+  assert.equal(
+    changelogLine(`land: rendered CHANGELOG.md ${DASH} 445 releases\nchangelog: CHANGELOG.md is current ${DASH} 445 releases\n`),
+    "CHANGELOG.md is current - 445 releases",
+  );
+  assert.equal(
+    changelogLine(`land: CHANGELOG.md is stale ${DASH} it would add v1.2.3\nland: run npm run land on main after the merge`),
+    "CHANGELOG.md is stale - it would add v1.2.3",
+  );
+  // A refusal that never named the file still has a sentence worth repeating.
+  assert.equal(changelogLine(`land: refused ${DASH} this render names 1 commit main does not carry`), "refused - this render names 1 commit main does not carry");
+  assert.equal(changelogLine(""), "");
 });
 
 const ok = {
@@ -431,6 +445,55 @@ test("--check refuses a CONFLICTING PR by the field it read, before any merge is
     } finally {
       box.done();
     }
+  }
+});
+
+test("--check reads a freshly landed tree as done: the render the landing just pushed is current, not owed", () => {
+  const box = sandbox();
+  try {
+    const landed = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    assert.equal(landed.status, 0, `${landed.stdout}${landed.stderr}`);
+    const head = git(box.work, ["rev-parse", "HEAD"]);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), head, "the landing pushed its render");
+
+    const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    // The state every landing leaves: merged, fast-forwarded, rendered. It must read finished, with no render
+    // demanded and no number told to move - the two lines that made a good landing look unfinished.
+    assert.match(text, /the changelog is current - 2 releases/);
+    assert.match(text, /done - PR #7 is MERGED at [0-9a-f]{7}, the checkout carries it and the changelog is current; nothing is left to land/);
+    assert.doesNotMatch(text, /the render is owed|must move|not current|would proceed/, text);
+
+    // The judge wrote nothing and merged nothing: the tip, the file and the call log are the landing's.
+    assert.equal(git(box.work, ["rev-parse", "HEAD"]), head);
+    assert.equal(git(box.work, ["status", "--porcelain", "-uno"]), "");
+    assert.equal(box.calls().filter((l) => l.startsWith("pr merge")).length, 1, "the judge merges nothing");
+  } finally {
+    box.done();
+  }
+});
+
+test("--check fails a landed PR whose render is really missing, and names the render as owed", () => {
+  const box = sandbox();
+  try {
+    const landed = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    assert.equal(landed.status, 0, `${landed.stdout}${landed.stderr}`);
+    // The damage a landing that died before its render leaves: the merge is on main, the render commit is not.
+    // Dropping it from the checkout AND from the remote is what makes this a missing render rather than a
+    // fast-forward that is merely behind.
+    git(box.work, ["reset", "-q", "--hard", "HEAD~1"]);
+    git(box.work, ["push", "-q", "--force", "origin", "main"]);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "HEAD"]));
+
+    const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    assert.match(text, /the changelog is not current - CHANGELOG\.md is stale/);
+    assert.match(text, /not done - PR #7 is MERGED at [0-9a-f]{7}, but the render is owed; run npm run land:pr to finish it/);
+    assert.doesNotMatch(text, /nothing is left to land/, text);
+  } finally {
+    box.done();
   }
 });
 
