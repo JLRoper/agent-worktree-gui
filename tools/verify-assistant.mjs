@@ -1,11 +1,14 @@
-// Exercises the assistant's sentry and action gating without a gateway, a browser or a git repo.
+// Exercises the assistant's sentry and action gating without a gateway or a browser.
 //
 //   node tools/verify-assistant.mjs
 //
 // Every rule is fed a fabricated job summary of the same shape jobs.summary() emits, and the assertions
 // are about what the sentry decided: which alert fired, once, with which evidence, and whether a draft
 // was sent or only offered. The point is that the detection logic is testable at all - it reads the
-// board, so a fake board is a faithful input.
+// board, so a fake board is a faithful input. One section is the exception to the fabricated paths: the
+// TO delivery asks lib/own-tree.js whether the thread's tree is a tree of its own, so that section drives
+// a scratch repository (see "the one real tree a TO needs" below) and everything else stays on the board.
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -105,6 +108,28 @@ const make = (settings = {}, reuseFile = null) =>
     onLog: (m) => console.log("   log:", m),
     ...settings,
   });
+
+// ---- the one real tree a TO needs ----------------------------------------------------------------------------
+// A TO is not delivered by the sentry: `answerThread` takes it, and since "a reply never starts a run in a tree that
+// is not its own" it first asks lib/own-tree.js `replyTree` WHERE the reply would run. A record whose cwd is not a
+// tree of its own is refused by name there, before `jobs.create` is ever called. Every other section is fed the
+// fake job()'s fabricated cwd on purpose - its assertions are about the board, not the disk - but the delivery section
+// is the one that reads the disk. Fed the fabricated path it was refused before the stubbed store saw it, so
+// `created.length` stayed 0 and this gate went red on main (row 910) while the loop sections stayed green.
+//
+// The smallest fixture that satisfies the guard is a real repository, so this is one: a scratch repo inside the
+// harness's own temp dir. No commit is needed - `ownTree` only asks git which directory answers for the path, and an
+// `init` is enough for `rev-parse --absolute-git-dir`, `--git-common-dir` and `--show-toplevel` to agree on it.
+const initRepo = (at) => {
+  mkdirSync(at, { recursive: true });
+  execFileSync("git", ["-C", at, "init", "-q", "-b", "main"], {
+    encoding: "utf8",
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "echo" },
+    windowsHide: true,
+  });
+  return at;
+};
+const tree = initRepo(path.join(dir, "tree"));
 
 console.log("detection primitives");
 {
@@ -348,21 +373,31 @@ console.log("the assistant's own actions: draft by default, sent only when allow
 {
   created.length = 0;
   const a = make();
-  board = [job({ thread: "wtgui-worker-b", label: "worker b", status: "done", endedAt: iso(t0) })];
+  // The thread's tree is REAL here: the auto-safe TO below is delivered, and the delivery asks ownTree whether the
+  // reply has a tree of its own. `status: "done"` is what makes the thread free to reply into.
+  board = [job({ thread: "wtgui-worker-b", label: "worker b", status: "done", endedAt: iso(t0), cwd: tree, worktreePath: tree, projectPath: dir })];
   const answer = "I read it as the second option.\nTO wtgui-worker-b: Go with option two — the QA target.\nNOTE: worker b prefers option two.\nWATCH wtgui-worker-b: the deploy finishes | 20";
   a.settings.autonomy = "draft";
-  a.harvest({ id: "asst-turn-1", thread: ASSISTANT_THREAD, lines: [line("text", answer)] });
+  await a.harvest({ id: "asst-turn-1", thread: ASSISTANT_THREAD, lines: [line("text", answer)] });
   const st = a.state();
   const draft = st.alerts.find((x) => x.title === "the assistant drafted a reply");
   ok(draft && draft.draft.text.includes("option two"), "draft mode turns a TO line into a draft alert, not a reply", JSON.stringify(draft?.draft));
-  eq(created.length, 0, "draft mode sent nothing");
+  // The REPLY jobs, not every job the store was asked for: an earlier section's sentry can still tick into this shared
+  // `created` sink during an await (it wakes its own open loop alert, as `origin:"assistant-wake"`), and that wake is
+  // not this section's subject. The reply's own origin is what makes one of these the assistant's TO.
+  const replies = () => created.filter((x) => x.origin?.kind === "assistant-reply");
+  eq(replies().length, 0, "draft mode sent nothing");
   ok(st.notes.includes("option two") && st.watches.some((w) => w.thread === "wtgui-worker-b"), "NOTE and WATCH lines were carried out");
 
   a.settings.autonomy = "auto-safe";
-  a.harvest({ id: "asst-turn-2", thread: ASSISTANT_THREAD, lines: [line("text", "TO wtgui-worker-b: second option.")] });
-  await new Promise((r) => setTimeout(r, 20));
-  eq(created.length, 1, "auto-safe sends the assistant's own reply");
-  ok(created[0].origin?.kind === "assistant-reply" && created[0].thread === "wtgui-worker-b", "the reply is tagged as the assistant's", JSON.stringify(created[0]?.origin));
+  // Awaiting the harvest waits for the TO it carried (applyActions returns one promise for the turn): the delivery
+  // is async because the tree check is, so a timer here would be a race, not a wait.
+  await a.harvest({ id: "asst-turn-2", thread: ASSISTANT_THREAD, lines: [line("text", "TO wtgui-worker-b: second option.")] });
+  const sent = replies();
+  eq(sent.length, 1, "auto-safe sends the assistant's own reply");
+  // The optional chain is deliberate: a future refusal must print a FAIL line here, not crash on created[0].origin.
+  ok(sent[0]?.origin?.kind === "assistant-reply" && sent[0]?.thread === "wtgui-worker-b", "the reply is tagged as the assistant's", JSON.stringify(sent[0]?.origin));
+  eq(sent[0]?.cwd, tree, "and it runs in the thread's own tree, which is what the delivery checked");
 }
 
 // A reply is not a steer. The same TO line, aimed at a worker that is still going, must be refused rather than posted:
@@ -373,9 +408,8 @@ console.log("one run per thread: a TO into a thread that is still going is refus
   const a = make();
   board = [job({ thread: "wtgui-busy-worker", label: "busy worker" })]; // status defaults to running
   a.settings.autonomy = "auto-safe";
-  a.harvest({ id: "asst-turn-busy", thread: ASSISTANT_THREAD, lines: [line("text", "TO wtgui-busy-worker: keep going?")] });
-  await new Promise((r) => setTimeout(r, 20));
-  eq(created.length, 0, "nothing was posted into the thread that is turning");
+  await a.harvest({ id: "asst-turn-busy", thread: ASSISTANT_THREAD, lines: [line("text", "TO wtgui-busy-worker: keep going?")] });
+  eq(created.filter((x) => x.origin?.kind === "assistant-reply").length, 0, "nothing was posted into the thread that is turning");
   const st = a.state();
   ok(
     st.journal.some((j) => j.kind === "to-skipped" && /already has a live run/.test(j.text || "")),
@@ -397,16 +431,24 @@ console.log("creating worktrees: ask, auto and off");
     return { id: "job-spawn", thread: "wtgui-docs-1" };
   };
 
-  const acts = parseActions("SPAWN agent-worktree-gui | write the docs");
+  // The grammar states the tree KIND on the line (reader decision 2026-12-01, item 7): a CUTTING SPAWN with no KIND is
+  // refused by name before anything is cut, so every fixture here that expects a cut states one. The parsed shape also
+  // carries the other markers now (AS, ROW, FROM, EPHEMERAL) plus promptClipped/lineLength, so assert the fields this
+  // gate is about rather than the whole object.
+  const acts = parseActions("SPAWN KIND implementation agent-worktree-gui | write the docs");
   eq(acts.spawn.length, 1, "a SPAWN line is an action");
-  eq(acts.spawn[0], { target: "agent-worktree-gui", existing: false, prompt: "write the docs" }, "SPAWN <project> | <prompt>");
+  eq(
+    { target: acts.spawn[0].target, existing: acts.spawn[0].existing, kind: acts.spawn[0].kind, prompt: acts.spawn[0].prompt },
+    { target: "agent-worktree-gui", existing: false, kind: "implementation", prompt: "write the docs" },
+    "SPAWN KIND <kind> <project> | <prompt>",
+  );
   const inTree = parseActions("SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/x | fix the tests");
   eq(inTree.spawn[0].existing, true, "SPAWN IN marks an existing tree");
   eq(inTree.spawn[0].target, "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/x", "a Windows path survives the pipe split");
   ok(parseActions("SPAWN: no pipe").spawn.length === 0, "a SPAWN line with no pipe is not an action");
 
   a.settings.spawn = "ask";
-  a.harvest({ id: "spawn-turn-1", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN agent-worktree-gui | write .md documentation for the main gui page")] });
+  a.harvest({ id: "spawn-turn-1", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN KIND implementation agent-worktree-gui | write .md documentation for the main gui page")] });
   const alert = a.state().alerts.find((x) => x.rule === "spawn");
   ok(alert && alert.spawn?.project === "agent-worktree-gui" && /documentation/.test(alert.spawn.prompt), "ask mode leaves a spawn card", JSON.stringify(alert?.spawn));
   ok(alert?.evidence?.some((e) => e.label === "where" && /new worktree/.test(e.value)), "the card says a worktree would be cut", JSON.stringify(alert?.evidence));
@@ -418,16 +460,16 @@ console.log("creating worktrees: ask, auto and off");
   ok(a.state().journal.some((j) => j.kind === "spawned"), "the journal records it");
   ok(a.state().watches.some((w) => w.thread === "wtgui-docs-1" && /spawned:/.test(w.title)), "the worker it started is watched from then on", JSON.stringify(a.state().watches));
   // The same finished turn is re-emitted on every title sweep and every reload; its SPAWN must not come back.
-  a.harvest({ id: "spawn-turn-1", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN agent-worktree-gui | write .md documentation for the main gui page")] });
+  a.harvest({ id: "spawn-turn-1", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN KIND implementation agent-worktree-gui | write .md documentation for the main gui page")] });
   eq(a.state().alerts.filter((x) => x.rule === "spawn").length, 0, "a turn is harvested exactly once");
 
   a.settings.spawn = "auto";
-  a.harvest({ id: "spawn-turn-2", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN agent-worktree-gui | second worker")] });
+  a.harvest({ id: "spawn-turn-2", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN KIND implementation agent-worktree-gui | second worker")] });
   await new Promise((r) => setTimeout(r, 20));
   eq(spawned.length, 2, "auto starts at once");
 
   a.settings.spawn = "off";
-  a.harvest({ id: "spawn-turn-3", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN agent-worktree-gui | third worker")] });
+  a.harvest({ id: "spawn-turn-3", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN KIND implementation agent-worktree-gui | third worker")] });
   await new Promise((r) => setTimeout(r, 20));
   eq(spawned.length, 2, "off starts nothing");
   ok(a.state().journal.some((j) => j.kind === "spawn-skipped"), "off is journaled, not silently dropped");
@@ -448,12 +490,12 @@ console.log("a bare project name reaches the spawner as a name");
   };
   a.settings.spawn = "auto";
 
-  a.harvest({ id: "name-turn-1", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN agent-worktree-gui | second worker")] });
+  a.harvest({ id: "name-turn-1", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN KIND implementation agent-worktree-gui | second worker")] });
   await new Promise((r) => setTimeout(r, 20));
   ok(spawned[0]?.project === "agent-worktree-gui", "auto hands the spawner the registry name", JSON.stringify(spawned[0]));
   eq(spawned.length, 1, "exactly one worker started");
 
-  a.harvest({ id: "name-turn-2", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN no-such-project | do a thing")] });
+  a.harvest({ id: "name-turn-2", thread: ASSISTANT_THREAD, lines: [line("text", "SPAWN KIND implementation no-such-project | do a thing")] });
   await new Promise((r) => setTimeout(r, 20));
   eq(spawned.length, 1, "an unknown project starts nothing");
   ok(a.state().journal.some((j) => j.kind === "spawn-failed" && /unknown project: no-such-project/.test(j.text)), "and is journaled with the name it was given");
@@ -553,35 +595,39 @@ console.log("the same failure across turns");
 
 console.log("work left in a finished tree");
 {
-  // Real directories: the leftover rule checks that the tree still exists before blaming it for anything.
-  const leftDir = path.join(dir, "w-left");
-  const cleanDir = path.join(dir, "w-clean");
+  // Real repositories, not bare directories: the leftover rule refuses a path that is not a WORKTREE any more
+  // (lib/own-tree.js `treeOnDisk` asks for the path's own `.git`), because git inside an evicted husk walks up to the
+  // primary checkout and blames the reader's files on the worker. A plain mkdir is exactly that husk, so it would be
+  // skipped before the rule was ever asked - the fixture has to be the shape the rule judges. The jobs below also
+  // carry `cwd`, because `jobTreePath` (lib/job-trees.js) answers a run's own cwd first and only then its worktree:
+  // in production they are the same path, and a fixture that set only `worktreePath` left cwd at the fabricated
+  // default, so the rule looked at a directory that does not exist and skipped before judging anything.
+  const leftDir = initRepo(path.join(dir, "w-left"));
+  const cleanDir = initRepo(path.join(dir, "w-clean"));
   const goneDir = path.join(dir, "w-gone");
-  mkdirSync(leftDir, { recursive: true });
-  mkdirSync(cleanDir, { recursive: true });
   const rows = [
     { path: leftDir, branch: "wtgui/left", verdict: "AHEAD", ahead: 2, dirtyFiles: [{ code: " M", path: "a.md" }], untrackedFiles: [{ path: "b.md" }] },
   ];
   const a = make();
   a.getRows = () => rows;
-  board = [job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), worktreePath: leftDir })];
+  board = [job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), cwd: leftDir, worktreePath: leftDir })];
   a.tick();
   const al = a.state().alerts.find((x) => x.rule === "leftover");
   ok(al && /uncommitted work/.test(al.title), "a finished worker with dirty files is reported", al?.title);
-  ok(al.evidence.some((e) => e.label === "left" && /modified/.test(e.value) && /untracked/.test(e.value)), "the alert says what is left", JSON.stringify(al?.evidence));
+  ok(al?.evidence?.some((e) => e.label === "left" && /modified/.test(e.value) && /untracked/.test(e.value)), "the alert says what is left", JSON.stringify(al?.evidence));
   a.tick();
   eq(a.state().alerts.filter((x) => x.rule === "leftover").length, 1, "it fires once for the same tree state");
 
   const b = make();
   // Three commits ahead of main and nothing uncommitted: the normal state of an agent branch, not a leftover.
   b.getRows = () => [{ path: cleanDir, branch: "wtgui/clean", verdict: "AHEAD", ahead: 3, dirtyFiles: [], untrackedFiles: [] }];
-  board = [job({ thread: "wtgui-clean", status: "done", endedAt: iso(t0 - 60_000), worktreePath: cleanDir })];
+  board = [job({ thread: "wtgui-clean", status: "done", endedAt: iso(t0 - 60_000), cwd: cleanDir, worktreePath: cleanDir })];
   b.tick();
   eq(b.state().alerts.filter((x) => x.rule === "leftover").length, 0, "a clean tree with unmerged commits says nothing");
 
   const c = make();
   c.getRows = () => rows;
-  board = [job({ thread: "wtgui-old", status: "done", endedAt: iso(t0 - 3 * 3600_000), worktreePath: leftDir })];
+  board = [job({ thread: "wtgui-old", status: "done", endedAt: iso(t0 - 3 * 3600_000), cwd: leftDir, worktreePath: leftDir })];
   c.tick();
   eq(c.state().alerts.filter((x) => x.rule === "leftover").length, 0, "work that ended hours ago is not re-raised");
 
@@ -597,7 +643,7 @@ console.log("work left in a finished tree");
   // The same row and job, but the job has a worktree of its own: still a leftover.
   const e = make();
   e.getRows = () => rows;
-  board = [job({ thread: "wtgui-wt", status: "done", endedAt: iso(t0 - 60_000), worktreePath: leftDir, baseCheckout: false })];
+  board = [job({ thread: "wtgui-wt", status: "done", endedAt: iso(t0 - 60_000), cwd: leftDir, worktreePath: leftDir, baseCheckout: false })];
   e.tick();
   eq(e.state().alerts.filter((x) => x.rule === "leftover").length, 1, "a worktree job with dirty files is still reported");
 
@@ -605,7 +651,7 @@ console.log("work left in a finished tree");
   // for the parent repo, which is how the reader's untracked files were blamed on a worker.
   const f = make();
   f.getRows = () => [{ path: goneDir, branch: "main", verdict: "ON MAIN", ahead: 0, dirtyFiles: [], untrackedFiles: ["x.md"] }];
-  board = [job({ thread: "wtgui-gone", status: "done", endedAt: iso(t0 - 60_000), worktreePath: goneDir, baseCheckout: false })];
+  board = [job({ thread: "wtgui-gone", status: "done", endedAt: iso(t0 - 60_000), cwd: goneDir, worktreePath: goneDir, baseCheckout: false })];
   f.tick();
   eq(f.state().alerts.filter((x) => x.rule === "leftover").length, 0, "a deleted worktree is not reported as holding work");
 
@@ -617,7 +663,7 @@ console.log("work left in a finished tree");
   const g = make();
   g.getRows = () => rows;
   board = [
-    job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), worktreePath: leftDir }),
+    job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), cwd: leftDir, worktreePath: leftDir }),
     job({ thread: "wtgui-held", status: "running", worktreePath: leftDir, lines: [line("tool", "🔧 patch · a.md")] }),
   ];
   g.tick();
@@ -627,7 +673,7 @@ console.log("work left in a finished tree");
   const h = make();
   h.getRows = () => rows;
   board = [
-    job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), worktreePath: leftDir }),
+    job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), cwd: leftDir, worktreePath: leftDir }),
     job({ thread: "wtgui-held", status: "running", ownerPath: `${leftDir}\\`.toUpperCase() }),
   ];
   h.tick();
@@ -639,8 +685,8 @@ console.log("work left in a finished tree");
   const i = make();
   i.getRows = () => rows;
   board = [
-    job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), worktreePath: leftDir }),
-    job({ thread: "wtgui-held", status: "done", endedAt: iso(t0 - 3 * 3600_000), worktreePath: leftDir }),
+    job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), cwd: leftDir, worktreePath: leftDir }),
+    job({ thread: "wtgui-held", status: "done", endedAt: iso(t0 - 3 * 3600_000), cwd: leftDir, worktreePath: leftDir }),
   ];
   i.tick();
   const unheld = i.state().alerts.filter((x) => x.rule === "leftover");
@@ -651,8 +697,8 @@ console.log("work left in a finished tree");
   const k = make();
   k.getRows = () => rows;
   board = [
-    job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), worktreePath: leftDir }),
-    job({ thread: "wtgui-held", status: "interrupted", endedAt: iso(t0 - 2 * 3600_000), worktreePath: leftDir }),
+    job({ thread: "wtgui-left", status: "done", endedAt: iso(t0 - 60_000), cwd: leftDir, worktreePath: leftDir }),
+    job({ thread: "wtgui-held", status: "interrupted", endedAt: iso(t0 - 2 * 3600_000), cwd: leftDir, worktreePath: leftDir }),
   ];
   k.tick();
   eq(k.state().alerts.filter((x) => x.rule === "leftover").length, 1, "an interrupted run does not hold a tree");
