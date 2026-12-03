@@ -2,10 +2,10 @@
 //
 // The facts pinned here are the ones a rewrite could quietly lose:
 //
-//   1. THE RULE IS THE LINKS TAB'S. `wtLinkSearch.patternFor` and `rowMatches` compile and read the query - `*` is
-//      the only wildcard, every other character is literal, and the comparison is case-insensitive - so the two
-//      boxes cannot grow different meanings for the same word. The painter names its three fields; it does not
-//      write a second matcher.
+//   1. THE RULE IS THE LINKS TAB'S. `wtLinkSearch.parseQuery` and `rowMatches` parse and read the query - a space
+//      means AND, every term is a case-insensitive substring, a quoted phrase keeps its space - so the boxes cannot
+//      grow different meanings for the same word. The painter names its three fields; it does not write a second
+//      matcher.
 //   2. THE FIELDS ARE THE CARD'S THREE. A word in the title, in the description, or in a tag's ident or name finds
 //      the card; a word in none does not, and a card with no tags cannot match a tag word.
 //   3. THE FILTERED-EMPTY LIST IS NOT AN EMPTY BOARD. It names the query (and the tag label when both narrow), counts
@@ -78,8 +78,23 @@ test("the star wildcard and the escaping are the Links matcher's, not a second r
     ["l1"],
   );
   // The painter's predicate compiles and reads through the module rather than writing a regex of its own.
-  assert.ok(helperSrc.includes("api.patternFor") && helperSrc.includes("api.rowMatches"));
+  assert.ok(helperSrc.includes("api.parseQuery") && helperSrc.includes("api.rowMatches"));
   assert.equal(/new RegExp/.test(helperSrc), false, "no second regex compiler in the initiative search");
+});
+
+test("a space means AND and a quoted phrase keeps its space, through the same parser as the Links tab", () => {
+  const init = { title: "SSO migration", description: "the Okta login work", tagIds: [] };
+  assert.equal(initFindMatch(init, "okta login", []), true, "two words, both in the description");
+  assert.equal(initFindMatch(init, "okta kafka", []), false, "a second word narrows: a row with one of two is excluded");
+  assert.equal(initFindMatch({ title: "SSO migration", description: "the Okta work", tagIds: [] }, "okta login", []), false, "the missing term is not assumed");
+  assert.equal(initFindMatch(init, '"okta login"', []), true, "the phrase is adjacent in the description");
+  assert.equal(initFindMatch(init, '"login okta"', []), false, "the phrase is read in the order it was typed");
+  assert.equal(initFindMatch(init, '"okta login', []), true, "an unbalanced quote is still one term");
+  assert.equal(initFindMatch(init, "OKTA LOGIN", []), true, "case does not matter");
+  assert.equal(initFindMatch(init, "  okta   login  ", []), true, "doubled spaces collapse");
+  assert.equal(initFindMatch({ title: "the cleanup", description: "", tagIds: [] }, "okta login", []), false, "a card with neither word is excluded");
+  assert.equal(initFindMatch(init, "   ", []), true, "a query of only spaces narrows nothing");
+  assert.deepEqual(search.parseQuery("okta login").terms, ["okta", "login"], "the terms the pane hands the matcher");
 });
 
 test("the filtered-empty list names the narrowing, counts the cards and carries both ways back", () => {
@@ -107,7 +122,7 @@ test("the pane draws the box above the tags, composes the two filters and keeps 
   const cards = assistant.indexOf("pageItems.map((init, at) => initCardHtml");
   assert.ok(box > 0 && tagRow > box && cards > tagRow, "the box, then the tag row, then the cards");
   assert.ok(assistant.includes('placeholder="search title, description or tags"'));
-  assert.ok(assistant.includes("* matches any run of characters"), "the wildcard is in the box's title and the empty copy");
+  assert.ok(assistant.includes("a space means every word has to be there, and double quotes keep a phrase together"), "the rule is in the box's title and the empty copy");
   assert.ok(assistant.includes("data-init-findcount"), "the live count is drawn beside the box");
   assert.ok(assistant.includes("data-init-findclear"), "the clear-x is drawn beside the box");
   assert.ok(assistant.includes("list.filter(tagMatch).filter(findMatch)"), "the search composes with the tag filter");
