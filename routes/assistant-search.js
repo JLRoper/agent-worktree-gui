@@ -3,9 +3,10 @@
 //   GET /api/assistant/search?q=<query>&scope=all|input&limit=<n>&assistantId=<id>
 //
 // Answers the assistant pane's header search over the PERSISTED turns - not over the card on screen, which holds
-// five turns and a 60-line console tail. `lib/assistant/search.js` owns the matching (the `*`/`?` wildcards, the
-// substring rule, the metacharacter escaping) and the cap's preference; this adapter owns the status codes and the
-// wire shape, exactly as routes/assistant-queue.js does for the queue.
+// five turns and a 60-line console tail. `lib/assistant/search.js` owns the matching (a space means AND, every term
+// a case-insensitive substring, a double quoted phrase kept together, the metacharacter escaping) and the cap's
+// preference; this adapter owns the status codes and the wire shape, exactly as routes/assistant-queue.js does for
+// the queue.
 //
 //   q            required; a blank query is a 400, because "search for nothing" is the box being empty, not a read.
 //   scope        `all` (default, every field) or `input` (the reader's own input only). Anything else is a 400

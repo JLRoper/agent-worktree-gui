@@ -1293,7 +1293,7 @@
              popover under the bar (position: fixed, because the pane clips its own overflow), so the row never
              grows. -->
         <span class="as-search" id="as-search">
-          <input id="as-search-q" class="as-search-q" type="search" placeholder="search turns" aria-label="search this assistant's turns - Ctrl+Q focuses this box, * and ? are wildcards" title="Ctrl+Q focuses this box from anywhere in the panel; Up and Down step one matching row per press" autocomplete="off" spellcheck="false" />
+          <input id="as-search-q" class="as-search-q" type="search" placeholder="search turns" aria-label="search this assistant's turns - Ctrl+Q focuses this box; a space means every word has to be there, and double quotes keep a phrase together" title="Ctrl+Q focuses this box from anywhere in the panel; Up and Down step one matching row per press" autocomplete="off" spellcheck="false" />
           <span class="as-search-n mono" id="as-search-n" hidden></span>
           <button type="button" id="as-search-scope" class="as-search-scope" aria-pressed="false" title="search your own input only - every turn the store kept, not just the page on screen">mine</button>
         </span>
@@ -1466,11 +1466,11 @@
        app.js's renderer and assistant.js's own card both write through it, and test/turn-fold.test.js imports this
        same file. Loaded before app.js, which reads it at render time. -->
   <script src="/core/turn-fold.js"></script>
-  <!-- The header search's matcher: `*` and `?` as wildcards, a plain query as a substring, and every regex
+  <!-- The Hot Agent search's matcher: `*` and `?` as wildcards, a plain query as a substring, and every regex
        metacharacter escaped before it is compiled, so a search for `[` is a bracket and never a throw. Published
-       on globalThis as `wtTurnSearch`; assistant.js's box, its result rows and the mark inside a turn all read
-       this file, and lib/assistant/search.js imports the same one so the server and the page cannot disagree
-       about what a hit is. Loaded before app.js. -->
+       on globalThis as `wtTurnSearch`; lib/hot-agent/search.js imports this same one. The assistant's own turn
+       search reads public/core/link-search.js instead (a space means AND, every term a substring), so the two
+       boxes do not share a meaning any more. Loaded before app.js. -->
   <script src="/core/turn-search.js"></script>
   <!-- The search's ONE count: what the header beside the box says (`2 of 5`), what the footer says
        (`5 hits matched, 5 displayed, in 1 turn`) and the tooltip on both, computed from the same row list so the two
@@ -1576,11 +1576,14 @@
        Published on globalThis as `wtLinkAdd`; test/link-add.test.js imports this same file. Loaded before
        assistant.js, which draws the form and the folded card's count from it. -->
   <script src="/core/link-add.js"></script>
-  <!-- THE LINKS TAB'S TWO PURE RULES. `wtLinkSearch` is the box's meaning: a case-insensitive contains over name,
-       description and url with `*` as a wildcard anywhere (public/core/link-search.js). `wtLinksTab` is the chip's
-       two-step press and the result count (public/core/links-tab.js). Both are loaded before assistant.js and both
-       are imported by a test, so the painter cannot quietly change what either means. -->
+  <!-- THE BOARD'S ONE SEARCH RULE. `wtLinkSearch` is what every search box means: a space means AND, every term is
+       a case-insensitive substring of the caller's fields, a double quoted phrase keeps its space and an unbalanced
+       quote keeps the rest (public/core/link-search.js). The Links tab, the Initiatives tab, the assistant's turn
+       search and its server side all read this one parser and matcher, and a test imports it, so no painter can
+       quietly change what a word means. -->
   <script src="/core/link-search.js"></script>
+  <!-- The Links tab's chip rule: the two-step press and the result count (public/core/links-tab.js), loaded before
+       assistant.js and imported by a test, so the painter cannot quietly change what a press means. -->
   <script src="/core/links-tab.js"></script>
   <!-- How fast a run's output reaches the reader's eyes: the word pacer (a paragraph typing out) and the line gate
        (whole lines walking into a console), both driven from app.js by the two Settings > Display rows. Published
