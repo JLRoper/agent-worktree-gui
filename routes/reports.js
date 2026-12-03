@@ -244,6 +244,8 @@ async function treeReports(tree, hint) {
     return out;
   }
   const base = await baseOf(tree, hint);
+  const branch = await git(tree, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  out.branch = branch.ok && branch.out.trim() && branch.out.trim() !== "HEAD" ? branch.out.trim() : null;
   const touched = new Set();
   if (base) {
     out.base = base.ref;
@@ -266,8 +268,23 @@ async function treeReports(tree, hint) {
 }
 
 /**
+ * The branch a task's own tree runs on: the scanned row's branch first, then the queue row's cut. Null when the read
+ * carries none, which the row's display falls back to the tree directory for.
+ */
+function branchOfTask(task) {
+  const rowBranch = task?.row && task.row.branch ? String(task.row.branch) : "";
+  const cutBranch = task?.cut && task.cut.branch ? String(task.cut.branch) : "";
+  return (rowBranch || cutBranch || String(task?.branch || "")).trim() || null;
+}
+
+/**
  * The two sources, joined. Everything here is a READ: the route never writes the deliverables store, never touches
  * the tree and never moves a file - a chip press is a look.
+ *
+ * EVERY ROW NAMES ITS OWN TREE (row 882). `tree` is the directory the row came from and `branch` the branch it ran
+ * on: for a delivered row these are the DELIVERY's own `treePath`/`branch`, kept even when the file is gone or was
+ * found in the project checkout after the tree merged; for a scanned row they are the task's tree and its branch. A
+ * task that owned several trees across re-cuts therefore answers with several distinct names, not one source word.
  */
 async function listReports({ task, tree, roots, deliverables, log }) {
   const thread = String(task?.thread || "").trim();
@@ -299,6 +316,8 @@ async function listReports({ task, tree, roots, deliverables, log }) {
           title: oneLine(entry.title || "") || path.basename(String(entry.target)),
           at: entry.at || null,
           source: "deliverable",
+          tree: slash(entry.treePath) || null,
+          branch: String(entry.branch || "").trim() || null,
           url: null,
           why: existsSync(String(entry.target)) && !isFile(String(entry.target))
             ? "the delivered path is not a regular file"
@@ -317,6 +336,8 @@ async function listReports({ task, tree, roots, deliverables, log }) {
         title: titleOf(hit.file, entry.title),
         at: entry.at || new Date(mtimeOf(hit.file)).toISOString(),
         source: "deliverable",
+        tree: slash(entry.treePath) || null,
+        branch: String(entry.branch || "").trim() || null,
         url: null, // filled below, once the row knows its thread and task
         why: null,
         mtimeMs: mtimeOf(hit.file),
@@ -344,6 +365,8 @@ async function listReports({ task, tree, roots, deliverables, log }) {
         title: titleOf(hit.file, ""),
         at: new Date(mtimeOf(hit.file)).toISOString(),
         source: "tree",
+        tree: slash(tree) || null,
+        branch: scan.branch || branchOfTask(task),
         url: null,
         why: null,
         mtimeMs: mtimeOf(hit.file),

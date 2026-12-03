@@ -142,7 +142,10 @@
     // THE LANE CELL LEADS THE MANIFEST ROW (O3 only). The member's own columns are untouched: the lane is a fact ABOUT
     // where the row runs, so it comes before the id, and every other cell keeps the order the reader asked for.
     const laneCell = opts.laneCell ? String(opts.laneCell) : "";
-    return `<div class="wave-member" data-wave-member="${esc(member && member.id != null ? member.id : "")}" data-member-state="${esc(state)}"${own ? ` data-member-owner="${esc(own)}"` : ""}${abandoned ? ` data-member-abandoned="${esc(abandoned)}"` : ""}${drawAttr}${openAttrs} title="${esc(why)}">${laneCell}<b class="wave-member-id">${esc(id)}</b>${ownerChip}<span class="chip wave-mstate ${MEMBER_WORDS.includes(state) ? `is-${state}` : ""}">${esc(state)}</span>${titleEl}${project ? `<span class="wave-member-project">${esc(project)}</span>` : ""}${deliverChipHtml(member, esc)}${reportsChipHtml(member, esc)}${reportsListHtml(member, esc)}</div>`;
+    // THE LINE'S TWO END CHIPS ARE ONE GROUP (row 882). The deliverables button and the reports chip sit side by side
+    // at the right edge, and the list they unfold stays OUTSIDE the group so it can be the block under the line. A
+    // member with no owner draws no deliverables button; the group still holds the reports chip and still keeps the edge.
+    return `<div class="wave-member" data-wave-member="${esc(member && member.id != null ? member.id : "")}" data-member-state="${esc(state)}"${own ? ` data-member-owner="${esc(own)}"` : ""}${abandoned ? ` data-member-abandoned="${esc(abandoned)}"` : ""}${drawAttr}${openAttrs} title="${esc(why)}">${laneCell}<b class="wave-member-id">${esc(id)}</b>${ownerChip}<span class="chip wave-mstate ${MEMBER_WORDS.includes(state) ? `is-${state}` : ""}">${esc(state)}</span>${titleEl}${project ? `<span class="wave-member-project">${esc(project)}</span>` : ""}<span class="wave-member-ends">${deliverChipHtml(member, esc)}${reportsChipHtml(member, esc)}</span>${reportsListHtml(member, esc)}</div>`;
   }
 
   // ---- the reports chip: a task's .html reports, listed under its member row ----------------------------------------
@@ -245,7 +248,19 @@
     return `<button type="button" class="chip wave-deliver is-none" data-deliver-scope="${esc(scope)}" data-deliver-kind="wave" data-deliver-tasks="${esc(tasks.join(","))}" aria-expanded="false" aria-label="deliverables - ${esc(title)}" title="${esc(title)}">deliverables</button>`;
   }
 
-  /** One report: the title as a link into the view route, and its age, path and source as the meta line. */
+  /**
+   * The tree a report row names (row 882): the branch when the row carries one, else the tree's own directory, and the
+   * source word ONLY as a last resort for a row recorded before the route carried a tree. Never "from tree" and never
+   * "from deliverable" while the row knows which tree it came from - a task can own several across re-cuts, and the
+   * reader has to be able to tell two rows apart.
+   */
+  function reportTreeName(row) {
+    const branch = row && row.branch ? String(row.branch).trim() : "";
+    const tree = row && row.tree ? String(row.tree).trim() : "";
+    return branch || tree || "";
+  }
+
+  /** One report: the title as a link into the view route, and its age, path and tree as the meta line. */
   function reportRowHtml(row, esc = defaultEsc) {
     const title = row && (row.title || row.name) ? String(row.title || row.name) : "a report";
     const href = row && row.url ? String(row.url) : "";
@@ -253,12 +268,14 @@
     // falls back to the absolute path only when there is no relative one (a delivery from outside the tree). The whole
     // path is on the link's title either way.
     const where = row && row.rel ? String(row.rel) : row && row.path ? String(row.path) : "";
-    const meta = [agoText(row && row.at), where, row && row.source ? `from ${row.source}` : ""].filter(Boolean).join(" - ");
+    const tree = reportTreeName(row);
+    const from = tree || (row && row.source ? String(row.source) : "");
+    const meta = [agoText(row && row.at), where, from ? `from ${from}` : ""].filter(Boolean).join(" - ");
     const link = href
       ? `<a class="wave-report-link" href="${esc(href)}" target="_blank" rel="noopener" title="open ${esc(row.path || title)} in a new tab">${esc(title)}</a>`
       : `<span class="wave-report-link is-dead" title="${esc(row && row.why ? row.why : "this report names no file to open")}">${esc(title)}</span>`;
     const why = !href && row && row.why ? `<div class="as-hint wave-report-why">${esc(row.why)}</div>` : "";
-    return `<div class="wave-report-row" data-report-source="${esc(row && row.source ? row.source : "")}">${link}<span class="as-hint wave-report-meta">${esc(meta)}</span>${why}</div>`;
+    return `<div class="wave-report-row" data-report-source="${esc(row && row.source ? row.source : "")}"${tree ? ` data-report-tree="${esc(tree)}"` : ""}>${link}<span class="as-hint wave-report-meta">${esc(meta)}</span>${why}</div>`;
   }
 
   /** The list under the member row: only while it is unfolded, and always an answer - rows, or the sentence for none. */
@@ -651,7 +668,7 @@
     "@container (min-width: 900px) {",
     // THE COLUMN SET IS public/style.css's (the row is a grid there, one column per fact: id, title, project, owner
     // chip, state, reports). It used to be repeated here because a live run held the shared sheet; it has one owner now.
-    "  #as-initiatives .wave-reports-list { grid-column: 1 / -1; }",
+    "  #as-initiatives .wave-reports-list { grid-row: 2; grid-column: 1 / -1; }",
     "}",
   ].join("\n");
 
@@ -709,7 +726,12 @@
     chip.setAttribute("title", state.title);
     for (const old of host.querySelectorAll("[data-wave-report-list]")) old.remove();
     const html = reportsListHtml(member);
-    if (html) chip.insertAdjacentHTML("afterend", html);
+    // The list is the block UNDER the line, so it goes after the END GROUP, never inside it (row 882): the group is
+    // inline-flex, and a list inserted after the chip would become a child of that group instead of the row's next line.
+    if (html) {
+      const anchor = (chip.closest && chip.closest(".wave-member-ends")) || chip;
+      anchor.insertAdjacentHTML("afterend", html);
+    }
   }
 
   /** A press: fold an open list back up, or unfold it and read once. */

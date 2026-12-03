@@ -1146,8 +1146,17 @@
 #as-initiatives .wave-member[data-member-draw="table"]:last-child { border-bottom: 0; }
 #as-initiatives .wave-member[data-member-draw="table"] .chip,
 #as-initiatives .wave-member[data-member-draw="table"] .wave-owner { justify-self: start; }
-#as-initiatives .wave-member[data-member-draw="table"] .wave-reports { margin-left: 0; justify-self: start; }
-#as-initiatives .wave-member[data-member-draw="table"] .wave-reports-list { grid-column: 1 / -1; }
+#as-initiatives .wave-member[data-member-draw="table"] .wave-member-ends { grid-row: 1; grid-column: -2 / -1; margin-left: 0; justify-self: end; }
+#as-initiatives .wave-member[data-member-draw="table"] .wave-reports-list { grid-row: 2; grid-column: 1 / -1; }
+/* THE COLUMNS ARE NAMED, NOT COUNTED (row 882). A member whose read carries no owner draws no owner chip; auto-placement
+   used to slide every later fact one column left, so the title landed in the 80px state track and wrapped into a tower.
+   Placing each fact in its own track leaves the owner column empty instead and keeps the row readable. */
+#as-initiatives .wave-member[data-member-draw="table"] .wave-lane-cell { grid-column: 1; }
+#as-initiatives .wave-member[data-member-draw="table"] .wave-member-id { grid-column: 2; }
+#as-initiatives .wave-member[data-member-draw="table"] .wave-owner { grid-column: 3; }
+#as-initiatives .wave-member[data-member-draw="table"] .wave-mstate { grid-column: 4; }
+#as-initiatives .wave-member[data-member-draw="table"] .wave-member-title { grid-column: 5; }
+#as-initiatives .wave-member[data-member-draw="table"] .wave-member-project { grid-column: 6; }
 #as-initiatives .wave-lane-cell {
   display: flex;
   align-items: center;
@@ -1181,7 +1190,7 @@
   padding: 5px var(--tab-s2);
 }
 #as-initiatives .wave-member[data-member-draw="card"] .wave-member-title { flex: 1 1 100%; order: -1; }
-#as-initiatives .wave-member[data-member-draw="card"] .wave-reports { margin-left: auto; }
+#as-initiatives .wave-member[data-member-draw="card"] .wave-member-ends { margin-left: auto; }
 /* A pane too narrow for seven columns draws the manifest as the card: the lane names its own line, the title takes the
    next, and the meta line follows. A horizontal scrollbar is never the answer for a table. */
 @container (max-width: 760px) {
@@ -1189,7 +1198,7 @@
   #as-initiatives .wave-member[data-member-draw="table"] { display: flex; flex-wrap: wrap; gap: 3px var(--tab-s2); padding: 5px var(--tab-s2); }
   #as-initiatives .wave-member[data-member-draw="table"] .wave-lane-cell { flex: 1 1 100%; order: -2; }
   #as-initiatives .wave-member[data-member-draw="table"] .wave-member-title { flex: 1 1 100%; order: -1; }
-  #as-initiatives .wave-member[data-member-draw="table"] .wave-reports { margin-left: auto; }
+  #as-initiatives .wave-member[data-member-draw="table"] .wave-member-ends { margin-left: auto; }
 }
 /* THE BAR IS ONE FULL-WIDTH ROW (row 291): every member of a wave fills its section's content width, at the docked pane
    and at the wide float, so the left inset and the right edge are the same for all of them and a long title wraps
@@ -1236,13 +1245,45 @@
 #as-initiatives button.wave-member-title:focus-visible { outline: var(--tab-ring); outline-offset: 1px; border-radius: var(--tab-r1); }
 #as-initiatives .wave-member-project { min-width: 0; overflow-wrap: anywhere; padding: 0 5px; border-radius: var(--tab-r1); background: var(--tab-raised); font-family: var(--tab-font-mono); font-size: 10px; color: var(--tab-ink-3); }
 #as-initiatives .wave-member .chip { height: 18px; padding: 0 6px; border-radius: var(--tab-r-pill); font-family: var(--tab-font-ui); font-size: 10px; }
+/* THE LINE'S TWO END CHIPS ARE ONE RIGHT-ALIGNED GROUP (row 882). The deliverables button and the reports chip sit
+   immediately beside each other at the row's end; before this, the reports chip carried the auto margin alone and the
+   deliverables button was a seventh item in a six-column grid, so the chip wrapped to a line of its own. The group is
+   ONE grid/flex item: the wide grid places it on the row's first line, the last column, and every wrapped drawing keeps
+   the auto margin that holds it at the right edge. The list is deliberately NOT in the group - it stays a row child, so
+   it is the block UNDER the line rather than a block inside the group. */
+#as-initiatives .wave-member-ends {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--tab-s1);
+  flex: 0 0 auto;
+  min-width: max-content;
+  max-width: 100%;
+  margin-left: auto;
+  white-space: nowrap;
+}
+#as-initiatives .wave-member-ends .chip { flex: 0 0 auto; }
+/* THE COUNT IS THE CHIP'S OWN WIDTH, NEVER A CLIPPED ONE. The chip sizes to its label, keeps one line, and draws the
+   whole label rather than clipping it; the group's auto column is what gives way first, so a longer count shrinks the
+   title and never widens the member bar past its neighbours. `max-content` is stated as both width and minimum because
+   the row's `> * { min-width: 0 }` reset is what used to squeeze a long count inside a narrower auto track. */
+#as-initiatives .wave-member .wave-reports {
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  font-variant-numeric: tabular-nums;
+  justify-self: end;
+}
 /* THE OWNER CHIP is the worktree column's `.owner-tag` (public/chart.css), unchanged: same font, box, border and
    colours, because the two chips say the same fact - which assistant owns this - and must read as one thing. */
 #as-initiatives .wave-member .wave-owner { flex: 0 0 auto; }
-/* THE REPORTS CHIP KEEPS THE RIGHT EDGE (row 295, ask 1). The owner and state chips moved left, to just after the id,
-   and the reports chip is the one control that stays at the bar's end - where a reading eye stops. In the wrapped
-   flex drawing the auto margin is what holds it there at every width; in the grid below its own last column does. */
-#as-initiatives .wave-member .wave-reports { margin-left: auto; }
+/* THE END GROUP KEEPS THE RIGHT EDGE (row 295, ask 1, and row 882). The owner and state chips moved left, to just
+   after the id, and the two end chips hold the bar's end - where a reading eye stops. In the wrapped flex drawing the
+   auto margin is what holds the group there at every width; in the grids below its definite last column does. */
 #as-initiatives .wave-mstate.is-queued { color: var(--tab-idle); border-color: var(--tab-idle-line); }
 #as-initiatives .wave-mstate.is-running { color: var(--tab-run); border-color: var(--tab-run-line); background: var(--tab-run-bg); }
 #as-initiatives .wave-mstate.is-parked { color: var(--tab-warn); border-color: var(--tab-warn-line); background: var(--tab-warn-bg); }
@@ -1264,8 +1305,17 @@
   }
   #as-initiatives .wave-member .chip { justify-self: start; }
   #as-initiatives .wave-member .wave-owner { justify-self: start; }
-  /* The auto margin that holds the chip right in the wrapped drawing has nothing to do here: the last column does. */
-  #as-initiatives .wave-member .wave-reports { margin-left: 0; justify-self: start; }
+  /* The end group is ONE item in the row's last column: a definite row and column, so a member whose read carries no
+     owner cannot shift it left into the project's track. The auto margin that holds it right in the wrapped drawing has
+     nothing to do here - the column does. */
+  #as-initiatives .wave-member .wave-member-ends { grid-row: 1; grid-column: -2 / -1; margin-left: 0; justify-self: end; }
+  /* The SAME named columns for the flat member list (row 882): an ownerless read leaves column 2 empty rather than
+     sliding the title into the 80px state track. */
+  #as-initiatives .wave-member:not([data-member-draw]) .wave-member-id { grid-column: 1; }
+  #as-initiatives .wave-member:not([data-member-draw]) .wave-owner { grid-column: 2; }
+  #as-initiatives .wave-member:not([data-member-draw]) .wave-mstate { grid-column: 3; }
+  #as-initiatives .wave-member:not([data-member-draw]) .wave-member-title { grid-column: 4; }
+  #as-initiatives .wave-member:not([data-member-draw]) .wave-member-project { grid-column: 5; }
 }
 #as-initiatives .wave-skipped { margin-top: var(--tab-s2); }
 #as-initiatives .wave-skip-row { overflow-wrap: anywhere; }

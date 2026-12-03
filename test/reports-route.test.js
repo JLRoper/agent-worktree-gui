@@ -71,7 +71,7 @@ utimesSync(fresh, now - (3 * HOUR) / 1000, now - (3 * HOUR) / 1000);
 // sees. Three hrefs on the task's thread - the declared file, one whose file is gone, and one outside the tree.
 const deliverablesFile = path.join(sandbox, "logs", "deliverables.json");
 mkdirSync(path.dirname(deliverablesFile), { recursive: true });
-const entry = (seq, target, title) => ({
+const entry = (seq, target, title, over = {}) => ({
   seq,
   kind: "file",
   target,
@@ -88,7 +88,11 @@ const entry = (seq, target, title) => ({
   bytes: 10,
   mtimeMs: null,
   missingAt: null,
+  ...over,
 });
+// A SECOND tree for the same task: the gone report was delivered from a tree that no longer exists. Its row must name
+// that tree (row 882), not the one the queue row runs in now.
+const goneTree = path.join(repo, ".worktrees", "gone-tree").replace(/\\/g, "/");
 writeFileSync(
   deliverablesFile,
   `${JSON.stringify(
@@ -100,7 +104,7 @@ writeFileSync(
       seenAt: null,
       entries: [
         entry(1, declared, "The declared report"),
-        entry(2, path.join(treeReports, "gone-2026-11-19.html"), "The report whose file is gone"),
+        entry(2, path.join(treeReports, "gone-2026-11-19.html"), "The report whose file is gone", { treePath: goneTree, branch: "feat/gone-tree" }),
         entry(3, outside, "The report outside the tree"),
       ],
     },
@@ -179,12 +183,22 @@ test("the reports list is the union of both sources, and the view serves one fil
   const freshRow = byName("fresh-2026-11-20.html")[0];
   assert.equal(freshRow.source, "tree");
   assert.equal(freshRow.title, "The fresh report", "a tree report's title comes from its own <title>");
+  // THE SCANNED TREE NAMES ITSELF (row 882): the directory the scan read, and its branch when the read carries one -
+  // never the word "tree".
+  assert.equal(freshRow.tree.replace(/\\/g, "/").toLowerCase(), tree.replace(/\\/g, "/").toLowerCase());
+  assert.equal(freshRow.branch, "feat/report-tree", "a tree row names the branch its tree runs on");
 
   const goneRow = byName("gone-2026-11-19.html")[0];
   assert.equal(goneRow.url, null, "no url for a file that is not on disk");
   assert.match(goneRow.why, /file is gone/, `the row says why: ${goneRow.why}`);
+  // A TASK WITH SEVERAL TREES: this delivery's own tree is gone, and its row still names THAT tree and branch, not the
+  // one the task runs in now (row 882).
+  assert.equal(goneRow.tree, goneTree);
+  assert.equal(goneRow.branch, "feat/gone-tree");
+  assert.notEqual(goneRow.tree, freshRow.tree, "two rows from one task name two different trees");
   const outsideRow = byName("outside.html")[0];
   assert.equal(outsideRow.url, null, "no url for a file outside the task's tree");
+  assert.equal(outsideRow.tree.replace(/\\/g, "/").toLowerCase(), tree.replace(/\\/g, "/").toLowerCase(), "the delivery's own treePath is kept on the row");
 
   // Newest first: the mtimes, not the sources' order.
   assert.deepEqual(reports.slice(0, 3).map((r) => r.name), ["declared-2026-11-22.html", "untracked-2026-11-21.html", "fresh-2026-11-20.html"]);
