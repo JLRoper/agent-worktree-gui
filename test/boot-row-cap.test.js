@@ -26,7 +26,7 @@ function harness({ project = PROJECT, config = {} } = {}) {
   const paths = [];
   const metaCalls = [];
   const scheduler = new Scheduler({
-    config: { projects: [project], scanMode: "all", threads: 4, bootRowsPerProject: 10, ...config },
+    config: { projects: [project], scanMode: "all", threads: 4, bootRowsPerProject: 10, bootBacklogSeconds: 120, bootMode: "full", ...config },
     store,
     pool: {
       isBusy: () => false,
@@ -74,7 +74,7 @@ test("a boot caps a recent project's row read and leaves the rest due for the ti
       project: PROJECT.name,
       path: `${ROOT}/t${String(i).padStart(2, "0")}`,
       name: `t${i}`,
-      branch: `b${i}`,
+      branch: `b-t${String(i).padStart(2, "0")}`,
       sha: "d55e04d",
       readAt: new Date(now - i * 60_000).toISOString(),
     });
@@ -105,6 +105,46 @@ test("a boot caps a recent project's row read and leaves the rest due for the ti
   const after = new Set(paths.map((p) => p.path));
   assert.ok(after.has(`${ROOT}/t10`), "the tick reads the oldest deferred row");
   assert.ok(after.has(`${ROOT}/t11`), "the tick reads the second deferred row");
+});
+
+test("a cached boot reads no rows and spreads them behind the page, live first", async () => {
+  const { scheduler, store, paths } = harness({ config: { bootMode: "cached" } });
+  const now = Date.now();
+  for (let i = 0; i < 12; i += 1) {
+    store.seedCached({
+      project: PROJECT.name,
+      path: `${ROOT}/t${String(i).padStart(2, "0")}`,
+      name: `t${i}`,
+      branch: `b-t${String(i).padStart(2, "0")}`,
+      sha: "d55e04d",
+      readAt: new Date(now - i * 60_000).toISOString(),
+    });
+  }
+  store.putRow(PROJECT.name, { path: `${ROOT}/t00`, live: true, dirty: 0, untracked: 0 }, "fast");
+  const report = scheduler.bootReport;
+  await scheduler.fullPassProject(PROJECT, { boot: true, rows: true, fetch: false });
+
+  assert.equal(paths.length, 0, "the cached boot read no rows");
+  assert.equal(report.rowsScanned, 0);
+  assert.equal(report.rowsDeferred, 12, "every row is deferred to the tick");
+  const rows = store.rowsFor(PROJECT.name);
+  const live = rows.find((row) => row.path === `${ROOT}/t00`);
+  const others = rows.filter((row) => row.path !== live.path);
+  const earliestOther = Math.min(...others.map((row) => Date.parse(row.nextReadAt)));
+  assert.ok(Date.parse(live.nextReadAt) < earliestOther, "the live row gets the first backlog slot");
+
+  scheduler.ctxFor = async () => ({
+    remoteRef: "origin/main",
+    mainBranch: "main",
+    remote: null,
+    bases: [],
+    liveMinutes: 5,
+    nested: [],
+    parents: [],
+  });
+  scheduler.enqueueDue(PROJECT, Date.now() + 30 * 60_000);
+  for (let i = 0; i < 12; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(paths.length > 0, "the tick drains the cached rows");
 });
 
 test("an old project with no linked worktrees is skipped before its meta walk", async () => {
@@ -161,3 +201,4 @@ test("a cached boot skips the meta walk and refreshes the header one tick at a t
   assert.equal(scheduler.metaStale.size, 0);
   assert.equal(store.projects.get(PROJECT.name).remoteTip, "d55e04d", "the fresh tip is patched");
 });
+
