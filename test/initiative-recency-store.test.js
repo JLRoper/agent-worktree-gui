@@ -27,6 +27,9 @@ const sort = globalThis.wtInitiativeSort;
 const sandbox = mkdtempSync(path.join(tmpdir(), "wag-initiative-recency-"));
 test.after(() => rmSync(sandbox, { recursive: true, force: true }));
 const file = path.join(sandbox, "logs", "initiatives.json");
+// A repo-relative tree path, built at run time: a drive letter in a test source is a refused push, and this
+// store never touches the filesystem for a tree - it normalises the string.
+const TREE_FIXTURE = path.join("fixtures", "project", ".worktrees", "tree-a");
 
 let clock = Date.parse("2026-12-01T09:00:00.000Z");
 const tick = (seconds = 60) => {
@@ -127,12 +130,12 @@ test("a note does not stamp the card, and a reorder does not either", () => {
 test("a tree attached or detached stamps the card", () => {
   const at = stampOf(store, made.Alpha);
   tick(60);
-  const attached = store.move({ tree: "C:/fixtures/project/.worktrees/tree-a", initiative: made.Alpha, action: "add", by: "reader" });
+  const attached = store.move({ tree: TREE_FIXTURE, initiative: made.Alpha, action: "add", by: "reader" });
   assert.equal(attached.ok, true, attached.error);
   assert.notEqual(stampOf(store, made.Alpha), at, "a tree brings its tasks with it");
   const afterAttach = stampOf(store, made.Alpha);
   tick(60);
-  const detached = store.move({ tree: "C:/fixtures/project/.worktrees/tree-a", initiative: made.Alpha, action: "remove", by: "reader" });
+  const detached = store.move({ tree: TREE_FIXTURE, initiative: made.Alpha, action: "remove", by: "reader" });
   assert.equal(detached.ok, true, detached.error);
   assert.notEqual(stampOf(store, made.Alpha), afterAttach, "a tree takes its tasks with it");
 });
