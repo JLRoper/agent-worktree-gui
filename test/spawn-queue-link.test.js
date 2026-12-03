@@ -291,7 +291,7 @@ test("a replayed SPAWN whose row is already linked settles against that run and 
   assert.equal(assistant.spawnIntents[0].tree, TREE, "the debt records the tree the row already names");
   const relinked = assistant.journal.find((j) => j.kind === "spawn-replay-relinked");
   assert.ok(relinked, "the re-link is journalled");
-  assert.match(String(relinked.text), /re-linked rather than carried out again — nothing was cut/);
+  assert.match(String(relinked.text), /re-linked rather than carried out again - nothing was cut/);
   assert.match(String(relinked.text), new RegExp(`#${added.id}`));
   assert.equal(rowOf(added.id).thread, THREAD, "the row still names the one run");
   assert.deepEqual(rowOf(added.id).threads, [THREAD], "and did not grow a second agent");
