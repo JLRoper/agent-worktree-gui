@@ -30,6 +30,7 @@ import path from "node:path";
 import test, { after } from "node:test";
 
 import { boot, configureRepo, git, post, ran, slash, stopBootedPanels } from "../tools/panel-testkit.mjs";
+import { createProjectCleanupRoutes } from "../routes/project-cleanup.js";
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -256,6 +257,104 @@ test("cleanup route: 404 for an unknown project, 405 for a GET, and no flag at a
   } finally {
     await panel.stop();
   }
+});
+
+
+// ---- a failed act that still leaves a record ------------------------------------------------------------------------
+// The row's second demand: an apply whose merge step fails still writes its page, with that row's own error on it. The
+// fixture here is the shape the real repo had on 2026-12-03: a branch whose work main lacks, merged with --no-ff into
+// a child of a turnover branch, where the two sides disagree about the same line. The merge cannot be resolved and
+// nothing may be forced, so the row fails and the page must say which tree, which step and what git printed.
+
+const CONFLICT_TURNOVER = "20260710_1339_CFX-1-turnover";
+
+function makeConflictFixture() {
+  const base = mkdtempSync(path.join(os.tmpdir(), "cleanup-route-conflict-"));
+  const repo = path.join(base, "repo");
+  mkdirSync(repo, { recursive: true });
+  git(repo, "init", "-q", "-b", "main");
+  configureRepo(repo);
+  writeFileSync(path.join(repo, "file.txt"), "base\n", "utf8");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-qm", "root");
+  // The turnover branch moves the one line one way.
+  git(repo, "checkout", "-q", "-b", CONFLICT_TURNOVER);
+  writeFileSync(path.join(repo, "file.txt"), "turnover\n", "utf8");
+  git(repo, "commit", "-qam", "turnover edit");
+  // The worktree's branch is cut from the root and moves the same line the other way.
+  git(repo, "checkout", "-q", "main");
+  const tree = slash(path.join(repo, ".worktrees", "conflict"));
+  git(repo, "worktree", "add", "-q", "-b", "wtgui/conflict", tree, "main");
+  writeFileSync(path.join(tree, "file.txt"), "branch\n", "utf8");
+  git(tree, "commit", "-qam", "branch edit");
+  return { base, repo: slash(repo), tree };
+}
+
+test("cleanup route: a merge that conflicts still writes its page, with the row's step and git's words on it", async () => {
+  const conflict = makeConflictFixture();
+  const panel = await boot({
+    token: "conflict-token",
+    config: { projects: [{ name: "conflict", path: conflict.repo, mainBranch: "main", turnoverBranch: CONFLICT_TURNOVER }] },
+    env: { WTGUI_TEST_PLATFORM: "linux" },
+  });
+  try {
+    const r = await post(panel.base, "/api/projects/conflict/cleanup", { body: { dryRun: false }, token: panel.token });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.ok, true);
+    assert.equal(r.json.run.counts.failed, 1, JSON.stringify(r.json.run.counts));
+    const failed = r.json.run.rows.find((row) => row.result && row.result.ok === false);
+    assert.ok(failed, "one row carries the conflict");
+    assert.equal(failed.result.step, "the merge");
+    assert.match(failed.result.why, /^conflict \(branch wtgui\/conflict\): the merge failed: /);
+    assert.match(failed.result.why, /conflicts/);
+    assert.match(failed.result.why, /CONFLICT/);
+    // The page the apply wrote carries that sentence and the step, so a reader who opens it sees the failure the chip
+    // named rather than a plan that looks applied.
+    assert.ok(r.json.report?.path, "the run still wrote its page");
+    const html = readFileSync(path.join(conflict.repo, ...r.json.report.path.split(/[\/]/)), "utf8");
+    assert.match(html, /This run APPLIED the plan/);
+    assert.match(html, /the merge failed/);
+    assert.match(html, /step: <code>the merge<\/code>/);
+    assert.match(html, /CONFLICT/);
+    // Nothing was forced and nothing moved.
+    assert.equal(git(conflict.repo, "for-each-ref", "refs/heads/cleanup/").trim(), "", "a conflicted merge writes no child");
+    assert.equal(ran(conflict.repo, "rev-parse", "--verify", "refs/heads/wtgui/conflict"), true, "the branch stays");
+  } finally {
+    await panel.stop();
+    rmSync(conflict.base, { recursive: true, force: true });
+  }
+});
+
+test("cleanup route refusals keep their own code and sentence: 403, 404 and 405", async () => {
+  // Driven through the handler rather than over HTTP because `authorised` answers TRUE on the loopback by design, and
+  // a wrong token from this machine would never reach its refusal. The route is the thing under test, so it is given
+  // an `authorised` that refuses and asked for each answer in turn.
+  const seen = [];
+  const route = createProjectCleanupRoutes({
+    getConfig: () => ({ token: "good" }),
+    registry: { projects: [{ name: "fixture", path: fixture.repo }] },
+    removeTree: async () => ({ ok: true }),
+    sendJson: (res, code, body) => seen.push({ code, body }),
+    readBody: async () => ({ dryRun: true }),
+    authorised: (req) => req.headers["x-panel-token"] === "good",
+  });
+  const path_ = "/api/projects/fixture/cleanup";
+  const url = new URL(`http://127.0.0.1${path_}`);
+
+  // 403: the token gate runs before the body is read, and its sentence is the one the chip draws.
+  assert.equal(await route({ method: "POST", headers: { "x-panel-token": "bad" } }, {}, path_, url), true);
+  assert.equal(seen.at(-1).code, 403);
+  assert.equal(seen.at(-1).body.error, "bad or missing x-panel-token");
+
+  // 404: a token that passes, a project name that is not on the board.
+  assert.equal(await route({ method: "POST", headers: { "x-panel-token": "good" } }, {}, "/api/projects/nope/cleanup", new URL("http://127.0.0.1/api/projects/nope/cleanup")), true);
+  assert.equal(seen.at(-1).code, 404);
+  assert.equal(seen.at(-1).body.error, "unknown project: nope");
+
+  // 405: a GET names the method and the route, before either gate.
+  assert.equal(await route({ method: "GET", headers: {} }, {}, path_, url), true);
+  assert.equal(seen.at(-1).code, 405);
+  assert.equal(seen.at(-1).body.error, `GET is not allowed on ${path_} - use POST with { dryRun }`);
 });
 
 test.after(() => {

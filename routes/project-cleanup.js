@@ -85,23 +85,50 @@ export function createProjectCleanupRoutes({
       return true;
     }
 
-    const run = await applyCleanup({
-      project,
-      plan: read.plan,
-      jobs,
-      locks,
-      removeTree,
-      platform,
-      onLog: log,
-      now: at,
-    });
-    if (!run.ok) {
-      sendJson(res, 500, { project: project.name, dryRun: false, error: run.error, plan: read.plan });
-      return true;
+    // THE PAGE IS WRITTEN WHATEVER THE ACT RETURNED. An apply that stops - a throw inside one tree's act, a plan the
+    // run refuses - used to answer 500 and write nothing, which left the reader with a pressed button, no page and
+    // no sentence. The run cannot answer for rows it never reached, so the page says that in the row's own words and
+    // the answer carries the same sentence. `applyCleanup` already catches a row's own throw; this is the last net
+    // for anything the loop itself could raise.
+    let run;
+    try {
+      run = await applyCleanup({
+        project,
+        plan: read.plan,
+        jobs,
+        locks,
+        removeTree,
+        platform,
+        onLog: log,
+        now: at,
+      });
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      log(`cleanup: ${project.name}: the apply stopped before it could answer: ${msg}`);
+      // Only the rows the plan would have ACTED on are unrecorded; a keep or a skip is still the plan's own answer, and
+      // saying it failed would be a second false sentence in the page written to stop false sentences.
+      const acted = { remove: 0, merge: 0, keep: 0, skip: 0, failed: 0 };
+      const rows = (read.plan.rows || []).map((row) => {
+        acted[row.verdict] = (acted[row.verdict] || 0) + 1;
+        if (row.verdict === "remove" || row.verdict === "merge") {
+          acted.failed += 1;
+          return { ...row, result: { acted: false, ok: false, step: "the apply", git: msg, why: `the run stopped before this row was recorded: ${msg}` } };
+        }
+        return { ...row, result: { acted: false, ok: true, why: row.reason } };
+      });
+      run = { ok: false, error: `the apply stopped before it could answer: ${msg}`, main: read.plan.main, rows, counts: acted };
     }
     const reportPath = reportRelPath(at);
     const html = renderCleanupReport({ project, plan: read.plan, run, at, reportPath });
     const written = await writeCleanupReport({ repo: project.path, html, at });
+    const report = written.ok
+      ? { path: written.path, absPath: written.absPath, bytes: written.bytes, error: null }
+      : { path: null, absPath: null, bytes: 0, error: written.error };
+    if (!run.ok) {
+      log(`cleanup: ${project.name}: ${run.error}`);
+      sendJson(res, 500, { project: project.name, dryRun: false, error: run.error, plan: read.plan, report });
+      return true;
+    }
     // The board only repaints rows it is told about: a removed tree needs the same `drop` event the row's x sends,
     // and a merge writes a ref no row carries yet. The composition root owns both, so it is told here.
     try {
@@ -115,7 +142,7 @@ export function createProjectCleanupRoutes({
       dryRun: false,
       plan: read.plan,
       run: { rows: run.rows, counts: run.counts, main: run.main },
-      report: written.ok ? { path: written.path, absPath: written.absPath, bytes: written.bytes, error: null } : { path: null, absPath: null, bytes: 0, error: written.error },
+      report,
     });
     return true;
   };

@@ -161,3 +161,102 @@ test("a conflicting merge writes no ref at all and reports the conflict", async 
     rmSync(base, { recursive: true, force: true });
   }
 });
+
+// ---- a failed act that still answers ------------------------------------------------------------------------------
+// The chip's apply failed twice on 2026-12-03 with no page and no sentence. The reproduction on a throwaway clone
+// (a handful of copied worktrees, the project's own missing turnover branch) showed the act itself completing, with
+// every merge row refusing on the same step. These pin the two halves of the repair: the step a row failed on is
+// NAMED with git's words, and a row whose act throws is that row's answer rather than the whole run's death.
+
+/** One fixture repo: main at root, a branch holding one commit main lacks, and NO turnover branch of the old name. */
+function branchRepo() {
+  const base = mkdtempSync(path.join(os.tmpdir(), "cleanup-run-sentences-"));
+  const repo = path.join(base, "repo");
+  git(base, "init", "-q", "-b", "main", "repo");
+  configureRepo(repo);
+  writeFileSync(path.join(repo, "file.txt"), "base\n", "utf8");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-qm", "root");
+  git(repo, "checkout", "-q", "-b", "wtgui/holder");
+  writeFileSync(path.join(repo, "holder.txt"), "work main lacks\n", "utf8");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-qm", "holder work");
+  git(repo, "checkout", "-q", "main");
+  return { base, repo };
+}
+
+test("a merge base the repo no longer has falls back to main and says so, in the row's own sentence", async () => {
+  const { base, repo } = branchRepo();
+  try {
+    const mainSha = git(repo, "rev-parse", "main");
+    const out = await mergeIntoChild({
+      repo,
+      branch: "wtgui/holder",
+      base: "20260710_1338_DMR-1-turnover",
+      fallbackBase: "main",
+      at: new Date(2026, 10, 14, 9, 3),
+    });
+    assert.equal(out.ok, true, out.error);
+    assert.equal(out.base, "main", "the child is cut from the line that exists");
+    assert.match(out.baseFallback, /20260710_1338_DMR-1-turnover is not a commit in this repo/);
+    assert.match(out.baseFallback, /so the child was cut from main/);
+    // A two parent merge commit on main, and main itself did not move.
+    const line = git(repo, "rev-list", "--parents", "-n", "1", out.child).split(" ");
+    assert.equal(line.length, 3);
+    assert.equal(line[1], mainSha, "the first parent is main");
+    assert.equal(git(repo, "rev-parse", "main"), mainSha, "the cleanup never moves main");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("a merge with no base at all names the step and keeps git's own words", async () => {
+  const { base, repo } = branchRepo();
+  try {
+    const out = await mergeIntoChild({ repo, branch: "wtgui/holder", base: "gone-base", fallbackBase: "gone-too", at: new Date(2026, 10, 14, 9, 3) });
+    assert.equal(out.ok, false);
+    assert.equal(out.step, "the merge base");
+    assert.match(out.error, /neither the merge base gone-base nor gone-too is a commit in this repo/);
+    assert.ok(out.git && out.git.length > 0, "git's own words travel with the failure");
+    assert.equal(git(repo, "for-each-ref", "refs/heads/cleanup/").trim(), "", "a failed merge writes no ref");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("a failed merge row's sentence names the tree, the branch, the step and git's words", async () => {
+  const { base, repo } = branchRepo();
+  try {
+    const plan = {
+      main: "no-such-main",
+      rows: [row({ path: "/r/.worktrees/holder", branch: "wtgui/holder", head: null, verdict: "merge", call: "keep", merge: { base: "gone-base" } })],
+    };
+    const out = await applyCleanup({ project: { name: "demo", path: repo }, plan, removeTree: async () => ({ ok: true }) });
+    assert.equal(out.ok, true);
+    assert.equal(out.counts.failed, 1);
+    const r = out.rows[0];
+    assert.equal(r.result.acted, false);
+    assert.equal(r.result.ok, false);
+    assert.equal(r.result.step, "the merge base");
+    assert.match(r.result.why, /^holder \(branch wtgui\/holder\): the merge base failed: neither the merge base gone-base nor no-such-main/);
+    assert.match(r.result.why, /git: /, "the sentence carries git's own words");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("a remover that throws is one row's sentence, not a thrown apply", async () => {
+  const plan = { main: "main", rows: [row({ path: "/r/.worktrees/x", branch: "wtgui/x", verdict: "remove", call: "drop" })] };
+  const out = await applyCleanup({
+    project: PROJECT,
+    plan,
+    removeTree: async () => {
+      throw new Error("the recycle shell died");
+    },
+  });
+  assert.equal(out.ok, true, "the run still answers");
+  assert.equal(out.counts.failed, 1);
+  assert.equal(out.rows[0].result.ok, false);
+  assert.equal(out.rows[0].result.step, "the act");
+  assert.equal(out.rows[0].result.why, "x (branch wtgui/x): the act threw before it could answer: the recycle shell died");
+});

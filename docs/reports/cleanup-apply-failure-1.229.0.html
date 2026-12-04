@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The cleanup chip's apply: where it failed, and what makes it honest (1.229.0)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.6 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:38px 28px 90px; }
+  h1{ font-size:27px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  p{ margin:8px 0; }
+  .sub{ color:var(--muted); margin:0 0 18px; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.13); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow-x:auto; font:12.5px/1.55 ui-monospace,Consolas,monospace; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .box{ border:1px solid var(--rule); border-radius:10px; padding:14px 16px; margin:16px 0; background:var(--sunk); }
+  .box h2{ margin:0 0 8px; border:0; padding:0; font-size:16px; }
+  .bad-box{ border-color:#4a2622; background:#241615; }
+  .bad-box h2{ color:var(--bad); }
+  .ok-box{ border-color:#22402f; background:#16241c; }
+  .ok-box h2{ color:var(--ok); }
+  .muted{ color:var(--muted); }
+  .bad{ color:var(--bad); }
+  .ok{ color:var(--ok); }
+  .warn{ color:var(--warn); }
+  .small{ font-size:12.5px; color:var(--muted); }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:5px 0; }
+  .tag{ font:11px ui-monospace,Consolas,monospace; padding:1px 6px; border-radius:9px; border:1px solid var(--rule); color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The cleanup chip's apply: where it failed, and what makes it honest</h1>
+<p class="sub">Measured at <b>1.229.0</b> on 2026-12-03, in the worktree <code>20261203_2056_KEY-741984_cleanupChipApply</code>, against queue row 920. Everything below was read from this checkout, the panel's own log, or a throwaway clone of this repo under <code>C:/Users/roper/AppData/Local/Temp/wag/2124da5f</code>. The 98 real worktrees were never a test fixture.</p>
+
+<h2>What the record said</h2>
+<ul>
+  <li>Four cleanup pages under <code>docs/reports/</code> for 2026-12-03: <code>worktree-cleanup-2026-12-03-1657.html</code>, <code>-1701</code>, <code>-1711</code>, <code>-1730</code>. Every one is a DRY RUN, and every one completed. The 17:30 page planned 12 to drop, 32 to merge into a child, 48 kept and 6 not the cleanup's to touch.</li>
+  <li>No apply page on that date at all: <code>ls docs/reports/worktree-cleanup-2026-12-03*</code> finds those four and nothing else.</li>
+  <li>The panel's slow-request log has exactly two cleanup requests that day: <code>22:11:32 ... POST /api/projects/agent-worktree-gui/cleanup took 608405ms</code> and <code>22:30:30 ... took 586665ms</code> (<code>server.out.log.20261203T223515375Z-811eca6b:485</code> and <code>:1213</code>). Both wrote a DRY RUN page, so both were the plan read.</li>
+  <li>The panel restarted at <code>22:35:33</code> (<code>server.out.log.20261203T230000720Z-36ce2104:3</code>), five minutes after the last of the two long reads.</li>
+</ul>
+<p>The first press allows 180 s for the plan read and the second press allows 300 s for the apply (<code>public/board-scaffold.js</code> before this landing). A plan read measured at 608 s and 586 s can never fit either: the page gave up, the chip went to its error state, the plan was never armed, and a second press could not be an apply at all. The page the server wrote minutes later was never opened by anybody, so the reader saw a pressed button, a chip that said <code>cleanup failed: agent-worktree-gui</code>, and no page and no sentence.</p>
+
+<h2>The reproduction, and exactly where the act failed</h2>
+<p>A local clone of this repo (<code>git clone --local --no-hardlinks</code>) with six worktrees copied from the real plan by their own branch names: three the plan drops (<code>wtgui/baseLabel-9b043b</code>, <code>wtgui/baseLabel-d5dd4d</code>, <code>wtgui/cutGuardrails-cec931</code>) and three it merges (<code>wtgui/capsAndTitles-6f6969</code>, <code>wtgui/chartContainersClear-9a3114</code>, <code>wtgui/charterResolver-ab5b22</code>). The project record carried the real config: <code>turnoverBranches[0].branch = 20261127_2134_TASK-405_row-405-is-the-complete</code>.</p>
+<p>That branch <b>does not exist in the repo</b>: <code>git rev-parse --verify '20261127_2134_TASK-405_row-405-is-the-complete^{commit}'</code> answers <code>fatal: Needed a single revision</code>. So every merge row's base probe failed, and the apply answered (before the repair):</p>
+<pre>plan read ok=true in 3459 ms for 7 trees
+apply ok=true in 24629 ms counts={"remove":3,"merge":3,"keep":0,"skip":1,"failed":3}
+  remove wtgui/baseLabel-9b043b          ok=true  :: worktree removed and wtgui/baseLabel-9b043b deleted (ancestor)
+  remove wtgui/baseLabel-d5dd4d          ok=true  :: worktree removed and wtgui/baseLabel-d5dd4d deleted (ancestor)
+  remove wtgui/cutGuardrails-cec931      ok=true  :: worktree removed and wtgui/cutGuardrails-cec931 deleted (ancestor)
+  merge  wtgui/capsAndTitles-6f6969      ok=false :: the merge base 20261127_2134_TASK-405_row-405-is-the-complete is not a commit in this repo
+  merge  wtgui/chartContainersClear-9a3114 ok=false :: the merge base 20261127_2134_TASK-405_row-405-is-the-complete is not a commit in this repo
+  merge  wtgui/charterResolver-ab5b22    ok=false :: the merge base 20261127_2134_TASK-405_row-405-is-the-complete is not a commit in this repo</pre>
+<p>The step is <b>the merge base probe inside <code>mergeIntoChild</code></b>, and it fails for every merge row, not for a tree. The old sentence named the base and nothing else: not the tree it was about, not the step, and not git's words. The same failure is on the record a week earlier: <code>docs/reports/worktree-cleanup-2026-11-29-2359.html</code> reads "1 dropped, 14 merged, 36 kept, 14 failed", and all 14 failures are that one sentence.</p>
+
+<div class="box bad-box">
+  <h2>The four candidates, separated</h2>
+  <ol>
+    <li><b>The route's own refusals (403 bad token, 404 unknown project, 405 non POST).</b> <span class="tag">not the cause</span> Each already answers with its own code and sentence (<code>routes/project-cleanup.js:47</code>, <code>:52</code>, <code>:60</code>). What was missing was a test that pins all three through the handler, and a chip that draws a 403 as the token sentence rather than a crash. Both exist after this landing.</li>
+    <li><b><code>lib/cleanup-run.js</code> inside the act: the merge probe, the merge commit, the child ref, the remover, the report.</b> <span class="tag">proved</span> The merge base probe, for every merge row, on the project's own stale turnover branch. The other steps were exercised on the clone and did not fail.</li>
+    <li><b>The report write into the target repo's <code>docs/reports</code>.</b> <span class="tag">not the cause</span> The clone's page wrote on both runs (11,761 bytes after the repair). It is now written even when the run refuses or throws (<code>routes/project-cleanup.js:88</code>), because a run that removed trees and recorded nothing is the worst shape here.</li>
+    <li><b>The 403 token path after a reload.</b> <span class="tag">not proved</span> No 403 appears in the panel log around either press, and a loopback browser is never challenged. The chip now says the 403 in the popup, in words, with the <code>?token=</code> next move, and a test drives it (<code>test/cleanup-chip.test.js</code>, "a 403 on the apply is the token sentence").</li>
+  </ol>
+</div>
+<p><b>The candidate the reproduction proved is number 2</b>, at the merge base step. <b>And it proved a fifth thing the row's four candidates did not name:</b> the press itself could not complete, because the plan read outlived the chip's own deadline (608 s and 586 s measured against 180 s). Both had to be fixed for a press to end in a page.</p>
+
+<h2>What changed</h2>
+<table>
+  <thead><tr><th>Where</th><th>What it does now</th></tr></thead>
+  <tbody>
+    <tr><td><code>lib/cleanup-run.js:205</code></td><td><code>mergeIntoChild</code> tries the base the plan named, and when the repo no longer has that ref it cuts the child from <code>fallbackBase</code> and <b>records the fallback with git's words</b> (<code>:219</code>, <code>:226</code>). Every failure carries <code>step</code> and <code>git</code> (<code>:260</code>, and the tip, commit and ref steps beside it).</td></tr>
+    <tr><td><code>lib/cleanup-run.js:323</code></td><td><code>rowLabel</code> and <code>failureWhy</code>: one sentence shape for every failed row, "<code>&lt;tree&gt; (branch &lt;branch&gt;): &lt;step&gt; failed: &lt;words&gt; (git said: &lt;git's words&gt;)</code>".</td></tr>
+    <tr><td><code>lib/cleanup-run.js:349</code></td><td>The act is per row in a try/catch (<code>:366</code>): a throw in one tree's act is that row's answer, and the run still returns <code>ok: true</code> with the other rows.</td></tr>
+    <tr><td><code>routes/project-cleanup.js:88</code></td><td>The page is written whatever the act returned; a run that refused or threw answers 500 with the same sentence and still leaves the page.</td></tr>
+    <tr><td><code>lib/cleanup-report.js:163</code></td><td>An apply that stopped draws "The run stopped" with its sentence; a failed row draws its <code>step</code> beside its reason (<code>:61</code>), and a merge row draws the base fallback (<code>:51</code>).</td></tr>
+    <tr><td><code>public/board-scaffold.js:1870</code></td><td>The press deadlines are 900 s for the plan read and 1,800 s for the apply, read off the measured 608 s and 586 s.</td></tr>
+    <tr><td><code>public/board-scaffold.js:1836</code></td><td>The popup draws the press's sentence (<code>data-cleanup-error</code>) with the next move on a second line: where the page will land when a deadline expired, or the <code>?token=</code> path for a 403. A failed press with no plan no longer draws an empty bar (<code>:1815</code>).</td></tr>
+    <tr><td><code>public/board-table.css:1672</code></td><td>The <code>.cleanup-error</code> line beside the rows it is about.</td></tr>
+  </tbody>
+</table>
+
+<h3>After the repair, on the same clone and the same plan</h3>
+<pre>apply answered in 47156 ms: code 200 ok true
+counts: {"remove":3,"merge":3,"keep":0,"skip":1,"failed":0}
+  merge wtgui/capsAndTitles-6f6969  ok=true :: merged --no-ff into cleanup/wtgui-capsAndTitles-6f6969-20261203-2138-afa5 (1 file, 21 bytes);
+       20261127_2134_TASK-405_row-405-is-the-complete is not a commit in this repo (git: fatal: Needed a single revision),
+       so the child was cut from main
+report: docs\reports\worktree-cleanup-2026-12-03-2138.html bytes 11761
+page says APPLIED: true   page carries the fallback sentence: true   main moved: false</pre>
+<p>The three merges land as two-parent children of <code>main</code>, <code>main</code> itself does not move, the three landed trees and their branches are gone, and the page says which branch was missing and why the child was cut from main. Nothing is pushed, here or in the code.</p>
+
+<h2>Tests</h2>
+<table>
+  <thead><tr><th>File</th><th>What it pins</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td><code>test/cleanup-run.test.js</code></td><td>a missing base falls back to main and says so (two parents, main unmoved); a base that is nowhere names the step and git's words; a failed merge row's sentence names tree, branch, step and git; a remover that throws is one row's sentence, not a thrown apply</td><td class="ok">5 new, all pass</td></tr>
+    <tr><td><code>test/cleanup-route.test.js</code></td><td>a merge that conflicts still writes its page, with the row's step and git's words on it; the 403, 404 and 405 refusals keep their code and sentence</td><td class="ok">2 new, all pass (5 in the file)</td></tr>
+    <tr><td><code>test/cleanup-chip.test.js</code></td><td>a timed out press draws its sentence and where the page will land; a 403 draws the token sentence; a failed row's own sentence is in the popup</td><td class="ok">3 new, all pass (15 in the file)</td></tr>
+    <tr><td><code>test/cleanup-report.test.js</code></td><td>a dry run gains no failure box and no step line (unchanged); an apply that stopped draws the run's sentence and each row's step</td><td class="ok">2 new, all pass (11 in the file)</td></tr>
+    <tr><td><code>test/cleanup.test.js</code>, <code>cleanup-plan.test.js</code>, <code>cleanup-drop-all.test.js</code></td><td>the planner, the drop-all and the shared helpers, unchanged</td><td class="ok">all pass</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>the project's recorded verify for this row's surface</td><td class="ok">101 checks, 0 failed</td></tr>
+  </tbody>
+</table>
+<p class="small">One stale assertion in <code>test/cleanup-chip.test.js</code> was already red at this branch's base: it expected the head line without the landing chip, which <code>public/board/project-order.js:486</code> has carried since the landing-privilege landing. It is corrected in the same edit, and the pill order it now pins is host, rules, turnover, gate, landing, board, drop-all, cleanup.</p>
+
+<h2>What is not fixed here</h2>
+<ul>
+  <li>The plan read is still one long request. 900 s covers the measured 608 s, but a board under heavier load can still outrun it; the press now says so, and says where the page will land, instead of failing silently.</li>
+  <li>The stale turnover branch is a project setting, not a code defect. This landing makes the apply work without it and records the fallback on the page; whether <code>20261127_2134_TASK-405_row-405-is-the-complete</code> should be cleared or re-cut is the reader's call.</li>
+  <li>A panel restart in the middle of an apply still kills the request. Nothing can write the page after the process is gone, and the chip's deadline sentence is the only honest answer available.</li>
+</ul>
+
+<p class="small" style="margin-top:26px">Written at 1.229.0. A later main is a new report, never an edit to this one.</p>
+
+</main>
+</body>
+</html>

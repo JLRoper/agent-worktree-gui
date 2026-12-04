@@ -216,3 +216,38 @@ test("the page is written into the target repo under docs/reports, and says wher
     rmSync(base, { recursive: true, force: true });
   }
 });
+
+test("a dry run gains no failure box and no step line: the page the reader compares against is unchanged", () => {
+  const dry = render();
+  assert.equal(/The run stopped/.test(dry), false);
+  assert.equal(/step: <code>/.test(dry), false);
+  assert.equal(/data-cleanup-error/.test(dry), false);
+  // The counts and the title are still the plan's own.
+  assert.match(text(dry), /2 to drop, 1 to merge, 2 to keep/);
+});
+
+test("an apply that stopped draws the run's sentence and each failed row's own step", () => {
+  const sentence = "alpha (branch wtgui/alpha): the merge base failed: the merge base 20260710_1338_DMR-1-turnover is not a commit in this repo (git: fatal: Needed a single revision)";
+  const applied = render({
+    run: {
+      main: "main",
+      error: "the apply stopped before it could answer: the recycle shell died",
+      counts: { remove: 2, merge: 1, keep: 1, skip: 1, failed: 1 },
+      rows: PLAN.rows.map((row) =>
+        row.verdict === "merge"
+          ? { ...row, result: { acted: false, ok: false, step: "the merge base", git: "fatal: Needed a single revision", why: sentence } }
+          : { ...row, result: { acted: false, ok: true, why: row.reason } },
+      ),
+    },
+  });
+  const page = text(applied);
+  assert.match(page, /The run stopped/);
+  assert.match(page, /the apply stopped before it could answer: the recycle shell died/);
+  assert.match(page, /the merge base failed: the merge base 20260710_1338_DMR-1-turnover is not a commit in this repo/);
+  assert.match(page, /fatal: Needed a single revision/);
+  assert.match(page, /step: the merge base/, "the row names the step it failed on");
+  assert.match(page, /1 act row carries a failure/);
+  // The page never says APPLIED over a run that stopped.
+  assert.equal(/This run APPLIED the plan/.test(page), false);
+  assert.match(page, /the apply stopped before it finished/);
+});

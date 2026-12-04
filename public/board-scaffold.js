@@ -1714,7 +1714,9 @@ function cleanupChipSig(name) {
   // The drop-all's progress is in the signature: its label is a count that moves once per row, and a signature that
   // did not carry it would freeze the chip at "dropping 0 of 41" until the run ended.
   const prog = c.dropAll ? `:${c.dropAll.done}/${c.dropAll.total}` : "";
-  return `${c.phase}:${c.plan?.counts?.remove ?? ""}:${c.plan?.counts?.merge ?? ""}:${c.run?.counts?.remove ?? ""}:${c.report?.path || ""}:${c.error ? "err" : "ok"}${prog}`;
+  // The failing step and the deadline hint travel too: a press that ended in the apply after one that ended in the
+  // read must repaint, and two different sentences under one "err" marker would not.
+  return `${c.phase}:${c.plan?.counts?.remove ?? ""}:${c.plan?.counts?.merge ?? ""}:${c.run?.counts?.remove ?? ""}:${c.report?.path || ""}:${c.error ? "err" : "ok"}:${c.step || ""}:${c.pageHint || ""}${prog}`;
 }
 
 function cleanupChipHtml(name) {
@@ -1806,23 +1808,43 @@ function cleanupRowHtml(name, row) {
 
 function cleanupBarHtml(name) {
   const c = cleanupOf(name);
-  if (!c || !c.plan) return "";
-  const rows = (c.run?.rows || c.plan.rows || []).filter((r) => !c.dismissed?.has?.(r.path));
-  const counts = c.run?.counts || c.plan.counts || {};
+  if (!c) return "";
+  // The bar is drawn for a press that is reading or that FAILED even when no plan exists: the whole point of the
+  // popup is that a reader who pressed a button gets the press's own sentence there. An earlier version returned ""
+  // without a plan, so a first press that failed drew an empty bar under a chip that only said "failed".
+  if (!c.plan && c.phase !== "error" && c.phase !== "planning") return "";
+  const rows = (c.run?.rows || c.plan?.rows || []).filter((r) => !c.dismissed?.has?.(r.path));
+  const counts = c.run?.counts || c.plan?.counts || {};
   // While the drop-all runs, the line IS the progress ("dropping 12 of 41 - <name>"): one row at a time, in place,
   // instead of a count that only moves when the whole run ends.
   const dropping = c.phase === "dropping" && c.dropAll ? c.dropAll : null;
   const what = dropping
     ? `dropping ${Number(dropping.done) || 0} of ${Number(dropping.total) || 0}${dropping.name ? ` - ${dropping.name}` : ""}`
-    : c.run
-      ? `${counts.remove || 0} dropped, ${counts.merge || 0} merged, ${(counts.keep || 0) + (counts.skip || 0)} left alone${counts.failed ? `, ${counts.failed} failed` : ""}`
-      : `${counts.remove || 0} to drop, ${counts.merge || 0} to merge, ${counts.keep || 0} kept, ${counts.skip || 0} left alone - nothing has been touched yet`;
+    : !c.plan
+      ? c.phase === "planning"
+        ? "reading every worktree of this project - nothing has been touched yet"
+        : "no plan was read: the press did not finish"
+      : c.run
+        ? `${counts.remove || 0} dropped, ${counts.merge || 0} merged, ${(counts.keep || 0) + (counts.skip || 0)} left alone${counts.failed ? `, ${counts.failed} failed` : ""}`
+        : `${counts.remove || 0} to drop, ${counts.merge || 0} to merge, ${counts.keep || 0} kept, ${counts.skip || 0} left alone - nothing has been touched yet`;
   const report = c.report?.path ? ` · report <code>${esc(c.report.path)}</code>` : "";
+  // The press's own sentence, in the popup and not only in a tooltip: the failing step, the row, and git's words when
+  // git said them. `pageHint` is the second line for the two cases where the reader's next move is different: a
+  // deadline that expired (the page may still land) and a 403 (the token this page holds may be gone).
+  const failure =
+    c.phase === "error" && c.error
+      ? `<div class="cleanup-error" data-cleanup-error><b>cleanup failed</b> <span>${esc(c.error)}</span>${c.pageHint ? `<div class="small">${esc(c.pageHint)}</div>` : ""}</div>`
+      : "";
   const body = rows.length
     ? rows.map((r) => cleanupRowHtml(name, r)).join("")
-    : `<span class="cleanup-empty dimmer mono">every call on this list has been answered</span>`;
+    : c.phase === "planning"
+      ? `<span class="cleanup-empty dimmer mono">reading every worktree: a git status, a rev-list and a git cherry per tree</span>`
+      : c.plan
+        ? `<span class="cleanup-empty dimmer mono">every call on this list has been answered</span>`
+        : `<span class="cleanup-empty dimmer mono">no worktree list to draw: the press did not finish</span>`;
   return `<div class="host-form cleanup-form" data-cleanup-bar="${esc(name)}">
       <span class="mono host-line" data-cleanup-line>${esc(name)}: ${esc(what)}${report}</span>
+      ${failure}
       ${cleanupDropAllBlockHtml(name)}
       <div class="cleanup-rows">${body}</div>
       <span class="cleanup-actions">
@@ -1839,6 +1861,15 @@ function cleanupActs(c) {
   return (Number(counts.remove) || 0) + (Number(counts.merge) || 0);
 }
 
+// THE PRESS DEADLINES, read off measurements rather than chosen. The plan read of this board's own repo took 608 s and
+// 586 s under a busy panel (the panel's slow-request log, 2026-12-03, the four presses that left four dry-run pages
+// and no apply), against the 180 s the press used to allow: the answer arrived long after the page had given up, the
+// chip never armed, and the second press could not happen at all. The two steps get their own deadlines because the
+// act is the longer one, and both are generous enough for the measurement while still turning a hung panel into a
+// sentence instead of a button that never settles.
+const CLEANUP_PLAN_DEADLINE_MS = 900000;
+const CLEANUP_APPLY_DEADLINE_MS = 1800000;
+
 // The chip's own press: the first is the dry run, the second applies the plan it left armed.
 async function runCleanupChip(name) {
   const cur = cleanupOf(name);
@@ -1846,7 +1877,8 @@ async function runCleanupChip(name) {
   // Armed with nothing to act on is not an apply: it would write an "APPLIED" report about an empty plan. The press
   // reads the project again instead, which is what the chip's own label says it will do.
   const apply = Boolean(cur && cur.phase === "armed" && cleanupActs(cur) > 0);
-  const next = { ...(cur || {}), phase: apply ? "applying" : "planning", error: "", failing: "", dismissed: cur?.dismissed || new Set() };
+  const step = apply ? "the apply" : "the plan read";
+  const next = { ...(cur || {}), phase: apply ? "applying" : "planning", step, error: "", failing: "", pageHint: "", dismissed: cur?.dismissed || new Set() };
   cleanupRuns().set(name, next);
   refreshCleanupUi(name);
   openBar(name, "cleanup");
@@ -1856,12 +1888,16 @@ async function runCleanupChip(name) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dryRun: !apply }),
-    }, { timeoutMs: apply ? 300000 : 180000 });
+    }, { timeoutMs: apply ? CLEANUP_APPLY_DEADLINE_MS : CLEANUP_PLAN_DEADLINE_MS });
     const body = await res.json().catch(() => ({}));
+    // A 403 is its own sentence, not a bare status: the panel is readable without a token and writable only with one,
+    // so a page that lost its token after a reload can still draw the whole board and can never write.
+    if (res.status === 403) throw new Error(`the panel refused the write (403): ${body.error || "bad or missing x-panel-token"}`);
     if (!res.ok || !body.ok) throw new Error(body.error || `HTTP ${res.status} from the panel`);
     const at = new Date().toLocaleTimeString();
     // An apply answers 200 even when a single row failed: the plan ran, and one tree refused it. That is an ERROR
-    // state, and the repo that failed is the tree in that row, so the chip names it rather than the project.
+    // state, and the sentence is the row's own (the tree, the step, git's words), so the popup repeats what the page
+    // records rather than a summary that loses which tree it was.
     const failedRow = apply ? (body.run?.rows || []).find((r) => r.result && r.result.ok === false) || null : null;
     cleanupRuns().set(name, {
       phase: apply ? (failedRow ? "error" : "done") : "armed",
@@ -1871,6 +1907,8 @@ async function runCleanupChip(name) {
       at,
       error: failedRow ? String(failedRow.result?.why || "the row failed") : "",
       failing: failedRow ? cleanupTreeName(failedRow) : "",
+      step: failedRow ? String(failedRow.result?.step || "the apply") : step,
+      pageHint: "",
       dismissed: new Set(),
     });
     refreshCleanupUi(name);
@@ -1888,17 +1926,31 @@ async function runCleanupChip(name) {
       void resync();
     }
   } catch (e) {
+    const msg = String((e && e.message) || e);
+    const refused = /\(403\)/.test(msg);
+    const timedOut = /did not answer within/.test(msg);
+    // The sentence names the project, the step that failed, and the reason. The second line is the reader's next move:
+    // a deadline that expired may still be a run in flight (its page lands under the target repo's docs/reports), and
+    // a 403 is the token, not a crash.
+    const sentence = `${name}: cleanup failed in ${step}: ${msg}`;
+    const pageHint = timedOut
+      ? `The panel may still be finishing this run. Its page, when it lands, is docs/reports/worktree-cleanup-<date>-<hhmm>.html in the repo, and the chip reads the project again on the next press.`
+      : refused
+        ? "A reload can drop the token this page holds: open the panel once with its ?token= link, then press again."
+        : "";
     cleanupRuns().set(name, {
       ...next,
       phase: "error",
-      error: String((e && e.message) || e),
+      error: sentence,
+      step,
+      pageHint,
       // The repo that failed: the project the press was about. It is named in the chip and in its tooltip, because a
       // banner over a board of twenty projects does not say which one broke.
       failing: name,
     });
     refreshCleanupUi(name);
     repaintBars(name);
-    showBanner(`${name}: cleanup failed - ${String((e && e.message) || e)}`);
+    showBanner(sentence);
   }
 }
 
