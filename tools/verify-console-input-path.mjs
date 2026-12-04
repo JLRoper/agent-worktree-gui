@@ -1,0 +1,316 @@
+#!/usr/bin/env node
+// VERIFY: the agent console's input path is lag free, and Ctrl+Enter lands a newline on the first press.
+//
+//   node tools/verify-console-input-path.mjs                       # the panel at 127.0.0.1:7331
+//   node tools/verify-console-input-path.mjs --serve .             # THIS checkout's public/, live data
+//   node tools/verify-console-input-path.mjs --url http://127.0.0.1:7331 --json <file>
+//
+// WHY. The reader reported that typing in an agent's input box was laggy and that Ctrl+Enter often took several
+// presses before it landed. The input path used to read layout per keystroke (getComputedStyle + scrollHeight +
+// getBoundingClientRect, plus six more boxes from the anchor's touch handler), and Ctrl+Enter was the Steer gesture:
+// a press posted to the gateway and inserted nothing until the round trip came back. This tool drives the real reply
+// box in the assistant chat pane, traces the renderer, and prints PASS/FAIL for the four claims:
+//
+//   (a) 200 keystrokes, p95 keydown-to-paint under 16 ms;
+//   (b) Ctrl+Enter inserts exactly one newline on the FIRST press, 20 times in a row;
+//   (c) a 5,000 character paste does not block over 100 ms;
+//   (d) every key reaches the box (200 input events), and no main-thread task over 50 ms runs inside the typing.
+//
+// The panel's own background work is paused for the window (Settings > Pause, the page's own control): a board
+// reorder or a streaming turn landing inside a burst is a different row's cost. POSTs that would send, queue or
+// steer are held by the harness and never reach the server.
+//
+// "keydown to paint" is the first Paint of the frame that carries the key, minus the keydown's own timestamp,
+// rounded to 0.01 ms. The compositor's DrawFrame is reported beside it: it adds the display's cadence (one frame at
+// 60 Hz), which is not a cost the page controls. A blank page measures 15.4 to 15.7 ms on this instrument.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { withBrowser, loadPlaywright, notRun } from "./browser.mjs";
+
+const args = process.argv.slice(2);
+const opt = (n, d) => {
+  const i = args.indexOf(`--${n}`);
+  return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : d;
+};
+const BASE = String(opt("url", process.env.PANEL_URL || "http://127.0.0.1:7331")).replace(/\/$/, "");
+const SERVE = opt("serve", null) ? path.resolve(opt("serve", null)) : null;
+const JSON_OUT = opt("json", null);
+const KEYS = Number(opt("keys", "200")) || 200;
+const PRESSES = Number(opt("presses", "20")) || 20;
+const PASTE_CHARS = Number(opt("paste", "5000")) || 5000;
+const MIME = {
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+};
+if (SERVE && !existsSync(path.join(SERVE, "public", "index.html"))) {
+  console.error(`--serve ${SERVE} has no public/index.html: refusing to measure the panel's own files instead`);
+  process.exit(2);
+}
+
+const playwright = loadPlaywright();
+if (!playwright) {
+  console.log(notRun("the console input path", "no Playwright install found (set PANEL_PLAYWRIGHT_ROOT)"));
+  process.exit(2);
+}
+
+const checks = [];
+function check(ok, label, detail = "") {
+  checks.push({ ok: Boolean(ok), label, detail: String(detail) });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? `: ${detail}` : ""}`);
+}
+const q = (v, p) => {
+  const s = v.filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  if (!s.length) return null;
+  return +s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))].toFixed(2);
+};
+
+function parseFrame(events, sinceTs = null) {
+  const kdAll = events.filter((e) => e.name === "EventDispatch" && e.args?.data?.type === "keydown" && e.pid);
+  const pid = kdAll[0]?.pid;
+  const tid = kdAll[0]?.tid;
+  const keydowns = kdAll.filter((k) => sinceTs == null || k.ts >= sinceTs).sort((a, b) => a.ts - b.ts);
+  const paints = events.filter((e) => e.name === "Paint" && e.pid === pid && typeof e.ts === "number").sort((a, b) => a.ts - b.ts);
+  const draws = events.filter((e) => e.name === "DrawFrame" && e.pid === pid && typeof e.ts === "number").map((e) => e.ts).sort((a, b) => a - b);
+  const paintStart = [];
+  const paintEnd = [];
+  const compositor = [];
+  for (const k of keydowns) {
+    const p = paints.find((x) => x.ts >= k.ts);
+    if (p) {
+      paintStart.push((p.ts - k.ts) / 1000);
+      paintEnd.push((p.ts + (p.dur || 0) - k.ts) / 1000);
+    }
+    const d = draws.find((x) => x >= k.ts);
+    if (d != null) compositor.push((d - k.ts) / 1000);
+  }
+  const runs = events.filter((e) => e.name === "RunTask" && e.pid === pid && e.tid === tid && (e.dur || 0) > 16000 && (sinceTs == null || e.ts >= sinceTs));
+  const tasks = runs.map((t) => {
+    const inside = events.filter((e) => e.pid === pid && e.tid === tid && e.ts >= t.ts && e.ts + (e.dur || 0) <= t.ts + t.dur);
+    const call = inside.filter((e) => e.name === "FunctionCall" && e.args?.data?.url).sort((a, b) => (b.dur || 0) - (a.dur || 0))[0];
+    const ev = inside.filter((e) => e.name === "EventDispatch").sort((a, b) => (b.dur || 0) - (a.dur || 0))[0];
+    return {
+      ms: +((t.dur || 0) / 1000).toFixed(2),
+      fn: call?.args?.data?.functionName || null,
+      url: String(call?.args?.data?.url || "").replace(BASE, ""),
+      line: call?.args?.data?.lineNumber ?? null,
+      event: ev?.args?.data?.type || null,
+    };
+  });
+  return { keys: keydowns.length, paintStart, paintEnd, compositor, tasks };
+}
+
+async function trace(session, fn) {
+  const events = [];
+  const got = (e) => events.push(...e.value);
+  session.on("Tracing.dataCollected", got);
+  const done = new Promise((res) => session.once("Tracing.tracingComplete", res));
+  await session.send("Tracing.start", {
+    categories: "devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.frame,blink.user_timing,v8.execute",
+    transferMode: "ReportEvents",
+  });
+  try {
+    await fn();
+  } finally {
+    await session.send("Tracing.end");
+    await done;
+    session.off("Tracing.dataCollected", got);
+  }
+  return events;
+}
+
+const verdict = await withBrowser(async ({ page, context }) => {
+  const posts = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST") posts.push(r.url().replace(BASE, ""));
+  });
+  if (SERVE) {
+    const root = path.join(SERVE, "public");
+    await page.route(`${BASE}/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const rel = decodeURIComponent(url.pathname).replace(/^\/+/, "") || "index.html";
+      const file = path.resolve(root, rel);
+      if (!file.startsWith(path.resolve(root) + path.sep)) return route.continue();
+      try {
+        return await route.fulfill({ status: 200, contentType: MIME[path.extname(file).toLowerCase()] || "application/octet-stream", body: readFileSync(file) });
+      } catch {
+        return route.continue();
+      }
+    });
+  }
+  // Nothing the harness presses may send, queue or steer: hold every route that could.
+  for (const p of ["**/api/agents/reply", "**/api/assistant/say", "**/api/jobs/steer", "**/api/held-replies"]) {
+    await page.route(p, async (route) => {
+      await new Promise((r) => setTimeout(r, 300));
+      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "held by verify-console-input-path" }) });
+    });
+  }
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e.message || e)));
+  const result = { base: BASE, serve: SERVE, errors, posts: null };
+
+  const ready = await page
+    .goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 45_000 })
+    .then(() => page.waitForFunction(() => (typeof state !== "undefined" ? state.projects.size > 0 && state.jobs.size > 0 : false), { timeout: 60_000 }))
+    .then(() => true)
+    .catch(() => false);
+  if (!ready) {
+    console.log(notRun("the console input path", "the panel did not reach a loaded board (projects and jobs)"));
+    return { ...result, notRun: true };
+  }
+  if (!(await page.evaluate(() => Boolean(state.assistantOpen)))) await page.click("#btn-assistant");
+  await page.waitForFunction(
+    () => [...document.querySelectorAll('#assistant [data-subpane="chat"] .reply-box[data-reply]')].some((x) => x.getBoundingClientRect().width > 40 && x.getBoundingClientRect().height > 4),
+    { timeout: 30_000 },
+  );
+  const reply = await page.evaluate(() => {
+    const b = [...document.querySelectorAll('#assistant [data-subpane="chat"] .reply-box[data-reply]')].find((x) => x.getBoundingClientRect().width > 40 && x.getBoundingClientRect().height > 4);
+    b.focus();
+    return b.dataset.reply;
+  });
+  const paused = await page.evaluate(() => {
+    const b = document.getElementById("btn-pause");
+    if (!b) return false;
+    if (typeof state !== "undefined" && !state.paused) b.click();
+    return Boolean(state && state.paused);
+  });
+  await page.waitForTimeout(1500);
+  result.reply = reply;
+  result.paused = paused;
+  const findBox = () =>
+    page.evaluate((r) => {
+      const all = [...document.querySelectorAll(".reply-box[data-reply]")].filter((b) => b.dataset.reply === r);
+      const b = all.find((x) => x.getBoundingClientRect().width > 40) || all[0] || null;
+      if (!b) return null;
+      const rc = b.getBoundingClientRect();
+      return { x: Math.round(rc.x + 24), y: Math.round(rc.y + 14) };
+    }, reply);
+  const focus = async () => {
+    const at = await findBox();
+    if (!at) throw new Error("the reply box left the page");
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(30);
+  };
+  const text = () =>
+    page.evaluate((r) => {
+      const all = [...document.querySelectorAll(".reply-box[data-reply]")].filter((b) => b.dataset.reply === r);
+      const b = all.find((x) => x.getBoundingClientRect().width > 40) || all[0];
+      return b ? b.textContent || "" : "";
+    }, reply);
+  const clear = async () => {
+    await focus();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Backspace");
+    await page.waitForTimeout(100);
+  };
+
+  const session = await context.newCDPSession(page);
+  await session.send("Performance.enable");
+
+  // (a) and (d): a 200 key burst, traced.
+  await clear();
+  const letters = "the quick brown fox jumps over the lazy dog 0123456789 ".repeat(8).slice(0, KEYS);
+  let inputs = 0;
+  const inputCount = () =>
+    page.evaluate(() => {
+      window.__VIP = { n: 0 };
+      document.addEventListener("input", (e) => {
+        if (e.target?.closest?.(".reply-box[data-reply]")) window.__VIP.n += 1;
+      });
+      return 0;
+    });
+  await inputCount();
+  const burstEvents = await trace(session, async () => {
+    await page.keyboard.type(letters, { delay: 0 });
+    await page.waitForTimeout(120);
+  });
+  inputs = await page.evaluate(() => window.__VIP.n);
+  const burst = parseFrame(burstEvents);
+  const row = {
+    keys: burst.keys,
+    inputs,
+    paintStartP95: q(burst.paintStart, 95),
+    paintStartP50: q(burst.paintStart, 50),
+    paintEndP95: q(burst.paintEnd, 95),
+    compositorP95: q(burst.compositor, 95),
+    tasks: burst.tasks,
+  };
+  result.burst = row;
+  check(inputs === KEYS, `${KEYS} keystrokes reach the box`, `${inputs} input events`);
+  check(row.paintStartP95 != null && row.paintStartP95 < 16, "p95 keydown-to-paint under 16 ms", `p95 ${row.paintStartP95} ms, p50 ${row.paintStartP50} ms (compositor ${row.compositorP95} ms)`);
+  const slow = burst.tasks.filter((t) => t.ms > 50);
+  check(slow.length === 0, "no long task over 50 ms during typing", slow.length ? slow.map((t) => `${t.ms} ms ${t.event || t.fn || ""} ${t.url}:${t.line}`).join("; ") : "0 tasks over 50 ms");
+
+  // (b): Ctrl+Enter twenty times, one newline each, nothing sent.
+  await clear();
+  await page.keyboard.type("line one", { delay: 0 });
+  await page.waitForTimeout(100);
+  const beforeNl = (await text()).split("\n").length - 1;
+  let deltaTotal = 0;
+  let pressesOk = 0;
+  const ctrlPostsBefore = posts.length;
+  for (let i = 0; i < PRESSES; i += 1) {
+    const at = await findBox();
+    if (!at) break;
+    await page.mouse.click(at.x, at.y);
+    const beforeLen = (await text()).length;
+    await page.keyboard.press("Control+Enter");
+    await page.waitForTimeout(60);
+    const after = await text();
+    const delta = after.length - beforeLen;
+    if (delta === 1 && after.split("\n").length - 1 === beforeNl + i + 1) {
+      pressesOk += 1;
+      deltaTotal += 1;
+    }
+  }
+  const ctrlPosts = posts.length - ctrlPostsBefore;
+  result.ctrlEnter = { presses: PRESSES, pressesOk, deltaTotal, newlines: (await text()).split("\n").length - 1 - beforeNl, posts: ctrlPosts };
+  check(pressesOk === PRESSES, `Ctrl+Enter inserts exactly one newline on the FIRST press, ${PRESSES} times in a row`, `${pressesOk}/${PRESSES} presses added exactly one newline`);
+  check(ctrlPosts === 0, "Ctrl+Enter sends nothing", `${ctrlPosts} POSTs started`);
+
+  // (c): a 5,000 character paste through the real paste handler.
+  await clear();
+  const pasteText = "paste ".repeat(Math.ceil(PASTE_CHARS / 6)).slice(0, PASTE_CHARS);
+  const pasteMs = [];
+  const pasteEvents = await trace(session, async () => {
+    pasteMs.push(
+      await page.evaluate(
+        ({ r, t }) => {
+          const all = [...document.querySelectorAll(".reply-box[data-reply]")].filter((b) => b.dataset.reply === r);
+          const box = all.find((x) => x.getBoundingClientRect().width > 40) || all[0];
+          if (!box) throw new Error("the reply box left the page");
+          const dt = new DataTransfer();
+          dt.setData("text/plain", t);
+          const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+          const t0 = performance.now();
+          box.dispatchEvent(ev);
+          return +(performance.now() - t0).toFixed(2);
+        },
+        { r: reply, t: pasteText },
+      ),
+    );
+    await page.waitForTimeout(250);
+  });
+  const pasteTasks = parseFrame(pasteEvents).tasks;
+  const pasteDispatch = pasteMs[0];
+  result.paste = { chars: PASTE_CHARS, dispatchMs: pasteDispatch, tasks: pasteTasks };
+  check(pasteDispatch != null && pasteDispatch < 100, `a ${PASTE_CHARS} character paste does not block over 100 ms`, `${pasteDispatch} ms to dispatch the paste`);
+  const pasteSlow = pasteTasks.filter((t) => t.ms > 100);
+  check(pasteSlow.length === 0, "the paste raises no task over 100 ms", pasteSlow.length ? pasteSlow.map((t) => `${t.ms} ms ${t.url}:${t.line}`).join("; ") : "0 tasks over 100 ms");
+
+  check(errors.length === 0, "the page raised no error", errors.slice(0, 3).join("; ") || "0 page errors");
+  result.posts = posts;
+  result.errors = errors;
+  return result;
+}, { viewport: { width: 1760, height: 1000 } });
+
+const failures = checks.filter((c) => !c.ok).length;
+const payload = { at: new Date().toISOString(), base: BASE, serve: SERVE, version: (() => { try { return JSON.parse(readFileSync(path.join(SERVE || ".", "package.json"), "utf8")).version; } catch { return null; } })(), checks, failures, ...verdict };
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify(payload, null, 2));
+console.log(`\nCONSOLE-INPUT-PATH ${failures ? `FAIL (${failures})` : "PASS"}  ${checks.length - failures}/${checks.length} checks${SERVE ? `  served from ${SERVE}` : ""}`);
+process.exit(verdict.notRun ? 2 : failures ? 1 : 0);
