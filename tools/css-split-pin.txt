@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3502, split sheets 19, split rules 3420
+# sheets 21, rules 3505, split sheets 19, split rules 3423
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -594,6 +594,9 @@
 |.cleanup-form .cleanup-drop-failures li|font:11px var(--mono);color:var(--dimmer);overflow-wrap:anywhere;
 |.cleanup-form .cleanup-drop-failures|list-style:none;margin:0;padding:0 0 0 12px;display:flex;flex-direction:column;gap:2px;
 |.cleanup-form .cleanup-empty|font:11px var(--mono);
+|.cleanup-form .cleanup-error .small|color:#d9b3ae;
+|.cleanup-form .cleanup-error b|color:#ffb4ad;font-weight:600;
+|.cleanup-form .cleanup-error|display:flex;flex-direction:column;gap:2px;padding:5px 8px;border:1px solid #5a2a26;border-radius:8px;background:#2a1817;color:#f28b82;font:11px/1.5 var(--mono);overflow-wrap:anywhere;
 |.cleanup-form .cleanup-merge|color:#9fd7b4;
 |.cleanup-form .cleanup-name|flex:0 0 auto;color:var(--text);
 |.cleanup-form .cleanup-row.is-done .cleanup-name|opacity:.7;
