@@ -306,7 +306,11 @@ class Box {
 }
 const scroll = { WeakSet, Math, Number };
 vm.createContext(scroll);
-vm.runInContext(`const selfScrolled = new WeakSet();\n${grab("setScroll")}\nthis.selfScrolled = selfScrolled;`, scroll);
+vm.runInContext(
+  `const selfScrolled = new WeakSet();\n${grab("setScroll")}\n${grab("justPlaced")}\n` +
+    `this.selfScrolled = selfScrolled; this.justPlaced = justPlaced;`,
+  scroll,
+);
 
 test("a scroll write that moved nothing leaves no claim on the reader's next scroll", () => {
   const atEnd = new Box({ content: 1000, view: 240, top: 760 });
@@ -324,7 +328,12 @@ test("a scroll write that moved the box claims exactly the event it causes", () 
   scroll.setScroll(box, box.scrollHeight);
   assert.equal(box.top, 760, "the box went to its newest line");
   assert.equal(scroll.selfScrolled.has(box), true, "and its own scroll event is the panel's, not the reader's");
-  assert.equal(box._selfTop, 1000, "the asked value is still what justPlaced() compares against");
+  // The stamp is the line the box TOOK, not the number it was asked for. justPlaced() compares it against scrollTop, so
+  // a clamped write that kept the ask (1000 here, on a box whose last line is 760) would answer false for the event it
+  // just caused: the handler at public/app.js:8619 would fall through and record the panel's own write as the reader's
+  // scroll, which unpins the console - the fault this stamp exists to prevent.
+  assert.equal(box._selfTop, 760, "the stamp is the line the box took, and a clamped write is no exception");
+  assert.equal(scroll.justPlaced(box), true, "so the event this write causes is still claimed as the panel's");
 });
 
 test("the scroll handler still spends the flag on the event, and records everything else", () => {
