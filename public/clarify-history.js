@@ -33,6 +33,15 @@
 // inside itself, resizes from its corner handle (and drags by its head), and the size it was left at is remembered in
 // localStorage `wtgui.clarify.rect` - the same store and the same shape the deliverables popup uses.
 //
+// IT CAN ANSWER, NOT ONLY LIST. An open row's choices are buttons, drawn exactly as the turn's card draws them (the
+// offered labels, then the no-preference answer last), and a press posts the SAME body through the SAME function the
+// turn's own control uses (public/app.js `answerRunQuestion`, built by public/core/clarify-answer-card.js). So a card
+// whose turn cannot draw it is still answerable here, and the two surfaces cannot post two different answers for one
+// decision. The popup owns the RECEIPT and nothing else: on an answer the row becomes the answered row it will be
+// after the next poll, carrying the answer and the time, and the waiting count drops on the same paint; on a refusal
+// the panel's own sentence is drawn under the question and the card STAYS answerable, because a refusal is not an
+// answer.
+//
 // THE CAP IS HONEST. 50 rows are drawn, and the footer says "showing 50 of 137" with the store's own total; Show all
 // draws the rest. Nothing is ever truncated without the number beside it.
 //
@@ -63,6 +72,14 @@ const clarifyHist = {
   fourDirections: null, // the route's count of cards that offered all four directions in the last week
   folds: new Set(),  // the seqs whose attempts the reader has opened, kept across the 5s repaint
   reasking: new Set(), // the seqs whose re-ask is in flight, so a repaint under the press cannot send twice
+  // THE ANSWER'S OWN STATE. `answering` holds the seqs whose answer is on its way from THIS popup, so a repaint
+  // cannot put a live button back under a press that already went out; `refusals` holds the panel's sentence per
+  // seq, drawn in the row until the reader presses again; `localAnswered` holds the receipt of an answer this popup
+  // just landed, keyed by the card's id, so a store read that arrives before the record is written cannot put the
+  // live box back in front of the reader.
+  answering: new Set(),
+  refusals: new Map(),
+  localAnswered: new Map(),
 };
 
 // The popup's place and size: LAYOUT lengths are written as styles, but every number read back from the page
@@ -86,6 +103,9 @@ const chEsc = (s) =>
     : String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const chCore = () => window.wtClarifyHistory;
+// The ONE answer both surfaces share: the body a choice posts, the choices drawn beside it, the verdict a refusal
+// is, and the receipt a row shows. public/core/clarify-answer-card.js owns it; this file only draws with it.
+const chAnswer = () => window.wtClarifyAnswerCard;
 
 // ---- the popup: one panel, built once --------------------------------------------------------------------------
 function clarifyHistoryPopEl() {
@@ -129,6 +149,14 @@ function clarifyHistoryPopEl() {
     const t = e.target;
     if (t.closest?.("#ch-close")) return clarifyHistoryClose({ focus: true });
     if (t.closest?.("#ch-more")) return clarifyHistoryShowAll();
+    // A CHOICE IS AN ANSWER. It comes before the row's press: the button sits INSIDE the row, and a press on it must
+    // answer the card, not merely open the turn the row is about.
+    const pick = t.closest?.(".ch-choice[data-chanswer]");
+    if (pick) {
+      e.preventDefault();
+      if (!pick.disabled) void clarifyHistoryAnswer(Number(pick.dataset.chanswer), pick.dataset.chvalue);
+      return;
+    }
     // The RE-ASK press is a press of its own, and it comes before the row's: the button sits INSIDE the row, and a
     // press on it must send the message, not merely open the turn the row is about.
     const ra = t.closest?.(".ch-reask");
@@ -205,6 +233,38 @@ function chAttemptsHtml(entry) {
     </span>`;
 }
 
+// THE CHOICES ARE PRESSES. The turn's card draws each offered label as a button, and this draws the same values in
+// the same order, with the no-preference answer LAST - both surfaces read `choices` from
+// public/core/clarify-answer-card.js, so a value one offers the other offers too. A card that offers no choices has
+// nothing to press: the reader answers that one in words on its turn, and the popup says so rather than drawing an
+// empty row.
+function chChoicesHtml(entry) {
+  const A = chAnswer();
+  const values = A && typeof A.choices === "function" ? A.choices(entry) : [];
+  if (!values.length) return `<span class="ch-choices is-open-answer"><span class="ch-choice is-free">a written answer</span></span>`;
+  const seq = Number(entry.seq) || 0;
+  const busy = clarifyHist.answering.has(seq);
+  const one = (v) => {
+    const any = Boolean(A && typeof A.isNoPreference === "function" && A.isNoPreference(v));
+    const why = any
+      ? "answer without choosing either direction - the run is told the answer carries no preference, and it is not a denial"
+      : "send this answer from here - the same route the turn's own card uses, so the card is answered even when its turn cannot draw it";
+    return `<button type="button" class="ch-choice${any ? " is-any" : ""}" data-chanswer="${seq}" data-chvalue="${chEsc(v)}"${busy ? " disabled" : ""} title="${chEsc(why)}">${chEsc(v)}</button>`;
+  };
+  return `<span class="ch-choices${busy ? " is-sending" : ""}">${values.map(one).join("")}</span>`;
+}
+
+// The press's own line, under the choices: what is happening, or why nothing happened. A REFUSAL NEVER TAKES THE
+// CARD AWAY - the question is still waiting, so the buttons stay and the panel's sentence sits under them.
+function chAnswerNote(entry) {
+  const seq = Number(entry.seq) || 0;
+  if (clarifyHist.answering.has(seq)) return `<span class="ch-sending mono" role="status">sending your answer, one moment...</span>`;
+  const refused = clarifyHist.refusals.get(seq);
+  return refused
+    ? `<span class="ch-refusal mono" role="alert" title="the panel refused this answer, so the card is still waiting">${chEsc(refused)}</span>`
+    : "";
+}
+
 function clarifyHistoryRowHtml(entry, index) {
   const C = chCore();
   const state = C.stateOf(entry);
@@ -221,6 +281,11 @@ function clarifyHistoryRowHtml(entry, index) {
   if (state === "answered") {
     const answer = C.answerText(entry) || "(no answer recorded)";
     const how = entry.via === "reply" ? "answered in a reply" : `answered by ${chEsc(entry.answeredBy || "the reader")}`;
+    // THE RECEIPT'S TIME. An answered card says WHEN the answer landed, in the reader's own clock, because the
+    // press may have been seconds ago (a press from this popup) or hours ago (a row read back from the store).
+    const A = chAnswer();
+    const clock = entry.answeredAt && A && typeof A.clockText === "function" ? A.clockText(entry.answeredAt) : "";
+    const when = clock ? ` · ${chEsc(clock)}` : entry.answeredAt ? ` · ${chEsc(C.ageText({ askedAt: entry.answeredAt }))}` : "";
     return chRowShell(
       entry,
       index,
@@ -229,7 +294,7 @@ function clarifyHistoryRowHtml(entry, index) {
         <span class="ch-mark ch-mark-answered">✓ answered</span>
         <span class="ch-answer">${chEsc(answer)}</span>
         <span class="ch-q is-muted">${chEsc(question)}</span>
-        <span class="ch-when mono">${how}${entry.answeredAt ? ` · ${chEsc(C.ageText({ askedAt: entry.answeredAt }))}` : ""}</span>
+        <span class="ch-when mono">${how}${when}</span>
         ${meta}`,
     );
   }
@@ -269,9 +334,7 @@ function clarifyHistoryRowHtml(entry, index) {
         ${meta}`,
     );
   }
-  const choices = Array.isArray(entry.choices) && entry.choices.length
-    ? `<span class="ch-choices">${entry.choices.map((c) => `<span class="ch-choice">${chEsc(c)}</span>`).join("")}</span>`
-    : `<span class="ch-choices is-open-answer"><span class="ch-choice is-free">a written answer</span></span>`;
+  const choices = chChoicesHtml(entry);
   return chRowShell(
     entry,
     index,
@@ -280,6 +343,7 @@ function clarifyHistoryRowHtml(entry, index) {
       <span class="ch-mark ch-mark-open">● unanswered</span>
       <span class="ch-q">${chEsc(question)}</span>
       ${choices}
+      ${chAnswerNote(entry)}
       ${meta}`,
   );
 }
@@ -347,7 +411,11 @@ async function clarifyHistoryFetch() {
     // popup draws items - drawing entries is what put an ANSWERED row and a "closed unanswered" row for the same
     // question side by side.
     const rows = Array.isArray(body.items) ? body.items : Array.isArray(body.entries) ? body.entries : [];
-    clarifyHist.entries = rows;
+    // An answer this popup just landed stays a RECEIPT until the store's own record says the card is settled: a read
+    // that reaches the panel between the route's ok and the store's write must not put a live box back in front of
+    // the reader (public/core/clarify-answer-card.js `withReceipts`).
+    const A = chAnswer();
+    clarifyHist.entries = A && typeof A.withReceipts === "function" ? A.withReceipts(rows, clarifyHist.localAnswered) : rows;
     clarifyHist.total = Number(body.total) || rows.length;
     clarifyHist.kept = Number(body.kept) || rows.length;
     clarifyHist.fourDirections = body.fourDirections && typeof body.fourDirections === "object" ? body.fourDirections : null;
@@ -524,6 +592,9 @@ function clarifyHistoryOpen({ focus = true } = {}) {
   const pop = clarifyHistoryPopEl();
   const btn = document.getElementById("btn-clarify");
   clarifyHist.open = true;
+  // A refusal is about the press that met it; a fresh look starts from the store, not from a sentence about a press
+  // the reader has already moved past.
+  clarifyHist.refusals.clear();
   pop.hidden = false;
   btn?.setAttribute("aria-expanded", "true");
   btn?.classList.add("is-open");
@@ -582,10 +653,10 @@ function clarifyHistoryKeydown(e) {
     return clarifyHistoryClose({ focus: true });
   }
   if (!rows.length) return;
-  // A press on the row's own Re-ask button belongs to that BUTTON: the browser turns Enter/Space into a click, and the
-  // row handling below would swallow it - which is how a keyboard reader could never re-ask anything. Escape and the
-  // arrow/Home/End keys still reach the popup above this line.
-  if (e.target?.closest?.(".ch-reask")) return;
+  // A press on the row's own Re-ask button, or on an answer choice, belongs to that BUTTON: the browser turns
+  // Enter/Space into a click, and the row handling below would swallow it - which is how a keyboard reader could never
+  // re-ask or answer anything. Escape and the arrow/Home/End keys still reach the popup above this line.
+  if (e.target?.closest?.(".ch-reask, .ch-choice[data-chanswer]")) return;
   const on = rows.indexOf(document.activeElement);
   let next = null;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -795,6 +866,64 @@ function clarifyHistoryLandSoon(entry, thread) {
       clarifyHist.landTick = null;
     }
   }, 150);
+}
+
+// ---- answering: one press, one answer, and the receipt in its place --------------------------------------------
+/**
+ * The press on a choice in an OPEN row.
+ *
+ * ONE ANSWER, TWO SURFACES. This posts nothing itself: it calls the page's own `answerRunQuestion`, the exact function
+ * a choice on a turn's card calls, with the body this card's record spells (public/core/clarify-answer-card.js
+ * `payload`). The route, the single-flight fence, the refusal sentences and the repaint of the turn's own card are
+ * therefore the same code on both surfaces, and the popup holds no copy of any of them. It is what makes a card
+ * answerable here when its turn cannot draw it, and what stops the two surfaces from posting two different answers.
+ *
+ * What is the popup's own: the RECEIPT, and only that. On an answer the row becomes the answered row it will be after
+ * the next poll, carrying the answer and the time, and the waiting count drops on the same paint; the next store read
+ * confirms it (and `localAnswered` keeps the receipt in front of the reader until it does). On a refusal the panel's
+ * sentence is drawn in the row and the card stays answerable - a refusal is not an answer, and it never removes a card.
+ */
+async function clarifyHistoryAnswer(seq, value) {
+  const A = chAnswer();
+  const at = Number(seq) || 0;
+  const entry = clarifyHist.entries.find((e) => Number(e.seq) === at) || null;
+  if (!A || !entry || chCore().stateOf(entry) !== "open") return false;
+  if (clarifyHist.answering.has(at)) return false;
+  const said = String(value ?? "");
+  const body = A.payload(entry, said);
+  const refuse = (text) => {
+    clarifyHist.refusals.set(at, String(text || "the panel refused the answer, so the card is still waiting"));
+    clarifyHist.answering.delete(at);
+    paintClarifyHistory();
+    return false;
+  };
+  if (!body.id) return refuse("this card names no turn to answer, so nothing was sent");
+  if (typeof answerRunQuestion !== "function") return refuse("this page cannot answer from here - open the turn and answer it on the card");
+  clarifyHist.refusals.delete(at);
+  clarifyHist.answering.add(at);
+  paintClarifyHistory();
+  try {
+    // The same call the turn's control makes, with `null` for the box: there is no card element to grey here, and
+    // `paintQuestionFlight` already greys every copy the console is drawing.
+    const out = await answerRunQuestion(body.id, body.answer, body.requestId, null);
+    const verdict = A.verdict(out);
+    if (!verdict.ok) return refuse(verdict.text);
+    const id = A.idOf(entry);
+    if (id) clarifyHist.localAnswered.set(id, verdict);
+    const done = A.answered(entry, verdict);
+    const i = clarifyHist.entries.findIndex((e) => Number(e.seq) === at);
+    if (i >= 0) clarifyHist.entries[i] = done;
+    // The waiting count is the panel's own list, and the answer route has already dropped this card from it
+    // (public/settings.js `applyQuestionAnswered`). This second call is the same function, and it is what moves the
+    // count on THIS paint for a card whose record kept no prompt id (the id falls back to the record's key).
+    if (id) clarifyCardsAnswered(id);
+    return true;
+  } catch (e) {
+    return refuse(`the answer did not reach the panel: ${String((e && e.message) || e)}`);
+  } finally {
+    clarifyHist.answering.delete(at);
+    paintClarifyHistory();
+  }
 }
 
 // ---- the re-ask: one press, one message, and the reader lands where the answer will appear -------------------------

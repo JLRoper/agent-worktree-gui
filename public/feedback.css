@@ -176,6 +176,23 @@
   overflow-wrap: anywhere;
 }
 .ch-pop .ch-choice.is-free { color: #9aa4b2; background: #171d27; border-color: #2a3444; }
+/* A CHOICE IS A PRESS. The popup draws the same choices the turn's card does, and each one is a real button because
+   it answers the card through the same route: the same chip, plus the two things a button needs - a caret and a
+   hover - and a disabled state for the press that is already on its way. */
+.ch-pop button.ch-choice {
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--mono);
+  appearance: none;
+}
+.ch-pop button.ch-choice:hover:not(:disabled) { color: #e6dcff; border-color: #6f5bb0; background: #241d3d; }
+.ch-pop button.ch-choice:focus-visible { outline: 1px solid #a98bff; outline-offset: 1px; }
+.ch-pop button.ch-choice:disabled { opacity: .55; cursor: default; }
+/* The no-preference answer, last and in its own dashed shape, exactly as the turn's card draws it: not one of the
+   proposed directions, and not a denial. */
+.ch-pop button.ch-choice.is-any { color: #cbbfe4; background: #191527; border-style: dashed; border-color: #4a3f6b; }
+.ch-pop .ch-sending { grid-column: 1 / -1; font: 9.5px/1.5 var(--mono); color: var(--dimmer); }
+.ch-pop .ch-refusal { grid-column: 1 / -1; font: 10px/1.5 var(--mono); color: var(--amber); }
 .ch-pop .ch-row.is-answered { background: #101419; border-left-color: #3a4150; opacity: .86; }
 .ch-pop .ch-row.is-answered:hover { background: #141a22; opacity: 1; }
 .ch-pop .ch-mark-answered { color: #9aa4b2; background: #1c222b; }

@@ -2814,35 +2814,48 @@ function forgetQuestionScratch(turnId) {
 }
 
 // Answer a question a run is parked on. One path for a clicked choice, a typed answer and a multi-select
-// batch, so there is exactly one place that posts and one place that reports a refusal.
+// batch, so there is exactly one place that posts and one place that reports a refusal. The Clarify popup
+// answers through this same function (public/clarify-history.js `clarifyHistoryAnswer`), which is what makes
+// a card answerable from the header even when its turn cannot draw it - and what keeps the two surfaces from
+// posting two different answers for one decision. It therefore RETURNS the outcome: {ok, answer, mode} on an
+// answer, and {ok:false, code, error} on a refusal, so a caller that is not the card can draw its own receipt.
 async function answerRunQuestion(turnId, answer, requestId, box) {
   const key = questionFlightKey(turnId, requestId);
   // One answer per question, not one per click: the first press owns the flight, and the click that often
   // follows a pointerup - or a second choice on either surface - is refused until the POST settles. A
   // refusal clears it, so the reader can answer again.
-  if (questionFlights.has(key)) return;
+  if (questionFlights.has(key)) return { ok: false, code: "answer_in_flight", error: "an answer for this question is already on its way to the gateway" };
   questionFlights.set(key, { turnId, requestId: String(requestId || ""), at: Date.now() });
   paintQuestionFlight(turnId, requestId, "sending");
   try {
     const card = box?.closest(".job");
+    // THE BODY IS THE SHARED MODULE'S, not this function's: public/core/clarify-answer-card.js spells the
+    // {id, answer, requestId} a choice posts, and the popup builds the same body through it. The fallback is
+    // the same shape, for a tab running a page older than that module.
+    const one =
+      typeof wtClarifyAnswerCard !== "undefined" && wtClarifyAnswerCard && typeof wtClarifyAnswerCard.payload === "function"
+        ? wtClarifyAnswerCard.payload({ jobId: turnId, requestId }, answer)
+        : { id: turnId, answer, requestId: requestId || null };
     const res = await apiFetch("/api/jobs/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: turnId, answer, requestId: requestId || null }),
+      body: JSON.stringify(one),
     });
     const out = await res.json().catch(() => ({}));
     if (!res.ok || !out.ok) {
       const text = out.error || `could not answer (HTTP ${res.status})`;
       paintQuestionFlight(turnId, requestId, "error", text);
       if (!questionCardsFor(turnId, requestId).size && card) showBanner(`answer: ${text}`);
-      return;
+      return { ...out, ok: false, error: text };
     }
     // The route said ok, so the question is settled server side: clear the box here and now, on every
     // surface, instead of leaving a dead card until the next snapshot or job event arrives.
     forgetQuestionScratch(turnId);
     applyQuestionAnswered(turnId, requestId, out.answer ?? answer);
+    return { ok: true, answer: out.answer ?? answer, mode: out.mode || "", by: out.by || "reader" };
   } catch (err) {
     paintQuestionFlight(turnId, requestId, "error", `could not answer: ${err.message}`);
+    return { ok: false, error: `could not answer: ${err.message}` };
   } finally {
     questionFlights.delete(key);
   }
