@@ -436,8 +436,9 @@
           .join(""),
       )
       .join("");
-    // The manifest is the wave's member rows in this drawing, so it is the box the fold hides - the lane summaries
-    // above it are not rows and stay: a folded wave still says which lanes it runs in.
+    // The manifest is this drawing's rows, so it is a box the fold hides - and the summary strip above it goes with it
+    // (row 947): the wave's fold hides the whole body, so a folded wave says its lanes nowhere until it is opened. The
+    // strip keeps its own box and its own folded state for the in-place press, which is why it is still marked here.
     return `<div class="wave-lane-sums" role="group" aria-label="each lane's state and what its read answered">${sums}</div>
       <div ${memberBoxOpen(opts && opts.waveId ? `wave-manifest-${opts.waveId}` : "", Boolean(opts && opts.folded), esc, "wave-manifest")}>
         <div class="wave-manifest-head" aria-hidden="true"><span>lane</span><span>id</span><span>owner</span><span>state</span><span>title</span><span>project</span><span>reports</span></div>
@@ -446,8 +447,24 @@
   }
 
   /**
+   * The sentence a refused lane set owes, and the reason it is drawn ABOVE the wave's body: the fold hides the body,
+   * and "the lanes cannot be isolated, so this wave cannot close" is a blocking fact a reader must never have to
+   * unfold a wave to find. It is drawn only when the read refused the set, so an ordinary wave carries nothing here.
+   */
+  function laneRefusalHtml(wave, esc = defaultEsc) {
+    const refused = wave && wave.laneRefused ? String(wave.laneRefused) : "";
+    if (!refused) return "";
+    return `<div class="as-ask is-bad wave-lanes-bad" role="alert"><b>The lanes cannot be isolated, so this wave cannot close.</b> ${esc(refused)}</div>`;
+  }
+
+  /**
    * A wave's lanes, and the sentence when two of them hold one tree. Empty for one lane: a wave with no lane of its
    * own holds the one implicit lane and is drawn as it always was.
+   *
+   * EVERYTHING THIS RETURNS IS BODY, so the wave's own fold hides it whole (row 947): the lane rows of the card
+   * drawing, the summary strip and the manifest of the table drawing, and the join note are one press away and none
+   * of them survives a folded wave. The refusal sentence is NOT here - `laneRefusalHtml` draws it beside the
+   * information line - so a blocked wave still says so while it is folded.
    *
    * `data-lane-drawing` is which drawing the count got: `cards` for two lanes, `table` for three or more. A test reads
    * it, and so does a gate that measures the title width at each count, so the drawing is never inferred from a class
@@ -456,17 +473,15 @@
   function lanesHtml(wave, esc = defaultEsc, opts = {}) {
     const lanes = Array.isArray(wave && wave.lanes) ? wave.lanes : [];
     if (lanes.length < 2) return "";
-    const refused = wave && wave.laneRefused ? String(wave.laneRefused) : "";
-    const bad = refused ? `<div class="as-ask is-bad wave-lanes-bad" role="alert"><b>The lanes cannot be isolated, so this wave cannot close.</b> ${esc(refused)}</div>` : "";
     const isolation = wave && wave.laneIsolation ? ` data-lane-isolation="${esc(wave.laneIsolation)}"` : "";
     const drawing = laneDrawingOf(lanes.length);
     const folded = Boolean(opts && opts.folded);
-    const ids = memberBoxIds(opts && opts.waveId, lanes.length);
+    const ids = laneBoxIds(opts && opts.waveId, lanes.length);
     const body =
       drawing === LANE_TABLE
         ? laneTableHtml(lanes, esc, { folded, waveId: opts && opts.waveId })
         : lanes.map((lane, i) => laneRowHtml(lane, esc, { folded, boxId: ids[i] })).join("");
-    return `${bad}<div class="wave-lanes" data-wave-lanes="${lanes.length}" data-lane-drawing="${drawing}"${isolation}>${body}</div>`;
+    return `<div class="wave-lanes" data-wave-lanes="${lanes.length}" data-lane-drawing="${drawing}"${isolation}>${body}</div>`;
   }
 
   // ---- the station's controls, drawn as icons (row 923) ------------------------------------------------------------
@@ -544,21 +559,44 @@
   // ---- the wave's own fold (row 921) -------------------------------------------------------------------------------
   // WHERE THE CONTROL SITS. A wave's fold lives in the wave's OWN header line, immediately after the station marker, so
   // the green numbered circle stays exactly where it is drawn today with the chevron beside it. A folded wave keeps its
-  // number, its name, its state, its gate chips and its member count; the fold hides the MEMBER ROWS and nothing else.
+  // number, its name, its state, its gate chips and its member count; the fold hides the BODY under the information
+  // line (row 947).
+  //
+  // WHAT THE BODY IS, and why it is the whole answer to "a minimised wave is two lines". For one lane the body is the
+  // member strip the wave has always drawn. For two or more it is one wrapper that carries the lane drawings, the
+  // three-or-more summary strip and the join note, because those are the wave's rows in another drawing and a folded
+  // wave must not be taller for running in more lanes. A folded wave is therefore exactly two blocks, `.wave-head` and
+  // `.wave-info`, at every lane count, and the lane set is one press away rather than half of it staying on the line.
+  // The ONE exception is the refusal sentence (`laneRefusalHtml`): a wave whose lanes cannot be isolated is drawn with
+  // that alert above the body, because a blocking fact is never folded behind a press.
+  //
   // The boxes it hides carry `hidden` and `inert`, so a folded wave's members cannot be reached by Tab: the stylesheet
   // turns `hidden` into display:none over the layout rules, and inert keeps the same answer for assistive technology.
+  // The body wrapper sets no display rule of its own, so the attribute is the whole answer for it.
   const MEMBER_BOX_ATTR = "data-wave-members-box";
 
   /**
-   * The ids one wave's `aria-controls` names: one box for a flat member list, one per lane when two lanes are drawn,
-   * and the manifest's own box when three or more are. A wave with no id names none, and draws no button.
+   * The id one wave's `aria-controls` names: the ONE box the fold hides. For one lane that is the member strip
+   * itself; for two or more it is the body wrapper that carries the lane drawings, the summary strip and the join
+   * note (row 947). A wave with no id names none, and draws no button.
    */
   function memberBoxIds(waveId, laneCount) {
     const id = String(waveId || "");
     if (!id) return [];
-    if (Number(laneCount) >= 3) return [`wave-manifest-${id}`];
-    if (Number(laneCount) >= 2) return Array.from({ length: Number(laneCount) }, (_, i) => `wave-members-${id}-${i + 1}`);
+    if (Number(laneCount) >= 2) return [`wave-body-${id}`];
     return [`wave-members-${id}`];
+  }
+
+  /**
+   * The ids the lane boxes INSIDE a two-lane wave carry, one per lane, in the lane's order. They are no longer what
+   * the button names: the fold hides the body that holds them, and naming a box per lane was the shape row 947
+   * replaced. They stay on the boxes because a lane's member list is still the lane's own group.
+   */
+  function laneBoxIds(waveId, laneCount) {
+    const id = String(waveId || "");
+    const count = Number(laneCount);
+    if (!id || !Number.isFinite(count) || count < 2) return [];
+    return Array.from({ length: count }, (_, i) => `wave-members-${id}-${i + 1}`);
   }
 
   /** The opening attributes of one member-carrying box: the id `aria-controls` names, the marker, and the fold state. */
@@ -729,11 +767,16 @@
         : `<div ${memberBoxOpen(foldIds[0], folded, esc)}>${
             members.length ? members.map((m) => memberHtml(m, esc)).join("") : `<span class="as-hint wave-no-members">no task names this wave yet</span>`
           }</div>`;
+    // THE BODY THE FOLD HIDES (row 947), and the reason a folded wave is two blocks at every lane count: for one lane
+    // the member strip above is already the whole body, and for two or more the lane drawings, the summary strip and
+    // the join note go inside ONE wrapper with the fold's own marker. `memberBoxIds` names that wrapper, so the
+    // chevron's `aria-controls` points at exactly what it hides. The refusal sentence is drawn OUTSIDE it.
+    const bodyRow = laneCount >= 2 ? `<div ${memberBoxOpen(waveId ? `wave-body-${waveId}` : "", folded, esc, "wave-body")}>${closeBlock}</div>` : membersRow;
     // THE FOUR PRESSES RIDE THE TITLE LINE (row 930), right justified, so they sit in the panel's top right in BOTH
     // states: a folded wave draws the same head, so nothing moves or disappears when it is folded. The head is ONE LINE
     // that never wraps - the title shrinks and ellipsises rather than pushing the group off it - and every chip that is
     // not the title is drawn on the information line under it. That is the reader's shape: a minimised wave is two
-    // lines, the top one the number, the name and the four icon presses.
+    // lines, the top one the number, the name and the four icon presses, and the second one every chip and the count.
     return `<div class="wave-row" data-wave-id="${esc(wave && wave.id ? wave.id : "")}" data-wave-state="${esc(state)}" data-wave-folded="${folded ? "true" : "false"}" data-wave-position="${esc(position || "")}"${current ? ' data-wave-current="true"' : ""}>
       <div class="wave-head">
         <span class="wave-pos" title="wave ${esc(position || "?")} of this initiative">${esc(position ? `W${position}` : "W?")}</span>
@@ -752,8 +795,8 @@
         ${autoOpenChip}${surfaceChip}
         ${templateLine}
       </div>
-      ${closeBlock}
-      ${membersRow}
+      ${laneCount >= 2 ? laneRefusalHtml(wave, esc) : ""}
+      ${bodyRow}
     </div>`;
   }
 
@@ -1078,7 +1121,9 @@
     // The wave's own fold (row 921): the boxes its aria-controls names, the chevron, the default answer for a read, and
     // the in-place draw a press makes. Exported so a test can prove one press touches one row without a browser.
     memberBoxIds,
+    laneBoxIds,
     memberBoxOpen,
+    laneRefusalHtml,
     foldButtonHtml,
     foldedWaveIds,
     paintWaveFold,

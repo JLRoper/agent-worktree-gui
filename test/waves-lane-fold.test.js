@@ -2,9 +2,14 @@
 // hides, and the one-row press. The DEFAULT state's three decisions live in test/wave-fold.test.js; this file proves
 // the drawing half reads that answer and that a press moves one wave and nothing else.
 //
+// ROW 947 IS THE LANE HALF: a folded wave is its head and its information line and nothing else, whatever its lane
+// count, so the lane drawings, the three-or-more summary strip and the join note are all BODY and all fold together.
+// The one thing drawn outside the body is the refusal sentence, because a wave that cannot close must say so while it
+// is folded.
+//
 // A browser is what can prove the tab order and the pixels (tools/verify-wave-folds.mjs); what this file can prove
-// without one is that the markup puts `hidden` and `inert` on every member box of a folded wave, so nothing inside it
-// is focusable, reachable or read out, and that the head keeps the number, the name, the gates and the count.
+// without one is that the markup puts `hidden` and `inert` on the body of a folded wave, so nothing inside it is
+// focusable, reachable or read out, and that the head keeps the number, the name, the gates and the count.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -96,18 +101,64 @@ test("the default state is the read's: a complete wave is folded, the highest an
   assert.equal(lane.laneHtml(init, null), markup);
 });
 
-test("a folded lane drawing hides every lane's member box, and the lane summaries stay", () => {
-  const lanes = [
+test("a folded wave is exactly its head and its information line at every lane count, and the whole body is the box", () => {
+  const two = [
     { name: "cookie", state: "running", read: { ok: true }, trees: [{}], members: [member(11, "running")] },
     { name: "login", state: "done", read: { ok: true }, trees: [{}], members: [member(13, "done")] },
   ];
-  const cards = lane.waveHtml(wave("wave_01", 1, [], { lanes }), null, undefined, { folded: true });
-  assert.equal((cards.match(/data-wave-members-box hidden inert/g) || []).length, 2, "one hidden box per lane");
-  assert.match(cards, /lane cookie - running/, "the lane's chip is not a member row and stays");
-  const three = lanes.concat({ name: "retire", state: "queued", read: { ok: true }, trees: [{}], members: [member(14, "queued")] });
+  const three = two.concat({ name: "retire", state: "queued", read: { ok: true }, trees: [{}], members: [member(14, "queued")] });
+
+  // ONE LANE is the drawing the promise was written against: the member strip is the body, and it is the whole of
+  // what the fold hides.
+  const one = lane.waveHtml(wave("wave_01", 1, [member(4, "done"), member(5, "done")]), null, undefined, { folded: true });
+  assert.match(one, /<div class="wave-members" id="wave-members-wave_01" data-wave-members-box hidden inert>/);
+  assert.doesNotMatch(one, /wave-body/, "one lane needs no wrapper: its member strip is already the body");
+
+  // TWO LANES: the lane cards and their join note are body, so the fold hides them together. Row 947 is this line.
+  const cards = lane.waveHtml(wave("wave_01", 1, [], { lanes: two, laneJoinOwed: true }), null, undefined, { folded: true });
+  assert.match(cards, /<div class="wave-body" id="wave-body-wave_01" data-wave-members-box hidden inert>/);
+  assert.match(cards, /aria-controls="wave-body-wave_01"/, "the chevron names the one box it hides");
+  assert.ok(cards.indexOf('class="wave-body"') > cards.indexOf('class="wave-info"'), "the body sits under the information line");
+  const cardBody = cards.slice(cards.indexOf('id="wave-body-wave_01"'));
+  assert.match(cardBody, /class="wave-lane" data-wave-lane="cookie"/, "the lane cards are inside the hidden body");
+  assert.match(cardBody, /data-wave-join="2"/, "and so is the closing note");
+  assert.doesNotMatch(cards.slice(0, cards.indexOf('id="wave-body-wave_01"')), /class="wave-lane"/, "no lane card survives outside it");
+
+  // THREE LANES: the summary strip is body too, so a folded wave does not carry three lane chips above a hidden table.
   const table = lane.waveHtml(wave("wave_01", 1, [], { lanes: three }), null, undefined, { folded: true });
-  assert.match(table, /<div class="wave-manifest" id="wave-manifest-wave_01" data-wave-members-box hidden inert>/);
-  assert.match(table, /lane retire - queued/, "the summary strip stays above the folded manifest");
+  assert.match(table, /<div class="wave-body" id="wave-body-wave_01" data-wave-members-box hidden inert>/);
+  const tableBody = table.slice(table.indexOf('id="wave-body-wave_01"'));
+  assert.match(tableBody, /lane retire - queued/, "the summary strip is inside the hidden body");
+  assert.match(tableBody, /<div class="wave-manifest" id="wave-manifest-wave_01" data-wave-members-box hidden inert>/);
+  assert.doesNotMatch(table.slice(0, table.indexOf('id="wave-body-wave_01"')), /wave-lane-sum/, "and none of it is drawn above the fold");
+
+  // OPENED, the same boxes carry no hidden attribute, so the in-place press has one state to restore.
+  const opened = lane.waveHtml(wave("wave_01", 1, [], { lanes: three }), null, undefined, { folded: false });
+  assert.match(opened, /<div class="wave-body" id="wave-body-wave_01" data-wave-members-box>/);
+  assert.doesNotMatch(opened, /data-wave-members-box[^>]*hidden/);
+});
+
+test("the fold names one box, and the lane boxes keep their own ids inside it", () => {
+  assert.deepEqual(lane.memberBoxIds("wave_01", 1), ["wave-members-wave_01"]);
+  assert.deepEqual(lane.memberBoxIds("wave_01", 2), ["wave-body-wave_01"]);
+  assert.deepEqual(lane.memberBoxIds("wave_01", 6), ["wave-body-wave_01"], "the lane count cannot change what the press hides");
+  assert.deepEqual(lane.memberBoxIds("", 3), [], "a wave with no id names nothing");
+  assert.deepEqual(lane.laneBoxIds("wave_01", 2), ["wave-members-wave_01-1", "wave-members-wave_01-2"]);
+  assert.deepEqual(lane.laneBoxIds("wave_01", 0), []);
+});
+
+test("a refused lane set says so on a folded wave, because the alert is not body", () => {
+  const lanes = [
+    { name: "cookie", state: "running", read: { ok: true }, trees: [{}], members: [member(11, "running")] },
+    { name: "login", state: "queued", read: { ok: false, why: "both lanes hold tree x" }, trees: [], members: [] },
+  ];
+  const folded = lane.waveHtml(wave("wave_01", 1, [], { lanes, laneJoinOwed: true, laneRefused: "cookie and login both hold tree x" }), null, undefined, { folded: true });
+  assert.match(folded, /The lanes cannot be isolated, so this wave cannot close/);
+  assert.ok(folded.indexOf("wave-lanes-bad") < folded.indexOf('class="wave-body"'), "the refusal sits above the hidden body, never inside it");
+  const open = lane.waveHtml(wave("wave_02", 2, [], { lanes, laneJoinOwed: true, laneRefused: "cookie and login both hold tree x" }), null, undefined, { folded: false });
+  assert.match(open, /The lanes cannot be isolated/);
+  // An ordinary lane set owes no alert at all.
+  assert.equal(lane.laneRefusalHtml({ id: "w", lanes }, undefined), "");
 });
 
 test("a press folds one wave and leaves its siblings exactly as they were", () => {
