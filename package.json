@@ -1,6 +1,6 @@
 {
   "name": "agent-worktree-gui",
-  "version": "1.233.0",
+  "version": "1.233.1",
   "private": true,
   "type": "module",
   "description": "Local GUI panel that monitors git worktrees across one or more projects (branches, merge status vs remote main, PR state, dirty work, live activity).",
@@ -98,6 +98,7 @@
     "verify:chart-turnover-cut": "node tools/verify-chart-turnover-cut.mjs",
     "verify:chart-edges": "node tools/verify-chart-edges.mjs",
     "verify:initiatives-tab": "node tools/verify-initiatives-tab.mjs",
+    "verify:initiative-edit-form": "node tools/verify-initiative-edit-form.mjs",
     "verify:initiatives-search": "node tools/verify-initiatives-search.mjs",
     "verify:initiatives-order": "node tools/verify-initiatives-order-archive.mjs",
     "verify:initiatives-scroll": "node tools/verify-initiatives-scroll.mjs",
