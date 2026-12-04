@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A clarify card the popup lists and the console does not draw (row 931), measured at 2.1.4</title>
+<style>
+  :root { --bg:#0e1116; --panel:#151a21; --line:#2a323d; --ink:#d7dee8; --dim:#8b98a9; --violet:#b79cff; --green:#7ddc9a; --red:#f08a8a; --amber:#e3c07d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; color: var(--violet); }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: var(--amber); }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; margin: 0 0 26px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 14px 0; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; }
+  code { color: #cfe3ff; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #1b222b; color: var(--dim); font-weight: 600; }
+  .pass { color: var(--green); font-weight: 600; }
+  .fail { color: var(--red); font-weight: 600; }
+  .quote { border-left: 3px solid var(--violet); padding: 4px 14px; color: #c9bfe8; background: rgba(183,156,255,.06); margin: 12px 0; }
+  figure { margin: 18px 0 6px; }
+  img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--dim); font-size: 12.5px; margin-top: 6px; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  .k { color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1 row="931">A clarify card the popup lists and the console does not draw</h1>
+  <p class="meta">Queue row 931. Measured at <strong>2.1.4</strong> on branch <code>20261204_0628_KEY-741984_clarifyUnanswerable</code>, on origin/main <code>715f1674</code> (2.1.2), the tip the red run compared against. The base compared is that tip without this branch's two commits. This page is frozen at the version it measured: a later main is a new report.</p>
+
+  <h2>What the reader saw</h2>
+  <p>The Clarify popup's header button read <strong>Clarify 1</strong> and the popup listed the card as UNANSWERED. Pressing the row jumped to the turn that asked it and <strong>no card was drawn there</strong>. The reader could see the question and could not answer or dismiss it, so the run stayed parked until it timed out.</p>
+  <div class="quote">Pressing the initiative chip - where should it take you?<br><span class="k">agent board management queue check, assistant-3, asked 2026-12-04T04:34:28Z</span></div>
+  <p>The live panel's clarify store held the row, and its job did not:</p>
+  <table>
+    <tr><th>fact</th><th>the store</th><th>the board</th></tr>
+    <tr><td>the card</td><td><code>seq 637</code>, <code>key clarify:1cd516b0:b9595b4f0c</code>, status open from 04:34:28Z</td><td>no turn <code>1cd516b0</code> in <code>/api/state</code> at 11:46Z (the oldest turn held was 05:27Z)</td></tr>
+    <tr><td>the turn</td><td><code>jobId 1cd516b0</code>, its <code>did</code> recorded</td><td>the panel had restarted at 06:33:41Z (the panel log's own <code>scheduler started</code> line), which reconciled the row closed at 06:33:27Z</td></tr>
+    <tr><td>the jump</td><td>the popup resolves <code>jobId</code> against <code>conversations()</code></td><td>no such turn, so <code>clarifyHistoryLand</code> rang the card and drew no box</td></tr>
+  </table>
+  <p>One run had asked three questions in a row (two answered, the third open). The job record holds ONE question and the store holds every one, so the third had a row and no drawn home.</p>
+
+  <h2>Which side dropped it</h2>
+  <p><strong>The turn's own draw.</strong> The popup was right: it reads the persisted clarify store (<code>routes/clarify-history.js</code>, <code>lib/clarify-history.js</code>). The console was wrong: it read the job records and drew only <code>turn.question</code> (<code>public/board/conversation.js</code>, <code>questionPrompt</code>). When the job record no longer carries that question, or carries both <code>question</code> and <code>questionDone</code> (which draws neither), the card has no drawn home even though the store still lists it. Two sources, and one of them can lose the card.</p>
+
+  <h2>The fix: one source, and a card is never only listed</h2>
+  <ol>
+    <li><strong>One derivation on the server.</strong> <code>lib/clarify-history.js:251 resolveCard</code> decides whether an open store row is still answerable: a turn the panel holds must be parked on that same prompt (<code>job.question.key</code> matches the attempt's key) and must not be settled. Otherwise the row is a leftover with one of three words: <code>the turn is gone from this board</code> (<code>:238</code>), <code>the turn ended</code> (<code>:239</code>), <code>the turn moved past this question</code> (<code>:240</code>). <code>clarifyCards</code> (<code>:298</code>) splits one read into <code>open</code> and <code>unplaced</code>.</li>
+    <li><strong>One read for both surfaces.</strong> <code>routes/clarify-history.js:308</code> builds the job resolver from the same store the route already reads, and <code>:325</code> answers <code>?cards=1</code> with the two short lists. The popup's full read carries the same <code>open</code> and <code>unplaced</code> fields (<code>:335</code>).</li>
+    <li><strong>The page keeps one cache of it.</strong> <code>public/clarify-history.js:414 clarifyCardsApply</code> applies both the popup's read and the 4 s count read; <code>:450 clarifyOpenCards</code> and <code>:456 clarifyUnplacedCards</code> are what the console asks for; <code>:466 clarifyCardsAnswered</code> drops an answered card from the same cache in the one call that already repaints the turn.</li>
+    <li><strong>The console draws every card no turn draws.</strong> <code>public/board/conversation.js:327</code> collects the store's cards for the thread, removes the ones a turn already draws (<code>public/core/clarify-cards.js:42 drawnIds</code>, which counts a turn carrying both <code>question</code> and <code>questionDone</code> as drawing NOTHING), and <code>:333</code> draws the rest at the top of the console, keyed by the gateway's prompt id: live when the route still calls it answerable, dead with the turn named and the re-ask when it is gone. The card's signature includes the ids and the reason (<code>:897</code>), so a clear or a settle repaints it.</li>
+    <li><strong>The popup lands on it.</strong> <code>public/clarify-history.js</code> <code>clarifyHistoryLand</code> looks for <code>data-question-unplaced</code> and the prompt id when there is no turn element, so a row whose turn is gone rings the box the console drew instead of a bare card.</li>
+    <li><strong>The store converges.</strong> <code>lib/jobs.js:1028</code> reconciles the store against the live jobs every 30 s, writing the same three words, and the re-ask guard (<code>routes/clarify-history.js</code> step 3) now treats a missing turn as a MISS, so a gone card can be re-asked instead of refused as still waiting.</li>
+  </ol>
+
+  <h2>The proof</h2>
+  <p>The gate is <code>tools/verify-clarify-unplaced.mjs</code> (<code>npm run verify:clarify-unplaced</code>): a sandbox panel of its own, a stub Runs API that plays a real parked turn over SSE, and a seeded job store for the gone turn. Same gate file, two code states, both run from this machine.</p>
+  <table>
+    <tr><th>run</th><th>code state</th><th>result</th></tr>
+    <tr><td>before</td><td><code>git archive 715f1674</code> (origin/main, no fix)</td><td><span class="fail">FAIL 6/29 checks</span>, exit 1: the popup reads 1 unanswered, the console draws no block, the count promises a card nobody can answer</td></tr>
+    <tr><td>after</td><td>this branch</td><td><span class="pass">PASS 29/29 checks</span>, exit 0</td></tr>
+  </table>
+  <h3>Case 1: the turn is on screen, its record did not draw the card</h3>
+  <ul>
+    <li>a real <code>clarify.request</code> reaches the job record, then the page's record loses the question while the panel still holds it parked;</li>
+    <li>the store read hands the console the card (<code>clarifyHist.cards.open</code>); the console draws it at the top of the thread with the head <code>turn 1 of this thread - this turn's own record does not draw this card, so it is drawn here</code>;</li>
+    <li>the box is live: 2 choices plus the no-preference row, each 34 px high and enabled, keyed to the prompt id;</li>
+    <li>the popup's UNANSWERED count equals the number of live question boxes drawn (1 = 1);</li>
+    <li>a real pointer press on the first choice posts <code>{answer: "the tab", request_id: "prompt_unplaced_1"}</code> to <code>/api/jobs/answer</code>, the panel answers through its one route (mode <code>resume</code>), the box is replaced by <code>answered: the tab</code>, and the waiting count falls to 0.</li>
+  </ul>
+  <figure>
+    <img src="assets/clarify-unplaced/after-live.png" alt="the store drawn clarify card at the top of the console, with its choices">
+    <figcaption>After: the card the turn's record lost, drawn at the top of its console from the store, with the turn named and its choices live. Screenshot written by the gate (<code>unplaced-live.png</code>).</figcaption>
+  </figure>
+  <figure>
+    <img src="assets/clarify-unplaced/after-answered.png" alt="the same console after the press, showing the answered receipt">
+    <figcaption>After the press: the box is replaced by the receipt and the waiting count is 0. Screenshot written by the gate (<code>unplaced-answered.png</code>).</figcaption>
+  </figure>
+  <h3>Case 2: the turn is gone</h3>
+  <ul>
+    <li>a seeded finished turn carries a question (so the store row survives the boot reconcile) beside a live turn on the same thread;</li>
+    <li>the panel's own <code>POST /api/jobs/clear</code> removes the finished turn, exactly as the reader's Clear finished button does, and the live turn keeps the card;</li>
+    <li>the route resolves the row against the job store: <code>outstanding 0</code>; the row reads <code>the turn is gone from this board</code> and is not in the UNANSWERED section;</li>
+    <li>the console draws it dead at the top of the thread: <code>turn gonejob1 is no longer on this board - the turn is gone from this board</code>, with the question, its choices and the re-ask;</li>
+    <li>the header count is 0 and the popup lists 0 UNANSWERED of 1 row.</li>
+  </ul>
+  <figure>
+    <img src="assets/clarify-unplaced/before-live.png" alt="the base build: no card in the console for the listed question">
+    <figcaption>Before, case 1 on the base build: the popup lists the card, the console draws no box. This is the state the reader reported. Screenshot written by the red run of the same gate.</figcaption>
+  </figure>
+  <h3>Commands</h3>
+  <pre class="card mono">node tools/verify-clarify-unplaced.mjs
+node &lt;archive-of-origin-main&gt;/tools/verify-clarify-unplaced.mjs --root &lt;archive-of-origin-main&gt; --out &lt;scratch&gt;/red
+RESULT PASS 29/29 checks        (this branch)
+RESULT FAIL 6/29 checks         (origin/main 715f1674)</pre>
+  <p>The targeted node tests for the change: <code>node --test test/clarify-cards.test.js test/clarify-history.test.js test/clarify-dead-card.test.js test/clarify-answer-recorded.test.js test/clarify-history-reask.test.js</code> - 59 tests, 59 pass.</p>
+
+  <h2>What this does not do</h2>
+  <ul>
+    <li><strong>The popup still cannot answer a card.</strong> That is row 932 and it is parked for its own tree. This fix makes the console able to draw every card the popup lists; the popup's row still opens the card rather than answering it.</li>
+    <li><strong>A gone turn is not answered.</strong> The card is drawn dead with the reason and the re-ask, because the panel no longer holds the job that would take the answer. The brief allows "answerable from the popup or not listed at all"; this takes the second half literally for the UNANSWERED list (the card is not counted or listed as waiting) and keeps the trace plus the re-ask in the console.</li>
+    <li><strong>The window's own expiry is unchanged.</strong> A card whose gateway window has run out still closes through the settle or the sweep; the popup row keeps its existing behaviour until that write lands.</li>
+  </ul>
+</main>
+</body>
+</html>
