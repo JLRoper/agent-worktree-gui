@@ -382,6 +382,13 @@ button.tq-send:disabled, button.tq-choice:disabled { opacity: .55; cursor: defau
 .turn-question-away { margin: 0 0 4px; }
 .tqa-head { margin: 6px 0 0 18px; font-size: 10px; color: var(--q-note); letter-spacing: .02em; }
 :root.q-width-set .tqa-head { margin-left: auto; margin-right: auto; max-width: min(var(--q-width, 900px), calc(100% - 18px)); }
+/* A card the clarify store holds that NO TURN on this card draws (row 931): drawn at the top of the console, keyed by
+   the gateway's prompt id, with its turn named above it. Violet like the question box, because it is one; the head is
+   the only new shape. */
+.turn-question-unplaced { margin: 0 0 4px; }
+.tqu-head { margin: 6px 0 0 18px; font-size: 10px; color: var(--q-note); letter-spacing: .02em; }
+:root.q-width-set .tqu-head { margin-left: auto; margin-right: auto; max-width: min(var(--q-width, 900px), calc(100% - 18px)); }
+.tqu-card { margin: 0; }
 /* An approval whose turn sits on another page of the thread, drawn at the top of the card and naming the turn for
    the same reason the question is (row #286): behind the pager it is a wait the reader can only find by walking the
    pages. Amber, like the box it carries. */

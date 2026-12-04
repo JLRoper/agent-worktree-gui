@@ -55,6 +55,11 @@ const clarifyHist = {
   pendingAt: 0,      // when that number was last read
   pendingTick: null, // the slow count tick, independent of the popup being open
   pendingOnce: null, // the debounced read after a job frame
+  // THE CARD LISTS THE CONSOLE DRAWS, from the same derivation the popup lists: `open` is every card the reader
+  // can still answer, `unplaced` is a row whose turn is gone, over or asking something else. Both arrive from
+  // GET /api/clarify/history (routes/clarify-history.js) and are refreshed on the same tick as the count, so a
+  // card the popup lists is a card the console has, keyed by its prompt id.
+  cards: { open: [], unplaced: [], at: 0 },
   fourDirections: null, // the route's count of cards that offered all four directions in the last week
   folds: new Set(),  // the seqs whose attempts the reader has opened, kept across the 5s repaint
   reasking: new Set(), // the seqs whose re-ask is in flight, so a repaint under the press cannot send twice
@@ -346,6 +351,9 @@ async function clarifyHistoryFetch() {
     clarifyHist.total = Number(body.total) || rows.length;
     clarifyHist.kept = Number(body.kept) || rows.length;
     clarifyHist.fourDirections = body.fourDirections && typeof body.fourDirections === "object" ? body.fourDirections : null;
+    // The same read feeds the console's card lists: a row this popup draws and a card that console draws come from
+    // one answer, so the two cannot disagree about which cards exist and which are still waiting.
+    if (body.open || body.unplaced) clarifyCardsApply(body);
     if (Number.isFinite(Number(body.outstanding))) setClarifyPending(Number(body.outstanding));
   } catch (e) {
     if (mine !== clarifyHist.seq) return;
@@ -386,11 +394,94 @@ function clarifyPendingCount() {
   return Math.max(0, Number(clarifyHist.pending) || 0);
 }
 
+// ---- the card lists the console draws ---------------------------------------------------------------------------
+// ONE DERIVATION, TWO SURFACES. The route hands back the cards it considers answerable (`open`) and the rows it
+// cannot place on a turn (`unplaced`), both from the same read of the store and the job list. The popup draws its
+// rows from that read; the console draws these. A card the popup lists as unanswered is therefore always in
+// `open`, and the console has it even when the turn's own record lost it.
+const clarifyCardId = (c) => (window.wtClarifyCards ? window.wtClarifyCards.idOf(c) : String(c?.requestId || c?.key || ""));
+const clarifyCardList = (v) =>
+  (Array.isArray(v) ? v : []).filter((c) => c && typeof c === "object" && clarifyCardId(c));
+
+/** The stable shape of the card lists: ids and their reason, so a repaint happens when a CARD changes - including a
+ *  card that moves from "the turn ended" to "the turn is gone" after a clear - and never on an unchanged poll. */
+function clarifyCardSig() {
+  const one = (c) => `${clarifyCardId(c)}:${c.state || c.status || ""}:${c.cardWhy || c.closedWhy || ""}`;
+  const ids = (v) => clarifyCardList(v).map(one).sort().join(",");
+  return `${ids(clarifyHist.cards.open)}|${ids(clarifyHist.cards.unplaced)}`;
+}
+
+function clarifyCardsApply(body) {
+  if (!body || typeof body !== "object") return false;
+  const before = clarifyCardSig();
+  clarifyHist.cards = {
+    open: clarifyCardList(body.open),
+    unplaced: clarifyCardList(body.unplaced),
+    at: Date.now(),
+  };
+  if (Number.isFinite(Number(body.outstanding))) setClarifyPending(Number(body.outstanding));
+  if (before === clarifyCardSig()) return false;
+  // Only the threads whose card list moved are drawn again: a board-wide rebuild for one answered question is
+  // what the panel's repaint rule exists to avoid.
+  const threads = new Set();
+  for (const c of [...clarifyHist.cards.open, ...clarifyHist.cards.unplaced]) {
+    const t = String(c.thread || "").trim();
+    if (t) threads.add(t);
+  }
+  for (const c of [...clarifyHist.cards.open, ...clarifyHist.cards.unplaced]) {
+    if (String(c.thread || "").trim()) continue;
+    const t = String(c.jobId || "").trim();
+    if (t) threads.add(t);
+  }
+  for (const thread of threads) {
+    try {
+      if (typeof renderConversation === "function") renderConversation(thread);
+      if (typeof assistantSessionFor === "function" && assistantSessionFor(thread) && typeof window.__assistantRenderChat === "function") {
+        window.__assistantRenderChat(thread);
+      }
+    } catch {
+      /* a card that cannot repaint right now is repainted by the next poll */
+    }
+  }
+  return true;
+}
+
+/** The answerable cards for one thread: what the console draws when a turn has no place for them. */
+function clarifyOpenCards(thread) {
+  const t = String(thread || "").trim();
+  return clarifyCardList(clarifyHist.cards.open).filter((c) => String(c.thread || "").trim() === t);
+}
+
+/** The rows whose turn cannot carry them: drawn dead, with the turn they belong to named. */
+function clarifyUnplacedCards(thread) {
+  const t = String(thread || "").trim();
+  return clarifyCardList(clarifyHist.cards.unplaced).filter((c) => String(c.thread || "").trim() === t);
+}
+
+/**
+ * The reader answered a card: drop it from the answerable list HERE, on both surfaces, instead of leaving a live
+ * box on the console until the next poll. The one answer route is the authority; this only makes the paint
+ * follow it.
+ */
+function clarifyCardsAnswered(requestId) {
+  const rid = String(requestId || "").trim();
+  if (!rid) return false;
+  const before = clarifyHist.cards.open;
+  const open = before.filter((c) => clarifyCardId(c) !== rid);
+  if (open.length === before.length) return false;
+  clarifyHist.cards = { ...clarifyHist.cards, open };
+  setClarifyPending(open.length);
+  return true;
+}
+
 async function clarifyHistoryRefreshCount() {
   try {
-    const res = await apiFetch("/api/clarify/history?limit=1", { headers: { accept: "application/json" } }, { timeoutMs: 8000 });
+    // `cards=1` is the console's read as well as the button's count: the open cards and the leftovers, from the
+    // same derivation the popup lists. One request keeps both surfaces current.
+    const res = await apiFetch("/api/clarify/history?cards=1", { headers: { accept: "application/json" } }, { timeoutMs: 8000 });
     if (!res.ok) return;
     const body = await res.json().catch(() => ({}));
+    clarifyCardsApply(body);
     if (Number.isFinite(Number(body.outstanding))) setClarifyPending(Number(body.outstanding));
   } catch {
     // A count is not worth a banner: the next tick asks again, and the last number stays on the button.
@@ -573,6 +664,10 @@ function flashClarifyAgent(thread) {
  * The order matters: the trace is closed FIRST, so a click that fails to reach the agent still leaves the reader on the
  * board rather than behind a panel saying nothing; then the agent's card is opened and the turn is paged in; then the
  * landing and the flash follow whatever the panel actually painted (which can be a frame later).
+ *
+ * A TURN THIS BOARD NO LONGER HOLDS IS NOT A DEAD END. The console draws the store's own card for it at the top of
+ * the thread (public/board/conversation.js, `unplacedHtml`), and the landing finds it by the gateway's prompt id
+ * rather than by a turn element that does not exist.
  */
 function clarifyHistoryOpenItem(seq) {
   const entry = clarifyHist.entries.find((e) => Number(e.seq) === Number(seq));
@@ -605,13 +700,16 @@ function clarifyHistoryOpenItem(seq) {
     opened = Boolean(document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`));
   }
   flashClarifyAgent(thread);
-  // A turn the store no longer holds cannot be paged in: the agent is opened and the row says why rather than the
-  // click doing nothing at all.
-  if (!turn && typeof showBanner === "function") {
+  // The question itself may be drawn by the store's block rather than by a turn: name that, and never send the
+  // reader looking for a turn that is gone.
+  const drawnId = window.wtClarifyCards ? window.wtClarifyCards.idOf(entry) : String(entry.requestId || entry.key || "");
+  const card = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
+  const drawnHere = Boolean(drawnId && card && (card.querySelector(`[data-qrequest="${CSS.escape(drawnId)}"]`) || card.querySelector(`[data-question-unplaced="${CSS.escape(drawnId)}"]`)));
+  if (!turn && !drawnHere && typeof showBanner === "function") {
     showBanner(`“${clipText(C.questionLine(entry), 70)}” was asked in a turn this board no longer holds - the agent it was asked in is opened.`);
   }
   clarifyHistoryLandSoon(entry, thread);
-  return opened || Boolean(turn);
+  return opened || Boolean(turn) || drawnHere;
 }
 
 // The purple ring on a question box or a turn, once per node: a landing that runs a few times while the card settles
@@ -637,10 +735,19 @@ function clarifyRung(el) {
 function clarifyHistoryLand(entry, thread) {
   const card = document.querySelector(`.job[data-thread="${CSS.escape(String(thread))}"]`);
   const turnEl = entry.jobId && card ? card.querySelector(`.turn[data-turn="${CSS.escape(String(entry.jobId))}"]`) : null;
-  const target = turnEl || card;
+  // THE STORE'S OWN COPY, when the turn cannot carry it. The console draws it at the top of the thread, keyed by the
+  // gateway's prompt id, and that is the box the reader came to answer. A dead leftover is landed on its re-ask.
+  const cardId = window.wtClarifyCards ? window.wtClarifyCards.idOf(entry) : String(entry.requestId || entry.key || "");
+  const unplaced = card && cardId ? card.querySelector(`[data-question-unplaced="${CSS.escape(cardId)}"]`) : null;
+  const storeBox = unplaced
+    ? unplaced.querySelector(".turn-question") || unplaced.querySelector(".turn-question-done") || null
+    : card && cardId
+      ? card.querySelector(`.turn-question [data-qrequest="${CSS.escape(cardId)}"]`)?.closest(".turn-question") || null
+      : null;
+  const target = turnEl || unplaced || card;
   if (!target) return false;
   const open = chCore().stateOf(entry) === "open";
-  const box = turnEl?.querySelector(".turn-question");
+  const box = turnEl?.querySelector(".turn-question") || (storeBox?.classList?.contains("turn-question") ? storeBox : null);
   const live = box && !box.classList.contains("is-expired");
   if (!live) {
     // Not the box's moment: the turn is not painted yet, or the question has settled. Ring what is there once.
@@ -649,6 +756,7 @@ function clarifyHistoryLand(entry, thread) {
       if (Math.abs(r.top + r.height / 2 - window.innerHeight / 2) > 120) target.scrollIntoView({ block: "center", behavior: "smooth" });
       clarifyRung(target);
     }
+    if (storeBox && open === false) clarifyRung(storeBox);
     return !open;
   }
   const rect = box.getBoundingClientRect();

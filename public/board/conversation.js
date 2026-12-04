@@ -316,6 +316,41 @@ function conversationHtml(conv) {
         .map((t) => `<div class="tqa-head mono" title="this turn is on another page of this thread - the question is drawn here until it is answered">turn ${turnSeqOf(t)} of this thread · not on the page you are reading</div>${questionPrompt(t, "away")}`)
         .join("")}</div>`
     : "";
+  // ---- the cards the STORE holds that no turn here draws -----------------------------------------------------------
+  // ONE SOURCE, TWO SURFACES. The Clarify popup lists the persisted store; this card draws the job records. They can
+  // disagree (a turn trimmed by a restart, a run that raised two prompts where the record keeps only the last, a
+  // settle that left both `question` and `questionDone`), and the reader is then shown a waiting card with nowhere
+  // to answer it. Every card the store still holds for this thread which no turn above draws is drawn here, at the
+  // top of the console, keyed by the gateway's prompt id: live when the job is still parked on it, dead with the
+  // turn named when the turn it came from is gone. The list is the same one the popup counts (public/clarify-history.js
+  // `clarifyOpenCards`/`clarifyUnplacedCards`, fed by routes/clarify-history.js), so the two read one answer.
+  const unplacedCards = (() => {
+    if (typeof clarifyOpenCards !== "function" || !window.wtClarifyCards) return [];
+    const held = [...clarifyOpenCards(conv.thread), ...(typeof clarifyUnplacedCards === "function" ? clarifyUnplacedCards(conv.thread) : [])];
+    const drawn = window.wtClarifyCards.drawnIds(turns);
+    return held.filter((c) => !drawn.has(window.wtClarifyCards.idOf(c)));
+  })();
+  const unplacedHtml = unplacedCards.length
+    ? `<div class="turn-question-unplaced">${unplacedCards
+        .map((c) => {
+          const id = window.wtClarifyCards.idOf(c);
+          const job = state.jobs.get(String(c.jobId || "")) || null;
+          // The store read already resolved this card against the panel's job list: `open` means a turn the panel
+          // holds is parked on this prompt, even when THIS page's copy of that turn lost the question. That is why
+          // the box is drawn from the store and not from the page's record.
+          const live = String(c.state || "") === "open";
+          const label = window.wtClarifyCards.turnLabel(c, turns);
+          const why = live ? "this turn's own record does not draw this card, so it is drawn here"
+            : String(c.cardWhy || c.closedWhy || "the turn that asked it is no longer on this board");
+          const asked = c.askedAt ? ` · asked ${relTime(c.askedAt)} ago` : "";
+          const head = `${label}${asked} · ${why}`;
+          const body = live
+            ? questionPrompt({ id: String(c.jobId || id), thread: conv.thread, status: "running", ...(job || {}), question: { ...c }, questionDone: null }, "@store")
+            : questionEnded({ id: String(c.jobId || id), status: "", endedAt: null, question: { ...c } }, "@store");
+          return `<div class="tqu-head mono" title="${esc(head)}">${esc(head)}</div><div class="tqu-card" data-question-unplaced="${esc(id)}">${body}</div>`;
+        })
+        .join("")}</div>`
+    : "";
   // ---- the approval box's ONE place --------------------------------------------------------------------------------
   // The same three cases, for the same reason, on the other park a turn can hold (row #286). The box and the record it
   // leaves are drawn by the turn block in every shape, so this only decides WHICH block: the turn's own copy while the
@@ -410,6 +445,7 @@ function conversationHtml(conv) {
     ${artSplit.urls.length ? artifactsPopHtml(thread, artSplit.urls, state.openArtifacts.get(thread)?.kind === "url" ? state.openArtifacts.get(thread) : null, "url") : ""}
     <div class="job-body">
       ${approvalsAwayHtml}
+      ${unplacedHtml}
       ${awayHtml}
       ${pinnedHtml}
       ${blocks.html}
@@ -855,6 +891,19 @@ function conversationSignature(conv) {
   const runQuestions = conv.turns
     .map((t) => `${t.id}:${t.question ? t.question.requestId || t.question.question?.slice(0, 40) || 1 : 0}:${t.question ? (t.question.choices || []).length : 0}:${t.questionDone ? (t.questionDone.answer || "closed").slice(0, 40) : 0}`)
     .join(",");
+  // THE STORE'S OWN CARDS (row 931): the card renderer also draws a question the job records no longer hold, and
+  // that list changes on its own tick. Without its ids here, a card that arrives in the store while the job record
+  // is unchanged would not repaint this console at all.
+  const storeCards = typeof clarifyOpenCards === "function"
+    ? [...clarifyOpenCards(conv.thread), ...(typeof clarifyUnplacedCards === "function" ? clarifyUnplacedCards(conv.thread) : [])]
+        .map((c) => {
+          const id = window.wtClarifyCards ? window.wtClarifyCards.idOf(c) : String(c.requestId || c.key || "");
+          return `${id}:${c.state || c.status || ""}:${c.cardWhy || c.closedWhy || ""}`;
+        })
+        .filter(Boolean)
+        .sort()
+        .join(",")
+    : "";
   // The re-attach pill's own input, for the same reason as the two above: the gateway answering 404 for a card's run
   // settles it — the promise becomes the settled wording and `runGone` goes up — while its status stays `interrupted`
   // and it still carries an error, so nothing else in this signature moves. Without it the pill sat on a card whose
@@ -906,6 +955,7 @@ function conversationSignature(conv) {
     approvals,
     runApprovals,
     runQuestions,
+    `sc:${storeCards}`,
     runReattach,
     runSteerable,
     `dl:${delivered}`,

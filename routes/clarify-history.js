@@ -46,17 +46,18 @@
 // Nothing here invents a pending mechanism: the re-asked card arrives the way every card does, from the run's own
 // `clarify.request` into `j.question`.
 
-import { clarifyItems, collapseKey, fourDirectionsOf, readerReplies, reaskQuoteCheck, reaskText } from "../lib/clarify-history.js";
+import { clarifyItems, collapseKey, fourDirectionsOf, readerReplies, reaskQuoteCheck, reaskText, resolveCard } from "../lib/clarify-history.js";
+import { isLiveJobStatus } from "../lib/live-status.js";
 
 /** The read the popup makes, and the prefix the mount table in server.js matches on. */
 export const CLARIFY_HISTORY_PATH = "/api/clarify/history";
 export const CLARIFY_REASK_PATH = "/api/clarify/reask";
 export const CLARIFY_PATH = "/api/clarify";
 
-// The three words the panel records as the end of a turn (lib/jobs.js TERMINAL_STATUS). A history row that
-// still reads open beside one of these is a leftover, because the page's own gate gives the terminal status the
-// last word and draws that card dead. Only this route looks through it, and only to let the card's re-ask work.
-const SETTLED_TURN = new Set(["done", "failed", "cancelled"]);
+// A history row that still reads open is only a wait while a turn the panel holds is parked on that same prompt.
+// `isLiveJobStatus` (lib/live-status.js) is the word on whether the asking run is over; the job store also says
+// whether it is still parked on THIS question, and `resolveCard` reads both. Nothing here looks only at a status
+// set, because a turn that is gone from the board entirely is over for the reader too.
 
 const ageOf = (iso, now = Date.now()) => {
   const at = Date.parse(String(iso || ""));
@@ -131,12 +132,6 @@ export function createClarifyHistoryRoutes({
     }
     // ---- 3. it is still a MISS ---------------------------------------------------------------------------------
     const jobsAll = typeof jobs.list === "function" ? jobs.list() : [];
-    const items = clarifyItems(all, { replies: readerReplies(jobsAll) });
-    const item = items.find((i) => i.group === collapseKey(entry)) || null;
-    const state = String(item?.state || entry.status || "").trim();
-    // Which job asked, for the one case where a store row and the turn disagree: an open row whose asking turn
-    // has settled is a leftover, not a wait. The page's own gate gives the terminal status the last word and draws
-    // that card dead, so the question is answerable nowhere and is a MISS for the re-ask too.
     const jobOf = (id) => {
       const wanted = String(id || "").trim();
       if (!wanted) return null;
@@ -146,10 +141,14 @@ export function createClarifyHistoryRoutes({
       }
       return jobsAll.find((j) => String(j?.id || "") === wanted) || null;
     };
-    const settled = (id) => {
-      const j = jobOf(id);
-      return Boolean(j) && SETTLED_TURN.has(String(j.status || "").trim());
-    };
+    const settledTurn = (j) => !isLiveJobStatus(String(j?.status || ""));
+    const items = clarifyItems(all, { replies: readerReplies(jobsAll) });
+    const item = items.find((i) => i.group === collapseKey(entry)) || null;
+    // The question is still a MISS when nothing can answer it. That is the SAME resolution the popup reads
+    // (lib/clarify-history.js `resolveCard`), so a row the popup draws closed is one this route will re-ask: an open
+    // row whose turn is gone, has ended, or moved on to another question is not a wait.
+    const resolved = resolveCard(item || entry, { jobOf, settled: settledTurn });
+    const state = String(resolved.state || item?.state || entry.status || "").trim();
     if (state === "answered") {
       sendJson(res, 400, {
         error: "that question was answered, so there is nothing to re-ask",
@@ -157,30 +156,33 @@ export function createClarifyHistoryRoutes({
       });
       return true;
     }
-    if (state === "open") {
-      const waiting = (Array.isArray(item?.attempts) ? item.attempts : []).filter(
-        (a) => String(a?.status || "").trim() === "open",
-      );
-      const live = waiting.some((a) => !settled(a.jobId));
-      if (!waiting.length || live) {
-        sendJson(res, 400, {
-          error: "that question is still waiting on the card, so there is nothing to re-ask",
-          code: "open",
-        });
-        return true;
-      }
-      // Every open attempt belongs to a turn that has ended. Record the close each row should have received from
-      // the settle, with the word the page shows, then let this press carry on as the MISS it is.
-      const at = new Date(now()).toISOString();
-      for (const a of waiting) store.closed(a.key, { why: "the turn ended", at });
-      journal(`${entry.key}: ${waiting.length} stale open row(s) closed because the asking turn had settled`);
-    }
     if (state === "replied") {
       sendJson(res, 400, {
         error: "you answered that question in a reply, so there is nothing to re-ask",
         code: "replied",
       });
       return true;
+    }
+    if (state === "open") {
+      sendJson(res, 400, {
+        error: "that question is still waiting on the card, so there is nothing to re-ask",
+        code: "open",
+      });
+      return true;
+    }
+    {
+      // Every open attempt belongs to a turn that cannot answer it: gone from the board, settled, or already
+      // asking a different question. Record the close each row should have received, with the word the popup
+      // draws, then let this press carry on as the MISS it is.
+      const waiting = (Array.isArray(item?.attempts) ? item.attempts : []).filter(
+        (a) => String(a?.status || "").trim() === "open",
+      );
+      if (waiting.length) {
+        const at = new Date(now()).toISOString();
+        const why = String(resolved.cardWhy || resolved.closedWhy || "the turn ended");
+        for (const a of waiting) store.closed(a.key, { why, at });
+        journal(`${entry.key}: ${waiting.length} stale open row(s) closed because ${why}`);
+      }
     }
     // ---- 4. one send per item ----------------------------------------------------------------------------------
     const claim = store.beginReask(entry);
@@ -297,20 +299,51 @@ export function createClarifyHistoryRoutes({
     const limit = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : null;
     // The reader's own replies are evidence that a card which closed unanswered was in fact answered in the reply box.
     // They come from the JOB store, because that is where a reply turn is recorded.
-    const replies = typeof jobs.list === "function" ? readerReplies(jobs.list()) : [];
-    const out = store.items({ limit, replies });
-    const entries = store.list({ limit }).entries;
+    const jobsAll = typeof jobs.list === "function" ? jobs.list() : [];
+    const replies = readerReplies(jobsAll);
+    // THE JOB LIST THE READ IS CHECKED AGAINST. One resolver for both surfaces: an open history row is unanswered
+    // only while a turn the panel holds is parked on that same prompt. A row whose turn is gone, over, or asking
+    // something else is a leftover and reads closed with the reason, so the popup never offers a card nobody can
+    // answer and the header's count never promises one.
+    const jobOf = (id) => {
+      const wanted = String(id || "").trim();
+      if (!wanted) return null;
+      if (typeof jobs.get === "function") {
+        const one = jobs.get(wanted);
+        if (one) return one;
+      }
+      return jobsAll.find((j) => String(j?.id || "") === wanted) || null;
+    };
+    const settled = (j) => !isLiveJobStatus(String(j?.status || ""));
     // An assistant renamed since the ask shows its CURRENT name; the stored one is the fallback for a deleted one.
     const rename = (row) => {
       const live = row.assistantId ? nameFor(row.assistantId) : null;
       return live && live !== row.assistantName ? { ...row, assistantName: String(live) } : row;
     };
+    // `cards=1`: the console's own read, kept fresh on a tick while the popup is closed. Two short lists from the
+    // same derivation the popup draws, so a card in one is a card in the other.
+    if (params.get("cards")) {
+      const cards = store.cards({ replies, jobOf, settled });
+      sendJson(res, 200, {
+        open: cards.open.map(rename),
+        unplaced: cards.unplaced.map(rename),
+        outstanding: cards.outstanding,
+        at: cards.at,
+      });
+      return true;
+    }
+    const out = store.items({ limit, replies, jobOf, settled });
+    const entries = store.list({ limit }).entries;
     sendJson(res, 200, {
       entries: entries.map(rename),
       items: out.items.map(rename),
       total: out.total,
       attempts: out.attempts,
       outstanding: out.outstanding,
+      // The console's two lists, from this same read: the cards still answerable and the leftovers it draws with
+      // their turn named. A surface that lists a card and one that draws it never read two different answers.
+      open: out.open.map(rename),
+      unplaced: out.unplaced.map(rename),
       // "of the cards asked this week, how many offered four directions" - the design's measurement, counted over
       // every kept item rather than the page the popup draws.
       fourDirections: out.fourDirections,
