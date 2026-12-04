@@ -402,15 +402,41 @@ test("the closing note is a note: the count leads, and the lanes and the note ar
     { name: "login", state: "queued", read: { ok: true }, trees: [{}], members: [{ id: 13, title: "the login lane", state: "queued" }] },
   ];
   const html = lane.waveHtml(wave({ lanes, laneJoinOwed: true }), null);
-  // One block holds the lanes and the note, so a wide pane can stand the note beside them (the sketch's callout).
+  // One block holds the lanes and the note.
   assert.match(html, /<div class="wave-close"><div class="wave-lanes" data-wave-lanes="2" data-lane-drawing="cards">/);
-  // The count is a lead line of its own, not a prefix inside the sentence: the sketch draws "2 lanes" bold above it.
-  assert.match(html, /<div class="wave-join" data-wave-join="2"><b>2 lanes<\/b> <span>closing this wave is ONE commit that names them all<\/span><\/div>/);
+  // ROW 923: the count and the rule are ONE line, joined by a plain hyphen, the count still bold. The markup carries no
+  // line break between them, so the previous two-line drawing cannot come back by a block on the count.
+  assert.match(html, /<div class="wave-join" data-wave-join="2"><b>2 lanes<\/b> - <span>closing this wave is ONE commit that names them all<\/span><\/div>/);
   // A refused set keeps its lanes and draws no note at all - the two sentences would contradict each other.
   const refused = lane.waveHtml(wave({ lanes, laneJoinOwed: true, laneRefused: "both lanes hold tree x" }), null);
   assert.match(refused, /wave-lanes" data-wave-lanes="2"/);
   assert.doesNotMatch(refused, /wave-close/);
   assert.doesNotMatch(refused, /data-wave-join/);
+});
+
+test("the lanes sentence is one flowing line, and a folded wave hides it", () => {
+  const lanes = [
+    { name: "cookie", state: "running", read: { ok: true }, trees: [{}], members: [{ id: 11, title: "the cookie lane", state: "running" }] },
+    { name: "login", state: "queued", read: { ok: true }, trees: [{}], members: [{ id: 13, title: "the login lane", state: "queued" }] },
+  ];
+  const css = readFileSync(new URL("../public/initiatives.css", import.meta.url), "utf8");
+  const ruleOf = (selector) => {
+    const start = css.indexOf(selector);
+    assert.ok(start >= 0, `${selector} has its own rule`);
+    return css.slice(start, css.indexOf("}", start));
+  };
+  // The count is INLINE and joins the sentence with a plain hyphen: a block on `b` is what split the two lines.
+  const count = ruleOf("#as-initiatives .wave-join b {");
+  assert.match(count, /display: inline/);
+  assert.doesNotMatch(count, /display: block/);
+  // The sentence is hidden, not left out of the markup, so the fold press brings it straight back on the same row.
+  assert.match(css, /#as-initiatives \.wave-row\[data-wave-folded="true"\] \.wave-join \{ display: none; \}/);
+  // The 196px side column that could only hold a stacked note is gone with the two-line drawing.
+  assert.doesNotMatch(css, /\.wave-close > \.wave-join \{ flex: 0 0 196px/);
+  // And the markup keeps the sentence on a folded wave's row so the in-place unfold can show it again.
+  const folded = lane.waveHtml(wave({ lanes, laneJoinOwed: true }), null, undefined, { folded: true });
+  assert.match(folded, /data-wave-folded="true"/);
+  assert.match(folded, /data-wave-join="2"/);
 });
 
 test("a lane set that cannot be isolated does not also promise a one-commit close", () => {
@@ -521,6 +547,49 @@ test("a station carries Edit, Up, Down and Delete, and the ends are disabled rat
   const firstBlock = two.slice(0, two.indexOf("wave_02"));
   assert.match(firstBlock, /data-wave-down="init_a\|wave_01"(?![^>]*disabled)/);
   assert.match(two, /data-wave-up="init_a\|wave_02"(?![^>]*disabled)/);
+});
+
+// ROW 923: the four presses are INLINE SVG icon buttons, and they sit at the right end of the wave's OWN head line in
+// both states. What a press routes on (the data attribute), what a reader hears (the aria-label) and what a hover
+// shows (the title) are the strings this lane already carried, so the routing and the tooltips did not move with them.
+test("the four controls are icon buttons on the head line, Delete last and set apart", () => {
+  const one = lane.waveHtml(wave(), null, undefined, { canWrite: true, initiativeId: "init_a", index: 0, count: 2 });
+  const headStart = one.indexOf('<div class="wave-head">');
+  const headEnd = one.indexOf('<div class="wave-gates">');
+  assert.ok(headStart > -1 && headEnd > headStart, "the wave draws a head and then its gates");
+  const head = one.slice(headStart, headEnd);
+  for (const attr of ["data-wave-edit", "data-wave-up", "data-wave-down", "data-wave-del"]) {
+    assert.ok(head.includes(attr), `${attr} is drawn in the head line, not under the row`);
+    assert.equal((one.match(new RegExp(attr, "g")) || []).length, 1, `${attr} is drawn once per station`);
+  }
+  // Icon buttons: every one holds an inline SVG and no word of its own.
+  const buttons = [...head.matchAll(/<button type="button" class="init-mini wave-act[^"]*"[^>]*>(.*?)<\/button>/g)].map((m) => m[1]);
+  assert.equal(buttons.length, 4, "four icon buttons");
+  for (const inside of buttons) {
+    assert.match(inside, /^<svg class="wave-icon"/, "the button's only child is its inline SVG");
+    assert.match(inside, /aria-hidden="true"/, "the picture is not announced twice");
+    assert.doesNotMatch(inside, />[A-Za-z]/, "no visible word survives in the button");
+  }
+  // Delete is LAST and is the one the stylesheet sets apart from the pair that moves the record.
+  const order = ["data-wave-edit", "data-wave-up", "data-wave-down", "data-wave-del"].map((a) => head.indexOf(a));
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "the tab order is Edit, Up, Down, Delete");
+  assert.match(head, /class="init-mini wave-act wave-del" data-wave-del=/);
+  const css = readFileSync(new URL("../public/initiatives.css", import.meta.url), "utf8");
+  const del = css.slice(css.indexOf("#as-initiatives .wave-actions .wave-del {"), css.indexOf("}", css.indexOf("#as-initiatives .wave-actions .wave-del {")));
+  assert.match(del, /margin-left: 10px/, "Delete is set slightly apart from Up and Down");
+  const group = css.slice(css.indexOf("#as-initiatives .wave-actions {"), css.indexOf("}", css.indexOf("#as-initiatives .wave-actions {")));
+  assert.match(group, /margin-left: auto/, "the group is pushed to the right end of the head line");
+  // The names a press and a reader use are the ones the words carried.
+  assert.match(head, /data-wave-edit="init_a\|wave_01" aria-label="edit The read path" title="edit this wave's title, its gates, its template and its switch - the record only, never its state"/);
+  assert.match(head, /data-wave-up="init_a\|wave_01" disabled aria-label="move The read path one place earlier" title="this is already the first wave"/);
+  assert.match(head, /data-wave-del="init_a\|wave_01" aria-label="delete The read path" title="delete this wave record - its task rows keep their wave id and read as members of no wave, and your tier decides whether this asks"/);
+  // A FOLDED wave draws the same four controls in the same head: folding moves nothing off the line.
+  const folded = lane.waveHtml(wave(), null, undefined, { canWrite: true, initiativeId: "init_a", index: 0, count: 2, folded: true });
+  const foldedHead = folded.slice(folded.indexOf('<div class="wave-head">'), folded.indexOf('<div class="wave-gates">'));
+  for (const attr of ["data-wave-edit", "data-wave-up", "data-wave-down", "data-wave-del"]) {
+    assert.ok(foldedHead.includes(attr), `${attr} stays on a folded wave's head line`);
+  }
+  assert.match(foldedHead, /data-wave-up="init_a\|wave_01" disabled/, "the disabled ends are untouched by the fold");
 });
 
 test("with no writer a station carries none of the controls", () => {

@@ -1066,32 +1066,37 @@
 #as-initiatives .wave-auto.is-on { color: var(--tab-warn); border-color: var(--tab-warn-line); background: var(--tab-warn-bg); }
 #as-initiatives .wave-auto-open.is-on { color: #d8c7ff; border-color: #5b4a86; background: rgba(163, 113, 247, 0.14); }
 #as-initiatives .wave-auto-open.is-wait { color: var(--tab-warn); border-color: var(--tab-warn-line); background: var(--tab-warn-bg); }
+/* THE CLOSING NOTE IS ONE LINE (row 923): the count, a plain hyphen, then the rule, in that order and on one flowing
+   line. The count keeps its weight and its brighter ink; it is no longer a block, which is what used to put the rule
+   on a second line at every width. The line wraps only when the card is too narrow to hold it, and it is hidden on a
+   FOLDED wave below: the folded line stays its number, its name, its state, its gates and its count. */
 #as-initiatives .wave-join { display: block; margin-top: 6px; color: var(--tab-ink-3); font-size: var(--tab-fs-meta); line-height: 1.5; }
-/* THE CLOSING NOTE (the sketch's callout). The count is the lead, the rule is the note, and the note is a box: at
-   11.5px of ink-3 on the row fill a bare line is the least-read sentence in the wave, and it is the one sentence
-   that says what closing costs. */
-#as-initiatives .wave-join b { display: block; margin-bottom: 2px; color: var(--tab-ink); font-size: var(--tab-fs-chip); font-weight: 600; letter-spacing: 0.01em; }
+#as-initiatives .wave-join b { display: inline; margin: 0; color: var(--tab-ink); font-weight: 600; letter-spacing: 0.01em; }
 #as-initiatives .wave-join span { color: var(--tab-ink-2); }
+/* HIDDEN, NOT LEFT OUT: the fold press flips `data-wave-folded` in place and hides the member boxes without a re-read,
+   so a sentence left out of the markup would stay missing after the wave was unfolded again until the tab repainted. */
+#as-initiatives .wave-row[data-wave-folded="true"] .wave-join { display: none; }
 #as-initiatives .wave-close > .wave-join { margin-top: 0; padding: var(--tab-s2) var(--tab-s3); border: 1px solid var(--tab-line); border-left: 2px solid var(--tab-line-strong); border-radius: 0 var(--tab-r2) var(--tab-r2) 0; background: var(--tab-sunken); }
 #as-initiatives .wave-close { display: flex; flex-direction: column; gap: var(--tab-s2); margin-top: var(--tab-s3); }
 #as-initiatives .wave-close > .wave-lanes { margin-top: 0; }
-/* Wide enough for a third column: the note stands beside the lanes it is about, the way the sketch draws it. Below
-   900px of pane the note sits above them, because a 196px note beside two 340px lanes is the note nobody can read. */
-@container (min-width: 900px) {
-  #as-initiatives .wave-close { flex-direction: row; align-items: flex-start; }
-  #as-initiatives .wave-close > .wave-lanes { flex: 1 1 auto; min-width: 0; }
-  #as-initiatives .wave-close > .wave-join { flex: 0 0 196px; align-self: stretch; }
-}
+/* The note is UNDER the lanes at every width now that it is one line: the wide pane's 196px side column could only
+   ever hold it as four or five stacked lines, which is the drawing row 923 replaced. */
 
 /* ---- 5b. AUTHORING: the Add control, a station's controls, and the one-line form ------------------ */
 /* The Add control sits on the section head beside "Waves N", in the same mini-button language the tree rows use, so a
    control that changes the map looks like the controls that change the map everywhere else on this card. */
 #as-initiatives .wave-add { order: 2; height: 20px; padding: 0 8px; font-size: var(--tab-fs-meta); }
-/* A station's controls are RIGHT-ALIGNED under the row: edit the record, move it one place, delete it. Up/Down are a
-   reorder of the whole list in one write, so a station that is already first or last has the button disabled rather
-   than posting a move that changes nothing. */
-#as-initiatives .wave-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: var(--tab-s2); }
-#as-initiatives .wave-actions .init-mini { height: 20px; padding: 0 8px; font-size: 10.5px; }
+/* A station's controls ride the HEAD LINE (row 923), at its right end, and they are ICONS: a pencil, an up chevron, a
+   down chevron and a trash can. `margin-left: auto` is what puts the group at the far edge of the line the wave's own
+   number, name and chips sit on, and the same head is drawn folded or open, so the group never moves. Up/Down are a
+   reorder of the whole list in one write, so a station that is already first or last has its button disabled rather
+   than posting a move that changes nothing. Delete keeps its place LAST and is set slightly apart, so the one press
+   that removes a record is not adjacent to the two that move it. */
+#as-initiatives .wave-actions { display: inline-flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 6px; margin-left: auto; }
+#as-initiatives .wave-actions .init-mini { display: inline-flex; align-items: center; justify-content: center; width: 22px; min-width: 22px; height: 20px; padding: 0; }
+#as-initiatives .wave-actions .init-mini .wave-icon { display: block; width: 13px; height: 13px; }
+#as-initiatives .wave-actions .wave-act[disabled] .wave-icon { opacity: .8; }
+#as-initiatives .wave-actions .wave-del { margin-left: 10px; }
 #as-initiatives .wave-actions .wave-del:hover { color: var(--tab-bad); border-color: var(--tab-bad-line); background: var(--tab-bad-bg); }
 /* THE FORM. One line on a wide pane, two columns on a narrow one; a dashed edge so it reads as a draft the reader is
    filling in, not as a station that already exists. It is drawn by the module from `waveForm`, so a snapshot repaint
