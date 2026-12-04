@@ -9,8 +9,10 @@
 //   1. the primary checkout and the panel's own tree are never candidates, whatever their branch holds;
 //   2. a locked tree is skipped with the lock's own sentence, and a tree a live job holds is skipped too - both
 //      BEFORE any count is read, so no amount of "already merged" can outrank them;
-//   3. a turnover branch, and the branch the project marks as its base, is kept even when its work is fully in main:
-//      deleting it would orphan every child cut from it;
+//   3. a turnover branch stays protected while it is still a container - a worktree row was cut from it, or it holds
+//      a commit main lacks that is not proved cherry-equivalent - and the branch the project marks as its base is
+//      kept outright. A turnover branch with neither is a dead container from a finished feature: it is dropped with
+//      an ordinary proof, and its row SAYS it is a turnover container;
 //   4. a branch that is an ancestor of main is dropped with an ANCESTOR proof, and a branch main lacks whose commits
 //      are all cherry-equivalent is dropped with a CHERRY proof - and a cherry that was never measured is not a proof;
 //   5. a clean branch holding work main lacks is MERGED (its tree stays), into a child of the turnover branch when the
@@ -105,17 +107,76 @@ test("a worktree a live job holds is skipped and the job is named", () => {
   assert.match(r.rows[0].reason, /live job holds it \(job-42\)/);
 });
 
-test("a turnover branch is kept even though its work is in main, and the reason says it is never deleted", () => {
-  const r = plan([tree({ branch: "20260710_1338_DMR-39015-forecast", ancestor: true })]);
+test("a turnover branch with a worktree row cut from it is kept even though its work is in main", () => {
+  const r = plan([
+    tree({ path: "/repos/demo/.worktrees/container", branch: "20260710_1338_DMR-39015-forecast", ancestor: true }),
+    tree({ path: "/repos/demo/.worktrees/child", branch: "wtgui/child", parent: "20260710_1338_DMR-39015-forecast", ancestor: true }),
+  ]);
+  const container = rowFor(r.rows, "/repos/demo/.worktrees/container");
+  assert.equal(container.verdict, "keep");
+  assert.equal(container.turnoverContainer, true);
+  assert.match(container.reason, /turnover branch/);
+  assert.match(container.reason, /1 worktree row was cut from it/);
+  assert.equal(rowFor(r.rows, "/repos/demo/.worktrees/child").verdict, "remove");
+  assert.equal(r.droppable, 1, "only the child is droppable: the container still owns it");
+});
+
+test("a turnover branch holding a commit main lacks that is not cherry-equivalent is kept, before the merge rule", () => {
+  const r = plan([tree({ branch: "20260101_AB12_FOO-add-thing", cherry: { ahead: 2, unique: 1, equivalent: 1, measured: true } })]);
   assert.equal(r.rows[0].verdict, "keep");
+  assert.equal(r.rows[0].turnoverContainer, true);
+  assert.match(r.rows[0].reason, /turnover branch/);
+  assert.match(r.rows[0].reason, /2 commits main lacks that are not proved cherry-equivalent/);
+  assert.equal(r.droppable, 0);
+});
+
+test("a turnover branch whose cherry could not be measured is kept: an unproved commit is not a landed one", () => {
+  const r = plan([tree({ branch: "20260101_AB12_FOO-add-thing", cherry: { ahead: 2, unique: 0, equivalent: 0, measured: false } })]);
+  assert.equal(r.rows[0].verdict, "keep");
+  assert.match(r.rows[0].reason, /turnover branch/);
+  assert.match(r.rows[0].reason, /not proved cherry-equivalent/);
+  assert.equal(r.droppable, 0);
+});
+
+test("a turnover branch the project marks as its base is kept, and the reason says both", () => {
+  const project = { ...PROJECT, turnoverBranch: "20260710_1338_DMR-1-turnover" };
+  const r = planCleanup({
+    project,
+    trees: [tree({ branch: "20260710_1338_DMR-1-turnover", ancestor: true })],
+    primaryPath: "/repos/other",
+    ownPath: "",
+  });
+  assert.equal(r.rows[0].verdict, "keep");
+  assert.match(r.rows[0].reason, /base branch/);
   assert.match(r.rows[0].reason, /turnover branch/);
   assert.equal(r.droppable, 0);
 });
 
-test("a turnover name that main already contains is still kept: protection is asked before the ancestor rule", () => {
-  const r = plan([tree({ branch: "20260101_AB12_FOO-add-thing", ancestor: true, behind: 9 })]);
+test("a turnover container with no child row and every commit cherry-equivalent in main is a drop, and says so", () => {
+  // The 2026-11-29 containers: a feature fortnight's dead roll-up refs. Nothing is cut from them and main already
+  // carries every commit by content, so the branch's own proof is complete and its ref loses nothing.
+  const r = plan([tree({ branch: "20261129_1426_TASK-768_guard-the-full-suite", cherry: { ahead: 3, unique: 0, equivalent: 3, measured: true } })]);
+  assert.equal(r.rows[0].verdict, "remove");
+  assert.equal(r.rows[0].call, "drop");
+  assert.equal(r.rows[0].turnoverContainer, true);
+  assert.match(r.rows[0].reason, /turnover container/);
+  assert.match(r.rows[0].reason, /no worktree row cut from it/);
+  assert.match(r.rows[0].reason, /cherry-equivalent/);
+  assert.equal(r.droppable, 1);
+});
+
+test("a dead turnover container main already contains by history is a drop too, announced the same way", () => {
+  const r = plan([tree({ branch: "20261129_1426_TASK-768_guard-the-full-suite", ancestor: true })]);
+  assert.equal(r.rows[0].verdict, "remove");
+  assert.equal(r.rows[0].turnoverContainer, true);
+  assert.match(r.rows[0].reason, /turnover container/);
+  assert.match(r.rows[0].reason, /already in main by history/);
+});
+
+test("a dead turnover container whose cherry is EQUIVALENT but whose tree is dirty is kept, as any ordinary row is", () => {
+  const r = plan([tree({ branch: "20261129_1426_TASK-768_guard-the-full-suite", dirty: true, dirtyFiles: ["a.txt"], cherry: { ahead: 1, unique: 0, equivalent: 1, measured: true } })]);
   assert.equal(r.rows[0].verdict, "keep");
-  assert.match(r.rows[0].reason, /turnover branch/);
+  assert.match(r.rows[0].reason, /uncommitted work/);
 });
 
 test("the project's base branch is kept when it is some other name than main", () => {
