@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.5.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.5.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-963 releases from v0.1.0 (2026-10-20) to v2.5.2 (2026-12-04), 3369 commits between the tags. Every release is anchored by an
+964 releases from v0.1.0 (2026-10-20) to v2.5.3 (2026-12-04), 3372 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.5.3 — 2026-12-04 · 3 commits
+
+[`709bfca`](https://github.com/JLRoper/agent-worktree-gui/commit/709bfcafc5494cc517497fe472240cd5aa22cd6d) · [compare v2.5.2...v2.5.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.2...v2.5.3)
+
+### Docs & tests
+
+- docs: render the changelog - 963 releases ([`5829d54`](https://github.com/JLRoper/agent-worktree-gui/commit/5829d54f54f9b89ff7e656a5df532fcc5ede475e))
+- test(css): retire the pixel half by name, and read the browser's applied rule stream ([`a298e24`](https://github.com/JLRoper/agent-worktree-gui/commit/a298e247e63b45f4165f8f90398761b21aa0d94b))
+
+### Other
+
+- chore: 2.5.3 - the version this landing carries ([`709bfca`](https://github.com/JLRoper/agent-worktree-gui/commit/709bfcafc5494cc517497fe472240cd5aa22cd6d))
 
 ## v2.5.2 — 2026-12-04 · 3 commits
 
