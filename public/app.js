@@ -3992,35 +3992,66 @@ state.justSent = state.justSent || new Map(); // thread -> { text, at }
 const REPLY_MAX_LINES = 18;
 const SPAWN_MAX_LINES = 14;
 
-function growBoxToDraft(box, maxLines) {
-  if (!box || (box.tagName !== "TEXTAREA" && !(box.dataset && box.dataset.chipbox))) return;
+// The line height, border and padding a box is measured with, read ONCE per box instead of once per keystroke.
+// getComputedStyle forces a style recalculation when the tree is dirty, which after a keystroke it always is; the
+// numbers it returns only move when the window is resized (a zoom or a font change brings a resize on this page), so
+// a resize throws the cache away. `want` is the content height the box needs, or null when the fast path cannot tell.
+let boxGrowMetrics = new WeakMap();
+window.addEventListener("resize", () => {
+  boxGrowMetrics = new WeakMap();
+});
+function growMetrics(box) {
+  let m = boxGrowMetrics.get(box);
+  if (m) return m;
   const cs = getComputedStyle(box);
-  const line = parseFloat(cs.lineHeight) || 18;
   const border = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
-  const chrome = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + border;
+  m = {
+    line: parseFloat(cs.lineHeight) || 18,
+    border,
+    chrome: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + border,
+  };
+  boxGrowMetrics.set(box, m);
+  return m;
+}
+
+function growBoxToDraft(box, maxLines, len = null) {
+  if (!box || (box.tagName !== "TEXTAREA" && !(box.dataset && box.dataset.chipbox))) return;
+  const { line, border, chrome } = growMetrics(box);
   const rows = Math.max(2, Number(box.getAttribute("rows") || box.dataset.rows) || 2);
   const min = Math.round(rows * line + chrome);
   const max = Math.max(min, Math.min(Math.round(line * maxLines + chrome), Math.round(window.innerHeight * 0.45)));
-  box.style.height = "auto"; // measure the content, not the box we are trying to size
-  const want = box.scrollHeight + border;
+  // ONE forced layout while the draft GROWS. A box whose overflow is hidden already reports its full content
+  // height, so the height:auto reset is only needed when the box may have to SHRINK (the content now fits inside
+  // it). Writing auto and then the same height on every keystroke was two reflows per frame for a height that
+  // never changed, and the reflow is what the reader feels.
+  const current = box.clientHeight;
+  let want = box.scrollHeight + border;
+  if (want <= current + 1) {
+    box.style.height = "auto"; // the content fits: measure it against no floor at all
+    want = box.scrollHeight + border;
+  }
   const h = Math.max(min, Math.min(want, max));
-  box.style.height = `${h}px`;
-  box.style.overflowY = want > max + 1 ? "auto" : "hidden";
+  if (box.style.height !== `${h}px`) box.style.height = `${h}px`;
+  const overflow = want > max + 1 ? "auto" : "hidden";
+  if (box.style.overflowY !== overflow) box.style.overflowY = overflow;
   // The serialized length, not the DOM's: a chip is as long as the text it swallowed, which is what the
-  // box has to make room for.
-  box.dataset.grownFor = String(readBox(box).length);
+  // box has to make room for. The caller that just read the box passes it, so this is one read, not two.
+  box.dataset.grownFor = String(len == null ? readBox(box).length : len);
 }
 
 // Grow without moving the page - unless the box is the one being typed in and it now runs off the bottom.
-function growReplyBox(box) {
+function growReplyBox(box, len = null) {
   if (!box || (box.tagName !== "TEXTAREA" && !(box.dataset && box.dataset.chipbox))) return;
   const maxLines = box.id === "job-prompt" ? SPAWN_MAX_LINES : REPLY_MAX_LINES;
-  growBoxToDraft(box, maxLines);
+  growBoxToDraft(box, maxLines, len);
   // A taller composer is a pane foot that moved: a latched conversation follows it in this same task, before the next
   // line lands and the reader's answer starts below the fold.
   const cardBody = cardBodyOf(box);
   if (cardBody && cardBody._followLatch) followTailEvent(cardBody, "grow");
   if (document.activeElement !== box) return;
+  // A composer inside the assistant float is fixed on screen: its growth cannot run off the PAGE, and scrolling the
+  // board underneath it repaints and hit-tests the whole board for a box the reader is looking at in the float.
+  if (box.closest("#assistant")) return;
   const r = box.getBoundingClientRect();
   const room = window.innerHeight - 14;
   if (r.bottom > room) {
@@ -4043,8 +4074,9 @@ function scheduleGrowBox(box) {
   const id = requestAnimationFrame(() => {
     boxGrowFrames.delete(box);
     if (!box.isConnected) return;
-    if (box.dataset.grownFor === String(readBox(box).length)) return;
-    growReplyBox(box);
+    const text = readBox(box);
+    if (box.dataset.grownFor === String(text.length)) return;
+    growReplyBox(box, text.length);
   });
   boxGrowFrames.set(box, id);
 }
