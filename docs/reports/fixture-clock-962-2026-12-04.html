@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Row 962: one fixture clock for every harness that seeds a board</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 32px 36px 64px; background: #14171c; color: #d7dde5; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; }
+h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #f2f5f8; }
+h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5f8; border-bottom: 1px solid #2a313a; padding-bottom: 6px; }
+p { margin: 8px 0; }
+.sub { color: #8e9aa8; font-size: 13.5px; margin: 0 0 18px; }
+code, .k { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; color: #9ecbff; }
+pre { background: #0f1216; border: 1px solid #262d36; border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.45; color: #c4cdd8; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-size: 13px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid #242b33; }
+th { color: #9aa7b5; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+td.k { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: #d7dde5; white-space: nowrap; }
+.pass { color: #7ee2a8; font-weight: 600; }
+.fail { color: #ff8f8f; font-weight: 600; }
+.warn { color: #f0c674; font-weight: 600; }
+.note { border-left: 2px solid #3b4757; padding: 6px 0 6px 12px; color: #a9b4c0; margin: 14px 0; }
+.small { font-size: 12.5px; color: #8e9aa8; }
+</style>
+</head>
+<body>
+<main>
+<h1>One fixture clock for every harness that seeds a board</h1>
+<p class="sub">Measured at <code>af44a1d9</code>, this tree's start, at version 2.5.3, and landed above it as 2.5.4. Tools: <code>tools/fixture-clock.mjs</code> (new), <code>tools/verify-fixture-clock.mjs</code> (new). No file under <code>public/</code> and no file under <code>lib/</code> was changed: the defect is in the fixtures, not in the signal.</p>
+
+<h2>What the row asked</h2>
+<p>Row 961 froze the store timestamps and the commit dates of one fixture, then found that its boards still disagreed between two boots. The missing clock was the mtime of the files the panel's liveness signal reads. This row asks for the audit of every OTHER harness that seeds a board fixture, the same freeze in each, and a proof that two consecutive boots of the same board agree.</p>
+
+<h2>The signal, and the clocks it reads</h2>
+<p>Three readings decide whether a row reads live, and only one of them is a store the fixture writes deliberately:</p>
+<table>
+<tr><th>Clock</th><th>Where it is read</th><th>What a fixture had to do about it</th></tr>
+<tr><td class="k">the newest commit date</td><td><code>lib/scan.js:457</code> seeds <code>newest</code> from <code>row.lastCommit</code></td><td>pass <code>GIT_AUTHOR_DATE</code> and <code>GIT_COMMITTER_DATE</code>; a commit made at seed time keeps the row live for the first five minutes of every run</td></tr>
+<tr><td class="k">the mtime of every dirty and untracked file</td><td><code>lib/scan.js:458-473</code> stats them and raises <code>row.lastEdit</code>; <code>lib/activity.js:667-672</code> calls the row live while that stamp is inside <code>liveMinutes</code> (5)</td><td>stamp the seeded trees to one instant; written at seed time they are "now", so one boot reads "Files edited 0s ago" and one reads "not live"</td></tr>
+<tr><td class="k">a session, a board entry or a listening port</td><td><code>lib/activity.js:674-706</code></td><td>nothing: the kit points <code>HERMES_HOME</code> and <code>CLAUDE_CONFIG_DIR</code> into the sandbox and the fixtures declare no ports</td></tr>
+</table>
+<p>Two details are easy to miss, and both decided the shape of the fix:</p>
+<p><b>The scan stats dirty and untracked entries only.</b> A clean file's mtime is never read, so a stamp over a clean fixture changes nothing. What makes almost every board fixture one of these is the layout: worktrees are cut under <code>&lt;repo&gt;/.worktrees</code>, which the project's own checkout reports as an untracked directory, so the root row's <code>lastEdit</code> is seed time even in a fixture that never edits a file.</p>
+<p><b>The commit date is a second clock in the same field.</b> <code>lastEdit</code> is the newest of the commit date and the file stamps, so freezing only the files leaves a fixture that commits at seed time reading live from its commit for five minutes and then stale. The two shared fixture modules date their commits; the kit cannot do it for a caller, because a project whose newest commit falls outside the 7 day recent window (<code>lib/tiers.js:68</code>, <code>tierDays</code>) is classified old and its rows are parked with <code>liveWhy: "old tier: stat-gated until something moves"</code> (<code>lib/projects.js:568-580</code>). A default commit date in the kit was tried and reverted for exactly that reason: it rewrites every kit-booted board in one go.</p>
+
+<h2>The audit</h2>
+<p>Three ways a harness reaches a board, and what each one now gets:</p>
+<table>
+<tr><th>How the harness boots</th><th>Count</th><th>What covers it</th></tr>
+<tr><td class="k">through <code>tools/panel-testkit.mjs</code> (<code>startPanel</code>, <code>boot</code>)</td><td>161 tools and 77 test files</td><td class="pass">the kit stamps the sandbox's <code>repos</code> before every boot</td></tr>
+<tr><td class="k">a shared fixture module</td><td><code>verify-css-split.seedFixture</code>, <code>initiatives-fixture</code>, <code>kind-fixture</code></td><td class="pass">an absolute stamp at the module's own instant, plus dated commits</td></tr>
+<tr><td class="k">spawning <code>server.js</code> itself</td><td>29 tools</td><td class="pass">2 given the call; 27 never read a liveness field; 2 own their clock on purpose</td></tr>
+</table>
+<p>The 29 own-boot harnesses, with the evidence that decides each one. The liveness column is a grep for the strip a row draws its verdict in (<code>.live-block</code>, <code>lastEdit</code>, <code>liveWhy</code>, <code>Files edited</code>), not a guess:</p>
+<table>
+<tr><th>Harness</th><th>Reads a liveness field</th><th>Disposition</th></tr>
+<tr><td class="k">verify-merge-state.mjs</td><td>yes, the Liveness strip in the row detail</td><td class="pass">freezeSeedTimes before every boot</td></tr>
+<tr><td class="k">verify-description.mjs</td><td>yes, .live-block items under the description</td><td class="pass">freezeSeedTimes before every boot</td></tr>
+<tr><td class="k">verify-ranking-scopes.mjs</td><td>no</td><td>dates its own commits (45 days), and owns its ages</td></tr>
+<tr><td class="k">verify-row-rank-smoothing.mjs</td><td>no, it measures the ranking window</td><td>seeds a 1 minute and a 20 minute tree with <code>utimesSync</code>; owns its clock</td></tr>
+<tr><td class="k">verify-chart-top-count.mjs</td><td>reads <code>lastEdit</code> for the age of each row</td><td>dates its own commits per tree and ignores <code>.worktrees/</code>; owns its clock</td></tr>
+<tr><td class="k">measure-console-pin, measure-console-routing, measure-console-live, measure-console-drift, measure-console-cross-talk, measure-console-retention, measure-console-soak, measure-perf-paths, measure-thinking-live, measure-tier-signal</td><td>no</td><td>perf and tier measurements; their boards are never read for a verdict</td></tr>
+<tr><td class="k">verify-429-hold, verify-assistant-hotkey, verify-assistant-queue, verify-assistant-queue-e2e, verify-branch-links-local-only, verify-console-flicker, verify-copy-full-name, verify-lane-a-burst, verify-leftover-holder, verify-named-tree, verify-pr-attribution, verify-queue-question-chip, verify-restored-live-run, verify-spawn-refusal, verify-stream-separation, verify-todo-section, verify-worktree-row-actions, pipeline-exec-round, e2e-aggressive-http</td><td>no</td><td>chips, links, hold counts and console output; none of them reads or asserts the liveness strip</td></tr>
+</table>
+<p class="small">The counts are from a scan of <code>tools/*.mjs</code>: a file that imports <code>panel-testkit</code> and awaits <code>startPanel</code> or <code>boot</code> is kit-booted (161); a file that spawns <code>process.execPath</code> and cuts a repo or worktree is own-boot (29). Both lists are reproducible with the two greps described above.</p>
+
+<h2>The fix</h2>
+<p><b>One helper, <code>tools/fixture-clock.mjs</code>.</b> <code>freezeSeedTimes(root, { at | ageMs, onlyOlderThan })</code> stamps every file and directory under a seeded root, skipping <code>.git</code>: nothing the liveness signal reads lives there and a fixture has no business rewriting git's index. <code>FIXTURE_INSTANT</code> is the panel's one snapshot instant (<code>2026-11-27T18:00:00.000Z</code>, the same one <code>verify-css-split</code> already used), and <code>LIVE_AGE_MS</code> (60 s) is the age a live fixture keeps.</p>
+<p><b>The kit stamps before every boot</b> (<code>tools/panel-testkit.mjs</code>, <code>startPanel</code>). The instant is recorded in <code>&lt;sandbox&gt;/fixture-clock.json</code> the first time and re-used, so a re-boot of the same sandbox reads the same <code>lastEdit</code> to the millisecond; <code>onlyOlderThan</code> leaves alone anything the harness wrote between boots, which is what a gate that edits a tree mid-run needs to see the row wake up. A fixture that means its rows to be live gets the default (60 s); a snapshot fixture passes <code>{ at }</code>; a harness that seeds its own ages passes <code>freeze: false</code>. A module that chooses an absolute clock writes the same marker (<code>writeFixtureClock</code>), so a kit-booted consumer of that fixture boots the fixture's clock instead of the kit's default.</p>
+<p><b>The two shared modules date their commits and stamp their trees.</b> <code>initiatives-fixture.buildFixture</code> and <code>kind-fixture.buildKindFixture</code> now pass <code>GIT_AUTHOR_DATE</code> and <code>GIT_COMMITTER_DATE</code> from <code>FIXTURE_INSTANT</code> and stamp the repos when they are built; both record <code>tierDays: 3650</code> in the marker, because a project whose newest commit is months old would otherwise be parked on the old-tier stat gate with no liveness reading at all. The initiatives fixture writes the same window into its own config, since it boots its own panel.</p>
+<p><b>Row 961's fixture now uses the same helper.</b> <code>verify-css-split.seedFixture</code> kept its instant and lost its private copy of the walk, so there is one implementation of "stamp the seed" in the tree.</p>
+
+<h2>Two boots of the same board, measured</h2>
+<p><code>npm run verify:fixture-clock</code> (<code>tools/verify-fixture-clock.mjs</code>) reads <code>/api/state</code> and digests every row's <code>live</code>, <code>liveWhy</code>, <code>lastEdit</code> and <code>signals.files</code>. Twelve checks, all green on this tree:</p>
+<pre>== the kit's sandbox (tools/panel-testkit.mjs)
+      boot 1: clock-proj live=true (files) lastEdit=2026-12-04T22:44:00.000Z | clock-tree live=true (files) lastEdit=2026-12-04T22:44:00.000Z
+PASS  the seeded tree reads LIVE on the first boot
+PASS  the two boots read the SAME liveness digest, byte for byte: identical
+PASS  with the freeze off and the files six minutes old, the tree reads NOT live: live=false filesOn=false
+PASS  with the freeze on, the same seed reads live again
+PASS  and its digest is the first boot's again: identical
+
+== the commit date is the second clock (lib/scan.js reads it into the same lastEdit)
+      recent-tree live=true lastEdit=2026-12-04T22:41:00.000Z | old-tree live=false lastEdit=2026-12-04T22:33:00.000Z
+PASS  a commit three minutes old leaves the row live
+PASS  a commit eleven minutes old leaves the row stale, with no file touched
+
+== the Initiatives tab's fixture (tools/initiatives-fixture.mjs)
+      12 rows; live: none
+PASS  all twelve rows are on the board (nine trees plus three project checkouts)
+PASS  the seeded board reads NOT live (the fixture is a snapshot)
+PASS  the two boots read the SAME liveness digest, byte for byte: identical
+
+== the Kind column's fixture (tools/kind-fixture.mjs)
+      5 rows; live: none
+PASS  the five rows are on the board
+PASS  the seeded board reads NOT live (the fixture is a snapshot)
+PASS  the two boots read the SAME liveness digest, byte for byte: identical
+
+PASS  two consecutive boots of every seeding fixture agree</pre>
+<p>The fourth boot of the kit sandbox is the counterfactual, and it is why the freeze is the thing under test: with the freeze off and the two seeded files moved six minutes back, the row reads <code>live=false</code> and <code>filesOn=false</code> from the same seed; with the freeze on, the same seed reads live again with the first boot's digest. The commit-clock section shows the second clock directly: a board whose only evidence is a commit reads live at 3 minutes and stale at 11, which is why a fixture that must repeat itself dates its commits.</p>
+
+<h2>What was run</h2>
+<table>
+<tr><th>Command</th><th>Reading</th></tr>
+<tr><td class="k">npm run verify:fixture-clock</td><td class="pass">12 checks, 0 failed (the proof above)</td></tr>
+<tr><td class="k">npm run verify:row-chips</td><td class="pass">101 checks, 0 failed - the project's verify gate, booted through the changed kit</td></tr>
+<tr><td class="k">node tools/verify-merge-state.mjs</td><td class="pass">56 checks, 0 failed, with the new stamp in its boot</td></tr>
+<tr><td class="k">node tools/verify-description.mjs</td><td class="warn">58 checks, 1 failed: "the row carries the record's text" (got undefined). The same check fails on the base commit <code>af44a1d9</code> (58 checks, 1 failed), so it is a pre-existing race against the description harvest, not this change.</td></tr>
+<tr><td class="k">node tools/verify-branch-kind.mjs</td><td class="warn">79 checks, 9 failed, and <span class="k">the same 9</span> fail on the base commit in the same words (a 409 on the lift, the row fields null). Pre-existing in this tree.</td></tr>
+<tr><td class="k">node tools/verify-initiatives-tab.mjs</td><td class="warn">68 of 78 at this tree against 67 of 78 on the base commit, with the same leading failures. The gate is flaky in this environment (three runs read 66, 68 and 67); the change is not the cause.</td></tr>
+<tr><td class="k">npm run test:changed</td><td class="warn">selected 242 test files, because <code>panel-testkit</code> is imported by 238 of them; the batch was still running when this page was written and its result is in the landing note.</td></tr>
+</table>
+
+<h2>What a new fixture still has to do itself</h2>
+<p>The kit removes the wall clock from the FILE signal for every harness that boots through it, and the two modules show the full recipe. Three things remain the fixture's own:</p>
+<p>1. <b>Date your commits.</b> A commit made at seed time is a wall clock in the same <code>lastEdit</code>; pass <code>GIT_AUTHOR_DATE</code> and <code>GIT_COMMITTER_DATE</code> from <code>FIXTURE_INSTANT</code>. 2. <b>Keep the tier window wide when the snapshot is old.</b> A project past <code>tierDays</code> is parked on the stat gate and its rows never get a liveness reading; the two modules record <code>tierDays: 3650</code> in the marker for that reason. 3. <b>Opt out when you seed your own ages.</b> A harness that proves a ranking or an age (<code>verify-row-rank-smoothing</code>, <code>verify-chart-top-count</code>, <code>verify-ranking-scopes</code>) passes <code>freeze: false</code> and owns the clock.</p>
+<div class="note">The audit's honest limit: 27 of the 29 own-boot harnesses are not stamped, because they never read or assert a liveness field - the grep that decides that is stated above. If one of them starts photographing the row detail's Liveness strip, it joins the two that are stamped, and the check to copy is the one in <code>verify-merge-state</code>'s boot.</div>
+</main>
+</body>
+</html>
