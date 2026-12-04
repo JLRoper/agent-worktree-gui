@@ -17,11 +17,11 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ## v1.229.0 — 2026-12-03 · 3 commits
 
-[`de28745`](https://github.com/JLRoper/agent-worktree-gui/commit/de287459d6b1217d6a455cd8ff35e1b1e91634f7) · [compare v1.228.2...v1.229.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.228.2...v1.229.0)
+[`d52ef9e`](https://github.com/JLRoper/agent-worktree-gui/commit/d52ef9e3b6813bf5f50f6a2671a7e60b55f6fcb8) · [compare v1.228.2...v1.229.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.228.2...v1.229.0)
 
 ### Fixed
 
-- fix(cleanup): a failed apply answers with its row, its step and git's words, and always writes its page ([`649ac04`](https://github.com/JLRoper/agent-worktree-gui/commit/649ac047488abfb212dd0fc404037839db0607e6))
+- fix(cleanup): a failed apply answers with its row, its step and git's words, and always writes its page ([`58df937`](https://github.com/JLRoper/agent-worktree-gui/commit/58df93769522c824ccb987a26d1c70e8e9a0042d))
 
 ### Docs & tests
 
@@ -29,7 +29,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ### Other
 
-- chore: 1.229.0 - the version this landing carries ([`de28745`](https://github.com/JLRoper/agent-worktree-gui/commit/de287459d6b1217d6a455cd8ff35e1b1e91634f7))
+- chore: 1.229.0 - the version this landing carries ([`d52ef9e`](https://github.com/JLRoper/agent-worktree-gui/commit/d52ef9e3b6813bf5f50f6a2671a7e60b55f6fcb8))
 
 ## v1.228.2 — 2026-12-03 · 4 commits
 
