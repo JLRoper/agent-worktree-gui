@@ -423,19 +423,19 @@ const ACCEPTED_EDITS = [
     sel: "#as-initiatives .wave-head",
     was: "display:flex;flex-wrap:wrap;align-items:center;gap:var(--tab-s1) var(--tab-s2);min-width:0;",
     now: "display:flex;flex-wrap:nowrap;align-items:center;gap:var(--tab-s1) var(--tab-s2);min-width:0;",
-    by: "1.232.1, row 930 - the presses on the title line",
+    by: "1.233.2, row 930 - the presses on the title line",
   },
   {
     sel: "#as-initiatives .wave-title",
     was: "flex:0 1 auto;min-width:0;max-width:min(100%,760px);font-size:var(--tab-fs-title);font-weight:600;line-height:var(--tab-lh-tight);letter-spacing:-0.005em;color:var(--tab-ink);overflow-wrap:anywhere;",
     now: "flex:0 1 auto;min-width:0;font-size:var(--tab-fs-title);font-weight:600;line-height:var(--tab-lh-tight);letter-spacing:-0.005em;color:var(--tab-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
-    by: "1.232.1, row 930 - the presses on the title line",
+    by: "1.233.2, row 930 - the presses on the title line",
   },
   {
     sel: "#as-initiatives .wave-template",
     was: "flex:1 0 100%;margin-top:var(--tab-s1);font-size:var(--tab-fs-meta);color:var(--tab-ink-3);overflow-wrap:anywhere;",
     now: "flex:0 1 auto;min-width:0;margin-top:0;font-size:var(--tab-fs-meta);color:var(--tab-ink-3);overflow-wrap:anywhere;",
-    by: "1.232.1, row 930 - the presses on the title line",
+    by: "1.233.2, row 930 - the presses on the title line",
   },
 ];
 
@@ -451,7 +451,7 @@ const ACCEPTED_REMOVALS = [
     // selector; this is the origin half's receipt for the old one going away by name.
     sel: "#as-initiatives .wave-gates",
     decls: "display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:var(--tab-s2);",
-    by: "1.232.1, row 930 - the presses on the title line",
+    by: "1.233.2, row 930 - the presses on the title line",
   },
   {
     // Row 833 removed the assistant button's alert counter: the #assistant-badge span and its writer are gone, so
