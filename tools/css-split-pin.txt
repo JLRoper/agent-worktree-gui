@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3505, split sheets 19, split rules 3423
+# sheets 21, rules 3506, split sheets 19, split rules 3424
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2473,9 +2473,6 @@
 @container (min-width:1000px)|#as-initiatives .init-card>.init-notesfold|grid-area:notes;
 @container (min-width:1000px)|#as-initiatives .init-card>.init-side|grid-area:side;border-left:1px solid var(--tab-line);padding-left:var(--tab-s5);
 @container (min-width:1000px)|#as-initiatives .init-card>.init-wavefold|grid-area:waves;padding-top:var(--tab-s4);
-@container (min-width:900px)|#as-initiatives .wave-close>.wave-join|flex:0 0 196px;align-self:stretch;
-@container (min-width:900px)|#as-initiatives .wave-close>.wave-lanes|flex:1 1 auto;min-width:0;
-@container (min-width:900px)|#as-initiatives .wave-close|flex-direction:row;align-items:flex-start;
 @container (min-width:900px)|#as-initiatives .wave-lanes|grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
 @container (min-width:900px)|#as-initiatives .wave-member .chip|justify-self:start;
 @container (min-width:900px)|#as-initiatives .wave-member .wave-member-ends|grid-row:1;grid-column:-2 / -1;margin-left:0;justify-self:end;
@@ -2831,9 +2828,12 @@
 |#as-initiatives .init-wavefold|margin:0 0 var(--tab-s3);padding-top:var(--tab-s3);border-top:1px solid var(--tab-line);min-width:0;
 |#as-initiatives .init-waves::before|content:"";position:absolute;left:9px;top:2px;bottom:2px;width:2px;border-radius:2px;background:var(--tab-line-strong);
 |#as-initiatives .init-waves|position:relative;display:flex;flex-direction:column;gap:20px;padding-left:24px;min-width:0;
-|#as-initiatives .wave-actions .init-mini|height:20px;padding:0 8px;font-size:10.5px;
+|#as-initiatives .wave-actions .init-mini .wave-icon|display:block;width:13px;height:13px;
+|#as-initiatives .wave-actions .init-mini|display:inline-flex;align-items:center;justify-content:center;width:22px;min-width:22px;height:20px;padding:0;
+|#as-initiatives .wave-actions .wave-act[disabled] .wave-icon|opacity:.8;
 |#as-initiatives .wave-actions .wave-del:hover|color:var(--tab-bad);border-color:var(--tab-bad-line);background:var(--tab-bad-bg);
-|#as-initiatives .wave-actions|display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:var(--tab-s2);
+|#as-initiatives .wave-actions .wave-del|margin-left:10px;
+|#as-initiatives .wave-actions|display:inline-flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;gap:6px;margin-left:auto;
 |#as-initiatives .wave-add|order:2;height:20px;padding:0 8px;font-size:var(--tab-fs-meta);
 |#as-initiatives .wave-auto-open.is-on|color:#d8c7ff;border-color:#5b4a86;background:rgba(163,113,247,0.14);
 |#as-initiatives .wave-auto-open.is-wait|color:var(--tab-warn);border-color:var(--tab-warn-line);background:var(--tab-warn-bg);
@@ -2864,7 +2864,7 @@
 |#as-initiatives .wave-head .chip|height:var(--tab-chip-h);padding:0 var(--tab-s2);border-radius:var(--tab-r-pill);font-family:var(--tab-font-ui);font-size:var(--tab-fs-chip);font-weight:600;line-height:1.4;
 |#as-initiatives .wave-head .chip|margin-left:0;
 |#as-initiatives .wave-head|display:flex;flex-wrap:wrap;align-items:center;gap:var(--tab-s1) var(--tab-s2);min-width:0;
-|#as-initiatives .wave-join b|display:block;margin-bottom:2px;color:var(--tab-ink);font-size:var(--tab-fs-chip);font-weight:600;letter-spacing:0.01em;
+|#as-initiatives .wave-join b|display:inline;margin:0;color:var(--tab-ink);font-weight:600;letter-spacing:0.01em;
 |#as-initiatives .wave-join span|color:var(--tab-ink-2);
 |#as-initiatives .wave-join|display:block;margin-top:6px;color:var(--tab-ink-3);font-size:var(--tab-fs-meta);line-height:1.5;
 |#as-initiatives .wave-lane .chip|height:18px;padding:0 6px;border-radius:var(--tab-r-pill);font-family:var(--tab-font-ui);font-size:10px;
@@ -2928,6 +2928,7 @@
 |#as-initiatives .wave-row::before|content:"";position:absolute;left:-15px;top:-1px;bottom:-1px;width:2px;background:var(--tab-idle);
 |#as-initiatives .wave-row[data-wave-current="true"] .wave-pos|border-width:2px;border-color:var(--tab-run);color:var(--tab-ink);background-color:var(--tab-surface);background-image:linear-gradient(var(--tab-run-bg),var(--tab-run-bg));
 |#as-initiatives .wave-row[data-wave-current="true"]|border-color:var(--tab-line-strong);background:linear-gradient(180deg,var(--tab-raised),var(--tab-row));box-shadow:var(--tab-e1);
+|#as-initiatives .wave-row[data-wave-folded="true"] .wave-join|display:none;
 |#as-initiatives .wave-row[data-wave-state="abandoned"] .wave-pos|border-color:var(--tab-bad-line);color:var(--tab-bad);
 |#as-initiatives .wave-row[data-wave-state="abandoned"]::before|background:var(--tab-bad);
 |#as-initiatives .wave-row[data-wave-state="blocked"] .wave-pos,#as-initiatives .wave-row[data-wave-state="unknown"] .wave-pos|border-color:var(--tab-warn-line);color:var(--tab-warn);

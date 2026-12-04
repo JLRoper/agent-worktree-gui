@@ -441,8 +441,11 @@ try {
       { viewport: WIDE.viewport, deviceScaleFactor: 1 },
     );
 
-    // THE TWO-LANE DRAWING IS THE REPORT'S O4, and the drawing's own numbers must not move: 475px titles and two wraps
-    // at the real column (707px and one wrap at the 900px panel), with the lane box at 184px and a member row at 69px.
+    // THE TWO-LANE DRAWING IS THE REPORT'S O4, WIDENED BY ROW 923: the closing note is one line now, so it is drawn
+    // UNDER the two lanes instead of in the 196px side column O4 measured, and each lane takes the width that column
+    // used to hold. At the real column that reads 578px titles and one wrap (O4: 475px and two), a 149px lane box
+    // (O4: 184px) and a 50px member row (O4: 69px). The 900px panel's numbers did not move, so the widening is the
+    // column this change gave back and nothing else.
     // THE WAVE BOX IS NOT THE DRAWING: it also holds the station's head, its gate strip, its padding and its action row,
     // which the report's stage draws 19px tighter. The box is compared with that allowance and the parts are printed,
     // so a moved drawing cannot hide inside a chrome difference.
@@ -451,10 +454,10 @@ try {
     const near = (got, want, tol) => Math.abs((got || 0) - want) <= tol;
     const laneH = (m) => m?.parts?.lane?.h ?? null;
     const memberH = (m) => Math.max(0, ...(m?.members || []).map((x) => x.memberH || 0));
-    ok("two lanes at the real column keep O4's title width", near(o4w?.widestTitle, 475, 14), `${o4w?.widestTitle}px vs the report's 475px`);
-    ok("two lanes at the real column keep O4's two wraps", o4w?.maxLines === 2, `${linesOf(o4w)} vs the report's 2 / 2 / 2`);
-    ok("two lanes at the real column keep O4's lane box", near(laneH(o4w), 184, 4), `${laneH(o4w)}px vs the report's 184px`);
-    ok("two lanes at the real column keep O4's member row", near(memberH(o4w), 69, 4), `${memberH(o4w)}px vs the report's 69px`);
+    ok("two lanes at the real column keep the widened drawing's title width", near(o4w?.widestTitle, 578, 14), `${o4w?.widestTitle}px vs row 923's 578px (O4 measured 475px in the 196px-column drawing)`);
+    ok("two lanes at the real column keep the widened drawing's one wrap", o4w?.maxLines === 1, `${linesOf(o4w)} vs row 923's 1 / 1 / 1 (O4 measured 2 / 2 / 2)`);
+    ok("two lanes at the real column keep the widened drawing's lane box", near(laneH(o4w), 149, 4), `${laneH(o4w)}px vs row 923's 149px (O4: 184px)`);
+    ok("two lanes at the real column keep the widened drawing's member row", near(memberH(o4w), 50, 4), `${memberH(o4w)}px vs row 923's 50px (O4: 69px)`);
     ok("two lanes at the real column keep O4's wave box, within the station chrome", near(o4w?.waveH, 288, 26), `${o4w?.waveH}px vs the report's 288px; head ${JSON.stringify(o4w?.parts?.head)}, gates ${JSON.stringify(o4w?.parts?.gates)}, close ${JSON.stringify(o4w?.parts?.close)}, actions ${JSON.stringify(o4w?.parts?.actions)}`);
     ok("two lanes at the 900px panel keep O4's title width", near(o4n?.widestTitle, 707, 14), `${o4n?.widestTitle}px vs the report's 707px`);
     ok("two lanes at the 900px panel keep O4's one wrap", o4n?.maxLines === 1, `${linesOf(o4n)} vs the report's 1 / 1 / 1`);
