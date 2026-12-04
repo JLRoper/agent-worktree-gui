@@ -394,7 +394,7 @@
     box-shadow: 0 0 0 0 rgba(198, 206, 84, 0), 0 0 10px rgba(126, 231, 135, 0), inset 0 0 0 999px rgba(154, 178, 76, 0);
   }
 }
-#as-initiatives .init-card.is-flash { animation: initcardflash 1400ms ease-out; }
+#as-initiatives .init-card.is-flash { animation: initcardflash var(--flash-ring, 1400ms) ease-out; }
 /* THE STATUS WORD: the current wave and its state, or the honest "no waves" / "waves unreadable". A pill, because it
    is the shortest answer the tab gives, and a word as well as a colour. */
 #as-initiatives .init-status {
