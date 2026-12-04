@@ -1780,7 +1780,11 @@
     /* THE NAME'S ROW IS ABOVE BOTH COLUMNS (row 295, ask 3): `head` spans the pair, and the words and the worktrees
        stay side by side beneath it. */
     grid-template-columns: minmax(0, 66ch) minmax(320px, 1fr);
-    grid-template-areas: "head head" "desc side" "chips side" "waves waves" "notes notes" "links links" "assist assist" "hist hist";
+    /* THE EDIT FORM SITS UNDER THE BUTTON THAT OPENED IT (row 942): `form` is a row of its own between the chips line
+       and the wave lane, so an open form is drawn at the reader's reading edge instead of after the last section.
+       It is only ever written while the form is open, and an empty `form` row is zero high, so a closed card is
+       pixel-identical to the one this template drew before the row existed. */
+    grid-template-areas: "head head" "desc side" "chips side" "form form" "waves waves" "notes notes" "links links" "assist assist" "hist hist";
     column-gap: var(--tab-s5);
     align-items: start;
     justify-content: start;
@@ -1794,7 +1798,7 @@
   #as-initiatives .init-card > .init-side { grid-area: side; border-left: 1px solid var(--tab-line); padding-left: var(--tab-s5); }
   #as-initiatives .init-card > .init-assistfold { grid-area: assist; }
   #as-initiatives .init-card > .init-histfold { grid-area: hist; }
-  #as-initiatives .init-card > .init-form { grid-column: 1 / -1; }
+  #as-initiatives .init-card > .init-form { grid-area: form; grid-column: 1 / -1; }
   #as-initiatives .init-card > .init-desc { max-width: 66ch; }
   #as-initiatives .init-card .init-title { font-size: var(--tab-fs-display); }
 }
