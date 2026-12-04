@@ -89,7 +89,7 @@ import { REFRESH_LINES_SHOWN, RefreshJournal, liveRunIn, mergeDelta, normaliseRe
 import { ParentBook, isMainName } from "./lib/parents.js";
 import { parentLineFor } from "./lib/parent-line.js";
 import { cutChildWorktree } from "./lib/child-worktree.js";
-import { BRANCH_KINDS, CHILD_KINDS, KIND_LABELS, cutParentChoices, kindChoices, kindFromAnswer, planCut } from "./lib/branch-kind.js";
+import { BRANCH_KINDS, CHILD_KINDS, KIND_LABELS, cutParentChoices, kindChoices, kindFromAnswer, planCut, turnoverChildRefusal } from "./lib/branch-kind.js";
 import { Questions, applyPlan, buildPlan, inspectProject, parentWorktreeOf, readPlan, rollGate, rollUp, worktrees as stewardWorktrees, writePlan } from "./lib/steward.js";
 import { REASON_REQUIRED, RestartController, providerKeyCheck } from "./lib/restart.js";
 import { readPipelineDocument } from "./lib/pipeline-doc.js";
@@ -6936,6 +6936,13 @@ const server = createServer(async (req, res) => {
       const plan = planCut({ project: project.name, parent: askedParent, mainBranch: project.mainBranch || null, kind: kindFromAnswer(body.kind), brief });
       if (plan.ok === false) {
         return sendJson(res, 409, { error: plan.refusal.message, remedy: plan.refusal.remedy, code: plan.refusal.code, parent: askedParent, path: row.path });
+      }
+      // A CHILD IS NEVER TURNOVER (lib/branch-kind.js `turnoverChildRefusal`). The ＋ press cuts a child of the branch
+      // the row is on; turnover is the feature container's own kind, and `rememberParent` refuses to record it on a
+      // child - so without this guard the cut stands with no kind while the answer claims one.
+      if (plan.kind === "turnover") {
+        const refusal = turnoverChildRefusal({ parent: askedParent });
+        return sendJson(res, 409, { error: refusal.message, remedy: refusal.remedy, code: refusal.code, parent: askedParent, path: row.path });
       }
       // The whole press as ONE function: the answer's resume and the direct path run the same cuts and the same
       // records. It throws on the first refusal; the direct path turns that into a 409 and the parked one records it

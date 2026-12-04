@@ -15,7 +15,7 @@
 //   3. it is said ONCE, and it survives a reader's own role prompt (which is prepended, not a replacement);
 //   4. a wake that skips the digest still carries it — the directive is not the gated briefing.
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -139,9 +139,15 @@ test("a preamble built after a restart leads with the queue, and a live thread r
       onLog: () => {},
     });
 
+  // THE TREE THE ROW NAMES IS A REAL FOLDER. The digest stats every row's tree and marks a missing one
+  // `tree <path> (gone)` (lib/assistant/queue-read.js taskFacts, the gone-mark feature), so a fixture path that
+  // does not exist would test the gone mark instead of the restart case this file is about.
+  const liveTree = path.join(dir, "live");
+  await mkdir(liveTree, { recursive: true });
+
   // Before the restart: the reader files two tasks and starts one of them.
   const before = boot([]);
-  before.queueMutate(PRIMARY_ASSISTANT, "add", { title: "land the queue block", thread: "T-live", worktree: "C:/wt/live", files: ["lib/assistant.js"] });
+  before.queueMutate(PRIMARY_ASSISTANT, "add", { title: "land the queue block", thread: "T-live", worktree: liveTree, files: ["lib/assistant.js"] });
   before.queueMutate(PRIMARY_ASSISTANT, "state", { id: 1, state: "running" });
   before.queueMutate(PRIMARY_ASSISTANT, "add", { title: "then the docs", files: ["docs/x.md"] });
 
@@ -159,7 +165,13 @@ test("a preamble built after a restart leads with the queue, and a live thread r
   assert.ok(text.indexOf("Autonomy:") > digest, "the queue leads the rest of the standing instructions too");
   assert.equal(text.split("Your task queue (").length - 1, 1, "the digest is carried once, not twice");
 
-  assert.match(text, /- ● #1 running · land the queue block · thread T-live · tree C:\/wt\/live · PR none · files lib\/assistant\.js · LIVE/);
+  const liveTreeText = liveTree.replace(/\\/g, "/");
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  assert.match(
+    text,
+    new RegExp(`- ● #1 running · land the queue block · thread T-live · tree ${escapeRe(liveTreeText)} · PR none · files lib/assistant\\.js · LIVE`),
+  );
+  assert.doesNotMatch(text, /\(gone\)/, "a tree that exists is not marked gone");
   assert.ok(!/STALE/.test(text), "a live thread is never called stale");
   assert.match(text, /- ○ #2 queued · then the docs · thread \(none\) · tree \(none\) · PR none · files docs\/x\.md/);
 

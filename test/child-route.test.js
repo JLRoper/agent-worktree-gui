@@ -1,17 +1,17 @@
 // The ＋ route, proved over HTTP against the real server on its own port.
 //
-//   POST /api/worktree/child {project, path, name?, kind?: research|implementation, parent?, turnoverKey?}
+//   POST /api/worktree/child {project, path, name?, kind: research|implementation, parent?, turnoverKey?}
 //
 // The cut itself is proved in test/child-worktree.test.js against real git. This file is about the wiring the page
-// talks to, and about the two claims only the route can make:
+// talks to, and about the claims only the route can make:
 //
 //   - the tree it cuts is a tree the ROLL-UP will accept (two records and a boarded row, not one git command);
-//   - an IMPLEMENTATION asked for with a main parent first cuts the feature's TURNOVER tree under the project's
-//     turnover policy and then cuts the child from it: one press, two trees, the parent recorded. A child of a
-//     turnover branch is research or implementation by its brief and never turnover; under `ask` the whole press
-//     parks on the permission card and the answer cuts both trees.
+//   - the KIND IS STATED, never guessed (docs/tree-kinds.md): a press with no kind is refused by name, a child of a
+//     turnover branch is research or implementation and never turnover, and an implementation with a main parent is
+//     refused at the root with the container's two routes as the remedies. This route no longer auto-cuts a turnover
+//     container: the container is its own KIND turnover cut, so the project's turnover policy has nothing to ask here.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -23,7 +23,7 @@ const TURNOVER = "20261112_0900_DMR-70001_the_parent";
 // one too. Its phrase (`theParent`) is what an unnamed child is named after.
 const PARENT = "20261112_0900_DMR-70002_theParent";
 
-test("the child route cuts from the row's branch, classifies by the brief, and auto-cuts a turnover parent for implementation", async (t) => {
+test("the child route cuts from the row's branch, states the kind, and refuses an implementation at the root", async (t) => {
   const base = await mkdtemp(path.join(os.tmpdir(), "wtgui-childroute-"));
   const scanRoot = path.join(base, "repos");
   const repo = path.join(scanRoot, "proj");
@@ -93,17 +93,28 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   assert.deepEqual(kinds.choices.map((c) => c.value), ["research", "implementation"]);
   assert.deepEqual(kinds.parents.map((p) => p.role), ["turnover"], "a feature's turnover branch is this tree's only parent");
 
-  // THE CUT, with no stated kind: the brief (the name, else the branch) reads as research. The route never asks.
-  const research = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: parentRow.path } });
-  assert.equal(research.status, 200, `a bare cut is research now: ${research.text.slice(0, 300)}`);
+  // A BARE PRESS IS REFUSED BY NAME. The kind is stated on every cut (docs/tree-kinds.md), and the route no longer
+  // reads the brief to guess one: no KIND is `kind-missing`, with the three words as the remedies.
+  const bare = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: parentRow.path } });
+  assert.equal(bare.status, 409, `a bare cut is refused, not guessed: ${bare.text.slice(0, 300)}`);
+  assert.equal(bare.json.code, "kind-missing");
+  assert.match(bare.json.error, /states no KIND/);
+  assert.match(bare.json.remedy, /KIND research/);
+
+  // THE CUT, with the kind the press states. Research is the child of the feature's turnover branch, and nothing is
+  // left for a card to ask.
+  const research = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: parentRow.path, kind: "research" } });
+  assert.equal(research.status, 200, `a stated research cuts: ${research.text.slice(0, 300)}`);
   assert.equal(research.json.kind, "research");
   assert.equal(research.json.parent, PARENT);
   assert.equal(research.json.clarify, undefined, "there is no clarify card in the rule at all");
 
-  // A STATED turnover is not a child's answer: it is ignored and the brief decides.
+  // TURNOVER IS THE CONTAINER'S OWN KIND, never a child's. The press is refused by name: a cut that ran here used to
+  // stand with no kind while the answer claimed turnover, because rememberParent refuses the word on a child.
   const asTurnover = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: parentRow.path, kind: "turnover", name: "fix the child" } });
-  assert.equal(asTurnover.status, 200, asTurnover.text.slice(0, 300));
-  assert.equal(asTurnover.json.kind, "implementation", "a child of a feature branch is never turnover");
+  assert.equal(asTurnover.status, 409, `a turnover child is refused: ${asTurnover.text.slice(0, 300)}`);
+  assert.equal(asTurnover.json.code, "turnover-child", "a child of a feature branch is never turnover");
+  assert.match(asTurnover.json.error, /never turnover/);
 
   // The press. The name is the reader's; the tag is the server's; the kind is the reader's answer.
   const cut = await post(panel.base, "/api/worktree/child", {
@@ -169,45 +180,24 @@ test("the child route cuts from the row's branch, classifies by the brief, and a
   assert.equal(containerCutRec.parent, TURNOVER, "the chart hangs the child under the container");
   assert.equal(git(fromContainer.json.path, ["rev-parse", "HEAD"]), git(turnoverTree, ["rev-parse", "HEAD"]), "the child starts at the container's tip");
 
-  // AN IMPLEMENTATION ASKED FOR WITH A MAIN PARENT: under `free` the feature's turnover tree is cut first, then the
-  // child from it. One press, two trees, the parent recorded.
+  // AN IMPLEMENTATION WITH A MAIN PARENT IS REFUSED BY NAME. The reader's 2026-12-01 model (docs/tree-kinds.md) ends
+  // the one-press-two-trees auto-cut: the container is its own KIND turnover cut, and an implementation names the
+  // turnover branch it merges into. The refusal cuts nothing.
   const free = await post(panel.base, "/api/project-turnover", { body: { project: "proj", turnoverPolicy: "free" } });
   assert.equal(free.status, 200, free.text.slice(0, 300));
-  const auto = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: mainRow.path, kind: "implementation", name: "fix the seam" } });
-  assert.equal(auto.status, 200, `the auto-cut must answer 200: ${auto.text.slice(0, 400)}`);
-  assert.ok(auto.json.container, "the answer names the container it cut");
-  assert.equal(auto.json.parent, auto.json.container.branch, "the child's parent is the container, not main");
-  assert.match(auto.json.container.branch, /^[0-9]{8}_[0-9]{4}_KEY-[0-9]+_fixSeam$/, "the feature's branch carries the derived ticket and the cut's phrase");
-  assert.equal(existsSync(auto.json.container.path), true, "two trees: the container exists");
-  assert.equal(existsSync(auto.json.path), true, "two trees: the child exists");
-  assert.equal(git(auto.json.path, ["rev-parse", "HEAD"]), git(mainTree, ["rev-parse", "HEAD"]), "the child starts at the container's tip");
-  const autoParents = (await (await fetch(`${panel.base}/api/parents?project=proj`)).json()).parents;
-  const containerRec = autoParents.find((r) => r.branch === auto.json.container.branch);
-  assert.equal(containerRec.parentSource, "cut");
-  assert.equal(containerRec.parent, "main", "the container is cut from the project's base");
-  const autoChildRec = autoParents.find((r) => r.branch === auto.json.branch);
-  assert.equal(autoChildRec.parent, auto.json.container.branch, "the parent recorded is the container");
-  // The container is a ROW, and the child hangs under it.
-  await waitForRow(panel.base, "proj", auto.json.container.path);
-  await waitForRow(panel.base, "proj", auto.json.path);
+  const atRoot = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: mainRow.path, kind: "implementation", name: "fix the seam" } });
+  assert.equal(atRoot.status, 409, `an implementation at the root is refused: ${atRoot.text.slice(0, 300)}`);
+  assert.equal(atRoot.json.code, "implementation-at-root");
+  assert.match(atRoot.json.error, /cannot stand at the repository root/);
+  assert.match(atRoot.json.remedy, /KIND turnover/);
+  assert.deepEqual(readdirSync(path.join(repo, ".worktrees")).filter((n) => /^fix-seam-/.test(n)), [], "the refusal cuts nothing");
 
-  // UNDER `ask` the same press parks on the permission card and cuts nothing until the reader answers. The answer's
-  // resume cuts the container AND the child it was asked about.
+  // UNDER `ask` THE SAME PRESS IS STILL A REFUSAL, NOT A CARD: this route no longer cuts a container, so the project's
+  // turnover policy has nothing to ask about here. The ask lives on the container's own kind.
   const ask = await post(panel.base, "/api/project-turnover", { body: { project: "proj", turnoverPolicy: "ask" } });
   assert.equal(ask.status, 200, ask.text.slice(0, 300));
   const parked = await post(panel.base, "/api/worktree/child", { body: { project: "proj", path: mainRow.path, kind: "implementation", name: "fix the other seam", turnoverKey: "task 42" } });
-  assert.equal(parked.status, 202, `the press parks: ${parked.text.slice(0, 300)}`);
-  assert.equal(parked.json.asked, true);
-  assert.ok(parked.json.id, "the card is a real request");
-  assert.match(parked.json.branch, /^[0-9]{8}_[0-9]{4}_fixOtherSeam$/, "the card names the branch it will make: the stamp and the phrase, a row key dropping the TASK half");
-  assert.equal(existsSync(path.join(repo, ".worktrees", path.basename(parked.json.branch))), false, "nothing is cut before the answer");
-
-  const answer = await post(panel.base, "/api/approvals/answer", { body: { id: parked.json.id, choice: "once" } });
-  assert.equal(answer.status, 200, `the answer must be accepted: ${answer.text.slice(0, 400)}`);
-  assert.ok(answer.json.resumed?.container, "the answer resumed the two-tree cut");
-  assert.equal(answer.json.resumed.out.parent, answer.json.resumed.container.branch);
-  assert.equal(existsSync(answer.json.resumed.container.path), true, "the answer cut the container");
-  assert.equal(existsSync(answer.json.resumed.out.path), true, "and the child");
-  await waitForRow(panel.base, "proj", answer.json.resumed.container.path);
-  await waitForRow(panel.base, "proj", answer.json.resumed.out.path);
+  assert.equal(parked.status, 409, `the ask policy changes nothing about the root refusal: ${parked.text.slice(0, 300)}`);
+  assert.equal(parked.json.code, "implementation-at-root");
+  assert.equal(parked.json.asked, undefined, "no permission card was opened");
 });

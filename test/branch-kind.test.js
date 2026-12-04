@@ -51,6 +51,7 @@ import {
   kindChoices,
   planCut,
   planTurnoverContainer,
+  turnoverChildRefusal,
 } from "../lib/branch-kind.js";
 import { Jobs } from "../lib/jobs.js";
 import { ParentBook } from "../lib/parents.js";
@@ -263,6 +264,15 @@ test("4. planCut only validates the stated word: three refusals, and no re-point
   assert.equal(container.container, true);
   assert.equal(container.localOnly, false);
   assert.match(container.why, /feature container itself/);
+
+  // A CHILD PRESS THAT STATES TURNOVER IS REFUSED BY NAME. planCut validates the word, and the child route is the one
+  // caller that must then say no: the writer refuses turnover on a child (`rememberParent`), so a cut let through here
+  // would stand with no kind while its answer claimed one.
+  const childTurnover = turnoverChildRefusal({ parent: TURNOVER });
+  assert.equal(childTurnover.code, "turnover-child");
+  assert.match(childTurnover.message, /never turnover/);
+  assert.match(childTurnover.message, /feature CONTAINER/);
+  assert.deepEqual(childTurnover.remedies, ["KIND research", "KIND implementation"]);
 
   // The vocabulary is the three, with a label and a note each; the CHILD dialog offers only the two child kinds.
   assert.deepEqual(BRANCH_KINDS, ["turnover", "research", "implementation"]);

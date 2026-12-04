@@ -435,9 +435,29 @@ test("the cleanup chip is found once, and a repaint of an unmoved run asks the d
   cleanupCtx.refreshCleanupChip("alpha");
   const chips = doc.nodes.filter((n) => n.getAttribute("data-cleanup-chip") === "alpha");
   assert.equal(chips.length, 1, "the old chip is gone, not duplicated");
-  assert.equal(chips[0].dataset.cleanupSig, "done:2:1:2::ok", "the new chip carries the run's state");
+  assert.equal(chips[0].dataset.cleanupSig, "done:2:1:2::ok::", "the new chip carries the run's state (plan counts, run counts, report path, ok, step, page hint)");
   assert.equal(chip.writes, 1, "the swap was one write");
   assert.match(cleanupCtx.cleanupChipHtml("alpha"), /cleanup: 2 dropped · 1 merged/, "and it reads what it did");
+});
+
+test("a cleanup run's failing step repaints the chip, because the step and page hint travel in its signature", () => {
+  // Same phase and counts as a run that ended well, but the apply failed at one row. The signature is the only thing
+  // that tells the two apart, so a signature without the step would freeze the chip on "cleanup: 0 dropped".
+  const chip = cleanupChipDom({ phase: "armed", plan: { counts: { remove: 2, merge: 1, keep: 0, skip: 1 } } });
+  cleanupCtx.refreshCleanupChip("alpha");
+  assert.equal(chip.writes, 0, "an armed plan that did not move is not rewritten");
+  cleanupCtx.cleanupRuns().set("alpha", {
+    phase: "error",
+    plan: { counts: { remove: 2, merge: 1, keep: 0, skip: 1 } },
+    step: "dropping alpha-2",
+    failing: "alpha",
+    error: "git worktree remove refused",
+  });
+  cleanupCtx.refreshCleanupChip("alpha");
+  const after = doc.nodes.find((n) => n.getAttribute("data-cleanup-chip") === "alpha");
+  assert.equal(after.dataset.cleanupSig, "error:2:1:::err:dropping alpha-2:", "the step is in the signature, so the chip repainted");
+  assert.equal(chip.writes, 1, "one swap");
+  assert.match(cleanupCtx.cleanupChipHtml("alpha"), /cleanup failed: alpha/, "and the label names the row that failed");
 });
 
 test("a rebuilt section finds the cleanup chip again, and paints the node the page holds (control)", () => {
