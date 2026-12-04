@@ -206,6 +206,7 @@
     "verify:no-thread-log": "node tools/verify-no-thread-log.mjs",
     "verify:waves-lane": "node tools/verify-waves-lane.mjs",
     "verify:wave-folds": "node tools/verify-wave-folds.mjs",
+    "verify:wave-head-line": "node tools/verify-wave-head-line.mjs",
     "verify:wave-lane-counts": "node tools/verify-wave-lane-counts.mjs",
     "verify:wave-dot-opacity": "node tools/verify-wave-dot-opacity.mjs",
     "verify:waves-drive": "node tools/verify-waves-drive.mjs",
