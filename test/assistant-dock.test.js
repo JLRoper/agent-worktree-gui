@@ -48,7 +48,15 @@ test("the always-floating window's chrome is gone: no second drag head, no grips
   assert.doesNotMatch(html, /id="as-drag"/, "the drag head is gone");
   assert.doesNotMatch(html, /as-grips|data-dir=/, "the eight grabs are gone");
   assert.doesNotMatch(html, /btn-as-max|btn-as-pin/, "maximize and pin are gone");
-  assert.doesNotMatch(css, /\.as-grip|\.as-full|\.is-pinned|#btn-as-max|#btn-as-pin/);
+  assert.doesNotMatch(css, /\.as-grip|\.as-full|#btn-as-max|#btn-as-pin/);
+  // `.is-pinned` is not the rail's any more: it is the initiative card's pin, carried by three rules that are all
+  // scoped to `#as-initiatives` (init-mini.init-pin, init-card, and init-card.is-titlecard). The old rail rule was
+  // `.assistant.is-pinned`, so the guard is the scope: no rule outside the initiatives pane may own the class.
+  const pinnedRules = css.match(/[^{}]*\.is-pinned[^{}]*\{/g) || [];
+  for (const rule of pinnedRules) {
+    assert.match(rule, /#as-initiatives /,
+      `the rail's pin is gone; only the initiatives pane may own .is-pinned: ${rule.trim()}`);
+  }
   assert.doesNotMatch(code, /assistantRect|RECT_KEY|assistantFull|assistantPinned|setAssistantFull|onOutsidePress/,
     "the saved rect, the fullscreen mode, the pin and the outside-press close are all gone");
   // One grab is left, and it is the edge the rail shares with the board.
