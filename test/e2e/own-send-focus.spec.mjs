@@ -180,9 +180,6 @@ const READ = (thread) => {
     pinned: Boolean(out.closest(".pinned-turns")),
     scrollTop: Math.round(out.scrollTop),
     scrollMax: Math.round(out.scrollHeight - out.clientHeight),
-    clientH: Math.round(out.clientHeight),
-    scrollH: Math.round(out.scrollHeight),
-    kids: out.children.length,
     bottom: Math.round(out.getBoundingClientRect().bottom),
     lines: out.querySelectorAll("[data-lid]").length,
     streamed: (out.textContent.match(/run line \d+:/g) || []).length,
@@ -405,12 +402,17 @@ it("a console send folds the thread, opens the new turn and lands the card on it
   assert.ok(newConsole && newConsole.streamed >= RUN_LINES, `every streamed line reached the console: ${newConsole?.streamed}`);
 
   // ---- THE AUTOMATED TURN ---------------------------------------------------------------------------------------
-  // The reader's turn settles first (its run's last event applied), so the difference measured below is the automated
-  // turn's doing and not a line of the answer that was still arriving.
+  // The reader's turn must be QUIET first. A run does not settle in one frame: the completion frame clears the turn's
+  // running mark, and the panel's review lane then pushes one more row into the console a moment later, which would
+  // look like the automated turn moving a scrollTop. So the last thing the fixture writes is waited for BY NAME, and
+  // only then is the arrival measured. (The lane records every settled run; a build without it fails this wait loudly
+  // rather than measuring a half-settled card.)
   await page.waitForFunction(
     ([thread, id]) => {
       const t = document.querySelector(`.job[data-thread="${thread}"] .turn[data-turn="${id}"]`);
-      return Boolean(t) && !t.classList.contains("is-running");
+      if (!t || t.classList.contains("is-running")) return false;
+      const out = t.querySelector(".job-out");
+      return Boolean(out) && /result ready for review/.test(out.textContent);
     },
     [THREAD, newest],
     { timeout: 20_000 },
