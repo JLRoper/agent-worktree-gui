@@ -248,6 +248,16 @@ function conversationTaskLink(conv) {
 // thing `turnBody` drew, and `turnBody` is called only for an open turn - so folding a turn that was waiting on a
 // flagged command took the box away with the console, and the dock was the one surface still showing it. Whatever
 // carries the console also carries the park: both blocks are the TURN's, not the open form's.
+// The row's own drawing, hashed into the attribute it carries. A rebuild asks "would this row be drawn the same?"
+// and the answer must come from the MARKUP, not from the live DOM: the page decorates a row after it lands (copy
+// buttons, fitted lids, a stored console height), and reading the live node would call every one of those a change.
+// djb2 over the block's own inner markup is enough for that question and costs a pass over text that was just built.
+function turnRowHtml(turn, cls, inner) {
+  let h = 5381;
+  for (let i = 0; i < inner.length; i += 1) h = ((h << 5) + h + inner.charCodeAt(i)) | 0;
+  return `<div class="${cls}" data-turn="${esc(turn.id)}" data-drawn="${h >>> 0}">${inner}</div>`;
+}
+
 function turnBlock(conv, turn, index, copy = "", taskLink = null, ask = "", park = "") {
   const open = turnIsOpen(conv, turn, copy);
   const tkey = turnKey(turn, copy);
@@ -261,17 +271,26 @@ function turnBlock(conv, turn, index, copy = "", taskLink = null, ask = "", park
   const rang = state.haHit && state.haHit.thread === conv.thread && state.haHit.id === turn.id && Date.now() < state.haHit.until ? " ha-hit" : "";
   const cls = `turn${open ? "" : " folded"}${compact ? " compact" : ""}${running ? " is-running" : ""}${rang}`;
   if (compact) {
-    return `<div class="${cls}" data-turn="${esc(turn.id)}">${turnHead(turn, index, false, copy, true)}` +
-      `${turnAttachmentsHtml(turn)}${compactHtml(turn, copy)}${park}${ask}${subagentsCompactHtml(turn, copy)}</div>`;
+    return turnRowHtml(
+      turn,
+      cls,
+      `${turnHead(turn, index, false, copy, true)}${turnAttachmentsHtml(turn)}${compactHtml(turn, copy)}${park}${ask}${subagentsCompactHtml(turn, copy)}`,
+    );
   }
   if (!open) {
     // Two rows: the head carries the request, the peek carries what the turn is doing or concluded - and a turn that
     // delegated something keeps saying so as it ages up the list, rather than handing its children to the newest turn.
-    return `<div class="${cls}" data-turn="${esc(turn.id)}">${turnHead(turn, index, false, copy, true)}` +
-      `${peekHtml(turn)}${park}${ask}${turnAttachmentsHtml(turn)}${subagentsCompactHtml(turn, copy)}</div>`;
+    return turnRowHtml(
+      turn,
+      cls,
+      `${turnHead(turn, index, false, copy, true)}${peekHtml(turn)}${park}${ask}${turnAttachmentsHtml(turn)}${subagentsCompactHtml(turn, copy)}`,
+    );
   }
-  return `<div class="${cls}" data-turn="${esc(turn.id)}">${turnHead(turn, index, true, copy, true)}` +
-    // The request stays on the head line whether the turn is open or folded: it is the turn's title either
-    // way, and the open form used to drop it onto its own row, which pushed the transcript down for nothing.
-    `${turnAttachmentsHtml(turn)}${turnBody(turn, copy, conv.thread, taskLink)}${park}${ask}</div>`;
+  // The request stays on the head line whether the turn is open or folded: it is the turn's title either
+  // way, and the open form used to drop it onto its own row, which pushed the transcript down for nothing.
+  return turnRowHtml(
+    turn,
+    cls,
+    `${turnHead(turn, index, true, copy, true)}${turnAttachmentsHtml(turn)}${turnBody(turn, copy, conv.thread, taskLink)}${park}${ask}`,
+  );
 }
