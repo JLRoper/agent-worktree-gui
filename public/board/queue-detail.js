@@ -181,7 +181,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     return `<button type="button" class="as-task-pipe" data-as-qpipe="${esc(String(t.id))}" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">${esc(words)}</button>`;
   }
 
-  // THE TURN'S INITIATIVE, on the pipeline chip's line and BEFORE it (queue row 928). The fact comes off the RECORD the
+  // THE TASK'S INITIATIVE, on the pipeline chip's line and BEFORE it (queue row 928). The fact comes off the RECORD the
   // same way the pipeline's does: lib/initiative-task.js resolves the task's worktree and threadTrees against the
   // initiatives store on the queue read, so this draws what the panel said rather than making the page read a second
   // store. One chip per initiative, in the store's position order, and ONE muted "no initiative" chip when there is

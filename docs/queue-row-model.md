@@ -4,6 +4,21 @@ One page for the row model the reader settled on 2026-12-01 (row 858). It states
 the READY wait, the three closing rules and every refusal to close. `docs/tree-kinds.md` is the cut's page; this is
 what happens to a row afterwards.
 
+## The three nouns
+
+The panel keeps three words apart, and no comment, title or report may move one onto another's work:
+
+| noun | what it is | one example |
+| --- | --- | --- |
+| **turn** | one exchange in a console: the reader's message and the assistant's answer, keyed by a job id | "the turn that filed row 941 ran on assistant-3's thread" |
+| **task** | one queue row: a unit of work in ONE assistant's queue, with its own state, thread and tree | "row 941 is a task in assistant-3's queue" |
+| **tree** | one git worktree and the branch checked out in it | "the task's tree is the nounGlossary worktree on its own branch" |
+
+The initiative chip in the queue pane is a TASK chip. It is drawn on a task row and answers which initiative holds this
+task's worktree; it never says which initiative a turn belongs to, because a turn has no initiatives of its own. A
+commit subject or a rendered changelog line written before this section may say turn where it means task: that is
+history, kept as written and never rewritten for a word.
+
 ## The readers, listed before the change
 
 The settle and the row shape are read in more than one place, and the list below was taken before any edit so a change
