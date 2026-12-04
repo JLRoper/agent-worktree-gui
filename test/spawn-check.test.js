@@ -26,6 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Jobs } from "../lib/jobs.js";
+import { jobRecord } from "../lib/jobs/job-record.js";
 import { Assistant } from "../lib/assistant.js";
 import { SPAWN_CHECK_PATH, createSpawnCheckRoutes } from "../routes/assistant-spawn-check.js";
 import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
@@ -87,7 +88,7 @@ async function ask(p, { task = "", tree = "", project = "proj", assistantId = ""
 
 // A live run standing in a tree, as the store holds one. The route reads the same record `jobs.create` refuses on,
 // so this is the one place a job has to be minted without a gateway.
-function standRun(p, { id, thread, tree, status = "running", runId = null, prompt = "a run standing in the tree" }) {
+function standRun(p, { id, thread, tree, status = "running", runId = null, prompt = "a run standing in the tree", queueRow = null, assistantId = null }) {
   p.jobs.jobs.set(id, {
     id,
     thread,
@@ -97,6 +98,8 @@ function standRun(p, { id, thread, tree, status = "running", runId = null, promp
     prompt,
     lines: [],
     origin: { kind: "assistant-spawn" },
+    ...(Number(queueRow) > 0 ? { queueRow: Number(queueRow) } : {}),
+    ...(assistantId ? { assistantId } : {}),
   });
   return { id, thread, status, cwd: tree };
 }
@@ -146,13 +149,14 @@ test("a row whose run is still live is refused, and the remedy names the job and
   assert.match(out.body.remedy, /wait for job job-4242 on thread t-docs to end, or steer it/);
 });
 
-test("a row whose stored thread points at a dead run is refused when a live run for it is under another thread, and NOT by a prompt", async (t) => {
+test("a row whose stored thread points at a dead run is refused when a live run for it is under another thread, and NOT by a number in a prompt", async (t) => {
   const p = fixture(t);
   const file = p.assistant.queuePathOf(p.assistant.assistantRecord("assistant-1"));
   // Two rows as a duplicate SPAWN finds them: `running`, naming a run that has already ended on the stored thread.
   // Row A still lists an OLDER thread that is live; row B names no live thread at all, and a live run's PROMPT names
-  // the row. The older check read `currentThread(task)` alone and saw neither. A thread the row carried is an
-  // identity and still refuses; a prompt is prose and no longer does (queue row 866).
+  // the row in prose. The older check read `currentThread(task)` alone and saw neither. A thread the row carried is an
+  // identity and still refuses; a number in a sentence is not, and no longer does (queue row 866). A SPAWN LINE in a
+  // prompt is a different thing and does match (queue row 926) - that is the case pinned further down this file.
   const a = p.assistant.queueMutate("assistant-1", "add", { title: "land the chip lane", thread: "t-a-old" }).task;
   const b = p.assistant.queueMutate("assistant-1", "add", { title: "carry the export", thread: "t-b-dead" }).task;
   writeQueueFile(
@@ -185,9 +189,9 @@ test("a row whose stored thread points at a dead run is refused when a live run 
   assert.match(byThread.body.remedy, /wait for job job-live-a on thread t-a-old to end, or steer it/);
   assert.equal(`${byThread.body.reason}. ${byThread.body.remedy}.`, p.assistant.spawnTaskRefusal("assistant-1", a.id));
 
-  // B: nothing on the row names the live run; only its PROMPT carries the row id. That is not an identity: the
-  // assistant's own sweep turn names every row it writes about, so a text match refused the rows it reported on.
-  // The row is startable, and the live run it does not own is not named as a refusal.
+  // B: nothing on the row names the live run; its PROMPT carries the row id in a sentence. A number in prose is not an
+  // identity: the assistant's own sweep turn names every row it writes about, so a text match refused the rows it
+  // reported on. The row is startable, and the live run it does not own is not named as a refusal.
   const byPrompt = await ask(p, { task: b.id });
   assert.equal(byPrompt.body.ok, true, "a live run whose PROMPT carries the row id does not refuse the SPAWN");
   assert.equal(p.assistant.spawnTaskRefusal("assistant-1", b.id), null, "and the cut agrees with the pre-flight");
@@ -215,6 +219,78 @@ test("a live run in another tree that carries the row's TITLE SLUG is not the ro
   assert.equal(out.status, 200);
   assert.equal(out.body.ok, true, "a slug in another job's prompt is not this row's run");
   assert.equal(p.assistant.spawnTaskRefusal("assistant-1", row.id), null, "the cut agrees with the pre-flight");
+});
+
+test("a row that carries no thread is still refused when the live job says its cut was for that row", async (t) => {
+  const p = fixture(t);
+  // THE MEASURED SHAPE (queue row 926): the cut created a job, the panel bounced before the harvest linked the row, so
+  // the row read queued with no thread while its run was alive. Nothing on the row names the run; the JOB does,
+  // because `queueRow` is written in the same record that creates it, before the run is posted.
+  const row = p.assistant.queueMutate("assistant-1", "add", { title: "carry the row linkage" }).task;
+  assert.equal(row.thread || null, null, "the premise: the row carries no current thread");
+  assert.deepEqual(Array.isArray(row.threads) ? row.threads : [], [], "and no thread it has carried");
+  standRun(p, { id: "job-cut-1", thread: "t-cut", tree: p.free, queueRow: row.id });
+  const out = await ask(p, { task: row.id });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.ok, false, "the live run the cut stamped for this row refuses a second dispatch");
+  const check = out.body.checks[0];
+  assert.equal(check.check, "row", "the row check fired, not the tree check");
+  assert.equal(check.code, "task-live");
+  assert.equal(check.via, "cut", "matched by the job's own cut stamp, not by a thread");
+  assert.match(out.body.reason, /already has a live run \(job job-cut-1 on thread t-cut, running\)/);
+  assert.match(out.body.reason, /row check fired: matched via the cut that carries this row/);
+  assert.match(out.body.remedy, /wait for job job-cut-1 on thread t-cut to end, or steer it/);
+  // The cut says the same words: one refusal, two callers.
+  assert.equal(`${out.body.reason}. ${out.body.remedy}.`, p.assistant.spawnTaskRefusal("assistant-1", row.id));
+});
+
+test("a live job whose prompt carries a SPAWN line for the row is that row's run, with no thread and no cut stamp", async (t) => {
+  const p = fixture(t);
+  const row = p.assistant.queueMutate("assistant-1", "add", { title: "carry the export" }).task;
+  assert.equal(row.thread || null, null, "the row names no thread");
+  standRun(p, { id: "job-line-1", thread: "t-line", tree: p.free, prompt: `SPAWN #${row.id} proj | carry the export` });
+  const out = await ask(p, { task: row.id });
+  assert.equal(out.body.ok, false, "the SPAWN line in the live prompt is the row's own claim");
+  assert.equal(out.body.checks[0].via, "prompt");
+  assert.match(out.body.reason, /row check fired: matched via a SPAWN line in a run's prompt/);
+  assert.equal(`${out.body.reason}. ${out.body.remedy}.`, p.assistant.spawnTaskRefusal("assistant-1", row.id));
+});
+
+test("a sweep turn that names forty rows in prose matches nothing, so the row still starts", async (t) => {
+  const p = fixture(t);
+  const rows = [];
+  for (let i = 0; i < 40; i += 1) rows.push(p.assistant.queueMutate("assistant-1", "add", { title: `carry item ${i}` }).task);
+  const row = rows[7];
+  assert.equal(row.thread || null, null, "no thread on the row the sweep reports on");
+  const named = rows.map((r) => `#${r.id}`).join(", ");
+  standRun(p, { id: "job-sweep-1", thread: "t-sweep", tree: p.free, prompt: `sweep: these rows read queued and none of them names a run - ${named}` });
+  assert.match(p.jobs.list().find((j) => j.id === "job-sweep-1").prompt, new RegExp(`#${row.id}(?!\\d)`), "the sweep really names the row");
+  const out = await ask(p, { task: row.id });
+  assert.equal(out.body.ok, true, "a number in a sweep's prose is not a claim on the row");
+  assert.equal(p.assistant.spawnTaskRefusal("assistant-1", row.id), null, "and the cut agrees with the pre-flight");
+});
+
+test("the cut's own record carries the row, and the summary hands it to the row check", async (t) => {
+  const p = fixture(t);
+  // THE LINKAGE IS WRITTEN AT THE CUT (queue row 926): `jobRecord` puts `queueRow` on the record before the run is
+  // posted, and `summary` is what the row check reads. This pins the two halves the fixture above stands on, so that
+  // test cannot pass on a hand-built field the real cut never writes.
+  const j = jobRecord({ opts: { queueRow: 926 }, prompt: "carry the row", thread: "t-cut-record", siblings: [], sessionId: "t-cut-record" });
+  assert.equal(j.queueRow, 926, "the job record carries the row its cut was for");
+  assert.equal(p.jobs.summary(j).queueRow, 926, "and the summary the row check reads carries it too");
+  const noRow = jobRecord({ opts: {}, prompt: "a run with no row", thread: "t-no-row", siblings: [], sessionId: "t-no-row" });
+  assert.equal(noRow.queueRow, null, "a run with no row says null, never an invented id");
+  assert.equal(p.jobs.summary(noRow).queueRow, null);
+});
+
+test("a job another assistant cut for its own row of the same number is not this row's run", async (t) => {
+  const p = fixture(t);
+  // An id is a number in ONE assistant's queue: the cut stamp is scoped to the assistant whose queue holds the row,
+  // or #926 in another queue would refuse this #926 forever.
+  const row = p.assistant.queueMutate("assistant-1", "add", { title: "carry the export" }).task;
+  standRun(p, { id: "job-other-1", thread: "t-other", tree: p.free, queueRow: row.id, assistantId: "assistant-2" });
+  const out = await ask(p, { task: row.id });
+  assert.equal(out.body.ok, true, "another assistant's job for its own row is not this row's run");
 });
 
 test("a live run on the row's OWN stored thread still refuses, and the refusal names the row check", async (t) => {
