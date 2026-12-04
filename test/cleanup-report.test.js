@@ -148,6 +148,39 @@ test("every row carries its keep-or-drop call", () => {
   assert.match(text(html), /the panel's own tree/);
 });
 
+test("a dead turnover container is named as one on its row, and the rules say how a container is judged", () => {
+  const plan = {
+    ...PLAN,
+    counts: { remove: 3, merge: 1, keep: 1, skip: 1 },
+    rows: [
+      ...PLAN.rows,
+      {
+        path: "/repos/demo/.worktrees/container",
+        branch: "20261129_1426_TASK-768_guard-the-full-suite",
+        verdict: "remove",
+        call: "drop",
+        proof: { kind: "cherry", detail: "git cherry marks all 3 commits main lacks as cherry-equivalent (-), so the content is already in main" },
+        reason:
+          "turnover container with no worktree row cut from it and no commit main lacks - every commit main lacks is cherry-equivalent, and the tree is clean",
+        turnoverContainer: true,
+        dirty: false,
+        dirtyFiles: [],
+      },
+    ],
+  };
+  const html = renderCleanupReport({ project: { name: "demo", path: "/repos/demo" }, plan, at: AT, reportPath: reportRelPath(AT) });
+  // The announcement is a cell of its own, so a reader scanning the tree column sees what the branch IS before the
+  // reason explains why it may go.
+  assert.ok(html.includes('<div class="small warn">turnover container</div>'), "the container is named on its row");
+  assert.match(text(html), /turnover container with no worktree row cut from it/);
+  // The page's own rule list must match the code: no unconditional never-delete claim about turnover branches.
+  assert.equal(/A turnover branch, and the branch the project marks as its base, is never deleted/.test(text(html)), false);
+  assert.match(text(html), /A turnover branch is kept while a worktree row was cut from it/);
+  assert.match(text(html), /it is an ordinary candidate, dropped only on an ordinary proof/);
+  // An ordinary row is not dressed in the label.
+  assert.equal((html.match(/<div class="small warn">turnover container<\/div>/g) || []).length, 1);
+});
+
 test("a dry run says DRY RUN and an apply says APPLIED, with each row's outcome", () => {
   const dry = render();
   assert.match(text(dry), /This is a DRY RUN: nothing was removed, merged or moved/);
