@@ -201,7 +201,19 @@ test("the popup draws the turn's choices with the no-preference answer last", as
   assert.equal((html.match(/<button type="button"/g) || []).length, 3, "every choice is a press, not a label");
 });
 
-// ---- 2. a refusal keeps the card --------------------------------------------------------------------------------
+// ---- 2. a multi-select card keeps the shape the tool decodes ----------------------------------------------------
+test("a multi-select card answers as a one-item array, the shape the clarify tool decodes", async () => {
+  const entry = openEntry({ multiSelect: true });
+  const popup = await answerHarness({ out: { ok: true, answer: "only the agent" }, entries: [entry] });
+  await popup.answer(60, "only the agent");
+  assert.deepEqual(popup.calls[0].answer, ["only the agent"], "one press is the one-item array a single tick and Send posts");
+  const turn = await turnHarness();
+  await turn.answerRunQuestion("t1", ["only the agent"], "p1", null);
+  assert.deepEqual(turn.posted[0].body.answer, ["only the agent"], "and the turn's own control posts the same shape");
+  assert.equal(popup.clarifyHist.entries[0].state, "answered", "the receipt names the answer the route accepted");
+});
+
+// ---- 3. a refusal keeps the card --------------------------------------------------------------------------------
 test("a refused answer is drawn in the popup and does not remove the card", async () => {
   const text = "the asker is gone - nobody is collecting answers for this request; dismiss the card";
   const popup = await answerHarness({ out: { ok: false, askerGone: true, error: text }, entries: [openEntry()] });

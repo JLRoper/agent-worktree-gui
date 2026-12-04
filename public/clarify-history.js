@@ -906,7 +906,11 @@ async function clarifyHistoryAnswer(seq, value) {
   if (!A || !entry || chCore().stateOf(entry) !== "open") return false;
   if (clarifyHist.answering.has(at)) return false;
   const said = String(value ?? "");
-  const body = A.payload(entry, said);
+  // A MULTI-SELECT CARD ANSWERS AS AN ARRAY. The clarify tool decodes a JSON array for one, and a single press here is
+  // the one-item array a single tick and Send posts on the turn - so the run is never handed a bare string it has to
+  // guess at.
+  const sent = entry.multiSelect ? [said] : said;
+  const body = A.payload(entry, sent);
   const refuse = (text) => {
     clarifyHist.refusals.set(at, String(text || "the panel refused the answer, so the card is still waiting"));
     clarifyHist.answering.delete(at);
@@ -924,6 +928,9 @@ async function clarifyHistoryAnswer(seq, value) {
     const out = await answerRunQuestion(body.id, body.answer, body.requestId, null);
     const verdict = A.verdict(out);
     if (!verdict.ok) return refuse(verdict.text);
+    // A route that says ok without echoing the answer (an older build) still gets a receipt: the value that was sent,
+    // joined the way the store joins a multi-select answer.
+    if (!verdict.answer) verdict.answer = Array.isArray(sent) ? sent.join(" · ") : String(sent);
     const id = A.idOf(entry);
     if (id) clarifyHist.localAnswered.set(id, verdict);
     const done = A.answered(entry, verdict);

@@ -46,10 +46,13 @@
 
   /**
    * The exact body POST /api/jobs/answer takes. A choice on a turn's card builds it here too, so the two surfaces
-   * cannot post different shapes for the same decision.
+   * cannot post different shapes for the same decision. A multi-select question's answer travels as an ARRAY (the
+   * clarify tool decodes a JSON array, lib/jobs/control.js), so one pressed choice on such a card is the one-item
+   * array a single tick and Send posts - never a bare string the tool would have to guess at.
    */
   function payload(card, value) {
-    return { id: turnIdOf(card), answer: String(value ?? ""), requestId: requestIdOf(card) };
+    const answer = Array.isArray(value) ? value.map((v) => String(v ?? "")) : String(value ?? "");
+    return { id: turnIdOf(card), answer, requestId: requestIdOf(card) };
   }
 
   /**
