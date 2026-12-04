@@ -410,10 +410,14 @@ const ACCEPTED_EDITS = [
     // card's container query gained one value in one property. The pin was re-measured against the edit in a5142100;
     // this allowance is the origin half's record of the same deliberate change, so the gate reads it as an edit it
     // knows instead of one it cannot explain. A rule was not touched to make the light green.
+    // 1.233.0 gave the card a SECOND named area in the same property: the Edit press's form opens under the chips
+    // line rather than after the last row, so `form form` sits before `waves waves` and the allowance's `now` is the
+    // grid as both landings left it. One entry records both, because the claim is about the rule the one sheet
+    // carried, not about how many rows changed it.
     sel: "#as-initiatives .init-card:not(.is-titlecard)",
     was: "display:grid;grid-template-columns:minmax(0,66ch) minmax(320px,1fr);grid-template-areas:\"head head\" \"desc side\" \"chips side\" \"waves waves\" \"notes notes\" \"assist assist\" \"hist hist\";column-gap:var(--tab-s5);align-items:start;justify-content:start;",
-    now: "display:grid;grid-template-columns:minmax(0,66ch) minmax(320px,1fr);grid-template-areas:\"head head\" \"desc side\" \"chips side\" \"waves waves\" \"notes notes\" \"links links\" \"assist assist\" \"hist hist\";column-gap:var(--tab-s5);align-items:start;justify-content:start;",
-    by: "1.202.0, row 295 - the foldable Links section on every initiative",
+    now: "display:grid;grid-template-columns:minmax(0,66ch) minmax(320px,1fr);grid-template-areas:\"head head\" \"desc side\" \"chips side\" \"form form\" \"waves waves\" \"notes notes\" \"links links\" \"assist assist\" \"hist hist\";column-gap:var(--tab-s5);align-items:start;justify-content:start;",
+    by: "1.233.0 - the edit form's own row under the chips; 1.202.0, row 295 - the foldable Links section",
   },
   {
     // ROW 930 moved the four icon presses onto the title line and every chip onto an information line under it. The
@@ -436,6 +440,70 @@ const ACCEPTED_EDITS = [
     was: "flex:1 0 100%;margin-top:var(--tab-s1);font-size:var(--tab-fs-meta);color:var(--tab-ink-3);overflow-wrap:anywhere;",
     now: "flex:0 1 auto;min-width:0;margin-top:0;font-size:var(--tab-fs-meta);color:var(--tab-ink-3);overflow-wrap:anywhere;",
     by: "2.0.1, row 930 - the presses on the title line",
+  },
+  {
+    // ROW 923 turned the closing note into ONE line: the count stays bold but is inline rather than a block, so the
+    // rule joins it on the same line. The three rules below are that drawing's whole stylesheet face - the note, the
+    // station's action group riding the head line as icons, and the mini-button that is now square - and the pin was
+    // re-measured with the same row. No declaration was invented here; each `now` is the rule as the landing left it.
+    sel: "#as-initiatives .wave-join b",
+    was: "display:block;margin-bottom:2px;color:var(--tab-ink);font-size:var(--tab-fs-chip);font-weight:600;letter-spacing:0.01em;",
+    now: "display:inline;margin:0;color:var(--tab-ink);font-weight:600;letter-spacing:0.01em;",
+    by: "1.229.0, row 923 - the lanes sentence on one line",
+  },
+  {
+    sel: "#as-initiatives .wave-actions",
+    was: "display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:var(--tab-s2);",
+    now: "display:inline-flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;gap:6px;margin-left:auto;",
+    by: "1.229.0, row 923 - the four actions as icons on the head line",
+  },
+  {
+    sel: "#as-initiatives .wave-actions .init-mini",
+    was: "height:20px;padding:0 8px;font-size:10.5px;",
+    now: "display:inline-flex;align-items:center;justify-content:center;width:22px;min-width:22px;height:20px;padding:0;",
+    by: "1.229.0, row 923 - the four actions as icons on the head line",
+  },
+  {
+    // ROW 882 made the reports chip size to its own label and took it off the auto margin: the end group
+    // (.wave-member-ends) holds the right edge now, so the chip neither clips a long count nor moves when a read
+    // carries no owner. `justify-self:end` is the grid drawing's half of the same sentence.
+    sel: "#as-initiatives .wave-member .wave-reports",
+    was: "margin-left:auto;",
+    now: "flex:0 0 auto;width:max-content;min-width:max-content;max-width:100%;white-space:nowrap;overflow:visible;text-overflow:clip;font-variant-numeric:tabular-nums;justify-self:end;",
+    by: "1.214.2, row 882 - the reports chip sizes to its label",
+  },
+  {
+    // 1.233.0 gave the wide card's Edit form a named grid row of its own (see the init-card allowance above) and
+    // the form places itself in it. The old rule only spanned both columns and let auto-placement decide. The
+    // selector here is the one originKeys records, which drops the at-rule context from the key's second field.
+    sel: "#as-initiatives .init-card>.init-form",
+    was: "grid-column:1 / -1;",
+    now: "grid-area:form;grid-column:1 / -1;",
+    by: "1.233.0 - the edit form opens under the Edit button",
+  },
+  {
+    // 1.210.1 bounded a worker's clarify question: the card draws a long body in its own scroll box, so the
+    // question rule gained a maximum height, its own scrollbar and the overscroll guard that keeps the card behind
+    // the box from moving with it.
+    sel: ".tqd-question",
+    was: "margin:6px 0 6px;font:calc(var(--q-size,13px) - 0.5px)/1.5 var(--ui);color:var(--q-question);opacity:.78;white-space:pre-wrap;word-break:break-word;",
+    now: "margin:6px 0 6px;font:calc(var(--q-size,13px) - 0.5px)/1.5 var(--ui);color:var(--q-question);opacity:.78;white-space:pre-wrap;word-break:break-word;max-height:200px;overflow-y:auto;overscroll-behavior:contain;",
+    by: "1.210.1 - a worker's question is stored and drawn bounded",
+  },
+  {
+    // ROW 928 put the turn's initiative chip on the line the pipeline chip already had, moved the pipeline chip to
+    // its right, and made the row's one line nowrap so a chip cannot push the row into a second line. The queue
+    // card's flash also started reading Settings' flash time instead of its own 1400ms.
+    sel: ".as-qpane .as-task-pipeline-row",
+    was: "display:flex;align-items:center;gap:4px;margin:1px 0 0 18px;min-width:0;",
+    now: "display:flex;align-items:center;flex-wrap:nowrap;gap:4px;margin:1px 0 0 18px;min-width:0;",
+    by: "1.230.0, row 928 - the initiative chip joins the turn row",
+  },
+  {
+    sel: "#as-initiatives .init-card.is-flash",
+    was: "animation:initcardflash 1400ms ease-out;",
+    now: "animation:initcardflash var(--flash-ring,1400ms) ease-out;",
+    by: "1.230.0, row 928 - the flash reads the Settings flash time",
   },
 ];
 
@@ -474,6 +542,123 @@ const ACCEPTED_REMOVALS = [
     sel: ".turnover-form .turnover-kind",
     decls: "display:inline-flex;align-items:center;gap:6px;white-space:nowrap;",
     by: "row 860 - the turnover bar's base control, renamed from kind",
+  },
+  {
+    // 1.207.0 removed the tree pipeline rung: a pipeline is a task's stage sequence, one meaning, and the rung's
+    // chip, its Settings list and its editor went with the feature (b602f3e: "remove the tree pipeline rung: a
+    // pipeline is a task's stage sequence"). Seventeen rules of the one sheet styled that feature, and the staged
+    // form's blue ink survives as the block layer's .chip.info; nothing else here is (<selector>, declarations) a
+    // later row re-wrote, so each is a removal by name and not a lost rule.
+    sel: ".pipeline-chip",
+    decls: "flex:0 0.01 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;font:10.5px/1.6 var(--mono);border:1px solid var(--line);border-radius:9px;background:#20242c;color:var(--dim);",
+    by: "1.207.0 - the tree pipeline rung is removed (b602f3e)",
+  },
+  {
+    sel: ".job-head:has(>.pipeline-chip)>span.mono.dim",
+    decls: "flex-shrink:200;",
+    by: "1.207.0 - the tree pipeline rung is removed (b602f3e)",
+  },
+  {
+    // The chip's staged ink moved to the block layer as `.chip.info`'s declarations, so the selector is gone by the
+    // same landing; the six other status inks that shared those three declarations stayed where they were.
+    sel: ".pipeline-chip[data-pipeline-stage]",
+    decls: "color:#9ecbff;border-color:#1c3a56;background:var(--blue-bg);",
+    by: "1.207.0 - the tree pipeline rung is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-row",
+    decls: "gap:8px;",
+    by: "1.207.0 - the Settings pipeline catalogue list is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-row>span:first-child",
+    decls: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
+    by: "1.207.0 - the Settings pipeline catalogue list is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-row.bad .settings-unit",
+    decls: "color:#ff9a9a;",
+    by: "1.207.0 - the Settings pipeline catalogue list is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-editor",
+    decls: "margin-top:10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);display:flex;flex-direction:column;gap:8px;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-editor .settings-row",
+    decls: "flex-wrap:wrap;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-editor input[type=\"text\"]",
+    decls: "flex:1;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:12px var(--mono);",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-editor textarea",
+    decls: "flex:1;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:12px var(--mono);resize:vertical;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-stage",
+    decls: "padding:6px 0;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:6px;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-stage:first-child",
+    decls: "border-top:none;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-stage .settings-row",
+    decls: "gap:6px;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-editor-actions",
+    decls: "margin-top:4px;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-findings",
+    decls: "margin-top:8px;padding:6px 8px;border:1px solid #6b2a2a;border-radius:6px;background:#2a1414;color:#ffb4b4;font-size:12px;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-finding-head",
+    decls: "font-weight:600;margin-bottom:4px;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    sel: ".pipeline-finding",
+    decls: "white-space:pre-wrap;word-break:break-word;",
+    by: "1.207.0 - the Settings pipeline editor is removed (b602f3e)",
+  },
+  {
+    // ROW 923 made the closing note one line at every width, so the wide pane's 196px side column went with the
+    // two-line note it held: the note stands UNDER the lanes and the two lanes take the width it had. The other two
+    // members of that container block sat in the same declaration group and went with it.
+    sel: "#as-initiatives .wave-close",
+    decls: "flex-direction:row;align-items:flex-start;",
+    by: "1.229.0, row 923 - the lanes sentence on one line",
+  },
+  {
+    sel: "#as-initiatives .wave-close>.wave-lanes",
+    decls: "flex:1 1 auto;min-width:0;",
+    by: "1.229.0, row 923 - the lanes sentence on one line",
+  },
+  {
+    sel: "#as-initiatives .wave-close>.wave-join",
+    decls: "flex:0 0 196px;align-self:stretch;",
+    by: "1.229.0, row 923 - the lanes sentence on one line",
+  },
+  {
+    // ROW 882 moved the right edge into the member's end group: in the grid drawing the last column holds that
+    // group (justify-self:end), so the chip's own wide-pane placement rule went with the group's arrival.
+    sel: "#as-initiatives .wave-member .wave-reports",
+    decls: "margin-left:0;justify-self:start;",
+    by: "1.214.2, row 882 - the member end group holds the right edge",
   },
 ];
 
