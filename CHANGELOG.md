@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.0.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.0.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-947 releases from v0.1.0 (2026-10-20) to v2.0.3 (2026-12-04), 3319 commits between the tags. Every release is anchored by an
+948 releases from v0.1.0 (2026-10-20) to v2.0.4 (2026-12-04), 3323 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.0.4 — 2026-12-04 · 4 commits
+
+[`fe0eb1c`](https://github.com/JLRoper/agent-worktree-gui/commit/fe0eb1cf10be9674a7f362c28fcebb4c207465bf) · [compare v2.0.3...v2.0.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.0.3...v2.0.4)
+
+### Fixed
+
+- fix(waves): a folded wave is its head and its information line, at every lane count ([`a88b082`](https://github.com/JLRoper/agent-worktree-gui/commit/a88b08274e7274a264c204b44943fac89b950a98))
+
+### Docs & tests
+
+- docs: render the changelog - 947 releases ([`afc9914`](https://github.com/JLRoper/agent-worktree-gui/commit/afc99148df6ae01cd5d55f9ae142b551a607389b))
+- docs(waves): the fold rule written down, and what a minimised wave is ([`ef76567`](https://github.com/JLRoper/agent-worktree-gui/commit/ef765674f9a8adcc49cec83d1d4f38bfb6ada821))
+
+### Other
+
+- chore: 2.0.4 - the version this landing carries ([`fe0eb1c`](https://github.com/JLRoper/agent-worktree-gui/commit/fe0eb1cf10be9674a7f362c28fcebb4c207465bf))
 
 ## v2.0.3 — 2026-12-04 · 3 commits
 
