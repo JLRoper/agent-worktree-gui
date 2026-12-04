@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.5.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.5.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-964 releases from v0.1.0 (2026-10-20) to v2.5.3 (2026-12-04), 3372 commits between the tags. Every release is anchored by an
+965 releases from v0.1.0 (2026-10-20) to v2.5.4 (2026-12-04), 3376 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.5.4 — 2026-12-04 · 4 commits
+
+[`c85875d`](https://github.com/JLRoper/agent-worktree-gui/commit/c85875d2b56364bbb1b087abe2debb2225d9fbe8) · [compare v2.5.3...v2.5.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.3...v2.5.4)
+
+### Fixed
+
+- fix(test): the scroll stamp is the line the box took, not the number it was asked for ([`607b2c4`](https://github.com/JLRoper/agent-worktree-gui/commit/607b2c40cd1f040062c382d155935acac3ca0723))
+
+### Docs & tests
+
+- docs: render the changelog - 964 releases ([`af44a1d`](https://github.com/JLRoper/agent-worktree-gui/commit/af44a1d9f736aa287c320de7447dbb9edba2746d))
+- docs(reports): the retired pixel half's last record stays, and says so in its own header ([`69c6326`](https://github.com/JLRoper/agent-worktree-gui/commit/69c6326cba839b558af340ede1a2a2232ea9da91))
+
+### Other
+
+- chore: 2.5.4 - the version this landing carries ([`c85875d`](https://github.com/JLRoper/agent-worktree-gui/commit/c85875d2b56364bbb1b087abe2debb2225d9fbe8))
 
 ## v2.5.3 — 2026-12-04 · 3 commits
 
