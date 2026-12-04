@@ -33,8 +33,8 @@ mkdirSync(keepDir, { recursive: true });
 
 const LIVE_JOBS = [
   { id: "job-live-run", runId: "run_5", thread: "t5", status: "running", cwd: path.join(tmp, "wherever") },
-  { id: "job-live-cwd", runId: null, thread: "t6", status: "starting", cwd: "C:/fixtures/trees/live-cwd" },
-  { id: "job-finished", runId: "run_8", thread: "t8", status: "done", cwd: "C:/fixtures/trees/finished-job" },
+  { id: "job-live-cwd", runId: null, thread: "t6", status: "starting", cwd: "/fixtures/trees/live-cwd" },
+  { id: "job-finished", runId: "run_8", thread: "t8", status: "done", cwd: "/fixtures/trees/finished-job" },
 ];
 const isLive = (thread) => thread === "live-thread" || thread === "t9";
 
@@ -58,7 +58,7 @@ test("the rule clears a done and a parked binding on a gone path, and nothing el
 
 test("the old path is in the row's reason, with the row's own old reason after it", () => {
   const rows = byId(run().tasks);
-  assert.match(rows.get(1).reason, /C:\/fixtures\/trees\/pruned-done/, "the path survives, with forward slashes");
+  assert.match(rows.get(1).reason, /\/fixtures\/trees\/pruned-done/, "the path survives, with forward slashes");
   assert.match(rows.get(1).reason, /cleared 2026-12-04T12:00:00\.000Z/, "the moment is said");
   assert.match(rows.get(1).reason, /before that: PR reads MERGED/, "the reader's old sentence survives");
   assert.doesNotMatch(rows.get(1).reason, /\\/, "no backslash is written into the record");
@@ -67,12 +67,12 @@ test("the old path is in the row's reason, with the row's own old reason after i
 
 test("a live job skips its row by THREAD, by RUN ID and by CWD", () => {
   const rows = byId(run().tasks);
-  assert.equal(rows.get(4).worktree, "C:/fixtures/trees/live-thread", "a live thread protects its row");
-  assert.equal(rows.get(5).worktree, "C:/fixtures/trees/live-run", "a running job whose run id the row names protects it");
-  assert.equal(rows.get(6).worktree, "C:/fixtures/trees/live-cwd", "a starting job whose cwd is the tree protects it");
-  assert.equal(rows.get(9).worktree, "C:/fixtures/trees/live-thread-done", "a done row on a live thread is left alone too");
+  assert.equal(rows.get(4).worktree, "/fixtures/trees/live-thread", "a live thread protects its row");
+  assert.equal(rows.get(5).worktree, "/fixtures/trees/live-run", "a running job whose run id the row names protects it");
+  assert.equal(rows.get(6).worktree, "/fixtures/trees/live-cwd", "a starting job whose cwd is the tree protects it");
+  assert.equal(rows.get(9).worktree, "/fixtures/trees/live-thread-done", "a done row on a live thread is left alone too");
   assert.equal(liveJobForTask({ worktree: "x", runId: "run_5" }, { jobs: LIVE_JOBS })?.how, "run");
-  assert.equal(liveJobForTask({ worktree: "c:/fixtures/trees/live-cwd" }, { jobs: LIVE_JOBS })?.how, "cwd");
+  assert.equal(liveJobForTask({ worktree: "/fixtures/trees/live-cwd" }, { jobs: LIVE_JOBS })?.how, "cwd");
 });
 
 test("a row whose tree exists is untouched: same object, same fields", () => {
@@ -92,14 +92,14 @@ test("a row with no worktree, and a gone path whose only job is finished, are ha
 test("the input list is not edited: the caller's copy keeps its bindings", () => {
   const input = fixtureTasks();
   pruneDeadTreeBindings(input, { treeExists, isLive, jobs: LIVE_JOBS });
-  assert.equal(input[0].worktree, "C:/fixtures/trees/pruned-done", "the read list still names the old path");
+  assert.equal(input[0].worktree, "/fixtures/trees/pruned-done", "the read list still names the old path");
 });
 
 test("the sentence is capped at the row's own reason cap and keeps the path at its head", () => {
   const previous = "x".repeat(900);
-  const line = pruneReasonFor("C:/gone/tree", { at: new Date("2026-12-04T12:00:00Z"), previous });
+  const line = pruneReasonFor("/gone/tree", { at: new Date("2026-12-04T12:00:00Z"), previous });
   assert.ok(line.length <= PRUNE_REASON_MAX, `capped (${line.length})`);
-  assert.ok(line.startsWith("its worktree C:/gone/tree is gone"), "the path leads");
+  assert.ok(line.startsWith("its worktree /gone/tree is gone"), "the path leads");
   assert.equal(PRUNE_REASON_MAX, TASK_REASON_MAX, "the local cap is the queue model's own");
 });
 

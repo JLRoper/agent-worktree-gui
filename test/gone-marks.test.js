@@ -52,17 +52,17 @@ function sliceFunction(source, name) {
 const goneMarkHtml = new Function("esc", `${sliceFunction(projectRow, "goneMarkHtml")}\nreturn goneMarkHtml;`)(esc);
 
 test("a row whose tree is gone carries the word beside its name, and a live row does not", () => {
-  const gone = goneMarkHtml({ project: "p", path: "C:/gone/tree", stale: { reason: "the folder is gone from disk", lastSeenAt: "2026-12-03T10:00:00.000Z", line: "last seen 2026-12-03 10:00:00 at C:/gone/tree - the folder is gone from disk" } });
+  const gone = goneMarkHtml({ project: "p", path: "/gone/tree", stale: { reason: "the folder is gone from disk", lastSeenAt: "2026-12-03T10:00:00.000Z", line: "last seen 2026-12-03 10:00:00 at /gone/tree - the folder is gone from disk" } });
   assert.match(gone, /class="row-gone"/, "the mark is drawn");
   assert.match(gone, />gone<\/span>/, "with the word");
   assert.match(gone, /aria-label="this tree is gone from disk"/, "and an accessible name");
-  assert.match(gone, /title="last seen 2026-12-03 10:00:00 at C:\/gone\/tree - the folder is gone from disk"/, "the server's sentence is the title");
-  assert.equal(goneMarkHtml({ project: "p", path: "C:/live/tree", verdict: "MERGED (1 commit)" }), "", "a row with a tree draws nothing");
+  assert.match(gone, /title="last seen 2026-12-03 10:00:00 at \/gone\/tree - the folder is gone from disk"/, "the server's sentence is the title");
+  assert.equal(goneMarkHtml({ project: "p", path: "/live/tree", verdict: "MERGED (1 commit)" }), "", "a row with a tree draws nothing");
   // A RELEASED row is the other way the server says the tree is not there (lib/own-tree.js): the folder was deleted, or
   // git's registration was pruned while the file stayed. Its own sentence is the title.
-  const released = goneMarkHtml({ project: "p", path: "C:/gone/released", verdict: "RELEASED", released: { why: "C:/gone/released is not its own tree - git answers for C:/live/checkout here" } });
+  const released = goneMarkHtml({ project: "p", path: "/gone/released", verdict: "RELEASED", released: { why: "/gone/released is not its own tree - git answers for /live/checkout here" } });
   assert.match(released, /class="row-gone"/, "a released row draws the mark too");
-  assert.match(released, /title="C:\/gone\/released is not its own tree/, "with the server's why");
+  assert.match(released, /title="\/gone\/released is not its own tree/, "with the server's why");
   const bare = goneMarkHtml({ stale: {} });
   assert.match(bare, /the tree this row names is gone from disk/, "a stale record with no line still says it, honestly");
 });

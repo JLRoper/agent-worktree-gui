@@ -6,7 +6,7 @@
       "id": 1,
       "title": "another assistant's row on a deleted tree",
       "state": "done",
-      "worktree": "C:/fixtures/trees/second-assistant-gone",
+      "worktree": "/fixtures/trees/second-assistant-gone",
       "reason": "landed"
     },
     {
