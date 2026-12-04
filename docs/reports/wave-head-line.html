@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wave card: the presses on the title line (row 930, 1.233.2)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 40px 48px 72px; background: #0d1117; color: #d6dde8;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; color: #f0f3f8; }
+  h2 { margin: 40px 0 10px; font-size: 19px; color: #f0f3f8; }
+  p { margin: 0 0 14px; }
+  .meta { color: #8b97a8; font-size: 13px; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #b8c4d6;
+          background: #161c26; border: 1px solid #232c3a; border-radius: 4px; padding: 1px 5px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2734; vertical-align: top; }
+  thead th { color: #8b97a8; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; font-size: 11px; }
+  tbody th { color: #c7d2e2; font-weight: 600; }
+  td.b { color: #e6a6a6; }
+  td.a { color: #9fdcb0; }
+  .icons td, .icons th { font-variant-numeric: tabular-nums; }
+  figure { margin: 22px 0 26px; }
+  figure img { display: block; max-width: 100%; border: 1px solid #232c3a; border-radius: 8px; background: #0b0f16; }
+  figcaption { margin-top: 8px; color: #8b97a8; font-size: 13px; }
+  .note { border-left: 3px solid #3d5b8a; background: #111826; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+</style>
+</head>
+<body>
+<h1>Wave card: the four presses on the title line, every chip on the information line</h1>
+<p class="meta">Row 930, measured and landed as version 1.233.2. Source: public/core/waves-lane.js and
+public/initiatives.css in agent-worktree-gui. Every number on this page was read from the rendered page by
+<code>tools/verify-wave-head-line.mjs</code>; the before column was read the same way from <code>git archive HEAD</code>
+extracted to a scratch root, on the same fixture, so the two columns differ only by the layout change.</p>
+
+<section>
+<h2>0. What the reader asked for</h2>
+<p>The four icon buttons belong in the top right of the panel, right justified ON THE SAME LINE AS THE TITLE, both when
+the wave is maximised and when it is minimised. Every other chip goes on the line under the title, so a minimised wave is
+exactly two lines, and a long title gives (shrinks, ellipsises) rather than pushing the presses off the line.</p>
+<p>The shape is one head line and one information line. The markup is
+<code>public/core/waves-lane.js:732</code> (head =
+<code>wave-pos</code>, <code>wave-fold</code>, <code>wave-title</code>, <code>wave-actions</code>) and
+<code>:744</code> (information line = every chip, the switch's own answer and
+the template hint). The stylesheet is <code>public/initiatives.css:984</code>
+(the head never wraps), <code>:989</code> (the title ellipsises) and
+<code>:1052</code> (the information line, the only row that may wrap). The old
+<code>.wave-gates</code> row is gone, not left as a second layout.</p>
+<p class="note">Nothing about the press routing changed: the four buttons keep their <code>data-wave-*</code> attributes,
+their aria-labels, their titles, their disabled ends, their Delete-last order and the 10px gap before Delete. The fold and
+the drag behaviour are untouched: the fold still draws the same head in both states and still hides only the member rows,
+and no pointer or drag handler was added or moved.</p>
+</section>
+
+
+<section>
+<h2>1. The real 1304px column, page zoom 100</h2>
+<p class="meta">wave column 1304px, page zoom 1. The same card, the same store, the same browser: the left column is
+<code>git archive HEAD</code> (the layout before this row), the right is the worktree at 1.233.2.</p>
+<table class="geo">
+<thead><tr><th>measured</th><th>before</th><th>after</th><th>reading</th></tr></thead>
+<tbody>
+<tr><th>card height, wave open</th><td class='b'>327px</td><td class='a'>327px</td><td>the move is inside the card; it did not grow it</td></tr>
+<tr><th>card height, wave folded</th><td class='b'>84px</td><td class='a'>84px</td><td>two lines before and after</td></tr>
+<tr><th>title line (head) height</th><td class='b'>30px</td><td class='a'>30px</td><td>one row of 30px; never a second line</td></tr>
+<tr><th>title line rows</th><td class='b'>1</td><td class='a'>1</td><td>rows grouped by vertical centre</td></tr>
+<tr><th>title box</th><td class='b'>693.8 x 16.3 at x 127</td><td class='a'>693.8 x 16.3 at x 127</td><td>the title keeps its place and its full width at this column</td></tr>
+<tr><th>information-line height</th><td class='b'>20px</td><td class='a'>20px</td><td>the chips row is the same height, one row</td></tr>
+<tr><th>chips on the information line</th><td class='b'>4</td><td class='a'>8</td><td>before: the two gates and the switch only. after: every chip</td></tr>
+<tr><th>the four presses share the title line</th><td class='b'>True</td><td class='a'>True</td><td>same vertical centre as the title</td></tr>
+<tr><th>presses' right edge against the head</th><td class='b'>0px</td><td class='a'>0px</td><td>0px: the last press is the rightmost content on the line</td></tr>
+</tbody></table>
+<table class="geo icons">
+<thead><tr><th>press</th><th>before box</th><th>after box</th></tr></thead>
+<tbody>
+<tr><th>edit W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them </th><td class='b'>1237 x 22 at y -630.5</td><td class='a'>1237 x 22 at y -580.5</td></tr><tr><th>move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place earlier</th><td class='b'>1265 x 22 at y -630.5</td><td class='a'>1265 x 22 at y -580.5</td></tr><tr><th>move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place later</th><td class='b'>1293 x 22 at y -630.5</td><td class='a'>1293 x 22 at y -580.5</td></tr><tr><th>delete W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them </th><td class='b'>1331 x 22 at y -630.5</td><td class='a'>1331 x 22 at y -580.5</td></tr>
+</tbody></table>
+<p class="meta">The y differs only because the page scroll position differs between the two runs: the card's own top is
+-643.5px before and -593.5px after, so each press's offset from the card's top is
+13.0px before and 13.0px after - the same line.</p>
+</section>
+
+<section>
+<h2>2. The same column at page zoom 90</h2>
+<p class="meta">wave column 1457px, page zoom 0.9. The same card, the same store, the same browser: the left column is
+<code>git archive HEAD</code> (the layout before this row), the right is the worktree at 1.233.2.</p>
+<table class="geo">
+<thead><tr><th>measured</th><th>before</th><th>after</th><th>reading</th></tr></thead>
+<tbody>
+<tr><th>card height, wave open</th><td class='b'>280.7px</td><td class='a'>280.7px</td><td>the move is inside the card; it did not grow it</td></tr>
+<tr><th>card height, wave folded</th><td class='b'>75.8px</td><td class='a'>75.8px</td><td>two lines before and after</td></tr>
+<tr><th>title line (head) height</th><td class='b'>27px</td><td class='a'>27px</td><td>one row of 30px; never a second line</td></tr>
+<tr><th>title line rows</th><td class='b'>1</td><td class='a'>1</td><td>rows grouped by vertical centre</td></tr>
+<tr><th>title box</th><td class='b'>624.5 x 14.6 at x 115.3</td><td class='a'>624.5 x 14.6 at x 115.3</td><td>the title keeps its place and its full width at this column</td></tr>
+<tr><th>information-line height</th><td class='b'>18px</td><td class='a'>18px</td><td>the chips row is the same height, one row</td></tr>
+<tr><th>chips on the information line</th><td class='b'>4</td><td class='a'>8</td><td>before: the two gates and the switch only. after: every chip</td></tr>
+<tr><th>the four presses share the title line</th><td class='b'>True</td><td class='a'>True</td><td>same vertical centre as the title</td></tr>
+<tr><th>presses' right edge against the head</th><td class='b'>0px</td><td class='a'>0px</td><td>0px: the last press is the rightmost content on the line</td></tr>
+</tbody></table>
+<table class="geo icons">
+<thead><tr><th>press</th><th>before box</th><th>after box</th></tr></thead>
+<tbody>
+<tr><th>edit W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them </th><td class='b'>1252.3 x 19.8 at y -542.1</td><td class='a'>1252.3 x 19.8 at y -498.1</td></tr><tr><th>move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place earlier</th><td class='b'>1277.4 x 19.8 at y -542.1</td><td class='a'>1277.4 x 19.8 at y -498.1</td></tr><tr><th>move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place later</th><td class='b'>1302.6 x 19.8 at y -542.1</td><td class='a'>1302.6 x 19.8 at y -498.1</td></tr><tr><th>delete W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them </th><td class='b'>1336.8 x 19.8 at y -542.1</td><td class='a'>1336.8 x 19.8 at y -498.1</td></tr>
+</tbody></table>
+<p class="meta">The y differs only because the page scroll position differs between the two runs: the card's own top is
+-553.9px before and -509.9px after, so each press's offset from the card's top is
+11.8px before and 11.8px after - the same line.</p>
+</section>
+
+<section>
+<h2>3. The narrow column, where the presses used to wrap</h2>
+<p class="meta">wave column 804px, page zoom 1. This is the card the reader's screenshot
+shows: the title line full, the chips on a line under it, and the four presses pushed to the right of THAT line instead
+of the title's.</p>
+<table class="geo">
+<thead><tr><th>measured</th><th>before</th><th>after</th><th>reading</th></tr></thead>
+<tbody>
+<tr><th>title line (head) height</th><td class='b'>54px</td><td class='a'>30px</td><td>54px is two rows: the name on one, the presses on the next</td></tr>
+<tr><th>title line rows</th><td class='b'>2</td><td class='a'>1</td><td>the head stops wrapping</td></tr>
+<tr><th>the four presses share the title line</th><td class='b'>False</td><td class='a'>True</td><td>false is the defect the reader photographed</td></tr>
+<tr><th>title box</th><td class='b'>693.8 wide</td><td class='a'>604.3 wide</td><td>the title gives: it shrinks and ellipsises instead</td></tr>
+<tr><th>card height, wave open</th><td class='b'>468.8px</td><td class='a'>444.8px</td><td>24px SHORTER: the stray line is gone, nothing grew</td></tr>
+<tr><th>card height, wave folded</th><td class='b'>84px</td><td class='a'>84px</td><td>unchanged</td></tr>
+</tbody></table>
+</section>
+
+<section>
+<h2>4. The card, photographed</h2>
+<figure><img src="wave-head-line/wave-card-z100-open.png" alt="the current wave open at the real column">
+<figcaption>The current wave at the 1304px column, open: the title line with the four presses at its right edge, and one
+information line under it carrying running, 4 tasks, deliverables, current, entry clean - met, exit pr-open - cannot tell,
+auto off and opened by wave-proof. The lane table below is untouched.</figcaption></figure>
+<figure><img src="wave-head-line/wave-card-z100-folded.png" alt="a folded wave">
+<figcaption>A folded wave: exactly two lines. The head is the number, the name and the four presses; the information line
+is done, 1 task, deliverables, both gates and auto on.</figcaption></figure>
+<figure><img src="wave-head-line/wave-card-narrow-open.png" alt="the same card at the 900px panel">
+<figcaption>The same card at the 804px column: the title ellipsises with a visible ellipsis, the four presses stay on its
+line at the right, and the chips hold one line under them.</figcaption></figure>
+<figure><img src="wave-head-line/wave-card-pressed-folded.png" alt="the long wave after a fold press">
+<figcaption>The long wave after a press on its chevron: the head keeps the four presses in place and the wave reveals the
+two lines it had. Folding moves nothing off the line.</figcaption></figure>
+</section>
+
+<section>
+<h2>5. What was run, and what it answered</h2>
+<table class="geo">
+<thead><tr><th>command</th><th>answer</th></tr></thead>
+<tbody>
+<tr><th><code>node --test test/waves-lane.test.js test/waves-lane-fold.test.js test/wave-fold.test.js</code></th><td>74 pass, 0 fail</td></tr>
+<tr><th><code>npm run verify:wave-head-line</code></th><td>49 of 49 checks pass</td></tr>
+<tr><th><code>npm run verify:wave-folds</code></th><td>22 of 22 checks pass</td></tr>
+<tr><th><code>npm run verify:waves-lane</code></th><td>79 of 79 checks pass</td></tr>
+<tr><th><code>npm run verify:row-chips</code> (the project's recorded gate)</th><td>101 checks, 0 failed</td></tr>
+<tr><th><code>node tools/verify-css-split.mjs --stream</code></th><td>the pin PASSES (3513 rules, 21 sheets); its origin half is red for 21 rules lost before this row (the <code>.pipeline-chip</code> family) - this row's three edits and one rename are recorded allowances and are spent</td></tr>
+<tr><th><code>node tools/verify-wave-lane-counts.mjs</code></th><td>7 of 105 fail, IDENTICAL on the before root: member-title widths at 3+ lanes and the 6-lane box bound, none of them this row's</td></tr>
+</tbody></table>
+<p class="meta">The gate's own ledger is <code>docs/reports/wave-head-line/wave-head-line.json</code>: 8 chips
+measured on the current wave, the head at 30px, the column at 1304px.</p>
+</section>
+
+<section>
+<h2>6. The tests this row wrote</h2>
+<p>The markup is pinned by two new unit tests and one extended one in
+<code>test/waves-lane.test.js:598</code>: the head holds only the marker, the
+chevron, the name and the presses; every chip the wave draws is on the information line in the order the reader named;
+a folded wave draws the same two lines; and the stylesheet keeps <code>flex-wrap: nowrap</code> on the head,
+<code>text-overflow: ellipsis</code> on the title and <code>flex-wrap: wrap</code> only on the information line. The pane
+claims - one line at a narrow width, the presses rightmost, a folded wave exactly two lines, unchanged card height - are
+the browser gate's, because only a browser has boxes to measure.</p>
+</section>
+</body>
+</html>
