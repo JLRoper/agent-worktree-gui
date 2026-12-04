@@ -400,6 +400,53 @@ test("a fresh cut for a row says it inherits no attachment, and the landed rule 
   assert.equal(landedTreeCut({ row: { path: "checkout-under-test", branch: "main", verdict: "ON MAIN", ahead: 0 }, taskId: 313, projectPath: "checkout-under-test" }).refusal, null);
 });
 
+// GIT STATUS IS READ AS WELL AS THE COMMIT COUNT (queue row 952). Measured 2026-12-04 14:12: row 935's tree held
+// SEVEN modified files and no commit after a panel restart, and the scanned row still read NO COMMITS with dirty 0.
+// The check answered "already finished ... cut a FRESH tree" over the work a resume should continue. Both halves
+// are proved against REAL git here: seven modified files resumes in the SAME tree, and a genuinely empty tree
+// (zero modified, zero commits) still refuses by name.
+test("a NO COMMITS row over seven modified files resumes, and an empty tree still refuses (queue row 952)", async (t) => {
+  const p = await fixture(t);
+  const tree = p.trees.landed;
+  const branch = "wtgui/landed-tree-cccccc";
+  // The scanned row the board held after the restart: a verdict, and no dirt measured.
+  p.rows.push({ id: 952, title: "continue the killed run", path: tree, branch, parent: "main", verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0, project: "proj" });
+  const first = p.assistant.queueMutate("assistant-1", "add", { title: "continue the killed run" }).task;
+
+  // ---- ZERO MODIFIED, ZERO COMMITS: a genuinely empty tree is finished, and is refused ----
+  const empty = await ask(p, { task: first.id, tree });
+  assert.equal(empty.body.treeState.source, "git", "the route measured the tree itself");
+  assert.equal(empty.body.treeState.dirty, 0);
+  assert.equal(empty.body.ok, false, "nothing in the tree and nothing committed is not a resume");
+  assert.equal(empty.body.checks.find((c) => c.code === "tree_landed")?.allowed, undefined, "the landed check is the refusal");
+  assert.match(empty.body.reason, /is already finished \(NO COMMITS/);
+  const before = p.stub.submitted.length;
+  await assert.rejects(
+    () => p.assistant.startSpawn({ prompt: "an unrelated new row in an empty tree", taskId: first.id, existing: true, target: tree, project: "proj", assistantId: "assistant-1" }),
+    (err) => {
+      assert.match(err.message, /is already finished/);
+      assert.match(err.message, /FRESH tree from main/);
+      return true;
+    },
+    "the cut refuses the same empty tree in the same sentence",
+  );
+  assert.equal(p.stub.submitted.length, before, "nothing was posted");
+
+  // ---- SEVEN MODIFIED FILES, NO COMMIT: the same row now describes a resume ----
+  for (let i = 1; i <= 7; i += 1) writeFileSync(path.join(tree, `wip-${i}.md`), `work ${i}\n`);
+  const dirty = await ask(p, { task: first.id, tree });
+  assert.equal(dirty.body.treeState.dirty, 7, "git's count, not the stale row's zero");
+  assert.equal(dirty.body.treeState.ahead, 0, "and still nothing committed");
+  assert.equal(dirty.body.ok, true, "a dirty tree with nothing committed is the tree a resume continues");
+  assert.equal(dirty.body.checks.some((c) => c.code === "tree_landed" && c.allowed === undefined), false, "no refusal was raised");
+  const second = p.assistant.queueMutate("assistant-1", "add", { title: "continue the killed run" }).task;
+  const job = await p.assistant.startSpawn({ prompt: "continue the killed run", taskId: second.id, existing: true, target: tree, project: "proj", assistantId: "assistant-1" });
+  assert.equal(p.stub.submitted.length, before + 1, "the worker was posted into the SAME tree");
+  assert.equal(job.cwd || job.worktreePath, tree);
+  assert.match(p.stub.last(), /REUSE ON A RECOVERY/, "and its brief says the files are the previous run's work");
+  assert.match(p.stub.last(), /7 uncommitted files/);
+});
+
 test("the runs-API reading is the only DEAD verdict: a stale card, a 404 and an unreadable answer all keep it alive", () => {
   assert.equal(runVerdict({ runId: "r1", read: true, status: "failed" }).dead, true);
   assert.equal(runVerdict({ runId: "r1", read: true, status: "cancelled" }).dead, true);

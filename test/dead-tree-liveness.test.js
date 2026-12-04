@@ -179,3 +179,48 @@ test("recoveryTreeOf reads the cut's own fitness measurement, and only that shap
   assert.equal(recoveryTreeOf({ tree: TREE, fitness: { read: true, ahead: 4, dirty: 1 } }), null, "a tree with work of its own is not a recovery");
   assert.equal(recoveryTreeOf({ tree: TREE, fitness: { read: false, ahead: 0, dirty: 1 } }), null, "an unreadable tree is not claimed as anything");
 });
+
+// ---- 6. GIT READS BESIDE THE SCANNED ROW (queue row 952) --------------------------------------
+//
+// Measured 2026-12-04 14:12: row 935's tree held SEVEN modified files and no commit after a panel restart, and the
+// scanned row still said NO COMMITS with dirty 0. The pre-flight answered "already finished ... cut a FRESH tree",
+// which would have left the seven files behind. The split must be decided on git's answer, and a genuinely empty
+// tree must still read finished.
+test("a dirty tree with nothing committed RESUMES, and a genuinely empty one still REFUSES (queue row 952)", () => {
+  const scanned = noCommits(); // the cheap read: NO COMMITS, dirty 0, ahead 0
+  const sevenFiles = { read: true, dirty: 7, ahead: 0, behind: 0, branch: "wtgui/killed-tree" };
+  const resumed = landedTreeOf(scanned, { measured: sevenFiles });
+  assert.equal(resumed.recovery, true, "git says seven modified files, so the tree is where a run stopped");
+  assert.equal(resumed.dirty, 7, "and the count is git's, not the stale row's zero");
+  assert.equal(resumed.measured, true, "the answer says which read decided it");
+  const resume = landedTreeCut({ row: scanned, measured: sevenFiles, taskId: 952, mainBranch: "main" });
+  assert.equal(resume.refusal, null, "the cut goes into the same tree");
+  assert.match(resume.note, /7 uncommitted files/);
+  assert.match(resume.note, /REUSE ON A RECOVERY/);
+
+  const empty = { read: true, dirty: 0, ahead: 0, behind: 0, branch: "wtgui/killed-tree" };
+  const finished = landedTreeOf(scanned, { measured: empty });
+  assert.equal(finished.recovery, false, "zero modified and zero commits is a tree with nothing in it");
+  const refuse = landedTreeCut({ row: scanned, measured: empty, taskId: 952, mainBranch: "main" });
+  assert.equal(refuse.refusal?.code, "tree_landed", "and a row aimed at it is still refused");
+  assert.match(refuse.refusal.reason, /already finished \(NO COMMITS/);
+  assert.match(refuse.refusal.remedy, /cut row #952 a FRESH tree/);
+});
+
+test("the measurement never overrules what makes a tree held or landed (queue row 952)", () => {
+  // A live run is the tree's business: git's dirt does not turn a held tree into a salvage.
+  const held = landedTreeCut({ row: noCommits({ live: true }), measured: { read: true, dirty: 7, ahead: 0 }, taskId: 952 });
+  assert.equal(held.refusal?.code, "tree_landed");
+
+  // A MERGED verdict is the merge read, not the commit count; a local ref that has not caught up cannot undo it.
+  const merged = landedTreeCut({ row: { path: TREE, branch: "b", verdict: "MERGED (3 commits)", ahead: 3 }, measured: { read: true, dirty: 0, ahead: 0 }, taskId: 952 });
+  assert.equal(merged.refusal?.code, "tree_landed");
+
+  // NO COMMITS contradicted by git's own commit count is a stale row: the tree holds work, so it is not finished and
+  // the unlanded-work note is what reports it.
+  assert.equal(landedTreeOf(noCommits(), { measured: { read: true, dirty: 0, ahead: 2 } }), null, "commits of its own contradict NO COMMITS");
+
+  // A tree git cannot read falls back to the scanned row, never to a clean verdict.
+  assert.equal(landedTreeOf(noCommits({ dirty: 3 }), { measured: { read: false, dirty: 0, ahead: 0 } }).recovery, true);
+  assert.equal(landedTreeOf(noCommits(), { measured: { read: false, dirty: 0, ahead: 0 } }).recovery, false);
+});
