@@ -25,6 +25,12 @@
 // book, scrollTop of the window and of the console, and each drawn row's height. Nothing here asserts that a
 // function was called except where the row itself is a wiring claim, and those are named as such.
 //
+// THE JITTER CONSTRAINT, measured rather than promised. A ledger on the console's own scrollTop records every write
+// the page makes with the animation frame it landed in, so "at most one write per console per frame" is counted. A
+// stamp taken before an automated arrival holds the turn and row NODES, and the same ids are compared afterwards, so
+// "no unchanged row is re-rendered" is node identity rather than a height that happens to match. And the console's
+// computed overflow-anchor is read, because a box that opts out cannot be counter-scrolled by the browser.
+//
 // THE FAILING-FIRST PROOF is --root, on the rule the other gates use:
 //   mkdir -p "$SCRATCH/main" && git archive origin/main | tar -x -C "$SCRATCH/main"
 //   git -C "$SCRATCH/main" init -q -b main && git -C "$SCRATCH/main" add -A && git -C "$SCRATCH/main" commit -qm export
@@ -195,8 +201,25 @@ function measure({ thread, turnId }) {
           max: round(target.scrollHeight - target.clientHeight),
           gap: round(target.scrollHeight - target.scrollTop - target.clientHeight),
           rows: target.querySelectorAll("[data-lid]").length,
+          // The mechanism, not a promise: a console opts out of the browser's scroll anchoring, so an arriving row
+          // can never make the browser counter-scroll the box the reader is in.
+          anchor: getComputedStyle(target).overflowAnchor,
         }
       : null,
+    // Every console the drawn page carries, so a case can say each one is exactly where the reader left it rather
+    // than only the one it named.
+    consoles: turnEls
+      .map((t) => {
+        const box = t.querySelector("pre.job-out");
+        if (!box) return null;
+        return {
+          id: box.dataset.out,
+          top: round(box.scrollTop),
+          gap: round(box.scrollHeight - box.scrollTop - box.clientHeight),
+          h: round(box.getBoundingClientRect().height),
+        };
+      })
+      .filter(Boolean),
     viewport: { width: window.innerWidth, height: window.innerHeight },
   };
 }
@@ -218,6 +241,53 @@ try {
           localStorage.setItem("wtgui.prevTurn", "snippet");
         } catch {
           /* a browser with storage off runs on the page's own defaults */
+        }
+        // THE WRITE LEDGER. Every scrollTop the page sets on a console is recorded with the animation frame it was
+        // written in, so "one write per animation frame" is counted rather than believed. A write the browser makes
+        // by itself (a clamp, a native wheel) never passes this setter, so what is held here is exactly the follow
+        // path's own work and nothing else.
+        try {
+          const proto = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop") ? Element.prototype : HTMLElement.prototype;
+          const desc = Object.getOwnPropertyDescriptor(proto, "scrollTop");
+          window.__writes = [];
+          window.__frame = 0;
+          window.__nodeSeq = 0;
+          window.__nodeIds = new WeakMap();
+          const tick = () => {
+            window.__frame += 1;
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+          Object.defineProperty(proto, "scrollTop", {
+            configurable: true,
+            get() {
+              return desc.get.call(this);
+            },
+            set(v) {
+              try {
+                if (this.dataset && this.dataset.out != null) {
+                  if (!window.__nodeIds.has(this)) window.__nodeIds.set(this, ++window.__nodeSeq);
+                  window.__writes.push({
+                    id: String(this.dataset.out),
+                    el: this,
+                    node: window.__nodeIds.get(this),
+                    frame: window.__frame,
+                    top: Math.round(Number(v) || 0),
+                    before: this.scrollTop,
+                    max: this.scrollHeight - this.clientHeight,
+                    connected: this.isConnected,
+                    at: String(new Error().stack || "").split("\n").slice(1, 4).join(" <- "),
+                  });
+                }
+              } catch {
+                /* an element with no dataset is not a console */
+              }
+              desc.set.call(this, v);
+            },
+          });
+        } catch {
+          /* a browser that will not let the console be counted still runs every case below */
+          window.__writes = null;
         }
       });
 
@@ -334,6 +404,92 @@ try {
       };
       const drawn = (turn) => `.job[data-thread="${THREAD}"] .job-body > .turn[data-turn="${THREAD}${turn}"]`;
 
+      // ---- the jitter probe ---------------------------------------------------------------------------------------
+      // The ledger's reads: what was written since the mark, and the most any one console was written in a single
+      // animation frame. A console written twice in one frame is the "one write per frame" promise broken.
+      const markWrites = async () => {
+        const live = await page.evaluate(() => Boolean(window.__writes));
+        if (live) await page.evaluate(() => { window.__writes.length = 0; });
+        return live;
+      };
+      const writes = async (only = null) =>
+        page.evaluate(([ids]) => {
+          const all = window.__writes || [];
+          const byIds = ids ? all.filter((w) => ids.includes(w.id)) : all;
+          // A box that was replaced before the count is read is not a console the reader is looking at: its write was
+          // spent on a node the next rebuild threw away. The ledger keeps the element, so the answer is its own.
+          const rows = byIds.filter((w) => !w.el || w.el.isConnected);
+          const per = new Map();
+          for (const w of rows) {
+            if (!per.has(w.id)) per.set(w.id, new Map());
+            const frames = per.get(w.id);
+            frames.set(w.frame, (frames.get(w.frame) || 0) + 1);
+          }
+          const perConsole = {};
+          for (const [id, frames] of per) perConsole[id] = Math.max(...frames.values());
+          return {
+            total: rows.length,
+            dropped: byIds.length - rows.length,
+            maxPerFrame: Object.keys(perConsole).length ? Math.max(...Object.values(perConsole)) : 0,
+            perConsole,
+            ids: [...per.keys()].sort(),
+            frames: new Set(rows.map((w) => w.frame)).size,
+            detail: rows.map((w) => `${w.id}#${w.node || "?"}@f${w.frame} ${w.before}->${w.top} max${w.max} ${w.connected ? "in" : "OUT"}${w.at ? ` [${w.at}]` : ""}`),
+          };
+        }, [only]);
+      // Which drawn nodes are the SAME nodes as before an arrival. A card that repaints an unchanged turn hands back a
+      // different element, and its console a different row; both are counted here, so "no re-render of unchanged
+      // rows" is a node identity and not a height that happens to match.
+      const stampCard = async () =>
+        page.evaluate(
+          ([thread]) => {
+            const card = document.querySelector(`.job[data-thread="${thread}"]`);
+            const body = card && card.querySelector(":scope > .job-body");
+            if (!body) return { missing: "no card body to stamp" };
+            const held = new Map();
+            for (const turn of body.querySelectorAll(":scope > .turn")) {
+              const consoleBox = turn.querySelector("pre.job-out");
+              held.set(turn.dataset.turn || "", {
+                turn,
+                console: consoleBox,
+                rows: consoleBox ? [...consoleBox.querySelectorAll("[data-lid]")] : [],
+              });
+            }
+            window.__held = held;
+            window.__stampCard = card;
+            return { turns: [...held.keys()] };
+          },
+          [THREAD],
+        );
+      const sameNodes = async () =>
+        page.evaluate(
+          ([thread]) => {
+            const held = window.__held;
+            if (!held) return { missing: "nothing was stamped" };
+            const card = document.querySelector(`.job[data-thread="${thread}"]`);
+            const out = { turns: 0, turnsSame: 0, rows: 0, rowsSame: 0, replaced: [], rowLoss: [], cardSame: card === window.__stampCard };
+            for (const [id, was] of held) {
+              const el = card && card.querySelector(`.job-body > .turn[data-turn="${id}"]`);
+              if (!el) continue; // paged away: not a claim about a turn that is no longer drawn
+              out.turns += 1;
+              if (el === was.turn) out.turnsSame += 1;
+              else out.replaced.push(id);
+              const box = el.querySelector("pre.job-out");
+              if (box !== was.console) {
+                out.rowLoss.push(`${id}:console`);
+                continue;
+              }
+              for (const row of was.rows) {
+                out.rows += 1;
+                if (row.isConnected) out.rowsSame += 1;
+                else out.rowLoss.push(`${id}:${row.dataset.lid || "?"}`);
+              }
+            }
+            return out;
+          },
+          [THREAD],
+        );
+
       // ---- (a) his own send from the oldest page ---------------------------------------------------------------
       await open();
       await pressPager("older");
@@ -347,6 +503,7 @@ try {
       const aBefore = await read("a-before", `${THREAD}${TURNS}`);
       note(`a before: pager ${aBefore.pager} - offset ${aBefore.offset} - page [${aBefore.pageIds.join(",")}] - folds ${aBefore.foldBook.filter((k) => k.endsWith(":open")).join(",") || "none"}`);
       measured += 1;
+      const aLedger = await markWrites();
       await submit(19);
       await until("case a: the new turn is drawn", ([sel]) => Boolean(document.querySelector(sel)), [drawn(19)]);
       await chunk(19, 1, 4);
@@ -354,8 +511,20 @@ try {
         const box = document.querySelector(`pre.job-out[data-out="${id}"]`);
         return Boolean(box && box.querySelectorAll("[data-lid]").length >= 16);
       }, [`${THREAD}19`]);
+      const aWrites = aLedger ? await writes([`${THREAD}19`]) : null;
       const aAfter = await read("a-after", `${THREAD}19`);
       note(`a after : pager ${aAfter.pager} - offset ${aAfter.offset} - page [${aAfter.pageIds.join(",")}] - open [${aAfter.openIds.join(",")}] - console ${aAfter.console?.top}/${aAfter.console?.max} (gap ${aAfter.console?.gap}, ${aAfter.console?.rows} rows) - window ${aAfter.windowY}`);
+      note(`a writes: ${aWrites ? `${aWrites.total} on the new console in ${aWrites.frames} frame(s), at most ${aWrites.maxPerFrame} in one` : "no ledger"}${aWrites && aWrites.maxPerFrame > 1 ? ` :: ${aWrites.detail.join(" ")}` : ""}`);
+      const aBoxes = await page.evaluate(
+        ([id]) => [...document.querySelectorAll(`pre.job-out[data-out="${id}"]`)].map((b) => ({
+          top: Math.round(b.scrollTop),
+          inJobs: Boolean(b.closest("#jobs")),
+          host: String(b.closest(".job[data-thread]")?.parentElement?.className || "").slice(0, 40),
+        })),
+        [`${THREAD}19`],
+      );
+      note(`a boxes : ${JSON.stringify(aBoxes)}`);
+      check(aBoxes.length === 1, "one console carries the turn he sent, not a copy left behind by a rebuild", `${aBoxes.length} box(es)`);
       check(aBefore.pageIds.length > 0 && aBefore.offset === 3, "the fixture put the reader on the oldest of four pages", `offset ${aBefore.offset} - ${aBefore.pager}`);
       check(aAfter.offset === 0, "his own send lands the card on its last page", `offset ${aBefore.offset} -> ${aAfter.offset}`);
       check(aAfter.pageIds.includes(`${THREAD}19`), "the new turn is on the page the card landed on", aAfter.pageIds.join(","));
@@ -364,6 +533,8 @@ try {
       check(closedBook === TURNS, "the fold book holds every earlier turn closed", `${closedBook} of ${TURNS}`);
       check((aAfter.console?.gap ?? 99) <= 1, "the new turn's console is at its foot and received the lines", `gap ${aAfter.console?.gap}px - ${aAfter.console?.rows} rows`);
       check(aAfter.ownTail.includes(`${THREAD}19`), "the tail is armed for the turn he sent", `ownTail [${aAfter.ownTail.join(",")}]`);
+      check(Boolean(aWrites && aWrites.total > 0), "the follow wrote the new console's own scroll", aWrites ? `${aWrites.total} write(s)` : "no ledger");
+      check(!aWrites || aWrites.maxPerFrame <= 1, "and wrote each console at most once per animation frame", aWrites ? `at most ${aWrites.maxPerFrame} in one frame` : "no ledger");
       await shot("01-own-send-from-oldest-page");
       await settle(19);
 
@@ -402,6 +573,7 @@ try {
       note(`c chunk  : console ${cAfterChunk.console?.top}/${cAfterChunk.console?.max} (gap ${cAfterChunk.console?.gap}) - window ${cAfterChunk.windowY}`);
       measured += 1;
       check((cOnTail.console?.gap ?? 99) <= 1, "before the wheel the answer is being watched at the tail", `gap ${cOnTail.console?.gap}px`);
+      check(cOnTail.console?.anchor === "none", "the console opts out of the browser's scroll anchoring", `overflow-anchor ${cOnTail.console?.anchor}`);
       check((cParked.console?.gap ?? 0) > 20, "the wheel up moved the console off its newest line", `gap ${cParked.console?.gap}px`);
       check(!cParked.ownTail.includes(`${THREAD}20`), "the tail is off for the turn he scrolled up inside", `ownTail [${cParked.ownTail.join(",")}]`);
       check(
@@ -460,12 +632,19 @@ try {
         };
       });
       note(`b before: pager ${bBefore.pager} - offset ${bBefore.offset} - page [${bBefore.pageIds.join(",")}] - open [${bBefore.openIds.join(",")}] - window ${bBefore.windowY} - rows ${hsum(bBefore)}`);
+      const bStamp = await stampCard();
+      const bLedger = await markWrites();
+      await page.evaluate(() => { window.__carryDebug = true; window.__carryDiff = []; });
       await automated(19, "watchdog");
       await until("case b: the watchdog turn is drawn on the board", ([thread]) => {
         const n = document.querySelector(`.job[data-thread="${thread}"] .pager-n`);
         return Boolean(n && n.textContent.includes(`/ 19`));
       }, [THREAD]);
       const bAfter = await read("b-after", `${THREAD}${TURNS}`);
+      const bWrites = bLedger ? await writes(bBefore.rows.map((r) => r.id)) : null;
+      const bSame = bStamp.missing ? bStamp : await sameNodes();
+      note(`b nodes : ${bSame.turnsSame}/${bSame.turns} turns the same node, ${bSame.rowsSame}/${bSame.rows} rows still connected${bSame.replaced?.length ? ` - replaced [${bSame.replaced.join(",")}]` : ""}${bSame.rowLoss?.length ? ` - lost [${bSame.rowLoss.join(",")}]` : ""}`);
+      note(`b writes: ${bWrites ? `${bWrites.total} write(s) to the consoles he was reading${bWrites.maxPerFrame > 1 ? ` :: ${bWrites.detail.join(" ")}` : ""}` : "no ledger"}`);
       note(`b after : pager ${bAfter.pager} - offset ${bAfter.offset} - page [${bAfter.pageIds.join(",")}] - open [${bAfter.openIds.join(",")}] - window ${bAfter.windowY} - rows ${hsum(bAfter)} - cardDocTop ${bBefore.cardDocTop} -> ${bAfter.cardDocTop}`);
       note(`b above before: ${bBefore.above.join(" || ")}`);
       note(`b above after : ${bAfter.above.join(" || ")}`);
@@ -479,6 +658,14 @@ try {
       check(sameSet(bAfter.openIds, bBefore.openIds), "and every fold on the drawn page is as he left it", `open [${bAfter.openIds.join(",")}]`);
       check(bAfter.windowY === bBefore.windowY, "scrollTop does not move by a single pixel", `${bBefore.windowY} -> ${bAfter.windowY}`);
       check(bAfter.pinnedOut.join(",") === bBefore.pinnedOut.join(","), "no console is pinned or unpinned by it", `[${bBefore.pinnedOut.join(",")}] -> [${bAfter.pinnedOut.join(",")}]`);
+      check(Boolean(bSame && bSame.turns >= 3), "the watchdog turn still meets the page it landed on", bSame?.missing || `${bSame?.turns} unchanged turns left to compare`);
+      check(Boolean(bSame && bSame.turnsSame === bSame.turns), "no unchanged turn is re-rendered, the same node is handed back", bSame?.missing || `${bSame?.turnsSame}/${bSame?.turns} same node${bSame?.replaced?.length ? ` - ${bSame.replaced.join(",")}` : ""}`);
+      check(Boolean(bSame && bSame.rowsSame === bSame.rows), "and no row inside an unchanged console is replaced", bSame?.missing || `${bSame?.rowsSame}/${bSame?.rows} rows connected${bSame?.rowLoss?.length ? ` - ${bSame.rowLoss.join(",")}` : ""}`);
+      check(!bWrites || bWrites.maxPerFrame <= 1, "no console he was reading is written twice in one frame", bWrites ? `at most ${bWrites.maxPerFrame} in one frame, ${bWrites.total} write(s)` : "no ledger");
+      const bTopsAfter = new Map((bAfter.consoles || []).map((c) => [c.id, c.top]));
+      const bTopsSame = (bBefore.consoles || []).every((c) => !bTopsAfter.has(c.id) || bTopsAfter.get(c.id) === c.top);
+      note(`b tops  : ${(bBefore.consoles || []).map((c) => `${c.id}:${c.top}${bTopsAfter.has(c.id) ? `->${bTopsAfter.get(c.id)}` : " (paged away)"}`).join(" ")}`);
+      check(bTopsSame, "every console he was reading is exactly where he left it", (bBefore.consoles || []).map((c) => `${c.id}:${c.top}`).join(" "));
       await shot("04-watchdog-while-reading");
       await settle(19);
 
@@ -491,6 +678,8 @@ try {
       }, [THREAD]);
       await settled();
       const dBefore = await read("d-before", `${THREAD}${TURNS}`);
+      const dStamp = await stampCard();
+      const dLedger = await markWrites();
       await automated(19, "assistant-wake");
       await until("case d: the first automated turn is drawn", ([thread]) => {
         const n = document.querySelector(`.job[data-thread="${thread}"] .pager-n`);
@@ -503,6 +692,10 @@ try {
         return Boolean(n && n.textContent.includes(`/ 20`));
       }, [THREAD]);
       const dTwo = await read("d-two", `${THREAD}${TURNS}`);
+      const dWrites = dLedger ? await writes(dBefore.rows.map((r) => r.id)) : null;
+      const dSame = dStamp.missing ? dStamp : await sameNodes();
+      note(`d nodes : ${dSame.turnsSame}/${dSame.turns} turns the same node, ${dSame.rowsSame}/${dSame.rows} rows still connected${dSame.replaced?.length ? ` - replaced [${dSame.replaced.join(",")}]` : ""}`);
+      note(`d writes: ${dWrites ? `${dWrites.total} write(s) to the consoles he was reading` : "no ledger"}`);
       note(`d before: pager ${dBefore.pager} - window ${dBefore.windowY} - rows ${hsum(dBefore)} - heights [${dBefore.rows.map((r) => r.h).join(",")}]`);
       note(`d one   : pager ${dOne.pager} - window ${dOne.windowY} - rows ${hsum(dOne)} - heights [${dOne.rows.map((r) => r.h).join(",")}]`);
       note(`d two   : pager ${dTwo.pager} - window ${dTwo.windowY} - rows ${hsum(dTwo)} - heights [${dTwo.rows.map((r) => r.h).join(",")}]`);
@@ -516,8 +709,17 @@ try {
         `${hsum(dBefore)} -> ${hsum(dOne)} -> ${hsum(dTwo)}`,
       );
       check(dOne.cardH === dBefore.cardH && dTwo.cardH === dBefore.cardH, "so the card is exactly as tall", `${dBefore.cardH} -> ${dOne.cardH} -> ${dTwo.cardH}`);
+      check(Boolean(dSame && dSame.turnsSame === dSame.turns), "two automated turns in a row re-render no unchanged turn", dSame?.missing || `${dSame?.turnsSame}/${dSame?.turns} same node${dSame?.replaced?.length ? ` - ${dSame.replaced.join(",")}` : ""}`);
+      check(Boolean(dSame && dSame.rowsSame === dSame.rows), "and replace no row inside an unchanged console", dSame?.missing || `${dSame?.rowsSame}/${dSame?.rows} rows connected`);
+      check(!dWrites || dWrites.maxPerFrame <= 1, "and neither writes a console he was reading twice in one frame", dWrites ? `at most ${dWrites.maxPerFrame} in one frame, ${dWrites.total} write(s)` : "no ledger");
       await shot("05-two-automated-turns");
 
+      out.jitter = {
+        ownSendWrites: aWrites,
+        readingWrites: bWrites,
+        twoTurnWrites: dWrites,
+        nodes: { watchdog: bSame, twice: dSame },
+      };
       out.errors = (pageErrors || []).slice(0, 3);
       check(out.errors.length === 0, "no page error along the way", out.errors[0] || "clean");
     },
