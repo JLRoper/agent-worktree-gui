@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.229.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.229.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-938 releases from v0.1.0 (2026-10-20) to v1.229.3 (2026-12-04), 3281 commits between the tags. Every release is anchored by an
+939 releases from v0.1.0 (2026-10-20) to v1.229.4 (2026-12-03), 3285 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.229.4 — 2026-12-03 · 4 commits
+
+[`7a8ae53`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8ae53f0e2c7db4d359e5304b2e6766c9e6c28c) · [compare v1.229.3...v1.229.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.229.3...v1.229.4)
+
+### Fixed
+
+- fix(cleanup): rule 5 protects a turnover branch only while it is still a container ([`d28037d`](https://github.com/JLRoper/agent-worktree-gui/commit/d28037d088099afad586f7e54c8102dc755b07d0))
+- fix(cleanup): the plan, the page and the popup name a dead turnover container ([`8092984`](https://github.com/JLRoper/agent-worktree-gui/commit/8092984f626bf18808360a9a5788be6aec00b623))
+
+### Docs & tests
+
+- docs: render the changelog - 938 releases ([`18721ce`](https://github.com/JLRoper/agent-worktree-gui/commit/18721ce2847e07041c46f6b74490e7da25b15725))
+
+### Other
+
+- chore: 1.229.4 - the version this landing carries ([`7a8ae53`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8ae53f0e2c7db4d359e5304b2e6766c9e6c28c))
 
 ## v1.229.3 — 2026-12-04 · 2 commits
 
