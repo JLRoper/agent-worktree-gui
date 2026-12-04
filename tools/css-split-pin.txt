@@ -2461,12 +2461,12 @@
 @container (max-width:820px)|#as-initiatives .wave-field-title,#as-initiatives .wave-field-template,#as-initiatives .wave-form-error|grid-column:1 / -1;
 @container (max-width:820px)|#as-initiatives .wave-form|grid-template-columns:minmax(0,1fr) minmax(0,1fr);
 @container (min-width:1000px)|#as-initiatives .init-card .init-title|font-size:var(--tab-fs-display);
-@container (min-width:1000px)|#as-initiatives .init-card:not(.is-titlecard)|display:grid;grid-template-columns:minmax(0,66ch) minmax(320px,1fr);grid-template-areas:"head head" "desc side" "chips side" "waves waves" "notes notes" "links links" "assist assist" "hist hist";column-gap:var(--tab-s5);align-items:start;justify-content:start;
+@container (min-width:1000px)|#as-initiatives .init-card:not(.is-titlecard)|display:grid;grid-template-columns:minmax(0,66ch) minmax(320px,1fr);grid-template-areas:"head head" "desc side" "chips side" "form form" "waves waves" "notes notes" "links links" "assist assist" "hist hist";column-gap:var(--tab-s5);align-items:start;justify-content:start;
 @container (min-width:1000px)|#as-initiatives .init-card>.init-assistfold|grid-area:assist;
 @container (min-width:1000px)|#as-initiatives .init-card>.init-chips|grid-area:chips;
 @container (min-width:1000px)|#as-initiatives .init-card>.init-descfold,#as-initiatives .init-card>.init-desc|grid-area:desc;
 @container (min-width:1000px)|#as-initiatives .init-card>.init-desc|max-width:66ch;
-@container (min-width:1000px)|#as-initiatives .init-card>.init-form|grid-column:1 / -1;
+@container (min-width:1000px)|#as-initiatives .init-card>.init-form|grid-area:form;grid-column:1 / -1;
 @container (min-width:1000px)|#as-initiatives .init-card>.init-head|grid-area:head;
 @container (min-width:1000px)|#as-initiatives .init-card>.init-histfold|grid-area:hist;
 @container (min-width:1000px)|#as-initiatives .init-card>.init-linksfold|grid-area:links;
