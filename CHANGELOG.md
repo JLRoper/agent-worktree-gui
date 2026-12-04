@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.5.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.5.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-961 releases from v0.1.0 (2026-10-20) to v2.5.0 (2026-12-04), 3362 commits between the tags. Every release is anchored by an
+962 releases from v0.1.0 (2026-10-20) to v2.5.1 (2026-12-04), 3366 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.5.1 — 2026-12-04 · 4 commits
+
+[`30e0ef0`](https://github.com/JLRoper/agent-worktree-gui/commit/30e0ef046534e88e546515aa911f3bc61fb712c9) · [compare v2.5.0...v2.5.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.0...v2.5.1)
+
+### Fixed
+
+- fix(tests): the cut-receipt fixture carries the live run the cut lane reads ([`9cbb4dc`](https://github.com/JLRoper/agent-worktree-gui/commit/9cbb4dc7bdda6061c5728707e29f67a1893c2d5f))
+
+### Docs & tests
+
+- docs: render the changelog - 961 releases ([`19f2a5d`](https://github.com/JLRoper/agent-worktree-gui/commit/19f2a5de2f1e5f5cd60ed133b85d7e169d97c9f4))
+
+### Other
+
+- chore(css): re-pin the rule multiset for the clarify cards and the popup's choices ([`733f018`](https://github.com/JLRoper/agent-worktree-gui/commit/733f0182640de462a7cf56624f5d0e0b2ceca945))
+- chore: 2.5.1 - the version this landing carries ([`30e0ef0`](https://github.com/JLRoper/agent-worktree-gui/commit/30e0ef046534e88e546515aa911f3bc61fb712c9))
 
 ## v2.5.0 — 2026-12-04 · 3 commits
 
