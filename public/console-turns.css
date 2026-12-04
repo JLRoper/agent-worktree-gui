@@ -14,6 +14,19 @@
 
 /* a conversation: turns stacked top to bottom, reply box at the bottom */
 .turn { margin: 0; }
+/* CONTAINMENT ON THE ASSISTANT PANE'S CARDS (queue row 946).
+   Every turn in the docked Chat pane is its own box: a keystroke that grows the composer below the transcript
+   must not re-lay-out or repaint the turns above it. `contain: layout paint style` makes each turn's inside
+   independent of the pane's layout, and `content-visibility: auto` skips the paint and layout of a turn that is
+   outside the scrollport entirely. The remembered intrinsic size keeps the scrollbar at the height the turn had
+   when it was last drawn, so scrolling back up does not jump; 56px is the measured height of a folded turn, the
+   value a card wears before its first paint. Scoped to the pane's own transcript: the board's cards, a maximized card
+   and the subagent consoles are different surfaces and keep their layout. */
+.as-subpane[data-subpane="chat"] > .job > .job-body > .turn {
+  contain: layout paint style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
 /* The turns hang off a 2px rail under the card's title, so the transcript reads as content nested under the
    head rather than a sibling of it — the head is a title, the rail says where the body starts. It carries the
    run's state: violet while a turn is executing, slate when nothing is. */
