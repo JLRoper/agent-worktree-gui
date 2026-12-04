@@ -199,6 +199,9 @@ import { createHeldReplies } from "./lib/held-replies.js";
 // writes, built here for a turn the PANEL starts (a replayed hold has no page behind it to build them).
 import { inheritAttachments, inheritanceBlock } from "./lib/attachments.js";
 import { pickDock } from "./lib/assistant/config.js";
+// The two live-tree caps: the compiled defaults, the range the reader may set, and the one reading of a stored value.
+// The same module the cut refuses through, so the boot, the settings route and the refusal cannot disagree.
+import { TREE_CAP_PER_ASSISTANT, TREE_CAP_PER_BRANCH, treeCapOrDefault } from "./lib/spawn-check.js";
 // The per-assistant task queue's prefix, cut into routes/ (step 8 of docs/reports/module-map-2026-11-07.html). One
 // import and one row in the mount table: the module owns the routes and the wire shape, the Assistant owns the file
 // path and the read-modify-write, and this composition root only hands both of them the transport helpers.
@@ -601,6 +604,12 @@ async function loadConfig() {
   // `hideOlderThanDays` is NOT read: a file that still carries it keeps to the default (or its own chartTopCount),
   // never to "0", and the settings sentence names the ignored key so the reader can delete it.
   cfg.chartTopCount = chartTopCountFrom(cfg.chartTopCount);
+  // THE TWO LIVE-TREE CAPS (Settings > Board). The compiled numbers are the defaults; a stored value in config.json is
+  // the reader's own. A hand-edited value that is not a whole number in range falls back to the default rather than to
+  // 0, for the same reason the age threshold does: a typo must never stop every cut, and it must never remove the cap.
+  // The settings route refuses a bad value by name before it is stored, so this path is for a file edited by hand.
+  cfg.treeCapPerAssistant = treeCapOrDefault(cfg.treeCapPerAssistant, TREE_CAP_PER_ASSISTANT);
+  cfg.treeCapPerBranch = treeCapOrDefault(cfg.treeCapPerBranch, TREE_CAP_PER_BRANCH);
   cfg.hideOlderDaysIgnored = Object.prototype.hasOwnProperty.call(cfg, "hideOlderThanDays");
   // Which of the worktree chart's columns are drawn, also server-side and for the same reason: the reader can hide a
   // column in any browser and every one of them draws the same chart. The stored value is the columns to HIDE, so a
@@ -3201,6 +3210,12 @@ const settingsOut = () => ({
   // presence, so the settings sentence can name it instead of ignoring the reader's file in silence.
   chartTopCount: config.chartTopCount,
   hideOlderDaysIgnored: config.hideOlderDaysIgnored === true,
+  // The two live-tree caps a SPAWN is refused on (Settings > Board). They travel with every snapshot for the same
+  // reason the collapse cascade does: the page paints the numbers and says which cap would refuse a cut, and a tab
+  // opened before the reader moved one has to agree with the file. The cut reads the same two keys from config on
+  // every check, so a save is in force for the very next SPAWN.
+  treeCapPerAssistant: config.treeCapPerAssistant,
+  treeCapPerBranch: config.treeCapPerBranch,
   // The chart's hidden columns travel with every snapshot for the same reason the age threshold does: the table's
   // header and rows are built from this list, and a page that opened before the setting moved has to agree with it.
   hiddenColumns: config.hiddenColumns,

@@ -33,6 +33,7 @@
 //   POST /api/settings/initiative-tier    {tier} - how often a change to an initiative asks the reader: all, remove, own, none.
 //   POST /api/settings/initiative-order   {mode} - the order the Initiatives tab draws in: recency (sort on entry) or position.
 //   POST /api/settings/chart-top          {count} - how many trees a project's chart draws before its arrow.
+//   POST /api/settings/tree-caps          {perAssistant?, perBranch?} - the live-tree caps a SPAWN is refused on.
 //   POST /api/settings/collapse-after     {seconds} - how long a collapsed parent keeps its children's folds.
 //   GET  /api/settings/prompt-budget    the prompt's sections, caps and the three turns the Prompt tab draws.
 //   POST /api/settings/general            {threads?, worktreeSeconds?, briefingBudgetChars?} - the scan knobs.
@@ -67,6 +68,9 @@ import { matrixBlock, matrixPatchFrom } from "../lib/matrix-bridge.js";
 import { readSkillsIndexCached } from "../lib/skills.js";
 import { readPermissions } from "../lib/gateway-permissions.js";
 import { chartColumnsFrom } from "../lib/chart-columns.js";
+// The live-tree caps' range and the one reading of a stored value. The same module the cut refuses through, so a
+// number this route accepts is the number the next SPAWN meets.
+import { TREE_CAP_MIN, TREE_CAP_MAX, treeCapSettingOf } from "../lib/spawn-check.js";
 // The initiative permission tier: the four levels, the value a save may write, and the row the Settings select draws.
 import { INITIATIVE_TIERS, initiativeTierFrom, initiativeTierInfo } from "../lib/initiative-permissions.js";
 import { INITIATIVE_ORDER_MODES, initiativeOrderModeFrom, initiativeOrderModeInfo } from "../lib/initiative-view-order.js";
@@ -776,6 +780,72 @@ export function createSettingsRoutes({
       dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, seconds, settings: settingsOut() });
+      return true;
+    }
+
+    // THE TWO LIVE-TREE CAPS a SPAWN is refused on (Settings > Board). Both default to the compiled numbers
+    // (lib/spawn-check.js), so a panel that has never touched this row behaves exactly as it did before the row
+    // existed. The numbers live in this panel's config.json, so they survive a restart and apply to every browser,
+    // and they are written onto the LIVE config object here: `Assistant#cutCapCheck` reads them on every cut, so the
+    // very next SPAWN meets the new number without a restart.
+    //
+    // A value that is not a whole number inside the range is REFUSED BY NAME rather than clamped or silently
+    // defaulted: the reader typed it, and a cap that quietly does something other than what the box says is worse
+    // than one that says no. Both halves are validated before either is written, so a request naming a good
+    // perAssistant and a bad perBranch stores nothing.
+    if (route === "/api/settings/tree-caps" && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req).catch(() => ({}));
+      const asked = ["perAssistant", "perBranch"].filter((key) => body[key] !== undefined);
+      if (!asked.length) {
+        sendJson(res, 400, {
+          error: "pass perAssistant (live trees per assistant) or perBranch (live child trees per turnover branch)",
+        });
+        return true;
+      }
+      const patch = {};
+      if (body.perAssistant !== undefined) {
+        const n = treeCapSettingOf(body.perAssistant);
+        if (n === null) {
+          sendJson(res, 400, {
+            error: `the live trees per assistant must be a whole number between ${TREE_CAP_MIN} and ${TREE_CAP_MAX} - got ${JSON.stringify(body.perAssistant)}`,
+          });
+          return true;
+        }
+        patch.treeCapPerAssistant = n;
+      }
+      if (body.perBranch !== undefined) {
+        const n = treeCapSettingOf(body.perBranch);
+        if (n === null) {
+          sendJson(res, 400, {
+            error: `the live child trees per turnover branch must be a whole number between ${TREE_CAP_MIN} and ${TREE_CAP_MAX} - got ${JSON.stringify(body.perBranch)}`,
+          });
+          return true;
+        }
+        patch.treeCapPerBranch = n;
+      }
+      try {
+        await patchPanelConfig(patch);
+      } catch (e) {
+        sendJson(res, 500, { error: `could not write config.json: ${String((e && e.message) || e)}` });
+        return true;
+      }
+      if (patch.treeCapPerAssistant !== undefined) config.treeCapPerAssistant = patch.treeCapPerAssistant;
+      if (patch.treeCapPerBranch !== undefined) config.treeCapPerBranch = patch.treeCapPerBranch;
+      const said = [];
+      if (patch.treeCapPerAssistant !== undefined) said.push(`${patch.treeCapPerAssistant} live tree${patch.treeCapPerAssistant === 1 ? "" : "s"} per assistant`);
+      if (patch.treeCapPerBranch !== undefined) said.push(`${patch.treeCapPerBranch} live child tree${patch.treeCapPerBranch === 1 ? "" : "s"} per turnover branch`);
+      log(`tree caps: ${said.join(" · ")} - a cut past either one is refused with that number`);
+      broadcast({ type: "settings", settings: settingsOut() });
+      sendJson(res, 200, {
+        ok: true,
+        treeCapPerAssistant: config.treeCapPerAssistant,
+        treeCapPerBranch: config.treeCapPerBranch,
+        settings: settingsOut(),
+      });
       return true;
     }
 
