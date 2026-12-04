@@ -1785,6 +1785,12 @@ function cleanupRowHtml(name, row) {
   const answered = Boolean(row.result);
   const why = String(row.result?.why || row.reason || "");
   const branch = row.branch ? `<code>${esc(row.branch)}</code>` : `<span class="dimmer">no branch</span>`;
+  // A turnover container is the ref the fleet's name rule reserves for one feature's roll-up. The plan sets this
+  // whenever the row IS one - kept or dropped - so a drop of the reader's own dead 2026-11-29 containers reads as
+  // such rather than as an ordinary branch that happened to be landed.
+  const container = row.turnoverContainer === true
+    ? `<span class="cleanup-container dimmer" data-cleanup-container="1" title="a turnover container: no worktree row was cut from it, and main already carries every commit it holds">turnover container</span>`
+    : "";
   // While another cleanup action runs, the per-row call is not pressable either: the drop-all removes one row at a
   // time through this same route, and a row's own press would join it.
   const frozen = cleanupDropAllBusy(name) ? ' disabled aria-disabled="true"' : "";
@@ -1800,6 +1806,7 @@ function cleanupRowHtml(name, row) {
         <span class="cleanup-name mono" title="${esc(row.path || "")}">${esc(cleanupTreeName(row))}</span>
         <span class="cleanup-branch">${branch}</span>
         <span class="cleanup-verdict v-${esc(verdict)}">${esc(verdict)}</span>
+        ${container}
         ${merge}
         <span class="cleanup-why dimmer" title="${esc(why)}">${esc(why)}</span>
         ${button}

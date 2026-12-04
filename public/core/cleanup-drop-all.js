@@ -18,7 +18,8 @@
 //   dropAllCount           the number on the button, which must equal the drop rows and nothing else
 //   dropAllLabel           "drop all 41 suggested", or "nothing to drop"
 //   dropAllDisabled        at zero, and while another cleanup action is running
-//   dropAllConfirmText     the sentence the confirm shows: the exact count, and the classes it will not touch
+//   dropAllConfirmText     the sentence the confirm shows: the exact count, the classes it will not touch, and how
+//                          many of the drops are dead turnover containers
 //   confirmAgainstFresh    the plan the confirm was written from, re-checked against the read taken at press time:
 //                          a row that is no longer labelled drop is REFUSED with the fresh plan's own reason, and a
 //                          row that only the fresh read calls drop is not acted on (nobody confirmed it)
@@ -135,10 +136,21 @@
   }
 
   /**
+   * How many of the rows this button would drop are TURNOVER CONTAINERS. A container is a ref the fleet's rule
+   * reserves for one feature's roll-up, and the plan only calls one dead when no worktree row was cut from it and main
+   * already carries its commits. The confirm names them because "drop all 41 suggested" must not silently include the
+   * reader's own feature containers alongside ordinary landed branches.
+   */
+  function containerCount(rows) {
+    return suggestedDropRows(rows).filter((row) => row && row.turnoverContainer === true).length;
+  }
+
+  /**
    * The confirm's sentence. It states the exact count and names every class the run will not touch, so a reader can
    * check the arithmetic before pressing: the drop count plus the excluded counts is every row on the plan.
    *
    * "41 worktrees will be removed; 3 merge rows, 2 keep rows and 1 left-alone row are not touched."
+   * "12 worktrees will be removed; ... 4 of them are turnover containers with no child row and no unlanded work."
    */
   function dropAllConfirmText(rows) {
     const n = dropAllCount(rows);
@@ -149,10 +161,14 @@
     if (c.skip) parts.push(plural(c.skip, "left-alone row", "left-alone rows"));
     if (c.unlabelled) parts.push(plural(c.unlabelled, "unlabelled row", "unlabelled rows"));
     const removed = n ? `${plural(n, "worktree", "worktrees")} will be removed` : "no worktree will be removed";
-    if (!parts.length) return `${removed}; every row on the plan carries the drop label.`;
+    const containers = containerCount(rows);
+    const tail = containers
+      ? ` ${containers} of them ${containers === 1 ? "is a turnover container" : "are turnover containers"} with no worktree row cut from it and no unlanded work.`
+      : "";
+    if (!parts.length) return `${removed}; every row on the plan carries the drop label.${tail}`;
     const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
     const excluded = c.merge + c.keep + c.skip + c.unlabelled;
-    return `${removed}; ${list} ${excluded === 1 ? "is" : "are"} not touched.`;
+    return `${removed}; ${list} ${excluded === 1 ? "is" : "are"} not touched.${tail}`;
   }
 
   /**
@@ -277,6 +293,7 @@
     dropAllTitle,
     dropAllDisabled,
     dropAllConfirmText,
+    containerCount,
     confirmAgainstFresh,
     dropAllNote,
     runDropAll,
