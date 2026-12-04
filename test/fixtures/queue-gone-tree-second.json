@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "nextId": 3,
+  "tasks": [
+    {
+      "id": 1,
+      "title": "another assistant's row on a deleted tree",
+      "state": "done",
+      "worktree": "C:/fixtures/trees/second-assistant-gone",
+      "reason": "landed"
+    },
+    {
+      "id": 2,
+      "title": "another assistant's row that still has its tree",
+      "state": "parked",
+      "worktree": "keep-tree",
+      "reason": "waiting on the reader"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "nextId": 12,
+  "tasks": [
+    {
+      "id": 1,
+      "title": "a done row whose tree was deleted by hand",
+      "state": "done",
+      "worktree": "C:/fixtures/trees/pruned-done",
+      "reason": "PR reads MERGED (squash, 1 commit)",
+      "threads": ["t1"],
+      "runId": "run_1",
+      "files": ["lib/a.js"]
+    },
+    {
+      "id": 2,
+      "title": "a parked row whose tree was deleted by hand",
+      "state": "parked",
+      "worktree": "C:/fixtures/trees/pruned-parked",
+      "reason": "WAITING ON THE READER",
+      "threads": ["t2"]
+    },
+    {
+      "id": 3,
+      "title": "a row whose tree still exists",
+      "state": "running",
+      "worktree": "keep-tree",
+      "reason": "",
+      "threads": ["t3"],
+      "runId": "run_3"
+    },
+    {
+      "id": 4,
+      "title": "a row with a live thread on a gone path",
+      "state": "running",
+      "worktree": "C:/fixtures/trees/live-thread",
+      "threads": ["live-thread"],
+      "runId": "run_4"
+    },
+    {
+      "id": 5,
+      "title": "a row whose run id is a live job",
+      "state": "running",
+      "worktree": "C:/fixtures/trees/live-run",
+      "threads": ["t5"],
+      "runId": "run_5"
+    },
+    {
+      "id": 6,
+      "title": "a row whose tree a live job holds by cwd",
+      "state": "done",
+      "worktree": "C:/fixtures/trees/live-cwd",
+      "threads": ["t6"]
+    },
+    {
+      "id": 7,
+      "title": "a queued row that never had a tree",
+      "state": "queued",
+      "worktree": null
+    },
+    {
+      "id": 8,
+      "title": "a gone path whose only job is finished",
+      "state": "done",
+      "worktree": "C:/fixtures/trees/finished-job",
+      "threads": ["t8"],
+      "runId": "run_8",
+      "reason": "closed by the panel"
+    },
+    {
+      "id": 9,
+      "title": "a done row still on a live thread",
+      "state": "done",
+      "worktree": "C:/fixtures/trees/live-thread-done",
+      "threads": ["t9"]
+    }
+  ]
+}
