@@ -277,7 +277,9 @@ try {
             await page.locator(`[data-wave-id="${FLIP}"]`).screenshot({ path: path.join(SHOTS, `${slug}-open.png`) });
             await page.locator(`[data-wave-id="${PROOF}"]`).screenshot({ path: path.join(SHOTS, `${slug}-folded.png`) });
             await page.locator('[data-init-waves="init_sso"]').screenshot({ path: path.join(SHOTS, `${slug}-lane.png`) });
-            return { col, flip, proof, retire, health: { pageErrors: [...pageErrors], consoleErrors: [...consoleErrors] }, shots: { open: path.join(SHOTS, `${slug}-open.png`), folded: path.join(SHOTS, `${slug}-folded.png`), lane: path.join(SHOTS, `${slug}-lane.png`) } };
+            // The ledger names the shots RELATIVELY: it is committed beside them, and a drive-letter path is a folder
+            // on one machine that no reader can open.
+            return { col, flip, proof, retire, health: { pageErrors: [...pageErrors], consoleErrors: [...consoleErrors] }, shots: { open: `${slug}-open.png`, folded: `${slug}-folded.png`, lane: `${slug}-lane.png` } };
           },
           {
             viewport: { width: 1400, height: 1000 },
