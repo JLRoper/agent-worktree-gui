@@ -14,9 +14,11 @@
 //                                        primary checkout to the merged tip, run tools/land.mjs there, and confirm
 //                                        `tools/changelog.mjs --check` reads current
 //   node tools/land-pr.mjs --check       judge only: read the PR and the primary checkout, say whether the command
-//                                        would merge, and where the checkout stands. Reads GitHub's own mergeable and
-//                                        mergeStateStatus and refuses CONFLICTING, DIRTY and UNKNOWN by name. Writes
-//                                        and merges nothing.
+//                                        would merge, and read the record a landing leaves - a MERGED PR whose
+//                                        checkout carries the merge and whose changelog is current is DONE, and a
+//                                        merged one whose render is missing fails by name. Reads GitHub's own
+//                                        mergeable and mergeStateStatus and refuses CONFLICTING, DIRTY and UNKNOWN
+//                                        by name. Writes and merges nothing.
 //
 // The refusals all happen BEFORE the merge, which is the property that makes this safe to run: a primary checkout
 // on another branch, a checkout carrying tracked changes, a checkout with commits the base does not have, a PR
@@ -428,9 +430,27 @@ function failureLine(e) {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-  const named = lines.find((line) => /^(?:[A-Za-z_$][\w.$]*Error:|land:|changelog:|fatal:)/.test(line));
+  const named = lines.find((line) => /^(?:(?:[A-Za-z_$][\w.$]*)?Error:|land:|changelog:|fatal:)/.test(line));
   const picked = named || lines[0] || String((e && e.message) || e || "").split("\n")[0] || "unknown error";
-  return plainDash(picked.replace(/^(?:land|changelog):\s*/, ""));
+  return plainDash(picked.replace(/^(?:land|changelog):\s*/, "").replace(/^Error:\s*/, ""));
+}
+
+// A step after the merge, run through one boundary. THE MERGE CANNOT BE UNDONE, so nothing in the post-merge half
+// may leave this process as a stack trace: a thrown step is reported in one line naming the step and what it said,
+// which is the difference between an operator who knows whether the landing was good and one who cannot tell.
+// `stop` marks the steps the rest of the landing cannot live without; the others are reported and the landing
+// carries on, because a step the next one repeats (the tag move lives in tools/land.mjs too) must not cost the
+// render.
+function postMergeStep({ name, mergeCommit, stop = false }, fn) {
+  try {
+    return { ok: true, value: fn() };
+  } catch (e) {
+    const said = failureLine(e);
+    const at = mergeCommit ? ` at ${short(mergeCommit)}` : "";
+    const again = stop ? "; the merge cannot be undone, so fix the cause and run npm run land:pr again" : "";
+    console.error(`land-pr: ${name} failed after the merge landed${at} - ${said}${again}`);
+    return { ok: false, error: said };
+  }
 }
 
 // The line that names the changelog's state, taken from what `tools/land.mjs --check` printed: its file line when
@@ -483,8 +503,9 @@ const USAGE = [
   "  the primary checkout, move the release's tag onto the commit the merge produced, render CHANGELOG.md at the merged tip through",
   "  tools/land.mjs's incremental path, and confirm the check.",
   "  <pr>        the pull request number or URL; omit it for the pull request of the current branch",
-  "  --check     judge only: read the PR, GitHub's mergeable/mergeStateStatus and the primary checkout, say what",
-  "              would happen and which number the landing would move to, touch nothing",
+  "  --check     judge only: read the PR, GitHub's mergeable/mergeStateStatus, the primary checkout and the",
+  "              changelog, and say what the landing's record is - done when the merge is carried and the render is",
+  "              current, not done when the render is owed. Touch nothing",
   "  --base      the base branch this landing lands (default main)",
 ];
 
@@ -503,6 +524,11 @@ function ghView(gh, pr) {
   ];
   return readPullRequest(gh(args));
 }
+
+// The merge this process has already made, or null. Set the moment the PR reads MERGED, and read by the CLI's
+// last-resort handler below: BEFORE a merge a stack trace is the honest report, and AFTER one it is the report that
+// leaves an operator unable to tell a good landing from a broken one.
+let landedMerge = null;
 
 function main(argv) {
   let opt;
@@ -772,17 +798,15 @@ function main(argv) {
   }
 
   const mergeCommit = pr.mergeCommit || null;
+  landedMerge = mergeCommit;
   console.log(`land-pr: PR #${pr.number} is MERGED${mergeCommit ? ` - merge commit ${mergeCommit.slice(0, 7)}` : ""}${mergedVia === "squash" ? " via squash" : ""}`);
 
   // The fetch that makes the fast-forward a move to the MERGED tip: the merge the line above reports produced the
   // commit this fetch now sees. It happens before the tree proof, which needs the merged commit locally.
-  try {
-    git(primary, ["fetch", "--prune", remote, base]);
-  } catch (e) {
-    console.error(`land-pr: the fetch of the merged tip failed - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
-    console.error("land-pr: the merge HAS happened; the render is owed. Resolve the fetch, then run npm run land there.");
-    return 1;
-  }
+  const fetched = postMergeStep({ name: "the fetch of the merged tip", mergeCommit, stop: true }, () =>
+    git(primary, ["fetch", "--prune", remote, base]),
+  );
+  if (!fetched.ok) return 1;
 
   // The proof that the merge carried the branch whole, made BEFORE the primary checkout moves. A rebase or a squash
   // re-creates the branch's content on a new commit, so tree equality is the only surviving evidence: the merged
@@ -813,21 +837,19 @@ function main(argv) {
     console.log(`land-pr: ${proof.why}`);
   }
 
-  try {
+  const fastForwarded = postMergeStep({ name: "the fast-forward", mergeCommit, stop: true }, () => {
     const before = git(primary, ["rev-parse", "HEAD"]);
     git(primary, ["merge", "--ff-only", baseRef]);
-    const after = git(primary, ["rev-parse", "HEAD"]);
-    console.log(`land-pr: ${primary} fast-forwarded ${before.slice(0, 7)} -> ${after.slice(0, 7)}`);
-    if (mergeCommit && after !== mergeCommit) {
-      console.log(
-        `land-pr: note - ${baseRef} is at ${after.slice(0, 7)}, past the merge commit ${mergeCommit.slice(0, 7)}; ` +
-          `the render is made at the tip, which names every release that landed before it`,
-      );
-    }
-  } catch (e) {
-    console.error(`land-pr: the fast-forward failed - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
-    console.error("land-pr: the merge HAS happened; the render is owed. Resolve the checkout, then run npm run land there.");
-    return 1;
+    return { before, after: git(primary, ["rev-parse", "HEAD"]) };
+  });
+  if (!fastForwarded.ok) return 1;
+  const { before, after } = fastForwarded.value;
+  console.log(`land-pr: ${primary} fast-forwarded ${before.slice(0, 7)} -> ${after.slice(0, 7)}`);
+  if (mergeCommit && after !== mergeCommit) {
+    console.log(
+      `land-pr: note - ${baseRef} is at ${after.slice(0, 7)}, past the merge commit ${mergeCommit.slice(0, 7)}; ` +
+        `the render is made at the tip, which names every release that landed before it`,
+    );
   }
 
   // The anchor. A rebase merge re-creates the branch's bump commit, so the tag `version.mjs apply` put on the
@@ -841,40 +863,38 @@ function main(argv) {
     for (const line of res.notes) console.log(`land-pr: ${line}`);
     if (!res.ok) console.error(`land-pr: the release tag did not move - ${res.error}`);
   };
-  let tag = moveTag();
-  sayTag(tag);
+  // The tag move is NOT a stopping step: tools/land.mjs runs the same move after its render, so a tag step that
+  // throws here is reported and the render runs anyway. That is the order that keeps the anchor and the file both
+  // reachable when one of the two steps is having a bad day.
+  const anchored = postMergeStep({ name: "the release tag move", mergeCommit }, moveTag);
+  let tag = anchored.ok ? anchored.value : { ok: false, error: anchored.error, notes: [], version: null, commit: null };
+  if (anchored.ok) sayTag(tag);
 
   // The render. tools/land.mjs is the whole of it: the incremental path, one CHANGELOG.md commit, the docs-only
   // push, its own re-render proof. Run it here rather than reimplementing it, and echo what it said.
-  let landOut;
-  try {
-    landOut = run(process.execPath, [path.join(primary, "tools", "land.mjs"), "--no-fetch"], { cwd: primary, timeout: 600000 });
-  } catch (e) {
-    const text = `${e.stdout || ""}${e.stderr || ""}`.trim();
-    if (text) for (const line of text.split("\n")) console.error(`  land: ${line}`);
-    console.error("land-pr: the merge landed, but the render did not - the tip is red and this is the failure a follow-up row must not be left to find");
-    return 1;
-  }
+  const rendered = postMergeStep({ name: "the changelog render", mergeCommit, stop: true }, () =>
+    run(process.execPath, [path.join(primary, "tools", "land.mjs"), "--no-fetch"], { cwd: primary, timeout: 600000 }),
+  );
+  if (!rendered.ok) return 1;
+  const landOut = rendered.value;
   for (const line of landOut.split("\n").filter(Boolean)) console.log(`  ${line}`);
 
   // The check, in the check's own words: `changelog --check` against the tree that was just pushed.
-  let count = null;
-  try {
-    const checkOut = run(process.execPath, [path.join(primary, "tools", "changelog.mjs"), "--check"], { cwd: primary, timeout: 600000 });
-    count = releaseCount(checkOut);
-    for (const line of checkOut.split("\n").filter(Boolean)) console.log(`  ${line}`);
-  } catch (e) {
-    const text = `${e.stdout || ""}${e.stderr || ""}`.trim();
-    if (text) for (const line of text.split("\n")) console.error(`  ${line}`);
-    console.error("land-pr: the render was pushed but `changelog --check` is still red - do not report this landing as finished");
-    return 1;
-  }
+  const checked = postMergeStep({ name: "the changelog check after the render was pushed", mergeCommit, stop: true }, () =>
+    run(process.execPath, [path.join(primary, "tools", "changelog.mjs"), "--check"], { cwd: primary, timeout: 600000 }),
+  );
+  if (!checked.ok) return 1;
+  const checkOut = checked.value;
+  let count = releaseCount(checkOut);
+  for (const line of checkOut.split("\n").filter(Boolean)) console.log(`  ${line}`);
   if (count === null) count = releaseCount(landOut);
 
   // tools/land.mjs runs the same step on the same tree, so a first attempt that lost its push may already have
   // been repaired by the render it just made. Ask again rather than reporting an anchor the second pass fixed.
   if (!tag.ok) {
-    tag = moveTag();
+    const retried = postMergeStep({ name: "the release tag move", mergeCommit }, moveTag);
+    if (!retried.ok) return 1;
+    tag = retried.value;
     sayTag(tag);
     if (!tag.ok) {
       console.error(
@@ -893,5 +913,20 @@ function main(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // The last resort, and the reason it exists: a landing that reached its merge must never end as a bare stack
+  // trace. Every post-merge step already runs through postMergeStep, which reports one line naming the step; this
+  // catches what is left (a fault in this file itself, or in a line added later) and reports the same way. Before
+  // the merge the stack is printed, because there the trace is the honest report of a tool that did not run.
+  process.on("uncaughtException", (e) => {
+    if (!landedMerge) {
+      console.error(e && e.stack ? e.stack : String(e));
+      process.exit(1);
+    }
+    console.error(
+      `land-pr: the landing stopped at an unexpected failure after the merge landed at ${short(landedMerge)} - ${failureLine(e)}; ` +
+        "the merge cannot be undone, so run npm run land:pr again once the cause is fixed",
+    );
+    process.exit(1);
+  });
   process.exit(main(process.argv.slice(2)));
 }

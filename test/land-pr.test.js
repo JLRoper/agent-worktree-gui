@@ -448,6 +448,46 @@ test("--check refuses a CONFLICTING PR by the field it read, before any merge is
   }
 });
 
+test("a post-push step that throws reports one sentence naming it, and leaves the tree and main where the merge left them", () => {
+  const box = sandbox();
+  try {
+    // The render step throws where nothing in tools/land.mjs catches it: a stand-in that fails on its first line,
+    // committed on main so it is the tree's own state rather than an edit the landing would refuse. This is the
+    // shape a transient fault takes inside a step the landing depends on, and the one the command must never answer
+    // with a stack trace once the merge has happened.
+    writeFileSync(path.join(box.work, "tools", "land.mjs"), 'throw new Error("the stand-in render cannot read the tag ledger");\n', "utf8");
+    git(box.work, ["commit", "-q", "-am", "test: the render step stands in with a throwing script"]);
+    git(box.work, ["push", "-q", "origin", "main"]);
+    // The branch is behind that commit now, and the stand-in host pushes the branch to main: rebase it onto the
+    // stand-in so the merge stays the fast-forward a rebase merge is.
+    git(box.linked, ["rebase", "-q", "main"]);
+    git(box.linked, ["push", "-q", "--force", "origin", "feature"]);
+    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+
+    // ONE sentence, naming the step, the merge commit and what the step said.
+    const named = text.split("\n").filter((l) => l.includes("land-pr: the changelog render failed after the merge landed"));
+    assert.equal(named.length, 1, text);
+    assert.match(
+      named[0],
+      /^land-pr: the changelog render failed after the merge landed at [0-9a-f]{7} - the stand-in render cannot read the tag ledger; the merge cannot be undone, so fix the cause and run npm run land:pr again$/,
+    );
+    // No stack, and no echo of the source line that threw: the frames are what made a good landing unreadable.
+    assert.doesNotMatch(text, /^\s+at /m, text);
+    assert.doesNotMatch(text, /throw new Error\(/, text);
+
+    // Nothing after the merge moved: main is the merge commit, the checkout is clean on it, and no render commit
+    // was made on top of it. "The tree and main as they are" is the assertion, not a hope.
+    const head = git(box.work, ["rev-parse", "HEAD"]);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), head);
+    assert.equal(git(box.work, ["log", "-1", "--format=%s"]), "feat: the capability this landing carries, and its version");
+    assert.equal(git(box.work, ["status", "--porcelain", "-uno"]), "");
+  } finally {
+    box.done();
+  }
+});
+
 test("--check reads a freshly landed tree as done: the render the landing just pushed is current, not owed", () => {
   const box = sandbox();
   try {
