@@ -213,11 +213,17 @@ function readBox(box) {
 
 function writeBox(box, text) {
   if (!box) return;
+  const s = String(text == null ? "" : text);
   if (box.tagName === "TEXTAREA" || box.tagName === "INPUT") {
-    box.value = String(text == null ? "" : text);
+    // A write that would put back the value already there is not made: it costs the caret and the engine's own
+    // spacing, and a repaint that has nothing to restore must not touch the box the reader is typing in.
+    if (String(box.value == null ? "" : box.value) === s) return;
+    box.value = s;
     return;
   }
-  const s = String(text == null ? "" : text);
+  // The same rule for a contenteditable, read through the one reader so a chip and a NBSP compare as the text
+  // they mean.
+  if (readBox(box) === s) return;
   // A box with content is always ending its content here, so its last spaces go back non-breaking.
   if (!s) box.replaceChildren(); // empty, not a lone empty text node: the placeholder is drawn on :empty
   else box.replaceChildren(document.createTextNode(holdSpaces(s, { end: true })));

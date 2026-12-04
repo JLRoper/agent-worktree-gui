@@ -4030,8 +4030,51 @@ function growReplyBox(box) {
   }
 }
 
+// THE KEYSTROKE PATH'S ONLY SCHEDULER. A key that changes a composer does the minimum synchronously: the browser
+// has already put the character in and moved the caret, and the draft map is written beside it so a repaint in the
+// same tick still hands the words back. Everything that READS LAYOUT - the autosize measure, the tail follow and
+// the scroll correction - is coalesced here into ONE animation frame per box, so a burst of keys pays one measure
+// per frame instead of one forced reflow per key. The frame is dropped when the box has been rebuilt (a detached
+// node has no height to set), and a box whose serialized text is the same length as the last measure is skipped:
+// the height can only change when the text did.
+const boxGrowFrames = new WeakMap();
+function scheduleGrowBox(box) {
+  if (!box || boxGrowFrames.has(box)) return;
+  const id = requestAnimationFrame(() => {
+    boxGrowFrames.delete(box);
+    if (!box.isConnected) return;
+    if (box.dataset.grownFor === String(readBox(box).length)) return;
+    growReplyBox(box);
+  });
+  boxGrowFrames.set(box, id);
+}
+
+// One animation frame after the caret moves, for the boxes that are added to the page without going through a
+// card rebuild: the assistant pane's own composer and the intro box. Idempotent, and it only ever ADDS a listener
+// to the node it is given, so a repaint that replaces the node cannot leave a key unbound - the next focus binds
+// the new one, and restoreTyping binds every box a rebuild draws.
+function bindReplyBoxKeys(box) {
+  if (!box || box.__replyKeysBound) return;
+  box.__replyKeysBound = true;
+  box.addEventListener("keydown", (e) => {
+    void onReplyBoxKey(e, box);
+  });
+}
+document.addEventListener(
+  "focusin",
+  (e) => {
+    const box = e.target && e.target.closest ? e.target.closest(".reply-box") : null;
+    if (box) bindReplyBoxKeys(box);
+  },
+  true,
+);
+
+
 function restoreTyping(root, typing) {
   for (const box of root.querySelectorAll(".reply-box[data-reply]")) {
+    // A rebuilt box is a NEW node: bind its own key listener here, so Enter and Ctrl+Enter are live on the box
+    // the reader is looking at before it can take focus.
+    bindReplyBoxKeys(box);
     const draft = state.replyDrafts[box.dataset.reply];
     // A rebuild hands back an empty box, so what it comes back as is decided here and nowhere else: the
     // chip model the panel holds for this draft, else the draft's own text, else what this tab mirrored
@@ -8028,10 +8071,11 @@ function onHeaderDoubleClick(e) {
 document.addEventListener("dblclick", onHeaderDoubleClick);
 // ---- end focus mode
 
-// The reply and spawn boxes grow a line at a time as the draft gets longer.
+// The reply and spawn boxes grow a line at a time as the draft gets longer. The measure is scheduled into one
+// animation frame (scheduleGrowBox), never run inside the input event: a forced reflow per key is the lag.
 document.addEventListener("input", (e) => {
   const box = e.target?.closest?.(".reply-box, #job-prompt");
-  if (box) growReplyBox(box);
+  if (box) scheduleGrowBox(box);
 });
 
 // A narrower window means fewer characters per line and more wrapped lines: re-measure what has content.
@@ -8195,6 +8239,22 @@ document.addEventListener("keydown", async (e) => {
   }
   const box = e.target.closest && e.target.closest(".reply-box");
   if (!box) return;
+  // A box that carries its own listener answers its keys there and this handler stays out of its way: the two
+  // must never both act on one press.
+  if (box.__replyKeysBound) return;
+  void onReplyBoxKey(e, box);
+});
+
+// A keystroke in a composer. It is registered on the BOX itself (bindReplyBoxKeys) as well as here, so a repaint
+// that replaces the node cannot leave Enter or Ctrl+Enter unbound - the bound node answers its own keys and this
+// document-level handler is the net for a box that was drawn before the binding ran.
+//
+// THE SYNCHRONOUS PART IS THE WHOLE COST. For an ordinary character this function is not even called: the browser
+// inserts the text and moves the caret itself, and the `input` listener writes the draft and schedules one frame.
+// For the keys below nothing reads layout and nothing awaits the network except the deliberate Send/Queue/Steer
+// presses, which are the reader asking for a turn and not a keystroke the box has to show.
+async function onReplyBoxKey(e, box) {
+  if (!box) return;
   // A box with a press IN FLIGHT is closed, and no key here is a gesture on it: the guard is the same one
   // queueReplyFromBox asks, so the keyboard cannot reach a state the button refuses. A HELD reply no longer closes
   // the box - the next message is typed there and held as its own entry - so only the press's own flight can put a
@@ -8204,66 +8264,77 @@ document.addEventListener("keydown", async (e) => {
   // (Down) of the text, so the arrows still move the caret inside a multi-line reply. The text AND the caret
   // are measured the way readBox measures them, so a chip counts as the text it swallowed and the arrows
   // behave exactly as they do in a box of the same text typed by hand.
-  // A box still showing a recalled entry keeps walking, with the caret wherever the recall left it; a box the
-  // reader has typed into only steps at the very start (Up) or the very end (Down), so the arrows stay usable
-  // inside a multi-line reply.
-  const nav = state.replyNav.get(box.dataset.reply);
-  const boxText = readBox(box);
-  const at = caretOffset(box);
-  const recalled = Boolean(nav && nav.back > 0 && boxText === nav.current);
-  const atStart = at === 0;
-  const atEnd = at >= boxText.length;
-  if (e.key === "ArrowUp" && !e.shiftKey && (atStart || (recalled && atEnd))) {
-    e.preventDefault();
-    recallReply(box, 1);
-    return;
-  }
-  if (e.key === "ArrowDown" && !e.shiftKey && (atEnd || (recalled && atStart))) {
-    e.preventDefault();
-    recallReply(box, -1);
-    return;
-  }
-  if (e.key === "Enter" && e.shiftKey) {
-    e.preventDefault();
-    insertNewlineAtCaret(box);
-    return;
-  }
-  // Ctrl+Enter (⌘+Enter on a Mac) is the Steer turn button's gesture, not a second way to steer: send this text
-  // into the turn that is running now. It is offered exactly while that button is, so with no live turn to steer
-  // it falls through to the Enter path below and means what Enter means - which is what keeps the two gestures
-  // from disagreeing about a state that has no steer in it. Shift is decided first, so Ctrl+Shift+Enter is still
-  // a newline and never a steer.
-  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && steerOfferedFor(box)) {
-    e.preventDefault();
-    void steerFromBox(box.dataset.reply, null, box);
-    return;
-  }
-  if (e.key === "Enter" && !e.shiftKey) {
-    e.preventDefault();
-    const thread = box.dataset.reply;
-    const text = readBox(box).trim();
-    // Enter is the Queue reply button's gesture: while the card offers that button - a turn is running, or a
-    // finished turn whose subagents are still out - the text is held for the next turn rather than sent into a
-    // busy thread. With nothing to wait for there is nothing to hold, and Enter sends.
-    if (queueOfferedFor(box)) {
-      void queueReplyFromBox(thread);
+  // They are the ONLY keys that read the box: an ordinary letter must not walk the DOM on its way in.
+  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    const nav = state.replyNav.get(box.dataset.reply);
+    const boxText = readBox(box);
+    const at = caretOffset(box);
+    const recalled = Boolean(nav && nav.back > 0 && boxText === nav.current);
+    const atStart = at === 0;
+    const atEnd = at >= boxText.length;
+    if (e.key === "ArrowUp" && !e.shiftKey && (atStart || (recalled && atEnd))) {
+      e.preventDefault();
+      recallReply(box, 1);
       return;
     }
-    // A card that offers no Queue reply button while a turn is live is not a state the renderer draws; if one ever
-    // turns up, the text goes into the live turn rather than bouncing off a busy agent.
-    if (threadBusy(thread)) {
-      if (!text) return;
-      const running = [...state.jobs.values()].find(
-        (j) => (j.thread || j.id) === thread && (turnLive(j)),
-      );
-      if (running) {
-        await steerTurn(thread, running.id, text, box);
-        return;
-      }
+    if (e.key === "ArrowDown" && !e.shiftKey && (atEnd || (recalled && atStart))) {
+      e.preventDefault();
+      recallReply(box, -1);
+      return;
     }
-    void sendReply(thread);
+    return;
   }
-});
+  if (e.key !== "Enter") return;
+  // Shift+Enter and Ctrl+Enter (Cmd+Enter) both add ONE newline, synchronously, at the caret. Ctrl+Enter is the
+  // reader's newline: it used to steer a live turn, which meant a press did nothing until a network round trip
+  // came back and a second press was needed when it did not land. A newline is local, so it lands on the first
+  // press, and the Steer button is still the Steer gesture.
+  if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    acceptReplyNewline(box);
+    return;
+  }
+  e.preventDefault();
+  const thread = box.dataset.reply;
+  const text = readBox(box).trim();
+  // Enter is the Queue reply button's gesture: while the card offers that button - a turn is running, or a
+  // finished turn whose subagents are still out - the text is held for the next turn rather than sent into a
+  // busy thread. With nothing to wait for there is nothing to hold, and Enter sends.
+  if (queueOfferedFor(box)) {
+    void queueReplyFromBox(thread);
+    return;
+  }
+  // A card that offers no Queue reply button while a turn is live is not a state the renderer draws; if one ever
+  // turns up, the text goes into the live turn rather than bouncing off a busy agent.
+  if (threadBusy(thread)) {
+    if (!text) return;
+    const running = [...state.jobs.values()].find(
+      (j) => (j.thread || j.id) === thread && (turnLive(j)),
+    );
+    if (running) {
+      await steerTurn(thread, running.id, text, box);
+      return;
+    }
+  }
+  void sendReply(thread);
+}
+
+// One newline at the caret, and the state that a keystroke would have written beside it. The write is
+// insertNodeAt (board/chip-edit.js), which puts the caret after the node and respects a selection, and the
+// synthetic `input` event is NOT fired: firing it would run every document input listener synchronously inside
+// the key handler, which is the cost this path exists to remove. The draft is written here and the autosize is
+// scheduled, so a repaint still finds the words.
+function acceptReplyNewline(box) {
+  insertNodeAt(box, document.createTextNode("\n"));
+  const thread = box.dataset.reply;
+  const text = readBox(box);
+  state.replyDrafts[thread] = text;
+  const nav = state.replyNav.get(thread);
+  if (nav && nav.current !== undefined && text !== nav.current) state.replyNav.set(thread, { back: 0, stash: text });
+  const sent = state.justSent.get(thread);
+  if (sent && text.trim() !== sent.text) state.justSent.delete(thread);
+  scheduleGrowBox(box);
+}
 // A press on the merge chip is remembered until the release: the verdict cell above is rebuilt on every scan.
 document.addEventListener("pointerdown", (e) => {
   const btn = e.target.closest && e.target.closest(".merge-start[data-merge-start]");
@@ -8411,17 +8482,20 @@ document.addEventListener("input", (e) => {
   const box = e.target.closest && e.target.closest(".reply-box");
   if (!box) return;
   const thread = box.dataset.reply;
-  // readBox: the draft is the text the box HOLDS, chips serialized back in place — which is what a send
-  // would post, and what a rebuild replays.
-  state.replyDrafts[thread] = readBox(box);
+  // ONE read of the box per keystroke: readBox is the text the box HOLDS, chips serialized back in place -
+  // which is what a send would post, and what a rebuild replays. Everything else this handler used to do is
+  // decided from that one string. The autosize measure is not here at all: it is scheduled into a frame.
+  const text = readBox(box);
+  state.replyDrafts[thread] = text;
   // Editing a recalled prompt ends the walk: what is in the box is now the reader's draft, and the next Up
   // should start from the newest prompt again rather than from wherever the recall had got to.
   const nav = state.replyNav.get(thread);
-  if (nav && nav.current !== undefined && readBox(box) !== nav.current) {
-    state.replyNav.set(thread, { back: 0, stash: readBox(box) });
+  if (nav && nav.current !== undefined && text !== nav.current) {
+    state.replyNav.set(thread, { back: 0, stash: text });
   }
   const sent = state.justSent.get(thread);
-  if (sent && readBox(box).trim() !== sent.text) state.justSent.delete(thread);
+  if (sent && text.trim() !== sent.text) state.justSent.delete(thread);
+  scheduleGrowBox(box);
 });
 
 // A link in agent output is opened by the panel, not by navigating: capture phase, so the row and agent

@@ -1144,22 +1144,23 @@ a row of zeros. Token counts read in three significant digits, truncated (`636k 
 
 - It grows with the draft (up to about 18 lines, or 45% of the window) and the buttons ride its bottom edge.
 - **While a turn runs**, the primary button is **Steer turn**: the text goes into the live run and is read at the
-  agent's next tool boundary, so the turn changes course. `Ctrl+Enter` (`⌘+Enter` on a Mac) is that button's press
-  from the box itself, and either press greys the box and the button at once — before the gateway answers. A refusal
-  puts both back with the words still in the box; an accepted steer keeps them greyed and empties it.
+  agent's next tool boundary, so the turn changes course. The press greys the box and the button at once - before
+  the gateway answers. A refusal puts both back with the words still in the box; an accepted steer keeps them greyed
+  and empties it.
 - **Queue reply** holds the text and sends it when the current turn finishes; queued replies show as ghost turns
   (`queued · sends when the current turn finishes`). While subagents are out, queueing also waits for them. `Enter`
-  is that button's press: while the card offers it, `Enter` holds the reply instead of sending it. With no live turn
-  to steer, `Ctrl+Enter` means the same thing there.
-- **Click a held reply to edit it.** The held text becomes a textarea in place — `Tab` to the line and press `Enter`, or
+  is that button's press: while the card offers it, `Enter` holds the reply instead of sending it.
+  `Ctrl+Enter` (`⌘+Enter` on a Mac) adds a line at the caret, locally and at once: it never sends, never steers, and
+  never waits on the network.
+- **Click a held reply to edit it.** The held text becomes a textarea in place - `Tab` to the line and press `Enter`, or
   click it. `Enter` saves, `Shift+Enter` adds a line, `Escape` or **Cancel** puts the entry back exactly as it was, and a
-  click anywhere outside the editor means the same one thing every time — what `Escape` means. A save writes back to
+  click anywhere outside the editor means the same one thing every time - what `Escape` means. A save writes back to
   that one held reply, whose age keeps counting from when it was first held: editing is not re-queueing, and an edit
-  never sends. An entry being edited stays held — a turn (and its subagents) finishing under the editor does not shoot
-  your half-written reply off, and the held line says so — and it sends when you save. Saving an empty box removes that
+  never sends. An entry being edited stays held - a turn (and its subagents) finishing under the editor does not shoot
+  your half-written reply off, and the held line says so - and it sends when you save. Saving an empty box removes that
   held reply; nothing is sent.
 - **Send reply** when nothing is running: the next turn on the same session, in the same directory. There is nothing
-  to steer and nothing to hold, so `Enter` and `Ctrl+Enter` both send. `Shift+Enter` adds a line, `Up`/`Down` walk
+  to steer and nothing to hold, so `Enter` sends. `Shift+Enter` and `Ctrl+Enter` add a line, `Up`/`Down` walk
   earlier prompts for that thread, shell style.
 - **Cancel turn** stops the live run (cooperative — the card settles as `cancelled` when the turn actually ends).
 - A steer that arrives after the last tool boundary comes back as `⇢ that steer missed the turn — it is in the box,
@@ -1347,7 +1348,7 @@ does not price; no press can re-fetch it — `python tools/openrouter-prices.py`
 | `Shift+Enter` | Spawn prompt, reply box, question answer | A newline instead of sending. |
 | `Up` / `Down` | Spawn prompt, reply box | Walk earlier prompts for this thread/board. |
 | `Enter` | Reply box | **Queue reply** while the card offers that button (a turn is running, or a finished turn's subagents are still out); otherwise send the next turn. |
-| `Ctrl+Enter` (⌘+Enter) | Reply box | **Steer turn** — send the text into the live turn. With no live turn to steer it means what `Enter` means. |
+| `Ctrl+Enter` (⌘+Enter) | Reply box | Add one newline at the caret, locally and at once. It never sends and never steers; **Steer turn** is the button's own press. |
 | `Alt+Shift+A` | Anywhere | Switch the assistant's aggressive profile on or off. |
 | `Ctrl+,` | Anywhere | Settings. |
 | `Ctrl+Shift+S` | Anywhere the caret is not in a field | Settings → **Skills**, with the caret in the tab's own search bar. Does nothing while the caret is in an input, textarea or contenteditable - a capital `S` typed in a composer stays in the composer. |

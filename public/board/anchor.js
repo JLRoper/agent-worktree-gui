@@ -877,10 +877,25 @@ function trackAnchorIntent() {
     { passive: true },
   );
   const touched = (e) => noteTouch(boardTargetOf(e.target));
+  // A KEYSTROKE claims its target at once but MEASURES it in the next frame. The claim has to be synchronous -
+  // the target is whatever the reader's caret is in - but refreshAnchorBaseline reads a box, and doing that inside
+  // every keydown/input put six layout reads in the typing path. The pointer and focus claims stay synchronous:
+  // a click that grows something has to measure before the click handler runs, and those are one-off presses.
+  let touchFrame = 0;
+  const touchedSoon = (e) => {
+    const target = boardTargetOf(e.target);
+    state.touchTarget = target;
+    state.touchAt = target ? Date.now() : 0;
+    if (touchFrame) return;
+    touchFrame = requestAnimationFrame(() => {
+      touchFrame = 0;
+      refreshAnchorBaseline();
+    });
+  };
   document.addEventListener("pointerdown", touched, { passive: true, capture: true });
   document.addEventListener("focusin", touched, { passive: true, capture: true });
-  document.addEventListener("keydown", touched, { passive: true, capture: true });
-  document.addEventListener("input", touched, { passive: true, capture: true });
+  document.addEventListener("keydown", touchedSoon, { passive: true, capture: true });
+  document.addEventListener("input", touchedSoon, { passive: true, capture: true });
 }
 
 function startAnchorObserver() {
