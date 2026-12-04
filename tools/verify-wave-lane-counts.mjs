@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// THE LANE-COUNT GATE: the wave lane drawn at 2, 3, 4 and 6 lanes, at the panel's real wave column and at the 900px
+// THE LANE-COUNT GATE: the wave lane drawn at 2, 3, 4, 5 and 6 lanes, at the panel's real wave column and at the 900px
 // panel, measured from the rendered page.
 //
 // HARNESS: LIVE GATE
@@ -24,6 +24,14 @@
 // a title track of 0 to 4px and 70+ lines. Anything under 60px or over 12 lines is named as per-character wrapping in
 // its own FAIL, so the reason is on the row rather than inside a number.
 //
+// THE 900px PANEL IS A LAYOUT CASE, NOT A FLOOR TO LOWER (row 929). Seven columns take 692px of the wave column before
+// the title gets a pixel, so at the 900px panel's 804px column the table measured 112px titles and five to six lines,
+// against the 180px floor this gate has always held. The floor was not stale: the drawing was squeezed, and the card
+// fallback public/initiatives.css already carries for a pane too narrow for seven columns was pinned at 760px, below
+// the width at which those columns fit. The fallback now draws at 980px and below, so the table is measured where its
+// title can hold the floor and this gate reads 736px titles and one line at the 900px panel. A 5-lane wave is measured
+// beside 3, 4 and 6 so the table's one-title-width rule is read across four counts, not three.
+//
 // Sandbox only: buildFixture writes a throwaway WAG_HOME under the OS temp dir and server.js is booted on a free port
 // with it. The live panel on 7331 and ~/.wag are never read or written.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -47,7 +55,7 @@ const HOME = path.resolve(opt("--home", path.join(ROOT, "..", "wag-wave-lane-cou
 // a proof at a different width is a proof of a different drawing.
 const WIDE = { viewport: { width: 1400, height: 1000 }, floatW: 1384, waveColumn: 1304 };
 const NARROW = { viewport: { width: 900, height: 900 }, floatW: 900, waveColumn: 804 };
-const COUNTS = [2, 3, 4, 6];
+const COUNTS = [2, 3, 4, 5, 6];
 // The report's own titles: 131 characters is what makes a wrap count mean something, and reusing them keeps this gate's
 // numbers comparable with section 5's.
 // THE REPORT'S OWN FIXTURE, member for member. Its three members are 444 and 446 in one lane and 445 in the unlaned
@@ -87,6 +95,14 @@ const WAVE_MEMBERS = {
     { lane: null, tree: null, title: 445, state: "queued" },
     { lane: LANE_DOM, tree: 1, title: 448, state: "queued" },
     { lane: LANE_JAVA, tree: 2, title: 449, state: "queued" },
+  ],
+  5: [
+    { lane: LANE_INDEX, tree: 0, title: 444, state: "running" },
+    { lane: LANE_INDEX, tree: 0, title: 446, state: "queued" },
+    { lane: null, tree: null, title: 445, state: "queued" },
+    { lane: LANE_DOM, tree: 1, title: 448, state: "queued" },
+    { lane: LANE_JAVA, tree: 2, title: 449, state: "queued" },
+    { lane: LANE_LATE, tree: 3, title: 450, state: "done" },
   ],
   6: [
     { lane: LANE_INDEX, tree: 0, title: 444, state: "running" },
