@@ -1014,6 +1014,30 @@
 #as-initiatives .wave-state.is-unknown { color: var(--tab-warn); border-color: var(--tab-warn-line); background: var(--tab-warn-bg); }
 #as-initiatives .wave-state.is-done { color: var(--tab-accent); border-color: var(--tab-run-line); background: transparent; }
 #as-initiatives .wave-state.is-abandoned { color: var(--tab-bad); border-color: var(--tab-bad-line); background: var(--tab-bad-bg); }
+/* THE WAVE'S OWN FOLD (row 921). The chevron sits beside the station marker, so the green numbered circle keeps the
+   exact place it has always had, and it is drawn at one size in both states: a control that changed size when pressed
+   would move the title the reader is aiming at. A folded wave keeps its number, its name, its state chip, its gate
+   pills and its member count, and the fold hides only the member rows. */
+#as-initiatives .wave-fold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--tab-r1);
+  background: transparent;
+  color: var(--tab-ink-3);
+  font-family: var(--tab-font-mono);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+#as-initiatives .wave-fold:hover { border-color: var(--tab-line-strong); color: var(--tab-ink); }
+#as-initiatives .wave-fold:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: 1px; }
+#as-initiatives .wave-fold .wave-caret { display: block; }
+#as-initiatives .wave-count { color: var(--tab-ink-2); }
 #as-initiatives .wave-current { color: #d8c7ff; border-color: #5b4a86; background: rgba(163, 113, 247, 0.14); }
 /* GATE PILLS ARE ANSWERS: a 5px dot in the answer's colour, the check's name, the answer in words. "no check" keeps a
    dashed edge, so nothing-to-check cannot be mistaken for not-met. */
@@ -1242,6 +1266,11 @@
    wide drawing below turns the same row into a grid, one column per fact. */
 #as-initiatives .wave-members { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: var(--tab-s2); min-width: 0; }
 #as-initiatives .wave-lane .wave-members { display: flex; flex-direction: column; gap: var(--tab-s1); margin-top: 6px; }
+/* A FOLDED WAVE HIDES ONLY ITS MEMBER ROWS (row 921). `hidden` alone would lose to the two display rules directly
+   above - an id selector beats the user agent's `[hidden]` - so the folded state restates it. The box also carries
+   `inert`, so a folded wave's members are out of the tab order even where the attribute is not honoured on its own. */
+#as-initiatives .wave-members[hidden],
+#as-initiatives .wave-manifest[hidden] { display: none; }
 #as-initiatives .wave-member {
   display: flex;
   flex-wrap: wrap;

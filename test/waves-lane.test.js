@@ -315,12 +315,13 @@ test("the lane set is the wave's own row, not a flex item of the member strip", 
   assert.match(twoLanes, /<div class="wave-lanes" data-wave-lanes="2" data-lane-drawing="cards">/);
   // ...and NOT nested in the member strip: nested, the block was a flex item and shrank to its content, so the two
   // lanes could only ever stack, however wide the pane was.
-  assert.doesNotMatch(twoLanes, /<div class="wave-members">\s*<div class="wave-lanes"/);
+  assert.doesNotMatch(twoLanes, /<div class="wave-members"[^>]*>\s*<div class="wave-lanes"/);
   // The flat member row is not drawn beside the lanes either: one member list per wave, or the grouping reads twice.
-  assert.equal((twoLanes.match(/<div class="wave-members">/g) || []).length, 2, "one member list per lane, none beside them");
-  // A wave with no lanes keeps exactly the member strip it always drew.
+  // Each lane's box is also one of the boxes the wave's fold hides (row 921), so it carries the fold's id and marker.
+  assert.equal((twoLanes.match(/<div class="wave-members" id="wave-members-wave_01-\d" data-wave-members-box>/g) || []).length, 2, "one member list per lane, none beside them");
+  // A wave with no lanes keeps exactly the member strip it always drew, now named for the fold.
   const flat = lane.waveHtml(wave(), null);
-  assert.match(flat, /<div class="wave-members">/);
+  assert.match(flat, /<div class="wave-members" id="wave-members-wave_01" data-wave-members-box>/);
   assert.doesNotMatch(flat, /wave-lanes/);
 });
 
@@ -357,8 +358,9 @@ test("three lanes draw the manifest table: the lane is a column, the summary str
   const java = "src/main/java/com/sefl/rating/RatingRetryConsumer.java";
   const html = lane.waveHtml(wave({ lanes: lanesOf(["public/index.html", "late.css", java], 2), laneJoinOwed: true }), null);
   assert.match(html, /data-wave-lanes="3" data-lane-drawing="table"/);
-  // One table, one head, and every member row is a table row with a lane cell in front of the id.
-  assert.match(html, /<div class="wave-manifest">/);
+  // One table, one head, and every member row is a table row with a lane cell in front of the id. The manifest is the
+  // box the wave's fold hides (row 921), so it carries the fold's id and marker.
+  assert.match(html, /<div class="wave-manifest" id="wave-manifest-wave_01" data-wave-members-box>/);
   assert.match(html, /<div class="wave-manifest-head" aria-hidden="true"><span>lane<\/span><span>id<\/span><span>owner<\/span><span>state<\/span><span>title<\/span><span>project<\/span><span>reports<\/span><\/div>/);
   assert.equal((html.match(/data-member-draw="table"/g) || []).length, 6);
   // THE SHORT LABEL: a 55-character Java path is drawn as the file's own name, and the whole path stays on the cell's
