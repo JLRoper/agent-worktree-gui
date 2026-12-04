@@ -34,6 +34,12 @@ The two lists meet only in the read. The initiative's assistants strip counts a 
 
 A wave's state is derived on every read from its members and its entry and exit gates; the record has no state, done, doneAt, percent or blockedBy field to go stale. A gate answers met, unmet or cannot tell, and cannot tell blocks: a gate never passes because a member said so. The auto switch, when a wave carries it, opens the next wave in position order on a read from live evidence; nothing is written between reads, and an auto-opened wave inherits no switch. That is why a wave can be read correctly after rows moved: there is no snapshot to believe.
 
+## The wave fold, and what a minimised wave is
+
+A wave row folds to TWO BLOCKS: its head line (`.wave-head`, the numbered circle, the chevron, the title and the four presses) and its information line (`.wave-info`, the state, the count, the gates, the switch and the template note). Everything under them is the wave's BODY, and the press hides it whole: the member rows of a single-lane wave, and for two or more lanes the lane cards, the three-or-more summary strip and the join note, all inside one `.wave-body` wrapper. A folded wave is therefore the same two blocks and the same height whatever its lane count, and the lane set is one press away rather than half of it staying on the line. That is the rule row 947 settled: row 921's fold hid the member boxes and left the lane heads, or the summary strip, drawn above them, so the two-line promise held only for a wave running in one lane.
+
+The default is computed on every load and never remembered (public/core/wave-fold.js): a wave whose every member is done starts folded, the highest position and the store's current wave start open, and an abandoned member does not count as done. The only memory is a press made while the tab is open, held for that page in public/core/waves-lane.js. One sentence is drawn OUTSIDE the body on purpose: the refused lane alert, because a wave that cannot close must say so while it is folded.
+
 ## The per-assistant id hazard
 
 Every assistant numbers its own queue from one. There is no global row number. The row that prompted this page is the demonstration: in assistant-3's queue, #446 is "Dissolve late.css"; in assistant-1's queue, #446 is "Reconcile the uncommitted edits sitting in the primary checkout". The same number names two unrelated pieces of work, owned by two different assistants.
