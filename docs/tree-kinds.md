@@ -2,7 +2,8 @@
 
 The one page that states the model the panel cuts by, the refusals that hold it, the two done rules a research tree
 needs, and the tests that pin it. It replaces the older "three kinds" prose where that prose disagreed: a kind is now
-**stated on the line**, never derived from a brief.
+**stated on the line**, never derived from a brief. The three words a cut's comments must keep apart (turn, task and
+tree) are defined with one example each in [queue-row-model.md](queue-row-model.md#the-three-nouns).
 
 ## The model
 
