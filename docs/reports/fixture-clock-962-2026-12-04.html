@@ -27,7 +27,7 @@ td.k { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color
 <body>
 <main>
 <h1>One fixture clock for every harness that seeds a board</h1>
-<p class="sub">Measured at <code>af44a1d9</code>, this tree's start, at version 2.5.3, and landed above it as 2.5.4. Tools: <code>tools/fixture-clock.mjs</code> (new), <code>tools/verify-fixture-clock.mjs</code> (new). No file under <code>public/</code> and no file under <code>lib/</code> was changed: the defect is in the fixtures, not in the signal.</p>
+<p class="sub">Measured at <code>af44a1d9</code>, this tree's start, and landed above it as 2.5.5 (origin/main already carried 2.5.4 when the branch took its number). Tools: <code>tools/fixture-clock.mjs</code> (new), <code>tools/verify-fixture-clock.mjs</code> (new). No file under <code>public/</code> and no file under <code>lib/</code> was changed: the defect is in the fixtures, not in the signal.</p>
 
 <h2>What the row asked</h2>
 <p>Row 961 froze the store timestamps and the commit dates of one fixture, then found that its boards still disagreed between two boots. The missing clock was the mtime of the files the panel's liveness signal reads. This row asks for the audit of every OTHER harness that seeds a board fixture, the same freeze in each, and a proof that two consecutive boots of the same board agree.</p>
