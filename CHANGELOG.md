@@ -4,16 +4,45 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.0.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.1.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-948 releases from v0.1.0 (2026-10-20) to v2.0.4 (2026-12-04), 3323 commits between the tags. Every release is anchored by an
+950 releases from v0.1.0 (2026-10-20) to v2.1.2 (2026-12-04), 3329 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.1.2 — 2026-12-04 · 3 commits
+
+[`db88119`](https://github.com/JLRoper/agent-worktree-gui/commit/db88119c28ab2239a4efa8c875200729c532ef2a) · [compare v2.1.0...v2.1.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.1.0...v2.1.2)
+
+### Fixed
+
+- fix(console): an assistant console's own send folds and pages like a worker's ([`91a9d86`](https://github.com/JLRoper/agent-worktree-gui/commit/91a9d86a3492a2ce5126ef486182b68f440e8b7f))
+
+### Docs & tests
+
+- test(turns): the own-send landing and the automated turn, driven in a real browser (row 939) ([`a253850`](https://github.com/JLRoper/agent-worktree-gui/commit/a2538501bd1a3311f95f09b2d41d970e8e6f61fd))
+
+### Other
+
+- chore: 2.1.2 - the version this landing carries ([`db88119`](https://github.com/JLRoper/agent-worktree-gui/commit/db88119c28ab2239a4efa8c875200729c532ef2a))
+
+## v2.1.0 — 2026-12-04 · 3 commits
+
+[`391c896`](https://github.com/JLRoper/agent-worktree-gui/commit/391c896bab5c6a7c64a03f64c745bb4dadd65126) · [compare v2.0.4...v2.1.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.0.4...v2.1.0)
+
+### Added
+
+- feat(panel hygiene): a dead turnover entry and a dead queue binding are cleared on the scan (#1122) ([`391c896`](https://github.com/JLRoper/agent-worktree-gui/commit/391c896bab5c6a7c64a03f64c745bb4dadd65126))
+
+### Docs & tests
+
+- docs(reports): the wave fold's blocks and heights, measured at one and three lanes ([`d74e808`](https://github.com/JLRoper/agent-worktree-gui/commit/d74e80874285a08628718bfedad002cbd781424e))
+- docs: render the changelog - 948 releases ([`f908186`](https://github.com/JLRoper/agent-worktree-gui/commit/f9081860c5d1ce4387228da3b274ecbf6a4531ff))
 
 ## v2.0.4 — 2026-12-04 · 4 commits
 
