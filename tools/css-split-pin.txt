@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3506, split sheets 19, split rules 3424
+# sheets 21, rules 3513, split sheets 19, split rules 3431
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2516,7 +2516,7 @@
 |#as-initiatives .init-card.is-archived .init-head|display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--tab-s2);margin-bottom:var(--tab-s2);
 |#as-initiatives .init-card.is-archived .init-restore|margin-left:auto;
 |#as-initiatives .init-card.is-archived|padding:var(--tab-s4);background:var(--tab-sunken);border-style:dashed;box-shadow:none;
-|#as-initiatives .init-card.is-flash|animation:initcardflash 1400ms ease-out;
+|#as-initiatives .init-card.is-flash|animation:initcardflash var(--flash-ring,1400ms) ease-out;
 |#as-initiatives .init-card.is-pinned.is-titlecard|box-shadow:inset 2px 0 0 var(--tab-accent);
 |#as-initiatives .init-card.is-pinned|box-shadow:inset 2px 0 0 var(--tab-accent),var(--tab-e1);
 |#as-initiatives .init-card.is-titlecard .init-caret|position:absolute;right:var(--tab-s2);top:calc(var(--init-row-top)+2px);font-size:11px;line-height:1;
@@ -3203,6 +3203,13 @@
 |.as-qpane .as-task-head .as-task-hold|align-self:center;margin-left:0;
 |.as-qpane .as-task-head b|flex:none;font-size:11px;color:var(--dim);
 |.as-qpane .as-task-head|align-items:baseline;gap:6px;min-width:0;
+|.as-qpane .as-task-init.is-none:hover|color:var(--dim);border-color:#4d6a8a;
+|.as-qpane .as-task-init.is-none|border-color:var(--line);background:transparent;color:var(--dimmer);font-style:italic;
+|.as-qpane .as-task-init:active|transform:translateY(1px);
+|.as-qpane .as-task-init:focus-visible|outline:2px solid var(--green);outline-offset:1px;
+|.as-qpane .as-task-init:hover|color:#e6eef8;border-color:#4d6a8a;
+|.as-qpane .as-task-inits|display:inline-flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;overflow:hidden;
+|.as-qpane .as-task-init|flex:0 1 auto;min-width:0;max-width:150px;padding:0 6px;border:1px solid #33465c;border-radius:999px;background:#16202b;color:#b9c6d8;font:inherit;font-size:9px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;
 |.as-qpane .as-task-main|display:flex;align-items:flex-start;gap:6px;
 |.as-qpane .as-task-mark|align-self:baseline;font-size:12px;font-variant-emoji:text;
 |.as-qpane .as-task-meta|margin:0;gap:0 8px;font-size:10px;color:var(--dim);
@@ -3214,7 +3221,7 @@
 |.as-qpane .as-task-note.is-stale|display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;white-space:normal;overflow:visible;
 |.as-qpane .as-task-note|margin:1px 0 0 18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 |.as-qpane .as-task-pipeline .as-qflow|margin-left:0;padding:0 5px;font-size:9px;line-height:1.6;border-radius:999px;
-|.as-qpane .as-task-pipeline-row|display:flex;align-items:center;gap:4px;margin:1px 0 0 18px;min-width:0;
+|.as-qpane .as-task-pipeline-row|display:flex;align-items:center;flex-wrap:nowrap;gap:4px;margin:1px 0 0 18px;min-width:0;
 |.as-qpane .as-task-pipeline|margin:0;display:inline-flex;align-items:center;gap:4px;
 |.as-qpane .as-task-pipe|font-size:9px;line-height:1.6;padding:0 6px;
 |.as-qpane .as-task-question:hover|color:#ffe9c9;border-color:#6a5228;

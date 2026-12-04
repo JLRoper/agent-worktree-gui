@@ -181,6 +181,29 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     return `<button type="button" class="as-task-pipe" data-as-qpipe="${esc(String(t.id))}" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">${esc(words)}</button>`;
   }
 
+  // THE TURN'S INITIATIVE, on the pipeline chip's line and BEFORE it (queue row 928). The fact comes off the RECORD the
+  // same way the pipeline's does: lib/initiative-task.js resolves the task's worktree and threadTrees against the
+  // initiatives store on the queue read, so this draws what the panel said rather than making the page read a second
+  // store. One chip per initiative, in the store's position order, and ONE muted "no initiative" chip when there is
+  // none OR the store could not be read: a silent absence would read as "no initiative" when it may be "cannot tell",
+  // which is why the reason rides in the title. Pressing a chip is public/assistant.js's own opener: the Initiatives
+  // tab, that card unfolded, scrolled to and flashed once.
+  function queueInitiativeChips(t, id) {
+    const list = Array.isArray(t?.initiatives) ? t.initiatives.filter((i) => i && i.id && i.title) : [];
+    if (!list.length) {
+      const why = String(t?.initiativesWhy || "").trim() || "no initiative holds this task's worktree";
+      const title = `no initiative: ${why} - open the Initiatives tab to see the whole map, or to file this task's worktree under one`;
+      return `<button type="button" class="as-task-init is-none" data-as-qinit="" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">no initiative</button>`;
+    }
+    return list
+      .map((i, n) => {
+        const at = Number(i.position) > 0 ? Number(i.position) : n + 1;
+        const title = `initiative ${i.title}, position ${at} - open the Initiatives tab with this card unfolded, scrolled to and flashed once`;
+        return `<button type="button" class="as-task-init" data-as-qinit="${esc(String(i.id))}" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">${esc(i.title)}</button>`;
+      })
+      .join("");
+  }
+
   // The row's FLOW press, beside the pipeline chip. The chip opens the pipeline WINDOW (where the task is assigned and
   // where every stage's artifact and gate is spelled out); this opens the flow the window cannot draw at row width:
   // the whole sequence left to right, the gates as notches, a capped loop as an arc, and where this task is. Both
@@ -367,7 +390,11 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // THE PIPELINE IS A FACT ABOUT THE TASK, not about an agent: it is assigned to the row, and every agent the row
     // cuts runs under it. It gets a line of its own under the facts block, so an agent's line stays about that agent
     // and a task whose pipeline reads "assistant decides" cannot look like something the agent beside it chose.
-    const pipelineRow = `<div class="as-task-pipeline-row"><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></div>`;
+    //
+    // THE INITIATIVE CHIP SHARES THAT LINE AND TAKES ITS PLACE (queue row 928): the initiative group is drawn FIRST
+    // and the pipeline chip moves to its right, on one line that never wraps. The group is what gives way on a narrow
+    // pane (it shrinks and each chip ellipsises), so a row with two initiatives is the same height as one with none.
+    const pipelineRow = `<div class="as-task-pipeline-row"><span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></div>`;
     // Somebody else filed this row (null for the ordinary case), drawn on its own small line below.
     const filedBy = queueFiledBy(t, id);
     return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
