@@ -48,7 +48,7 @@ test("the fold rule loads before the lane that asks it", () => {
 
 test("the chevron sits in the wave's own head line, beside the station marker and before the title", () => {
   const markup = lane.waveHtml(wave("wave_01", 1, [member(4, "running")]), null);
-  const head = markup.slice(markup.indexOf('class="wave-head"'), markup.indexOf('class="wave-gates"'));
+  const head = markup.slice(markup.indexOf('class="wave-head"'), markup.indexOf('class="wave-info"'));
   const pos = head.indexOf('class="wave-pos"');
   const fold = head.indexOf('data-wave-fold="wave_01"');
   const title = head.indexOf('class="wave-title"');
@@ -72,7 +72,7 @@ test("a folded wave keeps its number, its name, its gate chips and its member co
   assert.match(folded, /data-wave-member="4"/);
   assert.match(folded, /data-wave-member="5"/);
   // The gates are outside the hidden box: a folded wave's line says what it is waiting on.
-  assert.ok(folded.indexOf('class="wave-gates"') < folded.indexOf("data-wave-members-box"));
+  assert.ok(folded.indexOf('class="wave-info"') < folded.indexOf("data-wave-members-box"));
   assert.match(folded, /class="wave-fold" data-wave-fold="wave_01" aria-expanded="false"/);
 });
 
