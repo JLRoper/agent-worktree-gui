@@ -25,15 +25,17 @@ and a reader filled the gap with Assistant #1, which is how another assistant's 
 
 Delivery, all from ONE stored record, with the same alert id on every copy:
 
-- the sentry's own page (Assistant #1) gets the ledger turn, `Watchdog: <line> | <line>`, exactly as before;
-- the OWNER gets the alert row on its own Alerts page and a wake carrying the same id, so the assistant whose
-  queue holds the row sees it and can act;
-- the owner's `escalateTo` list is an EXTRA set of wake recipients, never a replacement.
+- the block is SAID on the OWNER's page, one say per page (`Watchdog: <line> | <line>` for every run that page
+  owns in the pass) - the assistant whose queue holds the row reads it where it acts, and it is not woken as well;
+- Assistant #1's page keeps the block ONLY for an owner nobody resolved, an owner whose switch is off, or an
+  owner with a non-empty `escalateTo` list. That last copy is the ledger;
+- the owner's `escalateTo` list is an EXTRA set of wake recipients, never a replacement, so a normal alert goes to
+  its owner alone.
 
 The sweep labels its lines from the panel's owner map (`GET /api/assistant/watchdog/owners`), and the panel
 re-resolves each owner before it delivers anything, so a caller's map can never decide where an alert goes. One
 record per run: a long run is a live condition said on every pass with the same id, and the sentry pass that sees
-the run stop closes it - the owner's row goes with it, and the ledger turn stays in the transcript as history.
+the run stop closes it - the owner's row goes with it, and any ledger turn stays in that transcript as history.
 
 ## What one pass reads
 

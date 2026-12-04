@@ -3,14 +3,17 @@
 // WHAT THIS FILE IS THE CONTRACT FOR. The panel has ONE watchdog. Its announce used to be one turn on Assistant
 // #1's page whatever queue or thread the run came from, and the line named nobody: a reader looking at #1's
 // transcript could not tell whose row a LONG RUN was about, and the assistant whose queue held the row never saw
-// it. Row #412 asked for three things, and this file pins all three:
+// it. Row #412 asked for the owner to be named; row #779 asked for the block itself to stop landing on #1's page
+// for every alert. This file pins the routing, all of it:
 //
 //   1. every line names the OWNING assistant, resolved from the row's queue first and the job's thread after it -
 //      never guessed, and "owner unknown" when nothing on the board can say;
-//   2. the alert is delivered to the owner's page AND wakes as well as to the sentry's own page, with the owner's
-//      escalateTo entries as an EXTRA set of recipients;
-//   3. one stored record, one alert id on every copy, one wake per assistant - so a later settle closes the one
-//      record both pages point at.
+//   2. the block is SAID on the owner's page, one say per page, and Assistant #1's page keeps it only for an owner
+//      nobody resolved, an owner whose switch is off, or an owner with a non-empty escalateTo list;
+//   3. the owner's escalateTo entries are an EXTRA set of recipients: they are woken, never said to, and the
+//      escalation's #1 copy is the ledger;
+//   4. one stored record per run, one alert id on every copy, one wake per assistant - so a later settle closes
+//      the one record its page points at.
 //
 // The assistant is driven directly, with `say` captured and the wake queue inspected: the routing decision is what
 // is under test, not the HTTP route or the turn the wake would eventually send.
@@ -55,7 +58,7 @@ const row = (over = {}) => ({
   ...over,
 });
 
-async function panel(t, { jobs = [LONG], queues = {}, escalateTo = null } = {}) {
+async function panel(t, { jobs = [LONG], queues = {}, escalateTo = null, settings = null } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-watchdog-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const assistantFile = path.join(dir, "assistant.json");
@@ -66,10 +69,15 @@ async function panel(t, { jobs = [LONG], queues = {}, escalateTo = null } = {}) 
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, JSON.stringify({ version: 1, nextId: 900, tasks }));
   }
-  for (const [id, list] of Object.entries(escalateTo || {})) {
+  // One profile per assistant that has a choice recorded, exactly as the panel reads them: the escalation list and
+  // the switch live in the same settings.json.
+  for (const id of new Set([...Object.keys(escalateTo || {}), ...Object.keys(settings || {})])) {
+    const profile = {};
+    if (escalateTo && escalateTo[id]) profile.escalateTo = escalateTo[id];
+    if (settings && settings[id]) profile.settings = settings[id];
     const file = path.join(dir, "assistants", id, "settings.json");
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, JSON.stringify({ escalateTo: list }));
+    await writeFile(file, JSON.stringify(profile));
   }
   const assistant = new Assistant({
     config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
@@ -96,7 +104,7 @@ async function panel(t, { jobs = [LONG], queues = {}, escalateTo = null } = {}) 
   return { assistant, said, settled, ownerOf, dir };
 }
 
-test("a long run in Assistant #3's queue alerts BOTH pages, names assistant-3, and carries one id", async (t) => {
+test("a long run in Assistant #3's queue is SAID on Assistant #3's page, names assistant-3, and carries one id", async (t) => {
   const { assistant, said, settled, ownerOf } = await panel(t, { queues: { "assistant-3": [row()] } });
 
   // The sweep, as the tool builds it: the line is labelled from the panel's own resolver.
@@ -108,28 +116,24 @@ test("a long run in Assistant #3's queue alerts BOTH pages, names assistant-3, a
   const out = await assistant.announceWatchdog(pass.items);
   settled();
 
-  // 1. The sentry's own page keeps its ledger turn, and the words name the owner.
-  assert.equal(said.length, 1, "one ledger turn on the sentry's page");
+  // 1. The block is SAID on the OWNER's page, and its words name the owner. Assistant #1's page gets nothing: a
+  // normal alert goes to its owner alone.
+  assert.equal(said.length, 1, "one say, on the owner's page");
+  assert.equal(said[0].opts.assistantId, "assistant-3", "the say is Assistant #3's turn");
   assert.match(said[0].text, /^Watchdog: LONG RUN 7a9f9a57 - /);
   assert.match(said[0].text, /\(owner: assistant-3\)/);
-  assert.equal(said[0].opts.assistantId, PRIMARY_ASSISTANT, "the ledger turn is Assistant #1's");
+  assert.ok(said[0].opts.origin.alerts.includes(out.alerts[0].id), "the turn names the same id");
 
-  // 2. The owner is woken, with the SAME alert id the ledger turn names.
-  const queued = assistant.pendingWake;
-  assert.equal(queued.length, 1, "one wake, for the owner");
-  assert.equal(queued[0].assistantId, "assistant-3");
-  assert.equal(queued[0].rule, "watchdog");
-  assert.equal(queued[0].alertId, out.alerts[0].id, "the wake carries the alert's own id");
-  assert.ok(said[0].opts.origin.alerts.includes(out.alerts[0].id), "the ledger turn names the same id");
-  assert.match(queued[0].reason, /assistant-3/, "the wake names the owner too");
+  // 2. The say IS the owner's turn, so the owner is not woken a second time; there is nobody else to wake.
+  assert.equal(assistant.pendingWake.length, 0, "the owner's page was said, so it is not woken twice");
 
   // 3. ONE stored record. Its page is the OWNER's: the alert row is drawn where the assistant that can act on it
-  // reads its alerts. The sentry's page keeps the ledger turn above, which is the copy it has always had.
+  // reads its alerts.
   assert.equal(assistant.alerts.length, 1, "one record, not one per recipient");
   const rows = assistant.state().alerts.filter((a) => a.id === out.alerts[0].id);
   assert.deepEqual(rows.map((a) => a.assistantId), ["assistant-3"], "the alert row is on the owner's page");
   assert.match(rows[0].title, /assistant-3/, "and its words name the owner");
-  assert.deepEqual(assistant.alertDeliveries(assistant.alerts[0]), ["assistant-3", "assistant-1"], "owner first, then the ledger");
+  assert.deepEqual(assistant.alertDeliveries(assistant.alerts[0]), ["assistant-3"], "the owner alone");
 
   // 4. A second pass keeps the one record and its id: a long run is a live condition, not a new alert each time.
   const again = await assistant.announceWatchdog(pass.items);
@@ -148,8 +152,9 @@ test("Assistant #1's own long run is unchanged: its page gets the alert and nobo
 
   const out = await assistant.announceWatchdog(pass.items);
   settled();
+  assert.equal(said[0].opts.assistantId, "assistant-1", "the run is #1's, so the block is #1's own turn");
   assert.match(said[0].text, /\(owner: assistant-1\)/);
-  assert.equal(assistant.pendingWake.length, 0, "the ledger turn already is Assistant #1's copy");
+  assert.equal(assistant.pendingWake.length, 0, "the say is Assistant #1's own turn, so it is not woken");
   const rows = assistant.state().alerts.filter((a) => a.id === out.alerts[0].id);
   assert.deepEqual(rows.map((a) => a.assistantId), ["assistant-1"]);
 });
@@ -170,7 +175,7 @@ test("a run nothing on the board can own says owner unknown, and is not handed t
   assert.equal(assistant.alerts[0].watchdog.ownerUnknown, true);
 });
 
-test("the owner's escalateTo list is an EXTRA recipient, never a replacement", async (t) => {
+test("the owner's escalateTo list is an EXTRA recipient: two says, and a wake only for the escalation target", async (t) => {
   const { assistant, said, settled, ownerOf } = await panel(t, {
     queues: { "assistant-3": [row()] },
     escalateTo: { "assistant-3": ["assistant-2"] },
@@ -178,16 +183,83 @@ test("the owner's escalateTo list is an EXTRA recipient, never a replacement", a
   const pass = sweepBoard({ jobs: [LONG], store: { jobs: [LONG] }, state: null, now: T0, ownerOf });
   const out = await assistant.announceWatchdog(pass.items);
   settled();
-  assert.match(said[0].text, /\(owner: assistant-3\)/, "the ledger still gets it");
+  // The owner's page and #1's ledger copy both carry the block; the escalation target is woken, never said to.
+  assert.deepEqual(said.map((s) => s.opts.assistantId), ["assistant-3", "assistant-1"], "one say per page, owner first");
+  assert.ok(said.every((s) => s.text.includes("(owner: assistant-3)")), "both pages get the same block");
   assert.deepEqual(
-    assistant.pendingWake.map((w) => w.assistantId).sort(),
-    ["assistant-2", "assistant-3"],
-    "the owner and the escalation target are both woken",
+    said.map((s) => s.opts.origin.alerts),
+    [[out.alerts[0].id], [out.alerts[0].id]],
+    "both turns carry the same one id",
   );
-  assert.ok(assistant.pendingWake.every((w) => w.alertId === out.alerts[0].id), "all copies carry the one id");
+  assert.deepEqual(assistant.pendingWake.map((w) => w.assistantId), ["assistant-2"], "only the escalation target is woken");
+  assert.ok(assistant.pendingWake.every((w) => w.alertId === out.alerts[0].id), "the wake carries the one id");
   const rows = assistant.state().alerts.filter((a) => a.id === out.alerts[0].id);
   assert.deepEqual(rows.map((a) => a.assistantId), ["assistant-3"], "the owner's page holds the one row");
   assert.deepEqual(assistant.alertDeliveries(assistant.alerts[0]), ["assistant-3", "assistant-1", "assistant-2"]);
+});
+
+test("two owners in one pass are two says, one per page, each naming its own alert id", async (t) => {
+  // Each row gets its own tree: the tree is the queue read's fallback link, and a shared path would let one
+  // assistant's row answer for the other's run.
+  const two = { ...LONG, id: "9b2c1d3e", thread: "wtgui-row-406-two", runId: "run_406_cccccccc", title: "two's own long run", worktreePath: "/repo/.worktrees/row-406-two" };
+  const three = { ...LONG, id: "4d5e6f70", thread: "wtgui-row-407-three", runId: "run_407_dddddddd", title: "three's own long run", worktreePath: "/repo/.worktrees/row-407-three" };
+  const { assistant, said, settled, ownerOf } = await panel(t, {
+    jobs: [two, three],
+    queues: {
+      "assistant-2": [row({ id: 406, title: two.title, thread: two.thread, threads: [two.thread], runId: two.runId, worktree: two.worktreePath })],
+      "assistant-3": [row({ id: 407, title: three.title, thread: three.thread, threads: [three.thread], runId: three.runId, worktree: three.worktreePath })],
+    },
+  });
+  const pass = sweepBoard({ jobs: [two, three], store: { jobs: [two, three] }, state: null, now: T0, ownerOf });
+  assert.equal(pass.items.length, 2);
+  assert.deepEqual(pass.items.map((i) => i.owner).sort(), ["assistant-2", "assistant-3"]);
+
+  const out = await assistant.announceWatchdog(pass.items);
+  settled();
+
+  // ONE say per PAGE: not one per alert, and not one turn for the whole pass on #1.
+  assert.equal(said.length, 2, "two pages, two says");
+  assert.deepEqual(said.map((s) => s.opts.assistantId).sort(), ["assistant-2", "assistant-3"]);
+  const byPage = new Map(said.map((s) => [s.opts.assistantId, s]));
+  assert.match(byPage.get("assistant-2").text, /9b2c1d3e/, "two's page names two's run");
+  assert.doesNotMatch(byPage.get("assistant-2").text, /4d5e6f70/, "and not three's");
+  assert.match(byPage.get("assistant-3").text, /4d5e6f70/, "three's page names three's run");
+  assert.doesNotMatch(byPage.get("assistant-3").text, /9b2c1d3e/, "and not two's");
+  const ids = new Map(out.alerts.map((a) => [a.owner, a.id]));
+  assert.deepEqual(byPage.get("assistant-2").opts.origin.alerts, [ids.get("assistant-2")], "two's turn names two's id alone");
+  assert.deepEqual(byPage.get("assistant-3").opts.origin.alerts, [ids.get("assistant-3")], "three's turn names three's id alone");
+
+  // One record per run, each on its owner's page, two different ids, and no wakes: both owners were said to.
+  assert.equal(assistant.alerts.length, 2, "one record per run");
+  assert.deepEqual(assistant.state().alerts.map((a) => a.assistantId).sort(), ["assistant-2", "assistant-3"]);
+  assert.notEqual(out.alerts[0].id, out.alerts[1].id, "two runs keep two ids");
+  assert.equal(assistant.pendingWake.length, 0, "a page that was said is not woken");
+});
+
+test("a switched-off owner's alert falls back to Assistant #1's page, and the record still names the owner", async (t) => {
+  const { assistant, said, settled, ownerOf } = await panel(t, {
+    queues: { "assistant-3": [row()] },
+    settings: { "assistant-3": { enabled: false } },
+  });
+  const pass = sweepBoard({ jobs: [LONG], store: { jobs: [LONG] }, state: null, now: T0, ownerOf });
+  assert.equal(pass.items[0].owner, "assistant-3", "the queue row still resolves the owner");
+  assert.match(pass.items[0].line, /\(owner: assistant-3\)$/);
+
+  const out = await assistant.announceWatchdog(pass.items);
+  settled();
+
+  // The owner's page cannot take a turn, so the block is said on #1's page - the one fallback case that keeps
+  // Assistant #1 in the routing.
+  assert.equal(said.length, 1);
+  assert.equal(said[0].opts.assistantId, PRIMARY_ASSISTANT, "the switched-off page is not said to");
+  assert.match(said[0].text, /\(owner: assistant-3\)/, "the words still name the run's owner");
+  assert.deepEqual(said[0].opts.origin.alerts, [out.alerts[0].id]);
+  // Nobody is woken: the switched-off owner cannot receive, and #1 was said to.
+  assert.equal(assistant.pendingWake.length, 0);
+  // The RECORD stays the owner's, as it always was: the switch changes where the block is said, not whose run it is.
+  const rows = assistant.state().alerts.filter((a) => a.id === out.alerts[0].id);
+  assert.deepEqual(rows.map((a) => a.assistantId), ["assistant-3"], "the record belongs to the run's owner");
+  assert.deepEqual(assistant.alertDeliveries(assistant.alerts[0]), ["assistant-1"], "the one page that took it");
 });
 
 test("the record closes when the run stops running, and the owner's row goes with it", async (t) => {
