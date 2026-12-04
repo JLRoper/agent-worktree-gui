@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.232.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.233.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-941 releases from v0.1.0 (2026-10-20) to v1.232.0 (2026-12-04), 3294 commits between the tags. Every release is anchored by an
+942 releases from v0.1.0 (2026-10-20) to v1.233.0 (2026-12-04), 3296 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.233.0 — 2026-12-04 · 2 commits
+
+[`cc9ce18`](https://github.com/JLRoper/agent-worktree-gui/commit/cc9ce18024cf7a8b9273940054c0dbf1e4f1bb7b) · [compare v1.232.0...v1.233.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.232.0...v1.233.0)
+
+### Added
+
+- feat(spawn): a SPAWN line can be dry-run before it is written, and the token order is the parser's own (#1114) ([`cc9ce18`](https://github.com/JLRoper/agent-worktree-gui/commit/cc9ce18024cf7a8b9273940054c0dbf1e4f1bb7b))
+
+### Docs & tests
+
+- docs: render the changelog - 941 releases ([`124f280`](https://github.com/JLRoper/agent-worktree-gui/commit/124f280d7815c7d4f8af3563151d449ed02b5e08))
 
 ## v1.232.0 — 2026-12-04 · 4 commits
 
