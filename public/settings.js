@@ -183,6 +183,9 @@ function applyQuestionAnswered(turnId, requestId, answer) {
     threads.add(j.thread || j.id);
   }
   if (!threads.size && turnId) threads.add(turnId);
+  // The clarify store's card lists are the other surface that draws this card. Dropping it there in the same call
+  // is what stops a store-drawn card surviving an answer that the job record has already taken.
+  if (typeof clarifyCardsAnswered === "function") clarifyCardsAnswered(rid);
   for (const thread of threads) {
     renderConversation(thread);
     if (assistantSessionFor(thread) && typeof window.__assistantRenderChat === "function") window.__assistantRenderChat(thread);
