@@ -157,9 +157,13 @@ test("the one page action is wired into the console's own send, and nowhere else
   assert.equal(callers, 2, "one definition in app.js, one call in the send path, and nothing else");
   assert.match(
     replies,
-    /const ownSend = wtTurnOwnSend\.isOwnSend\(\{[\s\S]{0,240}?\}\);\n\s*if \(!toAssistant && ownSend\) ownSendFocus\(thread, d\.job\.id\);/,
+    /const ownSend = wtTurnOwnSend\.isOwnSend\(\{[\s\S]{0,240}?\}\);\n\s*if \(ownSend\) ownSendFocus\(thread, d\.job\.id\);/,
     "the send path passes its own stamp and calls the action only when the predicate says yes",
   );
+  // AN ASSISTANT'S CONSOLE IS A CONSOLE. The landing must not be guarded by which route the turn runs on: the reader
+  // presses the same Send in the same box, and `/api/assistant/say` answers with an origin-less job too (row 939: the
+  // guard that used to read `!toAssistant && ownSend` is what left his assistant's card unfolded on its old page).
+  assert.doesNotMatch(replies, /!toAssistant && ownSend/, "the landing is not withheld from the assistant's own thread");
   // The preset and held paths never hold the stamp: the Ask owner chip, a retry, a continue and a queued entry the
   // panel sends are the panel writing a turn, and the page must not move for them.
   assert.match(replies, /path: !preset && !heldId \? wtTurnOwnSend\.SEND : ""/, "only a typed box send passes SEND");

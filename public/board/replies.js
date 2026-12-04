@@ -928,11 +928,17 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
     // a continue, a queued entry the panel sends when the thread frees up) and a held replay are the panel writing a
     // turn, and a repaint is not a send at all: public/core/turn-own-send.js is the one rule that tells them apart,
     // and it is asked here, at the only place that knows the page just posted from the console's own box.
+    //
+    // THE ASSISTANT'S CONSOLE IS A CONSOLE. `/api/assistant/say` answers with a job whose origin is null too, so the
+    // predicate already says these words are the reader's; this call used to be guarded with `!toAssistant`, which
+    // skipped the landing for the one card he briefs his assistant from all day (row 939: job 74bdf991, thread
+    // panel-assistant-3 - the tail followed his turn because the press arms the pane's own latch, and nothing folded
+    // and no page moved). The route decides where the turn RUNS, not who pressed Send.
     const ownSend = wtTurnOwnSend.isOwnSend({
       path: !preset && !heldId ? wtTurnOwnSend.SEND : "",
       origin: d.job && d.job.origin,
     });
-    if (!toAssistant && ownSend) ownSendFocus(thread, d.job.id);
+    if (ownSend) ownSendFocus(thread, d.job.id);
     // Sending is one keystroke away from the follow-up: keep the caret in the box instead of dropping
     // it (the click on Send used to move focus to the button, and the rebuild replaces the textarea).
     focusReplyBox(thread);
