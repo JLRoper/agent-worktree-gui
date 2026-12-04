@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.228.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.228.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-934 releases from v0.1.0 (2026-10-20) to v1.228.1 (2026-12-03), 3267 commits between the tags. Every release is anchored by an
+935 releases from v0.1.0 (2026-10-20) to v1.228.2 (2026-12-03), 3271 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.228.2 — 2026-12-03 · 4 commits
+
+[`dc3e2e3`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3e2e342952eaff0ea77885fa830e0dd37231fe) · [compare v1.228.1...v1.228.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.228.1...v1.228.2)
+
+### Added
+
+- feat(waves): the fold's default state, computed on every read ([`607a112`](https://github.com/JLRoper/agent-worktree-gui/commit/607a112e0e50b95d1583aa5397a6183b9b08d26f))
+- feat(waves): a wave folds to its own header line, by the read's default ([`d577748`](https://github.com/JLRoper/agent-worktree-gui/commit/d577748e9e777767d4de9552f39b2e77e3ffbb1c))
+
+### Docs & tests
+
+- docs: render the changelog - 934 releases ([`e8c51ce`](https://github.com/JLRoper/agent-worktree-gui/commit/e8c51ce0084120a61409dc024d0b9a05e77e6263))
+
+### Other
+
+- chore: 1.228.2 - the version this landing carries ([`dc3e2e3`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3e2e342952eaff0ea77885fa830e0dd37231fe))
 
 ## v1.228.1 — 2026-12-03 · 4 commits
 
