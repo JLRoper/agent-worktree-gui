@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Clarify popup answers a card: one route, a receipt in place</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 13px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The Clarify popup answers a card: one route, a receipt in place</h1>
+  <p class="meta">
+    Frozen at <code>agent-worktree-gui</code> version <strong>2.4.0</strong>, branch
+    <code>20261204_1020_KEY-741984_clarifyPopupAnswer</code>, base commit <code>b6c86265</code>
+    (<code>origin/main</code> at <code>83b9d10e</code>, merged in at <code>356aa1c2</code>), 2026-12-04.
+    This page measures row 932: the Clarify popup can answer a card, not only list it and jump to its turn.
+  </p>
+
+  <div class="card summary">
+    <p><strong>The rule.</strong> Two surfaces answer the same card through one route. The popup's choice is a real
+    button that calls the page's own <code>answerRunQuestion</code> with the body
+    <code>{id, answer, requestId}</code> the turn's card posts, built by one shared module. On an answer the row becomes
+    its receipt in place (answered, the label, the time) and the waiting count drops on the same paint; on a refusal
+    the panel's sentence is drawn under the question and the card stays answerable. Nothing in the popup posts a route,
+    spells a body, or decides what a refusal means.</p>
+  </div>
+
+  <h2>1. The defect this closes</h2>
+  <p>Row 931 made every stored card draw somewhere on the console, and made the popup and the console read one card
+  list. But the controls that <em>answer</em> a card still lived only on the turn. A card whose turn could not draw it
+  was therefore listable and unanswerable: the reader could see the question in the popup and could not settle it. Row
+  932 is that gap, and its rule is the shape of this fix: the popup answers the card itself.</p>
+  <p class="small">The popup is <code>public/clarify-history.js</code>, its read is <code>GET /api/clarify/history</code>
+  (<code>routes/clarify-history.js</code>), and the answer route both surfaces use is
+  <code>POST /api/jobs/answer</code> (<code>routes/jobs.js:173</code>).</p>
+
+  <h2>2. What changed</h2>
+  <table>
+    <thead><tr><th>Place</th><th>What it owns now</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>public/core/clarify-answer-card.js</code> (new, 178 lines)</td>
+        <td>The one answer: <code>payload</code> at <code>:53</code> (the exact body, a multi-select answer as an
+        array), <code>choices</code> at <code>:62</code> (the offered labels with the no-preference answer last),
+        <code>verdict</code> at <code>:97</code> (ok, or a refusal that keeps the card and reports
+        <code>askerGone</code>), <code>answered</code> at <code>:125</code> (the store's answered shape),
+        <code>receipt</code> at <code>:86</code>, and <code>withReceipts</code> at <code>:145</code> (a local receipt
+        held until the store writes its own record).</td>
+      </tr>
+      <tr>
+        <td><code>public/clarify-history.js</code></td>
+        <td>Open rows draw presses (<code>chChoicesHtml</code> at <code>:241</code>), the press's own line
+        (<code>chAnswerNote</code> at <code>:259</code>), the answered row's clock (<code>:281</code>), and
+        <code>clarifyHistoryAnswer</code> at <code>:902</code>: it calls <code>answerRunQuestion</code> and owns only
+        the receipt. The card lists drop a card this popup already answered (<code>clarifyCardsApply</code> at
+        <code>:485</code>), and a store read keeps the receipt while the record lags (<code>:421</code>).</td>
+      </tr>
+      <tr>
+        <td><code>public/app.js:2822</code></td>
+        <td><code>answerRunQuestion</code> builds its body through the shared module and returns the outcome:
+        <code>{ok, answer, mode}</code> on an answer, <code>{ok:false, code, error}</code> on a refusal (including the
+        single-flight <code>answer_in_flight</code>). The card is still painted exactly as before; the return value is
+        for a caller that is not the card.</td>
+      </tr>
+      <tr>
+        <td><code>public/index.html</code>, <code>public/feedback.css</code></td>
+        <td>The module is loaded beside the other clarify core files; a choice in the popup is styled as a press
+        (caret, hover, disabled, the dashed no-preference shape) and the refusal line is drawn in the amber voice.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>The press, end to end</h3>
+  <pre><code>popup choice (a button, data-chanswer + data-chvalue)
+  -&gt; clarifyHistoryAnswer(seq, value)                 public/clarify-history.js:902
+     -&gt; wtClarifyAnswerCard.payload(entry, value)     public/core/clarify-answer-card.js:53
+        -&gt; answerRunQuestion(id, answer, requestId)   public/app.js:2822
+           -&gt; POST /api/jobs/answer                    routes/jobs.js:173
+              -&gt; the parked run resumes, or the answer becomes a reply on the asking thread
+     -&gt; ok: the row becomes its receipt, the count drops, the turn's card is cleared (applyQuestionAnswered)
+     -&gt; refusal: the sentence is drawn in the row and the card stays answerable</code></pre>
+
+  <h2>3. The two rules that keep the surfaces honest</h2>
+  <h3>A refusal is not an answer</h3>
+  <p>A refusal keeps the card open, keeps every button live and draws the panel's own sentence under the question. If
+  the route reports that nobody is collecting answers any more, the verdict carries <code>askerGone</code> and the
+  row says so rather than pretending the press landed. A second press while the first is in flight is refused before a
+  round trip, and the page's own flight fence refuses it again at the route.</p>
+  <h3>The count is what is actually waiting</h3>
+  <p>The answer route already drops the card from the panel's answerable list (<code>applyQuestionAnswered</code> in
+  <code>public/settings.js:174</code>). The popup repeats that call against the same list, so a card whose record kept
+  no prompt id still moves the count on this paint (the id falls back to the record's key). While a local receipt is
+  held, a store read that still lists the card as open does not count it either, and the receipt is dropped the moment
+  the store stops listing it.</p>
+
+  <h2>4. Evidence, on the tree this page measures</h2>
+  <table>
+    <thead><tr><th>Gate</th><th>Result</th><th>What it proves</th></tr></thead>
+    <tbody>
+      <tr><td><code>node --test test/clarify-popup-answer.test.js</code></td><td class="pass">10 of 10</td>
+        <td>The popup's body equals the turn's body byte for byte; the no-preference answer is last; a refusal keeps the
+        card and draws its sentence; the receipt and the count land on one paint; the turn's card is cleared through the
+        one path; a multi-select press posts the array the tool decodes; the store's lag is held.</td></tr>
+      <tr><td><code>npm run verify:clarify-history</code></td><td class="pass">82 of 82 checks</td>
+        <td>Live page, real panel, real store at 1440x900 and 768 wide. Section 10 presses a choice in the popup: the
+        request carries <code>{id: "t1", answer: "the turn that asked", requestId: "p1"}</code>, the row becomes
+        "answered by the reader" with the time and no buttons, the badge and count read zero, the page throws nothing,
+        and the store file holds the answer written by the route.</td></tr>
+      <tr><td><code>npm run verify:row-chips</code></td><td class="pass">101 checks, 0 failed</td>
+        <td>The board surface the popup sits in front of is unchanged: row chips, the result card, the collision
+        diamonds and the row height all still read as they did.</td></tr>
+      <tr><td><code>node --test test/clarify-*.test.js</code></td><td class="pass">all green</td>
+        <td>The clarify suite, each file run on its own: the history, the cards, the re-ask, the accept path, the
+        no-preference answer, the cancelled run, the owner hand-off and the new popup answer. One file
+        (<code>clarify-reask</code>) has a load-sensitive probe test that timed out once under a 23-file parallel run
+        and passes on its own; it is named here rather than hidden.</td></tr>
+      <tr><td><code>npm run test:changed</code></td><td class="warn">exceeded the 10 minute bound</td>
+        <td>Not a red. This diff touches <code>public/app.js</code> and <code>public/clarify-history.js</code>, which
+        hundreds of test files name, so the changed-test runner spent its window selecting and running a wide set and
+        was stopped at the bound the brief sets. The targeted sets above are what answered instead, and the surface's
+        own live gate was run twice on the final tree.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>5. What is not covered</h2>
+  <ul>
+    <li><strong>Free text from the popup.</strong> A card with no choices still has no press here: the reader answers
+      it in words on its turn, and the popup says "a written answer" rather than drawing an empty row.</li>
+    <li><strong>Tick lists.</strong> A multi-select card answered from the popup sends one value (a one-item array,
+      the shape a single tick and Send posts). Ticking several values is still the turn's card.</li>
+    <li><strong>The owner hand-off.</strong> Ask owner and Take it back stay on the turn's card; the popup answers,
+      it does not hand a card on.</li>
+    <li><strong>A card with no turn id.</strong> A record from a build that kept no turn cannot be answered from
+      anywhere: the popup refuses the press with a sentence instead of posting an empty id.</li>
+  </ul>
+
+  <h2>6. Files this landing touches</h2>
+  <ul class="small">
+    <li><code>public/core/clarify-answer-card.js</code> (new)</li>
+    <li><code>public/clarify-history.js</code></li>
+    <li><code>public/app.js</code></li>
+    <li><code>public/index.html</code></li>
+    <li><code>public/feedback.css</code></li>
+    <li><code>test/clarify-popup-answer.test.js</code> (new)</li>
+    <li><code>test/clarify-accept-path.test.js</code> (the return value is now asserted)</li>
+    <li><code>tools/verify-clarify-history.mjs</code> (section 10, and the row press targets the question)</li>
+    <li><code>docs/assets/clarify-history/*.png</code> (the surface's shots, re-taken)</li>
+    <li><code>package.json</code> (2.3.2)</li>
+  </ul>
+
+  <footer>
+    Measured on <code>b6c86265</code> plus this page. A later <code>origin/main</code> is a new report, never an edit
+    to this one.
+  </footer>
+</main>
+</body>
+</html>
