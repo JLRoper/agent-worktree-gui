@@ -55,11 +55,12 @@
 //
 // Exit: 0 pass; 1 a check failed; 2 Playwright is not installed and the browser half could not run.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { styleSheetFiles } from "./style-sheets.mjs";
+import { freezeSeedTimes } from "./fixture-clock.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -1163,22 +1164,10 @@ export function seedFixture(home, { turnStates = false } = {}) {
   // liveMinutes). Written at seed time, those mtimes are "now", so one boot's board row read "Verdict: not live - no
   // session, board entry or listening port" and the next read "Files edited 0s ago" plus "Verdict: live via files",
   // depending on which scan pass the pane was photographed after - a 277.11px difference on one detail strip and a
-  // self-proof that disagreed with itself (row 961). Frozen to a fixed instant months behind the panel's own clock,
-  // the files signal answers "not live" on every boot, which is the reading the fixture was built to give.
-  const frozen = new Date(FIXED_MS - 10 * 60_000);
-  const freeze = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, entry.name);
-      if (entry.isDirectory()) freeze(p);
-      try {
-        utimesSync(p, frozen, frozen);
-      } catch {
-        /* a lock file an open handle still holds is not the fixture's to freeze */
-      }
-    }
-  };
-  freeze(repos);
-  utimesSync(repos, frozen, frozen);
+  // self-proof that disagreed with itself (row 961). Stamped through the shared fixture clock
+  // (tools/fixture-clock.mjs), which every seeding harness now uses, the files signal answers "not live" on every
+  // boot, which is the reading the fixture was built to give.
+  freezeSeedTimes(repos, { at: new Date(FIXED_MS - 10 * 60_000) });
   // `clock` is the instant the turn-state records above were dated from; a harness that draws their countdowns
   // freezes the page at it so the same record renders the same second on every run.
   return { home, repos, clock: turnClock };

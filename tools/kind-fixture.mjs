@@ -20,8 +20,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { git, slash } from "./panel-testkit.mjs";
+import { FIXTURE_INSTANT, freezeSeedTimes, writeFixtureClock } from "./fixture-clock.mjs";
 
 export const TURNOVER_BRANCH = "20261112_0900_DMR-44001_the_turnover";
+
+// Every commit this fixture makes is dated from the fixture's one instant, because the panel reads a row's newest
+// commit into the same `lastEdit` its liveness signal reads (lib/scan.js): seeded at the wall clock, the rows would be
+// "live" for the first five minutes of a run and "not live" after them.
+const SEED_DATE = { GIT_AUTHOR_DATE: FIXTURE_INSTANT, GIT_COMMITTER_DATE: FIXTURE_INSTANT };
 
 export const KIND_TREES = {
   research: { dir: "research-probe-aaaa11", branch: "wtgui/research-probe-aaaa11", tag: "aaaa11" },
@@ -40,7 +46,7 @@ export function buildKindFixture(dir) {
   git(repo, ["init", "-q", "-b", "main"]);
   writeFileSync(path.join(repo, "README.md"), "# kind sandbox\n", "utf8");
   git(repo, ["add", "-A"]);
-  git(repo, ["commit", "-q", "-m", "seed the sandbox repo"]);
+  git(repo, ["commit", "-q", "-m", "seed the sandbox repo"], SEED_DATE);
   // The turnover branch the parent row stands on (no record: it was cut before the kind rule, which is the normal
   // absence, and no mark is drawn for it).
   git(repo, ["worktree", "add", "-q", "-b", TURNOVER_BRANCH, parent]);
@@ -53,8 +59,16 @@ export function buildKindFixture(dir) {
   git(repo, ["worktree", "add", "-q", "-b", KIND_TREES.landed.branch, trees.landed, "main"]);
   writeFileSync(path.join(trees.landed, "landed.txt"), "the work this tree landed\n", "utf8");
   git(trees.landed, ["add", "-A"]);
-  git(trees.landed, ["commit", "-q", "-m", "the landed tree's work"]);
-  git(repo, ["merge", "-q", "--no-ff", "-m", "land the landed tree", KIND_TREES.landed.branch]);
+  git(trees.landed, ["commit", "-q", "-m", "the landed tree's work"], SEED_DATE);
+  git(repo, ["merge", "-q", "--no-ff", "-m", "land the landed tree", KIND_TREES.landed.branch], SEED_DATE);
+  // THE BOARD'S CLOCK (tools/fixture-clock.mjs). Both trees and the book are seeded now, so the root row carries an
+  // untracked `.worktrees` entry and every tree's files are stamp-fresh; the panel's liveness signal reads exactly
+  // those mtimes. Stamped to the fixture's instant, the five rows read "not live" on every boot instead of waking for
+  // the first five minutes of a run.
+  freezeSeedTimes(path.join(dir, "repos"), { at: FIXTURE_INSTANT });
+  // ...and record it where the test kit reads it before a boot, so a kit-booted consumer of this fixture boots the
+  // snapshot's clock instead of the kit's live default.
+  writeFixtureClock(dir, { at: FIXTURE_INSTANT, tierDays: 3650 });
 
   const bookFile = path.join(dir, "branch-parents.json");
   const at = new Date().toISOString();
