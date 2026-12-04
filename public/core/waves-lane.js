@@ -469,11 +469,26 @@
     return `${bad}<div class="wave-lanes" data-wave-lanes="${lanes.length}" data-lane-drawing="${drawing}"${isolation}>${body}</div>`;
   }
 
+  // ---- the station's controls, drawn as icons (row 923) ------------------------------------------------------------
+  // Four words became four pictures, at the reader's ask: a pencil, an up chevron, a down chevron and a trash can, as
+  // INLINE SVG so they stay crisp at any zoom and take the button's own ink. Each path is stroked in currentColor and
+  // filled nothing, so the disabled and hover colours the mini-button language already sets are the whole palette.
+  const WAVE_ICON_PENCIL = `<svg class="wave-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 2.7l3 3"/><path d="M2.8 13.2l.7-3l7.5-7.5a1.5 1.5 0 0 1 2.1 0l.2.2a1.5 1.5 0 0 1 0 2.1l-7.5 7.5l-3 .7z"/></svg>`;
+  const WAVE_ICON_UP = `<svg class="wave-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.3L8 5.8l4.5 4.5"/></svg>`;
+  const WAVE_ICON_DOWN = `<svg class="wave-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.7L8 10.2l4.5-4.5"/></svg>`;
+  const WAVE_ICON_TRASH = `<svg class="wave-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.3h10.4"/><path d="M6.4 4.3V2.7h3.2v1.6"/><path d="M4.3 4.3l.55 8.2a1.05 1.05 0 0 0 1.05 1h4.2a1.05 1.05 0 0 0 1.05-1l.55-8.2"/><path d="M6.7 7v4"/><path d="M9.3 7v4"/></svg>`;
+
   /**
    * The station's own controls: edit the record, move it one place, delete it. The same mini-button language the
    * tree rows use, drawn inline rather than behind a `<details>` menu because every repaint of the tab rebuilds this
    * markup and a menu would shut under the reader every couple of seconds. `index`/`count` are the station's place in
    * the order this read returned, which is what makes Up and Down disable at the ends instead of posting a no-op.
+   *
+   * ROW 923: the four presses are ICONS, and they sit at the right end of the wave's own head line, folded or open.
+   * The words are gone from the markup and every name survives where a press and a reader need it: the data attribute
+   * is the routing key, `aria-label` is the accessible name, and `title` is the tooltip. Delete keeps its place LAST
+   * and is set slightly apart from Up and Down, so the one press that removes a record is never the neighbour of the
+   * two that move it.
    */
   function waveActionsHtml(wave, initiativeId, index, count, esc = defaultEsc) {
     const key = `${initiativeId}|${wave && wave.id ? wave.id : ""}`;
@@ -481,10 +496,10 @@
     const first = index <= 0;
     const last = index >= count - 1;
     return `<div class="wave-actions">
-        <button type="button" class="init-mini" data-wave-edit="${esc(key)}" aria-label="edit ${esc(title)}" title="edit this wave's title, its gates, its template and its switch - the record only, never its state">Edit</button>
-        <button type="button" class="init-mini" data-wave-up="${esc(key)}"${first ? " disabled" : ""} aria-label="move ${esc(title)} one place earlier" title="${first ? "this is already the first wave" : "move this wave one place earlier - the list is renumbered 1..n in one write"}">Up</button>
-        <button type="button" class="init-mini" data-wave-down="${esc(key)}"${last ? " disabled" : ""} aria-label="move ${esc(title)} one place later" title="${last ? "this is already the last wave" : "move this wave one place later - the list is renumbered 1..n in one write"}">Down</button>
-        <button type="button" class="init-mini wave-del" data-wave-del="${esc(key)}" aria-label="delete ${esc(title)}" title="delete this wave record - its task rows keep their wave id and read as members of no wave, and your tier decides whether this asks">Delete</button>
+        <button type="button" class="init-mini wave-act" data-wave-edit="${esc(key)}" aria-label="edit ${esc(title)}" title="edit this wave's title, its gates, its template and its switch - the record only, never its state">${WAVE_ICON_PENCIL}</button>
+        <button type="button" class="init-mini wave-act" data-wave-up="${esc(key)}"${first ? " disabled" : ""} aria-label="move ${esc(title)} one place earlier" title="${first ? "this is already the first wave" : "move this wave one place earlier - the list is renumbered 1..n in one write"}">${WAVE_ICON_UP}</button>
+        <button type="button" class="init-mini wave-act" data-wave-down="${esc(key)}"${last ? " disabled" : ""} aria-label="move ${esc(title)} one place later" title="${last ? "this is already the last wave" : "move this wave one place later - the list is renumbered 1..n in one write"}">${WAVE_ICON_DOWN}</button>
+        <button type="button" class="init-mini wave-act wave-del" data-wave-del="${esc(key)}" aria-label="delete ${esc(title)}" title="delete this wave record - its task rows keep their wave id and read as members of no wave, and your tier decides whether this asks">${WAVE_ICON_TRASH}</button>
       </div>`;
   }
 
@@ -690,22 +705,21 @@
     // that names them all" beside it would say the opposite. Two sentences, one truth: the join is conditioned on the
     // refusal being absent (round B 4.3).
     const laneRefused = wave && wave.laneRefused;
-    // THE CLOSING NOTE IS A NOTE (the sketch's callout), not a hint line: the count leads, the rule follows, and at a
-    // pane that can hold it the note sits beside the lanes it is about. `data-wave-join` keeps the count a machine
-    // can read; the words stay the same sentence a reader has always had.
-    const joined = laneCount >= 2 && wave && wave.laneJoinOwed && !laneRefused ? `<div class="wave-join" data-wave-join="${laneCount}"><b>${laneCount} lanes</b> <span>closing this wave is ONE commit that names them all</span></div>` : "";
+    // THE CLOSING NOTE IS ONE LINE (row 923). The count leads, a plain hyphen joins it to the rule, and the whole
+    // sentence is a single flowing line that wraps only when the card is too narrow to hold it: the count's own
+    // `display:block` is what used to break it in two, and it is gone. `data-wave-join` keeps the count a machine can
+    // read; the words stay the same sentence a reader has always had. The span is kept so the rule still reads as the
+    // quieter half of the line.
+    const joined = laneCount >= 2 && wave && wave.laneJoinOwed && !laneRefused ? `<div class="wave-join" data-wave-join="${laneCount}"><b>${laneCount} lanes</b> - <span>closing this wave is ONE commit that names them all</span></div>` : "";
     // THE LANE BLOCK IS NOT A MEMBER. More than one lane draws its members INSIDE their lanes - the lane a member runs
     // in is the fact this read adds, and a flat list beside it would leave the grouping unreadable. The lane set is
     // therefore its OWN row, a sibling of the member row, not a flex item of it (round B 4.3, 6.3): nested, it shrank
     // to its content and two lanes could only stack.
     const lanesRow = laneCount >= 2 ? lanesHtml(wave, esc, { folded, waveId }) : "";
-    // THE LANES AND THE NOTE THEY CARRY are one block, so the note can stand beside them where the pane is wide
-    // enough for both. A wave with lanes but no owed join (a refused set) keeps the lanes alone: the refusal is
-    // already a sentence, and the join would contradict it.
-    //
-    // TWO LANES PUT THE NOTE BESIDE THEM (the report's O4: a 196px column); THREE OR MORE PUT IT UNDER THE TABLE (its
-    // O3). The table's title is the reason it exists, and every pixel the note takes beside it comes out of that
-    // title: beside a 1304px column the 711px title it was chosen for drops to about 490px.
+    // THE LANES AND THE NOTE THEY CARRY are one block, and the note is now ONE LINE, so it is drawn UNDER the lanes at
+    // every width: a 196px side column (the report's O4) cannot hold a sentence that must read on one line, and the
+    // column rule is gone with the two-line note. A wave with lanes but no owed join (a refused set) keeps the lanes
+    // alone: the refusal is already a sentence, and the join would contradict it.
     const tableDrawing = laneCount >= 3;
     const closeBlock = lanesRow && joined ? (tableDrawing ? `${lanesRow}${joined}` : `<div class="wave-close">${lanesRow}${joined}</div>`) : `${joined}${lanesRow}`;
     const actions = opts.canWrite ? waveActionsHtml(wave, opts.initiativeId, Number(opts.index) || 0, Number(opts.count) || 0, esc) : "";
@@ -715,6 +729,10 @@
         : `<div ${memberBoxOpen(foldIds[0], folded, esc)}>${
             members.length ? members.map((m) => memberHtml(m, esc)).join("") : `<span class="as-hint wave-no-members">no task names this wave yet</span>`
           }</div>`;
+    // THE FOUR PRESSES RIDE THE HEAD LINE (row 923), last in it, so they sit at the right end of the wave's own line in
+    // BOTH states: a folded wave draws the same head, so nothing moves or disappears when it is folded. They are drawn
+    // last, after every chip and the template line, and the stylesheet pushes the group to the far edge with
+    // `margin-left: auto`.
     return `<div class="wave-row" data-wave-id="${esc(wave && wave.id ? wave.id : "")}" data-wave-state="${esc(state)}" data-wave-folded="${folded ? "true" : "false"}" data-wave-position="${esc(position || "")}"${current ? ' data-wave-current="true"' : ""}>
       <div class="wave-head">
         <span class="wave-pos" title="wave ${esc(position || "?")} of this initiative">${esc(position ? `W${position}` : "W?")}</span>
@@ -725,6 +743,7 @@
         ${waveDeliverChipHtml(wave, esc)}
         ${current ? `<span class="chip wave-current" title="the lowest-position wave the stated order makes current: running first, then ready, then not entered">current</span>` : ""}
         ${templateLine}
+        ${actions}
       </div>
       <div class="wave-gates">
         ${gateChipHtml("entry", gates.entry, esc)}
@@ -734,7 +753,6 @@
       </div>
       ${closeBlock}
       ${membersRow}
-      ${actions}
     </div>`;
   }
 
