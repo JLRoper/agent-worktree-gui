@@ -13,11 +13,16 @@
 //      keys, Collisions still reads "Collisions"), and the removed Human control is proved absent with its badge and
 //      its Settings tab.
 //   2. THE ROWS, by state. The store is seeded newest first with an unanswered question, an answered one and a
-//      CANCELED one. The unanswered row is in full colour, carries its marker and both choices, and names the agent,
+//      CANCELED one. The unanswered row is in full colour, carries its marker, both choices and the no-preference
+//      answer last (each a real button, because the popup ANSWERS a card, not only lists it), and names the agent,
 //      the tree and the assistant. The answered row is greyed, the answer the reader chose is its loudest element and
 //      the question sits muted behind it. The cancelled row says "cancelled after 16m" and is NOT greyed as answered.
 //   3. THE HONEST CAP. Sixty rows in the store: fifty are drawn and the footer says "showing 50 of 60" (the unit test
 //      covers 137, the store keeps 400).
+//   3b. THE POPUP ANSWERS A CARD. The seeded open row's choices are real buttons (the two offered, then no-preference),
+//      a press sends the card's own turn, answer and prompt id to POST /api/jobs/answer, the row becomes its receipt
+//      in place (answered, the label, the time), and the waiting count and the store both read settled. Nothing is
+//      stubbed at the route: the panel answers through the same path a turn's card uses.
 //   4. LANDING ON THE ASKING TURN. The unanswered row belongs to the OLDEST of eight turns, so clicking it has to page
 //      the card back to that turn: the project opens, the row unfolds, the turn is unfolded and on screen, its question
 //      box is centred and ringed purple, its first choice takes the caret, and the AGENT'S ROW wears the purple row
@@ -317,8 +322,13 @@ const history = {
 };
 const logs = path.join(dir, "logs");
 mkdirSync(logs, { recursive: true });
-writeFileSync(path.join(logs, "jobs.json"), JSON.stringify(jobsStore, null, 1), "utf8");
-writeFileSync(path.join(logs, "clarify-history.json"), JSON.stringify(history, null, 1), "utf8");
+// THE SEED AS IT WAS. Section 10 boots the sandbox again to answer the seeded open card, and a panel that has already
+// written the answer into the store (or settled the question on its job) must not be able to bleed into it: these two
+// strings are what every later boot is restored from, so "the seeded state" means one thing for the whole gate.
+const seededJobs = JSON.stringify(jobsStore, null, 1);
+const seededHistory = JSON.stringify(history, null, 1);
+writeFileSync(path.join(logs, "jobs.json"), seededJobs, "utf8");
+writeFileSync(path.join(logs, "clarify-history.json"), seededHistory, "utf8");
 writeFileSync(path.join(logs, "assistants.json"), JSON.stringify({ version: 1, assistants: [{ id: "assistant-1", name: "Assistant #1", threadId: "panel-assistant", rules: [] }] }, null, 1), "utf8");
 note(`fixture: ${turns.length} turns on ${TREE}, ${history.entries.length} history rows (open, answered, cancelled, a miss, a reply, one question asked twice, then 54 older)`);
 
@@ -555,7 +565,7 @@ try {
     is("the header count names the store's total", r0.count, "60 questions");
 
     const open = r0.rows[0];
-    ok("the newest row is UNANSWERED, in full colour with its marker and both choices", open.state === "open" && open.mark === "● unanswered" && open.choices.length === 2, JSON.stringify({ state: open.state, mark: open.mark, choices: open.choices }));
+    is("the newest row is UNANSWERED, in full colour, with its marker, both choices and no-preference last", [open.state, open.mark, ...open.choices], ["open", "● unanswered", "the turn that asked", "only the agent", "Doesn't matter"]);
     is("the unanswered row names the agent, the tree and the assistant", [open.agent, open.tree, open.assistant], ["the clarify gate's agent", TREE, "Assistant #1"]);
 
     const answered = r0.rows[1];
@@ -634,7 +644,10 @@ try {
     // t1 is the oldest of eight turns, so the card opens on its newest page and this click has to page it back.
     const beforeLand = await page.evaluate(() => ({ page: state.turnPage.get("wt-agent-thread") ?? null }));
     is("the card starts on the newest page", beforeLand.page, null);
-    await page.click('#clarify-pop .ch-row[data-seq="60"]');
+    // A ROW PRESS IS THE ROW'S, NOT A CHOICE'S. An open row now holds answer buttons (the popup answers a card), and a
+    // click at the row's centre can land on one of them - which is an ANSWER, not the landing this section is about.
+    // So the press lands on the question itself, which is the row's own press on every surface.
+    await page.click('#clarify-pop .ch-row[data-seq="60"] .ch-q');
     await page.waitForSelector("#clarify-pop[hidden]", { timeout: 5000 }).catch(() => {});
     // The flash is 900ms and the ring 1.9s, both of them measured from the press, and a Playwright click returns only
     // after its own actionability waits - long enough that a round-trip poll can miss a flash that really did happen.
@@ -918,6 +931,73 @@ try {
     is("the popup still holds every question, and none of them is open", [still.foot, still.count, still.open], ["showing 50 of 60", "60 questions", 0]);
     await page.screenshot({ path: shot("08-answered-rows-1440.png") });
   });
+
+  // ---- 10. the popup ANSWERS the card, through the panel's one answer route ------------------------------------
+  // Row 932: the popup listed a card and could only jump to its turn, so a card whose turn cannot draw it was
+  // answerable nowhere. Section 9 answered the seeded card in the STORE by hand; this puts the seed back and answers
+  // it from the POPUP. The press goes through the page's own answer function to POST /api/jobs/answer, the panel's
+  // route resumes the parked run on the stub gateway, and the store records the answer - so the receipt on the row and
+  // the record in the store are the same decision, written by the route and not by the page.
+  section("10. the popup answers the card, through the panel's one answer route");
+  await panel.stop();
+  writeFileSync(path.join(dir, "logs", "jobs.json"), seededJobs, "utf8");
+  writeFileSync(storePath, seededHistory, "utf8");
+  panel = await startPanel({ dir, keep: true, reuseConfig: true, config: { apiServer: API } });
+  const restored = await (await fetch(`${panel.base}/api/clarify/history`)).json();
+  is("the seeded open card is back, and it is the only one waiting", [restored.outstanding, restored.items.find((i) => i.requestId === "p1")?.state], [1, "open"]);
+  await withBrowser(async ({ page }) => {
+    const pageErrors = [];
+    page.on("pageerror", (e) => pageErrors.push(String(e && e.message ? e.message : e)));
+    page.on("console", (m) => {
+      if (m.type() === "error" && /clarify/i.test(m.text())) pageErrors.push(m.text());
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(panel.base, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#btn-clarify", { timeout: 45_000 });
+    await page.waitForFunction(() => typeof clarifyPendingCount === "function" && clarifyPendingCount() === 1, { timeout: 45_000 });
+    await page.click("#btn-clarify");
+    await page.waitForSelector('#clarify-pop:not([hidden]) .ch-row[data-seq="60"]', { timeout: 10_000 });
+    const picks = await page.evaluate(() =>
+      [...document.querySelectorAll('#clarify-pop .ch-row[data-seq="60"] button.ch-choice')].map((b) => ({ tag: b.tagName, value: b.dataset.chvalue })),
+    );
+    is("the open card's choices are three real buttons, the no-preference answer last", picks, [
+      { tag: "BUTTON", value: "the turn that asked" },
+      { tag: "BUTTON", value: "only the agent" },
+      { tag: "BUTTON", value: "Doesn't matter" },
+    ]);
+    await page.click('#clarify-pop .ch-row[data-seq="60"] button.ch-choice[data-chvalue="the turn that asked"]');
+    await page.waitForFunction(() => document.querySelector('#clarify-pop .ch-row[data-seq="60"]')?.classList.contains("is-answered"), { timeout: 20_000 });
+    const receipt = await page.evaluate(() => {
+      const row = document.querySelector('#clarify-pop .ch-row[data-seq="60"]');
+      const text = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+      return {
+        mark: text(row.querySelector(".ch-mark")),
+        answer: text(row.querySelector(".ch-answer")),
+        when: text(row.querySelector(".ch-when")),
+        buttons: row.querySelectorAll("button.ch-choice").length,
+        waiting: typeof clarifyPendingCount === "function" ? clarifyPendingCount() : null,
+        badgeHidden: document.getElementById("clarify-badge").hidden,
+        label: document.getElementById("btn-clarify").getAttribute("aria-label"),
+      };
+    });
+    ok(
+      "the row is replaced by its receipt: answered, the label, and the time",
+      receipt.mark === "✓ answered" && receipt.answer === "the turn that asked" && /answered by the reader · \d\d:\d\d/.test(receipt.when),
+      JSON.stringify(receipt),
+    );
+    is("no live button is left on it, and nothing is waiting any more", [receipt.buttons, receipt.waiting, receipt.badgeHidden], [0, 0, true]);
+    ok("the header says nothing is waiting on the reader", /^Clarify - nothing is waiting on you/.test(String(receipt.label)), receipt.label);
+    await page.screenshot({ path: shot("09-answered-from-popup-1440.png") });
+    ok("the page threw nothing while the popup answered a card", pageErrors.length === 0, JSON.stringify(pageErrors));
+  });
+  // THE STORE'S OWN FILE, read after the press: this is what the route wrote, not the page's receipt painted over it.
+  const answeredStore = JSON.parse(readFileSync(path.join(dir, "logs", "clarify-history.json"), "utf8"));
+  const landed = answeredStore.entries.find((e) => e.key === "clarify:t1:p1");
+  ok(
+    "the answer is in the store, sent from the popup, and the question is settled there",
+    landed?.status === "answered" && landed.answer === "the turn that asked" && landed.answeredBy === "reader" && Boolean(landed.answeredAt),
+    JSON.stringify(landed && { status: landed.status, answer: landed.answer, by: landed.answeredBy, at: landed.answeredAt }),
+  );
 } finally {
   await panel.stop();
   await new Promise((r) => stub.close(() => r()));

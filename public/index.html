@@ -1673,6 +1673,11 @@
        turn a boxed-out card belongs to. No DOM; test/clarify-cards.test.js imports this same file, and
        public/board/conversation.js calls it at render time. -->
   <script src="/core/clarify-cards.js"></script>
+  <!-- The ONE answer a card's choice presses: the body /api/jobs/answer takes, the choices drawn beside it, the
+       verdict a refusal is, and the receipt a card shows in place. The popup (public/clarify-history.js) answers
+       through it and app.js builds the same body from it, so two surfaces cannot post two answers. No DOM;
+       test/clarify-popup-answer.test.js imports this same file. -->
+  <script src="/core/clarify-answer-card.js"></script>
   <!-- The Collisions history's pure half: the five states (waiting, queued, ruled, superseded, absent), the one
        `isWaiting` predicate the header badge counts, the rule wording, the filter by row/branch/file, the order and the
        honest cap. No DOM; lib/collisions.js imports it for the history route and the store's own waiting count, and
