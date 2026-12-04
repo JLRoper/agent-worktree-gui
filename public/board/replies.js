@@ -553,7 +553,7 @@ function steerOfferedFor(box) {
 function steerFromBox(thread, turnId = null, pressed = null) {
   const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
   // From the keyboard the turn is found through the SAME predicate the card drew its button from, never through any
-  // live turn on the thread: Ctrl+Enter is offered only while that button is, so it must name the same turn.
+  // live turn on the thread: a steer that names a different turn than the button would be a second gesture.
   const id =
     turnId ||
     [...state.jobs.values()].find((j) => (j.thread || j.id) === thread && turnLive(j) && j.steerable?.ok)?.id;
@@ -975,7 +975,7 @@ async function steerTurn(thread, id, text, pressed = null) {
   };
   const body = typed + attached;
   rememberReply(thread, typed);
-  // Ctrl+Enter, and the Steer button, are a submit too: the turn this text joins will answer below the pane's foot.
+  // A steer is a submit too: the turn this text joins will answer below the pane's foot.
   if (typeof followTailSubmit === "function") followTailSubmit(thread, pressed);
   steerPaint(true, pressed);
   try {

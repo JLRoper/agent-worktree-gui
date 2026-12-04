@@ -155,10 +155,10 @@ function conversationHtml(conv) {
         : "this turn cannot take a steer right now — Enter holds yours for the next turn"
       : inDelegate
         ? "a subagent is out — a steer lands when delegate_task returns; Enter holds yours for the next turn"
-        : "a turn is running — Ctrl+Enter steers it; Enter holds yours for the next turn"
+        : "a turn is running - Enter holds yours for the next turn; Ctrl+Enter adds a line"
     : childrenStillOut
-      ? "this thread's subagents are still out — Enter holds yours until they finish"
-      : "Reply to this agent — continues the same Hermes thread, Enter or Ctrl+Enter to send";
+      ? "this thread's subagents are still out - Enter holds yours until they finish"
+      : "Reply to this agent - continues the same Hermes thread, Enter sends, Ctrl+Enter adds a line";
   // A turn can end while the children it delegated are still working. The card's state is what is happening, not what
   // the parent's turn did, so RUNNING outlives the turn for as long as something it started is still going.
   const liveSubs =
@@ -431,13 +431,13 @@ function conversationHtml(conv) {
             data-ph="${esc(queueInFlight ? queueWaitPhrase() : idlePh)}" data-ph-idle="${esc(idlePh)}"></div>
           <div class="reply-actions">
             ${canSteer
-              ? `<button class="btn-reply btn-steer-primary" data-steer="${esc(steerTurnFor.id)}" type="button" title="${inDelegate ? "send this into the running turn (Ctrl+Enter) — it waits for delegate_task to return, and if the turn ends first it comes back to this box unsent" : "send this into the running turn (Ctrl+Enter) — the agent reads it at its next tool boundary and the turn carries on"}">Steer turn</button>`
+              ? `<button class="btn-reply btn-steer-primary" data-steer="${esc(steerTurnFor.id)}" type="button" title="${inDelegate ? "send this into the running turn - it waits for delegate_task to return, and if the turn ends first it comes back to this box unsent" : "send this into the running turn - the agent reads it at its next tool boundary and the turn carries on"}">Steer turn</button>`
               : running
                 // A live turn the gateway will not take a steer for right now — parked on an approval, past its last
                 // tool boundary, or a run the gateway no longer has. No press at all: Queue reply holds text for the
                 // next turn, and Cancel turn is the other thing this state can be given (docs/steer-refusal.md §2.2).
                 ? ""
-                : `<button class="btn-reply" data-thread="${esc(thread)}" type="button" title="${childrenStillOut ? "send this as the next turn now — the subagents this thread started are still out, and Enter holds it until they finish instead" : "send this as the next turn (Enter or Ctrl+Enter)"}">Send reply</button>`}
+                : `<button class="btn-reply" data-thread="${esc(thread)}" type="button" title="${childrenStillOut ? "send this as the next turn now - the subagents this thread started are still out, and Enter holds it until they finish instead" : "send this as the next turn (Enter)"}">Send reply</button>`}
             ${running || childrenStillOut || queueHeld || queueInFlight
               ? `<button class="btn-queue" data-queue-reply="${esc(thread)}" type="button"${queueInFlight ? ' disabled aria-disabled="true"' : ""} title="${queueInFlight ? "this press is still landing - your reply goes out when this turn finishes, so a second press is the same press" : running ? "hold this reply and send it the moment the current turn finishes (Enter)" : "hold this reply until the subagents this thread started have finished, so the parent is not talking over them (Enter)"}">Queue reply</button>`
               : ""}
