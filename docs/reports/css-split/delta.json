@@ -1,4 +1,13 @@
 {
+ "record": {
+  "state": "frozen, and no command writes this file any more",
+  "what": "the last green reading of HALF B, the six-pane pixel delta of npm run verify:css-split",
+  "writtenAt": "163bfaab (1.197.8), 2026-11-28, by tools/verify-css-split.mjs before its pixel half was retired",
+  "writesItNow": "nothing: the pixel half is retired by name at tools/verify-css-split.mjs:29 and in the tool's own output, because its before root restores the 3,061-rule pre-split sheet into a page whose sheets hold 3,528 rules, so the delta could never close (measured: 3,146 CSSOM rule nodes against 3,555)",
+  "keptBecause": "docs/reports/css-split.html embeds the twelve captures and cites this file, and it is the only record of the six-pane run those numbers come from; the decision to keep it is written in that page's header and in docs/reports/css-pixel-half-961-2026-12-04.html",
+  "readAs": "a frozen historical record of the tree it measured, never as a gate and never as a statement about a later tree",
+  "thisRun": "0 boxes and 0 text runs differing on all six panes; 3,312 CSSOM rule nodes on both sides (5 sheets before, 23 after)"
+ },
  "rev": "623f3864-58c54582-7a9bc335-0bfc8613-10175299",
  "before": "HEAD with the cut undone (623f3864-58c54582-7a9bc335-0bfc8613-10175299:public/style.css restored, sheets removed)",
  "after": "this tree",

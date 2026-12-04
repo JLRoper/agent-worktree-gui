@@ -45,6 +45,27 @@
 counterfactual is the only one that isolates the stylesheet: main moved under the branch while the cut was
 written, so an older commit would put its own app code next to the old sheet and a measured difference would
 belong to that landing rather than to the cut.</p>
+<div class="card">
+  <div class="kv">
+    <div>This page is frozen</div><div>at the tree it measured: the cut landed as <code>db287788</code>
+      (1.191.0, 2026-11-27), and the six-pane record beside it was taken at <code>163bfaab</code>
+      (1.197.8, 2026-11-28). It is a historical proof, not a gate, and a later main is a new report rather than an
+      edit to this one.</div>
+    <div>The pixel half is retired</div><div>HALF B, the six-pane layout delta, does not run any more: its before root
+      restores the 3,061-rule pre-split sheet into a page whose sheets hold 3,528 rules, so the delta could never close.
+      <code>tools/verify-css-split.mjs:29</code> retires it by name, and the tool's own output prints
+      <code>RETIRED</code> with those numbers. <b>No command writes</b>
+      <code>docs/reports/css-split/before</code>, <code>docs/reports/css-split/after</code> or
+      <code>delta.json</code>.</div>
+    <div>Why the captures stay</div><div>They are the last green record of that half: 0 differing boxes and 0 differing
+      text runs on all six panes, 3,312 CSSOM rule nodes on both sides (5 sheets before, 23 after). This page embeds
+      them and is the only place the six captures are read, so they stay where they are, marked frozen.
+      <code>delta.json</code> carries the same statement in its own <code>record</code> header.</div>
+    <div>The half that still runs</div><div>HALF A, the rule stream, and HALF B as the applied rule stream the browser
+      read: <code>node tools/verify-css-split.mjs</code>, or <code>--stream</code> for that one alone. A later tree is
+      measured by that, never by the captures below.</div>
+  </div>
+</div>
 
 <div class="card">
   <div class="kv">
@@ -61,6 +82,7 @@ belong to that landing rather than to the cut.</p>
       <span class="pass">PASS</span> the rule stream is identical, rule for rule, in order<br />
       <span class="pass">PASS</span> the harness repeats itself on the pre-split tree<br />
       <span class="pass">PASS</span> every box and text position is identical across six panes<br />
+      <span class="note">that line is the frozen six-pane run, not a gate: the half that measured it is retired</span><br />
       <span class="pass">PASS</span> the CSSOM carries the same number of rule nodes (3,312)</div>
   </div>
 </div>
@@ -225,11 +247,13 @@ have to beat the rest, and they were already at the end of the file.</p>
 <pre style="background:#12161d;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto"><code>node tools/verify-css-split.mjs              # both halves, about 90 s
 node tools/verify-css-split.mjs --stream     # the rule stream only, about 1 s
 node tools/verify-css-split.mjs --old &lt;rev&gt;  # a different pre-split revision</code></pre>
-<p>The pixel half exports this tree with <code>git archive HEAD</code> into the scratch directory, undoes the cut
-there (the pre-split sheet written back, the sheets removed, the shell's single link restored), boots the panel
-from that root and from this tree against identical fixtures, and writes the captures under
-<code>docs/reports/css-split/{before,after}</code> plus <code>delta.json</code>. It exits 2, not 0, when Playwright is
-absent, so an unrun half is never read as a pass.</p>
+<p>The pixel half, as it ran when this page was written, exported this tree with <code>git archive HEAD</code> into
+the scratch directory, undid the cut there (the pre-split sheet written back, the sheets removed, the shell's single
+link restored), booted the panel from that root and from this tree against identical fixtures, and wrote the captures
+under <code>docs/reports/css-split/{before,after}</code> plus <code>delta.json</code>. That half is <b>retired</b>:
+none of it runs, those files are its frozen last record, and the captures above are evidence of a run, not a gate.
+What runs is the rule stream: <code>--stream</code> needs no browser, and the full run exits 2, not 0, when Playwright
+is absent, so an unrun half is never read as a pass.</p>
 
 <h2>Caveats, stated plainly</h2>
 <ul>
