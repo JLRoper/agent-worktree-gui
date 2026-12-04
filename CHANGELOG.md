@@ -4,16 +4,66 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.229.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.230.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-937 releases from v0.1.0 (2026-10-20) to v1.229.1 (2026-12-03), 3279 commits between the tags. Every release is anchored by an
+940 releases from v0.1.0 (2026-10-20) to v1.230.0 (2026-12-04), 3290 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.230.0 — 2026-12-04 · 5 commits
+
+[`f8eac74`](https://github.com/JLRoper/agent-worktree-gui/commit/f8eac74a7e203c51e9327d8bd76b332730b47d5c) · [compare v1.229.4...v1.230.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.229.4...v1.230.0)
+
+### Added
+
+- feat(console): the reader's own send pages, folds and tails; an automated turn moves nothing ([`f5184db`](https://github.com/JLRoper/agent-worktree-gui/commit/f5184dbf4f870eda78c7822bf887d592f78d7332))
+
+### Fixed
+
+- fix(console): a rebuilt card carries its unchanged rows, and a scroll write that cannot move the box is not made ([`99a1386`](https://github.com/JLRoper/agent-worktree-gui/commit/99a1386638198fc61d4036ac8962c789dae8d9ea))
+
+### Docs & tests
+
+- docs: render the changelog - 939 releases ([`abf5fb5`](https://github.com/JLRoper/agent-worktree-gui/commit/abf5fb51e0807544292fc6e2cbd3a7f5c92d80aa))
+- test(console): the own-send page gate measures the jitter it used to only describe ([`d69a706`](https://github.com/JLRoper/agent-worktree-gui/commit/d69a706bc11b33189736565a684a19b96e87cc4c))
+
+### Other
+
+- chore: 1.230.0 - the version this landing carries ([`f8eac74`](https://github.com/JLRoper/agent-worktree-gui/commit/f8eac74a7e203c51e9327d8bd76b332730b47d5c))
+
+## v1.229.4 — 2026-12-03 · 4 commits
+
+[`7a8ae53`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8ae53f0e2c7db4d359e5304b2e6766c9e6c28c) · [compare v1.229.3...v1.229.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.229.3...v1.229.4)
+
+### Fixed
+
+- fix(cleanup): rule 5 protects a turnover branch only while it is still a container ([`d28037d`](https://github.com/JLRoper/agent-worktree-gui/commit/d28037d088099afad586f7e54c8102dc755b07d0))
+- fix(cleanup): the plan, the page and the popup name a dead turnover container ([`8092984`](https://github.com/JLRoper/agent-worktree-gui/commit/8092984f626bf18808360a9a5788be6aec00b623))
+
+### Docs & tests
+
+- docs: render the changelog - 938 releases ([`18721ce`](https://github.com/JLRoper/agent-worktree-gui/commit/18721ce2847e07041c46f6b74490e7da25b15725))
+
+### Other
+
+- chore: 1.229.4 - the version this landing carries ([`7a8ae53`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8ae53f0e2c7db4d359e5304b2e6766c9e6c28c))
+
+## v1.229.3 — 2026-12-04 · 2 commits
+
+[`6400e02`](https://github.com/JLRoper/agent-worktree-gui/commit/6400e020d88e5199222884626d58bf86430599e8) · [compare v1.229.1...v1.229.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.229.1...v1.229.3)
+
+### Docs & tests
+
+- docs: render the changelog - 937 releases ([`34f8fb8`](https://github.com/JLRoper/agent-worktree-gui/commit/34f8fb88589514665b765ea7a200d14844e2b8f5))
+
+### Other
+
+- Watchdog alerts announce on the owner's page, #1 only as the fallback (#1112) ([`6400e02`](https://github.com/JLRoper/agent-worktree-gui/commit/6400e020d88e5199222884626d58bf86430599e8))
 
 ## v1.229.1 — 2026-12-03 · 5 commits
 

@@ -170,10 +170,16 @@ test("↓ is the reader's own way back to the tail, and it re-pins", () => {
 
 test("a reader's scroll handler re-pins only on the newest line itself; the restores keep their own tolerance", () => {
   // The document's scroll listener is the page's re-pin rule. It is asserted from the shipped source because it is
-  // mounted on `document`, not on a function this file can drive.
+  // mounted on `document`, not on a function this file can drive. The band is the tail rule's own answer
+  // (public/core/turn-own-send.js TAIL_PX, 2 px), so this asserts the handler asks it and does not carry a second
+  // tolerance of its own.
   assert.ok(
-    src.includes("const onTail = gap <= 2;") && src.includes("state.outPinned[pre.dataset.out] = onTail;"),
-    "the reader's own scroll event re-pins at the newest line, not within 32 px of it",
+    src.includes('wtTurnOwnSend.tailNext(state.outPinned[pre.dataset.out], "scroll", { gap })'),
+    "the reader's own scroll event re-pins through the one tail rule, not with a second 32 px band",
+  );
+  assert.ok(
+    src.includes("if (readerInputHere(pre) || wtTurnOwnSend.armed(state, pre.dataset.out))"),
+    "and a scroll inside the turn the reader just sent is his reading even without a wheel in the input window",
   );
   assert.ok(
     src.includes("el._atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 2;"),

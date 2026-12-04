@@ -4636,7 +4636,13 @@ function previousTurnPlan(mode, turns) {
 // Make the new turn the one that is open in its conversation: a reply lands with the turns before it drawn
 // the way "Previous turn on send" says to draw them (snippet / keep / minimize). The turn the reader is
 // sending into is pinned open either way, so the new turn's output is what is in front of them.
-function focusNewTurn(thread, turnId) {
+//
+// `foldAll` is the reader's own send asking for one thing more than this landing used to do: every turn of the
+// thread folded, not only the ones the setting names, and the card on its last page. The setting still chooses the
+// FORM of a turn it was showing (a snippet), so its compact answer rides along, and its open answer is dropped when
+// the fold-all rule is the one speaking. The clarify re-ask landing is the other caller and keeps the setting's
+// answer whole.
+function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
   // The reply box is where the reader's hands are. Folding a turn shortens the card above it, and the box
   // used to travel up by exactly that much; measure it first, put it back after.
   const boxBefore = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
@@ -4651,10 +4657,16 @@ function focusNewTurn(thread, turnId) {
     prevTurnMode(),
     older.map((t) => ({ id: t.id, open: t.id === previous?.id || state.turnOpen.get(turnKey(t)) === true })),
   );
+  // The fold-all rule is written by the one module that owns it (public/core/turn-own-send.js): every turn closed,
+  // both copies of a pinned one, the turn he sent open and on the last page. The setting may still say what a turn
+  // it was showing turns INTO, never that one stays open.
+  if (foldAll) for (const op of plan) op.open = undefined;
   // The new turn is the one open in its card, on the newest page — the same three claims every jump path makes, so
   // they are written by the module's `reveal` rather than spelled out here.
-  if (conv) wtTurnFold.reveal(state, thread, conv.turns, turnId);
-  else {
+  if (conv) {
+    if (foldAll) wtTurnOwnSend.focus(state, thread, conv.turns, turnId, state.pinnedTurns);
+    else wtTurnFold.reveal(state, thread, conv.turns, turnId);
+  } else {
     // No conversation to page in yet (the store has not grouped the new turn): the fold is the only part sayable.
     wtTurnFold.setOpen(state, turnId, true);
     wtTurnFold.unfreeze(state, turnId);
@@ -4683,6 +4695,19 @@ function focusNewTurn(thread, turnId) {
     revealTurnInView(turnId, { card: landedCard });
     armTurnView(thread, turnId);
   }
+}
+
+// THE READER'S OWN SEND. The console's input box posted this turn, and the page follows it: last page, every turn
+// folded, the new one open, its tail followed. This is the only caller of the fold-all landing above, and the only
+// place a console is armed for the tail (public/core/turn-own-send.js owns both rules). An automated turn never
+// reaches here: the reply path asks the predicate before it calls, and a repaint has no stamp to pass.
+function ownSendFocus(thread, turnId) {
+  focusNewTurn(thread, turnId, { foldAll: true });
+  if (!turnId) return;
+  // The tail belongs to the turn he typed and to no other. The next send arms the next turn's console; a scroll up
+  // inside this one stops it, and the page's scroll handler asks the same rule to decide that.
+  state.outPinned[turnId] = wtTurnOwnSend.tailNext(state.outPinned[turnId], "send");
+  wtTurnOwnSend.arm(state, turnId, true);
 }
 
 // ---- job tree filing: the worktree a card's directory belongs to
@@ -8481,11 +8506,17 @@ document.addEventListener(
     // arriving line carried it to the bottom - the "bouncing" a reader gets while reading the last lines. The RECORD
     // kept for a rebuild asks "was the reader at the bottom?", keeps its own tolerance, and is what the restores read.
     const gap = pre.scrollHeight - pre.scrollTop - pre.clientHeight;
-    const onTail = gap <= 2;
     const atBottom = gap < 32;
     // Only a reader's own input decides the pin. Without this, a clamp that happens while a card is rebuilt looks
     // exactly like someone scrolling up, and the console sticks at the top until they notice.
-    if (readerInputHere(pre)) state.outPinned[pre.dataset.out] = onTail;
+    //
+    // The turn he just sent is the exception, and it is the row's own rule: a scroll inside HIS turn that the panel
+    // did not write is him reading, whichever way it was made (a wheel, the scrollbar, a key), so the tail stops even
+    // when no wheel landed in the card's input window. It starts again with his next send.
+    if (readerInputHere(pre) || wtTurnOwnSend.armed(state, pre.dataset.out)) {
+      state.outPinned[pre.dataset.out] = wtTurnOwnSend.tailNext(state.outPinned[pre.dataset.out], "scroll", { gap });
+      if (!state.outPinned[pre.dataset.out]) wtTurnOwnSend.arm(state, pre.dataset.out, false);
+    }
     state.outScrolls[pre.dataset.out] = { top: pre.scrollTop, atBottom };
   },
   true,
@@ -8517,12 +8548,16 @@ setInterval(() => {
   for (const box of placedNodes(".sub-console")) stickSubConsole(box);
 }, 400);
 
-// A wheel up is the reader leaving the bottom on purpose; coming back down re-pins in the scroll handler.
+// A wheel up is the reader leaving the bottom on purpose; coming back down re-pins in the scroll handler. The rule
+// itself is public/core/turn-own-send.js's, so "a wheel up ends the tail" is the same answer on every console.
 document.addEventListener(
   "wheel",
   (e) => {
     const pre = e.target && e.target.closest && e.target.closest("pre.job-out");
-    if (pre && e.deltaY < 0) state.outPinned[pre.dataset.out] = false;
+    if (pre && e.deltaY < 0) {
+      state.outPinned[pre.dataset.out] = wtTurnOwnSend.tailNext(state.outPinned[pre.dataset.out], "wheel-up");
+      wtTurnOwnSend.arm(state, pre.dataset.out, false);
+    }
     const subBox = e.target && e.target.closest && e.target.closest(".sub-console");
     if (subBox && e.deltaY < 0) state.subConsolePinned.set(subBox.dataset.subConsoleBox || "", false);
   },

@@ -1413,7 +1413,12 @@ function justPlaced(el) {
 
 function setScroll(el, top) {
   if (!el) return;
-  const v = Math.max(0, Math.round(Number(top) || 0));
+  // What the box can actually do, measured once: a box that cannot scroll has no line to be on, and a box asked for a
+  // line past its end cannot go there. The browser clamps either write, so it would not move the box, and the NEXT pass
+  // (a second restore, the 400 ms stick, the jump to the newest turn) would write the same number again - the measured
+  // three writes in one frame on a console whose two lines fit. Clamping here makes those passes skip instead.
+  const max = Math.max(0, el.scrollHeight - el.clientHeight);
+  const v = Math.min(Math.max(0, Math.round(Number(top) || 0)), max);
   el._selfTop = v;
   // Only a write that MOVES the box sends a scroll event, so only that write may claim the next one as the panel's.
   // Most writes move nothing - the follow path re-sticks a console already on its newest line every frame, and a
@@ -1421,8 +1426,8 @@ function setScroll(el, top) {
   // spend it on: it was spent on the reader's next real scroll instead. The wheel still unpinned the console, but its
   // place was never recorded, so state.outScrolls kept the old answer (none at all, or "at the bottom") and the next
   // rebuild that restores from it put the reader somewhere they had not been (docs/console-bounce-manual-7391.md).
-  // Reading scrollTop here costs no layout: assigning it already lays the box out to clamp the value.
   const from = el.scrollTop;
+  if (v === from) return;
   el.scrollTop = v;
   if (el.scrollTop !== from) selfScrolled.add(el);
 }

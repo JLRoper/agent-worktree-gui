@@ -604,9 +604,24 @@ function renderJobs() {
     // And so is the caret: without this, typing in an unattached card's reply box ended the moment anything about the
     // job list changed - the box was replaced under the reader and focus fell to the page.
     const typing = captureTyping($("jobs"));
-    $("jobs").innerHTML = listed.length
+    const holder = document.createElement("div");
+    holder.innerHTML = listed.length
       ? `${pending.length ? `<div class="job-pending" data-pending="${pending.length}"><p class="empty">Waiting for the first scan: ${pending.length} agent${pending.length === 1 ? "" : "s"} whose tree the list has not named yet. Not unattached - the tree list is still arriving.</p>${pending.map(conversationHtml).join("")}</div>` : ""}${convs.map(conversationHtml).join("")}`
       : `<p class="empty">No unattached agents${nested ? ` — ${nested} agent${nested === 1 ? "" : "s"} listed under their worktree rows` : ""}.</p>`;
+    // The list is rebuilt on every arrival, and a card that comes back with the same rows keeps those rows' NODES: a
+    // fresh node for an unchanged turn is the jitter this landing is about (the console inside it is a new box at its
+    // first line until a restore puts it back). The old cards are read before the swap; the rebuilt DOM is then moved
+    // in as nodes rather than parsed again, so a carried row is not thrown away by a second parse.
+    for (const freshCard of holder.querySelectorAll(".job[data-thread]")) {
+      const oldCard = $("jobs").querySelector(`.job[data-thread="${CSS.escape(freshCard.dataset.thread)}"]`);
+      if (oldCard) carryUnchangedTurns(oldCard, freshCard);
+    }
+    // The new list goes in BEFORE the old one comes out, and the two happen in one task with no layout read between
+    // them: the container never shrinks, so the browser never clamps the page (a clamp is what the scroll restore
+    // below was answering, one page write per arrival). `prepend` moves the nodes, so a carried row is not re-parsed.
+    const oldKids = [...$("jobs").childNodes];
+    $("jobs").prepend(...holder.childNodes);
+    for (const node of oldKids) node.remove();
     // The rebuilt list's folded thought rows are fitted in the SAME task as the write, before anything below reads a
     // height: the page clamp, the scroll restores and the new-card jump all measure this list, and a row that folds
     // after they have read it moves the reader's line.
@@ -949,6 +964,35 @@ function paintCardMeta(el, conv) {
   }
 }
 
+// ---- carrying the rows that did not change ---------------------------------------------------------------------
+// A card is rebuilt whenever its signature moves, and a new turn moves it. The rebuild used to hand back a fresh node
+// for EVERY row, so every console the reader had open was a new box at its first line until the restore below put the
+// place back, and each row inside it was drawn again for no reason: the "it jitters every time it is touched" report.
+// A row whose generated markup came back byte for byte is the same row, so the OLD node is put in its place: same
+// element, same console, same rows inside it, same scroll record. The comparison is the markup itself, which is the
+// one description of a row that cannot drift from what is drawn, and it costs a string compare per drawn row.
+const CARRIED_SCOPES = [".job-body", ".pinned-turns"];
+function carryUnchangedTurns(oldCard, freshCard) {
+  let carried = 0;
+  for (const scope of CARRIED_SCOPES) {
+    const from = oldCard.querySelector(scope);
+    const to = freshCard.querySelector(scope);
+    if (!from || !to) continue;
+    const held = new Map();
+    for (const turn of from.querySelectorAll(":scope > .turn[data-turn]")) held.set(turn.dataset.turn, turn);
+    for (const turn of [...to.querySelectorAll(":scope > .turn[data-turn]")]) {
+      const old = held.get(turn.dataset.turn);
+      // `data-drawn` is the hash of the markup this row was generated as (board/stream-body.js turnRowHtml), so equal
+      // hashes mean the rebuild would draw the same row. The live node is never read for the answer: it carries
+      // decoration and a stored console height that are not part of the drawing.
+      if (!old || !turn.dataset.drawn || old.dataset.drawn !== turn.dataset.drawn) continue;
+      turn.replaceWith(old);
+      carried += 1;
+    }
+  }
+  return carried;
+}
+
 function renderConversation(thread, { scroll = false, card = null } = {}) {
   const conv = conversations().find((c) => c.thread === thread);
   // A press that knows which card it came from repaints THAT card. Looking the thread up in the document can only
@@ -1013,6 +1057,9 @@ function renderConversation(thread, { scroll = false, card = null } = {}) {
   holder.innerHTML = conversationHtml(conv);
   const fresh = holder.firstElementChild;
   fresh.dataset.sig = sig;
+  // Every row the rebuild would have drawn identically keeps the node it already had. This runs while both cards are
+  // in memory and before the swap, so the rows move once, in this task, and nothing is painted in between.
+  carryUnchangedTurns(el, fresh);
   el.replaceWith(fresh);
   // The rebuilt card's folded thought rows carry their source section until something measures them (the cut is a
   // measurement, see fitThinkRows): fit them HERE, in the task that drew the card, so the repaint the reader sees is
