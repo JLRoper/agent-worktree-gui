@@ -1667,6 +1667,22 @@ button.btn-cleanup:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1
 .cleanup-form .cleanup-call.is-keep { color: #9fd7b4; border: 1px solid #2b4736; background: #16241c; }
 .cleanup-form .cleanup-call:disabled { opacity: .55; cursor: progress; }
 .cleanup-form .cleanup-empty { font: 11px var(--mono); }
+/* The press's own sentence: the failing step and git's words, drawn where the reader pressed rather than only in the
+   chip's tooltip. Red-inked like the failed pill, with the next move on a second line. */
+.cleanup-form .cleanup-error {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border: 1px solid #5a2a26;
+  border-radius: 8px;
+  background: #2a1817;
+  color: #f28b82;
+  font: 11px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.cleanup-form .cleanup-error b { color: #ffb4ad; font-weight: 600; }
+.cleanup-form .cleanup-error .small { color: #d9b3ae; }
 .cleanup-form .cleanup-actions { display: flex; gap: 6px; }
 .cleanup-form .cleanup-actions > button { align-self: flex-start; }
 

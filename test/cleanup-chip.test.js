@@ -105,10 +105,11 @@ test("the chip is drawn beside host, rules, turnover, gate and board, and is in 
   // The drop-all button is drawn immediately BEFORE the cleanup chip, because the chip is the last pill of the line
   // (test/e2e/cleanup-chip.spec.mjs asserts that), and a control that drops everything belongs beside the control
   // that reads the plan rather than at a screen's remove from it. The gate chip arrived in row 769 between turnover
-  // and board, so the pill order is now host, rules, turnover, gate, board, drop-all, cleanup.
+  // and board, and the landing chip (the project's self-merge privilege) arrived between gate and board, so the pill
+  // order is now host, rules, turnover, gate, landing, board, drop-all, cleanup.
   assert.match(
     projects,
-    /\$\{hostChipHtml\(name\)\}\$\{rulesChipHtml\(name\)\}\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml\(name\)\}\$\{cleanupChipHtml\(name\)\}/,
+    /\$\{hostChipHtml\(name\)\}\$\{rulesChipHtml\(name\)\}\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{landingChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml\(name\)\}\$\{cleanupChipHtml\(name\)\}/,
   );
   // ...and refreshChips (the strip's repaint) is where the chip's own phase is redrawn, the way the other four are;
   // the drop-all button beside it is redrawn from the same call, so the two can never show two different plans. The
@@ -341,4 +342,67 @@ test("a run whose report could not be written says so instead of opening nothing
   await h.runCleanupChip("demo");
   assert.equal(h.seen.opened.length, 0, "there is no page to open");
   assert.match(h.seen.banners.join(" "), /report was not written - could not write/);
+});
+
+// ---- a failed press says so where the reader pressed ---------------------------------------------------------------
+// The row's third demand: the popup draws the press's own sentence instead of a bare failure. These drive the same
+// sliced section the page runs, with the transport stubbed the way the page's apiFetch answers.
+
+test("a press that times out draws its sentence in the popup, with the step and where the page will land", async () => {
+  const h = harness({
+    answer: () => {
+      throw new Error("the panel server did not answer within 900s - it may be restarting; try again");
+    },
+  });
+  await h.runCleanupChip("demo");
+  const bar = h.cleanupBarHtml("demo");
+  assert.match(bar, /data-cleanup-error/, "the sentence is drawn in the popup");
+  const page = text(bar);
+  assert.match(page, /demo: cleanup failed in the plan read: the panel server did not answer within 900s/);
+  assert.match(page, /Its page, when it lands, is docs\/reports\/worktree-cleanup-/);
+  assert.equal(/every call on this list has been answered/.test(page), false, "a failed press must not read as an empty list");
+  assert.equal(/nothing has been touched yet/.test(page), false, "a bar with no plan must not talk about a plan");
+});
+
+test("a 403 on the apply is the token sentence, drawn in the popup, not a crash", async () => {
+  const h = harness({
+    answer: (n) =>
+      n === 1
+        ? { body: { ok: true, dryRun: true, plan: PLAN, report: { path: "p1", absPath: "/repos/demo/p1" } } }
+        : { ok: false, status: 403, body: { error: "bad or missing x-panel-token" } },
+  });
+  await h.runCleanupChip("demo");
+  await h.runCleanupChip("demo");
+  const bar = h.cleanupBarHtml("demo");
+  const page = text(bar);
+  assert.match(page, /demo: cleanup failed in the apply: the panel refused the write \(403\): bad or missing x-panel-token/);
+  assert.match(page, /open the panel once with its \?token= link, then press again/);
+  assert.match(h.seen.banners.join(" "), /cleanup failed in the apply/);
+});
+
+test("a failed row's own sentence is drawn in the popup, with the step it failed on", async () => {
+  const sentence = "b (branch wtgui/b): the merge base failed: the merge base 20260710_1338_DMR-1-turnover is not a commit in this repo (git: fatal: Needed a single revision)";
+  const h = harness({
+    answer: (n) =>
+      n === 1
+        ? { body: { ok: true, dryRun: true, plan: PLAN, report: { path: "p1", absPath: "/repos/demo/p1" } } }
+        : {
+            body: {
+              ok: true,
+              dryRun: false,
+              plan: PLAN,
+              run: {
+                rows: [{ ...PLAN.rows[1], result: { acted: false, ok: false, step: "the merge base", git: "fatal: Needed a single revision", why: sentence } }],
+                counts: { remove: 1, merge: 1, keep: 0, skip: 1, failed: 1 },
+              },
+              report: { path: "p2", absPath: "/repos/demo/p2" },
+            },
+          },
+  });
+  await h.runCleanupChip("demo");
+  await h.runCleanupChip("demo");
+  const page = text(h.cleanupBarHtml("demo"));
+  assert.match(page, /b \(branch wtgui\/b\): the merge base failed: the merge base 20260710_1338_DMR-1-turnover is not a commit in this repo/);
+  assert.match(page, /fatal: Needed a single revision/);
+  assert.equal(text(h.cleanupChipHtml("demo")), "cleanup failed: b");
 });
