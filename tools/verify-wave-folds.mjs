@@ -22,6 +22,9 @@
 //      take focus, and a Tab walk that starts on the folded wave's chevron never lands on one of its members.
 //   5. A PRESS FOLDS ONE WAVE AND TOUCHES NO SIBLING, a second press unfolds it, a repaint keeps the reader's press,
 //      and a reload starts from the read again (the fold is computed on every load, never remembered).
+//   6. A FOLDED WAVE IS THE SAME TWO BLOCKS AT ANY LANE COUNT (row 947): the two-lane wave folded draws its head and
+//      its information line and nothing else, its lane heads and join note included, and it is as tall as the one-lane
+//      wave folded. One press brings the whole lane drawing back as one block of body.
 //
 // Exit codes: 0 every check held; 1 one failed; 2 the run could not measure what it claims (no Playwright, no fixture,
 // no card). Nothing here needs the reader's panel, a gateway or a network.
@@ -238,6 +241,58 @@ try {
       await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "true", FLIP, { timeout: 25_000 });
       const afterPaint = { proof: await readWave(PROOF), flip: await readWave(FLIP) };
       eq("a repaint keeps the reader's press", [afterPaint.proof.folded, afterPaint.flip.folded], ["true", "true"]);
+
+      // ---- 6. A FOLDED WAVE IS THE SAME TWO BLOCKS AT ANY LANE COUNT -------------------------------------------------
+      // ROW 947. Row 921 promised two lines and row 930's head made that literal for the head; the lane drawing still
+      // put a summary strip (three or more lanes) or the lane heads (two lanes) above the hidden rows. The rule is now
+      // the literal one: the fold hides the wave's whole body, so a two-lane wave and a one-lane wave folded are the
+      // same two blocks and the same height. wave-flip carries the fixture's two named lanes; wave-proof carries one.
+      const blocksOf = (id) =>
+        page.evaluate((waveId) => {
+          const row = document.querySelector(`[data-wave-id="${waveId}"]`);
+          if (!row) return { missing: true };
+          const visible = (el) => Boolean(el) && el.getClientRects().length > 0 && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden";
+          const blocks = [...row.children].filter(visible);
+          return {
+            missing: false,
+            folded: row.getAttribute("data-wave-folded"),
+            blocks: blocks.length,
+            classes: blocks.map((n) => String(n.className || n.tagName.toLowerCase())),
+            height: Math.round(row.getBoundingClientRect().height),
+            laneSummaries: [...row.querySelectorAll(".wave-lane-sum")].filter(visible).length,
+            laneHeads: [...row.querySelectorAll(".wave-lane")].filter(visible).length,
+            laneMembers: [...row.querySelectorAll("[data-wave-member]")].filter(visible).length,
+            join: [...row.querySelectorAll("[data-wave-join]")].filter(visible).length,
+            controls: row.querySelector("[data-wave-fold]")?.getAttribute("aria-controls") || "",
+            bodyRects: [...row.querySelectorAll(".wave-body")].reduce((n, el) => n + el.getClientRects().length, 0),
+            bodyHeight: Math.round(row.querySelector(".wave-body")?.getBoundingClientRect().height || 0),
+          };
+        }, id);
+
+      const twoFolded = await blocksOf(FLIP);
+      const oneFolded = await blocksOf(PROOF);
+      eq("a folded two-lane wave is exactly its head and its information line", [twoFolded.blocks, twoFolded.classes], [2, ["wave-head", "wave-info"]]);
+      eq("and none of its lane drawing survives the fold", [twoFolded.laneSummaries, twoFolded.laneHeads, twoFolded.laneMembers, twoFolded.join, twoFolded.bodyRects], [0, 0, 0, 0, 0]);
+      ok("the chevron names the one body it hides", twoFolded.controls === `wave-body-${FLIP}`, twoFolded.controls);
+      eq("a folded single-lane wave draws the same two blocks", [oneFolded.blocks, oneFolded.classes], [2, ["wave-head", "wave-info"]]);
+
+      await page.locator(`[data-wave-id="${FLIP}"] [data-wave-fold]`).click();
+      await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "false", FLIP, { timeout: 15_000 });
+      const twoOpen = await blocksOf(FLIP);
+      ok(
+        "one press brings the whole lane drawing back, one block of body",
+        twoOpen.blocks === 3 && twoOpen.laneHeads > 0 && twoOpen.laneMembers > 0 && twoOpen.join > 0 && twoOpen.bodyRects > 0,
+        JSON.stringify({ blocks: twoOpen.blocks, heads: twoOpen.laneHeads, members: twoOpen.laneMembers, join: twoOpen.join }),
+      );
+      // The height arithmetic is the proof that the fold hides the lane drawing and NOTHING ELSE: what the press
+      // removes is the body block plus the margin above it, and a lane summary or a lane head left behind would make
+      // the removed height smaller than the body it is measured against.
+      const removed = twoOpen.height - twoFolded.height;
+      ok(
+        "folding a two-lane wave removes exactly its body, so no lane line is left above the fold",
+        Math.abs(removed - twoOpen.bodyHeight) <= 14,
+        `${removed}px removed, body ${twoOpen.bodyHeight}px, ${twoFolded.height}px folded and ${twoOpen.height}px open`,
+      );
 
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForSelector("#projects", { timeout: 40_000 });

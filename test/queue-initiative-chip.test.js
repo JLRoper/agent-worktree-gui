@@ -1,7 +1,7 @@
 // THE QUEUE ROW'S INITIATIVE CHIP: the markup, the line it shares with the pipeline chip, the press, and the one-line
 // rule the reader asked for (queue row 928).
 //
-// The row already names what a task is waiting on and which pipeline carries it. This adds the turn's initiative on
+// The row already names what a task is waiting on and which pipeline carries it. This adds the task's initiative on
 // the SAME line, taking the pipeline chip's place while the pipeline chip moves to its right. The five halves pinned
 // here, each read out of the file that draws or wires it rather than a copy of its string:
 //

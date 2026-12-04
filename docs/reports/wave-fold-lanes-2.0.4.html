@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wave card: a folded wave is two blocks at every lane count (row 947, 2.0.4)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 40px 48px 72px; background: #0d1117; color: #d6dde8;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; color: #f0f3f8; }
+  h2 { margin: 40px 0 10px; font-size: 19px; color: #f0f3f8; }
+  h3 { margin: 26px 0 8px; font-size: 15.5px; color: #c7d2e2; }
+  p { margin: 0 0 14px; }
+  .meta { color: #8b97a8; font-size: 13px; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #b8c4d6;
+          background: #161c26; border: 1px solid #232c3a; border-radius: 4px; padding: 1px 5px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2734; vertical-align: top; }
+  thead th { color: #8b97a8; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; font-size: 11px; }
+  tbody th { color: #c7d2e2; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.b { color: #e6a6a6; }
+  td.a { color: #9fdcb0; }
+  figure { margin: 22px 0 26px; }
+  figure img { display: block; max-width: 100%; border: 1px solid #232c3a; border-radius: 8px; background: #0b0f16; }
+  figcaption { margin-top: 8px; color: #8b97a8; font-size: 13px; }
+  .note { border-left: 3px solid #3d5b8a; background: #111826; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .pair figure { margin: 0; }
+</style>
+</head>
+<body>
+<h1>A folded wave is its head and its information line, at every lane count</h1>
+<p class="meta">Row 947, measured and landed as version 2.0.4 of agent-worktree-gui. The drawing is
+<code>public/core/waves-lane.js</code> in the shipped <code>public/initiatives.css</code>; every number on this page was read
+from a rendered panel, not from a mental figure. The before column is the same probe run against the tree's base commit
+<code>a96616ff</code>, whose wave drawing is byte-identical to 2.0.3's, on the same synthetic fixture, so the two columns
+differ only by the fold.</p>
+
+<section>
+<h2>0. What the row found</h2>
+<p>Row 921 gave every wave a chevron and row 930 put the four presses on the title line, so a minimised wave was meant to
+be two lines. The fold hid the boxes that carried member rows and left everything else above them, and a wave that runs
+in two or more lanes draws its lanes above its members: with two lanes that is a lane head per lane plus the closing note,
+with three or more it is a summary strip of one chip per lane, each chip naming the lane's whole path.</p>
+<p>The floor of the defect, measured at a 1358px panel: a folded one-lane wave was 74px, a folded three-lane wave was
+104px, and at the 479px dock it was 206px against 100px because the summary strip wrapped. "Two lines" was true only for a
+wave running in one lane, and a folded wave got taller the more lanes it ran in, which is exactly the wrong signal to give
+a reader scanning a card of folded waves.</p>
+</section>
+
+<section>
+<h2>1. The rule, decided</h2>
+<p><b>A folded wave is always exactly two blocks.</b> The fold hides the wave's BODY, and the body is everything under the
+information line: for one lane the member strip the wave has always drawn, and for two or more one
+<code>.wave-body</code> wrapper holding the lane drawings, the three-or-more summary strip and the join note. The lane set
+is then one press away rather than half of it staying on the line, and a card of folded waves is a regular list of equal
+rows whatever each wave runs in.</p>
+<p>The alternative was to call the lane summary part of the information line and restate the promise as "head plus
+summary". It was rejected for two reasons. First, the summary is not one line at the reader's narrow rail: three lane
+chips each name a full path, so the strip wraps and the "two lines" become four at 479px, which no restatement can fix.
+Second, it makes the folded height a function of the lane count, which defeats the only thing a fold is for: comparing
+rows at a glance by their one line of state.</p>
+<p><b>One exception, stated so it is not a surprise.</b> A wave whose lanes cannot be isolated draws
+<code>The lanes cannot be isolated, so this wave cannot close</code> above the body, and that alert stays on screen while
+the wave is folded. A blocking fact is never folded behind a press. It is the only thing drawn outside the two blocks, and
+the ordinary wave carries nothing there.</p>
+</section>
+
+<section>
+<h2>2. The measurements</h2>
+<p>A probe booted the repo's own fixture panel (<code>tools/initiatives-fixture.mjs</code> plus
+<code>server.js</code> against a synthetic home) and appended three rows to the same wave lane, drawn by the shipped
+<code>wtWavesLane.waveHtml</code>: one lane, two lanes, three lanes, every member done and every wave folded on arrival
+(the read's own default for a complete wave). It then measured the folded row, pressed the chevron once
+(<code>pressWaveFold</code>, the same in-place draw a reader gets), measured again, and pressed back. <b>Blocks</b> is the
+number of the row's own children with a rect and a visible display; <b>height</b> is the row's border box.</p>
+
+<h3>At the wide panel, 1358px of pane</h3>
+<table>
+<thead><tr><th>Wave</th><th>Before: folded</th><th>Before: open</th><th>After: folded</th><th>After: open</th></tr></thead>
+<tbody>
+<tr><th>one lane</th><td class="num b">2 blocks, 74px</td><td class="num b">3 blocks, 140px</td><td class="num a">2 blocks, 74px</td><td class="num a">3 blocks, 140px</td></tr>
+<tr><th>two lanes</th><td class="num b">3 blocks, 124.3px</td><td class="num b">3 blocks, 223.8px</td><td class="num a">2 blocks, 74px</td><td class="num a">3 blocks, 223.8px</td></tr>
+<tr><th>three lanes</th><td class="num b">3 blocks, 104px</td><td class="num b">4 blocks, 234px</td><td class="num a">2 blocks, 74px</td><td class="num a">3 blocks, 234px</td></tr>
+</tbody>
+</table>
+
+<h3>At the docked rail, 479px of pane</h3>
+<table>
+<thead><tr><th>Wave</th><th>Before: folded</th><th>Before: open</th><th>After: folded</th><th>After: open</th></tr></thead>
+<tbody>
+<tr><th>one lane</th><td class="num b">2 blocks, 100px</td><td class="num b">3 blocks, 199px</td><td class="num a">2 blocks, 100px</td><td class="num a">3 blocks, 199px</td></tr>
+<tr><th>two lanes</th><td class="num b">3 blocks, 196.6px</td><td class="num b">3 blocks, 352.3px</td><td class="num a">2 blocks, 100px</td><td class="num a">3 blocks, 352.3px</td></tr>
+<tr><th>three lanes</th><td class="num b">3 blocks, 206px</td><td class="num b">4 blocks, 436px</td><td class="num a">2 blocks, 100px</td><td class="num a">3 blocks, 436px</td></tr>
+</tbody>
+</table>
+
+<p class="note">Three facts are the proof. A folded wave is 2 blocks at every lane count and both widths. Its height now
+equals the folded single-lane height exactly (74px wide, 100px narrow), where it used to grow with the lane count. And the
+single-lane row is byte-identical in both columns, so the promise that already held was not spent to fix the ones that did
+not. The open drawings keep the same height in both columns; a three-lane open drawing drops from 4 blocks to 3 only
+because the lane block and the join note are now one wrapper instead of two siblings, which is a structure change, not a
+layout one.</p>
+</section>
+
+<section>
+<h2>3. The pictures</h2>
+<div class="pair">
+<figure>
+  <img src="assets/wave-fold-lanes-2.0.4/01-before-three-lane-folded-1358.png" alt="Three-lane wave folded before the change">
+  <figcaption>Before, folded, three lanes at 1358px: the head, the information line and the summary strip of three lane
+  chips. 3 blocks, 104px.</figcaption>
+</figure>
+<figure>
+  <img src="assets/wave-fold-lanes-2.0.4/02-after-three-lane-folded-1358.png" alt="Three-lane wave folded after the change">
+  <figcaption>After, folded, the same wave: the head and the information line, nothing else. 2 blocks, 74px.</figcaption>
+</figure>
+</div>
+<figure>
+  <img src="assets/wave-fold-lanes-2.0.4/03-after-three-lane-open-1358.png" alt="Three-lane wave open after the change">
+  <figcaption>After, opened by the same press: the summary strip, the manifest table and the closing note are all back,
+  inside the one body the chevron hides. 3 blocks, 234px.</figcaption>
+</figure>
+<div class="pair">
+<figure>
+  <img src="assets/wave-fold-lanes-2.0.4/04-before-two-lane-folded-479.png" alt="Two-lane wave folded before the change, narrow rail">
+  <figcaption>Before, folded, two lanes at the 479px rail: two lane heads and the join note under the information line.
+  3 blocks, 196.6px.</figcaption>
+</figure>
+<figure>
+  <img src="assets/wave-fold-lanes-2.0.4/05-after-two-lane-folded-479.png" alt="Two-lane wave folded after the change, narrow rail">
+  <figcaption>After, folded, the same wave: 2 blocks, 100px, the same row a single-lane wave draws.</figcaption>
+</figure>
+</div>
+</section>
+
+<section>
+<h2>4. What the code says</h2>
+<p>The body is drawn at <code>public/core/waves-lane.js:774</code>: for two or more lanes one
+<code>&lt;div class="wave-body" data-wave-members-box&gt;</code> around the lane block and the join note, carrying
+<code>hidden inert</code> when the wave is folded; for one lane the member strip is the body, unchanged. The chevron's
+<code>aria-controls</code> names that one box (<code>:583</code>, <code>memberBoxIds</code>), and the per-lane boxes keep
+their own ids without being named by the press (<code>:595</code>, <code>laneBoxIds</code>). The refusal sentence moved
+out of the lane block into <code>laneRefusalHtml</code> (<code>:454</code>) so the wave row draws it above the body
+(<code>:798</code>) instead of inside what the press hides.</p>
+<p>The rule is written in the module's own fold comment (<code>:559</code> to <code>:576</code>), in the lane block's
+comment (<code>:464</code>), in the drawing test (<code>test/waves-lane-fold.test.js</code>, "a folded wave is exactly its
+head and its information line at every lane count") and in <code>docs/initiatives-and-waves.md:37</code>, which is where a
+later row looks for what a minimised wave is.</p>
+</section>
+
+<section>
+<h2>5. The gates</h2>
+<table>
+<thead><tr><th>Gate</th><th>What it proved</th><th>Result</th></tr></thead>
+<tbody>
+<tr><th>verify:wave-folds</th><td>Chevron in the head, the read's defaults, what a folded wave keeps, the tab order, one press one wave, and the new check 6: a folded two-lane wave is exactly its head and its information line, none of its lane drawing survives the fold, the press removes exactly its body, and one press brings the whole drawing back.</td><td class="num a">28/28</td></tr>
+<tr><th>verify:waves-lane</th><td>The lane's drawing, its counts, the two-line cards, the manifest table and the pane at both widths, unchanged by this cut.</td><td class="num a">79/79</td></tr>
+<tr><th>targeted node tests</th><td>test/waves-lane-fold.test.js, test/wave-fold.test.js, test/waves-lane.test.js, test/waves-auto.test.js, test/waves-route.test.js, test/waves-lanes-join.test.js.</td><td class="num a">106/106</td></tr>
+</tbody>
+</table>
+</section>
+</body>
+</html>

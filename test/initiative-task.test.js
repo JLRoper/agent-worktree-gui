@@ -1,4 +1,4 @@
-// A TURN'S INITIATIVE(S), resolved from the store that keeps the map.
+// A TASK'S INITIATIVE(S), resolved from the store that keeps the map.
 //
 // The queue tab's new initiative chip (row 928) needs one answer per task: which initiatives hold the trees that task
 // names, and in which order. This file pins the resolver's half of that, with no page and no store file where a fake
