@@ -1268,8 +1268,14 @@
 #as-initiatives .wave-member[data-member-draw="card"] .wave-member-title { flex: 1 1 100%; order: -1; }
 #as-initiatives .wave-member[data-member-draw="card"] .wave-member-ends { margin-left: auto; }
 /* A pane too narrow for seven columns draws the manifest as the card: the lane names its own line, the title takes the
-   next, and the meta line follows. A horizontal scrollbar is never the answer for a table. */
-@container (max-width: 760px) {
+   next, and the meta line follows. A horizontal scrollbar is never the answer for a table.
+   THE THRESHOLD IS MEASURED (row 929). The seven tracks take 692px of the wave column before the title gets a pixel:
+   the 900px panel's 804px column measured 112px titles and five to six lines, and an 820px float measured 32px and up
+   to twenty-four. The lane column is 162px, not the report's 120px, so the title reaches the 212px the report's O3
+   measured for this panel at a 982px pane. Seven columns therefore draw only above 980px; below it this fallback keeps
+   the title whole, and tools/verify-wave-lane-counts.mjs reads it at the 900px panel: 736px, one line, at every count.
+   The floor that gate holds (180px and five lines) is unchanged: the drawing moved to meet it, the check did not. */
+@container (max-width: 980px) {
   #as-initiatives .wave-lanes[data-lane-drawing="table"] .wave-manifest-head { display: none; }
   #as-initiatives .wave-member[data-member-draw="table"] { display: flex; flex-wrap: wrap; gap: 3px var(--tab-s2); padding: 5px var(--tab-s2); }
   #as-initiatives .wave-member[data-member-draw="table"] .wave-lane-cell { flex: 1 1 100%; order: -2; }
