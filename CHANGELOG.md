@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.0.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.0.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-944 releases from v0.1.0 (2026-10-20) to v2.0.0 (2026-12-04), 3304 commits between the tags. Every release is anchored by an
+945 releases from v0.1.0 (2026-10-20) to v2.0.1 (2026-12-04), 3311 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.0.1 — 2026-12-04 · 7 commits
+
+[`63158f9`](https://github.com/JLRoper/agent-worktree-gui/commit/63158f9d8fad1155b9034b8ce9989dce8a17f20f) · [compare v2.0.0...v2.0.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.0.0...v2.0.1)
+
+### Docs & tests
+
+- docs(reports): name the rebased after commit ([`2b5479e`](https://github.com/JLRoper/agent-worktree-gui/commit/2b5479e50345c075abe6c68bf141445df6bc8a5f))
+- docs: render the changelog - 944 releases ([`e134c7c`](https://github.com/JLRoper/agent-worktree-gui/commit/e134c7c10e66d7ca503f2d35da9e8773d54c4bde))
+- docs(reports): the wave card's head line, measured before and after (row 930) ([`af83ab0`](https://github.com/JLRoper/agent-worktree-gui/commit/af83ab04bbd604cc96dd6a9f6d8f0bb29a13c450))
+
+### Other
+
+- wip(waves): the four presses ride the title line, every chip on the information line (row 930) ([`d96848a`](https://github.com/JLRoper/agent-worktree-gui/commit/d96848ac267526fc47763cee80b5a93213ddec86))
+- chore(css): the pin and the origin half's receipts for the wave head move ([`e2ef07f`](https://github.com/JLRoper/agent-worktree-gui/commit/e2ef07f1939aa01a05bc92e05850bad95358c8c4))
+- chore(css): name the landing's own version in the origin half's receipts ([`230b1e3`](https://github.com/JLRoper/agent-worktree-gui/commit/230b1e3086b070b0ed14323c0ef74fdfd8518470))
+- chore: 2.0.1 - the version this landing carries ([`63158f9`](https://github.com/JLRoper/agent-worktree-gui/commit/63158f9d8fad1155b9034b8ce9989dce8a17f20f))
 
 ## v2.0.0 — 2026-12-04 · 5 commits
 
