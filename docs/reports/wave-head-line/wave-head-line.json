@@ -1,0 +1,2598 @@
+{
+ "gate": "the wave card's head line (row 930)",
+ "at": "2026-12-04T10:00:06.794Z",
+ "title": "W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them into the read model on the dev VIP, and the second pass after review",
+ "panels": {
+  "wide100": {
+   "col": {
+    "waveColumnW": 1304,
+    "paneW": 1382,
+    "zoom": "1"
+   },
+   "flip": {
+    "missing": false,
+    "folded": "false",
+    "zoom": "1",
+    "row": {
+     "x": 86,
+     "y": -593.5,
+     "w": 1280,
+     "h": 327,
+     "right": 1366,
+     "bottom": -266.4
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 99,
+     "y": -580.5,
+     "w": 1254,
+     "h": 30,
+     "right": 1353,
+     "bottom": -550.5
+    },
+    "headLines": 1,
+    "title": {
+     "x": 127,
+     "y": -573.6,
+     "w": 693.8,
+     "h": 16.3,
+     "right": 820.8,
+     "bottom": -557.4
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1237,
+     "y": -580.5,
+     "w": 116,
+     "h": 30,
+     "right": 1353,
+     "bottom": -550.5
+    },
+    "icons": [
+     {
+      "label": "edit W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1237,
+       "y": -580.5,
+       "w": 22,
+       "h": 30,
+       "right": 1259,
+       "bottom": -550.5
+      },
+      "right": 1259
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place earlier",
+      "box": {
+       "x": 1265,
+       "y": -580.5,
+       "w": 22,
+       "h": 30,
+       "right": 1287,
+       "bottom": -550.5
+      },
+      "right": 1287
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place later",
+      "box": {
+       "x": 1293,
+       "y": -580.5,
+       "w": 22,
+       "h": 30,
+       "right": 1315,
+       "bottom": -550.5
+      },
+      "right": 1315
+     },
+     {
+      "label": "delete W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1331,
+       "y": -580.5,
+       "w": 22,
+       "h": 30,
+       "right": 1353,
+       "bottom": -550.5
+      },
+      "right": 1353
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 99,
+     "y": -542.5,
+     "w": 1254,
+     "h": 20,
+     "right": 1353,
+     "bottom": -522.5
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-running",
+      "text": "running",
+      "box": {
+       "x": 99,
+       "y": -542.5,
+       "w": 55.5,
+       "h": 20,
+       "right": 154.5,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "4 tasks",
+      "box": {
+       "x": 160.5,
+       "y": -542.5,
+       "w": 50.8,
+       "h": 20,
+       "right": 211.3,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 217.3,
+       "y": -542.5,
+       "w": 74.8,
+       "h": 20,
+       "right": 292,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-current",
+      "text": "current",
+      "box": {
+       "x": 298,
+       "y": -542.5,
+       "w": 52.3,
+       "h": 20,
+       "right": 350.3,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 356.3,
+       "y": -542.5,
+       "w": 109.6,
+       "h": 20,
+       "right": 465.8,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-unknown",
+      "text": "exit pr-open - cannot tell",
+      "box": {
+       "x": 471.8,
+       "y": -542.5,
+       "w": 146.8,
+       "h": 20,
+       "right": 618.6,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-off",
+      "text": "auto off",
+      "box": {
+       "x": 624.6,
+       "y": -542.5,
+       "w": 55.8,
+       "h": 20,
+       "right": 680.5,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto-open is-on",
+      "text": "opened by wave-proof",
+      "box": {
+       "x": 686.5,
+       "y": -542.5,
+       "w": 126.2,
+       "h": 20,
+       "right": 812.7,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info",
+     "as-ask is-bad wave-lanes-bad",
+     "wave-lanes"
+    ],
+    "membersBoxRects": 1,
+    "visibleMemberRows": 4,
+    "lineState": {
+     "head": {
+      "x": 99,
+      "y": -580.5,
+      "w": 1254,
+      "h": 30,
+      "right": 1353,
+      "bottom": -550.5
+     },
+     "info": {
+      "x": 99,
+      "y": -542.5,
+      "w": 1254,
+      "h": 20,
+      "right": 1353,
+      "bottom": -522.5
+     }
+    }
+   },
+   "proof": {
+    "missing": false,
+    "folded": "true",
+    "zoom": "1",
+    "row": {
+     "x": 86,
+     "y": -697.5,
+     "w": 1280,
+     "h": 84,
+     "right": 1366,
+     "bottom": -613.5
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 99,
+     "y": -684.5,
+     "w": 1254,
+     "h": 30,
+     "right": 1353,
+     "bottom": -654.5
+    },
+    "headLines": 1,
+    "title": {
+     "x": 127,
+     "y": -677.6,
+     "w": 233.3,
+     "h": 16.3,
+     "right": 360.3,
+     "bottom": -661.4
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1237,
+     "y": -684.5,
+     "w": 116,
+     "h": 30,
+     "right": 1353,
+     "bottom": -654.5
+    },
+    "icons": [
+     {
+      "label": "edit Prove the Okta callback through the VIP",
+      "box": {
+       "x": 1237,
+       "y": -684.5,
+       "w": 22,
+       "h": 30,
+       "right": 1259,
+       "bottom": -654.5
+      },
+      "right": 1259
+     },
+     {
+      "label": "move Prove the Okta callback through the VIP one place earlier",
+      "box": {
+       "x": 1265,
+       "y": -684.5,
+       "w": 22,
+       "h": 30,
+       "right": 1287,
+       "bottom": -654.5
+      },
+      "right": 1287
+     },
+     {
+      "label": "move Prove the Okta callback through the VIP one place later",
+      "box": {
+       "x": 1293,
+       "y": -684.5,
+       "w": 22,
+       "h": 30,
+       "right": 1315,
+       "bottom": -654.5
+      },
+      "right": 1315
+     },
+     {
+      "label": "delete Prove the Okta callback through the VIP",
+      "box": {
+       "x": 1331,
+       "y": -684.5,
+       "w": 22,
+       "h": 30,
+       "right": 1353,
+       "bottom": -654.5
+      },
+      "right": 1353
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 99,
+     "y": -646.5,
+     "w": 1254,
+     "h": 20,
+     "right": 1353,
+     "bottom": -626.5
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-done",
+      "text": "done",
+      "box": {
+       "x": 99,
+       "y": -646.5,
+       "w": 42.3,
+       "h": 20,
+       "right": 141.3,
+       "bottom": -626.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "1 task",
+      "box": {
+       "x": 147.3,
+       "y": -646.5,
+       "w": 44.4,
+       "h": 20,
+       "right": 191.8,
+       "bottom": -626.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 197.8,
+       "y": -646.5,
+       "w": 74.8,
+       "h": 20,
+       "right": 272.5,
+       "bottom": -626.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 278.5,
+       "y": -646.5,
+       "w": 109.6,
+       "h": 20,
+       "right": 388.1,
+       "bottom": -626.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "exit clean - met",
+      "box": {
+       "x": 394.1,
+       "y": -646.5,
+       "w": 101.8,
+       "h": 20,
+       "right": 495.9,
+       "bottom": -626.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-on",
+      "text": "auto on",
+      "box": {
+       "x": 501.9,
+       "y": -646.5,
+       "w": 54.9,
+       "h": 20,
+       "right": 556.8,
+       "bottom": -626.5
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info"
+    ],
+    "membersBoxRects": 0,
+    "visibleMemberRows": 0,
+    "lineState": {
+     "head": {
+      "x": 99,
+      "y": -684.5,
+      "w": 1254,
+      "h": 30,
+      "right": 1353,
+      "bottom": -654.5
+     },
+     "info": {
+      "x": 99,
+      "y": -646.5,
+      "w": 1254,
+      "h": 20,
+      "right": 1353,
+      "bottom": -626.5
+     }
+    }
+   },
+   "retire": {
+    "missing": false,
+    "folded": "false",
+    "zoom": "1",
+    "row": {
+     "x": 86,
+     "y": -246.4,
+     "w": 1280,
+     "h": 107.2,
+     "right": 1366,
+     "bottom": -139.2
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 99,
+     "y": -233.4,
+     "w": 1254,
+     "h": 30,
+     "right": 1353,
+     "bottom": -203.4
+    },
+    "headLines": 1,
+    "title": {
+     "x": 127,
+     "y": -226.6,
+     "w": 281.6,
+     "h": 16.3,
+     "right": 408.6,
+     "bottom": -210.3
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1237,
+     "y": -233.4,
+     "w": 116,
+     "h": 30,
+     "right": 1353,
+     "bottom": -203.4
+    },
+    "icons": [
+     {
+      "label": "edit Retire the LDAP fallback and close the migration",
+      "box": {
+       "x": 1237,
+       "y": -233.4,
+       "w": 22,
+       "h": 30,
+       "right": 1259,
+       "bottom": -203.4
+      },
+      "right": 1259
+     },
+     {
+      "label": "move Retire the LDAP fallback and close the migration one place earlier",
+      "box": {
+       "x": 1265,
+       "y": -233.4,
+       "w": 22,
+       "h": 30,
+       "right": 1287,
+       "bottom": -203.4
+      },
+      "right": 1287
+     },
+     {
+      "label": "move Retire the LDAP fallback and close the migration one place later",
+      "box": {
+       "x": 1293,
+       "y": -233.4,
+       "w": 22,
+       "h": 30,
+       "right": 1315,
+       "bottom": -203.4
+      },
+      "right": 1315
+     },
+     {
+      "label": "delete Retire the LDAP fallback and close the migration",
+      "box": {
+       "x": 1331,
+       "y": -233.4,
+       "w": 22,
+       "h": 30,
+       "right": 1353,
+       "bottom": -203.4
+      },
+      "right": 1353
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 99,
+     "y": -195.4,
+     "w": 1254,
+     "h": 20,
+     "right": 1353,
+     "bottom": -175.4
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-empty",
+      "text": "no members",
+      "box": {
+       "x": 99,
+       "y": -195.4,
+       "w": 77.9,
+       "h": 20,
+       "right": 176.9,
+       "bottom": -175.4
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "0 tasks",
+      "box": {
+       "x": 182.9,
+       "y": -195.4,
+       "w": 50.6,
+       "h": 20,
+       "right": 233.4,
+       "bottom": -175.4
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 239.4,
+       "y": -195.4,
+       "w": 74.8,
+       "h": 20,
+       "right": 314.2,
+       "bottom": -175.4
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-none",
+      "text": "entry no check - no gate",
+      "box": {
+       "x": 320.2,
+       "y": -195.4,
+       "w": 144.8,
+       "h": 20,
+       "right": 465,
+       "bottom": -175.4
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-none",
+      "text": "exit no check - no gate",
+      "box": {
+       "x": 471,
+       "y": -195.4,
+       "w": 137,
+       "h": 20,
+       "right": 608,
+       "bottom": -175.4
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-off",
+      "text": "auto off",
+      "box": {
+       "x": 614,
+       "y": -195.4,
+       "w": 55.8,
+       "h": 20,
+       "right": 669.8,
+       "bottom": -175.4
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": true,
+    "blockOrder": [
+     "wave-head",
+     "wave-info",
+     "wave-members"
+    ],
+    "membersBoxRects": 1,
+    "visibleMemberRows": 0,
+    "lineState": {
+     "head": {
+      "x": 99,
+      "y": -233.4,
+      "w": 1254,
+      "h": 30,
+      "right": 1353,
+      "bottom": -203.4
+     },
+     "info": {
+      "x": 99,
+      "y": -195.4,
+      "w": 1254,
+      "h": 20,
+      "right": 1353,
+      "bottom": -175.4
+     }
+    }
+   },
+   "health": {
+    "pageErrors": [],
+    "consoleErrors": []
+   },
+   "shots": {
+    "open": "wave-card-z100-open.png",
+    "folded": "wave-card-z100-folded.png",
+    "lane": "wave-card-z100-lane.png"
+   }
+  },
+  "wide90": {
+   "col": {
+    "waveColumnW": 1457,
+    "paneW": 1536,
+    "zoom": "0.9"
+   },
+   "flip": {
+    "missing": false,
+    "folded": "false",
+    "zoom": "0.9",
+    "row": {
+     "x": 78.4,
+     "y": -509.9,
+     "w": 1290,
+     "h": 280.7,
+     "right": 1368.4,
+     "bottom": -229.3
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 90.2,
+     "y": -498.1,
+     "w": 1266.5,
+     "h": 27,
+     "right": 1356.6,
+     "bottom": -471.1
+    },
+    "headLines": 1,
+    "title": {
+     "x": 115.3,
+     "y": -491.9,
+     "w": 624.5,
+     "h": 14.6,
+     "right": 739.8,
+     "bottom": -477.3
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1252.3,
+     "y": -498.1,
+     "w": 104.4,
+     "h": 27,
+     "right": 1356.6,
+     "bottom": -471.1
+    },
+    "icons": [
+     {
+      "label": "edit W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1252.3,
+       "y": -498.1,
+       "w": 19.8,
+       "h": 27,
+       "right": 1272,
+       "bottom": -471.1
+      },
+      "right": 1272
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place earlier",
+      "box": {
+       "x": 1277.4,
+       "y": -498.1,
+       "w": 19.8,
+       "h": 27,
+       "right": 1297.2,
+       "bottom": -471.1
+      },
+      "right": 1297.2
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place later",
+      "box": {
+       "x": 1302.6,
+       "y": -498.1,
+       "w": 19.8,
+       "h": 27,
+       "right": 1322.4,
+       "bottom": -471.1
+      },
+      "right": 1322.4
+     },
+     {
+      "label": "delete W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1336.8,
+       "y": -498.1,
+       "w": 19.8,
+       "h": 27,
+       "right": 1356.6,
+       "bottom": -471.1
+      },
+      "right": 1356.6
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 90.2,
+     "y": -463.9,
+     "w": 1266.5,
+     "h": 18,
+     "right": 1356.6,
+     "bottom": -445.9
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-running",
+      "text": "running",
+      "box": {
+       "x": 90.2,
+       "y": -463.9,
+       "w": 50.1,
+       "h": 18,
+       "right": 140.3,
+       "bottom": -445.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "4 tasks",
+      "box": {
+       "x": 145.6,
+       "y": -463.9,
+       "w": 45.9,
+       "h": 18,
+       "right": 191.5,
+       "bottom": -445.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 196.9,
+       "y": -463.9,
+       "w": 67.5,
+       "h": 18,
+       "right": 264.4,
+       "bottom": -445.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-current",
+      "text": "current",
+      "box": {
+       "x": 269.8,
+       "y": -463.9,
+       "w": 47.2,
+       "h": 18,
+       "right": 317,
+       "bottom": -445.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 322.4,
+       "y": -463.9,
+       "w": 98.8,
+       "h": 18,
+       "right": 421.1,
+       "bottom": -445.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-unknown",
+      "text": "exit pr-open - cannot tell",
+      "box": {
+       "x": 426.5,
+       "y": -463.9,
+       "w": 132.3,
+       "h": 18,
+       "right": 558.8,
+       "bottom": -445.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-off",
+      "text": "auto off",
+      "box": {
+       "x": 564.2,
+       "y": -463.9,
+       "w": 50.4,
+       "h": 18,
+       "right": 614.7,
+       "bottom": -445.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto-open is-on",
+      "text": "opened by wave-proof",
+      "box": {
+       "x": 620.1,
+       "y": -463.9,
+       "w": 113.8,
+       "h": 18,
+       "right": 733.8,
+       "bottom": -445.9
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info",
+     "as-ask is-bad wave-lanes-bad",
+     "wave-lanes"
+    ],
+    "membersBoxRects": 1,
+    "visibleMemberRows": 4,
+    "lineState": {
+     "head": {
+      "x": 90.2,
+      "y": -498.1,
+      "w": 1266.5,
+      "h": 27,
+      "right": 1356.6,
+      "bottom": -471.1
+     },
+     "info": {
+      "x": 90.2,
+      "y": -463.9,
+      "w": 1266.5,
+      "h": 18,
+      "right": 1356.6,
+      "bottom": -445.9
+     }
+    }
+   },
+   "proof": {
+    "missing": false,
+    "folded": "true",
+    "zoom": "0.9",
+    "row": {
+     "x": 78.4,
+     "y": -603.7,
+     "w": 1290,
+     "h": 75.8,
+     "right": 1368.4,
+     "bottom": -527.9
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 90.2,
+     "y": -591.9,
+     "w": 1266.5,
+     "h": 27,
+     "right": 1356.6,
+     "bottom": -564.9
+    },
+    "headLines": 1,
+    "title": {
+     "x": 115.3,
+     "y": -585.7,
+     "w": 210,
+     "h": 14.6,
+     "right": 325.3,
+     "bottom": -571.1
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1252.3,
+     "y": -591.9,
+     "w": 104.4,
+     "h": 27,
+     "right": 1356.6,
+     "bottom": -564.9
+    },
+    "icons": [
+     {
+      "label": "edit Prove the Okta callback through the VIP",
+      "box": {
+       "x": 1252.3,
+       "y": -591.9,
+       "w": 19.8,
+       "h": 27,
+       "right": 1272,
+       "bottom": -564.9
+      },
+      "right": 1272
+     },
+     {
+      "label": "move Prove the Okta callback through the VIP one place earlier",
+      "box": {
+       "x": 1277.4,
+       "y": -591.9,
+       "w": 19.8,
+       "h": 27,
+       "right": 1297.2,
+       "bottom": -564.9
+      },
+      "right": 1297.2
+     },
+     {
+      "label": "move Prove the Okta callback through the VIP one place later",
+      "box": {
+       "x": 1302.6,
+       "y": -591.9,
+       "w": 19.8,
+       "h": 27,
+       "right": 1322.4,
+       "bottom": -564.9
+      },
+      "right": 1322.4
+     },
+     {
+      "label": "delete Prove the Okta callback through the VIP",
+      "box": {
+       "x": 1336.8,
+       "y": -591.9,
+       "w": 19.8,
+       "h": 27,
+       "right": 1356.6,
+       "bottom": -564.9
+      },
+      "right": 1356.6
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 90.2,
+     "y": -557.7,
+     "w": 1266.5,
+     "h": 18,
+     "right": 1356.6,
+     "bottom": -539.7
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-done",
+      "text": "done",
+      "box": {
+       "x": 90.2,
+       "y": -557.7,
+       "w": 38.3,
+       "h": 18,
+       "right": 128.4,
+       "bottom": -539.7
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "1 task",
+      "box": {
+       "x": 133.8,
+       "y": -557.7,
+       "w": 40.2,
+       "h": 18,
+       "right": 174,
+       "bottom": -539.7
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 179.4,
+       "y": -557.7,
+       "w": 67.5,
+       "h": 18,
+       "right": 246.8,
+       "bottom": -539.7
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 252.2,
+       "y": -557.7,
+       "w": 98.8,
+       "h": 18,
+       "right": 351,
+       "bottom": -539.7
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "exit clean - met",
+      "box": {
+       "x": 356.4,
+       "y": -557.7,
+       "w": 91.8,
+       "h": 18,
+       "right": 448.2,
+       "bottom": -539.7
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-on",
+      "text": "auto on",
+      "box": {
+       "x": 453.6,
+       "y": -557.7,
+       "w": 49.6,
+       "h": 18,
+       "right": 503.2,
+       "bottom": -539.7
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info"
+    ],
+    "membersBoxRects": 0,
+    "visibleMemberRows": 0,
+    "lineState": {
+     "head": {
+      "x": 90.2,
+      "y": -591.9,
+      "w": 1266.5,
+      "h": 27,
+      "right": 1356.6,
+      "bottom": -564.9
+     },
+     "info": {
+      "x": 90.2,
+      "y": -557.7,
+      "w": 1266.5,
+      "h": 18,
+      "right": 1356.6,
+      "bottom": -539.7
+     }
+    }
+   },
+   "retire": {
+    "missing": false,
+    "folded": "false",
+    "zoom": "0.9",
+    "row": {
+     "x": 78.4,
+     "y": -211.3,
+     "w": 1290,
+     "h": 96.7,
+     "right": 1368.4,
+     "bottom": -114.6
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 90.2,
+     "y": -199.5,
+     "w": 1266.5,
+     "h": 27,
+     "right": 1356.6,
+     "bottom": -172.5
+    },
+    "headLines": 1,
+    "title": {
+     "x": 115.3,
+     "y": -193.3,
+     "w": 253.5,
+     "h": 14.6,
+     "right": 368.8,
+     "bottom": -178.7
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1252.3,
+     "y": -199.5,
+     "w": 104.4,
+     "h": 27,
+     "right": 1356.6,
+     "bottom": -172.5
+    },
+    "icons": [
+     {
+      "label": "edit Retire the LDAP fallback and close the migration",
+      "box": {
+       "x": 1252.3,
+       "y": -199.5,
+       "w": 19.8,
+       "h": 27,
+       "right": 1272,
+       "bottom": -172.5
+      },
+      "right": 1272
+     },
+     {
+      "label": "move Retire the LDAP fallback and close the migration one place earlier",
+      "box": {
+       "x": 1277.4,
+       "y": -199.5,
+       "w": 19.8,
+       "h": 27,
+       "right": 1297.2,
+       "bottom": -172.5
+      },
+      "right": 1297.2
+     },
+     {
+      "label": "move Retire the LDAP fallback and close the migration one place later",
+      "box": {
+       "x": 1302.6,
+       "y": -199.5,
+       "w": 19.8,
+       "h": 27,
+       "right": 1322.4,
+       "bottom": -172.5
+      },
+      "right": 1322.4
+     },
+     {
+      "label": "delete Retire the LDAP fallback and close the migration",
+      "box": {
+       "x": 1336.8,
+       "y": -199.5,
+       "w": 19.8,
+       "h": 27,
+       "right": 1356.6,
+       "bottom": -172.5
+      },
+      "right": 1356.6
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 90.2,
+     "y": -165.3,
+     "w": 1266.5,
+     "h": 18,
+     "right": 1356.6,
+     "bottom": -147.3
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-empty",
+      "text": "no members",
+      "box": {
+       "x": 90.2,
+       "y": -165.3,
+       "w": 70.3,
+       "h": 18,
+       "right": 160.4,
+       "bottom": -147.3
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "0 tasks",
+      "box": {
+       "x": 165.8,
+       "y": -165.3,
+       "w": 45.7,
+       "h": 18,
+       "right": 211.5,
+       "bottom": -147.3
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 216.9,
+       "y": -165.3,
+       "w": 67.5,
+       "h": 18,
+       "right": 284.3,
+       "bottom": -147.3
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-none",
+      "text": "entry no check - no gate",
+      "box": {
+       "x": 289.7,
+       "y": -165.3,
+       "w": 130.5,
+       "h": 18,
+       "right": 420.2,
+       "bottom": -147.3
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-none",
+      "text": "exit no check - no gate",
+      "box": {
+       "x": 425.6,
+       "y": -165.3,
+       "w": 123.5,
+       "h": 18,
+       "right": 549.1,
+       "bottom": -147.3
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-off",
+      "text": "auto off",
+      "box": {
+       "x": 554.5,
+       "y": -165.3,
+       "w": 50.4,
+       "h": 18,
+       "right": 604.9,
+       "bottom": -147.3
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": true,
+    "blockOrder": [
+     "wave-head",
+     "wave-info",
+     "wave-members"
+    ],
+    "membersBoxRects": 1,
+    "visibleMemberRows": 0,
+    "lineState": {
+     "head": {
+      "x": 90.2,
+      "y": -199.5,
+      "w": 1266.5,
+      "h": 27,
+      "right": 1356.6,
+      "bottom": -172.5
+     },
+     "info": {
+      "x": 90.2,
+      "y": -165.3,
+      "w": 1266.5,
+      "h": 18,
+      "right": 1356.6,
+      "bottom": -147.3
+     }
+    }
+   },
+   "health": {
+    "pageErrors": [],
+    "consoleErrors": []
+   },
+   "shots": {
+    "open": "wave-card-z90-open.png",
+    "folded": "wave-card-z90-folded.png",
+    "lane": "wave-card-z90-lane.png"
+   }
+  },
+  "narrow": {
+   "col": {
+    "waveColumnW": 804,
+    "paneW": 882,
+    "zoom": "1"
+   },
+   "flip": {
+    "missing": false,
+    "folded": "false",
+    "zoom": "1",
+    "row": {
+     "x": 86,
+     "y": -1023.9,
+     "w": 780,
+     "h": 444.8,
+     "right": 866,
+     "bottom": -579.1
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 99,
+     "y": -1010.9,
+     "w": 754,
+     "h": 30,
+     "right": 853,
+     "bottom": -980.9
+    },
+    "headLines": 1,
+    "title": {
+     "x": 124.7,
+     "y": -1004,
+     "w": 604.3,
+     "h": 16.3,
+     "right": 729,
+     "bottom": -987.7
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": true,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 737,
+     "y": -1010.9,
+     "w": 116,
+     "h": 30,
+     "right": 853,
+     "bottom": -980.9
+    },
+    "icons": [
+     {
+      "label": "edit W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 737,
+       "y": -1010.9,
+       "w": 22,
+       "h": 30,
+       "right": 759,
+       "bottom": -980.9
+      },
+      "right": 759
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place earlier",
+      "box": {
+       "x": 765,
+       "y": -1010.9,
+       "w": 22,
+       "h": 30,
+       "right": 787,
+       "bottom": -980.9
+      },
+      "right": 787
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place later",
+      "box": {
+       "x": 793,
+       "y": -1010.9,
+       "w": 22,
+       "h": 30,
+       "right": 815,
+       "bottom": -980.9
+      },
+      "right": 815
+     },
+     {
+      "label": "delete W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 831,
+       "y": -1010.9,
+       "w": 22,
+       "h": 30,
+       "right": 853,
+       "bottom": -980.9
+      },
+      "right": 853
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 99,
+     "y": -972.9,
+     "w": 754,
+     "h": 20,
+     "right": 853,
+     "bottom": -952.9
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-running",
+      "text": "running",
+      "box": {
+       "x": 99,
+       "y": -972.9,
+       "w": 55.5,
+       "h": 20,
+       "right": 154.5,
+       "bottom": -952.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "4 tasks",
+      "box": {
+       "x": 160.5,
+       "y": -972.9,
+       "w": 50.8,
+       "h": 20,
+       "right": 211.3,
+       "bottom": -952.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 217.3,
+       "y": -972.9,
+       "w": 74.8,
+       "h": 20,
+       "right": 292,
+       "bottom": -952.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-current",
+      "text": "current",
+      "box": {
+       "x": 298,
+       "y": -972.9,
+       "w": 52.3,
+       "h": 20,
+       "right": 350.3,
+       "bottom": -952.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 356.3,
+       "y": -972.9,
+       "w": 109.6,
+       "h": 20,
+       "right": 465.8,
+       "bottom": -952.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-unknown",
+      "text": "exit pr-open - cannot tell",
+      "box": {
+       "x": 471.8,
+       "y": -972.9,
+       "w": 146.8,
+       "h": 20,
+       "right": 618.6,
+       "bottom": -952.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-off",
+      "text": "auto off",
+      "box": {
+       "x": 624.6,
+       "y": -972.9,
+       "w": 55.8,
+       "h": 20,
+       "right": 680.5,
+       "bottom": -952.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto-open is-on",
+      "text": "opened by wave-proof",
+      "box": {
+       "x": 686.5,
+       "y": -972.9,
+       "w": 126.2,
+       "h": 20,
+       "right": 812.7,
+       "bottom": -952.9
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info",
+     "as-ask is-bad wave-lanes-bad",
+     "wave-lanes"
+    ],
+    "membersBoxRects": 1,
+    "visibleMemberRows": 4,
+    "lineState": {
+     "head": {
+      "x": 99,
+      "y": -1010.9,
+      "w": 754,
+      "h": 30,
+      "right": 853,
+      "bottom": -980.9
+     },
+     "info": {
+      "x": 99,
+      "y": -972.9,
+      "w": 754,
+      "h": 20,
+      "right": 853,
+      "bottom": -952.9
+     }
+    }
+   },
+   "proof": {
+    "missing": false,
+    "folded": "true",
+    "zoom": "1",
+    "row": {
+     "x": 86,
+     "y": -1127.9,
+     "w": 780,
+     "h": 84,
+     "right": 866,
+     "bottom": -1043.9
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 99,
+     "y": -1114.9,
+     "w": 754,
+     "h": 30,
+     "right": 853,
+     "bottom": -1084.9
+    },
+    "headLines": 1,
+    "title": {
+     "x": 127,
+     "y": -1108,
+     "w": 233.3,
+     "h": 16.3,
+     "right": 360.3,
+     "bottom": -1091.7
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 737,
+     "y": -1114.9,
+     "w": 116,
+     "h": 30,
+     "right": 853,
+     "bottom": -1084.9
+    },
+    "icons": [
+     {
+      "label": "edit Prove the Okta callback through the VIP",
+      "box": {
+       "x": 737,
+       "y": -1114.9,
+       "w": 22,
+       "h": 30,
+       "right": 759,
+       "bottom": -1084.9
+      },
+      "right": 759
+     },
+     {
+      "label": "move Prove the Okta callback through the VIP one place earlier",
+      "box": {
+       "x": 765,
+       "y": -1114.9,
+       "w": 22,
+       "h": 30,
+       "right": 787,
+       "bottom": -1084.9
+      },
+      "right": 787
+     },
+     {
+      "label": "move Prove the Okta callback through the VIP one place later",
+      "box": {
+       "x": 793,
+       "y": -1114.9,
+       "w": 22,
+       "h": 30,
+       "right": 815,
+       "bottom": -1084.9
+      },
+      "right": 815
+     },
+     {
+      "label": "delete Prove the Okta callback through the VIP",
+      "box": {
+       "x": 831,
+       "y": -1114.9,
+       "w": 22,
+       "h": 30,
+       "right": 853,
+       "bottom": -1084.9
+      },
+      "right": 853
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 99,
+     "y": -1076.9,
+     "w": 754,
+     "h": 20,
+     "right": 853,
+     "bottom": -1056.9
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-done",
+      "text": "done",
+      "box": {
+       "x": 99,
+       "y": -1076.9,
+       "w": 42.3,
+       "h": 20,
+       "right": 141.3,
+       "bottom": -1056.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "1 task",
+      "box": {
+       "x": 147.3,
+       "y": -1076.9,
+       "w": 44.4,
+       "h": 20,
+       "right": 191.8,
+       "bottom": -1056.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 197.8,
+       "y": -1076.9,
+       "w": 74.8,
+       "h": 20,
+       "right": 272.5,
+       "bottom": -1056.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 278.5,
+       "y": -1076.9,
+       "w": 109.6,
+       "h": 20,
+       "right": 388.1,
+       "bottom": -1056.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "exit clean - met",
+      "box": {
+       "x": 394.1,
+       "y": -1076.9,
+       "w": 101.8,
+       "h": 20,
+       "right": 495.9,
+       "bottom": -1056.9
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-on",
+      "text": "auto on",
+      "box": {
+       "x": 501.9,
+       "y": -1076.9,
+       "w": 54.9,
+       "h": 20,
+       "right": 556.8,
+       "bottom": -1056.9
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info"
+    ],
+    "membersBoxRects": 0,
+    "visibleMemberRows": 0,
+    "lineState": {
+     "head": {
+      "x": 99,
+      "y": -1114.9,
+      "w": 754,
+      "h": 30,
+      "right": 853,
+      "bottom": -1084.9
+     },
+     "info": {
+      "x": 99,
+      "y": -1076.9,
+      "w": 754,
+      "h": 20,
+      "right": 853,
+      "bottom": -1056.9
+     }
+    }
+   },
+   "health": {
+    "pageErrors": [],
+    "consoleErrors": []
+   }
+  },
+  "pressed": {
+   "before": {
+    "missing": false,
+    "folded": "false",
+    "zoom": "1",
+    "row": {
+     "x": 86,
+     "y": -593.5,
+     "w": 1280,
+     "h": 327,
+     "right": 1366,
+     "bottom": -266.4
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 99,
+     "y": -580.5,
+     "w": 1254,
+     "h": 30,
+     "right": 1353,
+     "bottom": -550.5
+    },
+    "headLines": 1,
+    "title": {
+     "x": 127,
+     "y": -573.6,
+     "w": 693.8,
+     "h": 16.3,
+     "right": 820.8,
+     "bottom": -557.4
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1237,
+     "y": -580.5,
+     "w": 116,
+     "h": 30,
+     "right": 1353,
+     "bottom": -550.5
+    },
+    "icons": [
+     {
+      "label": "edit W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1237,
+       "y": -580.5,
+       "w": 22,
+       "h": 30,
+       "right": 1259,
+       "bottom": -550.5
+      },
+      "right": 1259
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place earlier",
+      "box": {
+       "x": 1265,
+       "y": -580.5,
+       "w": 22,
+       "h": 30,
+       "right": 1287,
+       "bottom": -550.5
+      },
+      "right": 1287
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place later",
+      "box": {
+       "x": 1293,
+       "y": -580.5,
+       "w": 22,
+       "h": 30,
+       "right": 1315,
+       "bottom": -550.5
+      },
+      "right": 1315
+     },
+     {
+      "label": "delete W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1331,
+       "y": -580.5,
+       "w": 22,
+       "h": 30,
+       "right": 1353,
+       "bottom": -550.5
+      },
+      "right": 1353
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 99,
+     "y": -542.5,
+     "w": 1254,
+     "h": 20,
+     "right": 1353,
+     "bottom": -522.5
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-running",
+      "text": "running",
+      "box": {
+       "x": 99,
+       "y": -542.5,
+       "w": 55.5,
+       "h": 20,
+       "right": 154.5,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "4 tasks",
+      "box": {
+       "x": 160.5,
+       "y": -542.5,
+       "w": 50.8,
+       "h": 20,
+       "right": 211.3,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 217.3,
+       "y": -542.5,
+       "w": 74.8,
+       "h": 20,
+       "right": 292,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-current",
+      "text": "current",
+      "box": {
+       "x": 298,
+       "y": -542.5,
+       "w": 52.3,
+       "h": 20,
+       "right": 350.3,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 356.3,
+       "y": -542.5,
+       "w": 109.6,
+       "h": 20,
+       "right": 465.8,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-unknown",
+      "text": "exit pr-open - cannot tell",
+      "box": {
+       "x": 471.8,
+       "y": -542.5,
+       "w": 146.8,
+       "h": 20,
+       "right": 618.6,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-off",
+      "text": "auto off",
+      "box": {
+       "x": 624.6,
+       "y": -542.5,
+       "w": 55.8,
+       "h": 20,
+       "right": 680.5,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto-open is-on",
+      "text": "opened by wave-proof",
+      "box": {
+       "x": 686.5,
+       "y": -542.5,
+       "w": 126.2,
+       "h": 20,
+       "right": 812.7,
+       "bottom": -522.5
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info",
+     "as-ask is-bad wave-lanes-bad",
+     "wave-lanes"
+    ],
+    "membersBoxRects": 1,
+    "visibleMemberRows": 4,
+    "lineState": {
+     "head": {
+      "x": 99,
+      "y": -580.5,
+      "w": 1254,
+      "h": 30,
+      "right": 1353,
+      "bottom": -550.5
+     },
+     "info": {
+      "x": 99,
+      "y": -542.5,
+      "w": 1254,
+      "h": 20,
+      "right": 1353,
+      "bottom": -522.5
+     }
+    }
+   },
+   "press": {
+    "missing": false,
+    "folded": "true",
+    "zoom": "1",
+    "row": {
+     "x": 86,
+     "y": 535.5,
+     "w": 1280,
+     "h": 193.3,
+     "right": 1366,
+     "bottom": 728.8
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 99,
+     "y": 548.5,
+     "w": 1254,
+     "h": 30,
+     "right": 1353,
+     "bottom": 578.5
+    },
+    "headLines": 1,
+    "title": {
+     "x": 127,
+     "y": 555.4,
+     "w": 693.8,
+     "h": 16.3,
+     "right": 820.8,
+     "bottom": 571.6
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1237,
+     "y": 548.5,
+     "w": 116,
+     "h": 30,
+     "right": 1353,
+     "bottom": 578.5
+    },
+    "icons": [
+     {
+      "label": "edit W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1237,
+       "y": 548.5,
+       "w": 22,
+       "h": 30,
+       "right": 1259,
+       "bottom": 578.5
+      },
+      "right": 1259
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place earlier",
+      "box": {
+       "x": 1265,
+       "y": 548.5,
+       "w": 22,
+       "h": 30,
+       "right": 1287,
+       "bottom": 578.5
+      },
+      "right": 1287
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place later",
+      "box": {
+       "x": 1293,
+       "y": 548.5,
+       "w": 22,
+       "h": 30,
+       "right": 1315,
+       "bottom": 578.5
+      },
+      "right": 1315
+     },
+     {
+      "label": "delete W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1331,
+       "y": 548.5,
+       "w": 22,
+       "h": 30,
+       "right": 1353,
+       "bottom": 578.5
+      },
+      "right": 1353
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 99,
+     "y": 586.5,
+     "w": 1254,
+     "h": 20,
+     "right": 1353,
+     "bottom": 606.5
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-running",
+      "text": "running",
+      "box": {
+       "x": 99,
+       "y": 586.5,
+       "w": 55.5,
+       "h": 20,
+       "right": 154.5,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "4 tasks",
+      "box": {
+       "x": 160.5,
+       "y": 586.5,
+       "w": 50.8,
+       "h": 20,
+       "right": 211.3,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 217.3,
+       "y": 586.5,
+       "w": 74.8,
+       "h": 20,
+       "right": 292,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-current",
+      "text": "current",
+      "box": {
+       "x": 298,
+       "y": 586.5,
+       "w": 52.3,
+       "h": 20,
+       "right": 350.3,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 356.3,
+       "y": 586.5,
+       "w": 109.6,
+       "h": 20,
+       "right": 465.8,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-unknown",
+      "text": "exit pr-open - cannot tell",
+      "box": {
+       "x": 471.8,
+       "y": 586.5,
+       "w": 146.8,
+       "h": 20,
+       "right": 618.6,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-off",
+      "text": "auto off",
+      "box": {
+       "x": 624.6,
+       "y": 586.5,
+       "w": 55.8,
+       "h": 20,
+       "right": 680.5,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto-open is-on",
+      "text": "opened by wave-proof",
+      "box": {
+       "x": 686.5,
+       "y": 586.5,
+       "w": 126.2,
+       "h": 20,
+       "right": 812.7,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info",
+     "as-ask is-bad wave-lanes-bad",
+     "wave-lanes"
+    ],
+    "membersBoxRects": 0,
+    "visibleMemberRows": 0,
+    "lineState": {
+     "head": {
+      "x": 99,
+      "y": 548.5,
+      "w": 1254,
+      "h": 30,
+      "right": 1353,
+      "bottom": 578.5
+     },
+     "info": {
+      "x": 99,
+      "y": 586.5,
+      "w": 1254,
+      "h": 20,
+      "right": 1353,
+      "bottom": 606.5
+     }
+    }
+   },
+   "again": {
+    "missing": false,
+    "folded": "false",
+    "zoom": "1",
+    "row": {
+     "x": 86,
+     "y": 535.5,
+     "w": 1280,
+     "h": 327,
+     "right": 1366,
+     "bottom": 862.6
+    },
+    "rowPadding": {
+     "top": 12,
+     "bottom": 12
+    },
+    "head": {
+     "x": 99,
+     "y": 548.5,
+     "w": 1254,
+     "h": 30,
+     "right": 1353,
+     "bottom": 578.5
+    },
+    "headLines": 1,
+    "title": {
+     "x": 127,
+     "y": 555.4,
+     "w": 693.8,
+     "h": 16.3,
+     "right": 820.8,
+     "bottom": 571.6
+    },
+    "titleLines": 1,
+    "titleEllipsis": "ellipsis",
+    "titleClipped": false,
+    "titleWhiteSpace": "nowrap",
+    "actions": {
+     "x": 1237,
+     "y": 548.5,
+     "w": 116,
+     "h": 30,
+     "right": 1353,
+     "bottom": 578.5
+    },
+    "icons": [
+     {
+      "label": "edit W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1237,
+       "y": 548.5,
+       "w": 22,
+       "h": 30,
+       "right": 1259,
+       "bottom": 578.5
+      },
+      "right": 1259
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place earlier",
+      "box": {
+       "x": 1265,
+       "y": 548.5,
+       "w": 22,
+       "h": 30,
+       "right": 1287,
+       "bottom": 578.5
+      },
+      "right": 1287
+     },
+     {
+      "label": "move W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them  one place later",
+      "box": {
+       "x": 1293,
+       "y": 548.5,
+       "w": 22,
+       "h": 30,
+       "right": 1315,
+       "bottom": 578.5
+      },
+      "right": 1315
+     },
+     {
+      "label": "delete W3 Phase 2 writes and hardening: the plan and accounts writes, settings, then auth, with the four cards that carry them ",
+      "box": {
+       "x": 1331,
+       "y": 548.5,
+       "w": 22,
+       "h": 30,
+       "right": 1353,
+       "bottom": 578.5
+      },
+      "right": 1353
+     }
+    ],
+    "iconsRightOfTitle": true,
+    "iconsRightmost": 0,
+    "iconsShareTitleLine": true,
+    "actionsShareTitleLine": true,
+    "info": {
+     "x": 99,
+     "y": 586.5,
+     "w": 1254,
+     "h": 20,
+     "right": 1353,
+     "bottom": 606.5
+    },
+    "infoLines": 1,
+    "chips": [
+     {
+      "cls": "chip wave-state is-running",
+      "text": "running",
+      "box": {
+       "x": 99,
+       "y": 586.5,
+       "w": 55.5,
+       "h": 20,
+       "right": 154.5,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-count",
+      "text": "4 tasks",
+      "box": {
+       "x": 160.5,
+       "y": 586.5,
+       "w": 50.8,
+       "h": 20,
+       "right": 211.3,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-deliver is-none",
+      "text": "deliverables",
+      "box": {
+       "x": 217.3,
+       "y": 586.5,
+       "w": 74.8,
+       "h": 20,
+       "right": 292,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-current",
+      "text": "current",
+      "box": {
+       "x": 298,
+       "y": 586.5,
+       "w": 52.3,
+       "h": 20,
+       "right": 350.3,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-met",
+      "text": "entry clean - met",
+      "box": {
+       "x": 356.3,
+       "y": 586.5,
+       "w": 109.6,
+       "h": 20,
+       "right": 465.8,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-gate is-unknown",
+      "text": "exit pr-open - cannot tell",
+      "box": {
+       "x": 471.8,
+       "y": 586.5,
+       "w": 146.8,
+       "h": 20,
+       "right": 618.6,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto is-off",
+      "text": "auto off",
+      "box": {
+       "x": 624.6,
+       "y": 586.5,
+       "w": 55.8,
+       "h": 20,
+       "right": 680.5,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     },
+     {
+      "cls": "chip wave-auto-open is-on",
+      "text": "opened by wave-proof",
+      "box": {
+       "x": 686.5,
+       "y": 586.5,
+       "w": 126.2,
+       "h": 20,
+       "right": 812.7,
+       "bottom": 606.5
+      },
+      "inInfo": true
+     }
+    ],
+    "gatesInInfo": true,
+    "chipsOutsideInfo": [],
+    "templateInInfo": null,
+    "blockOrder": [
+     "wave-head",
+     "wave-info",
+     "as-ask is-bad wave-lanes-bad",
+     "wave-lanes"
+    ],
+    "membersBoxRects": 1,
+    "visibleMemberRows": 4,
+    "lineState": {
+     "head": {
+      "x": 99,
+      "y": 548.5,
+      "w": 1254,
+      "h": 30,
+      "right": 1353,
+      "bottom": 578.5
+     },
+     "info": {
+      "x": 99,
+      "y": 586.5,
+      "w": 1254,
+      "h": 20,
+      "right": 1353,
+      "bottom": 606.5
+     }
+    }
+   }
+  }
+ }
+}

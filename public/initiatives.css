@@ -981,24 +981,31 @@
   background-color: var(--tab-surface);
   background-image: linear-gradient(var(--tab-run-bg), var(--tab-run-bg));
 }
-#as-initiatives .wave-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tab-s1) var(--tab-s2); min-width: 0; }
+/* THE HEAD IS ONE LINE (row 930): the numbered circle, the chevron, the title and the four icon presses, and it never
+   wraps. The title is the one part allowed to give: it shrinks and ellipsises, so the presses keep their place at the
+   top right in both states instead of being pushed onto a line of their own. Every chip that is not the title is drawn
+   on the information line under the head (`.wave-info`), which may wrap only when the card cannot hold it. */
+#as-initiatives .wave-head { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--tab-s1) var(--tab-s2); min-width: 0; }
 #as-initiatives .wave-title {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: min(100%, 760px);
   font-size: var(--tab-fs-title);
   font-weight: 600;
   line-height: var(--tab-lh-tight);
   letter-spacing: -0.005em;
   color: var(--tab-ink);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-/* the state belongs to the name, not to the far edge of a wide row: it is the next thing after the title */
-#as-initiatives .wave-head .chip { margin-left: 0; }
-#as-initiatives .wave-template { flex: 1 0 100%; margin-top: var(--tab-s1); font-size: var(--tab-fs-meta); color: var(--tab-ink-3); overflow-wrap: anywhere; }
+/* the state belongs to the name, not to the far edge of a wide row: it is the first chip on the information line */
+#as-initiatives .wave-head .chip,
+#as-initiatives .wave-info .chip { margin-left: 0; }
+#as-initiatives .wave-template { flex: 0 1 auto; min-width: 0; margin-top: 0; font-size: var(--tab-fs-meta); color: var(--tab-ink-3); overflow-wrap: anywhere; }
 #as-initiatives .wave-template .mono { color: var(--tab-ink-2); }
 #as-initiatives .wave-unresolved { color: var(--tab-bad); font-weight: 600; }
-#as-initiatives .wave-head .chip {
+#as-initiatives .wave-head .chip,
+#as-initiatives .wave-info .chip {
   height: var(--tab-chip-h);
   padding: 0 var(--tab-s2);
   border-radius: var(--tab-r-pill);
@@ -1016,8 +1023,9 @@
 #as-initiatives .wave-state.is-abandoned { color: var(--tab-bad); border-color: var(--tab-bad-line); background: var(--tab-bad-bg); }
 /* THE WAVE'S OWN FOLD (row 921). The chevron sits beside the station marker, so the green numbered circle keeps the
    exact place it has always had, and it is drawn at one size in both states: a control that changed size when pressed
-   would move the title the reader is aiming at. A folded wave keeps its number, its name, its state chip, its gate
-   pills and its member count, and the fold hides only the member rows. */
+   would move the title the reader is aiming at. A folded wave is exactly TWO lines (row 930): its head (number, name,
+   the four icon presses) and its information line (state, count, its gate pills and whatever the switch answered), and
+   the fold hides only the member rows. */
 #as-initiatives .wave-fold {
   display: inline-flex;
   align-items: center;
@@ -1041,7 +1049,10 @@
 #as-initiatives .wave-current { color: #d8c7ff; border-color: #5b4a86; background: rgba(163, 113, 247, 0.14); }
 /* GATE PILLS ARE ANSWERS: a 5px dot in the answer's colour, the check's name, the answer in words. "no check" keeps a
    dashed edge, so nothing-to-check cannot be mistaken for not-met. */
-#as-initiatives .wave-gates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--tab-s2); }
+/* THE INFORMATION LINE (row 930): every chip that is not the title, in one row under the head - the state word, the
+   task count, the deliverables chip, the current mark, both gate chips, the switch and whatever the switch answered,
+   then the template hint. It wraps only when the card cannot hold it, and it never reaches back onto the head line. */
+#as-initiatives .wave-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--tab-s2); min-width: 0; }
 #as-initiatives .wave-gate, #as-initiatives .wave-auto, #as-initiatives .wave-auto-open {
   display: inline-flex;
   align-items: center;
@@ -1086,12 +1097,13 @@
 /* The Add control sits on the section head beside "Waves N", in the same mini-button language the tree rows use, so a
    control that changes the map looks like the controls that change the map everywhere else on this card. */
 #as-initiatives .wave-add { order: 2; height: 20px; padding: 0 8px; font-size: var(--tab-fs-meta); }
-/* A station's controls ride the HEAD LINE (row 923), at its right end, and they are ICONS: a pencil, an up chevron, a
-   down chevron and a trash can. `margin-left: auto` is what puts the group at the far edge of the line the wave's own
-   number, name and chips sit on, and the same head is drawn folded or open, so the group never moves. Up/Down are a
-   reorder of the whole list in one write, so a station that is already first or last has its button disabled rather
-   than posting a move that changes nothing. Delete keeps its place LAST and is set slightly apart, so the one press
-   that removes a record is not adjacent to the two that move it. */
+/* A station's controls ride the TITLE LINE (row 930), at its right end, and they are ICONS: a pencil, an up chevron, a
+   down chevron and a trash can. `margin-left: auto` is the flex spacer that puts the group at the far edge of the line
+   the wave's number and name sit on - the title shrinks and ellipsises before the group gives - and the same head is
+   drawn folded or open, so the group never moves. Up/Down are a reorder of the whole list in one write, so a station
+   that is already first or last has its button disabled rather than posting a move that changes nothing. Delete keeps
+   its place LAST and is set slightly apart, so the one press that removes a record is not adjacent to the two that move
+   it. */
 #as-initiatives .wave-actions { display: inline-flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 6px; margin-left: auto; }
 #as-initiatives .wave-actions .init-mini { display: inline-flex; align-items: center; justify-content: center; width: 22px; min-width: 22px; height: 20px; padding: 0; }
 #as-initiatives .wave-actions .init-mini .wave-icon { display: block; width: 13px; height: 13px; }
@@ -1780,7 +1792,11 @@
     /* THE NAME'S ROW IS ABOVE BOTH COLUMNS (row 295, ask 3): `head` spans the pair, and the words and the worktrees
        stay side by side beneath it. */
     grid-template-columns: minmax(0, 66ch) minmax(320px, 1fr);
-    grid-template-areas: "head head" "desc side" "chips side" "waves waves" "notes notes" "links links" "assist assist" "hist hist";
+    /* THE EDIT FORM SITS UNDER THE BUTTON THAT OPENED IT (row 942): `form` is a row of its own between the chips line
+       and the wave lane, so an open form is drawn at the reader's reading edge instead of after the last section.
+       It is only ever written while the form is open, and an empty `form` row is zero high, so a closed card is
+       pixel-identical to the one this template drew before the row existed. */
+    grid-template-areas: "head head" "desc side" "chips side" "form form" "waves waves" "notes notes" "links links" "assist assist" "hist hist";
     column-gap: var(--tab-s5);
     align-items: start;
     justify-content: start;
@@ -1794,7 +1810,7 @@
   #as-initiatives .init-card > .init-side { grid-area: side; border-left: 1px solid var(--tab-line); padding-left: var(--tab-s5); }
   #as-initiatives .init-card > .init-assistfold { grid-area: assist; }
   #as-initiatives .init-card > .init-histfold { grid-area: hist; }
-  #as-initiatives .init-card > .init-form { grid-column: 1 / -1; }
+  #as-initiatives .init-card > .init-form { grid-area: form; grid-column: 1 / -1; }
   #as-initiatives .init-card > .init-desc { max-width: 66ch; }
   #as-initiatives .init-card .init-title { font-size: var(--tab-fs-display); }
 }

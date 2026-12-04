@@ -1,0 +1,369 @@
+{
+  "label": "before-final",
+  "base": "http://127.0.0.1:7331",
+  "serve": null,
+  "box": {
+    "reply": "panel-assistant-r3",
+    "tag": "DIV",
+    "chipbox": "reply:panel-assistant-r3",
+    "x": 1345,
+    "y": 833,
+    "h": 79
+  },
+  "paused": true,
+  "settleMs": 1500,
+  "keyCount": 200,
+  "keyDelayMs": 0,
+  "pasteChars": 5000,
+  "bursts": [
+    {
+      "run": 1,
+      "keyLatency": {
+        "n": 200,
+        "p50": 10.31,
+        "p95": 16.82,
+        "p99": 18.72,
+        "max": 21.08
+      },
+      "rendererPaint": {
+        "n": 200,
+        "p50": 10.01,
+        "p95": 17.3,
+        "p99": 18.88,
+        "max": 19.91
+      },
+      "paintStart": {
+        "n": 200,
+        "p50": 8.76,
+        "p95": 15.64,
+        "p99": 17.46,
+        "max": 18.31
+      },
+      "inputDispatchMs": {
+        "n": 200,
+        "p50": 0.9,
+        "p95": 1.49,
+        "p99": 2.21,
+        "max": 2.37
+      },
+      "page": {
+        "keys": 200,
+        "inputs": 200,
+        "beforeinput": 200,
+        "frames": 71,
+        "counts": {
+          "gBCR": 1400,
+          "scrollHeight": 200,
+          "getComputedStyle": 200,
+          "readBox": 800
+        }
+      },
+      "trace": {
+        "counts": {
+          "keydown": 1201,
+          "inputEvents": 200,
+          "drawFrames": 47,
+          "paints": 97,
+          "layouts": 600,
+          "styleRecalcs": 601,
+          "animationFrames": 212,
+          "runTasks": 1033,
+          "runTasksOver16": 0
+        },
+        "sums": {
+          "layoutMs": 128.02,
+          "styleMs": 63.24,
+          "paintMs": 59.55,
+          "runTaskMs": 616.07,
+          "inputDispatchMs": 959.16
+        },
+        "tasks": []
+      }
+    },
+    {
+      "run": 2,
+      "keyLatency": {
+        "n": 200,
+        "p50": 9.91,
+        "p95": 16.55,
+        "p99": 18.49,
+        "max": 18.71
+      },
+      "rendererPaint": {
+        "n": 200,
+        "p50": 9.54,
+        "p95": 16.67,
+        "p99": 18.03,
+        "max": 18.31
+      },
+      "paintStart": {
+        "n": 200,
+        "p50": 8.34,
+        "p95": 15.56,
+        "p99": 16.72,
+        "max": 17.12
+      },
+      "inputDispatchMs": {
+        "n": 200,
+        "p50": 0.83,
+        "p95": 1.35,
+        "p99": 1.56,
+        "max": 1.67
+      },
+      "page": {
+        "keys": 200,
+        "inputs": 200,
+        "beforeinput": 200,
+        "frames": 84,
+        "counts": {
+          "gBCR": 1400,
+          "scrollHeight": 200,
+          "getComputedStyle": 200,
+          "readBox": 800
+        }
+      },
+      "trace": {
+        "counts": {
+          "keydown": 1201,
+          "inputEvents": 200,
+          "drawFrames": 45,
+          "paints": 92,
+          "layouts": 602,
+          "styleRecalcs": 602,
+          "animationFrames": 200,
+          "runTasks": 1040,
+          "runTasksOver16": 0
+        },
+        "sums": {
+          "layoutMs": 114.37,
+          "styleMs": 59.04,
+          "paintMs": 56.25,
+          "runTaskMs": 572.26,
+          "inputDispatchMs": 865.37
+        },
+        "tasks": []
+      }
+    },
+    {
+      "run": 3,
+      "keyLatency": {
+        "n": 200,
+        "p50": 10.95,
+        "p95": 18.2,
+        "p99": 160.79,
+        "max": 164
+      },
+      "rendererPaint": {
+        "n": 200,
+        "p50": 10.57,
+        "p95": 17.97,
+        "p99": 159.9,
+        "max": 165.64
+      },
+      "paintStart": {
+        "n": 200,
+        "p50": 9.03,
+        "p95": 16.1,
+        "p99": 157.86,
+        "max": 163.83
+      },
+      "inputDispatchMs": {
+        "n": 200,
+        "p50": 1.29,
+        "p95": 2.09,
+        "p99": 43.96,
+        "max": 154.75
+      },
+      "page": {
+        "keys": 200,
+        "inputs": 200,
+        "beforeinput": 200,
+        "frames": 117,
+        "counts": {
+          "gBCR": 1400,
+          "scrollHeight": 200,
+          "getComputedStyle": 200,
+          "readBox": 800
+        }
+      },
+      "trace": {
+        "counts": {
+          "keydown": 1206,
+          "inputEvents": 200,
+          "drawFrames": 68,
+          "paints": 138,
+          "layouts": 604,
+          "styleRecalcs": 604,
+          "animationFrames": 328,
+          "runTasks": 1470,
+          "runTasksOver16": 3
+        },
+        "sums": {
+          "layoutMs": 194.05,
+          "styleMs": 126.57,
+          "paintMs": 249.09,
+          "runTaskMs": 1311.49,
+          "inputDispatchMs": 1906.67
+        },
+        "tasks": [
+          {
+            "ms": 156.56,
+            "kids": [
+              "EventDispatch 155.89:keypress",
+              "EventDispatch 155.85:textInput",
+              "EventDispatch 154.75:input",
+              "FunctionCall 153.38",
+              "FunctionCall 1.10",
+              "EventDispatch 0.54:keydown",
+              "Layout 0.36",
+              "Layout 0.30"
+            ],
+            "top": {
+              "fn": "touched",
+              "url": "/board/anchor.js?v=7815a7f5443f",
+              "line": 879,
+              "selfMs": 153.38
+            },
+            "event": {
+              "type": "keypress",
+              "ms": 155.89
+            },
+            "stack": []
+          },
+          {
+            "ms": 71.31,
+            "kids": [
+              "EventDispatch 68.26:keypress",
+              "EventDispatch 68.22:textInput",
+              "EventDispatch 43.96:input",
+              "FunctionCall 42.81",
+              "UpdateLayoutTree 40.64",
+              "Layout 23.29",
+              "EventDispatch 2.76:keydown",
+              "FunctionCall 1.36"
+            ],
+            "top": {
+              "fn": null,
+              "url": "/app.js?v=7815a7f5443f",
+              "line": 8032,
+              "selfMs": 42.81
+            },
+            "event": {
+              "type": "keypress",
+              "ms": 68.26
+            },
+            "stack": []
+          },
+          {
+            "ms": 155.36,
+            "kids": [
+              "Paint 144.25",
+              "Commit 7.01",
+              "Paint 3.51",
+              "PrePaint 0.80",
+              "Layerize 0.80",
+              "FireAnimationFrame 0.08",
+              "FunctionCall 0.03",
+              "HitTest 0.03"
+            ],
+            "top": {
+              "fn": "tick",
+              "url": "",
+              "line": 69,
+              "selfMs": 0.03
+            },
+            "event": null,
+            "stack": []
+          }
+        ]
+      }
+    }
+  ],
+  "ctrlEnter": [
+    {
+      "press": 1,
+      "deltaNewlines": 0,
+      "requestsStarted": 1,
+      "latency": {
+        "n": 2,
+        "p50": 23.51,
+        "p95": 23.51,
+        "p99": 23.51,
+        "max": 23.51
+      }
+    },
+    {
+      "press": 2,
+      "deltaNewlines": 0,
+      "requestsStarted": 1,
+      "latency": {
+        "n": 2,
+        "p50": 21.01,
+        "p95": 21.01,
+        "p99": 21.01,
+        "max": 21.01
+      }
+    },
+    {
+      "press": 3,
+      "deltaNewlines": 0,
+      "requestsStarted": 1,
+      "latency": {
+        "n": 2,
+        "p50": 10.51,
+        "p95": 10.51,
+        "p99": 10.51,
+        "max": 10.51
+      }
+    }
+  ],
+  "paste": {
+    "dispatchMs": 3.4,
+    "length": 59,
+    "tasks": [
+      {
+        "ms": 174.46,
+        "kids": [
+          "TimerFire 174.41",
+          "FunctionCall 174.31",
+          "RunMicrotasks 0.06",
+          "FunctionCall 0.02",
+          "FunctionCall 0.01",
+          "ScheduleStyleRecalculation 0.00",
+          "UpdateCounters 0.00",
+          "UpdateCounters 0.00"
+        ],
+        "top": {
+          "fn": "tickLiveClocks",
+          "url": "/app.js?v=7815a7f5443f",
+          "line": 2234,
+          "selfMs": 174.31
+        },
+        "event": null,
+        "stack": []
+      },
+      {
+        "ms": 18.02,
+        "kids": [
+          "Paint 16.32",
+          "PrePaint 0.63",
+          "Commit 0.15",
+          "Paint 0.13",
+          "Layerize 0.11",
+          "FireAnimationFrame 0.05",
+          "HitTest 0.04",
+          "FunctionCall 0.03"
+        ],
+        "top": {
+          "fn": "tick",
+          "url": "",
+          "line": 69,
+          "selfMs": 0.03
+        },
+        "event": null,
+        "stack": []
+      }
+    ]
+  },
+  "errors": 0
+}

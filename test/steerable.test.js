@@ -358,6 +358,9 @@ test("both press paths hand the element that was pressed to the turn", () => {
     src,
     /await steerFromBox\(steerBtn\.closest\("\.job"\)\?\.dataset\.thread \|\| "", steerBtn\.dataset\.steer, steerBtn\);/,
   );
-  assert.match(src, /void steerFromBox\(box\.dataset\.reply, null, box\);/);
   assert.match(src, /await steerTurn\(thread, running\.id, text, box\);/);
+  // Row 934 moved the composer's Ctrl+Enter off the steer: the box handler accepts a newline, and no keystroke
+  // posts a steer on its own.
+  assert.match(src, /acceptReplyNewline\(box\);/);
+  assert.ok(!/void steerFromBox\(box\.dataset\.reply/.test(src), "the box no longer steers from a keystroke");
 });

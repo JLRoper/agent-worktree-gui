@@ -278,7 +278,7 @@ function measureWave(waveId) {
       };
       return {
         head: at(".wave-head"),
-        gates: at(".wave-gates"),
+        info: at(".wave-info"),
         close: at(".wave-close"),
         actions: at(".wave-actions"),
         lanes: at(".wave-lanes"),
@@ -458,12 +458,12 @@ try {
     ok("two lanes at the real column keep the widened drawing's one wrap", o4w?.maxLines === 1, `${linesOf(o4w)} vs row 923's 1 / 1 / 1 (O4 measured 2 / 2 / 2)`);
     ok("two lanes at the real column keep the widened drawing's lane box", near(laneH(o4w), 149, 4), `${laneH(o4w)}px vs row 923's 149px (O4: 184px)`);
     ok("two lanes at the real column keep the widened drawing's member row", near(memberH(o4w), 50, 4), `${memberH(o4w)}px vs row 923's 50px (O4: 69px)`);
-    ok("two lanes at the real column keep O4's wave box, within the station chrome", near(o4w?.waveH, 288, 26), `${o4w?.waveH}px vs the report's 288px; head ${JSON.stringify(o4w?.parts?.head)}, gates ${JSON.stringify(o4w?.parts?.gates)}, close ${JSON.stringify(o4w?.parts?.close)}, actions ${JSON.stringify(o4w?.parts?.actions)}`);
+    ok("two lanes at the real column keep O4's wave box, within the station chrome", near(o4w?.waveH, 288, 26), `${o4w?.waveH}px vs the report's 288px; head ${JSON.stringify(o4w?.parts?.head)}, info ${JSON.stringify(o4w?.parts?.info)}, close ${JSON.stringify(o4w?.parts?.close)}, actions ${JSON.stringify(o4w?.parts?.actions)}`);
     ok("two lanes at the 900px panel keep O4's title width", near(o4n?.widestTitle, 707, 14), `${o4n?.widestTitle}px vs the report's 707px`);
     ok("two lanes at the 900px panel keep O4's one wrap", o4n?.maxLines === 1, `${linesOf(o4n)} vs the report's 1 / 1 / 1`);
     ok("two lanes at the 900px panel keep O4's lane box", near(laneH(o4n), 148, 4), `${laneH(o4n)}px vs the report's 148px`);
     ok("two lanes at the 900px panel keep O4's member row", near(memberH(o4n), 51, 4), `${memberH(o4n)}px vs the report's 51px`);
-    ok("two lanes at the 900px panel keep O4's wave box, within the station chrome", near(o4n?.waveH, 413, 26), `${o4n?.waveH}px vs the report's 413px; head ${JSON.stringify(o4n?.parts?.head)}, gates ${JSON.stringify(o4n?.parts?.gates)}, close ${JSON.stringify(o4n?.parts?.close)}, actions ${JSON.stringify(o4n?.parts?.actions)}`);
+    ok("two lanes at the 900px panel keep O4's wave box, within the station chrome", near(o4n?.waveH, 413, 26), `${o4n?.waveH}px vs the report's 413px; head ${JSON.stringify(o4n?.parts?.head)}, info ${JSON.stringify(o4n?.parts?.info)}, close ${JSON.stringify(o4n?.parts?.close)}, actions ${JSON.stringify(o4n?.parts?.actions)}`);
 
     // AND THE TABLE IS THE REPORT'S O3: one title width at every count, and a box that grows with members only.
     const sameWidth = (tag) => {

@@ -729,27 +729,28 @@
         : `<div ${memberBoxOpen(foldIds[0], folded, esc)}>${
             members.length ? members.map((m) => memberHtml(m, esc)).join("") : `<span class="as-hint wave-no-members">no task names this wave yet</span>`
           }</div>`;
-    // THE FOUR PRESSES RIDE THE HEAD LINE (row 923), last in it, so they sit at the right end of the wave's own line in
-    // BOTH states: a folded wave draws the same head, so nothing moves or disappears when it is folded. They are drawn
-    // last, after every chip and the template line, and the stylesheet pushes the group to the far edge with
-    // `margin-left: auto`.
+    // THE FOUR PRESSES RIDE THE TITLE LINE (row 930), right justified, so they sit in the panel's top right in BOTH
+    // states: a folded wave draws the same head, so nothing moves or disappears when it is folded. The head is ONE LINE
+    // that never wraps - the title shrinks and ellipsises rather than pushing the group off it - and every chip that is
+    // not the title is drawn on the information line under it. That is the reader's shape: a minimised wave is two
+    // lines, the top one the number, the name and the four icon presses.
     return `<div class="wave-row" data-wave-id="${esc(wave && wave.id ? wave.id : "")}" data-wave-state="${esc(state)}" data-wave-folded="${folded ? "true" : "false"}" data-wave-position="${esc(position || "")}"${current ? ' data-wave-current="true"' : ""}>
       <div class="wave-head">
         <span class="wave-pos" title="wave ${esc(position || "?")} of this initiative">${esc(position ? `W${position}` : "W?")}</span>
         ${foldButton}
         <span class="wave-title">${esc(wave && wave.title ? wave.title : "")}</span>
+        ${actions}
+      </div>
+      <div class="wave-info">
         <span class="chip wave-state is-${esc(state)}" data-wave-state-chip="${esc(state)}" title="${esc(why)}">${esc(word)}</span>
         ${countChip}
         ${waveDeliverChipHtml(wave, esc)}
         ${current ? `<span class="chip wave-current" title="the lowest-position wave the stated order makes current: running first, then ready, then not entered">current</span>` : ""}
-        ${templateLine}
-        ${actions}
-      </div>
-      <div class="wave-gates">
         ${gateChipHtml("entry", gates.entry, esc)}
         ${gateChipHtml("exit", gates.exit, esc)}
         <span class="chip wave-auto ${autoOn ? "is-on" : "is-off"}" title="${esc(autoTitle)}">auto ${autoOn ? "on" : "off"}</span>
         ${autoOpenChip}${surfaceChip}
+        ${templateLine}
       </div>
       ${closeBlock}
       ${membersRow}

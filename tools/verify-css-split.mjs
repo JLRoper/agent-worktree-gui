@@ -415,6 +415,28 @@ const ACCEPTED_EDITS = [
     now: "display:grid;grid-template-columns:minmax(0,66ch) minmax(320px,1fr);grid-template-areas:\"head head\" \"desc side\" \"chips side\" \"waves waves\" \"notes notes\" \"links links\" \"assist assist\" \"hist hist\";column-gap:var(--tab-s5);align-items:start;justify-content:start;",
     by: "1.202.0, row 295 - the foldable Links section on every initiative",
   },
+  {
+    // ROW 930 moved the four icon presses onto the title line and every chip onto an information line under it. The
+    // head stops wrapping (the title gives instead), the title ellipsises rather than wraps, and the template hint
+    // becomes an item of the information line rather than a full-width row. Three declarations, one rule each, and the
+    // pin was re-measured with the same row; this is the origin half's record of the same deliberate change.
+    sel: "#as-initiatives .wave-head",
+    was: "display:flex;flex-wrap:wrap;align-items:center;gap:var(--tab-s1) var(--tab-s2);min-width:0;",
+    now: "display:flex;flex-wrap:nowrap;align-items:center;gap:var(--tab-s1) var(--tab-s2);min-width:0;",
+    by: "2.0.1, row 930 - the presses on the title line",
+  },
+  {
+    sel: "#as-initiatives .wave-title",
+    was: "flex:0 1 auto;min-width:0;max-width:min(100%,760px);font-size:var(--tab-fs-title);font-weight:600;line-height:var(--tab-lh-tight);letter-spacing:-0.005em;color:var(--tab-ink);overflow-wrap:anywhere;",
+    now: "flex:0 1 auto;min-width:0;font-size:var(--tab-fs-title);font-weight:600;line-height:var(--tab-lh-tight);letter-spacing:-0.005em;color:var(--tab-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+    by: "2.0.1, row 930 - the presses on the title line",
+  },
+  {
+    sel: "#as-initiatives .wave-template",
+    was: "flex:1 0 100%;margin-top:var(--tab-s1);font-size:var(--tab-fs-meta);color:var(--tab-ink-3);overflow-wrap:anywhere;",
+    now: "flex:0 1 auto;min-width:0;margin-top:0;font-size:var(--tab-fs-meta);color:var(--tab-ink-3);overflow-wrap:anywhere;",
+    by: "2.0.1, row 930 - the presses on the title line",
+  },
 ];
 
 // REMOVALS that landed AFTER the split and are accepted by name, with the landing that made them. A rule a later
@@ -423,6 +445,14 @@ const ACCEPTED_EDITS = [
 // this list is the origin half's receipt for dropping a rule the one sheet used to carry. An allowance is spent
 // once and an unused one is printed, exactly like the edit allowances above.
 const ACCEPTED_REMOVALS = [
+  {
+    // ROW 930 renamed the gates row to the information line: the same declaration block now sits under
+    // `#as-initiatives .wave-info`, because the row carries every chip, not only the two gates. The pin holds the new
+    // selector; this is the origin half's receipt for the old one going away by name.
+    sel: "#as-initiatives .wave-gates",
+    decls: "display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:var(--tab-s2);",
+    by: "2.0.1, row 930 - the presses on the title line",
+  },
   {
     // Row 833 removed the assistant button's alert counter: the #assistant-badge span and its writer are gone, so
     // its two rules (the badge and its [hidden] guard) go with the element they styled. #assistant-spawn-badge keeps

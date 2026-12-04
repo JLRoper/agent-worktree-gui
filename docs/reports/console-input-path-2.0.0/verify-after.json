@@ -1,0 +1,82 @@
+{
+  "at": "2026-12-04T09:13:57.574Z",
+  "base": "http://127.0.0.1:7331",
+  "serve": "<this tree>",
+  "version": "1.230.0",
+  "checks": [
+    {
+      "ok": true,
+      "label": "200 keystrokes reach the box",
+      "detail": "200 input events"
+    },
+    {
+      "ok": true,
+      "label": "p95 keydown-to-paint under 16 ms",
+      "detail": "p95 15.45 ms, p50 8.66 ms (compositor 17.66 ms)"
+    },
+    {
+      "ok": true,
+      "label": "no long task over 50 ms during typing",
+      "detail": "0 tasks over 50 ms"
+    },
+    {
+      "ok": true,
+      "label": "Ctrl+Enter inserts exactly one newline on the FIRST press, 20 times in a row",
+      "detail": "20/20 presses added exactly one newline"
+    },
+    {
+      "ok": true,
+      "label": "Ctrl+Enter sends nothing",
+      "detail": "0 POSTs started"
+    },
+    {
+      "ok": true,
+      "label": "a 5000 character paste does not block over 100 ms",
+      "detail": "2.3 ms to dispatch the paste"
+    },
+    {
+      "ok": true,
+      "label": "the paste raises no task over 100 ms",
+      "detail": "0 tasks over 100 ms"
+    },
+    {
+      "ok": true,
+      "label": "the page raised no error",
+      "detail": "0 page errors"
+    }
+  ],
+  "failures": 0,
+  "errors": [],
+  "posts": [],
+  "reply": "panel-assistant-r3",
+  "paused": true,
+  "burst": {
+    "keys": 200,
+    "inputs": 200,
+    "paintStartP95": 15.45,
+    "paintStartP50": 8.66,
+    "paintEndP95": 17.15,
+    "compositorP95": 17.66,
+    "tasks": [
+      {
+        "ms": 30.55,
+        "fn": null,
+        "url": "/assistant.js",
+        "line": 9716,
+        "event": "wtgui:task-index"
+      }
+    ]
+  },
+  "ctrlEnter": {
+    "presses": 20,
+    "pressesOk": 20,
+    "deltaTotal": 20,
+    "newlines": 20,
+    "posts": 0
+  },
+  "paste": {
+    "chars": 5000,
+    "dispatchMs": 2.3,
+    "tasks": []
+  }
+}

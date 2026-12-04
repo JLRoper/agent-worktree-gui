@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Typing in the agent console: the keystroke's own work, and Ctrl+Enter on the first press - 2.0.0</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Typing in the agent console: the keystroke's own work, and Ctrl+Enter on the first press</h1>
+<p class="sub">
+agent-worktree-gui, 2026-12-04. Measured on the reader's live panel (1.230.0, <code>fe197f62</code>) and on this tree's
+client served against the same panel and data (<code>8eb000b4</code>, released as 2.0.0). The reply box measured is the
+agent console's own composer in the docked assistant chat pane (<code>panel-assistant-r3</code>), 27 rows in turn.
+Every number below is a read-back from <code>tools/verify-console-input-path.mjs</code> or
+<code>measure-input-path.mjs</code>; the raw JSON is in <code>docs/reports/console-input-path-2.0.0/</code>.
+</p>
+
+<div class="cards">
+  <div class="card"><b>16.79 to 15.45&nbsp;ms</b><span>p95 keydown to paint, 200 keys (the browser proof)</span></div>
+  <div class="card"><b>2.09 to 0.27&nbsp;ms</b><span>p95 input-event dispatch (p50 1.29 to 0.15)</span></div>
+  <div class="card"><b>7 to 1</b><span>forced layout reads per keystroke</span></div>
+  <div class="card"><b>0/20 to 20/20</b><span>Ctrl+Enter presses that added exactly one newline</span></div>
+  <div class="card"><b>20 to 0</b><span>POSTs started by those 20 presses</span></div>
+  <div class="card"><b>3 to 0</b><span>tasks over 16&nbsp;ms in the 200-key burst</span></div>
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p>
+The keystroke handler was not one bug but two costs that met in the same event. First, every key forced a reflow:
+<code>growBoxToDraft</code> read <code>getComputedStyle</code> and <code>scrollHeight</code> and wrote <code>height:auto</code>
+and then the same height again, <code>growReplyBox</code> read a rect, and the anchor's touch handler read six more
+boxes, all inside the input event (7 rect reads, 1 scroll-height read, 1 computed-style read and 4 full box walks per
+key). Second, <strong>Ctrl+Enter was the Steer gesture</strong>: with a steer offered it posted to
+<code>/api/jobs/steer</code> and inserted nothing until the round trip came back; with no steer it fell through to
+Enter and sent. So the reader asking for the next line got no newline, and a press that did not land had to be
+repeated - 20 presses on the base build added 0 newlines and started 20 POSTs. The fix makes the keystroke do the local
+minimum (one box read for the draft, one animation frame per box for every layout read, no network in the key path)
+and makes Ctrl+Enter a local newline. The 200-key burst now measures p95 15.45&nbsp;ms keydown-to-paint with 0 tasks
+over 16&nbsp;ms, and 20 Ctrl+Enter presses add 20 newlines and start 0 POSTs.
+</p>
+
+<h2>What was measured, and how</h2>
+<table>
+  <tr><th>item</th><th>instrument</th></tr>
+  <tr><td>keydown to paint</td><td>CDP <code>Tracing</code> with <code>devtools.timeline</code>, keyed on the <code>EventDispatch</code> of type <code>keydown</code> and the first renderer <code>Paint</code> after it; the compositor's <code>DrawFrame</code> is quoted beside it. 200 keys, <code>delay 0</code>, over the real box.</td></tr>
+  <tr><td>input events vs paints</td><td>a capture-phase <code>input</code> listener on the page counts events; the trace counts <code>Paint</code> and <code>DrawFrame</code> in the same window.</td></tr>
+  <tr><td>layout reads per key</td><td>page-side wrappers on <code>Element.prototype.getBoundingClientRect</code>, the <code>scrollHeight</code>/<code>clientHeight</code> getters, <code>getComputedStyle</code>, and <code>readBox</code>/<code>writeBox</code>/<code>growBoxToDraft</code>/<code>growReplyBox</code>, reset per burst.</td></tr>
+  <tr><td>long tasks</td><td><code>RunTask</code> over 16&nbsp;ms on the renderer main thread, with the largest contained <code>FunctionCall</code> that carries a URL and the contained <code>EventDispatch</code>; every <code>RunTask</code> over 50&nbsp;ms is listed with its stack.</td></tr>
+  <tr><td>Ctrl+Enter</td><td>20 real <code>Control+Enter</code> presses into the box, newline count before and after each, and <code>page.on("request")</code> for POSTs. Every route that could send, queue or steer is held by the harness (<code>/api/agents/reply</code>, <code>/api/assistant/say</code>, <code>/api/jobs/steer</code>, <code>/api/held-replies</code>), answered after 300&nbsp;ms with a 500 - nothing reached the server.</td></tr>
+  <tr><td>paste</td><td>a real <code>ClipboardEvent("paste")</code> with 5,000 characters of <code>text/plain</code>, dispatched at the box; the dispatch's own duration and the trace's tasks are the cost.</td></tr>
+</table>
+
+<div class="note">
+The panel's own stream is paused for every window (Settings &gt; Pause, the page's control): the board's row reorder
+and the assistant's live turn are different rows' costs. The page's timers still run, and the long-task tables below
+name which of those are background rather than input. The host is shared with other agents' runs.
+</div>
+
+<h2>(a) 200 keystrokes: keydown to paint</h2>
+<table>
+  <tr><th>run</th><th>p95 keydown to renderer paint (start)</th><th>p50</th><th>p95 to compositor DrawFrame</th><th>p95 input dispatch</th></tr>
+  <tr><td>before 1</td><td>15.64 ms</td><td>8.76</td><td>16.82 ms</td><td>1.49 ms</td></tr>
+  <tr><td>before 2</td><td>15.56 ms</td><td>8.34</td><td>16.55 ms</td><td>1.35 ms</td></tr>
+  <tr><td>before 3</td><td>16.10 ms</td><td>9.03</td><td>18.20 ms</td><td>2.09 ms</td></tr>
+  <tr><td>before, busy run</td><td>27.05 ms</td><td>12.28</td><td>-</td><td>4.84 ms</td></tr>
+  <tr><td class="ok">after 1</td><td class="ok">15.02 ms</td><td>8.53</td><td>17.36 ms</td><td class="ok">0.27 ms</td></tr>
+  <tr><td class="ok">after 2</td><td class="ok">14.82 ms</td><td>8.32</td><td>16.82 ms</td><td class="ok">0.27 ms</td></tr>
+  <tr><td class="ok">after 3</td><td class="ok">14.72 ms</td><td>8.28</td><td>16.48 ms</td><td class="ok">0.21 ms</td></tr>
+  <tr><td class="ok">after 4</td><td class="ok">14.55 ms</td><td>8.26</td><td>16.26 ms</td><td class="ok">0.17 ms</td></tr>
+</table>
+<p>
+The browser proof (<code>verify-console-input-path.mjs</code>, one 200-key burst, pass/fail) read
+<span class="bad">16.79&nbsp;ms</span> on the base and <span class="ok">15.45&nbsp;ms</span> on this tree. The
+compositor figure is one display frame higher because it waits for the 60&nbsp;Hz BeginFrame; a blank page with a bare
+contenteditable measured p95 15.38 to 15.67&nbsp;ms on the same instrument, so the page is no longer adding a frame of
+its own. The busy run above is the base under a background timer (a 124&nbsp;ms <code>tick</code>); it is quoted to show
+the range, not as the headline.
+</p>
+
+<h2>(b) Ctrl+Enter: one newline on the first press, 20 times</h2>
+<table>
+  <tr><th></th><th>base (<code>fe197f62</code>)</th><th>this tree</th></tr>
+  <tr><td>presses that added exactly one newline</td><td class="bad">0 / 20</td><td class="ok">20 / 20</td></tr>
+  <tr><td>newlines after 20 presses</td><td class="bad">0</td><td class="ok">20</td></tr>
+  <tr><td>POSTs started by the presses</td><td class="bad">20</td><td class="ok">0</td></tr>
+  <tr><td>keys handled by the box itself</td><td>document delegation only</td><td>bound on the box, plus the document net</td></tr>
+</table>
+<p>
+On the base, <code>app.js:8236</code> routes Ctrl+Enter to <code>steerFromBox</code> while a steer is offered, and the
+<code>if (e.key === "Enter")</code> branch below sends or queues when it is not (<code>app.js:8238</code> is the steer
+call). The text stays in the box because the request is held and refused, which is exactly the shape the reader
+described: a press that does nothing visible, repeated. On this tree <code>onReplyBoxKey</code> inserts one text node
+containing <code>"\n"</code> at the caret through <code>insertNodeAt</code> and schedules the grow frame - no fetch, no
+await, no rebuild.
+</p>
+
+<h2>(c) input events received, and paints that follow</h2>
+<table>
+  <tr><th>200-key burst</th><th>before</th><th>after</th></tr>
+  <tr><td>input events reaching the box</td><td>200</td><td>200</td></tr>
+  <tr><td>beforeinput events</td><td>200</td><td>200</td></tr>
+  <tr><td>paint frames drawn in the window</td><td>71 to 117</td><td>55 to 68</td></tr>
+  <tr><td>layouts (Layout events) per burst</td><td>600 to 604</td><td>200 to 204</td></tr>
+  <tr><td>layout time per burst</td><td>114 to 194 ms</td><td>59 to 77 ms</td></tr>
+  <tr><td>style recalculation time per burst</td><td>59 to 127 ms</td><td>17 to 22 ms</td></tr>
+  <tr><td>getBoundingClientRect calls per burst</td><td>1,400 (7 per key)</td><td>84 to 108 (0.4 per key)</td></tr>
+  <tr><td>scrollHeight / getComputedStyle reads</td><td>200 / 200 (1 each per key)</td><td>28 to 36 / 0 to 1</td></tr>
+  <tr><td>readBox walks</td><td>800 (4 per key)</td><td>428 to 436 (2.1 per key)</td></tr>
+</table>
+<p>
+Every key was answered before and after; the difference is what each answer cost. The before build re-measured the
+box three times per key and walked it four times; the after build measures once per animation frame (one key in five
+during this burst) and walks the box once for the draft, once for the trailing measure. The remaining per-key work is
+the browser's own text insertion, which no handler can remove.
+</p>
+
+<h2>(d) every task over 16 ms during typing, with its stack</h2>
+<h3>Base (<code>fe197f62</code>)</h3>
+<pre>83.48 ms  keypress 74.30 ms  growReplyBox (public/app.js:8032)            68.90 ms self + Layout
+41.63 ms  keypress 39.00 ms  growReplyBox (public/app.js:8032)            34.17 ms self + Layout
+26.63 ms  keypress         growReplyBox (public/app.js:8032)              input-owned
+26.43 ms  keypress         growReplyBox (public/app.js:8032)              input-owned
+24.12 ms  keydown 15.37 ms  touched (public/board/anchor.js:879)          5.58 ms self + 2 layout reads
+19.73 ms  timer            tickLiveClocks (public/app.js:2234)            background clock
+124.12 ms timer            anonymous (public/app.js:8786)                118.95 ms self, background
+117.65 ms timer            anonymous (a page tick)                        background
+ 36.63, 24.65, 22.88, 19.95, 18.68, 39.32 ms  page ticks                 background
+100.69 ms (unattributed)  a layout/paint task with no FunctionCall        background
+ 86.96 ms  keyup           add-agent keyup listener (public/app.js:4550)  returns for this box; the dispatch's layout is the cost</pre>
+<h3>This tree</h3>
+<pre>0 tasks over 16 ms in all four 200-key bursts.
+The earlier runs (same code, before the assistant float's scroll guard) showed 18 to 110 ms Paint/Commit tasks on the
+pane's layer, each named by the trace: they are paints of the transcript, not the keystroke, and they stop when the
+box's growth no longer scrolls the page under the float.</pre>
+<p>
+The base's only input-owned long tasks are the two <code>growReplyBox</code> keypress dispatches (83 and 42&nbsp;ms),
+which is <code>growBoxToDraft</code>'s auto-reset plus <code>scrollHeight</code> plus the scroll correction, run inside
+the event. The 100&nbsp;ms and 124&nbsp;ms tasks are background (they occur with the input path disabled too); the
+report lists them rather than hiding them, and says which side of the line each sits on.
+</p>
+
+<h2>The candidates, each measured rather than assumed</h2>
+<table>
+  <tr><th>candidate</th><th>verdict</th><th>the number</th></tr>
+  <tr><td>An input listener reads layout on every keystroke (autosize)</td><td class="bad">confirmed, the main cost</td><td>7 <code>getBoundingClientRect</code> + 1 <code>scrollHeight</code> + 1 <code>getComputedStyle</code> per key; <code>height:auto</code> then the same height written again = 2 forced layouts per measure. 600 layouts per 200 keys.</td></tr>
+  <tr><td>A handler rewrites the box's own value</td><td class="warn">partly: reads, and one unconditional writer</td><td>4 <code>readBox</code> walks per key in the draft handler, and <code>writeBox</code> wrote even when the box already held the text. Now 1 read for the draft and a no-op write.</td></tr>
+  <tr><td>A full pane repaint on input</td><td class="ok">refuted as an input cost</td><td>57 to 81 ms <code>renderJobs</code>/row-order flushes appear during typing but are queued by job events, not by the handler; they persist with the handler removed and stop when the stream is paused.</td></tr>
+  <tr><td>A keydown handler that awaits a network call</td><td class="bad">confirmed for Ctrl+Enter</td><td>20 presses: 20 POSTs, 0 newlines, 0 first-press landings. Base <code>app.js:8236-8239</code>.</td></tr>
+  <tr><td>A listener bound per render, lost on a repaint</td><td class="warn">not the cause, fixed anyway</td><td>The key handler was delegated on <code>document</code> and survived rebuilds. The binding is now on the box itself (<code>bindReplyBoxKeys</code>) with the document handler as the net, so a repaint still cannot unbind it.</td></tr>
+  <tr><td>Expensive compositing under the box</td><td class="ok">no <code>backdrop-filter</code> under the composer</td><td>The pane's Paint is 10 to 35 ms on this page (a 96-job board behind a 27-row transcript). It is the residual frame cost; the report names it rather than folding it into the keystroke.</td></tr>
+</table>
+
+<h2>The fix, with the file and line that owns each part</h2>
+<table>
+  <tr><th>where</th><th>what changed</th></tr>
+  <tr><td><code>public/app.js:8288</code> <code>onReplyBoxKey</code></td><td>The keystroke handler. Arrows read the box only when the key is an arrow; Enter/Shift+Enter/Ctrl+Enter are decided without any read; Ctrl+Enter calls <code>acceptReplyNewline</code> and returns. Enter's Send/Queue/Steer path is unchanged.</td></tr>
+  <tr><td><code>public/app.js:8359</code> <code>acceptReplyNewline</code></td><td>One <code>"\n"</code> text node at the caret via <code>insertNodeAt</code>, the draft written from one <code>readBox</code>, the grow scheduled. No synthetic <code>input</code> event (that would run every document listener synchronously), no network.</td></tr>
+  <tr><td><code>public/app.js:4072</code> <code>scheduleGrowBox</code></td><td>One animation frame per box, coalescing every key in that frame; a detached box and a box whose text length did not move are skipped.</td></tr>
+  <tr><td><code>public/app.js:4017</code> <code>growBoxToDraft</code></td><td>One forced layout while the draft grows (the <code>height:auto</code> reset is kept for the shrink case only), the height and overflow written only when they change, and the per-box metrics cached (<code>growMetrics</code>, thrown away on resize).</td></tr>
+  <tr><td><code>public/app.js:4043</code> <code>growReplyBox</code></td><td>No page scroll for a composer inside the assistant float: the float is fixed, and scrolling the board under it repainted and hit-tested the whole board on every growth frame.</td></tr>
+  <tr><td><code>public/app.js:4088</code> <code>bindReplyBoxKeys</code></td><td>The box's own keydown listener, idempotent, bound in <code>restoreTyping</code> for every rebuilt box and on <code>focusin</code> for the pane's composer; the document handler returns for a bound box.</td></tr>
+  <tr><td><code>public/app.js:8513</code> input listener</td><td>One <code>readBox</code> per keystroke for the draft, the nav reset and the just-sent guard; the autosize measure is not in the event at all.</td></tr>
+  <tr><td><code>public/board/anchor.js:885</code> <code>touchedSoon</code></td><td>A keydown/input touch claims its target at once and measures the baseline in the next frame (one rAF, coalesced); pointer and focus claims stay synchronous.</td></tr>
+  <tr><td><code>public/board/paste-chips.js:214</code> <code>writeBox</code></td><td>A write that would put back the value already there is not made.</td></tr>
+  <tr><td><code>public/board/conversation.js:149</code> idle phrase</td><td>The box's own sentence now says what the keys do: Enter holds/sends, Ctrl+Enter adds a line.</td></tr>
+</table>
+
+<h2>The proof</h2>
+<p><code>node tools/verify-console-input-path.mjs</code> against the reader's live panel (base) and
+<code>--serve .</code> against this tree:</p>
+<pre>BEFORE  (1.230.0, fe197f62)
+FAIL  p95 keydown-to-paint under 16 ms: p95 16.79 ms, p50 8.78 ms (compositor 19.53 ms)
+FAIL  no long task over 50 ms during typing: 100.69 ms; 86.96 ms keyup /app.js:4550
+FAIL  Ctrl+Enter inserts exactly one newline on the FIRST press, 20 times in a row: 0/20
+FAIL  Ctrl+Enter sends nothing: 20 POSTs started
+CONSOLE-INPUT-PATH FAIL (4)  4/8 checks
+
+AFTER   (this tree, 2.0.0)
+PASS  200 keystrokes reach the box: 200 input events
+PASS  p95 keydown-to-paint under 16 ms: p95 15.45 ms, p50 8.66 ms (compositor 17.66 ms)
+PASS  no long task over 50 ms during typing: 0 tasks over 50 ms
+PASS  Ctrl+Enter inserts exactly one newline on the FIRST press, 20 times in a row: 20/20
+PASS  Ctrl+Enter sends nothing: 0 POSTs started
+PASS  a 5000 character paste does not block over 100 ms: 2.3 ms to dispatch the paste
+PASS  the paste raises no task over 100 ms: 0 tasks over 100 ms
+PASS  the page raised no error: 0 page errors
+CONSOLE-INPUT-PATH PASS  8/8 checks</pre>
+<p>
+The 5,000 character paste was never the problem: 2.9&nbsp;ms on the base and 2.3 to 2.7&nbsp;ms here, because the paste
+handler makes one chip and returns. It is in the proof because the brief asked for it.
+</p>
+
+<h2>Caveats</h2>
+<ul>
+  <li>The host is shared with other agents' builds; the base's busy run read p95 27.05&nbsp;ms against 15.56 to
+  16.10&nbsp;ms quiet, and the after runs read 14.55 to 15.02&nbsp;ms. Quote ranges, not one number.</li>
+  <li>The panel's stream is paused for the measured windows. That removes the board's own reorder and the live turn's
+  frames; it changes nothing in the input path.</li>
+  <li>"keydown to paint" is the renderer's first <code>Paint</code> of the frame that carries the key. The
+  compositor's <code>DrawFrame</code> is quoted beside it because it adds the display's cadence (about one 60&nbsp;Hz
+  frame); a blank page with the same instrument reads p95 15.4 to 15.7&nbsp;ms.</li>
+  <li>The paste is a real <code>ClipboardEvent</code> dispatched at the box, not the OS clipboard. The app's paste
+  handler is the same one; the browser's own default insert is prevented by it either way.</li>
+  <li>The POSTs the proof would have made are held and answered with a 500, so a run cannot send, queue or steer a real
+  turn. The Ctrl+Enter numbers are therefore the handler's own behaviour, not the gateway's answer.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<pre>node tools/verify-console-input-path.mjs --serve .
+node tools/verify-console-input-path.mjs                 # the live panel, i.e. the base
+node tools/measure-input-path.mjs --runs 4 --json after.json
+node tools/measure-input-path.mjs --serve . --runs 4 --json after.json
+node --test test/console-input-path.test.js</pre>
+
+<footer>
+The before numbers describe 1.230.0 at <code>fe197f62</code>; the after numbers describe this tree at
+<code>8eb000b4</code>, released as 2.0.0. A later main is a new report, never an edit to this one. Raw JSON:
+<code>docs/reports/console-input-path-2.0.0/measure-before.json</code>,
+<code>measure-after.json</code>, <code>verify-before.json</code>, <code>verify-after.json</code>.
+</footer>
+
+</main>
+</body>
+</html>

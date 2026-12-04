@@ -4,16 +4,70 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.233.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.0.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-942 releases from v0.1.0 (2026-10-20) to v1.233.0 (2026-12-04), 3296 commits between the tags. Every release is anchored by an
+945 releases from v0.1.0 (2026-10-20) to v2.0.1 (2026-12-04), 3311 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.0.1 — 2026-12-04 · 7 commits
+
+[`63158f9`](https://github.com/JLRoper/agent-worktree-gui/commit/63158f9d8fad1155b9034b8ce9989dce8a17f20f) · [compare v2.0.0...v2.0.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.0.0...v2.0.1)
+
+### Docs & tests
+
+- docs(reports): name the rebased after commit ([`2b5479e`](https://github.com/JLRoper/agent-worktree-gui/commit/2b5479e50345c075abe6c68bf141445df6bc8a5f))
+- docs: render the changelog - 944 releases ([`e134c7c`](https://github.com/JLRoper/agent-worktree-gui/commit/e134c7c10e66d7ca503f2d35da9e8773d54c4bde))
+- docs(reports): the wave card's head line, measured before and after (row 930) ([`af83ab0`](https://github.com/JLRoper/agent-worktree-gui/commit/af83ab04bbd604cc96dd6a9f6d8f0bb29a13c450))
+
+### Other
+
+- wip(waves): the four presses ride the title line, every chip on the information line (row 930) ([`d96848a`](https://github.com/JLRoper/agent-worktree-gui/commit/d96848ac267526fc47763cee80b5a93213ddec86))
+- chore(css): the pin and the origin half's receipts for the wave head move ([`e2ef07f`](https://github.com/JLRoper/agent-worktree-gui/commit/e2ef07f1939aa01a05bc92e05850bad95358c8c4))
+- chore(css): name the landing's own version in the origin half's receipts ([`230b1e3`](https://github.com/JLRoper/agent-worktree-gui/commit/230b1e3086b070b0ed14323c0ef74fdfd8518470))
+- chore: 2.0.1 - the version this landing carries ([`63158f9`](https://github.com/JLRoper/agent-worktree-gui/commit/63158f9d8fad1155b9034b8ce9989dce8a17f20f))
+
+## v2.0.0 — 2026-12-04 · 5 commits
+
+[`916df67`](https://github.com/JLRoper/agent-worktree-gui/commit/916df67a2877cd7cabaa36af0246f866586a7166) · [compare v1.233.1...v2.0.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.233.1...v2.0.0)
+
+### Fixed
+
+- fix(console): a keystroke does the minimum, and Ctrl+Enter adds a line on the first press ([`5dc9b3d`](https://github.com/JLRoper/agent-worktree-gui/commit/5dc9b3d911544a6f461577e89f25cd9b4a36db1b))
+
+### Performance
+
+- perf(console): one reflow per frame, never two, and no page scroll for a float composer ([`b18d7d6`](https://github.com/JLRoper/agent-worktree-gui/commit/b18d7d6024eed5a3b6c27ece948c8a6db52a78ce))
+
+### Docs & tests
+
+- docs: render the changelog - 943 releases ([`5027b0f`](https://github.com/JLRoper/agent-worktree-gui/commit/5027b0f62e835832fcc0496fb7a40ea2c48dac86))
+- docs(reports): the console input path, before and after, with the profile attached ([`71766aa`](https://github.com/JLRoper/agent-worktree-gui/commit/71766aad7b907f6396861117850fc389aa4ecf06))
+
+### Other
+
+- chore: 2.0.0 - the version this landing carries ([`916df67`](https://github.com/JLRoper/agent-worktree-gui/commit/916df67a2877cd7cabaa36af0246f866586a7166))
+
+## v1.233.1 — 2026-12-04 · 3 commits
+
+[`d3e4e1b`](https://github.com/JLRoper/agent-worktree-gui/commit/d3e4e1b2a8e206699f846011ad4963f1128a175d) · [compare v1.233.0...v1.233.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.233.0...v1.233.1)
+
+### Fixed
+
+- fix(initiatives): the edit form opens under the Edit button, above Waves ([`64b11ef`](https://github.com/JLRoper/agent-worktree-gui/commit/64b11efd47fdf962e9c80fd33425b0f418c7286c))
+
+### Docs & tests
+
+- docs: render the changelog - 942 releases ([`d63a8c9`](https://github.com/JLRoper/agent-worktree-gui/commit/d63a8c92f77177821877beb571db029598ae07d1))
+
+### Other
+
+- chore: 1.233.1 - the version this landing carries ([`d3e4e1b`](https://github.com/JLRoper/agent-worktree-gui/commit/d3e4e1b2a8e206699f846011ad4963f1128a175d))
 
 ## v1.233.0 — 2026-12-04 · 2 commits
 
