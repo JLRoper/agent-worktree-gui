@@ -48,7 +48,9 @@ test("the journal line names the branch, its key and the project", () => {
   assert.match(turnoverDropLine({ branch: "x", key: null }), /\(no key\)/);
 });
 
-const project = { name: "alpha", path: "C:/fixtures/alpha", remote: "origin" };
+// The path is a fixture's own shape, not a folder on the machine that wrote the line: the ref read is injected
+// here, and the one test that runs a real git builds its repository under os.tmpdir().
+const project = { name: "alpha", path: "/fixtures/alpha", remote: "origin" };
 const okGit = (lines) => async () => ({ ok: true, out: lines });
 const refLines = (...refs) => refs.map(([full, short]) => `${full}\t${short}`).join("\n");
 

@@ -611,14 +611,16 @@ test("#410: the agent line leads with project:branch and the run chip trails the
 
 test("a tree the disk no longer has is drawn as gone, and a live one is not", () => {
   const { queueTaskHtml } = build();
-  const row = { id: 77, title: "a row on a deleted tree", state: "done", files: [], worktree: "C:/gone/tree" };
+  // A fixture's own root, with no drive letter: the gone answer is injected here, so the shape being proved is
+  // "the path is printed beside the word", not a folder on the machine that wrote the line.
+  const row = { id: 77, title: "a row on a deleted tree", state: "done", files: [], worktree: "/gone/tree" };
   const gone = queueTaskHtml("assistant-1", { ...row, worktreeGone: true }, new Map());
   assert.ok(gone.includes("as-gone-chip"), "the gone chip is drawn");
-  assert.match(gone, /tree C:\/gone\/tree <b class="as-gone-chip">gone<\/b>/, "the word follows the path");
-  assert.match(gone, /title="this task was bound to C:\/gone\/tree, and that folder is gone from disk/, "the tooltip keeps the path and says why");
+  assert.match(gone, /tree \/gone\/tree <b class="as-gone-chip">gone<\/b>/, "the word follows the path");
+  assert.match(gone, /title="this task was bound to \/gone\/tree, and that folder is gone from disk/, "the tooltip keeps the path and says why");
   const live = queueTaskHtml("assistant-1", { ...row, worktreeGone: false }, new Map());
   assert.ok(!live.includes("as-gone-chip"), "a live tree draws no chip");
-  assert.ok(live.includes("tree C:/gone/tree"), "and still names the path");
+  assert.ok(live.includes("tree /gone/tree"), "and still names the path");
   const unread = queueTaskHtml("assistant-1", row, new Map());
   assert.ok(!unread.includes("as-gone-chip"), "a row the server did not read draws no claim either way");
 });
