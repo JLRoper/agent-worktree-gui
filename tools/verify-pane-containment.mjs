@@ -145,6 +145,15 @@ const verdict = await withBrowser(async ({ page, context }) => {
     return { ...result, notRun: true };
   }
   if (!(await page.evaluate(() => Boolean(state.assistantOpen)))) await page.evaluate(() => document.getElementById("btn-assistant").click());
+  // Land on a chat pane before waiting for its box: the panel remembers whichever tab the reader last had, and a
+  // Role/Initiatives tab has no composer to measure.
+  await page.evaluate(() => {
+    const tab = document.querySelector('#assistant .as-tabs button[data-as-tab^="assistant-"]');
+    if (tab) tab.click();
+    const chat = document.querySelector('#assistant .as-subtabs button[data-as-subtab="chat"]');
+    if (chat) chat.click();
+  });
+  await page.waitForTimeout(400);
   await page.waitForFunction(() => [...document.querySelectorAll('#assistant [data-subpane="chat"] .reply-box[data-reply]')].some((x) => x.getBoundingClientRect().width > 40), { timeout: 30_000 });
 
   // The pane under test: --pane pins it; otherwise the FIRST visible pane, as the shipped input-path gate does.
