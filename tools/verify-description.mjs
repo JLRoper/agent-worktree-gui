@@ -45,6 +45,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlaywright } from "./browser.mjs";
+import { freezeSeedTimes } from "./fixture-clock.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
@@ -321,6 +322,10 @@ const descriptionsPath = path.join(configDir, "logs", "descriptions.json");
 const panelLog = [];
 let panel = null;
 const startPanel = async () => {
+  // THE BOARD'S CLOCK IS THE FIXTURE'S (tools/fixture-clock.mjs): the panel's liveness strip reads the nearest dirty
+  // or untracked file's mtime, which this fixture writes at seed time. Stamped before every boot, the strip reads the
+  // same age on every run instead of sliding with the wall clock.
+  freezeSeedTimes(rootDir, { ageMs: 60_000 });
   panel = spawn(process.execPath, ["server.js"], {
     cwd: ROOT,
     env: { ...process.env, PANEL_CONFIG: configPath, HERMES_HOME: home, PANEL_TOKEN: "" },
