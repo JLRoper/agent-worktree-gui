@@ -6208,6 +6208,26 @@
     flashInitCard(card);
     return true;
   }
+  // THE FORM THE EDIT PRESS JUST OPENED, BROUGHT INTO THE PANE'S VIEW (row 942). Same rule as the card landing above:
+  // THE PANE ALONE MOVES, so the board behind the float keeps the row the reader was on. The least movement that
+  // shows the whole form is the right one - the form is drawn directly under the Edit/Archive line, so a press that
+  // scrolled its top to the reading edge would push the button the reader just pressed out of sight.
+  function landInitForm(id) {
+    const form = document.querySelector(`#as-initiatives [data-init-editform="${CSS.escape(String(id))}"]`);
+    if (!form) return false;
+    const box = form.getBoundingClientRect();
+    const pane = form.closest(".as-pane");
+    if (!pane) {
+      // Not a shape this page draws (no pane), and scrolling the page is still better than leaving the form unseen.
+      if (box.top < 0 || box.bottom > window.innerHeight) form.scrollIntoView({ block: "nearest", behavior: "auto" });
+      return true;
+    }
+    const top = pane.getBoundingClientRect().top;
+    const bottom = top + pane.clientHeight;
+    if (box.top < top || box.height >= pane.clientHeight) pane.scrollTop -= Math.ceil(top - box.top);
+    else if (box.bottom > bottom) pane.scrollTop += Math.ceil(box.bottom - bottom);
+    return true;
+  }
   // THE TAB WITH NO CARD TO LAND ON: what the queue row's muted "no initiative" chip presses (queue row 928). One
   // place raises the float and selects the pane, so the two presses below read the same two lines and neither can
   // grow its own idea of where the tab lives. Nothing is scrolled and nothing flashes: there is no card that was
@@ -7166,7 +7186,10 @@
         // of the words never drops a tag by omission.
         initDraft.editTagIds = new Set(Array.isArray(init.tagIds) ? init.tagIds : []);
         renderAssistantInitiatives(true);
-        as$(`as-init-edit-title-${init.id}`)?.focus();
+        // The form is drawn under this button, so it lands where the press is; the caret goes into the title without
+        // letting the browser's own focus scroll fight the pane-only movement above (row 942).
+        landInitForm(init.id);
+        as$(`as-init-edit-title-${init.id}`)?.focus({ preventScroll: true });
         return;
       }
       if (el.dataset.initAdd) {
