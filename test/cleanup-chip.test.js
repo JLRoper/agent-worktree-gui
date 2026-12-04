@@ -301,6 +301,25 @@ test("the bar draws one row per worktree, each with its call as a button and the
   assert.equal((h.cleanupBarHtml("demo").match(/<div class="cleanup-row"/g) || []).length, PLAN.rows.length - 1);
 });
 
+test("a row the plan calls a dead turnover container says so in the popup, and an ordinary row does not", () => {
+  const h = harness();
+  const container = h.cleanupRowHtml("demo", {
+    path: "/r/.worktrees/20261129_1426_TASK-768_guard-the-full-suite",
+    branch: "20261129_1426_TASK-768_guard-the-full-suite",
+    verdict: "remove",
+    call: "drop",
+    reason:
+      "turnover container with no worktree row cut from it and no commit main lacks - every commit main lacks is cherry-equivalent, and the tree is clean",
+    turnoverContainer: true,
+  });
+  assert.match(container, /data-cleanup-container="1"/);
+  assert.match(text(container), /turnover container/);
+  // The drop button is still the panel's own delete call: the announcement never becomes an automatic act.
+  assert.match(container, /data-cleanup-call="drop"/);
+  const ordinary = h.cleanupRowHtml("demo", { path: "/r/.worktrees/a", branch: "wtgui/a", verdict: "remove", call: "drop", reason: "already in main" });
+  assert.equal(/data-cleanup-container/.test(ordinary), false, "an ordinary landed branch carries no container label");
+});
+
 test("an apply whose row failed puts the chip in the error state and names the tree that failed", async () => {
   // The route answers 200 for a run in which one row refused: the counts carry `failed`. The chip must not read that
   // as done - the repo that failed is the row's tree, and its reason is the tooltip.

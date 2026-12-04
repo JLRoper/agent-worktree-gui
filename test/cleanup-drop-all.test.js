@@ -129,6 +129,26 @@ test("the confirm states the exact count and names every class it will not touch
   assert.equal(dropAll.dropAllConfirmText([ROWS[0], ROWS[1]]), "1 worktree will be removed; 1 merge row is not touched.");
 });
 
+test("the confirm names the turnover containers a drop-all would shed, so the press is not blind", () => {
+  const rows = [
+    { path: "/p/.worktrees/container-a", verdict: "remove", call: "drop", turnoverContainer: true, reason: "turnover container with no worktree row cut from it" },
+    { path: "/p/.worktrees/ordinary", verdict: "remove", call: "drop", reason: "already in main by history" },
+    { path: "/p/.worktrees/container-b", verdict: "remove", call: "drop", turnoverContainer: true, reason: "turnover container with no worktree row cut from it" },
+    { path: "/p/.worktrees/merge", verdict: "merge", call: "keep", reason: "work main lacks" },
+  ];
+  assert.equal(dropAll.containerCount(rows), 2);
+  assert.equal(
+    dropAll.dropAllConfirmText(rows),
+    "3 worktrees will be removed; 1 merge row is not touched. 2 of them are turnover containers with no worktree row cut from it and no unlanded work.",
+  );
+  // One container takes the singular, and a plan with none keeps the sentence it had.
+  assert.equal(
+    dropAll.dropAllConfirmText([rows[0], rows[1]]),
+    "2 worktrees will be removed; every row on the plan carries the drop label. 1 of them is a turnover container with no worktree row cut from it and no unlanded work.",
+  );
+  assert.equal(dropAll.dropAllConfirmText([rows[1]]), "1 worktree will be removed; every row on the plan carries the drop label.");
+});
+
 // ---- 4. the plan re-checked at press time ---------------------------------------------------------------------------
 test("a row the fresh read no longer calls drop is refused, and a row only the fresh read calls drop is not acted on", () => {
   const planned = ROWS;
