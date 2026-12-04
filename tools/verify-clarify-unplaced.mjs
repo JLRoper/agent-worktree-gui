@@ -386,6 +386,15 @@ const main = async () => {
     page.on("pageerror", (e) => out.errors.push(String((e && e.message) || e).slice(0, 240)));
     await page.goto(sandbox.base, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => typeof state !== "undefined" && state.jobs, null, { timeout: 30_000 });
+    // The unattached list is folded on a fresh page (`section#agents.fixed-collapsed`), and a card inside a folded
+    // section has no box to press. The reader opens it; the gate does the same, through the section's own head.
+    await page
+      .evaluate(() => {
+        const head = document.querySelector('[data-toggle-fixed="agents"]');
+        if (head && document.getElementById("agents")?.classList.contains("fixed-collapsed")) head.click();
+      })
+      .catch(() => {});
+    await sleep(300);
 
     // The gone thread's card is in the unattached list (the seed has no owner path), and that list is drawn on
     // every render. Wait for the conversation to reach the page, then look for the card rather than assuming a fold.
@@ -543,7 +552,26 @@ const main = async () => {
     }, boxSel);
     out.phases.press = box;
     check("the choice is on screen and can be pressed", Boolean(box) && box.h > 0 && box.w > 0 && !box.disabled, JSON.stringify(box));
-    await page.evaluate((sel) => document.querySelector(sel)?.click(), boxSel);
+    await page.screenshot({ path: path.join(OUT, "unplaced-live.png"), fullPage: false });
+    if (box) {
+      // A real pointer press at the control's centre: this is the reader's own gesture, not a synthetic click.
+      const seenAnswers = [];
+      const onAnswer = (res) => {
+        if (!/\/api\/jobs\/answer$/.test(res.url())) return;
+        void res.text().then((t) => seenAnswers.push({ status: res.status(), body: t.slice(0, 240) })).catch(() => {});
+      };
+      page.on("response", onAnswer);
+      const centre = await page.evaluate((sel) => {
+        const b = document.querySelector(sel);
+        const r = b.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      }, boxSel);
+      await page.mouse.click(centre.x, centre.y);
+      await sleep(300);
+      out.phases.answerRoute = seenAnswers;
+      const banner = await page.evaluate(() => (document.querySelector("#banner")?.innerText || document.querySelector(".banner")?.innerText || "").replace(/\s+/g, " ").trim());
+      if (banner) out.phases.banner = banner;
+    }
     let posted = null;
     for (let i = 0; i < 60; i += 1) {
       posted = gw.answers.find((a) => String(a.body?.request_id || "") === rid) || null;
@@ -556,7 +584,7 @@ const main = async () => {
     const answered = await readCards(page);
     const answeredCard = answered.cards.find((c) => c.thread === "unplaced-thread") || null;
     out.phases.answered = answeredCard;
-    check("the store drawn box is replaced by the receipt", Boolean(answeredCard) && (answeredCard.blocks || []).every((b) => b.ids.includes(rid) === false || b.live.length === 0), answeredCard ? JSON.stringify(answeredCard.blocks) : "");
+    check("the store drawn box is replaced by the receipt", Boolean(answeredCard) && (answeredCard.blocks || []).length === 0 && answeredCard.answered.some((t) => /answered/.test(t)), answeredCard ? JSON.stringify(answeredCard.blocks) : "");
     check("the card says what was answered", Boolean(answeredCard) && answeredCard.answered.some((t) => /answered/.test(t)), answeredCard ? answeredCard.answered.join(" | ") : "");
     const afterCount = await page.evaluate(() => (typeof clarifyPendingCount === "function" ? clarifyPendingCount() : null));
     const afterCards = await page.evaluate(() => (typeof clarifyHist !== "undefined" ? (clarifyHist.cards?.open || []).map((c) => c.requestId) : []));
