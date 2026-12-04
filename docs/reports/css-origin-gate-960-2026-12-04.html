@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Row 960: the css-split origin half, every lost rule and edit accounted - 68aba4c0</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 32px 36px 64px; background: #14171c; color: #d7dde5; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; }
+h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #f2f5f8; }
+h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5f8; border-bottom: 1px solid #2a313a; padding-bottom: 6px; }
+p { margin: 8px 0; }
+.sub { color: #8e9aa8; font-size: 13.5px; margin: 0 0 18px; }
+code, .k { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; color: #9ecbff; }
+pre { background: #0f1216; border: 1px solid #262d36; border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.45; color: #c4cdd8; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-size: 13px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid #242b33; }
+th { color: #9aa7b5; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+td.k { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: #d7dde5; white-space: nowrap; }
+.pass { color: #7ee2a8; font-weight: 600; }
+.fail { color: #ff8f8f; font-weight: 600; }
+.warn { color: #f0c674; font-weight: 600; }
+.note { border-left: 2px solid #3b4757; padding: 6px 0 6px 12px; color: #a9b4c0; margin: 14px 0; }
+.small { font-size: 12.5px; color: #8e9aa8; }
+</style>
+</head>
+<body>
+<main>
+<h1>The css-split origin half: 21 removed rules and 9 edits, each with the landing that made it</h1>
+<p class="sub">Measured at <code>68aba4c0</code>, which is both this tree's tip and <code>origin/main</code> at the start of row 960. Tool: <code>tools/verify-css-split.mjs</code>. Nothing under <code>public/</code> and nothing in <code>tools/css-split-pin.txt</code> was changed to reach the result below.</p>
+
+<h2>The claim, and what it read before</h2>
+<p>HALF A's origin claim is one multiset: every <code>(selector, declaration block)</code> entry of the pre-split sheet <code>public/style.css</code> at <code>623f3864</code> (3,061 rules, 3,283 selector entries) is still on today's page exactly once, unedited, except for the edits and removals the tool records by name. A deliberate change is recorded once, with the landing that made it; anything not recorded must be zero for the claim to be true.</p>
+<pre>BEFORE  FAIL  origin: ... 21 lost, 20 moved to chart.css, 4 removed (4 accepted),
+              9 edited (5 accepted), 255 borrowed from chart.css at the split, 321 added since
+              3283 - 20 - 4 + 255 + 321 = 3835 selector entries, the 3814 the sheets hold</pre>
+<p>The arithmetic did not close by 21 entries, which is the same 21 the claim called lost.</p>
+
+<h2>How each rule was attributed</h2>
+<p>For every selector: <code>git log --oneline -S"&lt;selector or a declaration unique to it&gt;" -- public/</code> names the commit whose diff changed that rule's count, and <code>git show &lt;commit&gt; -- public/&lt;sheet&gt;</code> shows the deletion or the rewrite in the landing's own CSS diff. A selector absent from every file under <code>public/</code> today, whose deletion appears in that diff, is a removal by that landing; a selector still present with different declarations is an edit by it. The version is the tag the commit peels to (<code>git describe --tags --abbrev=0 &lt;commit&gt;</code>).</p>
+
+<h2>Group 1: 17 rules, 1.207.0, the tree pipeline rung removed</h2>
+<p>Commit <code>b602f3e</code>, tagged <code>v1.207.0</code>: "remove the tree pipeline rung: a pipeline is a task's stage sequence". The reader's decision of 2026-12-01 gave the word pipeline one meaning, so the rung's chip, the Settings catalogue list and its editor went with the feature. The commit's own CSS diff removes every line below (<code>public/console-head.css</code> -25, <code>public/pipeline.css</code> -19, <code>public/blocks.css</code> -4), and the staged form's blue ink survives as the block layer's <code>.chip.info</code> declarations rather than as a rule of the old sheet. None of these selectors exists anywhere under <code>public/</code> today.</p>
+<table>
+<tr><th>Rule</th><th>Declarations as the one sheet held them</th></tr>
+<tr><td class="k">.pipeline-chip</td><td><code>flex:0 0.01 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:1px 7px; font:10.5px/1.6 var(--mono); border:1px solid var(--line); border-radius:9px; background:#20242c; color:var(--dim);</code></td></tr>
+<tr><td class="k">.job-head:has(&gt;.pipeline-chip)&gt;span.mono.dim</td><td><code>flex-shrink:200;</code></td></tr>
+<tr><td class="k">.pipeline-chip[data-pipeline-stage]</td><td><code>color:#9ecbff; border-color:#1c3a56; background:var(--blue-bg);</code> (moved to the block layer as <code>.chip.info</code>)</td></tr>
+<tr><td class="k">.pipeline-row</td><td><code>gap:8px;</code></td></tr>
+<tr><td class="k">.pipeline-row&gt;span:first-child</td><td><code>flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;</code></td></tr>
+<tr><td class="k">.pipeline-row.bad .settings-unit</td><td><code>color:#ff9a9a;</code></td></tr>
+<tr><td class="k">.pipeline-editor</td><td><code>margin-top:10px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--surface); display:flex; flex-direction:column; gap:8px;</code></td></tr>
+<tr><td class="k">.pipeline-editor .settings-row</td><td><code>flex-wrap:wrap;</code></td></tr>
+<tr><td class="k">.pipeline-editor input[type="text"]</td><td><code>flex:1; min-width:0; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 7px; font:12px var(--mono);</code></td></tr>
+<tr><td class="k">.pipeline-editor textarea</td><td><code>flex:1; min-width:0; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 7px; font:12px var(--mono); resize:vertical;</code></td></tr>
+<tr><td class="k">.pipeline-stage</td><td><code>padding:6px 0; border-top:1px dashed var(--line); display:flex; flex-direction:column; gap:6px;</code></td></tr>
+<tr><td class="k">.pipeline-stage:first-child</td><td><code>border-top:none;</code></td></tr>
+<tr><td class="k">.pipeline-stage .settings-row</td><td><code>gap:6px;</code></td></tr>
+<tr><td class="k">.pipeline-editor-actions</td><td><code>margin-top:4px;</code></td></tr>
+<tr><td class="k">.pipeline-findings</td><td><code>margin-top:8px; padding:6px 8px; border:1px solid #6b2a2a; border-radius:6px; background:#2a1414; color:#ffb4b4; font-size:12px;</code></td></tr>
+<tr><td class="k">.pipeline-finding-head</td><td><code>font-weight:600; margin-bottom:4px;</code></td></tr>
+<tr><td class="k">.pipeline-finding</td><td><code>white-space:pre-wrap; word-break:break-word;</code></td></tr>
+</table>
+
+<h2>Group 2: 4 rules, 1.229.0 and 1.214.2, the wide initiative card's own containers</h2>
+<table>
+<tr><th>Rule (at-rule context)</th><th>Declarations</th><th>Landing</th></tr>
+<tr><td class="k">@container (min-width:900px) #as-initiatives .wave-close</td><td><code>flex-direction:row; align-items:flex-start;</code></td><td>1.229.0, <code>95b2cc06</code>, row 923: the lanes sentence is one line at every width, so the 196px side column that could only hold a two-line note is gone and the lanes take its width</td></tr>
+<tr><td class="k">@container (min-width:900px) #as-initiatives .wave-close&gt;.wave-lanes</td><td><code>flex:1 1 auto; min-width:0;</code></td><td>same commit and row</td></tr>
+<tr><td class="k">@container (min-width:900px) #as-initiatives .wave-close&gt;.wave-join</td><td><code>flex:0 0 196px; align-self:stretch;</code></td><td>same commit and row</td></tr>
+<tr><td class="k">@container (min-width:900px) #as-initiatives .wave-member .wave-reports</td><td><code>margin-left:0; justify-self:start;</code></td><td>1.214.2, <code>de49c8b5</code>, row 882: the member's end group (<code>.wave-member-ends</code>) holds the right edge, so the chip's own wide-pane placement rule went with the group's arrival</td></tr>
+</table>
+<p class="small">The first three sit in one <code>@container</code> block that <code>95b2cc06</code> deletes whole; the fourth is the wide-pane rule for a chip that <code>de49c8b5</code> replaced with the end group at both widths.</p>
+
+<h2>The 9 edits, rule by rule</h2>
+<p>Each pair is the rule as the one sheet held it (<code>was</code>) and the rule as the page carries it today (<code>now</code>). Five were already recorded; the other four were the difference between the row's "4 unexplained" and today's nine because row 923 and row 928 landed after the row was written. All nine now match an entry in <code>ACCEPTED_EDITS</code>.</p>
+<table>
+<tr><th>Rule</th><th>What changed</th><th>Landing</th></tr>
+<tr><td class="k">.tqd-question</td><td>gained <code>max-height:200px; overflow-y:auto; overscroll-behavior:contain;</code></td><td>1.210.1, <code>e5225c0e</code>: a worker's question is stored and drawn bounded</td></tr>
+<tr><td class="k">#as-initiatives .init-card.is-flash</td><td><code>animation:initcardflash 1400ms</code> to <code>animation:initcardflash var(--flash-ring,1400ms)</code></td><td>1.230.0, <code>45f6f88d</code>, row 928: the flash reads the Settings flash time</td></tr>
+<tr><td class="k">#as-initiatives .wave-join b</td><td><code>display:block; margin-bottom:2px; font-size:var(--tab-fs-chip)</code> to <code>display:inline; margin:0</code></td><td>1.229.0, <code>95b2cc06</code>, row 923: the lanes sentence on one line</td></tr>
+<tr><td class="k">#as-initiatives .wave-actions</td><td><code>display:flex; flex-wrap:wrap; justify-content:flex-end; margin-top</code> to <code>display:inline-flex; flex:0 0 auto; flex-wrap:nowrap; align-items:center; margin-left:auto</code></td><td>same commit and row: the four actions as icons on the head line</td></tr>
+<tr><td class="k">#as-initiatives .wave-actions .init-mini</td><td><code>height:20px; padding:0 8px; font-size:10.5px</code> to a 22px square inline-flex button with no text padding</td><td>same commit and row</td></tr>
+<tr><td class="k">#as-initiatives .wave-member .wave-reports</td><td><code>margin-left:auto</code> to <code>flex:0 0 auto; width:max-content; min-width:max-content; max-width:100%; white-space:nowrap; overflow:visible; text-overflow:clip; font-variant-numeric:tabular-nums; justify-self:end</code></td><td>1.214.2, <code>de49c8b5</code>, row 882: the reports chip sizes to its label</td></tr>
+<tr><td class="k">@container (min-width:1000px) #as-initiatives .init-card:not(.is-titlecard)</td><td><code>grid-template-areas</code> gained <code>"links links"</code> (row 295) and then <code>"form form"</code> before <code>"waves waves"</code>; the existing allowance's <code>now</code> no longer matched the second change, which is why the tool printed it as "allowance not used"</td><td>1.202.0 row 295 (links) and 1.233.0, <code>64b11efd</code> (the edit form's own row under the chips)</td></tr>
+<tr><td class="k">@container (min-width:1000px) #as-initiatives .init-card&gt;.init-form</td><td><code>grid-column:1 / -1;</code> to <code>grid-area:form; grid-column:1 / -1;</code></td><td>1.233.0, <code>64b11efd</code>: pressing Edit opens the form under the press, above Waves</td></tr>
+<tr><td class="k">.as-qpane .as-task-pipeline-row</td><td>gained <code>flex-wrap:nowrap</code> so the chip line cannot become two lines</td><td>1.230.0, <code>45f6f88d</code>, row 928: the initiative chip joins the turn row</td></tr>
+</table>
+
+<h2>The gate after the receipts</h2>
+<pre>PASS  pin: every sheet the page links holds exactly the rules the pin measured, once each and unedited: 3528 rules in 21 sheets
+PASS  origin: every rule of the pre-split file is still on the page or in chart.css today, exactly once
+      and unedited but for the recorded edits and removals: 0 lost, 20 moved to chart.css,
+      25 removed (25 accepted), 0 edited (14 accepted), 255 borrowed from chart.css at the split,
+      321 added since
+accounted  3283 - 20 - 25 + 255 + 321 = 3814 selector entries, the 3814 the sheets hold</pre>
+<p>The arithmetic closes on both sides, every allowance is spent, and no allowance prints as unused. The receipts live beside the claim they serve: <code>ACCEPTED_EDITS</code> at <code>tools/verify-css-split.mjs:392</code> (nine new entries, one existing entry updated) and <code>ACCEPTED_REMOVALS</code> at <code>tools/verify-css-split.mjs:515</code> (twenty-one new entries). Each entry names the version, the commit and, where the landing had one, the row.</p>
+
+<h2>HALF B, named rather than absorbed</h2>
+<p>The full command also runs the six-pane pixel half. That half is red and was red before this row touched anything: its before root restores the 3,061-rule pre-split sheet into a page whose sheets hold 3,528 rules, and the tool's own header says so at <code>tools/verify-css-split.mjs:35</code> ("THAT COUNTERFACTUAL HAS EXPIRED"). Measured on this tree:</p>
+<pre>FAIL  pixels: the harness measures the same board twice identically      (board-table: 4 boxes, 277.11px)
+FAIL  pixels: every box and text position is identical across the six panes  (board-table 560 boxes, queue 121, ...)
+FAIL  pixels: the CSSOM carries the same number of rule nodes: 3146 vs 3555
+FAIL  4 check(s) failed</pre>
+<p>A harness that cannot repeat itself cannot prove a before/after, so the pixel half's delta means nothing today regardless of the origin half. Rebuilding its before root (or retiring it) is a separate piece of work, not a receipt for a rule a later landing deleted; this row leaves it exactly as it found it and records the measurement above instead of hiding it behind a green line.</p>
+
+<h2>What was run</h2>
+<pre>node tools/verify-css-split.mjs --stream      PASS  pin + origin, 0 lost, 0 unexplained, arithmetic 3814 = 3814
+node --test test/css-split-pin.test.js        4 tests, 4 pass, 0 fail
+node tools/verify-css-split.mjs                HALF A PASS; HALF B the four failures quoted above
+npm run verify:row-chips                       the project gate, run at the tip before the landing</pre>
+<p class="small">The report is frozen at <code>68aba4c0</code> plus the receipts commit: a later main is a new measurement, never an edit to this page.</p>
+</main>
+</body>
+</html>
