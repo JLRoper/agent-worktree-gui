@@ -170,7 +170,7 @@ test("one press answers a question once, greys every copy, and clears both surfa
   const first = drawn.answerRunQuestion("job-1", "yes", PROMPT, null);
   // The second press is the click that follows the pointerup, on the other copy: it must be refused at once.
   const second = drawn.answerRunQuestion("job-2", "no", PROMPT, null);
-  await second;
+  const secondOut = await second;
 
   assert.equal(calls.length, 1, "one request id, one POST: the second press never reaches the route");
   assert.deepEqual(calls[0].body, { id: "job-1", answer: "yes", requestId: PROMPT });
@@ -183,7 +183,12 @@ test("one press answers a question once, greys every copy, and clears both surfa
 
   release();
   const out = await first;
-  assert.equal(out, undefined, "the first press reports through the card, not a return value");
+  // THE FIRST PRESS RETURNS ITS OUTCOME. The card is still the surface that reports (it is greyed, its note says
+  // sending, and it is cleared on ok), and the outcome is returned because a caller that is NOT the card - the
+  // Clarify popup, which answers the same card from the header - draws its own receipt from it. The second press
+  // reports the single-flight refusal the same way instead of resolving to nothing.
+  assert.deepEqual(out, { ok: true, answer: "yes", mode: "", by: "reader" }, "the answer, as the route accepted it");
+  assert.equal(secondOut.code, "answer_in_flight", "the press that lost the flight is told so, and sends nothing");
   assert.equal(drawn.questionFlights.size, 0, "the flight is released when the POST settles");
   for (const id of ["job-1", "job-2"]) {
     const j = state.jobs.get(id);

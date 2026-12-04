@@ -280,7 +280,10 @@ function clarifyHistoryRowHtml(entry, index) {
     </span>`;
   if (state === "answered") {
     const answer = C.answerText(entry) || "(no answer recorded)";
-    const how = entry.via === "reply" ? "answered in a reply" : `answered by ${chEsc(entry.answeredBy || "the reader")}`;
+    // The record's `by` is an id ("reader") or a name the panel wrote, so the row says it as a sentence: the reader's
+    // own answer reads "answered by the reader", never "answered by reader".
+    const who = String(entry.answeredBy || "").trim();
+    const how = entry.via === "reply" ? "answered in a reply" : `answered by ${chEsc(who && who !== "reader" ? who : "the reader")}`;
     // THE RECEIPT'S TIME. An answered card says WHEN the answer landed, in the reader's own clock, because the
     // press may have been seconds ago (a press from this popup) or hours ago (a row read back from the store).
     const A = chAnswer();
@@ -487,7 +490,20 @@ function clarifyCardsApply(body) {
     unplaced: clarifyCardList(body.unplaced),
     at: Date.now(),
   };
-  if (Number.isFinite(Number(body.outstanding))) setClarifyPending(Number(body.outstanding));
+  // A RECEIPT THE STORE HAS NOT WRITTEN YET IS STILL AN ANSWER. An open card this popup has already answered is not
+  // waiting on anybody: it leaves the answerable list here too (so the console drops its box on the same paint), and
+  // the count follows the list rather than the store's stale number. Once the route stops listing that card as open,
+  // the store has caught up and the local receipt is dropped.
+  const receipts = clarifyHist.localAnswered;
+  if (receipts && receipts.size) {
+    clarifyHist.cards = { ...clarifyHist.cards, open: clarifyHist.cards.open.filter((c) => !receipts.has(clarifyCardId(c))) };
+    if (Array.isArray(body.open)) {
+      const listed = new Set(clarifyCardList(body.open).map(clarifyCardId));
+      for (const id of [...receipts.keys()]) if (!listed.has(id)) receipts.delete(id);
+    }
+  }
+  const waiting = receipts && receipts.size && Array.isArray(body.open) ? clarifyHist.cards.open.length : Number(body.outstanding);
+  if (Number.isFinite(waiting)) setClarifyPending(waiting);
   if (before === clarifyCardSig()) return false;
   // Only the threads whose card list moved are drawn again: a board-wide rebuild for one answered question is
   // what the panel's repaint rule exists to avoid.
@@ -915,8 +931,13 @@ async function clarifyHistoryAnswer(seq, value) {
     if (i >= 0) clarifyHist.entries[i] = done;
     // The waiting count is the panel's own list, and the answer route has already dropped this card from it
     // (public/settings.js `applyQuestionAnswered`). This second call is the same function, and it is what moves the
-    // count on THIS paint for a card whose record kept no prompt id (the id falls back to the record's key).
-    if (id) clarifyCardsAnswered(id);
+    // count on THIS paint for a card whose record kept no prompt id (the id falls back to the record's key). A paint
+    // that fails here is not the answer's problem: the record is taken, and the next poll moves the count.
+    try {
+      if (id) clarifyCardsAnswered(id);
+    } catch {
+      /* the next poll moves the count */
+    }
     return true;
   } catch (e) {
     return refuse(`the answer did not reach the panel: ${String((e && e.message) || e)}`);
