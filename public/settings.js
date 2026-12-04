@@ -880,6 +880,9 @@ function applySettings(settings) {
   paintChartColumns();
   paintScanRoots();
   paintCollapseAfterSetting();
+  // The two live-tree caps ride the same snapshot: a save in another tab, or a hand-edited config the panel
+  // re-broadcasts, must move the boxes on this one without a reload.
+  paintTreeCapSettings();
   // The pane's frame is the panel's now, and a change made in another tab has to re-frame this one: the row on the
   // General tab is painted from these same numbers, and the painter lives in public/assistant.js.
   if (typeof paintGeneralSettings === "function") paintGeneralSettings(state.settings);

@@ -758,6 +758,19 @@
           <span class="settings-unit mono">s</span>
         </label>
 
+        <label class="settings-row settings-gap" for="tree-cap-assistant" title="How many live trees one assistant may hold at once. A SPAWN that would be this assistant's next tree is refused while this many live runs already stand in its trees, and the refusal quotes this number and names every tree it counted. The compiled default is 4; 1 to 20 is the range, a whole number only. Written into this panel's config.json (treeCapPerAssistant), so it applies to every browser and survives a restart, and the very next SPAWN meets a new number with no rebuild.">
+          <span>Live trees per assistant <span class="settings-info">ⓘ</span></span>
+          <input id="tree-cap-assistant" type="number" inputmode="numeric" step="1" min="1" max="20">
+          <span class="settings-unit mono">trees</span>
+        </label>
+
+        <label class="settings-row" for="tree-cap-branch" title="How many live child trees one turnover branch may hold at once. A SPAWN that would be the branch's next child is refused while this many live children already stand under it, and the refusal quotes this number and names every one. The compiled default is 3; 1 to 20 is the range, a whole number only. Written into this panel's config.json (treeCapPerBranch), so it applies to every browser and survives a restart. This cap is separate from the assistant's: it protects a turnover container, and its remedy is to land a child or put the work in one of them.">
+          <span>Live child trees per branch <span class="settings-info">ⓘ</span></span>
+          <input id="tree-cap-branch" type="number" inputmode="numeric" step="1" min="1" max="20">
+          <span class="settings-unit mono">trees</span>
+        </label>
+        <div class="settings-preview mono" id="tree-cap-preview">…</div>
+
         <label class="settings-row" for="anchor-touch" title="The last-touched anchor: the card you last clicked, focused or typed in keeps its screen position for the seconds beside it after you stop touching it. On screen only — a card that has scrolled away never holds the anchor. Saved in this browser.">
           <span>Touched anchor <span class="settings-info">ⓘ</span></span>
           <input id="anchor-touch" type="checkbox" checked>

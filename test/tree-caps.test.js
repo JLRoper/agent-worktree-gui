@@ -251,6 +251,120 @@ test("item caps: the tree a row already records is a reuse, so it is not counted
   assert.equal(check, null, "a reuse is not a cut, and the cap counts cuts");
 });
 
+// ---- the caps are the reader's numbers, and config.json carries them --------------------------
+
+test("item caps: a stored 3 refuses the fourth tree and quotes the number the cut applied", async (t) => {
+  const fx = fixture(t);
+  // The Settings row writes config.json and the route writes the live config object; this is that second half.
+  fx.assistant.config.treeCapPerAssistant = 3;
+  const held = [
+    liveChild(fx, { name: "a-aaaa11", parent: "main", thread: "t-own-1", runId: "run_own_1" }),
+    liveChild(fx, { name: "b-bbbb22", parent: "main", thread: "t-own-2", runId: "run_own_2" }),
+    liveChild(fx, { name: "c-cccc33", parent: "main", thread: "t-own-3", runId: "run_own_3" }),
+  ];
+  const added = fx.task({ title: "the fourth tree under a stored cap of three" });
+
+  await assert.rejects(
+    () => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" }),
+    (err) => {
+      assert.equal(err.code, "spawn-lane");
+      assert.match(err.message, /3 live trees per assistant/, "the refusal quotes the STORED number, not the compiled one");
+      assert.match(err.message, /assistant-1/);
+      for (const child of held) assert.ok(err.message.includes(child.tree), `the held tree ${child.tree} is listed`);
+      return true;
+    },
+  );
+  assert.equal(fx.made.length, 0, "no fourth tree exists");
+  assert.equal(fx.row(added.id).state, "queued");
+});
+
+test("item caps: a stored 5 accepts the fifth tree and refuses the sixth naming five", async (t) => {
+  const fx = fixture(t);
+  fx.assistant.config.treeCapPerAssistant = 5;
+  for (let i = 1; i <= 4; i += 1) {
+    liveChild(fx, { name: `${i}-aaaa11`, parent: "main", thread: `t-own-${i}`, runId: `run_own_${i}` });
+  }
+  const fifth = fx.task({ title: "the fifth tree under a stored cap of five" });
+
+  const job = await fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: brief, taskId: fifth.id }, { source: "assistant" });
+  assert.ok(job?.id, "a raised cap lets the fifth tree be cut");
+  assert.equal(fx.made.length, 1, "the fifth tree exists");
+  assert.equal(fx.row(fifth.id).cut?.refused, undefined);
+
+  // The tree the cut just made is live, as the board would read it on the next pass.
+  fx.board.push({
+    id: job.id,
+    thread: job.thread,
+    runId: job.runId,
+    status: "running",
+    assistantId: "assistant-1",
+    cwd: job.worktreePath,
+    worktreePath: job.worktreePath,
+    branch: job.branch,
+    lines: [],
+  });
+  const sixth = fx.task({ title: "the sixth tree under a stored cap of five" });
+  await assert.rejects(
+    () => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: brief, taskId: sixth.id }, { source: "assistant" }),
+    (err) => {
+      assert.match(err.message, /5 live trees per assistant/, "the sixth cut is refused with the raised number");
+      assert.match(err.message, new RegExp(String(job.worktreePath).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "the fifth tree is named as a holder");
+      return true;
+    },
+  );
+  assert.equal(fx.made.length, 1, "the sixth tree was never cut");
+});
+
+test("item caps: the branch cap has its own stored number, and a stored 2 refuses the third child", async (t) => {
+  const fx = fixture(t);
+  fx.assistant.config.treeCapPerBranch = 2;
+  liveChild(fx, { name: "one-aaaa11", thread: "t-cap-1", runId: "run_cap_1" });
+  liveChild(fx, { name: "two-bbbb22", thread: "t-cap-2", runId: "run_cap_2" });
+  const added = fx.task({ title: "the third child under a stored branch cap of two" });
+
+  await assert.rejects(
+    () => fx.assistant.startSpawn({ target: "demo", from: TURNOVER, kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" }),
+    (err) => {
+      assert.match(err.message, /branch cap fired/);
+      assert.match(err.message, /the cap is 2 live child trees per turnover branch/, "the branch cap quotes its own stored number");
+      assert.ok(err.message.includes(TURNOVER));
+      return true;
+    },
+  );
+  assert.equal(fx.made.length, 0);
+});
+
+test("item caps: a stored value outside the range falls back to the compiled default, never to zero", async (t) => {
+  const fx = fixture(t);
+  // A hand-edited file can carry anything. 0 would refuse every cut and 999 would remove the cap, so both read as
+  // the compiled number instead.
+  fx.assistant.config.treeCapPerAssistant = 0;
+  for (let i = 1; i <= 4; i += 1) {
+    liveChild(fx, { name: `${i}-aaaa11`, parent: "main", thread: `t-own-${i}`, runId: `run_own_${i}` });
+  }
+  const added = fx.task({ title: "the fifth tree under an unreadable stored cap" });
+  await assert.rejects(
+    () => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" }),
+    (err) => {
+      assert.match(err.message, /4 live trees per assistant/, "the compiled default is the cap in force");
+      return true;
+    },
+  );
+  assert.equal(fx.made.length, 0);
+});
+
+test("item caps: the stored value is read as a whole number inside 1 to 20, or not at all", () => {
+  assert.equal(spawnCheck.treeCapSettingOf(4), 4);
+  assert.equal(spawnCheck.treeCapSettingOf("5"), 5, "a value typed into a number box arrives as a string");
+  assert.equal(spawnCheck.treeCapSettingOf(1), 1, "the floor is a real cap");
+  assert.equal(spawnCheck.treeCapSettingOf(20), 20, "the ceiling is a real cap");
+  for (const bad of [0, 21, -2, 2.5, "2.5", "", "  ", null, undefined, "many"]) {
+    assert.equal(spawnCheck.treeCapSettingOf(bad), null, `${JSON.stringify(bad)} is refused`);
+  }
+  assert.equal(spawnCheck.treeCapOrDefault(undefined, 4), 4);
+  assert.equal(spawnCheck.treeCapOrDefault(0, 4), 4, "an unreadable value falls back to the default");
+});
+
 // ---- the constants are the reader's numbers ----------------------------------------------------
 
 test("item caps: the caps are three and four, exported so a card can quote them", () => {

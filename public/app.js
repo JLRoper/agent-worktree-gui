@@ -11080,6 +11080,84 @@ async function saveCollapseAfterSetting(seconds) {
 
 $("collapse-after")?.addEventListener("change", (e) => void saveCollapseAfterSetting(e.target.value));
 
+// ---- the live-tree caps: how many trees one assistant, and one turnover branch, may hold ----------------
+// The two numbers a SPAWN is refused on. They live in this panel's config.json (POST /api/settings/tree-caps), so a
+// reader can move them without a rebuild, and the cut quotes whichever number is in force. The compiled defaults are
+// the server's (four and three); this pane paints what the snapshot carries and never invents a cap of its own.
+const TREE_CAP_ASSISTANT_DEFAULT = 4;
+const TREE_CAP_BRANCH_DEFAULT = 3;
+const TREE_CAP_MIN_UI = 1;
+const TREE_CAP_MAX_UI = 20;
+
+function treeCapStored(source, key, fallback) {
+  const n = Math.round(Number(source?.[key]));
+  return Number.isFinite(n) && n >= TREE_CAP_MIN_UI && n <= TREE_CAP_MAX_UI ? n : fallback;
+}
+
+function treeCapSentence(s = state.settings || {}) {
+  const assistant = treeCapStored(s, "treeCapPerAssistant", TREE_CAP_ASSISTANT_DEFAULT);
+  const branch = treeCapStored(s, "treeCapPerBranch", TREE_CAP_BRANCH_DEFAULT);
+  return `an assistant may hold ${assistant} live tree${assistant === 1 ? "" : "s"} · a turnover branch may hold ${branch} live child tree${branch === 1 ? "" : "s"}`;
+}
+
+function paintTreeCapSettings(note = "", bad = false) {
+  const stored = {
+    assistant: treeCapStored(state.settings, "treeCapPerAssistant", TREE_CAP_ASSISTANT_DEFAULT),
+    branch: treeCapStored(state.settings, "treeCapPerBranch", TREE_CAP_BRANCH_DEFAULT),
+  };
+  const put = (id, value) => {
+    const el = $(id);
+    if (!el) return;
+    // A repaint arrives on every snapshot, so it must never take a box the reader is typing in: a half-entered
+    // number would be replaced by the stored one mid-keystroke.
+    if (document.activeElement === el) return;
+    if (String(el.value) !== String(value)) el.value = String(value);
+  };
+  put("tree-cap-assistant", stored.assistant);
+  put("tree-cap-branch", stored.branch);
+  const preview = $("tree-cap-preview");
+  if (!preview) return;
+  preview.textContent = bad
+    ? `NOT SAVED - ${note}. config.json still says: ${treeCapSentence()}.`
+    : `${treeCapSentence()} · set in config.json, so it applies to every browser and survives a restart`;
+  preview.classList.toggle("bad", bad);
+}
+
+async function saveTreeCap(patch, label) {
+  try {
+    const r = await apiFetch(
+      "/api/settings/tree-caps",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) },
+      { timeoutMs: 10000 },
+    );
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    state.settings = { ...(state.settings || {}), ...(d.settings || {}) };
+    paintTreeCapSettings();
+    showBanner(`${label} - ${treeCapSentence(state.settings)}`);
+  } catch (err) {
+    paintTreeCapSettings(String((err && err.message) || err), true);
+  }
+}
+
+const saveTreeCapAssistant = (value) => saveTreeCap({ perAssistant: Number(value) }, "live trees per assistant");
+const saveTreeCapBranch = (value) => saveTreeCap({ perBranch: Number(value) }, "live child trees per branch");
+
+$("tree-cap-assistant")?.addEventListener("change", (e) => void saveTreeCapAssistant(e.target.value));
+$("tree-cap-assistant")?.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  void saveTreeCapAssistant(e.target.value);
+  e.target.blur();
+});
+$("tree-cap-branch")?.addEventListener("change", (e) => void saveTreeCapBranch(e.target.value));
+$("tree-cap-branch")?.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  void saveTreeCapBranch(e.target.value);
+  e.target.blur();
+});
+
 // ---- the push guard's own state -------------------------------------------------------------------
 // The TWO CONTROLS live in Settings → Repo and on each card (see the push-permissions region below); this block is
 // the other half of the same panel: whether the pre-push guard is in the path at all, which trees carry it, and how
@@ -11916,6 +11994,7 @@ startVisibilityReporting();
     paintAnchorSettings();
     paintTopSetting();
     paintCollapseAfterSetting();
+    paintTreeCapSettings();
     paintChartColumns();
     paintScanRoots();
     paintRemotePolicy();
