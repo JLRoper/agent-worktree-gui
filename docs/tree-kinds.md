@@ -94,6 +94,7 @@ The sentences live in `lib/branch-kind.js` (`kindMissingRefusal`, `kindUnknownRe
 | `kind-unknown` | `KIND <word>` that is not one of the three | "`KIND <word>` is not a kind - the three words are research, implementation and turnover" |
 | `kind-mismatch` | the row states one kind and the line another | the line governs: "#<id> is filed as a <row> tree, but the SPAWN says `KIND <line>` ..." - the row is refused by name |
 | `implementation-at-root` | `KIND implementation` with a main parent | "an implementation tree cannot stand at the repository root (<parent>) ... Cut the feature container itself with `KIND turnover`, or name its turnover branch" |
+| `turnover-child` | `KIND turnover` on a child's ＋ press | "a child cut is research or implementation, never turnover ... turnover is the feature CONTAINER's own kind: cut it from the branch's chart row or with `SPAWN KIND turnover`" |
 | `row-two-ids` | a line names a leading task id and a different `ROW <id>` | "this SPAWN names two rows: #<id> leads it and ROW <id> follows ... name one row" |
 | sha pin | `SPAWN FROM <sha>` | "`SPAWN FROM <sha>` names a commit, not a branch ... Name the BRANCH ... or the REMOTE that carries it" |
 

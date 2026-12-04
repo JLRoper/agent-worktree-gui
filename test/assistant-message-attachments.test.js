@@ -274,10 +274,15 @@ test("an image on the Director's turn reaches the assistant it messages — and 
 
   // 4. the worker the RECEIVING assistant starts inherits it too — the second half of the brief: the turn's
   // record is what `spawnInheritance` reads, so the file arrives at the worker without being retyped.
+  //
+  // 30 s, not 15: this child is a real spawn, and the door it comes through runs several git probes in the tree
+  // (`resolveExistingTarget`, `spawnBlocker`, the recorded-kind read) before `jobs.create` can post the run. Measured
+  // on main 2026-12-04: the child appears 7-15 s after the receiving turn ends on an idle box, and the 15 s cap lost
+  // the race in 2 of 6 runs while a full suite was running beside it - a load flake, not a missing spawn.
   const child = await p.waitFor(() => {
     const c = [...p.jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
     return c && c.status !== "starting" && c.status !== "running" ? c : null;
-  }, 15_000);
+  }, 30_000);
   assert.ok(child, "the receiving turn's SPAWN line started a worker");
   assert.deepEqual((child.attachments || []).map((a) => slash(a.path)), [slash(shot.path)], "the worker inherits the file from the receiving turn");
   assert.ok(
