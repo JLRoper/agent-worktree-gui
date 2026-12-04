@@ -280,6 +280,9 @@ forth). They hold **two trees**, one each:
   tree, not to the new run.
 - Row 313 is the shape: it was cut into row 296's landed tree, reviewed itself against a stale base (32 commits
   ahead, reset by hand) and silently inherited that tree's initiative. That is what the refusal exists to stop.
+- This case is a cut AIMED at that tree, never a row handing itself off. A row whose OWN recorded tree has landed,
+  is held by a live run or went stale cuts a fresh tree BESIDE it and says why on the card (queue row 935,
+  `docs/spawn-reuse.md`): reusing a row's worktree is a preference, never a requirement.
 
 `GET /api/assistant/spawn-check?task=<id>&tree=<path>` answers all three before the line is written: it asks the
 runs API for the DEAD verdict, reads the board's verdict for a landed tree and recognises a coder/reviewer pair,
