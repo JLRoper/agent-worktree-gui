@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3487, split sheets 19, split rules 3405
+# sheets 21, rules 3502, split sheets 19, split rules 3420
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2517,6 +2517,8 @@
 |#as-initiatives .init-card.is-archived .init-restore|margin-left:auto;
 |#as-initiatives .init-card.is-archived|padding:var(--tab-s4);background:var(--tab-sunken);border-style:dashed;box-shadow:none;
 |#as-initiatives .init-card.is-flash|animation:initcardflash 1400ms ease-out;
+|#as-initiatives .init-card.is-pinned.is-titlecard|box-shadow:inset 2px 0 0 var(--tab-accent);
+|#as-initiatives .init-card.is-pinned|box-shadow:inset 2px 0 0 var(--tab-accent),var(--tab-e1);
 |#as-initiatives .init-card.is-titlecard .init-caret|position:absolute;right:var(--tab-s2);top:calc(var(--init-row-top)+2px);font-size:11px;line-height:1;
 |#as-initiatives .init-card.is-titlecard .init-chips|margin-bottom:0;
 |#as-initiatives .init-card.is-titlecard .init-desc|margin:0 0 var(--tab-s1);color:var(--tab-ink-2);
@@ -2536,6 +2538,7 @@
 |#as-initiatives .init-card:not(.is-titlecard)|padding:var(--tab-s4) var(--tab-s4) var(--tab-s4) calc(var(--init-title-gutter) - 1px);margin:var(--tab-s2) 0 var(--tab-s3);background:var(--tab-surface);border-color:var(--tab-line);
 |#as-initiatives .init-card|margin-bottom:var(--tab-s3);border:1px solid var(--tab-line);border-radius:var(--tab-r4);background:var(--tab-surface);box-shadow:var(--tab-e1);
 |#as-initiatives .init-caret|flex:0 0 auto;width:14px;color:var(--tab-ink-3);font-size:9px;line-height:1.4;text-align:center;
+|#as-initiatives .init-chip-pin,#as-initiatives .init-pinbadge|color:var(--tab-accent);border-color:var(--tab-accent);
 |#as-initiatives .init-chips .chip+.chip::before|content:"\00b7";margin:0 7px;color:var(--tab-ink-3);
 |#as-initiatives .init-chips .chip.is-zero|color:var(--tab-ink-3);border:0;background:transparent;
 |#as-initiatives .init-chips .chip|height:auto;padding:0;border:0;border-radius:0;background:transparent;color:var(--tab-ink-3);font-family:var(--tab-font-ui);font-size:var(--tab-fs-meta);line-height:1.5;white-space:normal;
@@ -2651,6 +2654,8 @@
 |#as-initiatives .init-link|display:flex;flex-direction:column;gap:var(--tab-s1);min-width:0;padding:var(--tab-s2) var(--tab-s2) var(--tab-s2) var(--tab-s2);border-left:2px solid var(--tab-line-strong);border-bottom:1px solid var(--tab-line);
 |#as-initiatives .init-meta .as-help|margin:0;max-width:68ch;font-size:var(--tab-fs-meta);line-height:1.5;color:var(--tab-ink-3);
 |#as-initiatives .init-meta|display:flex;flex-direction:column;gap:var(--tab-s2);
+|#as-initiatives .init-mini.init-pin.is-pinned|color:var(--tab-accent);border-color:var(--tab-accent);
+|#as-initiatives .init-mini.init-pin|min-height:20px;padding:0 var(--tab-s2);font-size:10.5px;
 |#as-initiatives .init-mini.primary:hover|background:#4ad35c;color:#0f1115;
 |#as-initiatives .init-mini.primary[disabled]|opacity:.55;
 |#as-initiatives .init-mini.primary|color:#0f1115;background:var(--tab-accent);border-color:var(--tab-accent);font-weight:600;
@@ -2704,6 +2709,9 @@
 |#as-initiatives .init-notes|display:flex;flex-direction:column;min-width:0;
 |#as-initiatives .init-notewrite|display:flex;flex-direction:column;gap:var(--tab-s2);margin-top:var(--tab-s2);padding:var(--tab-s2);border:1px solid var(--tab-line);border-radius:var(--tab-r3);background:var(--tab-sunken);
 |#as-initiatives .init-note|display:flex;flex-direction:column;gap:var(--tab-s1);min-width:0;padding:var(--tab-s2) var(--tab-s2) var(--tab-s2) var(--tab-s3);border-left:2px solid var(--tab-line-strong);border-bottom:1px solid var(--tab-line);
+|#as-initiatives .init-orderline|display:block;
+|#as-initiatives .init-ordernote|display:block;margin-top:var(--tab-s1);
+|#as-initiatives .init-orderseg|margin-left:auto;
 |#as-initiatives .init-order|display:inline-flex;flex:0 0 auto;align-items:center;gap:2px;margin-right:var(--tab-s2);
 |#as-initiatives .init-page-pos .as-hint|margin-left:var(--tab-s2);
 |#as-initiatives .init-page-pos|flex:1 1 auto;text-align:center;font-size:var(--tab-fs-meta);color:var(--tab-ink-2);font-variant-numeric:tabular-nums;
@@ -2831,10 +2839,15 @@
 |#as-initiatives .wave-close>.wave-join|margin-top:0;padding:var(--tab-s2) var(--tab-s3);border:1px solid var(--tab-line);border-left:2px solid var(--tab-line-strong);border-radius:0 var(--tab-r2) var(--tab-r2) 0;background:var(--tab-sunken);
 |#as-initiatives .wave-close>.wave-lanes|margin-top:0;
 |#as-initiatives .wave-close|display:flex;flex-direction:column;gap:var(--tab-s2);margin-top:var(--tab-s3);
+|#as-initiatives .wave-count|color:var(--tab-ink-2);
 |#as-initiatives .wave-current|color:#d8c7ff;border-color:#5b4a86;background:rgba(163,113,247,0.14);
 |#as-initiatives .wave-field input,#as-initiatives .wave-field select|min-width:0;flex:0 0 auto;height:24px;padding:0 6px;border:1px solid var(--tab-line);border-radius:var(--tab-r2);background:var(--tab-surface);color:var(--tab-ink);font-family:var(--tab-font-ui);font-size:var(--tab-fs-meta);line-height:1;
 |#as-initiatives .wave-field input:focus,#as-initiatives .wave-field select:focus|outline:1px solid var(--tab-accent);outline-offset:1px;border-color:var(--tab-line-strong);
 |#as-initiatives .wave-field>span|font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tab-ink-3);
+|#as-initiatives .wave-fold .wave-caret|display:block;
+|#as-initiatives .wave-fold:focus-visible|outline:2px solid var(--tab-accent);outline-offset:1px;
+|#as-initiatives .wave-fold:hover|border-color:var(--tab-line-strong);color:var(--tab-ink);
+|#as-initiatives .wave-fold|display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:1px solid transparent;border-radius:var(--tab-r1);background:transparent;color:var(--tab-ink-3);font-family:var(--tab-font-mono);font-size:10px;line-height:1;cursor:pointer;
 |#as-initiatives .wave-form-error|grid-column:1 / -1;margin:0;
 |#as-initiatives .wave-form|display:grid;grid-template-columns:minmax(150px,2fr) minmax(110px,1fr) minmax(110px,1fr) minmax(130px,1.4fr) auto auto;align-items:end;gap:var(--tab-s2);margin:var(--tab-s2) 0;padding:var(--tab-s2) var(--tab-s3);border:1px dashed var(--tab-line-strong);border-radius:var(--tab-r3);background:var(--tab-sunken);
 |#as-initiatives .wave-gate,#as-initiatives .wave-auto,#as-initiatives .wave-auto-open|display:inline-flex;align-items:center;gap:5px;height:var(--tab-chip-h);padding:0 var(--tab-s2);border-radius:var(--tab-r-pill);font-family:var(--tab-font-ui);font-size:var(--tab-fs-chip);font-weight:500;line-height:1.4;letter-spacing:0;text-transform:none;
@@ -2898,6 +2911,7 @@
 |#as-initiatives .wave-member[data-member-draw="table"] .wave-reports-list|grid-row:2;grid-column:1 / -1;
 |#as-initiatives .wave-member[data-member-draw="table"]:last-child|border-bottom:0;
 |#as-initiatives .wave-member[data-member-draw="table"]|width:100%;padding:4px var(--tab-s2);border:0;border-bottom:1px solid var(--tab-line);border-radius:0;background:var(--tab-surface);
+|#as-initiatives .wave-members[hidden],#as-initiatives .wave-manifest[hidden]|display:none;
 |#as-initiatives .wave-members|display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:var(--tab-s2);min-width:0;
 |#as-initiatives .wave-member|display:flex;flex-wrap:wrap;align-items:center;gap:4px var(--tab-s2);width:100%;max-width:none;min-width:0;min-height:var(--tab-member);padding:3px var(--tab-s2);border:1px solid var(--tab-line);border-radius:var(--tab-r2);background:var(--tab-surface);font-size:var(--tab-fs-meta);line-height:1.5;
 |#as-initiatives .wave-mstate.is-abandoned|color:var(--tab-bad);border-color:var(--tab-bad-line);background:var(--tab-bad-bg);
@@ -3180,6 +3194,7 @@
 |.as-qpane .as-task-agents|display:flex;flex-direction:row;flex-wrap:wrap;gap:2px 6px;margin:0;min-width:0;
 |.as-qpane .as-task-agent|gap:4px;padding:0 3px 0 2px;
 |.as-qpane .as-task-body|gap:2px;
+|.as-qpane .as-task-budget|flex:none;align-self:center;font-size:9px;line-height:1.6;color:#c9c29a;background:#22201a;border:1px solid #4a4430;border-radius:999px;padding:0 6px;white-space:nowrap;
 |.as-qpane .as-task-facts|display:flex;align-items:center;gap:2px 8px;flex-wrap:wrap;margin:1px 0 0 18px;min-width:0;
 |.as-qpane .as-task-head .as-task-hold|align-self:center;margin-left:0;
 |.as-qpane .as-task-head b|flex:none;font-size:11px;color:var(--dim);

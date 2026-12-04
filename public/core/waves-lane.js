@@ -162,6 +162,13 @@
   const REPORT_STYLE_ID = "wt-waves-report-css";
   const REPORT_LABEL = "reports";
 
+  // ---- the wave fold (row 921): the default comes from the read, one press per wave is held for the life of the tab ---
+  // THE DEFAULT IS NOT STORED AND NOT REMEMBERED. Which waves start folded is public/core/wave-fold.js's answer, taken
+  // from the read on every paint; the only thing this module holds is the press a reader makes while the tab is open,
+  // so a repaint every couple of seconds cannot shut a wave he just opened, and a reload starts from the read again,
+  // exactly as the row decided. The key names the initiative AND the wave, so two cards author apart.
+  const WAVE_FOLD_PRESS = new Map();
+
   /** The key both the cache and the open set use: the thread plus the task id, which is what the route is keyed by. */
   const reportKey = (member) => {
     const thread = String((member && member.thread) || "").trim();
@@ -337,7 +344,7 @@
 
 
   /** One lane: the name it runs under, the state its members fold to, and the read saying what it can be pinned to. */
-  function laneRowHtml(lane, esc = defaultEsc) {
+  function laneRowHtml(lane, esc = defaultEsc, opts = {}) {
     const label = String((lane && (lane.name || lane.label)) || "unlaned");
     const state = MEMBER_STATES.includes(lane && lane.state) ? lane.state : "queued";
     const read = lane && lane.read && typeof lane.read === "object" ? lane.read : null;
@@ -346,10 +353,13 @@
     const why = read && read.why ? String(read.why) : "";
     const say = ok ? `runs in ${trees} tree${trees === 1 ? "" : "s"}` : why;
     const members = Array.isArray(lane && lane.members) ? lane.members : [];
+    // The lane's member box is one of the boxes its wave's fold hides (row 921), so it carries the fold's id and state
+    // beside the layout class it has always had.
+    const folded = Boolean(opts && opts.folded);
     return `<div class="wave-lane" data-wave-lane="${esc(label)}" data-lane-state="${esc(state)}" data-lane-read="${ok ? "ok" : "cannot-tell"}" title="${esc(why)}">
         <span class="chip wave-mstate is-${esc(state)}">lane ${esc(label)} - ${esc(state)}</span>
         <span class="as-hint wave-lane-read">${esc(say)}</span>
-        <div class="wave-members">${members.map((m) => memberHtml(m, esc, { draw: "card" })).join("")}</div>
+        <div ${memberBoxOpen(opts && opts.boxId, folded, esc)}>${members.map((m) => memberHtml(m, esc, { draw: "card" })).join("")}</div>
       </div>`;
   }
 
@@ -405,7 +415,7 @@
    * use - same id, owner, state, title, project and reports, in that order - so the words, the presses and the reports
    * chip are one implementation across all three drawings, and only the lane's cell is added in front.
    */
-  function laneTableHtml(lanes, esc = defaultEsc) {
+  function laneTableHtml(lanes, esc = defaultEsc, opts = {}) {
     const readOf = (lane) => {
       const read = lane && lane.read && typeof lane.read === "object" ? lane.read : null;
       const trees = Array.isArray(lane && lane.trees) ? lane.trees.length : 0;
@@ -426,8 +436,10 @@
           .join(""),
       )
       .join("");
+    // The manifest is the wave's member rows in this drawing, so it is the box the fold hides - the lane summaries
+    // above it are not rows and stay: a folded wave still says which lanes it runs in.
     return `<div class="wave-lane-sums" role="group" aria-label="each lane's state and what its read answered">${sums}</div>
-      <div class="wave-manifest">
+      <div ${memberBoxOpen(opts && opts.waveId ? `wave-manifest-${opts.waveId}` : "", Boolean(opts && opts.folded), esc, "wave-manifest")}>
         <div class="wave-manifest-head" aria-hidden="true"><span>lane</span><span>id</span><span>owner</span><span>state</span><span>title</span><span>project</span><span>reports</span></div>
         ${rows}
       </div>`;
@@ -441,14 +453,19 @@
    * it, and so does a gate that measures the title width at each count, so the drawing is never inferred from a class
    * name that a restyle could change.
    */
-  function lanesHtml(wave, esc = defaultEsc) {
+  function lanesHtml(wave, esc = defaultEsc, opts = {}) {
     const lanes = Array.isArray(wave && wave.lanes) ? wave.lanes : [];
     if (lanes.length < 2) return "";
     const refused = wave && wave.laneRefused ? String(wave.laneRefused) : "";
     const bad = refused ? `<div class="as-ask is-bad wave-lanes-bad" role="alert"><b>The lanes cannot be isolated, so this wave cannot close.</b> ${esc(refused)}</div>` : "";
     const isolation = wave && wave.laneIsolation ? ` data-lane-isolation="${esc(wave.laneIsolation)}"` : "";
     const drawing = laneDrawingOf(lanes.length);
-    const body = drawing === LANE_TABLE ? laneTableHtml(lanes, esc) : lanes.map((lane) => laneRowHtml(lane, esc)).join("");
+    const folded = Boolean(opts && opts.folded);
+    const ids = memberBoxIds(opts && opts.waveId, lanes.length);
+    const body =
+      drawing === LANE_TABLE
+        ? laneTableHtml(lanes, esc, { folded, waveId: opts && opts.waveId })
+        : lanes.map((lane, i) => laneRowHtml(lane, esc, { folded, boxId: ids[i] })).join("");
     return `${bad}<div class="wave-lanes" data-wave-lanes="${lanes.length}" data-lane-drawing="${drawing}"${isolation}>${body}</div>`;
   }
 
@@ -509,6 +526,115 @@
       </div>`;
   }
 
+  // ---- the wave's own fold (row 921) -------------------------------------------------------------------------------
+  // WHERE THE CONTROL SITS. A wave's fold lives in the wave's OWN header line, immediately after the station marker, so
+  // the green numbered circle stays exactly where it is drawn today with the chevron beside it. A folded wave keeps its
+  // number, its name, its state, its gate chips and its member count; the fold hides the MEMBER ROWS and nothing else.
+  // The boxes it hides carry `hidden` and `inert`, so a folded wave's members cannot be reached by Tab: the stylesheet
+  // turns `hidden` into display:none over the layout rules, and inert keeps the same answer for assistive technology.
+  const MEMBER_BOX_ATTR = "data-wave-members-box";
+
+  /**
+   * The ids one wave's `aria-controls` names: one box for a flat member list, one per lane when two lanes are drawn,
+   * and the manifest's own box when three or more are. A wave with no id names none, and draws no button.
+   */
+  function memberBoxIds(waveId, laneCount) {
+    const id = String(waveId || "");
+    if (!id) return [];
+    if (Number(laneCount) >= 3) return [`wave-manifest-${id}`];
+    if (Number(laneCount) >= 2) return Array.from({ length: Number(laneCount) }, (_, i) => `wave-members-${id}-${i + 1}`);
+    return [`wave-members-${id}`];
+  }
+
+  /** The opening attributes of one member-carrying box: the id `aria-controls` names, the marker, and the fold state. */
+  function memberBoxOpen(id, folded, esc = defaultEsc, className = "wave-members") {
+    const boxId = String(id || "");
+    return `class="${esc(className)}"${boxId ? ` id="${esc(boxId)}"` : ""} ${MEMBER_BOX_ATTR}${folded ? " hidden inert" : ""}`;
+  }
+
+  /** The chevron beside the station marker: one per wave, drawn in both states, and never on a wave with no id. */
+  function foldButtonHtml(waveId, position, count, folded, ids, esc = defaultEsc) {
+    const id = String(waveId || "");
+    if (!id) return "";
+    const rows = `${count} task row${count === 1 ? "" : "s"}`;
+    const title = folded
+      ? `unfold this wave - its ${rows} come back under it`
+      : `fold this wave - the head keeps the number, the name, both gates and the ${rows} count`;
+    const controls = ids.length ? ` aria-controls="${esc(ids.join(" "))}"` : "";
+    return `<button type="button" class="wave-fold" data-wave-fold="${esc(id)}" aria-expanded="${folded ? "false" : "true"}"${controls} aria-label="${esc(`${folded ? "unfold" : "fold"} wave ${position || "?"}`)}" title="${esc(title)}"><span class="wave-caret" aria-hidden="true">${folded ? "▸" : "▾"}</span></button>`;
+  }
+
+  /**
+   * The waves this paint draws folded: public/core/wave-fold.js's default for the read, with the reader's own presses
+   * winning where he made one. A page that loaded without that module (a bare unit test, a half-served bundle) draws
+   * every wave open - exactly the lane this fold replaced - rather than guessing at the rule.
+   */
+  function foldedWaveIds(waves, currentId, initiativeId = "") {
+    const rule = root.wtWaveFold;
+    if (!rule || typeof rule.foldedIdsFor !== "function") return new Set();
+    try {
+      return rule.foldedIdsFor(waves, currentId, WAVE_FOLD_PRESS, initiativeId);
+    } catch {
+      return new Set();
+    }
+  }
+
+  /** Put one member box into or out of the fold: the hidden attribute and inert travel together. */
+  function setBoxFolded(box, folded) {
+    if (!box) return;
+    try {
+      box.hidden = Boolean(folded);
+    } catch {
+      /* a stub without the property still gets the attribute */
+    }
+    if (typeof box.setAttribute === "function") {
+      if (folded) box.setAttribute("inert", "");
+      else if (typeof box.removeAttribute === "function") box.removeAttribute("inert");
+    }
+  }
+
+  /**
+   * Draw one wave folded or open IN PLACE. The row keeps its element (and the reader's focus with it) and only what
+   * belongs to the fold moves: the row's own state, the chevron's direction and `aria-expanded`, and every member box.
+   * A repaint after this reads the press back from WAVE_FOLD_PRESS, so the two agree.
+   */
+  function paintWaveFold(row, folded) {
+    if (!row || typeof row.setAttribute !== "function") return false;
+    const want = Boolean(folded);
+    row.setAttribute("data-wave-folded", want ? "true" : "false");
+    const button = typeof row.querySelector === "function" ? row.querySelector("[data-wave-fold]") : null;
+    if (button) {
+      button.setAttribute("aria-expanded", want ? "false" : "true");
+      const caret = typeof button.querySelector === "function" ? button.querySelector(".wave-caret") : null;
+      if (caret) caret.textContent = want ? "▸" : "▾";
+      button.setAttribute("title", want ? "unfold this wave - its task rows come back under it" : "fold this wave - the head keeps the number, the name, both gates and the count");
+      button.setAttribute("aria-label", `wave ${row.getAttribute("data-wave-position") || "?"} ${want ? "unfold" : "fold"}`);
+    }
+    const boxes = typeof row.querySelectorAll === "function" ? Array.from(row.querySelectorAll(`[${MEMBER_BOX_ATTR}]`)) : [];
+    for (const box of boxes) setBoxFolded(box, want);
+    return true;
+  }
+
+  /**
+   * A press on one wave's chevron: hold the reader's choice for this page, then draw that one row. The press is keyed
+   * by the initiative the section names, so a wave id that repeats across two cards folds only the card pressed, and
+   * the sibling rows are not touched - the acceptance says so, and the in-place draw is what keeps it true.
+   */
+  function pressWaveFold(button) {
+    if (!button || typeof button.closest !== "function" || typeof button.getAttribute !== "function") return false;
+    const row = button.closest(".wave-row");
+    if (!row) return false;
+    const waveId = button.getAttribute("data-wave-fold") || "";
+    const section = button.closest("[data-init-waves]");
+    const initiativeId = section && typeof section.getAttribute === "function" ? section.getAttribute("data-init-waves") || "" : "";
+    const folded = row.getAttribute("data-wave-folded") === "true";
+    const next = !folded;
+    const rule = root.wtWaveFold;
+    if (waveId && rule && typeof rule.foldKey === "function") WAVE_FOLD_PRESS.set(rule.foldKey(initiativeId, waveId), next);
+    paintWaveFold(row, next);
+    return next;
+  }
+
   /** One wave: position, title, the derived state word, the current mark, both gates, its template and its members. */
   function waveHtml(wave, currentId = null, esc = defaultEsc, opts = {}) {
     const position = Number(wave && wave.position) > 0 ? Number(wave.position) : null;
@@ -516,6 +642,12 @@
     const word = wave && wave.stateWord ? String(wave.stateWord) : state;
     const why = wave && wave.stateWhy ? String(wave.stateWhy) : "";
     const members = Array.isArray(wave && wave.members) ? wave.members : [];
+    const waveId = wave && wave.id ? String(wave.id) : "";
+    // THE FOLD THIS ROW IS DRAWN WITH, and the count its head keeps in both states. A caller that does not pass
+    // `folded` (a unit test, a page without the rule) gets the wave open, which is the drawing this lane had before
+    // the fold existed. The count is the read's members, counted in public/core/wave-fold.js.
+    const folded = Boolean(opts && opts.folded);
+    const count = root.wtWaveFold && typeof root.wtWaveFold.memberCount === "function" ? root.wtWaveFold.memberCount(wave) : members.length;
     const gates = (wave && wave.gates) || {};
     // What the switch on the PREVIOUS wave answered for this one (lib/waves.js `waveAutoOpens`). A predecessor with
     // auto off draws nothing extra: the markup stays exactly the one this lane drew before the switch existed, which
@@ -548,6 +680,11 @@
       ? `<div class="wave-template as-hint" data-wave-template="${esc(template)}" data-template-resolved="${wave.templateResolved === true ? "true" : wave.templateResolved === false ? "false" : "unchecked"}">template <span class="mono">${esc(template)}</span>${unresolved ? " <b class=\"wave-unresolved\">unresolved - the bundle does not hold this id</b>" : wave.templateResolved === true ? " - members that name none inherit it" : ""}</div>`
       : "";
     const laneCount = Array.isArray(wave && wave.lanes) ? wave.lanes.length : 0;
+    // The fold's own pieces: the ids its `aria-controls` names, the chevron beside the station marker, and the count
+    // chip the folded line keeps. The count is drawn in BOTH states, so folding a wave cannot make its size disappear.
+    const foldIds = memberBoxIds(waveId, laneCount);
+    const foldButton = foldButtonHtml(waveId, position, count, folded, foldIds, esc);
+    const countChip = `<span class="chip wave-count" data-wave-count="${count}" title="${esc(`${count} task row${count === 1 ? "" : "s"} name this wave - a folded wave keeps this count and hides only the rows`)}">${count} task${count === 1 ? "" : "s"}</span>`;
     // A JOIN SENTENCE IS OWED ONLY WHEN THE SET CAN ACTUALLY CLOSE. With a refused lane set `lanesHtml` has already
     // drawn "The lanes cannot be isolated, so this wave cannot close", and drawing "closing this wave is ONE commit
     // that names them all" beside it would say the opposite. Two sentences, one truth: the join is conditioned on the
@@ -561,7 +698,7 @@
     // in is the fact this read adds, and a flat list beside it would leave the grouping unreadable. The lane set is
     // therefore its OWN row, a sibling of the member row, not a flex item of it (round B 4.3, 6.3): nested, it shrank
     // to its content and two lanes could only stack.
-    const lanesRow = laneCount >= 2 ? lanesHtml(wave, esc) : "";
+    const lanesRow = laneCount >= 2 ? lanesHtml(wave, esc, { folded, waveId }) : "";
     // THE LANES AND THE NOTE THEY CARRY are one block, so the note can stand beside them where the pane is wide
     // enough for both. A wave with lanes but no owed join (a refused set) keeps the lanes alone: the refusal is
     // already a sentence, and the join would contradict it.
@@ -575,14 +712,16 @@
     const membersRow =
       laneCount >= 2
         ? ""
-        : `<div class="wave-members">${
+        : `<div ${memberBoxOpen(foldIds[0], folded, esc)}>${
             members.length ? members.map((m) => memberHtml(m, esc)).join("") : `<span class="as-hint wave-no-members">no task names this wave yet</span>`
           }</div>`;
-    return `<div class="wave-row" data-wave-id="${esc(wave && wave.id ? wave.id : "")}" data-wave-state="${esc(state)}"${current ? ' data-wave-current="true"' : ""}>
+    return `<div class="wave-row" data-wave-id="${esc(wave && wave.id ? wave.id : "")}" data-wave-state="${esc(state)}" data-wave-folded="${folded ? "true" : "false"}" data-wave-position="${esc(position || "")}"${current ? ' data-wave-current="true"' : ""}>
       <div class="wave-head">
         <span class="wave-pos" title="wave ${esc(position || "?")} of this initiative">${esc(position ? `W${position}` : "W?")}</span>
+        ${foldButton}
         <span class="wave-title">${esc(wave && wave.title ? wave.title : "")}</span>
         <span class="chip wave-state is-${esc(state)}" data-wave-state-chip="${esc(state)}" title="${esc(why)}">${esc(word)}</span>
+        ${countChip}
         ${waveDeliverChipHtml(wave, esc)}
         ${current ? `<span class="chip wave-current" title="the lowest-position wave the stated order makes current: running first, then ready, then not entered">current</span>` : ""}
         ${templateLine}
@@ -621,9 +760,20 @@
     const canWrite = Boolean(opts && opts.canWrite) && !unreadable;
     const form = canWrite && opts.form && typeof opts.form === "object" ? opts.form : null;
     if (!waves.length && !skipped.length && !unreadable && !canWrite) return "";
+    const foldedIds = foldedWaveIds(waves, currentId, init && init.id ? init.id : "");
     const rows = waves.length
       ? waves
-          .map((w, index) => waveHtml(w, currentId, esc, { canWrite, initiativeId: init.id, index, count: waves.length }))
+          .map((w, index) =>
+            waveHtml(w, currentId, esc, {
+              canWrite,
+              initiativeId: init.id,
+              index,
+              count: waves.length,
+              // The default comes from public/core/wave-fold.js on every paint; the only other input is the reader's
+              // press while this page is open, read inside foldedWaveIds.
+              folded: foldedIds.has(String(w && w.id ? w.id : "")),
+            }),
+          )
           .join("")
       : unreadable
         ? `<div class="as-ask is-bad wave-store-bad" role="alert"><b>The wave store cannot be read, so no wave can be drawn.</b> ${esc(waveStatus.error || "")} The file is left exactly as it is: fix or move it, then refresh.</div>`
@@ -770,6 +920,14 @@
   function onLaneClick(event) {
     const target = event.target && event.target.closest ? event.target : null;
     if (!target) return;
+    // THE WAVE's OWN FOLD answers first: its chevron is a control of its own, and it is never inside a member bar.
+    const fold = target.closest("[data-wave-fold]");
+    if (fold) {
+      event.preventDefault();
+      event.stopPropagation();
+      pressWaveFold(fold);
+      return;
+    }
     const owner = target.closest("[data-wave-owner]");
     if (owner) {
       event.preventDefault();
@@ -898,6 +1056,14 @@
     waveActionsHtml,
     gateFieldHtml,
     waveFormHtml,
+    // The wave's own fold (row 921): the boxes its aria-controls names, the chevron, the default answer for a read, and
+    // the in-place draw a press makes. Exported so a test can prove one press touches one row without a browser.
+    memberBoxIds,
+    memberBoxOpen,
+    foldButtonHtml,
+    foldedWaveIds,
+    paintWaveFold,
+    pressWaveFold,
     waveHtml,
     laneHtml,
   };
