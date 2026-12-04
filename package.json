@@ -61,6 +61,7 @@
     "verify:deliverables-stale": "node tools/verify-deliverables-stale.mjs",
     "verify:clarify-card-link": "node tools/verify-clarify-card-link.mjs",
     "verify:clarify-pane": "node tools/verify-clarify-pane.mjs",
+    "verify:clarify-unplaced": "node tools/verify-clarify-unplaced.mjs",
     "verify:approval-pane": "node tools/verify-clarify-pane.mjs",
     "verify:clarify-answer-reuse": "node tools/verify-clarify-answer-reuse.mjs",
     "verify:clarify-card-links": "node tools/verify-clarify-card-links.mjs",
