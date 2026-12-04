@@ -336,7 +336,7 @@ try {
                 id: r.getAttribute("data-wave-id"),
                 overflow: over(r),
                 head: over(r.querySelector(".wave-head")),
-                gates: over(r.querySelector(".wave-gates")),
+                info: over(r.querySelector(".wave-info")),
                 members: over(r.querySelector(".wave-members")),
               })),
               // EVERY BAR AGAINST ITS SECTION (row 291, ask 1): the strip is the section's content box, so the
@@ -424,13 +424,13 @@ try {
           await sleep(200);
           note(`document ${g.documentWidth}px wide open, ${closedWidth}px folded; pane overflow ${g.paneOverflow}px; card overflow ${g.cardOverflow}px`);
           if (g.past.length) note(`past the pane's right edge: ${g.past.join(", ")}`);
-          for (const r of g.rows) note(`wave ${r.id}: row ${r.overflow}px, head ${r.head}px, gates ${r.gates}px, members ${r.members}px`);
+          for (const r of g.rows) note(`wave ${r.id}: row ${r.overflow}px, head ${r.head}px, info ${r.info}px, members ${r.members}px`);
           ok(`at ${width} the document is no wider with the lane open than with it folded`, g.documentWidth <= closedWidth, `${g.documentWidth} vs ${closedWidth}`);
           ok(`at ${width} the pane has no horizontal overflow`, g.paneOverflow <= 0, `${g.paneOverflow}px`);
           ok(`at ${width} the initiative card has no horizontal overflow`, g.cardOverflow <= 0, `${g.cardOverflow}px`);
           ok(
             `at ${width} every wave row, head, gate strip and member strip fits`,
-            g.rows.every((r) => r.overflow <= 0 && r.head <= 0 && r.gates <= 0 && r.members <= 0),
+            g.rows.every((r) => r.overflow <= 0 && r.head <= 0 && r.info <= 0 && r.members <= 0),
             JSON.stringify(g.rows),
           );
           check(`at ${width} the lane is drawn inside an initiative card`, g.waves, 1);
