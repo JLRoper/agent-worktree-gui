@@ -6145,9 +6145,21 @@
   let initLandAt = 0;
   const INIT_LAND_MS = 20_000;
   const INIT_FLASH = "is-flash";
-  // The same clock as the sheet's `initcardflash` (public/style.css). The animation is what draws the highlight; this
-  // number is only the fallback for a card whose animation never runs.
+  // THE READER'S FLASH TIME, not a number of our own. The sheet's `initcardflash` runs at `--flash-ring`, the same
+  // variable the board's row flash uses and the one Settings > Board > Flash time writes onto the document root, so the
+  // card's flash and the row's flash last exactly as long as the reader asked. 1400 ms is the fallback for a page whose
+  // settings paint has not run yet, and it is the only number here: the animation is what draws the highlight.
   const INIT_FLASH_MS = 1400;
+  function initFlashMs() {
+    try {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue("--flash-ring").trim();
+      const ms = parseFloat(raw);
+      if (Number.isFinite(ms) && ms > 0) return ms;
+    } catch {
+      /* no computed style (a test harness): the fallback below */
+    }
+    return INIT_FLASH_MS;
+  }
   function flashInitCard(card) {
     // `restartClassAnimation` is the page's own answer to "flash this again": a card that is already flashing has its
     // animation's clock rewound rather than a class removed and re-added for nothing (public/dom.js).
@@ -6173,7 +6185,7 @@
     };
     card._initFlashEnd = onEnd;
     card.addEventListener("animationend", onEnd);
-    card._initFlashT = setTimeout(clear, INIT_FLASH_MS + 400);
+    card._initFlashT = setTimeout(clear, initFlashMs() + 400);
   }
   function landInitCard(id) {
     const card = document.querySelector(`#as-initiatives [data-init-card="${CSS.escape(String(id))}"]`);
@@ -6194,6 +6206,19 @@
       card.scrollIntoView({ block: "start", behavior: "auto" });
     }
     flashInitCard(card);
+    return true;
+  }
+  // THE TAB WITH NO CARD TO LAND ON: what the queue row's muted "no initiative" chip presses (queue row 928). One
+  // place raises the float and selects the pane, so the two presses below read the same two lines and neither can
+  // grow its own idea of where the tab lives. Nothing is scrolled and nothing flashes: there is no card that was
+  // asked for, and a flash on whichever card happened to be first would point at work the reader did not choose.
+  function openInitiativesTab() {
+    if (!state.assistantOpen) toggleAssistant(true);
+    // The chart counts the ACTIVE map, so the tab goes back to that list: a press from a row whose card was filed
+    // under Archived would otherwise open a tab that cannot draw the card it was asked for.
+    initView = "active";
+    setView({ assistant: "initiatives" });
+    renderAssistantInitiatives(true);
     return true;
   }
   function openInitiativeCard(id) {
@@ -9592,6 +9617,24 @@
         e.preventDefault();
         e.stopPropagation();
         void openTaskPipelineWindow(btn.dataset.asQown, btn.dataset.asQpipe, btn);
+      },
+      true,
+    );
+    // THE ROW'S INITIATIVE CHIP (queue row 928), on the pipeline chip's line and routed the same way: capture, so the
+    // row body's console opener cannot fire as well. A chip naming an initiative opens THAT card - the same opener the
+    // chart's initiative chip publishes, so the press has one meaning on both surfaces. The muted "no initiative" chip
+    // carries no id and opens the tab unfiltered, because there is no card to land on and a press that did nothing
+    // would read as broken.
+    as$("assistant")?.addEventListener(
+      "click",
+      (e) => {
+        const btn = e.target?.closest?.("[data-as-qinit]");
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const id = String(btn.dataset.asQinit || "").trim();
+        if (id) openInitiativeCard(id);
+        else openInitiativesTab();
       },
       true,
     );

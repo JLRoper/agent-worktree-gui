@@ -112,8 +112,10 @@ const openerCode = sliceBetween(assistant, 'let initLandId = "";', "\n  // An as
 test("the opener raises the float, selects the Initiatives pane and unfolds that card before the paint", () => {
   assert.match(openerCode, /if \(!state\.assistantOpen\) toggleAssistant\(true\);/);
   assert.match(openerCode, /setView\(\{ assistant: "initiatives" \}\)/);
-  const add = openerCode.indexOf("initOpen.add(want);");
-  const paint = openerCode.indexOf("renderAssistantInitiatives(true);");
+  // The add/paint order is the CARD opener's own (the tab opener beside it has no card to land and no id to add).
+  const cardCode = sliceBetween(assistant, "  function openInitiativeCard(id) {", "\n  // An assistant's NAME in the card");
+  const add = cardCode.indexOf("initOpen.add(want);");
+  const paint = cardCode.indexOf("renderAssistantInitiatives(true);");
   assert.ok(add > 0 && paint > add, "the id is in the open book before the render that draws it");
 });
 
@@ -141,13 +143,20 @@ test("the flash is a class the animation itself takes back, with a timer as the 
   assert.match(openerCode, /card\.classList\.remove\(INIT_FLASH\)/);
   // The fallback: a card whose animation never runs (reduced motion, a background tab) still loses the class.
   assert.match(openerCode, /const INIT_FLASH_MS = 1400;/);
-  assert.match(openerCode, /card\._initFlashT = setTimeout\(clear, INIT_FLASH_MS \+ 400\)/);
+  assert.match(openerCode, /card\._initFlashT = setTimeout\(clear, initFlashMs\(\) \+ 400\)/);
+});
+
+test("the flash lasts the reader's Flash time, the same setting the row flash reads", () => {
+  // The card's highlight is the panel's own motion at the duration Settings > Board > Flash time names: the sheet runs
+  // the keyframe at `--flash-ring`, and the page's fallback timer reads the same variable instead of a second number.
+  assert.match(openerCode, /getPropertyValue\("--flash-ring"\)/);
+  assert.match(openerCode, /const ms = parseFloat\(raw\);/);
 });
 
 test("the sheet carries the keyframe and the class, and the keyframes match shadow for shadow", () => {
   const css = readStyleSheets();
   const block = sliceBetween(css, "@keyframes initcardflash {", "\n#as-initiatives .init-status {");
-  assert.match(block, /#as-initiatives \.init-card\.is-flash \{ animation: initcardflash 1400ms ease-out; \}/);
+  assert.match(block, /#as-initiatives \.init-card\.is-flash \{ animation: initcardflash var\(--flash-ring, 1400ms\) ease-out; \}/);
   // A frame list of a different length is not interpolated: the browser would snap between frames instead of fading.
   const frames = [...block.matchAll(/box-shadow: ([^;]+);/g)].map((m) => m[1].split(/,(?![^(]*\))/).length);
   assert.deepEqual([...new Set(frames)], [3]);
