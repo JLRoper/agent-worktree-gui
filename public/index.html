@@ -1466,6 +1466,13 @@
        app.js's renderer and assistant.js's own card both write through it, and test/turn-fold.test.js imports this
        same file. Loaded before app.js, which reads it at render time. -->
   <script src="/core/turn-fold.js"></script>
+  <!-- The reader's own send, as one answer: the predicate that says a turn came from the console's input box (true for
+       that path, false for each of the nine origin kinds an automated writer records), the page action behind it (last
+       page, every turn folded, the new turn open) and the tail's stop rule. Published on globalThis as
+       `wtTurnOwnSend`; public/board/replies.js asks the predicate before it moves the page, app.js owns the action
+       and the two scroll handlers ask the tail rule, and test/turn-own-send.test.js imports this same file. Loaded
+       before app.js, which reads it at send time. -->
+  <script src="/core/turn-own-send.js"></script>
   <!-- The Hot Agent search's matcher: `*` and `?` as wildcards, a plain query as a substring, and every regex
        metacharacter escaped before it is compiled, so a search for `[` is a bracket and never a throw. Published
        on globalThis as `wtTurnSearch`; lib/hot-agent/search.js imports this same one. The assistant's own turn

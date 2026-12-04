@@ -923,11 +923,16 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
     if (!held) clearAttachments(bound);
     updateJob(d.job, { scroll: true });
     if (d.assistant && typeof applyAssistant === "function") applyAssistant(d.assistant);
-    // Sending a reply is you switching to the new turn: fold everything before it, including turns
-    // you had opened by hand, so the card shows one full chat — the one you are now in — instead of
-    // that one plus the scrollback you were reading a moment ago. The assistant's card sits in a fixed
-    // panel, so there is no page position to hold there.
-    if (!toAssistant) focusNewTurn(thread, d.job.id);
+    // Sending a reply is you switching to the new turn: the card goes to its last page, every turn folds, the new
+    // one opens and its tail is followed. THAT IS THE READER'S OWN SEND ONLY. A preset (the Ask owner chip, a retry,
+    // a continue, a queued entry the panel sends when the thread frees up) and a held replay are the panel writing a
+    // turn, and a repaint is not a send at all: public/core/turn-own-send.js is the one rule that tells them apart,
+    // and it is asked here, at the only place that knows the page just posted from the console's own box.
+    const ownSend = wtTurnOwnSend.isOwnSend({
+      path: !preset && !heldId ? wtTurnOwnSend.SEND : "",
+      origin: d.job && d.job.origin,
+    });
+    if (!toAssistant && ownSend) ownSendFocus(thread, d.job.id);
     // Sending is one keystroke away from the follow-up: keep the caret in the box instead of dropping
     // it (the click on Send used to move focus to the button, and the rebuild replaces the textarea).
     focusReplyBox(thread);
