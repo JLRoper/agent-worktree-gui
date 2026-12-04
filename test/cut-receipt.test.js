@@ -106,16 +106,30 @@ function fixture(t, { run = "ok" } = {}) {
   return { dir, repo, project, assistant, jobs, board, rows, made, task, row };
 }
 
-// A real second worktree, dirtied on `file`, with the scanned row the panel would have for it.
+// A real second worktree, dirtied on `file`, with the scanned row the panel would have for it AND the live run that
+// row records. Both halves are required: since queue row 899 the lane at the cut counts a tree only while a RUN in it
+// is live (`lib/spawn-check.js` liveRunInTree), because a board row's `live` hint outlives the run it was set from.
+// A fixture with the card and no run is a tree nobody is in, so it holds nothing and the refusal is unreachable.
 function liveTreeWith(fx, { branch = "wtgui/live-aaaa11", file = "lib/report.js" } = {}) {
   const tree = slash(path.join(fx.repo, ".worktrees", branch.slice("wtgui/".length)));
   git(fx.repo, "worktree", "add", "-q", "-b", branch, tree, "main");
   mkdirSync(path.join(tree, path.dirname(file)), { recursive: true });
   writeFileSync(path.join(tree, file), "the live tree's uncommitted work\n");
+  fx.board.push({
+    id: "job-live",
+    runId: "run_live",
+    thread: "t-live",
+    status: "running",
+    cwd: tree,
+    worktreePath: tree,
+    prompt: "the live tree's own run, which is what makes the tree a holder",
+    lines: [],
+  });
   fx.rows.push({
     path: tree,
     branch,
     live: true,
+    runId: "run_live",
     parent: "main",
     dirty: 1,
     dirtyFiles: [{ code: " M", path: file }],
@@ -244,5 +258,20 @@ test("item 3: a brief that names no held file still cuts", async (t) => {
   const job = await fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: "add a note to docs/notes.md", taskId: added.id }, { source: "assistant" });
   assert.ok(job?.id, "a disjoint brief is not in the lane");
   assert.equal(fx.made.length, 1);
+  assert.equal(fx.row(added.id).cut?.refused, undefined);
+});
+
+// The control for the two above: the SAME card, the same file, and a run that has settled. The lane is a run fact, so
+// this cut takes the file - which is what makes the refusal in item 3 the live run's answer and not the card's. Delete
+// the job from `liveTreeWith` and this case stays green while item 3 goes red: the pair is what holds the fixture.
+test("item 3: a live card whose run has settled holds nothing", async (t) => {
+  const fx = fixture(t);
+  liveTreeWith(fx, { branch: "wtgui/live-aaaa11", file: "lib/report.js" });
+  fx.board[0].status = "interrupted";
+  const added = fx.task({ title: "the same file, after the run settled" });
+
+  const job = await fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: "rewrite lib/report.js so the totals agree", taskId: added.id }, { source: "assistant" });
+  assert.ok(job?.id, "a tree nobody is in holds nothing");
+  assert.equal(fx.made.length, 1, "and the cut was performed");
   assert.equal(fx.row(added.id).cut?.refused, undefined);
 });
