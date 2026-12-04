@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Row 963: the console-column-fit red on main, and the retired pixel half's record</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 32px 36px 64px; background: #14171c; color: #d7dde5; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; }
+h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #f2f5f8; }
+h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5f8; border-bottom: 1px solid #2a313a; padding-bottom: 6px; }
+p { margin: 8px 0; }
+.sub { color: #8e9aa8; font-size: 13.5px; margin: 0 0 18px; }
+code, .k { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; color: #9ecbff; }
+pre { background: #0f1216; border: 1px solid #262d36; border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.45; color: #c4cdd8; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-size: 13px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid #242b33; }
+th { color: #9aa7b5; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+td.k { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: #d7dde5; }
+.pass { color: #7ee2a8; font-weight: 600; }
+.fail { color: #ff8f8f; font-weight: 600; }
+.warn { color: #f0c674; font-weight: 600; }
+.note { border-left: 2px solid #3b4757; padding: 6px 0 6px 12px; color: #a9b4c0; margin: 14px 0; }
+.small { font-size: 12.5px; color: #8e9aa8; }
+</style>
+</head>
+<body>
+<main>
+<h1>The console-column-fit red on main, and the retired pixel half's record</h1>
+<p class="sub">Measured at <code>af44a1d9</code>, main's tip and this tree's base, at version 2.5.3, then again on this tree's own commit. Two findings from row 961's landing run, each closed here: a test that had been red on main since the scroll clamp landed, and the last green record of the retired six-pane pixel half. Nothing under <code>public/</code> was changed by this row.</p>
+
+<h2>1. The row, and the state it found</h2>
+<p>Row 963 names two separate things. First, <code>test/console-column-fit.test.js</code> case "a scroll write that moved the box claims exactly the event it causes" fails on an origin/main export (7 pass, 1 fail, and the same case on the export), so it predates row 961's landing: fix it, or state plainly that it is a timing shape with the measurement. Second, the retired six-pane pixel half left a committed last green record at <code>docs/reports/css-split/delta.json</code> and the before/after PNGs that <code>docs/reports/css-split.html</code> embeds, and no command writes them any more: decide whether they stay as a historical record with a header saying so, or are deleted with the page that embeds them, and make the answer true in the report.</p>
+<p>Reproduced before anything was changed, on this tree's base (<code>af44a1d9</code>, which is main's tip):</p>
+<pre>node --test test/console-column-fit.test.js
+✔ a scroll write that moved nothing leaves no claim on the reader's next scroll
+✖ a scroll write that moved the box claims exactly the event it causes
+  AssertionError [ERR_ASSERTION]: the asked value is still what justPlaced() compares against
+  760 !== 1000
+      at TestContext.&lt;anonymous&gt; (test/console-column-fit.test.js:327:10)
+tests 8   pass 7   fail 1</pre>
+<p>That is deterministic: one assertion of one value against one fixed input. It is not a timing shape, and the row's alternative (state it plainly with the measurement) does not apply. What it is, is a test that kept the pre-clamp contract after the clamp landed.</p>
+
+<h2>2. Half 1: the assertion was written against a value the code no longer stores</h2>
+<p>The line is <code>test/console-column-fit.test.js:327</code>, from the commit that wrote the file (<code>6b2175fe</code>, 2026-11-01). At that commit <code>setScroll</code> computed <code>const v = Math.max(0, Math.round(Number(top) || 0))</code> and stored it, so on a <code>Box</code> whose last line is 760 an ask of 1000 stamped <code>_selfTop = 1000</code> and the assertion held.</p>
+<p>Commit <code>99a13866</code> (2026-12-04, on main, "a scroll write that cannot move the box is not made") put the clamp in front of the comparison, at <code>public/board/console-rows.js:1420-1421</code>: <code>max = scrollHeight - clientHeight</code>, then <code>v = min(max(0, round(top)), max)</code>. Line 1422 still reads <code>el._selfTop = v</code>, so the stamp is now the line the box TOOK, not the number it was asked for. The test was not updated in that commit, and main has been red on that case since.</p>
+<p>The code is the correct side of the disagreement, and the reason is <code>justPlaced()</code> at <code>public/board/console-rows.js:1410-1412</code>: it answers "is this box still where the panel put it" by comparing <code>scrollTop</code> against <code>_selfTop</code> within 1px. The scroll handler at <code>public/app.js:8619</code> spends that answer: an event the panel cannot claim falls through to line 8623, where the box's position is recorded as the reader's scroll and the console is unpinned. A clamped write stamped with the ask (1000 on a box that ends at 760) would therefore answer false for the event it had just caused, and the page would read its own write as the reader taking the console over. Storing the applied position is what makes the stamp mean anything.</p>
+<p>So the test is what changed. It now asserts the stamp is <code>760</code>, and it drives <code>justPlaced()</code> itself instead of describing it in a message: the file's vm context loads both functions (<code>grab("setScroll")</code> and <code>grab("justPlaced")</code>) and the case ends with <code>assert.equal(scroll.justPlaced(box), true)</code>, which is the property the old line only claimed in prose. A future clamp, tolerance or stamp change that broke the claim now fails the test at the claim, not at a number.</p>
+<pre>node --test test/console-column-fit.test.js
+tests 8   pass 8   fail 0   skipped 0</pre>
+<p class="small">The four console files that read or stamp <code>_selfTop</code> were run together afterwards: <code>console-column-fit</code>, <code>console-independence</code>, <code>console-tail-pin</code> and <code>session-follow-latch</code>, 56 tests, 56 pass.</p>
+
+<h2>3. Half 2: the retired half's record stays, marked frozen</h2>
+<p>The artifacts are 12 PNGs (6 panes before, 6 after) and <code>delta.json</code>, 1,951,552 bytes in total under <code>docs/reports/css-split/</code>. The record was written at <code>163bfaab</code> (1.197.8, 2026-11-28) and never since; its <code>cssom</code> block reads 3,312 rule nodes on both sides, and its six panes read 0 differing boxes and 0 differing text runs.</p>
+<p>Nothing writes them any more. <code>npm run verify:css-split</code> retires the half by name at <code>tools/verify-css-split.mjs:29</code> and prints <code>RETIRED  pixels: the six-pane layout delta</code> with the numbers that retired it (<code>tools/verify-css-split.mjs:1386-1389</code>); no tool, route or test names <code>docs/reports/css-split/delta.json</code> as an output, and a grep of <code>tools/</code>, <code>test/</code>, <code>lib/</code> and <code>routes/</code> finds only prose references to it.</p>
+<p>The decision: they <b>stay</b>, as a historical record with a header saying so. The reason is what the alternative would delete. The page that embeds them, <code>docs/reports/css-split.html</code>, is not only the pixel half: it carries the cut table (19 sheets, 7,865 lines moved verbatim), the rule-stream proof (PASS, rule for rule, in order), the CSSOM rule-node count, the patch accounting and the pin/re-pin notes. Deleting the page to delete the captures would take the cut's whole proof with it, and the 12 captures are the only record of the six-pane run that the page's section 4 numbers come from. The captures and the delta are frozen evidence of a run; they were never the gate.</p>
+<p>Three edits make that true rather than implied:</p>
+<table>
+<tr><th>File</th><th>What it now says</th></tr>
+<tr><td class="k">docs/reports/css-split/delta.json</td><td>A leading <code>record</code> object: state frozen, what the file is, when and by what it was written, that nothing writes it now and why the half was retired, why it is kept, that it must be read as a historical record and never as a gate, and its own green readings (0 differing boxes and text runs, 3,312 rule nodes on both sides, 5 sheets before and 23 after).</td></tr>
+<tr><td class="k">docs/reports/css-split.html</td><td>A header card under the title: the page is frozen at the tree it measured (<code>db287788</code>, 1.191.0, with the six-pane record at <code>163bfaab</code>, 1.197.8), the pixel half is retired by name, no command writes these files, why the captures stay, and which halves still run. The six-pane PASS line in the proof block is marked as the frozen run, not a gate.</td></tr>
+<tr><td class="k">docs/reports/css-split.html, section 8</td><td>The "Re-running it" paragraph was in the present tense about a half that no longer runs (it said the pixel half "exports this tree ... and writes the captures ... plus delta.json"). It is past tense now, names the half retired, and says what runs: the rule stream, with the full run exiting 2 when Playwright is absent.</td></tr>
+</table>
+<p>The same decision is already recorded from the other side in <code>docs/reports/css-pixel-half-961-2026-12-04.html</code>, which named the artifacts as staying because this page embeds them. This row makes the files themselves say it, which is what the row asked for: a reader who opens <code>delta.json</code> alone now learns what it is without opening a report.</p>
+
+<h2>4. What was run, and what it answered</h2>
+<pre>node --test test/console-column-fit.test.js                              8 tests, 8 pass, 0 fail
+node --test console-column-fit console-independence console-tail-pin
+            session-follow-latch                                        56 tests, 56 pass, 0 fail
+npm run verify:row-chips                                                 101 checks, 0 failed
+npm run test:changed -- --list                                           3 changed files, no test names them
+                                                                         (the changed .test.js is not itself
+                                                                          selected by the tool, so it was run
+                                                                          by name above)</pre>
+<p><span class="pass">verify:row-chips reads 101 checks, 0 failed on this tree</span>, which is the project gate for a row whose change reaches no surface it drives: the one test file and the two docs files are outside its page. The row asked for targeted tests only, so the full suite was not run from this tree.</p>
+
+<h2>5. Limits</h2>
+<ul>
+<li>This page is frozen at <code>af44a1d9</code> plus this row's commit. A later main is a new measurement, never an edit to this page.</li>
+<li>The red was reproduced on the tree's base, which was main's tip at the time; the fix is asserted in this tree and the case is deterministic, so no second machine or browser is involved.</li>
+<li>The delta record's numbers are the ones the frozen run wrote at <code>163bfaab</code>. They are quoted, not re-measured: the half that measured them no longer runs, which is the whole point of the header.</li>
+</ul>
+
+<p class="small">Files: <code>test/console-column-fit.test.js</code> (the stale assertion replaced, <code>justPlaced()</code> driven), <code>docs/reports/css-split/delta.json</code> (<code>record</code> header), <code>docs/reports/css-split.html</code> (frozen header card, six-pane line marked, section 8 in the past tense).</p>
+</main>
+</body>
+</html>
