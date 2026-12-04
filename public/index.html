@@ -1656,6 +1656,10 @@
   <!-- The Clarify history's pure half: the three states, the order, the honest cap. No DOM; imported by
        test/clarify-history.test.js. -->
   <script src="/core/clarify-history.js"></script>
+  <!-- The clarify CARDS both surfaces read: which store cards no turn on this console draws, and the label naming the
+       turn a boxed-out card belongs to. No DOM; test/clarify-cards.test.js imports this same file, and
+       public/board/conversation.js calls it at render time. -->
+  <script src="/core/clarify-cards.js"></script>
   <!-- The Collisions history's pure half: the five states (waiting, queued, ruled, superseded, absent), the one
        `isWaiting` predicate the header badge counts, the rule wording, the filter by row/branch/file, the order and the
        honest cap. No DOM; lib/collisions.js imports it for the history route and the store's own waiting count, and

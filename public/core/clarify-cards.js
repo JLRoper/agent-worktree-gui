@@ -1,0 +1,79 @@
+// The clarify CARDS, as one list both surfaces read: which questions the store still holds open, and which of
+// them a turn has already drawn.
+//
+// WHY THIS FILE EXISTS. The popup lists from the persisted clarify store; the console draws from the job records.
+// Two sources, and they can disagree: a card can be listed while its turn holds no question for it (the turn was
+// trimmed by a restart, the run asked two questions and the job keeps only the last, or a settle left both
+// `question` and `questionDone` on the turn). The reader then sees a card he can never answer. These functions
+// decide, from ONE list, whether a card has a drawn home on the turns in front of the reader, so the renderer can
+// draw every card the store holds exactly once.
+//
+// PURE. No DOM, no clock, no fetch: the popup (public/clarify-history.js) owns the read and the console
+// (public/board/conversation.js) calls these per card. Node tests import this same file.
+(function (root) {
+  "use strict";
+
+  // A card's identity is the gateway's prompt id, with the stored key as the fallback for a record from a build
+  // that kept no id. Both surfaces key on this, so the same card is one card everywhere.
+  function idOf(card) {
+    return String(card?.requestId || card?.key || "").trim();
+  }
+
+  const stateOf = (card) => {
+    const C = root.wtClarifyHistory;
+    if (C && typeof C.stateOf === "function") return C.stateOf(card);
+    return String(card?.state || card?.status || "").trim();
+  };
+
+  /** The store's open cards, each carrying its id. Never a closed or answered row. */
+  function openCards(items) {
+    return (Array.isArray(items) ? items : [])
+      .filter((it) => it && typeof it === "object" && stateOf(it) === "open")
+      .map((it) => ({ ...it, cardId: idOf(it) }))
+      .filter((it) => it.cardId);
+  }
+
+  /**
+   * The card ids a turn list already draws. A turn draws its question only while `question` is set and
+   * `questionDone` is not: `questionPrompt` returns nothing when done is set, and `questionAnswered` returns
+   * nothing while the question is still there, so a turn carrying both draws NEITHER. That hole is why a card
+   * can be listed and undrawn, and it is counted here as undrawn.
+   */
+  function drawnIds(turns) {
+    const out = new Set();
+    for (const t of Array.isArray(turns) ? turns : []) {
+      const q = t && t.question;
+      if (!q || t.questionDone) continue;
+      const id = idOf(q);
+      if (id) out.add(id);
+    }
+    return out;
+  }
+
+  /** The open cards no turn in this card draws: each needs its own block, or it is answerable nowhere. */
+  function unplaced(items, turns) {
+    const drawn = drawnIds(turns);
+    return openCards(items).filter((it) => !drawn.has(it.cardId));
+  }
+
+  /**
+   * What a card with no drawn home calls the turn it belongs to. A turn still on the board is named by its place
+   * in the thread (`turn 3`); one the board no longer holds is named by its id and said to be gone, because the
+   * reader can still be told where it came from.
+   */
+  function turnLabel(card, turns) {
+    const id = String(card?.jobId || "").trim();
+    const list = Array.isArray(turns) ? turns : [];
+    const at = id ? list.findIndex((t) => String(t?.id || "") === id) : -1;
+    if (at >= 0) return `turn ${at + 1} of this thread`;
+    return id ? `turn ${id} is no longer on this board` : "the turn that asked this is no longer on this board";
+  }
+
+  /** True when this card's own turn is on the board (whether or not that turn drew it). */
+  function hasTurn(card, turns) {
+    const id = String(card?.jobId || "").trim();
+    return Boolean(id) && (Array.isArray(turns) ? turns : []).some((t) => String(t?.id || "") === id);
+  }
+
+  root.wtClarifyCards = { idOf, openCards, drawnIds, unplaced, turnLabel, hasTurn };
+})(typeof window !== "undefined" ? window : globalThis);

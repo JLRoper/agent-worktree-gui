@@ -160,10 +160,13 @@ function routeHarness({ status = "done", open = true } = {}) {
   if (!open) store.closed(KEY, { why: "the turn ended", at: iso(NOW + 60_000) });
   const sent = [];
   const answers = [];
+  // A parked job carries the question it is parked on, and the read checks that (lib/clarify-history.js
+  // `resolveCard`): a live turn whose record lost the question is a leftover, not a wait.
+  const parked = { id: "job-1", status, question: { key: KEY, requestId: "prompt-1" } };
   const jobs = {
     clarifyHistory: store,
-    list: () => [{ id: "job-1", status }],
-    get: (id) => (String(id) === "job-1" ? { id: "job-1", status } : null),
+    list: () => [parked],
+    get: (id) => (String(id) === "job-1" ? parked : null),
     firstOfThread: (thread) => (String(thread) === "thread-1" ? { id: "job-1", thread } : null),
     busyFor: () => ({ held: false }),
     onLog: () => {},

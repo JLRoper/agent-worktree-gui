@@ -519,7 +519,10 @@ test("the route answers items, the item total, the attempt count and the outstan
   mk(1, "the same question?", { status: "closed", closedWhy: "closed unanswered", closedAt: iso(Date.UTC(2026, 0, 1, 0, 10)) });
   mk(2, "the same question?", { status: "answered", answer: "yes", answeredBy: "reader", answeredAt: iso(Date.UTC(2026, 0, 1, 0, 11)) });
   mk(3, "another?", { status: "open" });
-  const jobs = { clarifyHistory: store, list: () => [] };
+  // The route checks an open row against the job store (lib/clarify-history.js `resolveCard`), so the fixture must
+  // carry the turn that is still parked on it: a job with no question would be a leftover, not a wait.
+  const parked = { id: "job-3", status: "running", question: { key: "clarify:r3", requestId: "" } };
+  const jobs = { clarifyHistory: store, list: () => [parked], get: (id) => (id === "job-3" ? parked : null) };
   const sent = [];
   const route = createClarifyHistoryRoutes({ jobs, sendJson: (_res, code, body) => sent.push({ code, body }) });
   const url = new URL("http://127.0.0.1/api/clarify/history?limit=1");
