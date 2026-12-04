@@ -3,6 +3,17 @@
 //   GET /api/assistant/spawn-check?task=<id>&project=<name>&tree=<path>&assistantId=<id>
 //     -> { ok, reason, remedy, checks: [{check, code, reason, remedy}], task, project, tree, resolved, treeState }
 //
+//   GET  /api/assistant/spawn-check?line=<a raw SPAWN line>&assistantId=<id>
+//   POST /api/assistant/spawn-check   { line, assistantId? }
+//     -> { ok, reason, remedy, code, checks, line, spec, treeState }
+//
+// THE LINE FORM IS THE ONE A WRITER USES. `Assistant#spawnLineCheck` parses the raw line with the harvest's own
+// `parseActions`, builds the cut's own spec (`spawnSpecFromAction`), asks the cut's own gates (`spawnSpecPrep`), and
+// runs the cut's own row/lane/project/caps checks (`cutForRow` with `dryRun: true`), the reuse rule
+// (`reuseDecision`) and the IN-tree checks (`resolveExistingTarget` + `spawnCheck`). Nothing is cut, journalled or
+// carded: `ok` is exactly "the cut would take this line", and a refusal is the sentence the cut would give, with the
+// remedy the cut would print.
+//
 // `treeState` is the NAMED TREE measured by `Assistant#spawnCheck`: `{path, branch, ahead, dirty, behind, mainRef,
 // read, source, baseCheckout, holder}`. `ahead` is the commits the tree holds that the project's main does not,
 // `dirty` the uncommitted files, `holder` the live run standing in it (null when free), and `source` which read
@@ -28,16 +39,16 @@
 // A tree is resolved by the cut's own resolver (`lib/spawn-target.js`), so a path, a worktree directory name and a
 // branch all mean here what they mean in a `SPAWN IN` line. A tree the resolver cannot find is answered as a
 // refusal, because that is what the cut would do.
-import { resolveExistingTarget } from "../lib/spawn-target.js";
+import { resolveExistingTarget, TREE_RESOLVE_REMEDY } from "../lib/spawn-target.js";
+import { SPAWN_LINE_SHAPE } from "../lib/spawn-line.js";
 
 export const SPAWN_CHECK_PATH = "/api/assistant/spawn-check";
 
-// The remedy for a tree the cut cannot resolve, in the cut's own terms: name one of the three spellings, or cut a
-// new tree. Kept here because lib/spawn-target.js owns the RESOLUTION and this route owns the answer.
-const RESOLVE_REMEDY =
-  "name a path that exists, a worktree directory name, or a branch of that project, or write SPAWN without IN to cut a new tree";
+// The remedy for a tree the cut cannot resolve is the RESOLVER's own sentence (lib/spawn-target.js), so the route and
+// the line's dry run print one fix rather than two paraphrases of it.
+const RESOLVE_REMEDY = TREE_RESOLVE_REMEDY;
 
-export function createSpawnCheckRoutes({ assistant, getProjects = null, config = {}, sendJson, authorised } = {}) {
+export function createSpawnCheckRoutes({ assistant, getProjects = null, config = {}, sendJson, readBody = null, authorised } = {}) {
   if (!assistant) throw new Error("createSpawnCheckRoutes needs the Assistant instance");
   if (typeof sendJson !== "function" || typeof authorised !== "function") {
     throw new Error("createSpawnCheckRoutes needs sendJson and authorised from the server's transport");
@@ -49,7 +60,7 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
   };
   return async function spawnCheckRoutes(req, res, route, url) {
     if (route !== SPAWN_CHECK_PATH) return false;
-    if (req.method !== "GET") {
+    if (req.method !== "GET" && req.method !== "POST") {
       sendJson(res, 405, { error: `${req.method} is not allowed on ${route}` });
       return true;
     }
@@ -57,16 +68,47 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
       sendJson(res, 403, { error: "bad or missing x-panel-token" });
       return true;
     }
+    // ---- the LINE form: one raw SPAWN line, read exactly as the harvest reads it --------------------------------
+    let payload = {};
+    if (req.method === "POST") {
+      if (typeof readBody !== "function") {
+        sendJson(res, 500, { ok: false, error: "this panel's transport cannot read a body, so the line form is unavailable" });
+        return true;
+      }
+      try {
+        const body = await readBody(req);
+        payload = body && typeof body === "object" ? body : {};
+      } catch (e) {
+        sendJson(res, 400, { ok: false, error: `the body could not be read: ${String(e?.message || e)}` });
+        return true;
+      }
+    }
+    const rawLine = req.method === "POST" ? payload.line : url.searchParams.get("line");
+    const askingId = String((req.method === "POST" ? payload.assistantId : url.searchParams.get("assistantId")) || "").trim();
+    if (rawLine !== undefined && rawLine !== null && String(rawLine).trim()) {
+      const out = await assistant.spawnLineCheck({ line: String(rawLine), assistantId: askingId || null });
+      sendJson(res, 200, { ...out, assistantId: askingId || null });
+      return true;
+    }
+    if (req.method === "POST") {
+      // A POST is the line form and nothing else: a body with no line is the request's mistake, not a task query.
+      sendJson(res, 400, {
+        ok: false,
+        error: "pass { line: \"SPAWN ...\" }: the POST form dry-runs one raw SPAWN line",
+        remedy: `write the line in the grammar's order: ${SPAWN_LINE_SHAPE}`,
+      });
+      return true;
+    }
     const task = String(url.searchParams.get("task") || "")
       .replace(/^#/, "")
       .trim();
     const tree = String(url.searchParams.get("tree") || "").trim();
     const project = String(url.searchParams.get("project") || "").trim();
-    const assistantId = String(url.searchParams.get("assistantId") || "").trim();
+    const assistantId = askingId;
     if (!task && !tree) {
       sendJson(res, 400, {
         ok: false,
-        error: "pass task=<id>, tree=<path>, or both: a SPAWN with no row and no tree is checked by neither",
+        error: "pass line=<a raw SPAWN line>, task=<id>, tree=<path>, or both: a SPAWN with no row and no tree is checked by neither",
       });
       return true;
     }

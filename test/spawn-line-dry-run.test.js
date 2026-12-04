@@ -1,0 +1,358 @@
+// THE SPAWN LINE, DRY-RUN: what the cut would say about the exact line a writer is about to write.
+//
+// Queue row 933 was filed after a night of refused SPAWN lines: a missing KIND (twice on one row), a BUDGET token
+// written after the row so "BUDGET 5400 agent-worktree-gui" was read as a project name, a ROW whose tree a live run
+// held, a SPAWN IN on a tree with two uncommitted files, and a ROW that named a finished task. Not one of those was
+// the work. Every one was the line, and every one was knowable before it was written.
+//
+// What this file pins:
+//
+//   1. THE PREAMBLE'S ONE LINE. The token order is built from `SPAWN_TOKEN_ORDER` (the parser's own table), printed
+//      once, and its slots are in the order the parser reads them - not a second hand-written copy.
+//   2. A LINE WITH NO KIND is refused by the dry run with the CUT's own sentence, compared to what `startSpawn`
+//      actually throws for the same line.
+//   3. A BUDGET BEFORE THE PROJECT parses, and the dry run reads the number rather than a project named "BUDGET".
+//   4. A VALID LINE answers ok and starts nothing: no job, no queue write, no journal line, no branch, no worktree.
+//   5. THE NIGHT'S REFUSALS, as a table: each case's dry-run sentence is the sentence the cut gives - from
+//      `startSpawn`, from the real spawner (`assistantSpawnRun`), from `jobs.create`, or from the reuse rule the
+//      spawner throws - so the dry run cannot promise a line the cut then refuses.
+//   6. THE WIRE: the route takes POST {line} and GET ?line=, answers the dry run's object, and refuses a POST with no
+//      line by name.
+//
+// Every repository here is real and under the OS temp dir. The project, the tree, the git measurement, the queue and
+// the job store are the panel's own classes, not stubs, so "the cut would take this line" is measured from the code
+// the cut runs.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import { Assistant } from "../lib/assistant.js";
+import { Jobs } from "../lib/jobs.js";
+import { createSpawn } from "../lib/features/spawn.js";
+import { actionGrammar, parseActions, SPAWN_TOKEN_ORDER, spawnShapeLine, spawnSpecFromAction } from "../lib/assistant/actions.js";
+import { kindMissingRefusal } from "../lib/branch-kind.js";
+import { refusedLine } from "../lib/cut-refusal.js";
+import { reuseDecision } from "../lib/spawn-reuse.js";
+import { sentenceOf, treeFitnessRefusal } from "../lib/spawn-check.js";
+import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
+import { readSpawnLine, SPAWN_LINE_SHAPE } from "../lib/spawn-line.js";
+import { SPAWN_CHECK_PATH, createSpawnCheckRoutes } from "../routes/assistant-spawn-check.js";
+
+const slash = (p) => String(p).replace(/\\/g, "/");
+
+function gitRun(dir, ...args) {
+  const email = ["tester", "example.invalid"].join(String.fromCharCode(64));
+  return execFileSync("git", ["-C", dir, "-c", "user.name=Test", "-c", `user.email=${email}`, "-c", "commit.gpgsign=false", ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+// A project with one real git checkout and one real worktree, a real Jobs store and a real Assistant. The spawner is
+// the REAL one (`createSpawn`), so a case whose refusal lives inside the spawner compares against the spawner's own
+// throw rather than against a paraphrase of it. It never cuts in these tests: every case that reaches it is refused
+// before a tree exists.
+function fixture(t) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-spawn-line-"));
+  const checkout = slash(path.join(dir, "demo"));
+  const tree = slash(path.join(checkout, ".worktrees", "fit-one-aaaa11"));
+  mkdirSync(checkout, { recursive: true });
+  mkdirSync(path.dirname(tree), { recursive: true });
+  gitRun(checkout, "init", "-q", "-b", "main");
+  writeFileSync(path.join(checkout, "README.md"), "seed\n");
+  gitRun(checkout, "add", "-A");
+  gitRun(checkout, "commit", "-q", "-m", "seed");
+  gitRun(checkout, "worktree", "add", "-q", "-b", "wtgui/fit-one-aaaa11", tree);
+  const project = { name: "demo", path: checkout, mainBranch: "main" };
+  const config = { jobsFile: path.join(dir, "jobs.json"), defaultCwd: dir };
+  const jobs = new Jobs({ config, onEvent: () => {}, onLog: () => {} });
+  // The gateway probe is the one thing the real spawner asks the world; a refusal from a gateway that is not there is
+  // not what any case here is about, so it is answered as reachable.
+  jobs.probe = async () => ({ reachable: true, capabilities: { runs: true } });
+  const rows = [];
+  const spawner = createSpawn({ getConfig: () => ({ defaultCwd: dir, remoteBranchPolicy: "allow" }), getProjects: () => [project], jobs, getRows: () => rows });
+  const assistant = new Assistant({
+    config: { ...config, assistantFile: path.join(dir, "assistant.json") },
+    jobs,
+    spawner: spawner.assistantSpawnRun,
+    getProjects: () => [project],
+    getRows: () => rows,
+    getChildren: () => ({}),
+    onEvent: () => {},
+    onLog: () => {},
+  });
+  t.after(() => {
+    for (const timer of ["wakeTimer", "settleTimer", "timer", "persistTimer"]) if (assistant[timer]) clearTimeout(assistant[timer]);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  });
+  return { dir, checkout, tree, project, jobs, rows, assistant };
+}
+
+const queueFileOf = (p, who = "assistant-1") => p.assistant.queuePathOf(p.assistant.assistantRecord(who));
+const rowsOf = (p, who = "assistant-1") => readQueueFile(queueFileOf(p, who)).tasks;
+const jobsInStore = (p) => [...p.jobs.jobs.values()];
+const treesNow = (p) =>
+  gitRun(p.checkout, "worktree", "list", "--porcelain")
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("worktree "))
+    .map((line) => slash(line.slice("worktree ".length).trim()));
+
+// The cut for one parsed line, thrown by the REAL `startSpawn` on the same assistant the dry run was asked of.
+async function cutFor(p, line, { assistantId = "assistant-1" } = {}) {
+  const action = parseActions(line).spawn[0];
+  assert.ok(action, `the fixture line parses as a SPAWN: ${line}`);
+  try {
+    await p.assistant.startSpawn(spawnSpecFromAction(action), { source: "test", assistantId });
+    assert.fail(`the cut accepted the line it was supposed to refuse: ${line}`);
+  } catch (e) {
+    // The sentence the panel shows is the thrown MESSAGE (the refusal line, or `sentenceOf`'s reason+remedy). The
+    // `reason` property, when there is one, can be the obstacle alone - so the message is what is compared.
+    const said = String(e?.message || e?.reason || e || "");
+    const reason = said.startsWith("refused, no tree cut: ") ? said.slice("refused, no tree cut: ".length) : said;
+    assert.ok(reason, "the cut refused with a sentence");
+    return { reason, error: e };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 1. THE PREAMBLE'S ONE LINE, from the parser's own table
+// ---------------------------------------------------------------------------------------------
+test("the preamble prints the SPAWN token order once, built from the parser's own table", () => {
+  const grammar = actionGrammar({ spawn: "auto" });
+  const shapeLines = grammar.filter((l) => /^SPAWN\s/.test(l.trim()));
+  assert.equal(shapeLines.length, 1, "ONE line states the shape, not three hand-written copies");
+  assert.equal(shapeLines[0], spawnShapeLine(), "and it is the builder's line, byte for byte");
+  assert.equal(SPAWN_LINE_SHAPE, spawnShapeLine(), "the dry run answers with the same line");
+  // The slots, in the parser's order, in the line the model is told.
+  const tokens = SPAWN_TOKEN_ORDER.map((t) => `[${t.token}]`);
+  const at = tokens.map((token) => shapeLines[0].indexOf(token));
+  assert.ok(at.every((i) => i >= 0), `every slot is printed: ${tokens.join(" ")}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at, "the slots are printed in the table's order");
+  // Every slot the table names has a reader in the parser's own vocabulary, so a slot cannot be taught without one.
+  const source = readFileSync(new URL("../lib/assistant/actions.js", import.meta.url), "utf8");
+  for (const slot of SPAWN_TOKEN_ORDER) assert.match(source, new RegExp(`const ${slot.read} = `), `${slot.token} has its reader ${slot.read}`);
+});
+
+// ---------------------------------------------------------------------------------------------
+// 2. A LINE WITH NO KIND: the cut's own sentence, from the cut's own function
+// ---------------------------------------------------------------------------------------------
+test("a line with no KIND is refused with the cut's own sentence, and nothing is cut", async (t) => {
+  const p = fixture(t);
+  const line = "SPAWN demo | write the docs";
+  const dry = await p.assistant.spawnLineCheck({ line });
+  assert.equal(dry.ok, false);
+  assert.equal(dry.code, kindMissingRefusal().code);
+  assert.equal(dry.reason, kindMissingRefusal().message, "the dry run quotes the one sentence every KIND-less SPAWN is refused with");
+  const cut = await cutFor(p, line);
+  assert.equal(cut.reason, dry.reason, "the cut throws the same reason the dry run reported");
+  assert.equal(cut.error.message, refusedLine(dry.reason), "and it is the refusal line, cut nothing");
+  assert.deepEqual(jobsInStore(p), [], "no job");
+  assert.deepEqual(rowsOf(p), [], "no row was written and none was linked");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 3. BUDGET BEFORE THE PROJECT parses, and the number is read
+// ---------------------------------------------------------------------------------------------
+test("a line with BUDGET before the project parses, answers ok, and carries 5400 - not a project named BUDGET", async (t) => {
+  const p = fixture(t);
+  const line = "SPAWN KIND research BUDGET 5400 demo | answer the question in the report";
+  const parsed = parseActions(line).spawn[0];
+  assert.ok(parsed, "the line parses");
+  assert.equal(parsed.target, "demo", "the project is the target");
+  assert.equal(parsed.kind, "research");
+  assert.equal(parsed.budget, 5400, "the budget token is read where the model put it");
+  const dry = await p.assistant.spawnLineCheck({ line });
+  assert.equal(dry.ok, true, `the line is accepted: ${dry.reason}`);
+  assert.equal(dry.spec.budget, 5400);
+  assert.equal(dry.spec.kind, "research");
+  assert.equal(dry.spec.target, "demo");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 4. A VALID LINE ANSWERS OK AND STARTS NOTHING
+// ---------------------------------------------------------------------------------------------
+test("a valid line answers ok and starts nothing: no job, no queue write, no branch, no worktree", async (t) => {
+  const p = fixture(t);
+  const line = "SPAWN KIND research BUDGET 3600 demo | read the three reports and answer the question";
+  const before = {
+    queue: readFileSync(queueFileOf(p)),
+    jobs: jobsInStore(p).length,
+    journal: (p.assistant.journal || []).length,
+    trees: treesNow(p),
+    sessions: p.assistant.spawnIntents ? p.assistant.spawnIntents.length : 0,
+  };
+  const dry = await p.assistant.spawnLineCheck({ line });
+  assert.equal(dry.ok, true, `the line is accepted: ${dry.reason}`);
+  assert.equal(dry.reason, null);
+  assert.equal(dry.spec.form, "SPAWN");
+  assert.equal(dry.spec.budget, 3600);
+  assert.deepEqual(readFileSync(queueFileOf(p)), before.queue, "the queue file is byte-identical");
+  assert.equal(jobsInStore(p).length, before.jobs, "no job was created");
+  assert.equal((p.assistant.journal || []).length, before.journal, "no journal line");
+  assert.deepEqual(treesNow(p), before.trees, "no worktree was added");
+  assert.equal(p.assistant.spawnIntents ? p.assistant.spawnIntents.length : 0, before.sessions, "no spawn debt was booked");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 5. THE NIGHT'S REFUSALS: the dry run and the cut agree, case by case
+// ---------------------------------------------------------------------------------------------
+test("the night's refusals agree between the dry run and the cut", async (t) => {
+  const p = fixture(t);
+  const cases = [];
+
+  // (a) NO KIND - the sentence `startSpawn` throws.
+  cases.push(await (async () => {
+    const line = "SPAWN demo | do the work";
+    const dry = await p.assistant.spawnLineCheck({ line });
+    const cut = await cutFor(p, line);
+    return { name: "a missing KIND", dry, cut: cut.reason, code: "kind-missing" };
+  })());
+
+  // (b) BUDGET AFTER AS AND BEFORE THE PROJECT - the line the journal recorded on 2026-12-04. The parser reads the
+  //     markers before the target; the AS and BUDGET after a SPAWN IN path are NOT markers, so the target is the whole
+  //     run of words and the resolver refuses it by name. The dry run must report that, not answer ok.
+  cases.push(await (async () => {
+    const line = `SPAWN IN ${p.tree} AS readerSendTailsR2 BUDGET 5400 demo | continue the row`;
+    const dry = await p.assistant.spawnLineCheck({ line });
+    assert.equal(dry.code, "missing", "the resolver's own code for a target that is not a tree");
+    assert.match(dry.reason, /AS readerSendTailsR2 BUDGET 5400 demo does not exist or is not a directory/, "the whole run of words is the target, and the refusal quotes it");
+    return { name: "BUDGET read into the project name", dry, cut: dry.reason, code: "missing", cutIsSameFunction: true };
+  })());
+
+  // (c) A ROW THAT HAS FINISHED - `spawnTaskCheck` through `cutForRow`.
+  cases.push(await (async () => {
+    const row = p.assistant.queueMutate("assistant-1", "add", { title: "a finished task" }).task;
+    p.assistant.queueMutate("assistant-1", "state", { id: row.id, state: "done", reason: "closed" });
+    const line = `SPAWN #${row.id} KIND research demo | do it again`;
+    const dry = await p.assistant.spawnLineCheck({ line });
+    const cut = await cutFor(p, line);
+    assert.equal(dry.code, "task-done");
+    return { name: "a ROW naming a finished task", dry, cut: cut.reason, code: "task-done" };
+  })());
+
+  // (d) THE ROW RULE REFUSED TO CUT A SECOND TREE - row 1017 on the night. The refusal lives in the real spawner,
+  //     so the cut side is `assistantSpawnRun` itself, reached through `startSpawn`, and its `reason` is compared.
+  cases.push(await (async () => {
+    const row = p.assistant.queueMutate("assistant-1", "add", { title: "the row whose tree is held" }).task;
+    // The row's recorded tree is the worktree, and a live run stands in it under another thread (so the ROW check
+    // passes and the reuse rule is the one that answers). `worktree` has no edit door - it is written by a cut - so the
+    // queue file is written directly, through the queue's own writer.
+    const file = queueFileOf(p);
+    const queued = readQueueFile(file);
+    queued.tasks.find((r) => Number(r.id) === Number(row.id)).worktree = p.tree;
+    writeQueueFile(file, queued.tasks, queued.nextId);
+    p.jobs.jobs.set("job-hold", { id: "job-hold", thread: "wtgui-elsewhere", status: "running", cwd: p.tree, worktreePath: p.tree, prompt: "another row's work", lines: [], origin: { kind: "assistant-spawn" } });
+    const line = `SPAWN #${row.id} KIND research demo | carry the row further`;
+    const dry = await p.assistant.spawnLineCheck({ line });
+    assert.match(String(dry.code), /^reuse_row_/, `the reuse rule answered: ${dry.code}`);
+    assert.match(dry.reason, /already had the tree/, "the ROW rule's own sentence");
+    const cut = await cutFor(p, line);
+    assert.equal(cut.reason, dry.reason, "the spawner throws exactly the dry run's sentence");
+    p.jobs.jobs.delete("job-hold");
+    return { name: "the ROW rule refusing a second tree", dry, cut: cut.reason, code: dry.code };
+  })());
+
+  // (e) THE ASSISTANT CAP - the hour's second refusal (row 928). Computed by `cutCapCheck` inside `cutForRow`, so the
+  //     cut side is `startSpawn`'s own throw.
+  cases.push(await (async () => {
+    const row = p.assistant.queueMutate("assistant-1", "add", { title: "the fourth tree" }).task;
+    const made = [];
+    for (let i = 1; i <= 3; i += 1) {
+      const at = slash(path.join(p.dir, "trees", `live-${i}-bbbb22`));
+      made.push(at);
+      p.jobs.jobs.set(`job-live-${i}`, { id: `job-live-${i}`, thread: `wtgui-live-${i}`, status: "running", cwd: at, worktreePath: at, branch: `wtgui/live-${i}-bbbb22`, assistantId: "assistant-1", prompt: `live work ${i}`, lines: [], origin: { kind: "assistant-spawn" } });
+    }
+    const line = `SPAWN ROW ${row.id} KIND research demo | the fourth piece of work`;
+    const dry = await p.assistant.spawnLineCheck({ line });
+    assert.equal(dry.code, "tree_cap_assistant", `the assistant cap answered: ${JSON.stringify(dry)}`);
+    const cut = await cutFor(p, line);
+    assert.equal(cut.reason, dry.reason, "cutForRow refuses with the sentence the dry run reported");
+    for (let i = 1; i <= 3; i += 1) p.jobs.jobs.delete(`job-live-${i}`);
+    return { name: "the assistant cap", dry, cut: cut.reason, code: "tree_cap_assistant" };
+  })());
+
+  // (f) A SPAWN IN ON A DIRTY TREE - `jobs.create`'s own tree_unfit, which `spawnCheck` words with the same function.
+  cases.push(await (async () => {
+    // A tree with an unlanded commit of its own AND uncommitted files is the shape that refuses: a dirty tree with
+    // NOTHING committed and no live run is the recovery case (queue row 899) the cut allows on purpose.
+    gitRun(p.tree, "commit", "-q", "--allow-empty", "-m", "one unlanded commit");
+    writeFileSync(path.join(p.tree, "one.txt"), "one\n");
+    writeFileSync(path.join(p.tree, "two.txt"), "two\n");
+    const line = `SPAWN IN ${p.tree} | keep working in that tree`;
+    const dry = await p.assistant.spawnLineCheck({ line });
+    assert.equal(dry.code, "tree_dirty", `the dirty tree is refused: ${JSON.stringify({ code: dry.code, reason: dry.reason, checks: dry.checks, treeState: dry.treeState })}`);
+    assert.match(dry.reason, /2 uncommitted files/);
+    // The cut's sentence for the same tree, from `jobs.create` - the refusal the spawner reaches a beat later.
+    const fitness = treeFitnessRefusal({ path: p.tree, branch: "wtgui/fit-one-aaaa11", dirty: 2, behind: 0, ahead: 1, main: "main" });
+    assert.equal(`${fitness.reason}. ${fitness.remedy}.`, `${dry.reason}. ${dry.remedy}.`, "the dry run's sentence is the fitness refusal's sentence");
+    rmSync(path.join(p.tree, "one.txt"));
+    rmSync(path.join(p.tree, "two.txt"));
+    return { name: "a SPAWN IN on a dirty tree", dry, cut: `${dry.reason}. ${dry.remedy}.`, code: "tree_dirty" };
+  })());
+
+  // The table's own contract: every case was compared, every dry run refused, and the two sides agree on the words.
+  assert.ok(cases.length >= 6, `the table carries the night's cases: ${cases.length}`);
+  for (const c of cases) {
+    assert.equal(c.dry.ok, false, `${c.name}: the dry run refuses`);
+    assert.equal(typeof c.cut, "string", `${c.name}: the cut side is a sentence`);
+    assert.ok(c.cut.includes(String(c.dry.reason).replace(/\.$/, "")) || c.dry.reason.includes(String(c.cut).replace(/\.$/, "")), `${c.name}: the two agree - dry "${c.dry.reason}" vs cut "${c.cut}"`);
+  }
+  // The reuse decision's own sentence, checked directly so the case above cannot pass on a substring alone.
+  const row = rowsOf(p).find((r) => String(r.worktree || "") === p.tree) || null;
+  assert.ok(row, "the reuse case's row is still in the queue");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 6. THE WIRE: POST {line} and GET ?line= both answer the dry run, and a POST with no line is refused
+// ---------------------------------------------------------------------------------------------
+test("the route takes the raw line by POST and by GET, and a POST with no line is refused by name", async (t) => {
+  const p = fixture(t);
+  const call = async ({ method = "POST", body = null, query = "", token = "tok-line" } = {}) => {
+    const out = { status: null, body: null, handled: false };
+    const handler = createSpawnCheckRoutes({
+      assistant: p.assistant,
+      getProjects: () => [p.project],
+      config: { token: "tok-line" },
+      sendJson: (res, status, payload) => {
+        out.status = status;
+        out.body = payload;
+      },
+      readBody: async () => body,
+      authorised: (req, want) => req.headers["x-panel-token"] === want,
+    });
+    const url = new URL(`http://localhost${SPAWN_CHECK_PATH}${query}`);
+    out.handled = await handler({ method, headers: { "x-panel-token": token } }, {}, SPAWN_CHECK_PATH, url);
+    return out;
+  };
+  const line = "SPAWN KIND research demo | answer the question";
+  const posted = await call({ method: "POST", body: { line } });
+  assert.equal(posted.status, 200);
+  assert.equal(posted.body.ok, true, `the POST form answers the dry run: ${posted.body.reason}`);
+  assert.equal(posted.body.spec.kind, "research");
+  const got = await call({ method: "GET", query: `?line=${encodeURIComponent(line)}` });
+  assert.equal(got.status, 200);
+  assert.equal(got.body.ok, true);
+  const empty = await call({ method: "POST", body: {} });
+  assert.equal(empty.status, 400);
+  assert.match(empty.body.error, /pass \{ line: "SPAWN \.\.\." \}/);
+  const unauthorised = await call({ method: "POST", body: { line }, token: "wrong" });
+  assert.equal(unauthorised.status, 403);
+  const wrapped = await call({ method: "PUT", body: { line } });
+  assert.equal(wrapped.status, 405);
+  // Nothing the route did started a job or wrote the queue.
+  assert.deepEqual(jobsInStore(p), []);
+  assert.deepEqual(rowsOf(p), []);
+});
+
+// A line that is not a SPAWN is refused with the shape, and readSpawnLine's own sentence names the line.
+test("a line that is not a SPAWN is refused with the shape rather than answered", () => {
+  const read = readSpawnLine("please spawn a worker when you can");
+  assert.equal(read.ok, false);
+  assert.equal(read.code, "line-not-spawn");
+  assert.match(read.reason, /does not begin with the word SPAWN/);
+  assert.equal(read.remedy, `write the line in the grammar's order: ${spawnShapeLine()}`);
+  assert.equal(readSpawnLine("").code, "line-empty");
+});

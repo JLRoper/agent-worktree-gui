@@ -315,7 +315,7 @@ test("the wire refuses a call that names neither a row nor a tree, and a task th
   const bare = await ask(p, {});
   assert.equal(bare.status, 400);
   assert.equal(bare.body.ok, false);
-  assert.match(bare.body.error, /pass task=<id>, tree=<path>, or both/);
+  assert.match(bare.body.error, /pass line=<a raw SPAWN line>, task=<id>, tree=<path>, or both/);
   const bad = await ask(p, { task: "row-184" });
   assert.equal(bad.status, 400);
   assert.match(bad.body.error, /task is a queue row id \(a whole number/);
