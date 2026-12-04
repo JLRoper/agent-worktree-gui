@@ -1,7 +1,7 @@
 {
   "label": "after-final",
   "base": "http://127.0.0.1:7331",
-  "serve": "C:\\ProjectDevelopment\\agent-worktree-gui\\.worktrees\\20261204_0232_KEY-741984_inputLatency",
+  "serve": "<this tree>",
   "box": {
     "reply": "panel-assistant-r3",
     "tag": "DIV",
