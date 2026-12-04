@@ -6182,9 +6182,10 @@ const server = createServer(async (req, res) => {
       }
     }
 
-    // The panel watchdog's announce. One block of news, delivered to the run's OWNER as well as to the sentry's own
-    // page: the owner is resolved HERE, from the row's queue, the job's thread, the tree's recorded owner or the
-    // run's own stamp - never from the caller's word - and the line is re-labelled with that answer.
+    // The panel watchdog's announce. The block is said on the run's OWNER's page: the owner is resolved HERE, from
+    // the row's queue, the job's thread, the tree's recorded owner or the run's own stamp - never from the caller's
+    // word - and the line is re-labelled with that answer. Assistant #1's page keeps the block only for an unknown
+    // owner, a switched-off owner, or an owner that escalates.
     if (route === "/api/assistant/watchdog" && req.method === "POST") {
       if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
       const body = await readBody(req);
@@ -6192,7 +6193,7 @@ const server = createServer(async (req, res) => {
         const out = await assistant.announceWatchdog(body && body.alerts);
         return sendJson(res, 202, { ...out, assistant: assistant.state() });
       } catch (e) {
-        // A busy sentry page is the tool's retry signal: nothing is consumed, and the next pass says it again.
+        // A busy owner page is the tool's retry signal: nothing is consumed, and the next pass says it again.
         return sendJson(res, 409, { error: String((e && e.message) || e) });
       }
     }
