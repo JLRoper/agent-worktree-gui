@@ -608,3 +608,17 @@ test("#410: the agent line leads with project:branch and the run chip trails the
   assert.match(liveRow, /class="pill pill-running"[^>]*>running<\/span>\s*<span class="as-task-agent-run" data-as-qrun="run_live0001"/, "the run chip follows the status chip");
   assert.match(liveRow, /data-as-qrun="run_live0001"[^>]*>run_live0001<\/span>\s*<\/div>$/, "the run chip is the row's last element");
 });
+
+test("a tree the disk no longer has is drawn as gone, and a live one is not", () => {
+  const { queueTaskHtml } = build();
+  const row = { id: 77, title: "a row on a deleted tree", state: "done", files: [], worktree: "C:/gone/tree" };
+  const gone = queueTaskHtml("assistant-1", { ...row, worktreeGone: true }, new Map());
+  assert.ok(gone.includes("as-gone-chip"), "the gone chip is drawn");
+  assert.match(gone, /tree C:\/gone\/tree <b class="as-gone-chip">gone<\/b>/, "the word follows the path");
+  assert.match(gone, /title="this task was bound to C:\/gone\/tree, and that folder is gone from disk/, "the tooltip keeps the path and says why");
+  const live = queueTaskHtml("assistant-1", { ...row, worktreeGone: false }, new Map());
+  assert.ok(!live.includes("as-gone-chip"), "a live tree draws no chip");
+  assert.ok(live.includes("tree C:/gone/tree"), "and still names the path");
+  const unread = queueTaskHtml("assistant-1", row, new Map());
+  assert.ok(!unread.includes("as-gone-chip"), "a row the server did not read draws no claim either way");
+});

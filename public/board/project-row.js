@@ -556,6 +556,27 @@ function toggleChildFold(key) {
 }
 // ---- end children under their parent
 
+// A TREE THE DISK NO LONGER HAS. Two server states say it, and both draw the same word:
+//
+//   stale     the folder is gone and the row was kept for its cards (lib/store.js markStale, the cached or agent-owned
+//             case) - the title is its last-seen sentence;
+//   released  the path is not its own tree any more (lib/own-tree.js): the folder was deleted, or git's registration
+//             was pruned while the file stayed, so every count on the row is empty by construction - the title is the
+//             server's own why.
+//
+// The verdict badge at the end of the row says STALE or RELEASED; this says it on the NAME line, which is where the
+// reader reported reading a live tree. Absent on every row whose tree is there.
+function goneMarkHtml(row) {
+  const stale = row?.stale;
+  const released = row?.released;
+  if (!stale && !released) return "";
+  const line =
+    String(stale?.line || "").trim() ||
+    String(released?.why || "").trim() ||
+    "the tree this row names is gone from disk - last seen at an earlier scan";
+  return `<span class="row-gone" role="img" aria-label="this tree is gone from disk" title="${esc(line)}">gone</span>`;
+}
+
 // The initiative column: the big pieces of work a tree is behind, as chips. Absence is the normal case and is drawn as
 // a dash with the reason in its tooltip, not as a scolding zero. More than one chip is legal: an initiative is a way to
 // hold a piece of work together across projects, and two pieces of work can share a tree. The value comes from the
@@ -682,7 +703,7 @@ function rowHtml(row, forceOwner = false) {
     // "reviewed" moved out. The collision side is ONE diamond button in this line - it replaced both the per-pair
     // marks and the counts chip that used to sit after them, so the width those two spent is the name's again.
     name: `<td class="name" data-copy-value="${esc(shownName)}"><div class="name-line"><span class="row-lead"></span>${container ? "" : `<button class="btn-row-agent" data-agent-path="${esc(row.path)}" data-agent-name="${esc(row.name)}" data-agent-project="${esc(row.project)}"
-      title="probe every NOT-RUNNING agent in this worktree — sends 'Continue if you can, exit if you are done' to each of them (the + under the agents starts a new one)">\u25b6</button>`}<span class="row-name${onTurnoverBranch ? " is-turnover" : ""}"${onTurnoverBranch ? ' style="color:var(--blue)"' : ""} title="${esc(container ? `${row.branch} - one of this project's turnover branches, drawn as its own row because no worktree stands on it yet; press start to make the container tree` : row.path)}">${esc(shownName)}</span>${renameBtn}${treeLockBtn}${turnoverRowMarkHtml(row)}${parentGapHtml(row)}${container ? "" : collisionDiamondHtml(row, delKey)}${container ? "" : reviewRowMarkHtml(row)}${container ? "" : agentBadgeHtml(row)}</div></td>`,
+      title="probe every NOT-RUNNING agent in this worktree — sends 'Continue if you can, exit if you are done' to each of them (the + under the agents starts a new one)">\u25b6</button>`}<span class="row-name${onTurnoverBranch ? " is-turnover" : ""}"${onTurnoverBranch ? ' style="color:var(--blue)"' : ""} title="${esc(container ? `${row.branch} - one of this project's turnover branches, drawn as its own row because no worktree stands on it yet; press start to make the container tree` : row.path)}">${esc(shownName)}</span>${goneMarkHtml(row)}${renameBtn}${treeLockBtn}${turnoverRowMarkHtml(row)}${parentGapHtml(row)}${container ? "" : collisionDiamondHtml(row, delKey)}${container ? "" : reviewRowMarkHtml(row)}${container ? "" : agentBadgeHtml(row)}</div></td>`,
     // THE SECOND REVIEW CHIP, in a cell of its own (CHART_COLUMNS `reviewedExtra`). Off means the whole column is
     // absent - header, cell and colspan - so there is no empty cell to leave behind; the amber mark in the name line
     // is a different chip with its own switch. A row with no delivery draws the chart's usual dash, never a blank.

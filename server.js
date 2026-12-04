@@ -162,6 +162,7 @@ import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
 import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
+import { pruneProjectTurnover } from "./lib/turnover-prune.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
 import { allowTurnoverAsk, permissionStateOf, resumeRowAfterAsk } from "./lib/turnover-ask.js";
@@ -909,6 +910,9 @@ let scheduler = new Scheduler({
   onScanComplete: (info) => broadcastTreeList(info),
   // What the page has on the loop right now (lib/interactive-traffic.js): the heavy-scan admission gate reads it.
   traffic: interactiveTraffic,
+  // The turnover registry's dead-branch prune (lib/turnover-prune.js): one read per project per turnoverPruneSeconds,
+  // through the same writer a reader's save uses, journalled for each dropped branch and its key.
+  pruneTurnover: (project) => pruneTurnoverForProject(project),
 });
 
 // The one settings save that cannot be a plain write: the General tab's worker count replaces the scan pool while
@@ -2365,6 +2369,31 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
         ? `${name}: turnover branch ${branch}`
         : `${name}: ${branches.length} turnover branches (${branches.map((b) => b.branch).join(", ")})`;
   return { ok: true, project: name, turnoverBranch: branch, turnoverBranches: branches, turnoverPolicy: chosenPolicy, baseRefKind: kind, note };
+}
+
+// THE REGISTRY PRUNE'S ADAPTER, for the project pass (lib/scheduler-passes.js `pruneProjectTurnover`): the read and
+// the rule live in lib/turnover-prune.js, and this is the one place that knows the WRITER. `setProjectTurnover` is the
+// same door a reader's save uses, so the file, the live config, the registry and the store patch move together, and a
+// pruned list cannot be the file's copy disagreeing with the snapshot's. Each drop is journalled for the reader (the
+// panel's log and the assistant's journal), never for a write that refused - pruneProjectTurnover orders the two.
+async function pruneTurnoverForProject(project) {
+  const out = await pruneProjectTurnover({
+    project,
+    git: gitIn,
+    save: (kept) => setProjectTurnover(project.name, kept, { by: "the panel's turnover prune" }),
+    journal: (line) => {
+      log(line);
+      try {
+        if (assistant && typeof assistant.journalAdd === "function") assistant.journalAdd("turnover-prune", null, line);
+      } catch {
+        /* a journal that cannot be written is not a reason to keep a dead branch name */
+      }
+    },
+  });
+  if (out && out.ok && out.dropped?.length) {
+    log(`turnover registry: pruned ${out.dropped.length} dead entr${out.dropped.length === 1 ? "y" : "ies"} from ${project.name}`);
+  }
+  return out;
 }
 
 // ONE FEATURE'S TURNOVER BRANCH, joined to the project's list by a cut that just made it. This is the record the NEXT
@@ -9105,6 +9134,7 @@ const server = createServer(async (req, res) => {
           onProjectMeta: () => treeCache.schedule(store),
           onScanComplete: (info) => broadcastTreeList(info),
           traffic: interactiveTraffic,
+          pruneTurnover: (project) => pruneTurnoverForProject(project),
         });
         // `{ after: true }`: this reload has just READ the file, so a discovery pass that began before the read
         // answers with the rows the file no longer holds - and `refresh()` would otherwise join it instead of
