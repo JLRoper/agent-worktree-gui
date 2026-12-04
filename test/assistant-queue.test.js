@@ -1629,3 +1629,19 @@ test("the queue route's edit writes, leaves and clears a card's wave, and `membe
   const onDisk = JSON.parse(readFileSync(path.join(dir, "assistants", "assistant-1", "queue.json"), "utf8")).tasks[0];
   assert.equal(onDisk.waveId, null);
 });
+
+test("a tree the disk no longer has is decorated as gone, and the digest says so", () => {
+  // The fixture's own root carries no drive letter on purpose: `treeExists` is injected, so what is proved is the
+  // decoration and the digest's sentence, not a folder on the machine that wrote the line.
+  const rows = [{ id: 1, title: "queued on a deleted tree", state: "queued", worktree: "/gone/tree", files: [], threads: [] }];
+  const [gone] = decorateTasks(rows, { treeExists: () => false });
+  assert.equal(gone.worktreeGone, true, "the row carries the server's own answer");
+  const [live] = decorateTasks(rows, { treeExists: () => true });
+  assert.equal(live.worktreeGone, undefined, "a live tree carries no flag");
+  const [unread] = decorateTasks(rows, {});
+  assert.equal(unread.worktreeGone, undefined, "a caller that did not look gets no claim");
+  const line = queueDigest(rows, { isLive: () => false, treeExists: () => false }).find((l) => l.includes("deleted tree"));
+  assert.match(line, /tree \/gone\/tree \(gone\)/, line);
+  const other = queueDigest(rows, { isLive: () => false, treeExists: () => true }).find((l) => l.includes("deleted tree"));
+  assert.doesNotMatch(other, /\(gone\)/, other);
+});

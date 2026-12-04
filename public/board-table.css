@@ -1944,6 +1944,10 @@ button.owner-tag:focus-visible { outline: 2px solid #7fb3ff; outline-offset: 1px
    The floor moved with the counts chip's removal - the pill's width used to be part of what the column asked for. */
 td.name > .name-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 td.name .row-name { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The word a row whose tree is gone carries BESIDE its name (public/board/project-row.js goneMarkHtml). It is an
+   image-with-name, so it does not steal the row's press and does not ellipsise with the name; the badge at the end of
+   the row says STALE, and this says it where the reader looks first. Amber, the remove/stale family. */
+td.name .row-gone { flex: none; padding: 0 4px; font: 600 9px/1.5 var(--mono); letter-spacing: 0.02em; text-transform: uppercase; color: #ffca7a; border: 1px solid #5a4a1c; border-radius: 3px; background: #221a0c; }
 td.name .btn-row-agent, td.name .btn-row-rename, td.name .sig { flex: none; }
 
 /* The edge between two header cells is the column's handle. The header is already `position: sticky`, so it is a

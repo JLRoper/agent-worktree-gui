@@ -310,7 +310,19 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     else if (t.row?.verdict) meta.push(`PR ${esc(t.row.verdict)}`);
     // The second read, folded: the tree (usually a long path), the files, the attempts and the task's own detail.
     const fold = [];
-    if (t.worktree) fold.push(`<span title="the worktree this task works in">tree ${esc(t.worktree)}</span>`);
+    if (t.worktree) {
+      // A TREE THE DISK NO LONGER HAS IS DRAWN AS GONE, never as the path the work is in. `worktreeGone` is the
+      // server's own read of the folder (lib/assistant/queue-read.js `decorateTasks treeExists`); this file does not
+      // stat anything and does not guess. The path stays in the tooltip - the record of where the work happened is
+      // worth keeping - but the line the reader skims says gone.
+      if (t.worktreeGone) {
+        fold.push(
+          `<span class="as-task-tree-gone" title="this task was bound to ${esc(t.worktree)}, and that folder is gone from disk: the panel keeps the path in the row's reason, and never starts work in a tree that is not there">tree ${esc(t.worktree)} <b class="as-gone-chip">gone</b></span>`,
+        );
+      } else {
+        fold.push(`<span title="the worktree this task works in">tree ${esc(t.worktree)}</span>`);
+      }
+    }
     if (Array.isArray(t.files) && t.files.length)
       fold.push(
         `<span title="the files this task claims — a queued task that touches a running task's files is skipped">files ${esc(t.files.slice(0, 4).join(", "))}${t.files.length > 4 ? "…" : ""}</span>`,

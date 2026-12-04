@@ -602,6 +602,11 @@ test("a save lands in config.json, reads back out of the route, and rides the ne
     git(repo, ["init", "-q", "-b", "main"]);
     configureRepo(repo);
     git(repo, ["commit", "-q", "--allow-empty", "-m", "first"]);
+    // THE BRANCHES THE TEST NAMES REALLY EXIST. A turnover entry whose branch resolves nowhere is pruned now
+    // (lib/turnover-prune.js), so a fixture that stored a name with no ref behind it would watch its own save disappear
+    // on the next pass - and this test is about the save reaching the file and the snapshot, not about a dead branch.
+    git(repo, ["branch", "feature/turnover"]);
+    git(repo, ["branch", "feature/roll-up"]);
     paths[name] = repo.replace(/\\/g, "/");
   }
   // `alpha` starts WITH a turnover branch (as a hand-edited config would hold it), `beta` starts without the key at

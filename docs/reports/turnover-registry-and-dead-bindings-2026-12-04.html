@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>A dead turnover entry and a dead queue binding are cleared on the scan</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --card: #151a22; --line: #262c37;
+    --text: #e6e9ef; --dim: #9aa4b2; --dimmer: #6b7482; --blue: #7fb2e8;
+    --good: #7ec699; --bad: #e08a8a; --warn: #d8b06a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { margin: 0 0 6px; font-size: 31px; line-height: 1.15; letter-spacing: -0.02em; }
+  h2 { margin: 44px 0 10px; font-size: 21px; line-height: 1.25; }
+  h3 { margin: 26px 0 6px; font-size: 15px; color: var(--text); }
+  p { max-width: 82ch; color: #c6cdd8; }
+  .sub { margin: 0 0 26px; color: var(--dim); font-size: 13px; }
+  .verdict { margin: 24px 0; padding: 16px 18px; border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 8px; background: var(--panel); }
+  .verdict.good { border-left-color: var(--good); }
+  .verdict strong { color: var(--text); }
+  .scores { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0 6px; }
+  .score { flex: 1 1 190px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  .score b { display: block; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .score span { color: var(--dim); font-size: 12px; }
+  .score.bad b { color: var(--bad); }
+  .score.good b { color: var(--good); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 8px; font-size: 13px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.num, th.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bad { color: var(--bad); }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: #c9d6e8; background: #11161d; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { margin: 12px 0; padding: 14px 16px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #11161d; color: #c9d6e8; font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  ul, ol { max-width: 82ch; color: #c6cdd8; }
+  li { margin: 4px 0; }
+  .note { margin: 18px 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--dim); font-size: 13px; }
+  footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dimmer); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A dead turnover entry and a dead queue binding are cleared on the scan</h1>
+<p class="sub">Measured on the live panel 2026-12-04 11:44Z, panel version 2.0.3 (<code>origin/main</code> at <code>afc99148</code>). The landing that carries the rule is version 2.1.0 on branch <code>20261204_0341_KEY-741984_panelHygienePruneTurnoverRegistryEntries</code>. This page is frozen at the versions it measured.</p>
+
+<div class="verdict">
+  <strong>What was wrong.</strong> A turnover branch that was deleted, and a worktree that was deleted by hand, both stayed in the panel as if they were still there. The turnover registry is a list of branches in <code>config.json</code> that nothing ever removed an entry from; the queue's <code>worktree</code> field is a binding nothing ever cleared. On this machine that is <span class="bad">55 dead turnover entries</span> and <span class="bad">253 queue rows bound to a folder that is not there</span>. Both are cleared by the change this page measures, on the scan, with the dead path kept in words.
+</div>
+
+<h2>How the numbers were taken</h2>
+<p>Read-only, off the live panel's own state (its <code>stateDir</code>, reported by <code>GET /api/state</code>) and the live <code>config.json</code>: each project's <code>turnoverBranches</code> was compared with that checkout's <code>for-each-ref refs/heads refs/remotes</code>; each assistant's <code>queue.json</code> was compared with the filesystem; liveness came from the panel's own <code>jobs.json</code>. Nothing was written, and no git write was run. The same script produced the three tables below.</p>
+
+<h2>The turnover registry</h2>
+<div class="scores">
+  <div class="score"><b>11</b><span>projects naming turnover branches</span></div>
+  <div class="score"><b>138</b><span>entries in the one project on this machine</span></div>
+  <div class="score bad"><b>55</b><span>entries whose branch resolves nowhere</span></div>
+  <div class="score"><b>69</b><span>entries in 10 projects with no local checkout</span></div>
+</div>
+<table>
+  <thead><tr><th>Project</th><th class="num">Entries</th><th class="num">Dead</th><th>Read</th></tr></thead>
+  <tbody>
+    <tr><td>agent-worktree-gui</td><td class="num">138</td><td class="num bad">55</td><td>local checkout, <code>for-each-ref</code> answered</td></tr>
+    <tr><td>the other 10 projects</td><td class="num">69</td><td class="num">not asked</td><td>no <code>path</code> on this machine - the rule is <span class="warn">fail closed</span>, so nothing is pruned</td></tr>
+  </tbody>
+</table>
+<p>The rule reads the full refname, so a local branch with a slash is never mistaken for a remote branch, and <code>origin/HEAD</code> is never read as a branch (<code>lib/turnover-prune.js:76</code>). An entry is kept when its branch resolves under <code>refs/heads</code> OR under the last fetch's <code>refs/remotes</code>, case-insensitively, and dropped only when both are silent (<code>lib/turnover-prune.js:43</code>). A read that failed prunes nothing: ten projects on this machine are exactly that case, and their lists are left alone.</p>
+<p>The 55 names in <code>agent-worktree-gui</code> are the ones the reader will see go: branches cut once, rolled up and deleted, while the registry entry outlived them. Each drop is journalled with the branch and the key it was filed under, and it is the same writer a reader's save uses (<code>server.js:2379</code> -&gt; <code>setProjectTurnover</code>), so the file, the live config, the registry and the store patch move together. The pass is age-guarded to once per project per <code>turnoverPruneSeconds</code>, 300 s by default (<code>lib/scheduler-passes.js:525</code>), and it runs inside the project scan (<code>lib/scheduler-passes.js:277</code>).</p>
+
+<h2>The queue rows bound to a folder that is not there</h2>
+<div class="scores">
+  <div class="score"><b>605</b><span>rows across 4 assistants</span></div>
+  <div class="score"><b>556</b><span>rows carrying a <code>worktree</code></span></div>
+  <div class="score bad"><b>253</b><span>of those folders are gone</span></div>
+  <div class="score good"><b>0</b><span>held by a live job, so 0 skipped</span></div>
+</div>
+<table>
+  <thead><tr><th class="num">Assistant</th><th class="num">Rows</th><th class="num">Bound</th><th class="num">Dead binding</th><th class="num">Held by a live job</th></tr></thead>
+  <tbody>
+    <tr><td class="num">assistant-1</td><td class="num">200</td><td class="num">186</td><td class="num bad">83</td><td class="num">0</td></tr>
+    <tr><td class="num">assistant-2</td><td class="num">200</td><td class="num">187</td><td class="num bad">27</td><td class="num">0</td></tr>
+    <tr><td class="num">assistant-3</td><td class="num">200</td><td class="num">183</td><td class="num bad">143</td><td class="num">0</td></tr>
+    <tr><td class="num">assistant-5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+  </tbody>
+</table>
+<p>By state, the 253 are 248 <code>done</code> and 5 <code>parked</code> - no <code>running</code> row and no <code>queued</code> row held one, which is the same fact as the zero in the last column. Three of the four queue files sit at the 200-row cap, so this number is a floor, not a total of everything the panel ever ran.</p>
+<p>The rule clears <code>worktree</code> to <code>null</code>, keeps the old path in the row's <code>reason</code> with the moment it was cleared, and skips any row a live job still holds - by thread, by run id, or by the job's cwd (<code>lib/queue-prune.js:70</code>, <code>:102</code>). It runs after the pass has settled the rows, so a row that a settle just requeued is judged by the job store rather than by its state word (<code>lib/assistant/queue-ops.js:599</code>). It never deletes a folder, a branch or a worktree, and it never touches the board's rows.</p>
+
+<h2>Live jobs, by cwd</h2>
+<p>Seven jobs were live at the measurement, at seven distinct cwds: five inside worktrees of this project, one in a Python project's worktree, and one in the panel's own assistant cwd. No dead bound row matched any of them, by cwd, thread or run id. That is why the queue table's "held" column is zero: the skip is real and was exercised, but on this machine it did not have to protect anything at this moment.</p>
+
+<h2>The board and the queue draw a gone tree as gone</h2>
+<p>A row whose tree is gone is not drawn as the place the work is. The queue card prints the path followed by a <code>gone</code> chip, and its hover text says the row was bound to that folder and the folder is gone from disk (<code>public/board/queue-detail.js:318</code>). The board's project row carries its own mark with an accessible name (<code>public/board/project-row.js:569</code>). The flag is the server's own read, never the line's guess: a row the server did not look at draws no claim either way.</p>
+
+<h2>The gate that refused this branch</h2>
+<p>The repository's pre-push hook chains a version check and an absolute-paths check. The first push of this branch was refused by the second. The refusal it reported quoted two files; run against the tip the push would actually send, the check names three:</p>
+<pre>absolute-paths: refused - 1 file naming a folder on this machine, 2 files over the count they recorded</pre>
+<table>
+  <thead><tr><th>File</th><th>What the tool saw</th><th>Why it was refused</th></tr></thead>
+  <tbody>
+    <tr><td><code>test/turnover-prune.test.js</code></td><td>one drive-letter path at line 51</td><td>not in <code>tools/absolute-paths.allow</code> at all</td></tr>
+    <tr><td><code>test/assistant-queue-ui.test.js</code></td><td class="bad">13 paths, 9 recorded</td><td>the gone-tree test added four more</td></tr>
+    <tr><td><code>test/assistant-queue.test.js</code></td><td class="bad">31 paths, 29 recorded</td><td>the gone-tree digest test added two more</td></tr>
+  </tbody>
+</table>
+<p>The allow list is a record of paths that landed before the gate existed, and its own header says a new landing does not belong in it. So the fix took the paths out of the lines. All three tests inject the existence answer (an injected <code>git</code>, an injected <code>treeExists</code>, an injected <code>worktreeGone</code>), so the fixture only needs the SHAPE of a tree; they now use a root with no drive letter, the same way the queue fixtures and the gone-mark tests already did in <code>1be4faa6</code>. The allow list was not widened: it still records 9 for the UI test and 29 for the queue test. The fix is commit <code>7ebeb712</code>, and at that commit the tool answers:</p>
+<pre>absolute-paths: clean - 3052 files at HEAD, 1417 paths in 275 allowlisted files, none new</pre>
+<div class="note">The hook reads the tree of the commit being pushed (<code>tools/absolute-paths.mjs --rev</code>), not the dirty tree beside it, so the check that matters is the one above, on the tip that would go out. It is quoted with its summary line and the repo-relative file names only: the paths themselves are exactly what the gate refuses, so this page names none of them.</div>
+
+<h2>Verification</h2>
+<table>
+  <thead><tr><th>Check</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>npm run test:module test/turnover-prune.test.js</code></td><td class="good">13 tests, 13 pass</td></tr>
+    <tr><td><code>npm run test:module test/assistant-queue-ui.test.js</code></td><td class="good">27 tests, 27 pass</td></tr>
+    <tr><td><code>npm run test:module test/assistant-queue.test.js</code></td><td class="good">75 tests, 75 pass</td></tr>
+    <tr><td><code>node tools/verify-gone-marks.mjs</code></td><td class="good">22 of 22 checks pass in headless Chromium against a throwaway panel: the queue card draws the path and the word, the board row draws <code>gone</code> beside its name, no page error</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td class="good">101 checks, 0 failed</td></tr>
+    <tr><td><code>node tools/version.mjs check</code></td><td class="good">branch 2.1.0 is above origin/main 2.0.3</td></tr>
+    <tr><td><code>node tools/absolute-paths.mjs --rev HEAD</code></td><td class="good">clean at <code>7ebeb712</code></td></tr>
+    <tr><td><code>npm run test:changed</code></td><td class="good">the recorded fast gate, run before the push (result in the landing message)</td></tr>
+  </tbody>
+</table>
+
+<h2>What this page does not claim</h2>
+<ul>
+  <li>It does not claim the ten projects without a local checkout were pruned. They were not read, by design.</li>
+  <li>It does not claim a branch or a worktree was deleted. The change removes an entry from a settings list and clears a stale reference in a queue row; the folders and branches are the reader's to remove.</li>
+  <li>It does not claim the live panel had the new rule when it was measured. It was measured at 2.0.3, which is why the dead counts are still there; the post-bounce counts belong to the landing message and to a later page.</li>
+</ul>
+
+<footer>Report written 2026-12-04 for the panel hygiene landing (KEY-741984). Measurement input: the live panel's config, four queue files and job store, read once at 11:44Z. Code citations are into branch <code>20261204_0341_KEY-741984_panelHygienePruneTurnoverRegistryEntries</code> at the version named above.</footer>
+
+</main>
+</body>
+</html>
