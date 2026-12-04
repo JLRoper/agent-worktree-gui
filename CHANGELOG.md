@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v1.228.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v1.228.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-933 releases from v0.1.0 (2026-10-20) to v1.228.0 (2026-12-03), 3263 commits between the tags. Every release is anchored by an
+934 releases from v0.1.0 (2026-10-20) to v1.228.1 (2026-12-03), 3267 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v1.228.1 — 2026-12-03 · 4 commits
+
+[`2009c4d`](https://github.com/JLRoper/agent-worktree-gui/commit/2009c4d32da01c630e528a345a35631d4e3f9887) · [compare v1.228.0...v1.228.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.228.0...v1.228.1)
+
+### Fixed
+
+- fix(land): land-pr --check reads a finished landing as done, not as work still owed ([`f10dff2`](https://github.com/JLRoper/agent-worktree-gui/commit/f10dff25922a4d4b91fcde443a4fff7d3b917114))
+- fix(land): a post-merge step that throws reports one sentence, not a stack ([`aef3a8d`](https://github.com/JLRoper/agent-worktree-gui/commit/aef3a8dfe4aace0fe0e983208d18f42845171d95))
+
+### Docs & tests
+
+- docs: render the changelog - 933 releases ([`2078be5`](https://github.com/JLRoper/agent-worktree-gui/commit/2078be5f2fdab0d82bfccca9e8bc7fe75b7356f4))
+
+### Other
+
+- chore: 1.228.1 - the version this landing carries ([`2009c4d`](https://github.com/JLRoper/agent-worktree-gui/commit/2009c4d32da01c630e528a345a35631d4e3f9887))
 
 ## v1.228.0 — 2026-12-03 · 6 commits
 
