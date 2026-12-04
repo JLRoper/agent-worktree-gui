@@ -71,6 +71,29 @@ trees, the queue files name each child's thread and state, and the job store ans
 `assembly` is the ONE branch that lands, and `roundOwesAssembly` refuses a close while it is owed. That gate is
 unchanged.
 
+### Every tree the row passed through
+
+`worktree` is the row's CURRENT tree and never the whole truth: a task may hold several worktrees over its life, with
+agents running in them, and a later link moves `worktree` on. The history beside it is `trees` - newest LAST:
+
+```json
+"trees": [
+  { "path": "<repo>/.worktrees/20261201_2334_ROW-858_queueRowModel", "branch": "20261201_2334_ROW-858_queueRowModel",
+    "kind": "turnover", "reason": "the cut into 20261201_2334_ROW-858_queueRowModel", "at": "2026-12-04T10:00:00.000Z" },
+  { "path": "<repo>/.worktrees/20261204_1032_ROW-956_rowTrees", "branch": "wtgui/rowTrees-abc123",
+    "kind": "implementation", "reason": "landed at 2222222", "at": "2026-12-04T12:00:00.000Z" }
+]
+```
+
+Two writers, one rule (`lib/row-trees.js`). `lib/assistant/queue.js` `linkTaskRun` appends an entry when the row's
+worktree MOVES to a path it does not already record as current - a re-link in the same tree appends nothing - and the
+settle's close appends the landing entry for the current tree, with the sha the close was measured at as its reason
+(`landed at <sha>`). `worktree` stays the current tree, so every reader written before the field existed reads
+unchanged, and a queue file written before it reads with no `trees` array at all: absent is "nobody recorded a walk",
+never "no tree". A path the row visited earlier is appended again when it returns; the newest `20` entries are kept.
+The reuse decision (`lib/spawn-reuse.js` `rowTreeCandidates`) asks `worktree` first, then this history newest first,
+then `threadTrees`.
+
 ## The row's run budget
 
 A row may state `budget`: the run's wall-clock budget in whole seconds, filed and edited through the same doors as the
@@ -190,9 +213,11 @@ deletes.
 
 ## Where the rules are enforced
 
-- `lib/assistant/queue.js` - the five words, `TASK_READER_STATES`, `readyAt`, the READY refusal in `setTaskState`.
+- `lib/assistant/queue.js` - the five words, `TASK_READER_STATES`, `readyAt`, the READY refusal in `setTaskState`, and
+  `linkTaskRun`'s write of the tree walk (`trees`).
+- `lib/row-trees.js` - `normTrees`, `noteTree` and `noteLanding`: the walk's schema and its two writers' one rule.
 - `lib/assistant/queue-read.js` - `staleVerdict`, `readyProof`, `readyFacts`, `childrenOf`, `childrenRefusal`, and the
-  settle's closes.
+  settle's closes (each close appends the landing entry to the walk).
 - `lib/assistant/queue-ops.js` - `childrenReader`, `readOnce`, `treeLandedReader`, `childLandedFor`, `prReadFor`,
   `baseMovedFor`, and the sweep that replays them.
 - `lib/assistant/landed.js` - `baseMoved`, and `localCommit`'s `note` (the prose the branch wrote).
@@ -214,4 +239,5 @@ deletes.
 | `test/assistant-queue-ui.test.js` | the READY marker and word, beside the other four |
 | `test/assistant-queue-pane.test.js` | the pane's explainer names READY |
 | `test/queue-thread-trees.test.js` | the per-agent facts carry the PR's own merge fields |
+| `test/queue-row-trees.test.js` | a cut appends one walk entry, a re-link in the same tree appends nothing, a second cut appends in order, a row with no `trees` reads and reuses its `worktree`, the schema's cap and path drop, and the landing entry's `landed at <sha>` (and no duplicate on a re-run) |
 | `test/waves-lane.test.js` | a member's word is drawn from the same five |
