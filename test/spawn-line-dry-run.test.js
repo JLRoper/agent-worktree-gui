@@ -5,6 +5,10 @@
 // held, a SPAWN IN on a tree with two uncommitted files, and a ROW that named a finished task. Not one of those was
 // the work. Every one was the line, and every one was knowable before it was written.
 //
+// Queue row 935 then settled which of those are refusals at all: a ROW whose tree a live run holds is a HAND-OFF to a
+// fresh tree (the ROW is a preference), while a PHRASE is a family key that names one tree and still refuses. Both
+// halves are pinned in section 5 below.
+//
 // What this file pins:
 //
 //   1. THE PREAMBLE'S ONE LINE. The token order is built from `SPAWN_TOKEN_ORDER` (the parser's own table), printed
@@ -233,26 +237,33 @@ test("the night's refusals agree between the dry run and the cut", async (t) => 
     return { name: "a ROW naming a finished task", dry, cut: cut.reason, code: "task-done" };
   })());
 
-  // (d) THE ROW RULE REFUSED TO CUT A SECOND TREE - row 1017 on the night. The refusal lives in the real spawner,
-  //     so the cut side is `assistantSpawnRun` itself, reached through `startSpawn`, and its `reason` is compared.
+  // (d) THE PHRASE RULE REFUSED TO CUT A SECOND TREE - the only reuse refusal left after queue row 935 softened the
+  //     ROW. A phrase is a family key that names one tree, so a phrase pointing at a landed tree still refuses the
+  //     cut, even when a row asks for it. The refusal lives in the real spawner, so the cut side is
+  //     `assistantSpawnRun` itself, reached through `startSpawn`, and its `reason` is compared.
   cases.push(await (async () => {
-    const row = p.assistant.queueMutate("assistant-1", "add", { title: "the row whose tree is held" }).task;
-    // The row's recorded tree is the worktree, and a live run stands in it under another thread (so the ROW check
-    // passes and the reuse rule is the one that answers). `worktree` has no edit door - it is written by a cut - so the
-    // queue file is written directly, through the queue's own writer.
-    const file = queueFileOf(p);
-    const queued = readQueueFile(file);
-    queued.tasks.find((r) => Number(r.id) === Number(row.id)).worktree = p.tree;
-    writeQueueFile(file, queued.tasks, queued.nextId);
-    p.jobs.jobs.set("job-hold", { id: "job-hold", thread: "wtgui-elsewhere", status: "running", cwd: p.tree, worktreePath: p.tree, prompt: "another row's work", lines: [], origin: { kind: "assistant-spawn" } });
-    const line = `SPAWN #${row.id} KIND research demo | carry the row further`;
+    const row = p.assistant.queueMutate("assistant-1", "add", { title: "the row that spelled a spent phrase" }).task;
+    // The phrase's tree is on the board and its branch has landed. The line names a row that records NO tree, so the
+    // ROW key has nothing to prefer and the PHRASE key is the one that answers.
+    p.rows.push({
+      path: slash(path.join(p.checkout, ".worktrees", "spawnPhraseCut-abc123")),
+      branch: "wtgui/spawnPhraseCut-abc123",
+      verdict: "MERGED (2 commits)",
+      ahead: 0,
+      dirty: 0,
+      untracked: 0,
+      project: "demo",
+      live: false,
+    });
+    const line = `SPAWN AS spawnPhraseCut #${row.id} KIND research demo | carry the row further`;
     const dry = await p.assistant.spawnLineCheck({ line });
-    assert.match(String(dry.code), /^reuse_row_/, `the reuse rule answered: ${dry.code}`);
-    assert.match(dry.reason, /already had the tree/, "the ROW rule's own sentence");
+    assert.equal(dry.code, "reuse_phrase_landed", `the PHRASE rule answered: ${JSON.stringify({ code: dry.code, reason: dry.reason })}`);
+    assert.match(dry.reason, /already names the tree/, "the PHRASE rule's own sentence");
+    assert.match(dry.reason, /one phrase names one tree/, "and the remedy says why it cannot be a second tree");
     const cut = await cutFor(p, line);
     assert.equal(cut.reason, dry.reason, "the spawner throws exactly the dry run's sentence");
-    p.jobs.jobs.delete("job-hold");
-    return { name: "the ROW rule refusing a second tree", dry, cut: cut.reason, code: dry.code };
+    p.rows.pop();
+    return { name: "the PHRASE rule refusing a second tree", dry, cut: cut.reason, code: dry.code };
   })());
 
   // (e) THE ASSISTANT CAP - the hour's second refusal (row 928). Computed by `cutCapCheck` inside `cutForRow`, so the
@@ -299,9 +310,23 @@ test("the night's refusals agree between the dry run and the cut", async (t) => 
     assert.equal(typeof c.cut, "string", `${c.name}: the cut side is a sentence`);
     assert.ok(c.cut.includes(String(c.dry.reason).replace(/\.$/, "")) || c.dry.reason.includes(String(c.cut).replace(/\.$/, "")), `${c.name}: the two agree - dry "${c.dry.reason}" vs cut "${c.cut}"`);
   }
-  // The reuse decision's own sentence, checked directly so the case above cannot pass on a substring alone.
+
+  // AND THE CASE THAT IS NO LONGER A REFUSAL (queue row 935): a row whose own tree a live run holds HANDS OFF to a
+  // fresh tree. The dry run accepts the line with no reuse refusal, because the ROW is a preference and a row may
+  // hold several trees. The cut side is proved with a real tree in test/spawn-reuse.test.js.
+  const heldRow = p.assistant.queueMutate("assistant-1", "add", { title: "the row whose tree is held" }).task;
+  const file = queueFileOf(p);
+  const queued = readQueueFile(file);
+  queued.tasks.find((r) => Number(r.id) === Number(heldRow.id)).worktree = p.tree;
+  writeQueueFile(file, queued.tasks, queued.nextId);
+  p.jobs.jobs.set("job-hold", { id: "job-hold", thread: "wtgui-elsewhere", status: "running", cwd: p.tree, worktreePath: p.tree, prompt: "another row's work", lines: [], origin: { kind: "assistant-spawn" } });
+  const handOff = await p.assistant.spawnLineCheck({ line: `SPAWN #${heldRow.id} KIND research demo | carry the row further` });
+  assert.equal(handOff.ok, true, `a held row tree is a hand-off, not a refusal: ${JSON.stringify({ code: handOff.code, reason: handOff.reason, checks: handOff.checks })}`);
+  assert.equal(handOff.checks.some((c) => String(c.code || "").startsWith("reuse_")), false, "no reuse check refuses it");
+  p.jobs.jobs.delete("job-hold");
+  // The reuse case's own row, checked directly so the table above cannot pass on a substring alone.
   const row = rowsOf(p).find((r) => String(r.worktree || "") === p.tree) || null;
-  assert.ok(row, "the reuse case's row is still in the queue");
+  assert.ok(row, "the held row's tree is still in the queue");
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -1,17 +1,26 @@
-// One job, one tree: the ROW or the PHRASE, never words shared between two briefs.
+// One job, one tree: the ROW is a preference, the PHRASE is a key, and neither is words shared between two briefs.
 //
 // A SPAWN names a job, not a directory. The rule this file pins was measured on 2026-11-30: three `SPAWN KIND research AS`
 // lines were placed in OTHER rows' trees because the briefs shared the words admin, agent, card, detail, fix and
 // json, while the spelled phrase never cut a tree. Row 828's worker edited row 797's branch twice and row 818's
 // landed branch once. A shared word is not a key; a row and a phrase are.
 //
+// Queue row 935 (reader decision, 2026-12-04) settled what each key MEANS. The ROW is a preference: a tree it
+// records that can take the job is reused, and one that cannot (landed, a per-round review branch, held by a live
+// run, unfit) is left with its reason on the note while the cut goes on to a fresh tree. The PHRASE is a key that
+// never softens: one phrase names one tree, so a phrase naming a tree a worker cannot use is a refusal. The one
+// exception is the phrase that names a tree the ROW itself just left: that family is spent, and the hand-off cut is
+// named from the row's title rather than refusing the row that owns it.
+//
 // The pure half drives `reuseDecision` with no git at all: three overlapping briefs, a re-issued row, a phrase
-// that names a tree, a phrase that names nothing, a landed tree, a held tree and an unfit tree. The integration
-// half drives the REAL spawner (lib/features/spawn.js `assistantSpawnRun` -> lib/jobs.js `create` -> a real
-// `git worktree add`) through the two placements that matter:
+// that names a tree, a phrase that names nothing, a landed tree, a held tree, an unfit tree, a row with several
+// trees, and the hand-off beside a landed one. The integration half drives the REAL spawner (lib/features/spawn.js
+// `assistantSpawnRun` -> lib/jobs.js `create` -> a real `git worktree add`) through the placements that matter:
 //
 //   1. a queue row re-issued runs in the tree the ROW itself records, even when another tree's words overlap it;
-//   2. a `SPAWN KIND research AS <phrase>` whose tree is only in the job store (the scan has not seen it yet) reuses that tree.
+//   2. a `SPAWN KIND research AS <phrase>` whose tree is only in the job store (the scan has not seen it yet) reuses that tree;
+//   3. a row whose tree LANDED cuts a fresh tree beside it, and the phrase derived from its title does not refuse
+//      the hand-off or name a second tree under the spent family.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -22,7 +31,7 @@ import test from "node:test";
 import { Jobs } from "../lib/jobs.js";
 import { Assistant } from "../lib/assistant.js";
 import { createSpawn } from "../lib/features/spawn.js";
-import { rowTitle, treeSlug } from "../lib/tree-slug.js";
+import { camelPhrase, rowTitle, treeSlug } from "../lib/tree-slug.js";
 import { phraseTreeName, reuseDecision, reuseKeyPaths, REUSE_RULES } from "../lib/spawn-reuse.js";
 import { addTask, writeQueueFile } from "../lib/assistant/queue.js";
 
@@ -120,7 +129,60 @@ test("a phrase reuses the exact directory it names, and a phrase that names no t
 });
 
 // ---------------------------------------------------------------------------------------------
-// 4. a key that names a landed tree is refused BY NAME, and the sentence says which rule
+// 4. THE ROW IS A PREFERENCE: a tree it cannot use is LEFT, not a refusal
+// ---------------------------------------------------------------------------------------------
+test("a row whose own tree has landed cuts a fresh tree beside it, and the note says why it was left", () => {
+  const landed = treeRow("row828OnMain", "78d7f9", { verdict: "MERGED (1 commit)", ahead: 0 });
+  const decision = reuseDecision({ row: { id: 828, worktree: landed.path }, rows: [landed], project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.reuse, null, "a landed tree does not take a worker");
+  assert.equal(decision.refusal, null, "and the row is not refused: reuse is a preference, never a requirement");
+  assert.match(decision.note, /row #828's tree .*cannot take the job \(its branch has landed \(MERGED \(1 commit\)\)\)/);
+  assert.match(decision.note, /a fresh tree is cut beside it/);
+  assert.deepEqual(decision.left.map((t) => [t.path, t.kind]), [[landed.path, "landed"]], "the tree is left, with its reason");
+  assert.equal(decision.phrase, null, "no phrase was spelled, so the row's title names the cut");
+});
+
+test("a live run in the row's tree hands that job off to a fresh tree, naming the run that holds it", () => {
+  const mine = treeRow("row828OnMain", "78d7f9");
+  const jobs = [jobIn(mine, { id: "job-5962", status: "running", thread: "thread-abc" })];
+  const decision = reuseDecision({ row: { id: 828, worktree: mine.path }, rows: [mine], jobs, project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.reuse, null);
+  assert.equal(decision.refusal, null, "a held tree is a reason to cut a fresh one, not a refusal");
+  assert.equal(decision.left[0].kind, "held");
+  assert.match(decision.note, /job-5962 on thread thread-abc/, "the holder is named, so the reader knows which run to wait on");
+  assert.match(decision.note, /a fresh tree is cut beside it/);
+});
+
+test("a row's unfit tree hands off too: the fitness sentence is a reason, not a refusal", () => {
+  const mine = treeRow("row828OnMain", "78d7f9");
+  const decision = reuseDecision({ row: { id: 828, worktree: mine.path }, rows: [mine], project: PROJECT, mainBranch: "main", unfit: () => "3 uncommitted files" });
+  assert.equal(decision.refusal, null);
+  assert.equal(decision.left[0].kind, "unfit");
+  assert.match(decision.note, /3 uncommitted files/);
+  assert.match(decision.note, /a fresh tree is cut beside it/);
+});
+
+test("a row with several trees reuses the first one that can take the job, its current tree first", () => {
+  const landed = treeRow("row828OnMain", "78d7f9", { verdict: "MERGED (1 commit)", ahead: 0 });
+  const open = treeRow("row828SecondFeature", "aa22bb");
+  const row = {
+    id: 828,
+    worktree: landed.path,
+    trees: [
+      { path: landed.path, branch: landed.branch, kind: "turnover", reason: "the cut", at: "2026-12-01T10:00:00Z" },
+      { path: open.path, branch: open.branch, kind: "implementation", reason: "a second feature that merges later", at: "2026-12-02T10:00:00Z" },
+    ],
+  };
+  const decision = reuseDecision({ row, rows: [landed, open], project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.rule, REUSE_RULES.ROW);
+  assert.equal(decision.reuse?.path, open.path, "the row's other tree can take the job, so no third tree is cut");
+  assert.match(decision.note, /reused the tree row #828 already had/);
+  assert.deepEqual(decision.left.map((t) => t.kind), ["landed"], "the landed tree is recorded as left");
+  assert.deepEqual(reuseKeyPaths({ row, rows: [landed, open], jobs: [] }), [landed.path, open.path], "every tree the row records is measured for fitness");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 5. THE PHRASE IS A KEY: one phrase names one tree, and that never softens
 // ---------------------------------------------------------------------------------------------
 test("a phrase that names a landed tree is refused by the PHRASE rule", () => {
   const landed = treeRow("spawnPhraseCut", "983d11", { verdict: "MERGED (3 commits)", ahead: 0 });
@@ -133,31 +195,48 @@ test("a phrase that names a landed tree is refused by the PHRASE rule", () => {
   assert.match(decision.refusal.remedy, /one phrase names one tree/);
 });
 
-test("a row whose own tree has landed is refused by the ROW rule", () => {
-  const landed = treeRow("row828OnMain", "78d7f9", { verdict: "MERGED (1 commit)", ahead: 0 });
-  const decision = reuseDecision({ row: { id: 828, worktree: landed.path }, rows: [landed], project: PROJECT, mainBranch: "main" });
-  assert.equal(decision.reuse, null);
-  assert.equal(decision.refusal?.rule, REUSE_RULES.ROW);
-  assert.equal(decision.refusal?.code, "reuse_row_landed");
-  assert.match(decision.refusal.reason, /ROW rule refused/);
-  assert.match(decision.refusal.remedy, /close or requeue the row/);
+test("a phrase naming a landed tree refuses the cut even when a row asks, because it is a different family", () => {
+  const landed = treeRow("spawnPhraseCut", "983d11", { verdict: "MERGED (3 commits)", ahead: 0 });
+  const rowLanded = treeRow("row830Own", "aa11bb", { verdict: "MERGED (1 commit)", ahead: 0 });
+  const decision = reuseDecision({
+    phrase: "spawnPhraseCut",
+    row: { id: 830, worktree: rowLanded.path },
+    rows: [landed, rowLanded],
+    project: PROJECT,
+    mainBranch: "main",
+  });
+  assert.equal(decision.refusal?.code, "reuse_phrase_landed");
+  assert.match(decision.refusal.reason, /the phrase `spawnPhraseCut` already names the tree /);
+  assert.match(decision.refusal.remedy, /one phrase names one tree/);
 });
 
-// ---------------------------------------------------------------------------------------------
-// 5. a tree that cannot take a worker is a refusal, not a silent second tree
-// ---------------------------------------------------------------------------------------------
-test("a live run in the row's tree is refused by the ROW rule, naming the holder", () => {
-  const mine = treeRow("row828OnMain", "78d7f9");
-  const jobs = [jobIn(mine, { id: "job-5962", status: "running", thread: "thread-abc" })];
-  const decision = reuseDecision({ row: { id: 828, worktree: mine.path }, rows: [mine], jobs, project: PROJECT, mainBranch: "main" });
+test("a row's landed tree is not refused by the phrase it was named with: the family is spent, the row's title names the hand-off", () => {
+  const landed = treeRow("carryTheRowFurther", "983d11", { verdict: "MERGED (2 commits)", ahead: 0 });
+  const decision = reuseDecision({
+    phrase: "carryTheRowFurther",
+    row: { id: 935, worktree: landed.path },
+    rows: [landed],
+    project: PROJECT,
+    mainBranch: "main",
+  });
   assert.equal(decision.reuse, null);
-  assert.equal(decision.refusal?.code, "reuse_row_held");
-  assert.match(decision.refusal.reason, /ROW rule refused/);
-  assert.match(decision.refusal.reason, /job-5962 on thread thread-abc/);
-  assert.match(decision.refusal.remedy, /wait for/);
+  assert.equal(decision.refusal, null, "the phrase the ROW itself was named with does not refuse its hand-off");
+  assert.equal(decision.phrase, null, "the phrase already names the landed tree, so it cannot name the new one");
+  assert.match(decision.note, /the phrase `carryTheRowFurther` keeps naming /);
+  assert.match(decision.note, /named from the row's own title/);
 });
 
-test("a tree the fitness gate refuses is a refusal by the key that named it, not a fresh cut", () => {
+test("a phrase that names a tree a live run holds is still refused by the PHRASE rule", () => {
+  const mine = treeRow("spawnPhraseCut", "983d11");
+  const jobs = [jobIn(mine, { id: "job-77", status: "running", thread: "thread-xyz" })];
+  const decision = reuseDecision({ phrase: "spawnPhraseCut", rows: [mine], jobs, project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.reuse, null);
+  assert.equal(decision.refusal?.code, "reuse_phrase_held");
+  assert.match(decision.refusal.reason, /job-77 on thread thread-xyz/);
+  assert.match(decision.refusal.remedy, /one phrase names one tree/);
+});
+
+test("a phrase tree the fitness gate refuses is a refusal by the PHRASE rule, not a fresh cut", () => {
   const mine = treeRow("spawnPhraseCut", "983d11");
   const decision = reuseDecision({
     phrase: "spawnPhraseCut",
@@ -356,7 +435,38 @@ test("a spawn for a re-issued row runs in the tree the row records, not in a tre
 });
 
 // ---------------------------------------------------------------------------------------------
-// 8. a phrase whose tree is only in the store reuses it (no board row yet)
+// 8. a row whose tree LANDED hands off to a fresh tree, and the phrase it was named with does not refuse it
+// ---------------------------------------------------------------------------------------------
+test("a row whose tree has landed cuts a fresh tree beside it, named from the row's title, not the spent phrase", async (t) => {
+  const p = await panel(t);
+  const title = "Carry the row further";
+  // The row's tree was cut with the PHRASE the row title folds to, which is exactly what a re-issued SPAWN derives
+  // when its line spells none. A second tree under that phrase is the duplication the PHRASE key exists to stop.
+  const phrase = camelPhrase(title);
+  const mine = cutTree(p.r, phrase, "78d7f9");
+  p.r.git("-C", p.r.tree, "merge", "-q", "--no-ff", mine.branch, "-m", "the tree landed");
+  p.rows.push({ ...mine.row, verdict: "MERGED (1 commit)", ahead: 0 });
+
+  const file = p.assistant.queuePathOf(p.assistant.assistantRecord("assistant-1"));
+  const added = addTask([], { title, worktree: mine.dir, project: "demo" }, { nextId: 935 });
+  writeQueueFile(file, added.tasks, added.nextId);
+
+  const job = await p.assistant.startSpawn({ taskId: 935, project: "demo", kind: "research", prompt: "the follow-up on a landed tree" }, { source: "assistant" });
+  const made = p.record(job);
+
+  assert.equal(made.existing, false, "the row hands off to a fresh tree: no refusal, no queue edit");
+  const fresh = path.basename(slash(made.worktreePath));
+  assert.match(fresh, new RegExp(`^${treeSlug(title)}-[0-9a-f]{6}$`), "the fresh tree is named from the row's title, not the spent phrase");
+  assert.equal(fresh.startsWith(`${phrase}-`), false, "the phrase still names exactly one tree");
+  assert.equal(p.trees().length, 2, "the landed tree stays, and one fresh tree joins it");
+  assert.match(p.cardText(job), /cannot take the job/, "the card says the row's tree was left");
+  assert.match(p.cardText(job), /has landed/);
+  assert.match(p.cardText(job), /named from the row's own title/);
+  assert.equal(made.origin.reused, undefined, "nothing was reused, and the card does not claim a reuse");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 9. a phrase whose tree is only in the store reuses it (no board row yet)
 // ---------------------------------------------------------------------------------------------
 test("a SPAWN AS phrase reuses the tree the store shows under its own name, before the scan sees it", async (t) => {
   const p = await panel(t);
@@ -382,7 +492,7 @@ test("a SPAWN AS phrase reuses the tree the store shows under its own name, befo
 });
 
 // ---------------------------------------------------------------------------------------------
-// 9. a phrase that names nothing cuts one, under the phrase
+// 10. a phrase that names nothing cuts one, under the phrase
 // ---------------------------------------------------------------------------------------------
 test("a SPAWN AS phrase that names no tree cuts one, named by the phrase", async (t) => {
   const p = await panel(t);
@@ -395,7 +505,7 @@ test("a SPAWN AS phrase that names no tree cuts one, named by the phrase", async
 });
 
 // ---------------------------------------------------------------------------------------------
-// 10. a fresh tree is named after the task's title, in whole words
+// 11. a fresh tree is named after the task's title, in whole words
 // ---------------------------------------------------------------------------------------------
 test("a tree is named by the row's title, and the prompt's first sentence names nothing", async (t) => {
   const p = await panel(t);
