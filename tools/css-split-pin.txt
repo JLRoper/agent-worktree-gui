@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3517, split sheets 19, split rules 3435
+# sheets 21, rules 3528, split sheets 19, split rules 3446
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1824,6 +1824,8 @@
 |.tqd-head|font-size:11px;color:#ff9c9c;letter-spacing:.01em;
 |.tqd-question|margin:6px 0 6px;font:calc(var(--q-size,13px) - 0.5px)/1.5 var(--ui);color:var(--q-question);opacity:.78;white-space:pre-wrap;word-break:break-word;max-height:200px;overflow-y:auto;overscroll-behavior:contain;
 |.tqd-when|font-size:10px;color:var(--q-note);opacity:.85;
+|.tqu-card|margin:0;
+|.tqu-head|margin:6px 0 0 18px;font-size:10px;color:var(--q-note);letter-spacing:.02em;
 |.turn-approval-away|margin:0 0 4px;
 |.turn-approval-done.is-expired|color:#d8c79a;border-left-color:#6b4d16;background:rgba(107,77,22,.10);
 |.turn-approval-done.is-trace|margin:8px 2px 6px;padding:8px 11px;white-space:normal;overflow:visible;text-overflow:clip;border:1px dashed #6b4d16;border-left:2px solid #6b4d16;border-radius:7px;
@@ -1857,6 +1859,7 @@
 |.turn-question-done.is-closed|margin:8px 0 6px 18px;padding:8px 11px;white-space:normal;overflow:visible;text-overflow:clip;border:1px dashed var(--q-line);border-left:2px solid var(--q-line);border-radius:7px;background:rgba(255,255,255,.03);
 |.turn-question-done.is-quiet|color:var(--dimmer);
 |.turn-question-done|margin:6px 0 2px 18px;padding:3px 9px;font-size:11px;color:var(--q-head);border-left:2px solid var(--q-line);background:rgba(255,255,255,.05);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+|.turn-question-unplaced|margin:0 0 4px;
 |.turn-question.jump|animation:jumpflash var(--flash-ring,1700ms) ease-out;
 |.turn-question|max-width:none;margin:8px 0 6px 18px;border:1px solid var(--q-line);border-radius:8px;background:linear-gradient(180deg,var(--q-bg-a),var(--q-bg-b));box-shadow:0 6px 18px rgba(0,0,0,.35);padding:10px 12px;
 |.turn.compact|padding-bottom:3px;
@@ -1874,6 +1877,7 @@
 |:root.q-tint-sky|--q-line:#33628c;--q-head:#dceeff;--q-question:#f2f8ff;--q-bg-a:rgba(28,44,62,.72);--q-bg-b:rgba(20,32,46,.72);--q-choice-bg:rgba(18,30,42,.55);--q-choice-line:#3d6081;--q-choice-text:#dceeff;--q-choice-hover:#2a4258;--q-choice-hover-line:#5b86ab;--q-choice-on:#2f4d68;--q-choice-on-line:#7fb0d4;--q-accent:#7fb0d4;--q-box:#5b86ab;--q-tick:#dceeff;--q-note:#9dc2dd;
 |:root.q-tint-slate|--q-line:#4a5462;--q-head:#e2e8f0;--q-question:#f2f5f9;--q-bg-a:rgba(34,40,48,.72);--q-bg-b:rgba(24,28,34,.72);--q-choice-bg:rgba(22,26,32,.55);--q-choice-line:#485262;--q-choice-text:#dfe6ee;--q-choice-hover:#333c48;--q-choice-hover-line:#647085;--q-choice-on:#3a4452;--q-choice-on-line:#8a97ab;--q-accent:#8a97ab;--q-box:#647085;--q-tick:#e2e8f0;--q-note:#a3adbb;
 |:root.q-width-set .tqa-head|margin-left:auto;margin-right:auto;max-width:min(var(--q-width,900px),calc(100% - 18px));
+|:root.q-width-set .tqu-head|margin-left:auto;margin-right:auto;max-width:min(var(--q-width,900px),calc(100% - 18px));
 |:root.q-width-set .turn-question-done.is-closed|margin:8px auto 6px;max-width:min(var(--q-width,900px),calc(100% - 18px));
 |:root.q-width-set .turn-question-done|margin:6px auto 2px;max-width:min(var(--q-width,900px),calc(100% - 18px));
 |:root.q-width-set .turn-question|margin:8px auto 6px;max-width:min(var(--q-width,900px),calc(100% - 18px));
@@ -2161,6 +2165,7 @@
 |.ch-pop .ch-reask:hover,.ch-pop .ch-reask:focus-visible|color:#fff3d0;border-color:var(--amber);outline:none;
 |.ch-pop .ch-reask[disabled]|opacity:.55;cursor:progress;
 |.ch-pop .ch-reask|grid-column:1 / -1;justify-self:start;font:600 10px/1.6 var(--mono);color:#ffe6b0;background:#2a2312;border:1px solid #6b551f;border-radius:4px;padding:1px 7px;cursor:pointer;
+|.ch-pop .ch-refusal|grid-column:1 / -1;font:10px/1.5 var(--mono);color:var(--amber);
 |.ch-pop .ch-resize:hover|opacity:1;
 |.ch-pop .ch-resize|position:absolute;right:3px;bottom:3px;z-index:1;width:16px;height:16px;border-radius:2px;cursor:nwse-resize;touch-action:none;opacity:.9;background-image:linear-gradient(135deg,transparent 0 78%,#8b6cf0 78% 90%,transparent 90% 100%),linear-gradient(135deg,transparent 0 52%,#8b6cf0 52% 64%,transparent 64% 100%),linear-gradient(135deg,transparent 0 26%,#8b6cf0 26% 38%,transparent 38% 100%);
 |.ch-pop .ch-retry|margin-left:6px;font:10px/1.6 var(--mono);color:#e7d6ff;background:#241a3c;border:1px solid #4b3a75;border-radius:4px;padding:0 6px;cursor:pointer;
@@ -2176,11 +2181,17 @@
 |.ch-pop .ch-row:focus-visible,.ch-pop .ch-row.is-active|outline:none;border-color:var(--violet);background:#1c1630;
 |.ch-pop .ch-row:hover|background:#182030;border-color:#2f3a4a;
 |.ch-pop .ch-row|display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;box-sizing:border-box;text-align:left;padding:7px 9px;border:1px solid #232a36;border-left:3px solid transparent;border-radius:7px;background:#131820;color:var(--text);font:12px/1.45 var(--ui);cursor:pointer;
+|.ch-pop .ch-sending|grid-column:1 / -1;font:9.5px/1.5 var(--mono);color:var(--dimmer);
 |.ch-pop .ch-shapes[hidden]|display:none;
 |.ch-pop .ch-shapes|flex:none;padding:4px 11px 5px;border-bottom:1px solid #2a2340;background:#120f1d;font:9.5px/1.5 var(--mono);color:#a78ad6;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 |.ch-pop .ch-title|font:600 11.5px/1.4 var(--ui);color:#e7d6ff;
 |.ch-pop .ch-tree|color:#7d8797;
 |.ch-pop .ch-when|grid-column:1 / -1;font:9.5px/1.5 var(--mono);color:var(--dimmer);
+|.ch-pop button.ch-choice.is-any|color:#cbbfe4;background:#191527;border-style:dashed;border-color:#4a3f6b;
+|.ch-pop button.ch-choice:disabled|opacity:.55;cursor:default;
+|.ch-pop button.ch-choice:focus-visible|outline:1px solid #a98bff;outline-offset:1px;
+|.ch-pop button.ch-choice:hover:not(:disabled)|color:#e6dcff;border-color:#6f5bb0;background:#241d3d;
+|.ch-pop button.ch-choice|cursor:pointer;text-align:left;font-family:var(--mono);appearance:none;
 |.ch-pop.is-dragging .ch-head|cursor:grabbing;
 |.ch-pop.is-dragging|user-select:none;
 |.ch-pop.is-resizing|user-select:none;
