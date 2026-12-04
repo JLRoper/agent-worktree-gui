@@ -2801,7 +2801,7 @@ const PREFIX_MOUNTS = [
   // function". A test (test/spawn-check-wiring.test.js) reads every accessor in this file and fails on a second shape.
   {
     prefix: SPAWN_CHECK_PATH,
-    handles: createSpawnCheckRoutes({ assistant, getProjects: () => projectsOf(registry), config, sendJson, authorised }),
+    handles: createSpawnCheckRoutes({ assistant, getProjects: () => projectsOf(registry), config, sendJson, readBody, authorised }),
   },
   // The header search (routes/assistant-search.js): one read over the turns the job store kept, for one assistant
   // or all of them. The Assistant owns the store read and the thread set, the module owns the query's meaning.

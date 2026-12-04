@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>A SPAWN line can be dry-run before it is written - row 933</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1100px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .file{ color:var(--muted); font-size:11.5px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A SPAWN line can be dry-run before it is written, and the token order is the parser's own</h1>
+<p class="sub">agent-worktree-gui, queue row 933. Measured on version <b>1.229.2</b>, cut from <code>34f8fb88</code> (<code>origin/main</code> when this tree was cut), branch <code>20261204_0039_KEY-741984_spawnLineDryRun</code>. A later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>asks, both built</span></div>
+  <div class="card"><b>6</b><span>night refusals in the agreement table</span></div>
+  <div class="card"><b>7 / 7</b><span>new targeted tests pass</span></div>
+  <div class="card"><b>105 / 105</b><span>neighbouring suites pass</span></div>
+</div>
+
+<h2>Why this exists</h2>
+<p>The reader watched a night of refused SPAWN lines. Counted from the journal on 2026-12-04: a missing KIND (twice on row 925), a BUDGET written after the row so <code>BUDGET 5400 agent-worktree-gui</code> was read as a project name, a ROW refusing to cut a second tree while the row owned one (row 1017), a SPAWN IN refused because the tree held two uncommitted files, and a ROW naming a finished task. Not one of those was the work. Every one was the line, and every one was knowable one call earlier. The pre-flight route already answered <code>ok / reason / remedy</code> from the cut's own functions, but it only took a task id and a tree - never the line - so a writer could not test the thing it was about to write.</p>
+
+<h2>Ask 1 - the dry run takes the raw line</h2>
+<p><code>POST /api/assistant/spawn-check { line }</code>, or <code>GET /api/assistant/spawn-check?line=...</code>. The route hands the raw line to <code>Assistant#spawnLineCheck</code> (<span class="file">lib/assistant.js:2201</span>), which reads it with the harvest's own parser and asks the cut's own checks. It starts nothing, writes nothing, cuts nothing: no job, no journal line, no card, no receipt, no branch, no worktree.</p>
+
+<table>
+  <tr><th>Step</th><th>Function it calls</th><th>Where</th></tr>
+  <tr><td>read the line</td><td><code>readSpawnLine</code> over the harvest's <code>parseActions</code>; an unreadable line carries the <code>unparsed</code> sentence the journal records</td><td><span class="file">lib/spawn-line.js:34</span></td></tr>
+  <tr><td>the spec</td><td><code>spawnSpecFromAction</code>, the same mapping the harvest spreads into the cut</td><td><span class="file">lib/assistant/actions.js:257</span></td></tr>
+  <tr><td>KIND, row KIND, phrase, budget, two rows</td><td><code>spawnSpecPrep</code> - the method <code>startSpawn</code> throws from</td><td><span class="file">lib/assistant.js:6038</span> (the cut calls it at 6207)</td></tr>
+  <tr><td>the row, the lane, the project, the campaign, the caps</td><td><code>cutForRow</code> with <code>dryRun: true</code> - the same checks in the same order, returning the refusal instead of journalling, carding and stamping it</td><td><span class="file">lib/assistant.js:1763</span>, exits at 1891</td></tr>
+  <tr><td>the reuse rule</td><td><code>reuseDecision</code> over <code>measureKeyTrees</code> and <code>unfitSentence</code> - the spawner's own functions</td><td><span class="file">lib/spawn-reuse.js:254</span>, 270</td></tr>
+  <tr><td>the IN tree</td><td><code>resolveExistingTarget</code> + <code>spawnCheck</code> (hold, fitness, landed, recorded kind)</td><td><span class="file">lib/assistant.js:2257</span></td></tr>
+  <tr><td>the FROM ref</td><td><code>jobs.namedStartRefOf</code>, the resolver the cut refuses a bad parent with</td><td><span class="file">lib/assistant.js:2293</span></td></tr>
+</table>
+
+<p class="note">The reuse measurement and its fitness sentence were moved into <span class="file">lib/spawn-reuse.js</span> so the spawner (<span class="file">lib/features/spawn.js</span>) and the dry run call one implementation instead of two copies that could word a different obstacle.</p>
+
+<h3>What the dry run does not answer, on purpose</h3>
+<p>Whether the gateway is up, whether the disk can make the tree, and whether a run posts. Those are the world's answers at the cut, not the line's; everything the cut decides from the line and the board is answered. A dry run that probed them would promise a fact about a moment that has not arrived.</p>
+
+<h2>Ask 2 - the token order, one line, from the parser's table</h2>
+<p>The preamble used to print three hand-written SPAWN shapes, and they had already drifted: BUDGET sat between KIND and FROM in one and not the other, which is why <span class="file">test/spawn-from.test.js</span> was red on main before this tree. The slots are now one table, <code>SPAWN_TOKEN_ORDER</code> (<span class="file">lib/assistant/actions.js:112</span>), and the prompt's single shape line is built from it by <code>spawnShapeLine</code> (<span class="file">lib/assistant/actions.js:123</span>) - the sentence the model is told and the loop that reads the tokens are the same list. The line it prints:</p>
+<pre>SPAWN [EPHEMERAL] [AS &lt;phrase&gt;] [KIND &lt;kind&gt;] [BUDGET &lt;seconds&gt;] [&lt;task id&gt;] [ROW &lt;row id&gt;] &lt;project name&gt; | &lt;what the worker should do&gt;
+      (FROM &lt;parent ref&gt; goes where the project name goes, to cut the new tree from that ref; IN &lt;tree&gt; goes there to start in a tree that already stands; the slots stay in this order on either form)</pre>
+<p>Each table row also names its reader (<code>SPAWN_KIND</code>, <code>SPAWN_BUDGET</code>, ...), and the test reads the parser's source to prove every slot it teaches has one.</p>
+
+<h2>The night's refusals, dry run against cut</h2>
+<p>Each case is built in a real git fixture with the real <code>Jobs</code> store and the real <code>Assistant</code>, and the cut side is the real <code>startSpawn</code> on the same line - except where the refusal lives inside the spawner, where it is the real <code>assistantSpawnRun</code>, and the dirty-tree case, which is <code>jobs.create</code>'s own <code>tree_unfit</code> sentence.</p>
+<table>
+  <tr><th>Case</th><th>Dry run says</th><th>Cut side</th><th>Agrees</th></tr>
+  <tr><td>A line with no KIND</td><td><code>kind-missing</code>: "the SPAWN states no KIND ... every SPAWN carries <code>KIND research</code>, <code>KIND implementation</code> or <code>KIND turnover</code>"</td><td><code>startSpawn</code> throws <code>kindMissingRefusal().message</code>, as the refusal line</td><td class="ok">yes, byte for byte</td></tr>
+  <tr><td><code>SPAWN IN &lt;tree&gt; AS x BUDGET 5400 demo</code> (the 05:24 line)</td><td><code>missing</code>: the resolver quotes the whole run of words as the target that does not exist</td><td><code>resolveExistingTarget</code>'s own error, the one the spawner throws</td><td class="ok">yes</td></tr>
+  <tr><td>A ROW that names a finished task</td><td><code>task-done</code>: "#N is done (...) - a finished task is not started again", with the requeue remedy</td><td><code>cutForRow</code>'s row check, thrown as the same sentence</td><td class="ok">yes</td></tr>
+  <tr><td>The ROW rule refusing a second tree (row 1017)</td><td><code>reuse_row_held</code>: "the ROW rule refused to cut a second tree: row #N already had the tree ..., and a live run holds it (job ...)" - with the wait-or-steer remedy</td><td><code>assistantSpawnRun</code>'s own throw from <code>reuseDecision</code></td><td class="ok">yes, the full sentence</td></tr>
+  <tr><td>The assistant cap (row 928)</td><td><code>tree_cap_assistant</code>: the fourth live tree, naming all three holders and the remedy</td><td><code>cutCapCheck</code> inside <code>cutForRow</code></td><td class="ok">yes</td></tr>
+  <tr><td>A SPAWN IN on a dirty tree</td><td><code>tree_dirty</code>: "2 uncommitted files (nobody has committed them ...)"</td><td><code>treeFitnessRefusal</code> - the function <code>jobs.create</code> refuses with</td><td class="ok">yes</td></tr>
+</table>
+<p class="note warnbox">One measured nuance the dry run had to be honest about: a dirty tree with NOTHING committed and no live run is the recovery case (queue row 899) the cut <em>allows</em>. The table's dirty case therefore carries one unlanded commit, which is the shape that refuses.</p>
+
+<h2>Proof</h2>
+<pre>node --test --test-force-exit --test-timeout=120000 test/spawn-line-dry-run.test.js
+  tests 7  pass 7  fail 0        (32.8 s)
+
+node --test test/assistant-director.test.js test/spawn-check.test.js test/spawn-reuse.test.js \
+  test/ephemeral-settle.test.js test/initiatives-notes.test.js test/clarify-owner.test.js \
+  test/clarify-answer-reuse.test.js
+  tests 105  pass 105  fail 0    (191.3 s)
+
+node --test --test-name-pattern="AS before KIND|states no kind|one kind and a line that states another" test/spawn-kind.test.js
+  tests 3  pass 3  fail 0        (44.8 s)
+
+node --test --test-name-pattern="FROM &lt;ref&gt; is read off a SPAWN line" test/spawn-from.test.js
+  tests 1  pass 1  fail 0        (0.4 s)</pre>
+<p>The new file's tests: the preamble's one line and its slot order (<span class="file">test/spawn-line-dry-run.test.js:123</span>), a KIND-less line refused with the cut's own sentence (142), BUDGET before the project parsing (159), a valid line answering ok and starting nothing - queue bytes, job store, journal, worktree list and spawn debt compared before and after (177), the six-case agreement table (202), the POST/GET wire and its 400/403/405 (311), and a non-SPAWN line refused with the shape (351).</p>
+
+<h2>Files</h2>
+<ul>
+  <li><span class="file">lib/spawn-line.js</span> - new: one raw line read by the harvest's parser, with its refusal.</li>
+  <li><span class="file">lib/assistant/actions.js</span> - the token table, the built shape line, and <code>spawnSpecFromAction</code>.</li>
+  <li><span class="file">lib/assistant.js</span> - <code>spawnSpecPrep</code> extracted from <code>startSpawn</code>, <code>cutForRow</code> dry-run exits, <code>spawnLineCheck</code>.</li>
+  <li><span class="file">lib/spawn-reuse.js</span> - <code>measureKeyTrees</code> and <code>unfitSentence</code>, shared with the spawner.</li>
+  <li><span class="file">lib/features/spawn.js</span> - uses the shared measurement.</li>
+  <li><span class="file">routes/assistant-spawn-check.js</span> - the line form (POST body, GET query), the task/tree form unchanged.</li>
+  <li><span class="file">server.js</span> - the route is handed <code>readBody</code>.</li>
+  <li><span class="file">test/spawn-line-dry-run.test.js</span> - new; plus the grammar assertions updated in <span class="file">test/spawn-from.test.js</span>, <span class="file">test/spawn-kind.test.js</span>-adjacent and <span class="file">test/assistant-director.test.js</span>, and the wire message in <span class="file">test/spawn-check.test.js</span>.</li>
+</ul>
+
+<footer>agent-worktree-gui 1.229.2, queue row 933, 2026-12-04. Every sentence quoted above is produced by the function named beside it; the pass counts are the commands as run on this tree.</footer>
+
+</main>
+</body>
+</html>
