@@ -88,6 +88,7 @@ test("the turn text names the question, the answer, and the one thing a new turn
 
 async function stubGateway(t) {
   const bodies = [];
+  const clarifyBodies = [];
   const statuses = new Map(); // run id -> the status `GET /v1/runs/<id>` answers with
   const openStreams = new Set();
   const server = createServer((req, res) => {
@@ -113,9 +114,13 @@ async function stubGateway(t) {
       const id = events[1];
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "close" });
       if (id === "run_1") {
-        res.write(`data: ${JSON.stringify({ event: "tool.started", tool: "clarify", preview: QUESTION, seq: 0 })}\n\n`);
+        // The run's own statement before it parked: exactly what a late answer must carry as its intent.
         res.write(
-          `data: ${JSON.stringify({ event: "clarify.request", prompt_id: PROMPT_ID, question: QUESTION, choices: ["the first", "the second (Recommended)"], multi_select: false, seq: 1 })}\n\n`,
+          `data: ${JSON.stringify({ event: "message.delta", delta: "I will post the comment once you answer.", seq: 0 })}\n\n`,
+        );
+        res.write(`data: ${JSON.stringify({ event: "tool.started", tool: "clarify", preview: QUESTION, seq: 1 })}\n\n`);
+        res.write(
+          `data: ${JSON.stringify({ event: "clarify.request", prompt_id: PROMPT_ID, question: QUESTION, choices: ["the first", "the second (Recommended)"], multi_select: false, seq: 2 })}\n\n`,
         );
       }
       openStreams.add(res);
@@ -125,7 +130,13 @@ async function stubGateway(t) {
     if (one) return json(200, { status: statuses.get(one[1]) || "running", output: "", usage: {} });
     const clarify = /^\/v1\/runs\/([^/]+)\/clarify$/.exec(url.pathname);
     if (clarify && req.method === "POST") {
-      return json(200, { ok: true, prompt_id: PROMPT_ID });
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => {
+        clarifyBodies.push(JSON.parse(raw || "{}"));
+        json(200, { ok: true, prompt_id: PROMPT_ID });
+      });
+      return;
     }
     return json(404, { error: "not found" });
   });
@@ -135,7 +146,7 @@ async function stubGateway(t) {
     server.closeAllConnections?.();
     server.close();
   });
-  return { base, bodies, statuses };
+  return { base, bodies, clarifyBodies, statuses };
 }
 
 const until = async (fn, what, ms = 5000) => {
@@ -175,7 +186,7 @@ async function panel(t) {
     clearTimeout(assistant.persistTimer);
     await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
-  return { dir, jobs, assistant, bodies: gw.bodies, statuses: gw.statuses };
+  return { dir, jobs, assistant, bodies: gw.bodies, clarifyBodies: gw.clarifyBodies, statuses: gw.statuses };
 }
 
 // The card the reader is looking at: a run that asked, and then ENDED (its cap fired, the gateway dropped it, or
@@ -223,10 +234,92 @@ test("an answer to a card whose run ended continues the ASKING thread, not a new
   assert.equal(jobs.list().length, before + 1, "exactly one turn was started");
   assert.equal(bodies.length, postsBefore + 1, "exactly one run was posted");
   assert.equal(bodies[bodies.length - 1].session_id, ASKING_THREAD, "and it was posted AS that session");
-  assert.match(bodies[bodies.length - 1].input, /the reader has answered the question this thread asked/);
+  // A late answer is a RESUME in substance (queue row 927): the prompt starts with the digest the card captured
+  // at ask time, then the question, then the answer. It never re-sends the transcript.
+  assert.match(bodies[bodies.length - 1].input, /resumes work an earlier run started/);
+  assert.match(bodies[bodies.length - 1].input, new RegExp(`thread: ${ASKING_THREAD}`));
+  assert.match(bodies[bodies.length - 1].input, new RegExp(`asking turn: ${asking.id}`));
+  assert.match(bodies[bodies.length - 1].input, /question: /);
   assert.match(bodies[bodies.length - 1].input, /answer: the second/);
+  assert.ok(
+    bodies[bodies.length - 1].input.indexOf("asking turn:") < bodies[bodies.length - 1].input.indexOf("question: "),
+    "the digest comes before the question",
+  );
 
   t.diagnostic(`asking thread ${asking.thread} (run ${asking.runId}) -> answering thread ${answerTurn.thread} (run ${out.runId})`);
+});
+
+test("a card answered after its turn ended keeps its turn id and starts a resume turn carrying the captured context", async (t) => {
+  const p = await panel(t);
+  const asking = await p.jobs.create({
+    prompt: "ROW 927: draft the ticket comment\nread the ticket first",
+    thread: ASKING_THREAD,
+    existing: true,
+    worktree: false,
+    anchorCwd: false,
+    cwd: p.dir,
+    queueRow: 927,
+    title: "A late clarify answer resumes the asking turn",
+  });
+  await until(() => p.jobs.get(asking.id)?.question, "the run to park on its question");
+  const raw = p.jobs.get(asking.id);
+
+  // CAPTURED AT ASK TIME. The card itself carries the thread, the asking turn, the task row, the brief line and
+  // the run's own statement of what the answer was for.
+  assert.equal(raw.question.context.thread, ASKING_THREAD);
+  assert.equal(raw.question.context.turnId, asking.id);
+  assert.deepEqual(raw.question.context.tasks.map((x) => x.id), [927]);
+  assert.match(raw.question.context.tasks[0].title, /A late clarify answer resumes/);
+  assert.match(raw.question.context.brief, /ROW 927: draft the ticket comment/);
+  assert.match(raw.question.context.intent, /I will post the comment once you answer/);
+
+  // The run ends and the turn closes the prompt, exactly as the gateway timeout does.
+  raw.ctrl?.abort();
+  raw.status = "done";
+  raw.finalMessage = "I stopped before posting anything.";
+  p.statuses.set("run_1", "completed");
+  p.jobs.closeQuestion(raw, { why: "timed out" });
+
+  assert.equal(raw.question, null, "the prompt is closed");
+  // THE TURN ID OUTLIVES THE TURN: it is on the card's closed record and on the durable history row.
+  assert.equal(raw.questionDone.jobId, asking.id);
+  assert.equal(raw.questionDone.context.turnId, asking.id);
+  assert.equal(raw.questionDone.context.ended.why, "timed out");
+  assert.match(raw.questionDone.context.ended.finalMessage, /stopped before posting/);
+  const key = p.jobs.clarifyKeyFor(raw);
+  const stored = p.jobs.clarifyHistory.find(key);
+  assert.equal(stored.jobId, asking.id);
+  assert.equal(stored.context.turnId, asking.id);
+  assert.equal(stored.context.ended.why, "timed out");
+
+  const before = p.jobs.list().length;
+  const out = await p.assistant.deliverClarifyAnswer(asking.id, "the second");
+
+  assert.equal(out.ok, true, `the late answer must still land: ${out.error || out.why || ""}`);
+  assert.equal(out.mode, "reply", "a late answer still opens a new turn");
+  const answerTurn = p.jobs.get(out.jobId);
+  assert.ok(answerTurn, "the resume turn exists");
+  assert.equal(answerTurn.thread, ASKING_THREAD, "and it runs on the asking thread");
+  assert.equal(p.jobs.list().length, before + 1, "exactly one turn was started");
+
+  const input = p.bodies[p.bodies.length - 1].input;
+  assert.match(input, /resumes work an earlier run started/, "it says plainly that it is a resume");
+  assert.match(input, new RegExp(`thread: ${ASKING_THREAD}`));
+  assert.match(input, new RegExp(`asking turn: ${asking.id}`));
+  assert.match(input, /task: #927 A late clarify answer resumes the asking turn/);
+  assert.match(input, /brief: ROW 927: draft the ticket comment/);
+  assert.match(input, /it was about to: I will post the comment once you answer/);
+  assert.match(input, /it ended: done, timed out/);
+  assert.match(input, /final message: I stopped before posting anything/);
+  assert.ok(input.indexOf("asking turn:") < input.indexOf("question: "), "the digest comes before the question");
+  assert.ok(input.indexOf("question: ") < input.indexOf("answer: the second"), "the answer comes after the question");
+  assert.ok(!input.includes("[the reader has answered"), "the old bare-question shape is gone");
+
+  // The answer is recorded, and the row still names the ASKING turn, not the reply that answered it.
+  const answered = p.jobs.clarifyHistory.find(key);
+  assert.equal(answered.status, "answered");
+  assert.equal(answered.jobId, asking.id, "the card keeps its turn id after the turn ends");
+  t.diagnostic(`late answer for ${asking.id} resumed as ${answerTurn.id} in ${answerTurn.thread}`);
 });
 
 test("an answer to a LIVE parked run resumes that run and starts no turn at all", async (t) => {
@@ -242,6 +335,12 @@ test("an answer to a LIVE parked run resumes that run and starts no turn at all"
   assert.equal(out.thread, ASKING_THREAD);
   assert.equal(p.jobs.list().length, before, "no turn was started: the parked run carries on");
   assert.equal(p.jobs.get(asking.id).thread, ASKING_THREAD, "the card's own thread is untouched");
+  // UNCHANGED for a card answered while parked: the digest is never posted to the parked run, which reads the
+  // literal answer on its own control call.
+  const postedAnswers = p.clarifyBodies.filter((b) => b && typeof b.answer === "string");
+  assert.equal(postedAnswers.length, 1, `the parked run took the answer through the clarify route: ${JSON.stringify(p.clarifyBodies)}`);
+  assert.equal(postedAnswers[0].answer, "the second");
+  assert.ok(!JSON.stringify(postedAnswers[0]).includes("resumes work an earlier run started"));
   t.diagnostic(`resumed thread ${out.thread} run ${out.runId} - no new turn`);
 });
 
