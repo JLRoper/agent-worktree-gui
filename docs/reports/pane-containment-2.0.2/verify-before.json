@@ -1,0 +1,400 @@
+{
+  "at": "2026-12-04T11:21:13.347Z",
+  "base": "http://127.0.0.1:7331",
+  "serve": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\ebbe9619\\base-2.0.1",
+  "version": "2.0.1",
+  "checks": [
+    {
+      "ok": true,
+      "label": "the pane draws its transcript card",
+      "detail": "5 turn(s), card 747px"
+    },
+    {
+      "ok": false,
+      "label": "every transcript card is contained and content-visibility: auto",
+      "detail": "0/5 cards, none / visible / none"
+    },
+    {
+      "ok": true,
+      "label": "every contained card still draws its box and its text",
+      "detail": "53px/360 chars, 58px/379 chars, 58px/407 chars, 58px/332 chars, 1402px/4346 chars"
+    },
+    {
+      "ok": true,
+      "label": "the transcript still scrolls",
+      "detail": "scrollTop 0 to 1153"
+    },
+    {
+      "ok": true,
+      "label": "the composer stays sticky at the scroller's foot",
+      "detail": "sticky bottom 0px, gap 0px, 165px tall"
+    },
+    {
+      "ok": true,
+      "label": "the float header still draws",
+      "detail": "479 by 37"
+    },
+    {
+      "ok": true,
+      "label": "200 keystrokes reach the box",
+      "detail": "200 input events"
+    },
+    {
+      "ok": true,
+      "label": "p95 keydown-to-paint stays under 25 ms",
+      "detail": "p95 15.37 ms, p50 8.63 ms"
+    },
+    {
+      "ok": true,
+      "label": "no forced layout read per keystroke",
+      "detail": "0.95 box reads per key ({\"rect\":114,\"scrollH\":38,\"clientH\":38,\"offsetH\":0,\"computed\":1,\"inputs\":200})"
+    },
+    {
+      "ok": true,
+      "label": "at most one layout pass per keystroke (plus the page's own)",
+      "detail": "209 layouts for 200 keys"
+    },
+    {
+      "ok": true,
+      "label": "no task over 500 ms inside the burst",
+      "detail": "2 task(s) over 16 ms, none over 500"
+    },
+    {
+      "ok": true,
+      "label": "the page raised no error",
+      "detail": "0 page errors"
+    },
+    {
+      "ok": true,
+      "label": "the keyboard never sent anything",
+      "detail": "0 POST(s)"
+    }
+  ],
+  "failures": 1,
+  "errors": [],
+  "paused": true,
+  "card": {
+    "pane": "as-chat",
+    "jobH": 747,
+    "turns": 5,
+    "body": {
+      "h": 671,
+      "scrollTop": 1153,
+      "scrollHeight": 1824,
+      "clientHeight": 671
+    },
+    "open": [
+      {
+        "h": 1402,
+        "text": 4346
+      }
+    ]
+  },
+  "contained": [
+    {
+      "contain": "none",
+      "cv": "visible",
+      "size": "none"
+    },
+    {
+      "contain": "none",
+      "cv": "visible",
+      "size": "none"
+    },
+    {
+      "contain": "none",
+      "cv": "visible",
+      "size": "none"
+    },
+    {
+      "contain": "none",
+      "cv": "visible",
+      "size": "none"
+    },
+    {
+      "contain": "none",
+      "cv": "visible",
+      "size": "none"
+    }
+  ],
+  "boxes": [
+    {
+      "cls": "turn folded",
+      "h": 53,
+      "text": 360
+    },
+    {
+      "cls": "turn folded",
+      "h": 58,
+      "text": 379
+    },
+    {
+      "cls": "turn folded",
+      "h": 58,
+      "text": 407
+    },
+    {
+      "cls": "turn folded",
+      "h": 58,
+      "text": 332
+    },
+    {
+      "cls": "turn is-slack",
+      "h": 1402,
+      "text": 4346
+    }
+  ],
+  "still": {
+    "scrolled": true,
+    "at0": 0,
+    "atEnd": 1153,
+    "composer": {
+      "position": "sticky",
+      "bottom": "0px",
+      "gap": 0,
+      "h": 165
+    },
+    "header": {
+      "h": 37,
+      "w": 479,
+      "visible": true
+    }
+  },
+  "burst": {
+    "keys": 200,
+    "paintStart": [
+      11.092,
+      6.543,
+      7.007,
+      10.474,
+      7.895,
+      3.874,
+      14.114,
+      11.62,
+      8.75,
+      6.377,
+      3.542,
+      11.828,
+      9.736,
+      7.981,
+      6.054,
+      4.019,
+      2.398,
+      15.37,
+      13.605,
+      11.875,
+      10.464,
+      8.47,
+      6.543,
+      3.855,
+      11.407,
+      9.288,
+      7.242,
+      5.35,
+      3.855,
+      2.394,
+      15.763,
+      13.291,
+      11.569,
+      10.251,
+      8.655,
+      7.183,
+      5.447,
+      3.652,
+      1.959,
+      14.476,
+      12.583,
+      10.728,
+      8.838,
+      7.168,
+      5.188,
+      3.678,
+      2.477,
+      15.743,
+      13.911,
+      12.489,
+      9.68,
+      6.941,
+      3.299,
+      12.265,
+      10.16,
+      7.155,
+      4.158,
+      2.382,
+      15.318,
+      13.122,
+      10.9,
+      9.009,
+      7.254,
+      4.8,
+      2.861,
+      13.272,
+      10.625,
+      8.49,
+      6.644,
+      4.97,
+      2.529,
+      12.339,
+      9.52,
+      7.021,
+      5.344,
+      3.659,
+      2.065,
+      16.557,
+      14.172,
+      12.531,
+      10.988,
+      9.23,
+      7.332,
+      5.815,
+      4.265,
+      2.953,
+      13.18,
+      11.249,
+      9.789,
+      8.273,
+      6.874,
+      5.45,
+      4.072,
+      2.474,
+      13.127,
+      10.957,
+      9.542,
+      7.896,
+      6.445,
+      5.016,
+      3.832,
+      2.308,
+      14.712,
+      13.018,
+      11.65,
+      10.52,
+      9.115,
+      7.542,
+      6.017,
+      4.404,
+      2.471,
+      13.941,
+      12.033,
+      9.708,
+      7.846,
+      5.946,
+      3.868,
+      15.896,
+      13.428,
+      11.509,
+      9.99,
+      8.089,
+      6.254,
+      3.296,
+      15.385,
+      12.756,
+      9.986,
+      16.53,
+      9.815,
+      23.502,
+      15.734,
+      8.749,
+      11.444,
+      6.133,
+      11.504,
+      8.632,
+      3.122,
+      14.662,
+      11.367,
+      7.646,
+      4.521,
+      14.441,
+      11.758,
+      8.811,
+      6.798,
+      4.704,
+      2.881,
+      12.512,
+      10.04,
+      7.946,
+      6.227,
+      3.859,
+      16.48,
+      14.238,
+      12.264,
+      10.506,
+      8.727,
+      7.098,
+      5.757,
+      3.979,
+      2.533,
+      13.219,
+      11.141,
+      9.506,
+      7.701,
+      6.006,
+      4.302,
+      2.549,
+      14.986,
+      12.654,
+      10.855,
+      9.398,
+      8.035,
+      5.787,
+      4.413,
+      2.83,
+      14.642,
+      11.965,
+      10.349,
+      8.703,
+      6.97,
+      5.303,
+      2.669,
+      13.56,
+      9.93,
+      6.429,
+      4.7,
+      3.01,
+      12.041,
+      9.396,
+      7.665,
+      5.931,
+      4.236,
+      2.202,
+      8.9,
+      6.312,
+      4.431,
+      2.805,
+      14.952,
+      12.935
+    ],
+    "paintP95": 15.37,
+    "paintP50": 8.63,
+    "paintFrameP95": 1.81,
+    "paintTotalMs": 78.86,
+    "tasks": [
+      {
+        "ms": 38.16,
+        "fn": null,
+        "url": "/board/anchor.js",
+        "line": 890,
+        "event": null
+      },
+      {
+        "ms": 21.55,
+        "fn": null,
+        "url": "/board/anchor.js",
+        "line": 890,
+        "event": null
+      }
+    ],
+    "inputs": 200,
+    "reads": {
+      "rect": 114,
+      "scrollH": 38,
+      "clientH": 38,
+      "offsetH": 0,
+      "computed": 1,
+      "inputs": 200
+    },
+    "readsPerKey": 0.955,
+    "layoutCount": 209
+  },
+  "posts": []
+}

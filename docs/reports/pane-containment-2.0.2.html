@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Containing the assistant pane's cards: a keystroke no longer repaints the transcript - 2.0.2</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  .bars{ display:grid; grid-template-columns:120px 1fr 90px; gap:8px 10px; align-items:center; font-size:13px; margin:12px 0; }
+  .bars .bar{ height:16px; background:#2b3340; border-radius:3px; overflow:hidden; }
+  .bars .bar i{ display:block; height:100%; background:var(--accent); }
+  .bars .bar.is-bad i{ background:#8a6b4a; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Containing the assistant pane's cards: a keystroke no longer repaints the transcript</h1>
+<p class="sub">
+agent-worktree-gui, 2026-12-04. Base: main at <b>2.0.1</b> (<code>0b3483d7</code>), served with
+<code>--serve</code> from a <code>git archive</code>. After: this tree, the <b>2.0.2</b> landing, containment commit
+<code>a7490d44</code>, served the same way. Both halves measured on the reader's live panel at
+<code>127.0.0.1:7331</code> (semver 1.233.0, build <code>1a0378568e41</code>: its API and data answered live, the page's
+static files came from the checkout named). The pane is <code>panel-assistant-r3</code> in the docked Chat sub-pane
+(<code>#as-chat</code>), 5 cards on the page, 209 to 254 DOM nodes across the windows. 200 keys per burst,
+<code>delay 0</code>, viewport 1760x1000. Raw JSON is in <code>docs/reports/pane-containment-2.0.2/</code>; every figure
+below is a read-back from <code>tools/measure-pane-containment.mjs</code> or
+<code>tools/verify-pane-containment.mjs</code>.
+</p>
+
+<div class="cards">
+  <div class="card"><b>89.16 to 49.81&nbsp;ms</b><span>paint per 200-key burst, median of 3 controlled pairs (-44%)</span></div>
+  <div class="card"><b>2.65 to 1.64&nbsp;ms</b><span>paint per frame p95 (-38%), contained lower in 3 of 3 pairs</span></div>
+  <div class="card"><b>10.0-13.4 to 1.5-1.9&nbsp;ms</b><span>the burst's worst paint frame, base vs contained (254-node page)</span></div>
+  <div class="card"><b>0.84 to 0.85</b><span>forced layout reads per keystroke, unchanged (row 934's floor)</span></div>
+  <div class="card"><b>3 of 3</b><span>pairs where the contained burst painted less than the same page uncontained</span></div>
+  <div class="card"><b>13 / 13</b><span>gate checks here; 2.0.1 fails the containment check at 0 of 5 cards</span></div>
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p>
+Row 934 removed the keystroke's own cost: the measured bursts read <b>0.84 to 0.85 forced box reads per key</b>,
+p95 keydown-to-paint <b>14.7 to 15.9&nbsp;ms</b> (the display's own frame floor), and no task over 16&nbsp;ms in the clean
+runs. What was left is the repaint. The docked Chat pane is one paint layer, and the composer growing inside it repainted
+the transcript above. Each turn in the pane's transcript is now its own layout and paint box
+(<code>contain: layout paint style</code>) and an offscreen card is skipped instead of painted
+(<code>content-visibility: auto</code>, <code>contain-intrinsic-size: auto 56px</code>). In a controlled within-page A/B,
+where the rule alone is toggled off and on under the same five cards and the same 254-node transcript, the total paint a
+200-key burst causes fell from a median <b>89.16 to 49.81&nbsp;ms</b> (-44%, contained lower in 3 of 3 pairs) and the
+paint per frame p95 from <b>2.65 to 1.64&nbsp;ms</b> (-38%, 3 of 3). The layout pass did not move: median
+<b>77.32 to 76.29&nbsp;ms</b> (-1.3%, the direction flips between pairs), because a contenteditable key still lays the
+document out once; the cards are simply no longer dirtied or repainted with it. p95 keydown-to-paint stays at
+<b>14.7 to 15.9&nbsp;ms</b>, and the composer, the float header and the transcript's scrolling all behave exactly as they
+did.
+</p>
+
+<h2>What was measured, and how</h2>
+<table>
+  <tr><th>item</th><th>instrument</th></tr>
+  <tr><td>keydown to paint</td><td>CDP <code>Tracing</code> with <code>devtools.timeline</code>: the renderer <code>EventDispatch</code> of type <code>keydown</code> to the first <code>Paint</code> of its frame. A blank page floors this at about 15.4&nbsp;ms on the same instrument, so 14.7 to 15.9 is "the next frame starts", not a page cost.</td></tr>
+  <tr><td>paint work</td><td>every renderer <code>Paint</code> event in the burst: count, total duration, per-frame p50/p95/max. A controlled pair toggles the containment rule with an injected <code>html.pane-contain-off</code> class, so both halves are the same page, the same cards and the same transcript.</td></tr>
+  <tr><td>layout work</td><td>every <code>Layout</code> event: count, duration, <code>beginData.totalObjects</code> and <code>dirtyObjects</code>; plus <code>Performance.getMetrics</code> <code>LayoutCount</code> for the same window.</td></tr>
+  <tr><td>forced layout reads per key</td><td>page-side wrappers on <code>Element.prototype.getBoundingClientRect</code>, the <code>scrollHeight</code>/<code>clientHeight</code>/<code>offsetHeight</code> getters and <code>getComputedStyle</code>, reset per burst.</td></tr>
+  <tr><td>long tasks</td><td><code>RunTask</code> over 16&nbsp;ms on the renderer main thread with the largest contained <code>EventDispatch</code> and <code>FunctionCall</code> that carries a URL; tasks over 50&nbsp;ms are listed with their stack in the raw JSON.</td></tr>
+  <tr><td>containment applied</td><td>computed <code>contain</code>, <code>content-visibility</code> and <code>contain-intrinsic-size</code> on every <code>.job-body &gt; .turn</code> in the pane.</td></tr>
+  <tr><td>nothing sent</td><td>every route that could send, queue or steer is held by the harness (<code>/api/agents/reply</code>, <code>/api/assistant/say</code>, <code>/api/jobs/steer</code>, <code>/api/held-replies</code>, answered after 300&nbsp;ms with a 500); the page's own stream is paused through its Pause control; the burst is letters only, never Enter.</td></tr>
+</table>
+
+<h2>The verdict: what moved, and what did not</h2>
+<p>
+Three controlled pairs on the 254-node page. "Off" is the same page with the containment rule overridden
+(<code>contain: none; content-visibility: visible; contain-intrinsic-size: none</code>); "on" is the shipped rule. Every
+other line of CSS is identical, and the pair order alternates so the second half of a pair is not always the warmer one.
+</p>
+<table>
+  <tr><th>metric, 200-key burst</th><th>verdict</th><th>the number that decides it</th></tr>
+  <tr><td>paint work per burst (sum of Paint dur)</td><td class="ok">real, 3 of 3 pairs</td><td>off 263.17 / 46.95 / 89.16&nbsp;ms, <b>median 89.16</b>; on 62.50 / 33.11 / 49.81&nbsp;ms, <b>median 49.81</b> (-44%)</td></tr>
+  <tr><td>paint per frame, p95</td><td class="ok">real, 3 of 3 pairs</td><td>off 4.59 / 1.83 / 2.65&nbsp;ms, <b>median 2.65</b>; on 2.10 / 1.49 / 1.64&nbsp;ms, <b>median 1.64</b> (-38%)</td></tr>
+  <tr><td>paint per frame, max (the tail)</td><td class="warn">direction, not a verdict</td><td>off 77.77 / 8.36 / 2.13&nbsp;ms; on 2.51 / 3.56 / 1.52&nbsp;ms. The 77.77 is a 1,703&nbsp;ms background keypress task at <code>public/board/anchor.js:885</code>, not the composer's handler; the base build's own tail on the same page was 13.43 and 10.02&nbsp;ms.</td></tr>
+  <tr><td>layout work per burst</td><td class="warn">noise</td><td>off 77.32 / 71.60 / 86.33&nbsp;ms, median 77.32; on 83.41 / 60.38 / 76.29&nbsp;ms, median 76.29 (-1.3%, one pair higher, two lower)</td></tr>
+  <tr><td>layout passes per burst</td><td class="warn">unchanged</td><td>off 206 / 202 / 204; on 202 / 200 / 200. One pass per key, as row 934 left it.</td></tr>
+  <tr><td>p95 keydown-to-paint</td><td class="warn">unchanged</td><td>off 15.87 / 15.58 / 15.57&nbsp;ms; on 15.54 / 14.88 / 14.88&nbsp;ms</td></tr>
+  <tr><td>forced layout reads per key</td><td class="warn">unchanged</td><td>0.84 on the base build, 0.85 here (<code>rect</code> 0.42 to 0.57, <code>scrollHeight</code>/<code>clientHeight</code> 0.14 to 0.19 each, <code>getComputedStyle</code> 0.005 to 0.01)</td></tr>
+  <tr><td>tasks over 16&nbsp;ms</td><td class="warn">direction only</td><td>off 8 / 0 / 4; on 2 / 0 / 0. All are the page's background work (anchor touches, subagent roster, a console row refresh), named in the raw JSON, not the input handler.</td></tr>
+</table>
+
+<div class="bars">
+  <span>paint, off</span><span class="bar is-bad"><i style="width:100%"></i></span><span>89.16 ms</span>
+  <span>paint, on</span><span class="bar"><i style="width:56%"></i></span><span>49.81 ms</span>
+  <span>frame p95, off</span><span class="bar is-bad"><i style="width:100%"></i></span><span>2.65 ms</span>
+  <span>frame p95, on</span><span class="bar"><i style="width:62%"></i></span><span>1.64 ms</span>
+</div>
+
+<h3>The build-to-build column, for completeness</h3>
+<table>
+  <tr><th>window</th><th>2.0.1 (base)</th><th>2.0.2 (this tree)</th></tr>
+  <tr><td>pane nodes / cards</td><td>254 / 5 (median window)</td><td>209 / 5 (clean window)</td></tr>
+  <tr><td>p95 keydown-to-paint</td><td>14.67 / 14.86 / 15.60&nbsp;ms</td><td>14.67 / 14.70 / 14.93&nbsp;ms</td></tr>
+  <tr><td>paint per burst</td><td>56.12 / 66.37 / 82.61&nbsp;ms</td><td>32.09&nbsp;ms in the clean run (the other two runs carry the panel's background paints)</td></tr>
+  <tr><td>paint per frame max</td><td>10.02 / 13.43 / 2.88&nbsp;ms</td><td>1.51 / 1.68 / 1.86&nbsp;ms</td></tr>
+  <tr><td>layouts per burst</td><td>202 / 202 / 205</td><td>200 / 202 / 203</td></tr>
+  <tr><td>layout per burst</td><td>57.84 / 80.55 / 81.57&nbsp;ms</td><td>49.40 / 58.07 / 59.12&nbsp;ms</td></tr>
+  <tr><td>tasks over 16&nbsp;ms</td><td>1 / 1 / 3</td><td>0 / 0 / 0 in the clean run</td></tr>
+</table>
+<p class="sub">
+The two columns are different snapshots of a live transcript (254 vs 209 nodes), so this table is the build's own reading,
+not an A/B. The controlled pairs above are the A/B; the base and after rows here only say that nothing regressed.
+</p>
+
+<h2>Where the rule is, and why it is scoped that way</h2>
+<p>
+The rule is <code>public/console-turns.css:17</code> (comment) and <code>:25-29</code>:
+</p>
+<pre>.as-subpane[data-subpane="chat"] &gt; .job &gt; .job-body &gt; .turn {
+  contain: layout paint style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}</pre>
+<ul>
+  <li><b>Scoped to the pane's transcript.</b> The board's cards, a maximized console and a subagent console draw the same
+  <code>.turn</code> inside a different <code>.job-body</code> and keep the layout they had. <code>test/pane-containment.test.js</code>
+  fails if the global <code>.turn</code> rule ever grows containment.</li>
+  <li><b>No restyle.</b> The rule declares only containment. The test also fails on any <code>display</code>,
+  <code>flex</code>, <code>height</code>, <code>margin</code>, <code>padding</code>, <code>border</code>,
+  <code>background</code>, <code>color</code>, <code>font</code>, <code>box-shadow</code> or <code>overflow</code> in it.</li>
+  <li><b>The scroller and the composer are untouched.</b> <code>public/blocks.css:166</code> keeps the transcript's
+  <code>display: flex; overflow: auto</code>; <code>public/pipeline.css:72</code> keeps
+  <code>position: sticky; bottom: 0</code> on <code>.reply</code>. The composer is a sibling of the cards, never inside
+  one, so containment cannot clip it.</li>
+  <li><b>56px</b> is the measured height of a folded card (53 to 58&nbsp;px in this pane); <code>auto</code> remembers
+  the size a card last drew at, so the scrollbar settles after the first paint instead of jumping.</li>
+</ul>
+
+<h2>The gate, red on the base and green here</h2>
+<p>
+<code>tools/verify-pane-containment.mjs</code> drives the real pane in headless Chromium, checks the computed containment
+on every card, then checks that every card still draws its box and its text, the transcript still scrolls, the composer
+is still sticky at the scroller's foot, the float header still draws, 200 keys reach the box, p95 stays under 25&nbsp;ms,
+the per-key box reads stay under 1.5, and no task over 500&nbsp;ms runs inside the burst. It exits 1 on failure.
+</p>
+<table>
+  <tr><th>run</th><th>result</th><th>the deciding line</th></tr>
+  <tr><td>2.0.1, <code>--serve</code> the base export</td><td class="bad">FAIL, 12/13</td><td><code>FAIL every transcript card is contained and content-visibility: auto: 0/5 cards, none / visible / none</code></td></tr>
+  <tr><td>2.0.2, <code>--serve .</code></td><td class="ok">PASS, 13/13</td><td><code>PASS every transcript card is contained and content-visibility: auto: 5/5 cards, content / auto / auto 56px</code></td></tr>
+</table>
+<p>
+The base's 12 other checks pass, including the scroll, the composer and the header: the gate's red is the containment
+itself, which is exactly what the base cannot carry. Raw output is in <code>verify-before.json</code> and
+<code>verify-after.json</code>.
+</p>
+
+<h2>What still draws and still scrolls</h2>
+<table>
+  <tr><th>surface</th><th>check</th><th>result</th></tr>
+  <tr><td>sticky composer</td><td>gate, at the scroller's end</td><td class="ok">sticky, <code>bottom: 0px</code>, gap to the scroller's foot 0&nbsp;px, 165&nbsp;px tall</td></tr>
+  <tr><td>float header</td><td>gate; <code>tools/verify-assistant-float-header.mjs</code></td><td class="ok">479 by 37&nbsp;px in the gate; the header gate printed 187 checks, 0 failed</td></tr>
+  <tr><td>transcript scrolls</td><td>gate, 0 to the end and back</td><td class="ok">scrollTop 0 to 1225, and the cards keep their 53, 58, 58, 58, 1474&nbsp;px boxes with their text</td></tr>
+  <tr><td>clarify dock and its card</td><td><code>tools/verify-clarify-pane.mjs</code></td><td class="ok">63/69 on the base and 63/69 here, the same six pre-existing failures on both; every draw, choice, fold and scroll-into-view check that passes on the base passes here</td></tr>
+  <tr><td>static rule / scope</td><td><code>node --test test/pane-containment.test.js</code></td><td class="ok">4/4</td></tr>
+  <tr><td>focused suite</td><td><code>npm run test:changed</code></td><td class="ok">2 files, 16 tests, 0 failed</td></tr>
+  <tr><td>project gate</td><td><code>npm run verify:row-chips</code></td><td class="ok">101 checks, 0 failed</td></tr>
+</table>
+<p>
+The clarify harness's six failures are about the question's choice text and the run's source markers, and they are
+identical on 2.0.1 and on this tree: this row changed none of them. Its draw-and-scroll claims for the question and the
+approval - the box is in the turn, every choice is drawn, a folded turn still carries it, an off-page question is pinned
+and named, the dock still draws its own approval - all pass on both.
+</p>
+
+<h2>What this report cannot claim</h2>
+<ul>
+  <li><b>No card was actually skipped in these windows.</b> The live page holds 5 cards, and at the foot of the scroller
+  the four folded cards above are 600 to 850&nbsp;px away, inside Chromium's proximity margin for
+  <code>content-visibility: auto</code>: the DOM's <code>contentvisibilityautostatechange</code> events stayed
+  <code>skipped: false</code>. The declaration is in place for a transcript long enough to leave that margin; on this
+  five-card page the measured win comes from the layout and paint containment of the cards, not from a skipped card.</li>
+  <li><b>The live transcript drifted between sessions.</b> The pane moved from 254 to 209 DOM nodes while the runs were
+  taken (new turns landed, one was folded another way). The build-to-build table above names each snapshot; the controlled
+  pairs are the numbers that decide the change.</li>
+  <li><b>The host is shared.</b> Other agents' runs and the panel's own scans landed 19 to 1,703&nbsp;ms tasks inside some
+  windows, including a 77.77&nbsp;ms paint in one "off" run. They are listed by function and <code>file:line</code> in
+  the raw JSON rather than hidden, and the medians above are the decision numbers.</li>
+  <li><b>Layout is not reduced, and this row did not try to reduce it.</b> A contenteditable key still asks the browser
+  for one layout pass (about 0.3 to 0.4&nbsp;ms per key here); what changed is that the pane's cards are no longer part of
+  the paint invalidation a composer growth causes.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<pre># the base reading (must fail the containment check)
+git archive origin/main | tar -x -C &lt;scratch&gt;/base-2.0.1
+node tools/verify-pane-containment.mjs --serve &lt;scratch&gt;/base-2.0.1 --pane as-chat --json verify-before.json
+
+# this tree (must pass)
+node tools/verify-pane-containment.mjs --serve . --pane as-chat --json verify-after.json
+
+# the numbers, including the controlled pairs
+node tools/measure-pane-containment.mjs --serve . --pane as-chat --runs 3 --json measure-after.json
+node tools/measure-pane-containment.mjs --serve . --pane as-chat --runs 6 --toggle --json measure-toggle-pairs.json</pre>
+
+<footer>
+  agent-worktree-gui 2.0.2, measured 2026-12-04 against main at 2.0.1. The report is frozen at the version it measured;
+  a later main is a new report, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
