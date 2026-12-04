@@ -259,18 +259,17 @@ test("the night's refusals agree between the dry run and the cut", async (t) => 
   //     cut side is `startSpawn`'s own throw.
   cases.push(await (async () => {
     const row = p.assistant.queueMutate("assistant-1", "add", { title: "the fourth tree" }).task;
-    const made = [];
-    for (let i = 1; i <= 3; i += 1) {
+    for (let i = 1; i <= 4; i += 1) {
       const at = slash(path.join(p.dir, "trees", `live-${i}-bbbb22`));
-      made.push(at);
       p.jobs.jobs.set(`job-live-${i}`, { id: `job-live-${i}`, thread: `wtgui-live-${i}`, status: "running", cwd: at, worktreePath: at, branch: `wtgui/live-${i}-bbbb22`, assistantId: "assistant-1", prompt: `live work ${i}`, lines: [], origin: { kind: "assistant-spawn" } });
     }
-    const line = `SPAWN ROW ${row.id} KIND research demo | the fourth piece of work`;
+    const line = `SPAWN ROW ${row.id} KIND research demo | the fifth piece of work`;
     const dry = await p.assistant.spawnLineCheck({ line });
     assert.equal(dry.code, "tree_cap_assistant", `the assistant cap answered: ${JSON.stringify(dry)}`);
+    assert.match(dry.reason, /4 live trees per assistant/, "the sentence names the reader's number");
     const cut = await cutFor(p, line);
     assert.equal(cut.reason, dry.reason, "cutForRow refuses with the sentence the dry run reported");
-    for (let i = 1; i <= 3; i += 1) p.jobs.jobs.delete(`job-live-${i}`);
+    for (let i = 1; i <= 4; i += 1) p.jobs.jobs.delete(`job-live-${i}`);
     return { name: "the assistant cap", dry, cut: cut.reason, code: "tree_cap_assistant" };
   })());
 

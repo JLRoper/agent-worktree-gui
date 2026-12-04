@@ -1,4 +1,4 @@
-// THE TREE CAPS: three live children of one turnover branch, and three live trees for one assistant.
+// THE TREE CAPS: three live children of one turnover branch, and four live trees for one assistant.
 //
 // Measured on this board: a turnover branch accumulated children faster than any of them landed, and one assistant
 // held so many live trees that every new cut made the queue harder to read than the work it carried. The rule here is
@@ -165,20 +165,21 @@ test("item caps: two children are not saturated, so the third cut still cuts", a
 
 // ---- the assistant cap ------------------------------------------------------------------------
 
-test("item caps: a fourth live tree for one assistant is refused by name, with the trees it holds", async (t) => {
+test("item caps: a fifth live tree for one assistant is refused by name, with the trees it holds", async (t) => {
   const fx = fixture(t);
   const held = [
     liveChild(fx, { name: "a-aaaa11", parent: "main", thread: "t-own-1", runId: "run_own_1" }),
     liveChild(fx, { name: "b-bbbb22", parent: "main", thread: "t-own-2", runId: "run_own_2" }),
     liveChild(fx, { name: "c-cccc33", parent: "main", thread: "t-own-3", runId: "run_own_3" }),
+    liveChild(fx, { name: "d-dddd44", parent: "main", thread: "t-own-4", runId: "run_own_4" }),
   ];
-  const added = fx.task({ title: "the fourth tree for one assistant" });
+  const added = fx.task({ title: "the fifth tree for one assistant" });
 
   await assert.rejects(
     () => fx.assistant.startSpawn({ target: "demo", kind: "research", prompt: brief, taskId: added.id }, { source: "assistant" }),
     (err) => {
       assert.equal(err.code, "spawn-lane", "the cap refuses through the lane's own path");
-      assert.match(err.message, /three live trees per assistant/, "the refusal names the cap that fired");
+      assert.match(err.message, /4 live trees per assistant/, "the refusal names the cap that fired");
       assert.match(err.message, /assistant-1/, "and the assistant it is saturated for");
       for (const child of held) {
         assert.ok(err.message.includes(child.tree), `the held tree ${child.tree} is listed`);
@@ -233,6 +234,7 @@ test("item caps: the tree a row already records is a reuse, so it is not counted
     liveChild(fx, { name: "a-aaaa11", parent: "main", thread: "t-own-1", runId: "run_own_1" }),
     liveChild(fx, { name: "b-bbbb22", parent: "main", thread: "t-own-2", runId: "run_own_2" }),
     liveChild(fx, { name: "c-cccc33", parent: "main", thread: "t-own-3", runId: "run_own_3" }),
+    liveChild(fx, { name: "d-dddd44", parent: "main", thread: "t-own-4", runId: "run_own_4" }),
   ];
   const added = fx.task({ title: "the row whose tree already stands" });
   // The queue write a link makes: the row records the tree its work is in. The spawner would REUSE it (the ROW rule),
@@ -251,8 +253,8 @@ test("item caps: the tree a row already records is a reuse, so it is not counted
 
 // ---- the constants are the reader's numbers ----------------------------------------------------
 
-test("item caps: the caps are three and three, exported so a card can quote them", () => {
+test("item caps: the caps are three and four, exported so a card can quote them", () => {
   assert.equal(TREE_CAP_PER_BRANCH, 3);
-  assert.equal(TREE_CAP_PER_ASSISTANT, 3);
+  assert.equal(TREE_CAP_PER_ASSISTANT, 4);
   assert.equal(CHECK_CAP, "cap");
 });
