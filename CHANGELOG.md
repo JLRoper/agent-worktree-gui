@@ -4,16 +4,43 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.5.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.6.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-965 releases from v0.1.0 (2026-10-20) to v2.5.4 (2026-12-04), 3376 commits between the tags. Every release is anchored by an
+967 releases from v0.1.0 (2026-10-20) to v2.6.0 (2026-12-04), 3383 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.6.0 — 2026-12-04 · 3 commits
+
+[`784fef3`](https://github.com/JLRoper/agent-worktree-gui/commit/784fef3c81b8f98c7926ec7a52259b3323d1c96f) · [compare v2.5.5...v2.6.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.5...v2.6.0)
+
+### Docs & tests
+
+- docs: the fixture clock report names the version its landing carries ([`f3e5071`](https://github.com/JLRoper/agent-worktree-gui/commit/f3e50712afb479501cc71a47704ed34a381b2c49))
+
+### Other
+
+- clarify: a settled card answers from the popup as a reply on its thread ([`568bf29`](https://github.com/JLRoper/agent-worktree-gui/commit/568bf299634e2f1752ba74bb2d8d42ec4f776499))
+- chore: 2.6.0 - the version this landing carries ([`784fef3`](https://github.com/JLRoper/agent-worktree-gui/commit/784fef3c81b8f98c7926ec7a52259b3323d1c96f))
+
+## v2.5.5 — 2026-12-04 · 4 commits
+
+[`9f0ebf2`](https://github.com/JLRoper/agent-worktree-gui/commit/9f0ebf250228616df67ffff891b658d114377aaa) · [compare v2.5.4...v2.5.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.4...v2.5.5)
+
+### Docs & tests
+
+- docs: render the changelog - 965 releases ([`da36849`](https://github.com/JLRoper/agent-worktree-gui/commit/da368494e1f7932dafeb67b4aeda543ebd17fa3b))
+- test(harness): freeze the board clock in the two own-boot gates that read it ([`2acbb6a`](https://github.com/JLRoper/agent-worktree-gui/commit/2acbb6a22438d5de43ff1013fbcf0847b953aa38))
+
+### Other
+
+- wip(harness): one fixture clock for the board seeds ([`a3cc49e`](https://github.com/JLRoper/agent-worktree-gui/commit/a3cc49e5ff8245b23f14b564e2fac573d316e668))
+- chore: 2.5.5 - the version this landing carries ([`9f0ebf2`](https://github.com/JLRoper/agent-worktree-gui/commit/9f0ebf250228616df67ffff891b658d114377aaa))
 
 ## v2.5.4 — 2026-12-04 · 4 commits
 
