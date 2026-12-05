@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 786 - turnover container sweep - 2026-12-05</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1100px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 786 - the 7 landed container branches deleted and 3 dead turnover records dropped</h1>
+<p class="sub">agent-worktree-gui at main <code>759f6da</code> (v2.6.2), run in the turnover tree <code>20261205_0026_delete7LandedContainerBranchesDrop3Dead</code> on 2026-12-05. The registry was written through the panel's own route, never by hand.</p>
+
+<div class="cards">
+  <div class="card"><b>7</b><span>origin branches deleted, each PR MERGED</span></div>
+  <div class="card"><b>3</b><span>dead turnover records dropped, no origin ref and no PR</span></div>
+  <div class="card"><b>19 &rarr; 8</b><span>registry entries before and after</span></div>
+  <div class="card"><b>0</b><span>worktrees, local branches or unlanded trees touched</span></div>
+</div>
+
+<h2>What the row asked for</h2>
+<p>Queue row 786 (agent-worktree-gui, key task 786) named ten dead turnover entries and nothing else: seven branches that exist only on origin and each carries a MERGED pull request, plus three records whose branch was never pushed and has no PR. The surviving list was to be written as eight entries through <code>POST /api/project-turnover</code>.</p>
+
+<h2>The seven branches, each proved MERGED before the delete</h2>
+<p>For every branch <code>gh pr view &lt;n&gt; --json state</code> was read first, and the delete ran only on a MERGED answer. None of the seven had a local branch or a worktree (<code>git worktree list --porcelain</code>), so the remote ref was the only copy.</p>
+<table>
+  <thead><tr><th>Branch</th><th>PR</th><th>State read</th><th>Merged at</th><th>git push origin --delete</th></tr></thead>
+  <tbody>
+    <tr><td><code>20261203_2259_KEY-741984_readerSendTails</code></td><td>1113</td><td class="ok">MERGED</td><td>2026-12-04T07:16:33Z</td><td class="ok">[deleted]</td></tr>
+    <tr><td><code>20261204_0518_KEY-741984_ownSendFocus</code></td><td>1123</td><td class="ok">MERGED</td><td>2026-12-04T12:55:46Z</td><td class="ok">[deleted]</td></tr>
+    <tr><td><code>20261204_0518_KEY-741984_paneContainment</code></td><td>1124</td><td class="ok">MERGED</td><td>2026-12-04T13:12:47Z</td><td class="ok">[deleted]</td></tr>
+    <tr><td><code>20261204_0628_KEY-741984_clarifyUnanswerable</code></td><td>1126</td><td class="ok">MERGED</td><td>2026-12-04T14:59:28Z</td><td class="ok">[deleted]</td></tr>
+    <tr><td><code>20261204_0808_KEY-741984_waveCountsReds</code></td><td>1127</td><td class="ok">MERGED</td><td>2026-12-04T14:22:07Z</td><td class="ok">[deleted]</td></tr>
+    <tr><td><code>20261204_1646_KEY-741984_mtimeAudit</code></td><td>1139</td><td class="ok">MERGED</td><td>2026-12-05T00:24:43Z</td><td class="ok">[deleted]</td></tr>
+    <tr><td><code>20261204_0232_KEY-741984_inputLatency</code></td><td>1117</td><td class="ok">MERGED</td><td>2026-12-04T09:42:33Z</td><td class="ok">[deleted]</td></tr>
+  </tbody>
+</table>
+<p>After the seven pushes, <code>git fetch --prune origin</code> ran and a scan of <code>refs/remotes/origin</code> for those seven names answered none remaining.</p>
+
+<h2>The three records dropped</h2>
+<p>Each names a branch with no ref on origin, no pull request in any state, and no worktree. Two local refs are already contained in main. The third is not, and was left alone: the brief forbids touching a local branch, and dropping a registry record is not a branch operation.</p>
+<table>
+  <thead><tr><th>Record</th><th>Origin ref</th><th>PR (any state)</th><th>Worktree</th><th>Local ref, left untouched</th></tr></thead>
+  <tbody>
+    <tr><td><code>20261203_2249_KEY-741984_cleanupTurnoverDrop</code></td><td class="bad">none</td><td>none</td><td>none</td><td><code>1eeef707</code>, 0 commits ahead of main</td></tr>
+    <tr><td><code>20261203_2340_KEY-741984_queueInitChip</code></td><td class="bad">none</td><td>none</td><td>none</td><td><code>34f8fb88</code>, 0 commits ahead of main</td></tr>
+    <tr><td><code>20261204_0025_KEY-741984_landCleanupDrop</code></td><td class="bad">none</td><td>none</td><td>none</td><td class="warn"><code>d6b48314</code>, 3 commits ahead of main, still there</td></tr>
+  </tbody>
+</table>
+<div class="note warnbox">
+  <p><b>The row's premise is slightly off for one record, and this page says so.</b> The row said the three records name a branch that resolves nowhere, including no <code>refs/heads</code>. That is true of origin, of the PR list and of worktrees, but all three have a local ref. The third, <code>20261204_0025_KEY-741984_landCleanupDrop</code>, carries three commits main does not have (<code>d6b48314</code>, <code>8987cc18</code>, <code>9b4d2f13</code>). Its registry entry is dropped because the row names it and because a branch that was never pushed is not a turnover container; the branch itself is untouched, and this page records it so the work is not invisible.</p>
+</div>
+
+<h2>The registry write</h2>
+<p>The save went through the panel's route (<code>routes/project-turnover.js:56</code>, list validated at <code>lib/project-turnover.js:388</code>) with the eight entries the row named, keys preserved. No config file was hand-edited.</p>
+<pre>POST http://127.0.0.1:7331/api/project-turnover
+{"project":"agent-worktree-gui","turnoverBranches":[
+  {"branch":"20261203_2056_KEY-741984_cleanupChipApply"},
+  {"branch":"20261203_2250_KEY-741984_cleanupTurnoverDrop"},
+  {"branch":"20261203_2253_watchdogAlertsAnnounceOwnerSPage1Only","key":"task 779"},
+  {"branch":"20261204_0039_KEY-741984_spawnLineDryRun"},
+  {"branch":"20261204_0341_KEY-741984_panelHygienePruneTurnoverRegistryEntries"},
+  {"branch":"20261204_1020_KEY-741984_clarifyPopupAnswer"},
+  {"branch":"20261204_1814_KEY-741984_clarifyPopupProof"},
+  {"branch":"20261204_2136_cssCountsAgree","key":"task 966"}]}
+
+HTTP/1.1 200  {"ok":true,"asked":false,"turnoverBranches":[8 entries]}</pre>
+<p>The readback (<code>GET /api/project-turnover?project=agent-worktree-gui</code>) returned the same eight branches in the same order with both keys intact, and policy <code>free</code>, baseRefKind <code>checkout</code>. All eight have a worktree and an origin branch.</p>
+
+<h2>Registry before and after</h2>
+<table>
+  <thead><tr><th>State</th><th>Entries</th><th>What changed</th></tr></thead>
+  <tbody>
+    <tr><td>Before</td><td>19</td><td>the 18 in the row, plus this tree's own container entry written by its cut at 2026-12-05T05:26:28Z</td></tr>
+    <tr><td>Deleted branches</td><td>7</td><td>each PR read MERGED first, then <code>git push origin --delete</code></td></tr>
+    <tr><td>Dropped records</td><td>3</td><td>no origin ref, no PR, no worktree; local refs untouched</td></tr>
+    <tr><td>Container entry</td><td>1</td><td><code>20261205_0026_delete7LandedContainerBranchesDrop3Dead</code> (key task 786): this PR lands the branch and the tree is released, so its container record is dropped with it</td></tr>
+    <tr><td>After</td><td>8</td><td>the eight branches that still have worktrees</td></tr>
+  </tbody>
+</table>
+<p>Six of the seven kept entries carried no key before and carry none now; <code>task 779</code> and <code>task 966</code> are unchanged. The row counted 18 entries because it was written before this tree was cut; the extra entry at execution time is this tree's own, at <code>row786.cut.at</code>.</p>
+
+<h2>What was not touched</h2>
+<ul>
+  <li>No worktree was created, removed or repaired. <code>git worktree list</code> still carries the eight containers above and this one.</li>
+  <li>No local branch was deleted. The seven deleted branches had none; the three dropped records keep theirs.</li>
+  <li>No branch with unlanded work lost anything: the only such ref found is <code>20261204_0025_KEY-741984_landCleanupDrop</code>, and it is exactly where it was.</li>
+  <li>The registry is the only state written outside this landing's own commit, and it was written through the route.</li>
+</ul>
+
+<h2>Reproduction, in order</h2>
+<pre>gh pr view &lt;n&gt; --json state,headRefName,mergedAt    # MERGED for all seven, then per branch:
+git push origin --delete &lt;branch&gt;                   # seven times
+git fetch --prune origin
+curl -s "http://127.0.0.1:7331/api/project-turnover?project=agent-worktree-gui"
+curl -s -X POST http://127.0.0.1:7331/api/project-turnover -H "Content-Type: application/json" \
+     --data-binary @turnover-post.json              # the eight entries above
+git fetch --prune origin; git log --oneline origin/main..HEAD</pre>
+
+<footer>Frozen at main <code>759f6da</code> (v2.6.2) and branch <code>20261205_0026_delete7LandedContainerBranchesDrop3Dead</code>. A later main is a new report, never an edit to this one. Landing command for this project: <code>npm run land:pr</code> (<code>package.json:28</code>).</footer>
+
+</main>
+</body>
+</html>
