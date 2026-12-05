@@ -105,8 +105,8 @@ test("the 41st rule trims the oldest ASSISTANT rule and lands; the reader's dash
   assert.equal(assistant.rules.filter((r) => r.by === "reader").length, RULE_MAX - 1, "no reader rule was lost to the trim");
   assert.equal(audit.lines[0].outcome, "applied", "the RULE line is settled applied on the turn's ledger");
   assert.ok(
-    assistant.journal.some((j) => j.kind === "rule" && /trimmed the oldest assistant rule: assistant rule 0/.test(j.text || "")),
-    "the journal names the rule that was trimmed",
+    assistant.journal.some((j) => j.kind === "rule" && /bumped the oldest assistant rule: assistant rule 0 \[assistant-0\]/.test(j.text || "")),
+    "the journal names the rule that was bumped, by text and by id",
   );
   // And it is on disk, not only in memory: a restart must not resurrect the trimmed rule. `persist` is debounced,
   // so the test flushes with the panel's own writer rather than sleeping past the timer.

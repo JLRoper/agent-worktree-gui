@@ -1856,3 +1856,30 @@
 #as-initiatives input:focus-visible,
 #as-initiatives textarea:focus-visible,
 #as-initiatives .init-focus-restored { outline: var(--tab-ring); outline-offset: 2px; border-radius: var(--tab-r2); }
+
+/* ---- 11. THE READ-ONLY TAB IS NOT TEXT (row 984) -------------------------------------------------
+   The map is a surface a reader POINTS AT, not prose they copy out of. Measured on the base with the
+   reader's own screenshot: a drag that started on the description and ran down across Wave 1's rows painted a
+   blue selection over both, left a caret in the middle of the description, and the next press on Edit, Archive,
+   + Add a worktree, deliverables, reports or a wave chip landed as the press that DISSOLVED the selection rather
+   than the press the reader meant - the second press was the first one that acted.
+
+   So the pane itself carries `user-select: none`, and the cursor is the plain arrow over every word it draws:
+   the description and its folds, the chips line, the wave lane's stations, members and chips, the projects and
+   trees, the notes and history rows, the links list and the archived card. A press anywhere on that text selects
+   nothing, leaves no caret, and reaches the control under it on the first click.
+
+   THE FIELDS ARE THE EXCEPTION, AND THE RULE NAMES THEM ONE BY ONE. Anything a reader TYPES into keeps the
+   browser's own selection, caret and clipboard: the Edit form's title and description, the notes composer and
+   its label, the Add a worktree picker, the wave and link forms, the tag registry, both search boxes. Never put
+   `user-select: none` on an input, textarea, select or contenteditable - that kills select-all, copy and paste
+   inside the field, which is why the exemption is written here as its own rule instead of being left out.
+
+   `user-select` is a selection rule only, so every button, link and chip inside the pane still takes its press,
+   its `:hover` background, its `:focus-visible` ring and its own `cursor` (the buttons are `pointer` from
+   chrome.css, the worktree and link anchors keep theirs, the link grip keeps `grab`) exactly as before. */
+#as-initiatives { user-select: none; cursor: default; }
+#as-initiatives input,
+#as-initiatives textarea,
+#as-initiatives select,
+#as-initiatives [contenteditable]:not([contenteditable="false"]) { user-select: text; cursor: auto; }
