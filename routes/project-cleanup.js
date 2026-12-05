@@ -9,7 +9,9 @@
 // the bar and the page need.
 //
 // `dryRun` is OPT-IN to the write: anything that is not the literal `false` is a dry run, so a caller that forgets
-// the flag cannot delete a tree by accident.
+// the flag cannot delete a tree by accident. `removalsOnly: true` makes an APPLY act only on `remove` rows: every
+// merge row becomes a keep whose reason says the run was removals-only. `olderThanHours` overrides the plan's own
+// 24 h age floor (a fixture's commits are seconds old; a reader may narrow or open the floor).
 //
 // The route owns the wire shape and the status codes only. The plan is lib/cleanup-plan.js, the measuring and the
 // acts are lib/cleanup-run.js, the remover is lib/worktree-remove.js (injected by the composition root, which owns
@@ -55,13 +57,16 @@ export function createProjectCleanupRoutes({
     }
     const body = await readBody(req).catch(() => ({}));
     const dryRun = body?.dryRun !== false;
+    const removalsOnly = body?.removalsOnly === true;
+    // Absent, or not a number, keeps the plan's own default: this route never invents a floor of its own.
+    const olderThanHours = Number.isFinite(Number(body?.olderThanHours)) ? Math.max(0, Number(body.olderThanHours)) : undefined;
     const project = (registry.projects || []).find((p) => p.name === name) || null;
     if (!project) {
       sendJson(res, 404, { error: `unknown project: ${name}` });
       return true;
     }
 
-    const read = await readCleanup({ project, jobs, locks, ownPath: ownPath() });
+    const read = await readCleanup({ project, jobs, locks, ownPath: ownPath(), olderThanHours });
     if (!read.ok) {
       log(`cleanup: could not read ${project.name}: ${read.error}`);
       sendJson(res, 502, { project: project.name, dryRun, error: read.error });
@@ -79,6 +84,7 @@ export function createProjectCleanupRoutes({
         ok: true,
         project: project.name,
         dryRun: true,
+        removalsOnly,
         plan: read.plan,
         report: written.ok ? { path: written.path, absPath: written.absPath, bytes: written.bytes, error: null } : { path: null, absPath: null, bytes: 0, error: written.error },
       });
@@ -101,6 +107,7 @@ export function createProjectCleanupRoutes({
         platform,
         onLog: log,
         now: at,
+        removalsOnly,
       });
     } catch (e) {
       const msg = String((e && e.message) || e);
@@ -140,6 +147,7 @@ export function createProjectCleanupRoutes({
       ok: true,
       project: project.name,
       dryRun: false,
+      removalsOnly,
       plan: read.plan,
       run: { rows: run.rows, counts: run.counts, main: run.main },
       report,
