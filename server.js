@@ -173,6 +173,8 @@ import { TURNOVER_PATH, createProjectTurnoverRoutes } from "./routes/project-tur
 // the plan and an apply that runs it. The planner, the measuring and the report are lib/cleanup-*.js; this file only
 // hands the route the board's own remover and the events a removed row needs.
 import { CLEANUP_PREFIX, createProjectCleanupRoutes } from "./routes/project-cleanup.js";
+import { applyCleanup, readCleanup } from "./lib/cleanup-run.js";
+import { autoCleanupLine } from "./lib/auto-cleanup.js";
 // The container teardown's on-demand action: the same stop-and-remove the settle runs, for a tree somebody names.
 import { CONTAINERS_PATH, createContainerRoutes } from "./routes/containers.js";
 import { safeUrl, openerFor, openerForFolder, chromeFor, openFileWith, resolveFileTarget, resolveDefaultBrowser, browserLabel } from "./lib/open-url.js";
@@ -589,6 +591,11 @@ async function loadConfig() {
   // says something this build has no frame for reads as the default, so a hand edit cannot strand the pane.
   cfg.dockMode = Object.prototype.hasOwnProperty.call(cfg, "dockMode") ? pickDock(cfg.dockMode) : null;
   cfg.fetchSeconds = Number(cfg.fetchSeconds ?? 600);
+  // THE AUTOMATIC CLEANUP PASS. OFF unless the file says the literal true: a panel that never opted in must not
+  // remove a worktree on its own, and an absent key is the default, not a missing setting. `autoCleanupSeconds` is
+  // the once-a-day clock (one minute minimum, so a test can drive it on seconds rather than a waiting day).
+  cfg.autoCleanup = cfg.autoCleanup === true;
+  cfg.autoCleanupSeconds = Math.max(60, Number(cfg.autoCleanupSeconds ?? 86400) || 86400);
   cfg.threads = Number(cfg.threads) || Math.max(1, Math.min(4, cpus().length - 1));
   // The bounded, per-project-coalesced, visibility-prioritised pending scan queue (lib/scan-queue.js): a cap on
   // the whole queue, a cap per project, the age at which a hidden scan is promoted for fairness, and how many
@@ -922,6 +929,9 @@ let scheduler = new Scheduler({
   // The turnover registry's dead-branch prune (lib/turnover-prune.js): one read per project per turnoverPruneSeconds,
   // through the same writer a reader's save uses, journalled for each dropped branch and its key.
   pruneTurnover: (project) => pruneTurnoverForProject(project),
+  // The daily hygiene pass (lib/auto-cleanup.js): a plan of the landed trees past the age floor, journaled as
+  // "would remove N" unless the reader turned `autoCleanup` on, in which case it is applied removals-only.
+  autoCleanup: (project) => autoCleanupForProject(project),
 });
 
 // The one settings save that cannot be a plain write: the General tab's worker count replaces the scan pool while
@@ -2380,6 +2390,68 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   return { ok: true, project: name, turnoverBranch: branch, turnoverBranches: branches, turnoverPolicy: chosenPolicy, baseRefKind: kind, note };
 }
 
+// THE BOARD'S ANSWER AFTER ANY CLEANUP ACT, whether the chip pressed it or the daily pass did: a removed tree's row is
+// dropped and its event broadcast, exactly as POST /api/worktree/delete does for one tree. One function, so the two
+// doors cannot drift.
+function cleanupAppliedToBoard({ project: projectName, rows }) {
+  let dropped = 0;
+  for (const row of rows || []) {
+    if (row.verdict !== "remove" || row.result?.ok !== true) continue;
+    // The path the STORE knows, not a resolved one: rows are keyed by the scanned path with forward slashes.
+    scheduler.store.dropRow(projectName, row.path);
+    broadcast({ type: "drop", project: projectName, path: row.path });
+    dropped += 1;
+  }
+  if (dropped) broadcastSnapshot();
+}
+
+// THE AUTOMATIC CLEANUP'S ADAPTER, for the project pass (lib/scheduler-passes.js `autoCleanupProject`). The scheduler
+// owns the once-a-day clock; this function owns the two halves the clock cannot decide: whether the switch is on, and
+// what the journal says. With `autoCleanup` off (the default) it reads the plan, journals "would remove N" and touches
+// nothing; with it on it applies the SAME plan removals-only, so no branch is merged into a child by a pass nobody
+// is watching. Both halves write the one line lib/auto-cleanup.js owns.
+function journalAutoCleanup(line) {
+  log(line);
+  try {
+    if (assistant && typeof assistant.journalAdd === "function") assistant.journalAdd("auto-cleanup", null, line);
+  } catch {
+    /* a journal that cannot be written is not a reason to skip the pass */
+  }
+}
+
+async function autoCleanupForProject(project) {
+  const read = await readCleanup({ project, jobs, locks, ownPath: process.cwd() });
+  if (!read.ok) {
+    const why = `the plan could not be read: ${read.error}`;
+    journalAutoCleanup(`cleanup: ${project.name}: ${why}`);
+    return { ok: false, why, plan: null };
+  }
+  const plan = read.plan;
+  if (config.autoCleanup !== true) {
+    journalAutoCleanup(autoCleanupLine({ project: project.name, plan, applied: false }));
+    return { ok: true, applied: false, wouldRemove: plan.droppable, plan };
+  }
+  const run = await applyCleanup({
+    project,
+    plan,
+    jobs,
+    locks,
+    removeTree: deleteWorktreeRow,
+    platform: process.env.WTGUI_TEST_PLATFORM || process.platform,
+    onLog: log,
+    removalsOnly: true,
+  });
+  journalAutoCleanup(autoCleanupLine({ project: project.name, plan, applied: true, removed: run?.counts?.remove }));
+  if (run.ok !== false) {
+    try {
+      cleanupAppliedToBoard({ project: project.name, rows: run.rows });
+    } catch (e) {
+      log(`cleanup: the board could not be told about ${project.name}'s automatic pass (${String((e && e.message) || e)})`);
+    }
+  }
+  return { ok: run.ok !== false, applied: true, wouldRemove: plan.droppable, removed: run?.counts?.remove || 0, plan, run };
+}
+
 // THE REGISTRY PRUNE'S ADAPTER, for the project pass (lib/scheduler-passes.js `pruneProjectTurnover`): the read and
 // the rule live in lib/turnover-prune.js, and this is the one place that knows the WRITER. `setProjectTurnover` is the
 // same door a reader's save uses, so the file, the live config, the registry and the store patch move together, and a
@@ -3029,17 +3101,7 @@ const PREFIX_MOUNTS = [
       // recycles it, and a test that drove a real apply would fill the reader's Recycle Bin with scratch repos. The
       // env var is the only way a test reaches it through the HTTP route; nothing in a normal run sets it.
       platform: process.env.WTGUI_TEST_PLATFORM || process.platform,
-      onApplied: ({ project: projectName, rows }) => {
-        let dropped = 0;
-        for (const row of rows || []) {
-          if (row.verdict !== "remove" || row.result?.ok !== true) continue;
-          // The path the STORE knows, not a resolved one: rows are keyed by the scanned path with forward slashes.
-          scheduler.store.dropRow(projectName, row.path);
-          broadcast({ type: "drop", project: projectName, path: row.path });
-          dropped += 1;
-        }
-        if (dropped) broadcastSnapshot();
-      },
+      onApplied: cleanupAppliedToBoard,
     }),
   },
   // The containers prefix (routes/containers.js): the labelled containers a tree left behind, and the on-demand
