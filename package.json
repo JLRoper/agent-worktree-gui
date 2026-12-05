@@ -104,6 +104,7 @@
     "verify:initiatives-tab": "node tools/verify-initiatives-tab.mjs",
     "verify:initiative-edit-form": "node tools/verify-initiative-edit-form.mjs",
     "verify:initiatives-search": "node tools/verify-initiatives-search.mjs",
+    "verify:initiatives-find-hotkey": "node tools/verify-initiatives-find-hotkey.mjs",
     "verify:initiatives-order": "node tools/verify-initiatives-order-archive.mjs",
     "verify:initiatives-scroll": "node tools/verify-initiatives-scroll.mjs",
     "verify:initiatives-creep": "node tools/verify-initiatives-creep.mjs",
