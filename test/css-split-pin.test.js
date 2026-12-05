@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { ROOT } from "../tools/panel-testkit.mjs";
-import { comparePin, measureSheetSet, parsePin, parseRules, pinText, ruleKey } from "../tools/verify-css-split.mjs";
+import { comparePin, isSplitSheet, measureSheetSet, parsePin, parseRules, pinText, ruleKey } from "../tools/verify-css-split.mjs";
 import { mapFindings, stylesheetsInLoadOrder } from "../tools/css-split-review.mjs";
 
 const PIN_PATH = path.join(ROOT, "tools", "css-split-pin.txt");
@@ -38,6 +38,18 @@ test("the committed pin is the rule multiset the sheets hold today", () => {
   );
   assert.ok(pin.meta.rules > 3000, `the pin holds the whole page, not a sample: ${pin.meta.rules} rules`);
   assert.equal(pinText(measured), pinTextOnDisk(), "the file on disk is byte for byte what --pin writes; it was not hand-edited");
+});
+
+test("the pin header's split subtotal is the page's own, with blocks.css counted once", () => {
+  // The defect this holds: the pin counted chart.css AND blocks.css out of its split subtotal, while the gate's page
+  // line counted only chart.css, so one tree printed 19 split sheets on one line and 20 on the next. One predicate
+  // for both, and the header is held to the page's own measurement rather than to a number typed beside it.
+  const countedOut = measured.filter((m) => !isSplitSheet(m.sheet)).map((m) => m.sheet).sort();
+  assert.deepEqual(countedOut, ["blocks.css", "chart.css"], "only the two sheets the cut did not produce are counted out");
+  const split = measured.filter((m) => isSplitSheet(m.sheet));
+  const splitRules = split.reduce((a, m) => a + m.keys.length, 0);
+  assert.equal(pin.meta.splitSheets, split.length, "the pin header and the page count the same split sheets");
+  assert.equal(pin.meta.splitRules, splitRules, "the pin header and the page count the same split rules");
 });
 
 test("a rule deleted from a sheet fails the pin, and the failure names it", () => {

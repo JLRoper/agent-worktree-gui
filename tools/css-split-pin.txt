@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3528, split sheets 19, split rules 3446
+# sheets 21, rules 3529, split sheets 19, split rules 3447
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1698,9 +1698,6 @@
 |.q-swatches button|width:20px;height:20px;padding:0;border-radius:50%;border:1px solid var(--line);
 |.q-swatches|display:flex;gap:6px;margin-left:auto;
 |.queue-ago|color:#ffd479;flex:none;min-width:44px;
-|.queue-item|display:flex;gap:8px;align-items:baseline;font-size:11.5px;color:var(--dim);min-width:0;
-|.queue-list|margin:6px 0 0 18px;display:flex;flex-direction:column;gap:2px;min-width:0;
-|.queue-text|overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
 |.settings-preview.q-sample .tq-other|pointer-events:none;
 |.settings-preview.q-sample .turn-question|margin:0;border-radius:6px;box-shadow:none;
 |.settings-preview.q-sample|padding:0;border-style:solid;background:var(--surface);
@@ -2151,6 +2148,7 @@
 |.ch-pop .ch-live|color:#b79bff;text-decoration:underline dotted;
 |.ch-pop .ch-mark-answered|color:#9aa4b2;background:#1c222b;
 |.ch-pop .ch-mark-closed|color:#ffd479;background:#2a2312;text-transform:none;
+|.ch-pop .ch-mark-late|color:#d9c6ff;background:#241a3c;text-transform:none;
 |.ch-pop .ch-mark-open|color:#e7d6ff;background:#2a1f45;
 |.ch-pop .ch-mark-replied|color:#d9c6ff;background:#241a3c;text-transform:none;
 |.ch-pop .ch-mark|grid-column:1;justify-self:start;font:600 9.5px/1.7 var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:0 5px;border-radius:3px;
@@ -2174,6 +2172,9 @@
 |.ch-pop .ch-row.is-closed .ch-q|color:#c9cdd4;
 |.ch-pop .ch-row.is-closed:hover|background:#1a170f;
 |.ch-pop .ch-row.is-closed|background:#15130d;border-left-color:var(--amber);
+|.ch-pop .ch-row.is-late .ch-when|color:#b79bff;
+|.ch-pop .ch-row.is-late:hover|background:#1a1626;
+|.ch-pop .ch-row.is-late|border-left-color:var(--violet);background:#15121d;
 |.ch-pop .ch-row.is-open|border-left-color:var(--violet);
 |.ch-pop .ch-row.is-replied .ch-answer|color:#e8dfff;background:#1b1630;border-color:#40326a;border-left-color:#8a63d2;
 |.ch-pop .ch-row.is-replied:hover|background:#171423;
