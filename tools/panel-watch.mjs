@@ -16,6 +16,10 @@
 //        - a LIVE failed run (store holds it, no endedAt) says so on every pass, because it is failing now;
 //        - a failed run that already ended, or that the store no longer holds, is reported ONCE and then never
 //          again - the state file remembers it by id, pruned by recency, never by id order;
+//        - a failed run whose own prompt is a watchdog alert ("Watchdog: FAILED <id> - ...") is a report about
+//          a report: the alert that woke it was said when it was announced, so the line is silent (recorded,
+//          never said) - or, when the run the chain started from has never been reported, it carries THAT run's
+//          id and a fixed phrase. The prompt's quote of the previous chain is never copied into a new line;
 //      and a run still marked running past --long-run-minutes (default 55), which is a live condition too.
 //   3. POST the items to /api/assistant/watchdog. The panel re-resolves each run's owner from its own board (never
 //      from this tool's words), says the block on the sentry's own page - `Watchdog: <line> | <line>`, the shape the

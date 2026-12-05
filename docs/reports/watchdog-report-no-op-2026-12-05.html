@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The watchdog reporting its own reports - the chain, the measurement, the fix</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The watchdog reporting its own reports</h1>
+<p class="sub">agent-worktree-gui, version 2.10.2 on branch <code>20261205_1304_watchdogReportNoOp</code>, cut from <code>origin/main</code> <span class="sha">b509472f</span> (v2.10.1) on 2026-12-05. Every number on this page is from a command run in this worktree against the live board feed at 18:26Z; the command is named beside each one.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">58</b><span>chained "FAILED x - Watchdog: FAILED y" lines in one pass before the fix</span></div>
+  <div class="card"><b class="ok">0</b><span>chained lines in the same pass after the fix</span></div>
+  <div class="card"><b class="bad">83</b><span>alerts from the live feed with a blank state, before</span></div>
+  <div class="card"><b class="ok">25</b><span>alerts from the same feed, after</span></div>
+  <div class="card"><b class="ok">59</b><span>of 81 failed runs in the feed were a report about a report</span></div>
+</div>
+
+<h2>What was happening</h2>
+<p>The sweep in <code>lib/panel-watch.js</code> decides which failed runs are news and hands a line to the panel, which says it as a turn whose prompt begins <code>Watchdog: FAILED &lt;id&gt; - ...</code>. That turn is a run like any other, and on this board it died repeatedly on an OpenRouter 402 asking for 131072 max tokens. The next pass then saw the dead turn, read its prompt for a name, and said <code>FAILED &lt;new id&gt; - Watchdog: FAILED &lt;old id&gt; - Watchdog: FAILED ...</code> - a chain that grew one link per ten-minute pass, per assistant. From <code>/api/jobs</code>, two chains were alive at once:</p>
+<pre>Watchdog: FAILED 48587cc2 - Watchdog: FAILED 6aac94c8 - Watchdog: FAILED e309702e - Watchdog: FAI…
+Watchdog: FAILED 46aba8e4 - Watchdog: FAILED e6945c6b - Watchdog: FAILED 30dd527b - Watchdog: FAI…</pre>
+<p>The line shape was not the cause of the 402 - the request's <code>max_tokens</code> is the gateway's own setting - but every link put another quoted failure into a prompt that was already failing on size and cost, and every link was itself reported as news. The reader got a growing list of corpses and no new fact: the run each link was about had already been reported when the alert that woke the link was announced.</p>
+
+<h2>The fix</h2>
+<p>A failed run whose OWN prompt begins with the watch's own prefix is a second-generation report, and the sweep now treats it as one (<code>lib/panel-watch.js:59</code>, <code>lib/panel-watch.js:97</code>):</p>
+<ul>
+  <li><strong>The link is walked to its origin.</strong> <code>watchdogOriginOf</code> (<code>lib/panel-watch.js:109</code>) follows the feed while the run it lands on is itself an alert, bounded at eight links, so a chain of twelve names the one run it started from.</li>
+  <li><strong>A link whose origin was already reported is a no-op.</strong> The alert that woke it was recorded when it was announced, so the pass says nothing and records the link's id (<code>lib/panel-watch.js:295</code>). This is the steady state: silence.</li>
+  <li><strong>A link whose origin is itself a failed run in the feed is a no-op too.</strong> That run's own line is the report; a second line about it would be the duplicate the chain was made of.</li>
+  <li><strong>A link whose origin the board has never reported carries the origin's id</strong>, and a fixed phrase - never the prompt's quote of the chain: <code>FAILED &lt;origin&gt; - the watchdog report about this run failed [&lt;why&gt;] (owner: ...)</code> (<code>failedLine</code>'s <code>carries</code> option, <code>lib/panel-watch.js:307</code>). One line, once, recorded against both ids.</li>
+</ul>
+<p>The pass counts them separately as <code>counts.secondGeneration</code>, so the tool can say how many links it ignored, and the saved state remembers each link so a later pass never asks again.</p>
+
+<h2>The measurement</h2>
+<p>The live feed (<code>GET /api/jobs</code>, 276 runs, 81 failed) was swept twice in one process: once with <code>origin/main</code>'s <code>lib/panel-watch.js</code> read out with <code>git show</code>, once with this branch's. Same feed, same clock, same store.</p>
+<table>
+  <tr><th>state handed to the sweep</th><th>before: alerts</th><th>before: chained lines</th><th>after: alerts</th><th>after: chained lines</th></tr>
+  <tr><td>the live <code>panel-watch.json</code> (218 ids reported)</td><td>2</td><td>0</td><td>2</td><td>0</td></tr>
+  <tr><td>blank (no state file)</td><td>83</td><td>58</td><td>25</td><td>0</td></tr>
+</table>
+<p>The live state reads the same before and after, which is the point: the chain is invisible while its ids are in the state file, and the moment that file is lost or trimmed the old code re-emits 58 links at once. The blank-state pass keeps one carrying line, for the link whose origin (<code>4d82da3f</code>) is no longer in the feed and was never reported - the case the <code>carries</code> shape exists for.</p>
+<div class="note">
+  <p><strong>The refusal is bounded by construction.</strong> A link is silent when its own id is recorded, when its origin is recorded, when its origin is a failed run the feed still holds, or when it quotes itself - and the walk is capped at eight hops. No pass can grow a chain past depth two, whatever the prompt holds.</p>
+</div>
+
+<h2>The test</h2>
+<p><code>test/panel-watch.test.js</code> pins the rule in two cases: a second-generation report about a run the reader already has is a no-op (and a third generation quoting the second stays silent), and a link whose origin the board never reported carries the first run id with a fixed phrase and never the chain. The file's header states the rule as contract item 8.</p>
+<pre>node --test --test-timeout=120000 test/panel-watch.test.js
+ℹ tests 12   ℹ pass 12   ℹ fail 0   ℹ duration_ms 235</pre>
+<p>With the consumers that name the module: <code>panel-watch</code>, <code>watchdog-owner-routing</code>, <code>loop-wake</code>, <code>watchdog-turn-chip</code>, <code>turn-source-chip</code> - 39 tests, 39 pass, 2.0 s. <code>npm run verify:row-chips</code> answered 101 checks, 0 failed.</p>
+<div class="note warnbox">
+  <p><code>npm run test:changed</code> was run and cancelled at the 600 s bound: <code>lib/assistant.js</code> imports this module, so the set is 96 files and 11,143 argv characters - the wide-diff run row 787 measured at about 17 minutes. The gate here is the targeted set above plus the project's <code>verify:row-chips</code>.</p>
+</div>
+
+<footer>
+  Written 2026-12-05 in this checkout's worktree <code>.worktrees/20261205_1304_watchdogReportNoOp</code>, branch <code>20261205_1304_watchdogReportNoOp</code>, version 2.10.2. A later main is a new report, not an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>

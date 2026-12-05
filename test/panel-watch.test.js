@@ -15,6 +15,10 @@
 //   5. A RUN THAT LEAVES THE FEED AND COMES BACK is still remembered inside the retention window.
 //   6. NO STORE, NO "GONE" CLAIM. A caller that cannot read the job store must not have real failures silenced.
 //   7. A RUN STILL MARKED RUNNING past the window is news while it is true, and stops when it ends.
+//   8. A REPORT ABOUT A REPORT IS A NO-OP. A failed run whose own prompt is a watchdog alert ("Watchdog: FAILED
+//      <id> - ...") was woken by an alert the watch already said, so its failure is not news: the line is
+//      suppressed and recorded. A second-generation run whose subject is not in the reported set carries the
+//      FIRST run's id and a fixed phrase - it never quotes the prompt's chain of FAILED lines.
 //
 // The lines themselves are pinned for shape too: the panel's assistant has been reading `FAILED <id> -
 // <title> [<why>]` for weeks, and no line may carry an em or en dash.
@@ -28,6 +32,8 @@ import {
   normalizeWatchState,
   pruneReported,
   sweepBoard,
+  watchdogOriginOf,
+  watchdogSubjectOf,
   withOwner,
 } from "../lib/panel-watch.js";
 
@@ -176,6 +182,107 @@ test("a resolver that throws, or answers nothing, says owner unknown rather than
   // withOwner is the one shape: re-labelling replaces the label instead of stacking a second one.
   assert.equal(withOwner("LONG RUN abc - a build has been running 70 min (owner unknown)", "assistant-3"), "LONG RUN abc - a build has been running 70 min (owner: assistant-3)");
   assert.equal(withOwner("LONG RUN abc - a build has been running 70 min (owner: assistant-2)", null), "LONG RUN abc - a build has been running 70 min (owner unknown)");
+});
+
+test("a second-generation FAILED report is a no-op and never quotes the chain", () => {
+  // The chain from 2026-12-05, as the board served it: a run died, the watch said "Watchdog: FAILED <id> - ...",
+  // the turn woken by that line died on 402 asking for 131072 max tokens, and the next pass reported THAT line.
+  const original = {
+    id: "aaaa1111",
+    status: "failed",
+    title: "a landing that died on its gate",
+    prompt: "land this branch",
+    thread: "wtgui-land-aaaa",
+    startedAt: "2026-12-05T11:28:00.000Z",
+    endedAt: "2026-12-05T11:30:00.000Z",
+    outcome: { reason: "the gate exited 1" },
+  };
+  const first = sweepBoard({ jobs: [original], store: storeOf(original.id), state: null, now: T0, ownerOf: () => "assistant-3" });
+  assert.equal(first.alerts.length, 1, "the original failure is news once");
+  assert.ok(first.alerts[0].startsWith("FAILED aaaa1111 - "), "and it names its own run");
+
+  const second = {
+    id: "bbbb2222",
+    status: "failed",
+    prompt: "Watchdog: FAILED aaaa1111 - a landing that died on its gate [the gate exited 1] (owner: assistant-3)",
+    thread: "panel-assistant-3",
+    startedAt: "2026-12-05T11:38:40.000Z",
+    endedAt: "2026-12-05T11:39:40.000Z",
+    outcome: { reason: "HTTP 402: This request requires more credits, or fewer max_tokens. You requested up to 131072 tokens" },
+  };
+  const pass = sweepBoard({
+    jobs: [original, second],
+    store: storeOf(original.id, second.id),
+    state: first.state,
+    now: T0 + 11 * MINUTE,
+    ownerOf: () => "assistant-3",
+  });
+  assert.equal(pass.alerts.length, 0, "a report about a report the reader already has is not news");
+  assert.ok(pass.state.reported[second.id], "the second-generation id is recorded, so no later pass asks again");
+  assert.equal(pass.counts.secondGeneration, 1, "the pass counts it even while it says nothing");
+
+  // Generation 3 quotes generation 2. Still nothing to say, and still no chain.
+  const third = {
+    ...second,
+    id: "cccc3333",
+    prompt: `Watchdog: FAILED bbbb2222 - ${second.prompt.slice(0, 60)}`,
+    startedAt: "2026-12-05T11:49:40.000Z",
+    endedAt: "2026-12-05T11:50:40.000Z",
+  };
+  const later = sweepBoard({
+    jobs: [original, second, third],
+    store: storeOf(original.id, second.id, third.id),
+    state: pass.state,
+    now: T0 + 22 * MINUTE,
+    ownerOf: () => "assistant-3",
+  });
+  assert.equal(later.alerts.length, 0, "the chain stops at depth two");
+  for (const line of later.alerts) assert.doesNotMatch(line, /Watchdog: FAILED/);
+
+  // A blank state file must not resurrect the chain either: the origin's own line says the failure, and the
+  // link that names it is silent.
+  const fresh = sweepBoard({ jobs: [original, second], store: storeOf(original.id, second.id), state: null, now: T0 });
+  assert.equal(fresh.alerts.length, 1, "a blank state says the origin once, not the link");
+  assert.match(fresh.alerts[0], /^FAILED aaaa1111 - a landing that died on its gate/);
+});
+
+test("a second-generation report whose subject is unknown carries the first run id, not the chain", () => {
+  const orphan = {
+    id: "dddd4444",
+    status: "failed",
+    prompt:
+      "Watchdog: FAILED eeee5555 - Watchdog: FAILED ffff6666 - Watchdog: FAI… [HTTP 402: fewer max_tokens] (owner: assistant-5)",
+    thread: "panel-assistant-5",
+    startedAt: "2026-12-05T12:00:40.000Z",
+    endedAt: "2026-12-05T12:01:40.000Z",
+    outcome: { reason: "HTTP 402: This request requires more credits, or fewer max_tokens" },
+  };
+  const out = sweepBoard({ jobs: [orphan], store: storeOf(orphan.id), state: null, now: T0, ownerOf: () => "assistant-5" });
+  assert.equal(out.alerts.length, 1, "a link the board has never reported is said once");
+  assert.match(out.alerts[0], /^FAILED eeee5555 - the watchdog report about this run failed \[HTTP 402/);
+  assert.match(out.alerts[0], /\(owner: assistant-5\)$/);
+  assert.doesNotMatch(out.alerts[0], /Watchdog: FAILED|ffff6666/, "the chain is never copied into a new line");
+  assert.ok(out.state.reported[orphan.id], "the link is recorded");
+  assert.ok(out.state.reported.eeee5555, "and the first run, so its own line cannot follow");
+
+  const again = sweepBoard({ jobs: [orphan], store: storeOf(orphan.id), state: out.state, now: T0 + MINUTE, ownerOf: () => "assistant-5" });
+  assert.equal(again.alerts.length, 0, "and it is never said on a later pass");
+
+  // The helper reads both alert shapes and leaves a human turn that merely begins with the word alone.
+  assert.equal(watchdogSubjectOf({ prompt: "Watchdog: LONG RUN 2975504c - a build has been running 61 min" }), "2975504c");
+  assert.equal(watchdogSubjectOf({ title: "Watchdog: FAILED 12ab34cd - a run" }), "12ab34cd");
+  assert.equal(watchdogSubjectOf({ prompt: "Watchdog: why is this here" }), null);
+  assert.equal(watchdogSubjectOf({ prompt: "Read row 790 first" }), null);
+  assert.equal(watchdogSubjectOf(null), null);
+
+  // The walk follows a chain to the run it started from, and stops at a run that is not an alert.
+  const feed = new Map([
+    ["l1", { id: "l1", prompt: "Watchdog: FAILED real01 - a real failure" }],
+    ["l2", { id: "l2", prompt: "Watchdog: FAILED l1 - Watchdog: FAILED real01 - a real failure" }],
+  ]);
+  assert.equal(watchdogOriginOf({ prompt: "Watchdog: FAILED l2 - Watchdog: FAILED l1 - ..." }, feed), "real01");
+  assert.equal(watchdogOriginOf({ prompt: "Watchdog: FAILED real01 - a real failure" }, feed), "real01");
+  assert.equal(watchdogOriginOf({ prompt: "Read row 790 first" }, feed), null);
 });
 
 test("the announce keeps the panel's shape and never carries an em or en dash", () => {
