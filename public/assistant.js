@@ -4945,9 +4945,11 @@
     // THE DESCRIPTION, IN ITS THREE DRAWINGS (row 295, ask 2). A card folded to its title shows the first two lines
     // with three dots where they stop - the measured cut above, unchanged. An expanded card draws THE WHOLE TEXT and
     // clamps it to three lines with CSS, with show more / show less beside the label: the clamp is a line box, so
-    // every word is still in the DOM to be found, selected and copied, and the control only lifts a rule. A
-    // description that fits the clamp gains no control at all - paintInitDescriptions measures it in the same task,
-    // before a frame is drawn, so the reader never sees a button that would do nothing.
+    // every word is still in the DOM to be found, searched and copied out of Edit, and the control only lifts a rule.
+    // A description that fits the clamp gains no control at all - paintInitDescriptions measures it in the same task,
+    // before a frame is drawn, so the reader never sees a button that would do nothing. Selection over the drawn
+    // text is OFF (row 984, public/initiatives.css section 11): the read-only card is a map a reader presses, and the
+    // Edit form is where its words are selected and copied.
     const descBody = desc
       ? open
         ? `<p class="init-desc${descMore ? "" : " is-clamped"}" data-init-desc-body="${esc(init.id)}">${esc(desc)}</p>`
