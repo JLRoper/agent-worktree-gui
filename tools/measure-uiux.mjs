@@ -38,7 +38,7 @@
 //   node tools/measure-uiux.mjs --state <dir>         measure a prepared data directory instead of a copy
 //   node tools/measure-uiux.mjs --config <file>       take scan roots and projects from this config
 //   node tools/measure-uiux.mjs --root <dir>          serve a different checkout (a git archive)
-//   node tools/measure-uiux.mjs --assert              exit 1 when a PINNED value has moved
+//   node tools/measure-uiux.mjs --assert              exit 1 unless the frozen audit's measurements reproduce
 //   node tools/measure-uiux.mjs --keep                keep the scratch state copy for inspection
 //
 // PINNED and POPULATION are marked in the output. A pinned value is a property of the stylesheet or of the
@@ -46,6 +46,7 @@
 // and queue rows the board happens to hold, which is why every run also prints the state stamp the audit
 // printed: projects, worktrees, unmerged, dirty.
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -97,9 +98,26 @@ const say = (line = "") => console.log(line);
 const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, "utf8")) : null;
 if (!baseline) {
   say(`not measured: no baseline at ${BASELINE_FILE}`);
-  process.exit(0);
+  process.exit(ASSERT ? 1 : 0);
 }
 const baseOf = (section, key) => (baseline[section] || []).find((row) => row.key === key) || null;
+
+// The numbers are only the audit's numbers if the page they were read from is still the page that was
+// frozen. A re-rendered or edited audit is a new report with new numbers, and an assert against the old
+// ones would be measuring something nobody wrote down.
+const AUDIT_FILE = path.join(ROOT, "docs", "reports", "uiux-audit-2026-12-05.html");
+function auditIntegrity() {
+  const expected = baseline.audit?.reportSha256 || null;
+  if (!expected) return { ok: false, why: "measurements.json carries no audit sha256" };
+  if (!existsSync(AUDIT_FILE)) return { ok: false, why: `no audit at ${AUDIT_FILE.replace(/\\/g, "/")}` };
+  const sha256 = createHash("sha256").update(readFileSync(AUDIT_FILE)).digest("hex");
+  return {
+    ok: sha256 === expected,
+    sha256,
+    expected,
+    why: sha256 === expected ? null : `bytes changed: ${sha256.slice(0, 16)} is not the frozen ${expected.slice(0, 16)}`,
+  };
+}
 
 // ---- the scratch state -------------------------------------------------------------------------------
 function freePort() {
@@ -292,20 +310,35 @@ async function startPanel({ root, configPath, port }) {
 }
 
 // The board renders its cards as the scan finishes; a census taken halfway through is a census of a
-// different board. Wait for the project count to hold still and the scan chips to stop saying "scanning".
+// different board. Wait for the project count AND the table row count to hold still while the scan pool is
+// idle. The folder headers carry an "N scanning" chip that is a TIER count (how many projects are read on
+// the frequent scan), not progress: it never clears, so a test for the word "scanning" waited out the whole
+// deadline on every run and then measured a board that was still filling. state.pool.inFlight is the page's
+// own answer, and a stable row count covers a build that does not expose it.
 async function settle(page, { deadlineMs = 240_000 } = {}) {
   const deadline = Date.now() + deadlineMs;
   let last = -1;
+  let lastRows = -1;
   let stableSince = Date.now();
   while (Date.now() < deadline) {
-    const snapshot = await page.evaluate(() => ({
-      projects: document.querySelectorAll("section.project[data-project]").length,
-      scanning: /\bscanning\b/.test(document.body.innerText || ""),
-    }));
-    if (snapshot.projects === last && !snapshot.scanning) {
-      if (Date.now() - stableSince > 2_500) return snapshot.projects;
+    const snapshot = await page.evaluate(() => {
+      let inFlight = 0;
+      try {
+        inFlight = Number(state?.pool?.inFlight || 0);
+      } catch {
+        inFlight = 0;
+      }
+      return {
+        projects: document.querySelectorAll("section.project[data-project]").length,
+        rows: document.querySelectorAll("section.project[data-project] tr.row[data-key]").length,
+        inFlight,
+      };
+    });
+    if (snapshot.projects === last && snapshot.rows === lastRows && snapshot.inFlight === 0) {
+      if (Date.now() - stableSince > 5_000) return snapshot.projects;
     } else {
       last = snapshot.projects;
+      lastRows = snapshot.rows;
       stableSince = Date.now();
     }
     await page.waitForTimeout(300);
@@ -417,7 +450,6 @@ const measureContrast = (page, probes) =>
           fg: window.__mui.hex(fg),
           bg: window.__mui.hex(bg),
           ratio: Math.round(window.__mui.ratio(fg, bg) * 100) / 100,
-          text: rendered ? probe.palette.text : window.__mui.direct(el).slice(0, 48),
           rendered,
         };
         if (rendered) el.remove();
@@ -562,25 +594,48 @@ const measureSettings = (page) =>
   });
 
 // The state stamp the audit printed in its Method section: 124 projects, 432 worktrees, 290 unmerged, 60
-// dirty. Read from the root card, so a later run can say whether it measured a comparable board.
+// dirty. The board draws one header per scan-root folder, each with its own counts, so the stamp is the SUM
+// of the folder headers - reading the first one names one folder (12 projects) and calls it the board.
+// A build without folder headers (v2.6.3, and any --root archive of it) prints one total line; that line is
+// read as it was.
 const measureStamp = (page) =>
   page.evaluate(() => {
+    const number = (text, re) => {
+      const match = text.match(re);
+      return match ? Number(match[1]) : 0;
+    };
+    const tally = (text) => ({
+      projects: number(text, /(\d+) projects?/),
+      scanning: number(text, /(\d+) scanning/),
+      worktrees: number(text, /(\d+) worktrees?/),
+      unmerged: number(text, /(\d+) unmerged/),
+      dirty: number(text, /(\d+) dirty/),
+    });
+    const heads = [...document.querySelectorAll("section.root-group .root-head")];
+    const folders = heads
+      .map((head) => (head.textContent || "").replace(/\s+/g, " "))
+      .filter((text) => /\d+ projects?/.test(text) && /\d+ worktrees?/.test(text));
+    if (folders.length) {
+      const total = folders.reduce(
+        (sum, text) => {
+          const counts = tally(text);
+          return {
+            projects: sum.projects + counts.projects,
+            scanning: sum.scanning + counts.scanning,
+            worktrees: sum.worktrees + counts.worktrees,
+            unmerged: sum.unmerged + counts.unmerged,
+            dirty: sum.dirty + counts.dirty,
+          };
+        },
+        { projects: 0, scanning: 0, worktrees: 0, unmerged: 0, dirty: 0 },
+      );
+      return { folders: folders.length, ...total };
+    }
     for (const el of document.querySelectorAll("div, span, section")) {
       const text = (el.textContent || "").replace(/\s+/g, " ");
       if (text.length > 200) continue;
       if (!/\d+ projects?/.test(text) || !/\d+ worktrees?/.test(text)) continue;
-      const number = (re) => {
-        const match = text.match(re);
-        return match ? Number(match[1]) : null;
-      };
-      return {
-        text: text.trim().slice(0, 140),
-        projects: number(/(\d+) projects?/),
-        scanning: number(/(\d+) scanning/),
-        worktrees: number(/(\d+) worktrees?/),
-        unmerged: number(/(\d+) unmerged/),
-        dirty: number(/(\d+) dirty/),
-      };
+      return { folders: 1, ...tally(text) };
     }
     return null;
   });
@@ -637,12 +692,17 @@ async function main() {
   say(
     `baseline: ${path.relative(ROOT, BASELINE_FILE).replace(/\\/g, "/")} (audit v${baseline.audit.build}, ${baseline.audit.commit})`,
   );
+  const audit = auditIntegrity();
+  say(
+    `audit: ${audit.ok ? `the frozen bytes match (sha256 ${audit.sha256.slice(0, 16)})` : `NOT the frozen audit - ${audit.why}`}`,
+  );
+  if (ASSERT && !audit.ok) failures.push("audit:frozenBytes");
 
   if (!GIVEN_STATE) {
     if (!existsSync(LIVE)) {
       say(`not measured: no live data directory at ${LIVE}`);
       say("  pass --state <a prepared data directory> or --live <the panel's data directory>");
-      return 0;
+      return ASSERT ? 1 : 0;
     }
     copyState(LIVE, runDir);
     say(`state: a copy of ${LIVE.replace(/\\/g, "/")} under ${runDir.replace(/\\/g, "/")}`);
@@ -651,7 +711,7 @@ async function main() {
   }
   if (!existsSync(statePath)) {
     say(`not measured: ${statePath} does not exist (a data directory carries state/ and logs/)`);
-    return 0;
+    return ASSERT ? 1 : 0;
   }
 
   const pin = pinMeasuredRow();
@@ -706,16 +766,29 @@ async function main() {
     say(notRun("the UI surfaces were not measured.", "no Playwright install found"));
     say("  re-run with PANEL_PLAYWRIGHT_ROOT=<dir with node_modules/playwright> node tools/measure-uiux.mjs");
     await panel.stop();
-    return 2;
+    return ASSERT ? 1 : 2;
   }
 
+  const rel = (file) => {
+    const fromRoot = path.relative(ROOT, file);
+    return fromRoot && !fromRoot.startsWith("..") ? fromRoot.replace(/\\/g, "/") : path.basename(file);
+  };
   const record = {
     tool: "tools/measure-uiux.mjs",
     generatedAt: new Date().toISOString(),
-    build: { version: buildVersion, commit: buildCommit, root: SERVE_ROOT.replace(/\\/g, "/") },
+    // A record that leaves this tree must not carry a drive-letter path: it names one machine, a reader
+    // cannot open it, and the scratch copy is gone by the next run. The repository-relative path is what a
+    // reader can follow.
+    build: { version: buildVersion, commit: buildCommit, root: SERVE_ROOT === ROOT ? "." : "an external checkout (--root)" },
     baseline: { build: baseline.audit.build, commit: baseline.audit.commit },
+    audit: { file: "docs/reports/uiux-audit-2026-12-05.html", sha256: audit.sha256 || null, frozen: audit.ok, why: audit.why },
     panel: { port, url: panel.base },
-    state: { source: GIVEN_STATE ? GIVEN_STATE : LIVE, copy: GIVEN_STATE ? null : runDir, pin, stamp: null },
+    state: {
+      source: GIVEN_STATE ? "a prepared data directory (--state)" : "the live data directory (--live)",
+      copy: GIVEN_STATE ? null : "a scratch copy",
+      pin,
+      stamp: null,
+    },
     shots: [],
     contrast: [],
     truncation: [],
@@ -744,7 +817,8 @@ async function main() {
     if (stamp) {
       const auditState = baseline.audit.state || {};
       say(
-        `stamp: ${stamp.projects} projects, ${stamp.worktrees} worktrees, ${stamp.unmerged} unmerged, ${stamp.dirty} dirty` +
+        `stamp: ${stamp.projects} projects in ${stamp.folders} folder${stamp.folders === 1 ? "" : "s"}, ` +
+          `${stamp.worktrees} worktrees, ${stamp.unmerged} unmerged, ${stamp.dirty} dirty` +
           ` (audit: ${auditState.projects}, ${auditState.worktrees}, ${auditState.unmerged}, ${auditState.dirty})`,
       );
     }
@@ -755,7 +829,7 @@ async function main() {
       const shot = async (name) => {
         const file = path.join(shotsDir, name);
         await page.screenshot({ path: file });
-        record.shots.push(file.replace(/\\/g, "/"));
+        record.shots.push(rel(file));
         say(`shot: ${file.replace(/\\/g, "/")}`);
       };
       await shot("reference-1440.png");
@@ -813,18 +887,19 @@ async function main() {
       median: median(queue.heights || []),
       rows: queue.rows ?? 0,
       state: queue.state || null,
+      verdict: "population",
     };
 
     if (SHOTS) {
       const floatShot = path.join(shotsDir, "reference-1440-float.png");
       await page.screenshot({ path: floatShot });
-      record.shots.push(floatShot.replace(/\\/g, "/"));
+      record.shots.push(rel(floatShot));
       say(`shot: ${floatShot.replace(/\\/g, "/")}`);
       await page.setViewportSize({ width: 900, height: 800 });
       await page.waitForTimeout(900);
       const narrowShot = path.join(shotsDir, "reference-900-float.png");
       await page.screenshot({ path: narrowShot });
-      record.shots.push(narrowShot.replace(/\\/g, "/"));
+      record.shots.push(rel(narrowShot));
       say(`shot: ${narrowShot.replace(/\\/g, "/")}`);
       await page.setViewportSize({ width: 1440, height: 950 });
       await page.waitForTimeout(700);
@@ -885,7 +960,7 @@ async function main() {
     const settings = await measureSettings(boardPage);
     await boardPage.click("#btn-settings").catch(() => null);
     await boardPage.waitForTimeout(400);
-    record.geometry.settings = settings;
+    record.geometry.settingsWindow = settings;
     await boardPage.close().catch(() => {});
 
     // ---- truncation on the board
@@ -987,6 +1062,19 @@ async function main() {
           `${column(`${cell ? cell.client : "?"}px / ${branchWidest.scroll}px (${table.branch.clipped}/${table.branch.cells} clip)`, 22)}` +
           `${column(branchBase ? `${branchBase.visible}px / ${branchBase.content}px` : "-", 22)}population`,
       );
+    } else {
+      // A population value this state carries no content for: the table has no branch cells, so the case is
+      // absent rather than skipped, and the audit summary says which.
+      record.truncation.push({
+        key: "branchCell",
+        label: "Board branch cell",
+        found: false,
+        absent: "the measured table has no branch cells",
+        baseline: branchBase,
+        verdict: "absent",
+      });
+      population.push("truncation:branchCell");
+      say(`  ${column("Board branch cell", 38)}${column("absent: no branch cells in this table", 22)}`);
     }
     const verdictBase = baseOf("truncation", "verdictBadge");
     const badge = table.verdict?.unmerged;
@@ -1006,7 +1094,18 @@ async function main() {
           `${column(verdictBase ? `${verdictBase.visible}px / ${verdictBase.content}px` : "-", 22)}population`,
       );
     } else {
-      say(`  ${column("Board verdict badge", 38)}${column("no UNMERGED badge in this state", 22)}`);
+      // The badge's text is content, not style: a board with no UNMERGED row in the measured table carries no
+      // badge to measure. That is an absent population case, named, never a silent skip.
+      record.truncation.push({
+        key: "verdictBadge",
+        label: "Board verdict badge",
+        found: false,
+        absent: "no UNMERGED badge in the measured table",
+        baseline: verdictBase,
+        verdict: "absent",
+      });
+      population.push("truncation:verdictBadge");
+      say(`  ${column("Board verdict badge", 38)}${column("absent: no UNMERGED badge in this table", 22)}`);
     }
 
     // ---- geometry is printed after the census, in the audit's order; the values are already measured.
@@ -1014,7 +1113,11 @@ async function main() {
     // ---- the type census, printed against the audit's rows
     const census = record.census;
     const auditCensus = baseline.typeScale || [];
-    const auditTotal = auditCensus.reduce((sum, entry) => sum + Number(entry.runs), 0);
+    const auditRows = auditCensus.reduce((sum, entry) => sum + Number(entry.runs), 0);
+    // The audit's own total is 556: its five table rows sum to 553 and the finding's evidence adds the
+    // 10px, 10.5px and 13px singletons. Printing the table sum as "the audit's total" would be off by
+    // exactly those three, so the frozen total is what the line carries.
+    const auditTotal = Number(baseline.typeScaleTotal) || auditRows;
     say("");
     say("TYPE SCALE ON THE BOARD");
     say(`  ${column("size", 8)}${column("runs", 8)}${column("share", 9)}${column("baseline runs", 14)}baseline share`);
@@ -1028,7 +1131,7 @@ async function main() {
     }
     say(
       `  ${column("total", 8)}${column(census.cappedTotal, 8)}${column("", 9)}${column(auditTotal, 14)}` +
-        `(${census.total} runs at every size; the audit's total excludes the 19px and 20px project names)`,
+        `(${census.total} runs at every size; the audit counts ${auditTotal} - its five table rows ${auditRows} plus the 10px, 10.5px and 13px singletons - and excludes the 19px and 20px project names)`,
     );
 
     // ---- geometry, in the audit's order and with its own vocabulary
@@ -1058,6 +1161,7 @@ async function main() {
     }
     const boardRowBase = baseOf("geometry", "boardRow");
     const boardRowSame = boardRowBase && table.rowHeight === Number(boardRowBase.value);
+    record.geometry.boardRow.verdict = boardRowSame ? "same" : "differs";
     pinned.push("geometry:boardRow");
     if (!boardRowSame) failures.push("geometry:boardRow");
     row(
@@ -1076,6 +1180,7 @@ async function main() {
     );
     const floatBase = baseOf("geometry", "float");
     const floatSame = floatBase && queue.float === Number(floatBase.value.width) && queue.main === Number(floatBase.value.boardMain);
+    record.geometry.float.verdict = floatSame ? "same" : "differs";
     pinned.push("geometry:float");
     if (!floatSame) failures.push("geometry:float");
     row(
@@ -1091,6 +1196,7 @@ async function main() {
       settings.width === Number(settingsBase.value.width) &&
       settings.height === Number(settingsBase.value.height) &&
       settings.overflow === settingsBase.value.overflow;
+    if (settings.found) record.geometry.settingsWindow.verdict = settingsSame ? "same" : "differs";
     pinned.push("geometry:settingsWindow");
     if (!settingsSame) failures.push("geometry:settingsWindow");
     row(
@@ -1102,6 +1208,17 @@ async function main() {
       settingsSame ? "same" : "differs",
     );
     const widestDoc = headerRows.find((entry) => entry.docScroll !== entry.docClient);
+    // The audit's document-width value is a stylesheet property: at all three reference widths the page
+    // fits its viewport with no horizontal scroll. Nothing in the state changes it, so it is pinned.
+    record.geometry.documentWidth = {
+      verdict: widestDoc ? "differs" : "same",
+      at: widestDoc?.at || null,
+      scroll: widestDoc?.docScroll ?? null,
+      client: widestDoc?.docClient ?? null,
+      baseline: baseOf("geometry", "documentWidth")?.value || null,
+    };
+    pinned.push("geometry:documentWidth");
+    if (widestDoc) failures.push("geometry:documentWidth");
     row(
       "Document width",
       widestDoc ? `${widestDoc.at}: ${widestDoc.docScroll} scroll vs ${widestDoc.docClient} client` : "equals the viewport at 1440, 1100 and 900",
@@ -1109,23 +1226,111 @@ async function main() {
       widestDoc ? "differs" : "same",
     );
 
+    // ---- the audit's Measurements, section by section. Every row was printed above in the audit's own
+    // vocabulary; this block is the count that says whether the harness reproduced all 28 of them or
+    // quietly skipped a case. Asserted rows are the pinned ones; the rest move with the board's content and
+    // are compared in the tables above, never failed on.
+    const contrastVerdictOf = (key) => record.contrast.find((entry) => entry.key === key)?.verdict || "missing";
+    const truncationVerdictOf = (key) => record.truncation.find((entry) => entry.key === key)?.verdict || "missing";
+    const geometryVerdictOf = (key) => record.geometry[key]?.verdict || "missing";
+    const censusVerdictOf = () => (record.census.cappedTotal ? "population" : "missing");
+    const pinnedSet = new Set(pinned);
+    const auditSections = [
+      { name: "contrast", rows: baseline.contrast || [], key: (entry) => entry.key, pinnedKey: (entry) => `contrast:${entry.key}`, verdictOf: contrastVerdictOf },
+      { name: "truncation", rows: baseline.truncation || [], key: (entry) => entry.key, pinnedKey: (entry) => `truncation:${entry.key}`, verdictOf: truncationVerdictOf },
+      { name: "type scale", rows: baseline.typeScale || [], key: (entry) => entry.size, pinnedKey: (entry) => `census:${entry.size}`, verdictOf: censusVerdictOf },
+      { name: "geometry", rows: baseline.geometry || [], key: (entry) => entry.key, pinnedKey: (entry) => `geometry:${entry.key}`, verdictOf: geometryVerdictOf },
+    ].map((section) => {
+      const seen = section.rows.map((entry) => {
+        const key = section.key(entry);
+        return { key, asserted: pinnedSet.has(section.pinnedKey(entry)), verdict: section.verdictOf(key) };
+      });
+      return {
+        name: section.name,
+        rows: seen.length,
+        asserted: seen.filter((entry) => entry.asserted).length,
+        same: seen.filter((entry) => entry.asserted && entry.verdict === "same").length,
+        population: seen.filter((entry) => !entry.asserted).length,
+        absent: seen.filter((entry) => entry.verdict === "absent").map((entry) => `${section.name}:${entry.key}`),
+        missing: seen.filter((entry) => entry.verdict === "missing").map((entry) => `${section.name}:${entry.key}`),
+      };
+    });
+    const auditTotals = auditSections.reduce(
+      (sum, section) => ({
+        rows: sum.rows + section.rows,
+        asserted: sum.asserted + section.asserted,
+        same: sum.same + section.same,
+        population: sum.population + section.population,
+        absent: sum.absent.concat(section.absent),
+        missing: sum.missing.concat(section.missing),
+      }),
+      { rows: 0, asserted: 0, same: 0, population: 0, absent: [], missing: [] },
+    );
+    say("");
+    say(`AUDIT MEASUREMENTS (v${baseline.audit.build}, docs/reports/uiux-audit-2026-12-05.html)`);
+    say(
+      `  ${column("section", 14)}${column("rows", 6)}${column("asserted", 10)}${column("same", 6)}` +
+        `${column("population", 12)}${column("absent", 8)}missing`,
+    );
+    for (const section of auditSections) {
+      say(
+        `  ${column(section.name, 14)}${column(section.rows, 6)}${column(section.asserted, 10)}${column(section.same, 6)}` +
+          `${column(section.population, 12)}${column(section.absent.length, 8)}${section.missing.length}`,
+      );
+    }
+    say(
+      `  ${column("total", 14)}${column(auditTotals.rows, 6)}${column(auditTotals.asserted, 10)}${column(auditTotals.same, 6)}` +
+        `${column(auditTotals.population, 12)}${column(auditTotals.absent.length, 8)}${auditTotals.missing.length}`,
+    );
+    say("  population is reported, never asserted; absent means this state carried no content for the case; missing means no row at all");
+    if (auditTotals.absent.length) say(`  absent: ${auditTotals.absent.join(", ")}`);
+    if (auditTotals.missing.length) say(`  not measured: ${auditTotals.missing.join(", ")}`);
+
     // ---- the verdict
     say("");
-    const sameCount = pinned.length - failures.length;
+    if (ASSERT && pageErrors.length) failures.push("page:error");
+    const moved = [...new Set(failures)];
+    const pinnedKeys = [...new Set(pinned)];
+    const sameCount = pinnedKeys.filter((key) => !moved.includes(key)).length;
     say(
-      `PARITY: ${sameCount} of ${pinned.length} pinned values match the ${baseline.audit.build} audit, ${failures.length} moved`,
+      `PARITY: ${sameCount} of ${pinnedKeys.length} pinned values match the ${baseline.audit.build} audit, ${moved.length} moved`,
     );
-    if (failures.length) say(`  moved: ${failures.join(", ")}`);
+    if (moved.length) say(`  moved: ${moved.join(", ")}`);
     say(`POPULATION: ${population.length} values move with the board's content and are reported, never asserted`);
     if (pageErrors.length) say(`page errors: ${pageErrors.length} (${pageErrors[0].slice(0, 100)})`);
+    if (ASSERT) {
+      say(
+        moved.length
+          ? `ASSERT: FAILED - ${moved.length} pinned value(s) moved or the run could not reproduce the audit`
+          : `ASSERT: PASS - the audit's ${pinnedKeys.length} pinned measurements reproduced on this scratch panel`,
+      );
+    }
 
-    record.parity = { pinned: pinned.length, same: sameCount, failures, population: population.length, pageErrors };
+    record.parity = {
+      pinned: pinnedKeys.length,
+      same: sameCount,
+      failures: moved,
+      population: population.length,
+      pageErrors,
+      audit: {
+        sections: auditSections.map(({ name, rows, asserted, same, population: grew, absent, missing }) => ({
+          section: name,
+          rows,
+          asserted,
+          same,
+          population: grew,
+          absent,
+          missing,
+        })),
+        ...auditTotals,
+      },
+    };
     if (JSON_OUT) {
       mkdirSync(path.dirname(JSON_OUT), { recursive: true });
       writeFileSync(JSON_OUT, `${JSON.stringify(record, null, 2)}\n`, "utf8");
       say(`record: ${JSON_OUT.replace(/\\/g, "/")}`);
     }
-    if (ASSERT && failures.length) return 1;
+    if (ASSERT && moved.length) return 1;
     return 0;
   } finally {
     await browser.close().catch(() => {});
