@@ -260,3 +260,53 @@ test("a remover that throws is one row's sentence, not a thrown apply", async ()
   assert.equal(out.rows[0].result.step, "the act");
   assert.equal(out.rows[0].result.why, "x (branch wtgui/x): the act threw before it could answer: the recycle shell died");
 });
+
+test("a removals-only apply keeps every merge row and acts only on the remove rows", async () => {
+  const { base, repo } = branchRepo();
+  try {
+    // A landed branch that the remove row may delete by its ancestor proof.
+    git(repo, "branch", "landed", "main");
+    let removed = 0;
+    const plan = {
+      main: "main",
+      rows: [
+        row({ path: "/r/.worktrees/landed", branch: "landed", verdict: "remove", call: "drop" }),
+        row({
+          path: "/r/.worktrees/holder",
+          branch: "wtgui/holder",
+          verdict: "merge",
+          call: "keep",
+          merge: { base: "main", treeKept: false },
+          reason: "1 commit main lacks: merge the branch --no-ff into a child of main",
+        }),
+      ],
+    };
+    const out = await applyCleanup({
+      project: { name: "demo", path: repo },
+      plan,
+      removalsOnly: true,
+      removeTree: async () => {
+        removed += 1;
+        return { ok: true };
+      },
+    });
+    assert.equal(out.ok, true);
+    assert.equal(removed, 1, "only the remove row reaches the remover");
+    // The merge row never reached git: no child branch was written and its branch still stands.
+    assert.equal(git(repo, "for-each-ref", "refs/heads/cleanup/").trim(), "", "a removals-only run writes no child branch");
+    assert.equal(ran(repo, "rev-parse", "--verify", "refs/heads/wtgui/holder"), true, "the merge row's branch is untouched");
+    const merged = out.rows.find((r) => r.branch === "wtgui/holder");
+    assert.equal(merged.verdict, "keep", "the merge row becomes a keep for this run");
+    assert.equal(merged.call, "keep");
+    assert.match(merged.reason, /removals-only run: the merge was not done/);
+    assert.match(merged.reason, /merge the branch --no-ff into a child of main/, "the plan's own sentence is kept after it");
+    assert.equal(merged.result.acted, false);
+    assert.equal(merged.result.ok, true);
+    assert.equal(out.counts.merge, 0, "the merge row is counted as a keep");
+    assert.equal(out.counts.keep, 1);
+    assert.equal(out.counts.remove, 1);
+    assert.equal(out.counts.failed, 0);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});

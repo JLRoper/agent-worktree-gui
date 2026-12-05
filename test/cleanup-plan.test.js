@@ -342,3 +342,44 @@ test("proofOf names the branch and the main branch it was measured against", () 
   const p = proofOf({ branch: "wtgui/x", main: "trunk", ancestor: true });
   assert.match(p.detail, /wtgui\/x is an ancestor of trunk/);
 });
+
+// ---- the age floor ----------------------------------------------------------------------------------------------
+// Age is a NARROWING gate, never a proof. It can take a row the rules above would have acted on and keep it; it can
+// never make an unlanded branch deletable, and an age that was never measured is not gated (which is why every pure
+// fixture above, with no ageHours, keeps the behavior it always had).
+
+test("the age floor keeps a landed tree younger than the floor, and the reason names its age", () => {
+  const r = plan([tree({ path: "/repos/demo/.worktrees/young", branch: "wtgui/young", ancestor: true, ageHours: 2 })], PROJECT, { olderThanHours: 24 });
+  assert.equal(r.rows[0].verdict, "keep");
+  assert.equal(r.rows[0].call, "keep");
+  assert.match(r.rows[0].reason, /its branch tip is 2\.0 h old/);
+  assert.match(r.rows[0].reason, /younger than the 24 h age floor/);
+  assert.equal(r.droppable, 0);
+  assert.equal(r.olderThanHours, 24);
+});
+
+test("the age floor only narrows: the same young tree is dropped with the floor off, and old enough past it", () => {
+  const young = () => tree({ path: "/repos/demo/.worktrees/young", branch: "wtgui/young", ancestor: true, ageHours: 2 });
+  const open = plan([young()], PROJECT, { olderThanHours: 0 });
+  assert.equal(open.rows[0].verdict, "remove", "no floor means the rule above decides, as it always did");
+  assert.equal(open.droppable, 1);
+  const old = plan([tree({ path: "/repos/demo/.worktrees/young", branch: "wtgui/young", ancestor: true, ageHours: 72 })], PROJECT, { olderThanHours: 24 });
+  assert.equal(old.rows[0].verdict, "remove");
+  assert.match(old.rows[0].reason, /its branch tip is 72 h old/);
+  assert.equal(old.droppable, 1);
+});
+
+test("an unlanded branch stays a keep call however old it is: age never makes unlanded work removable", () => {
+  const r = plan([tree({ cherry: { ahead: 3, unique: 3, equivalent: 0, measured: true }, ageHours: 100 })]);
+  assert.equal(r.rows[0].verdict, "merge", "the unlanded rule decides, not the clock");
+  assert.equal(r.rows[0].call, "keep", "its tree stays");
+  assert.match(r.rows[0].reason, /3 commits main lacks/);
+  assert.match(r.rows[0].reason, /its branch tip is 100 h old/);
+  assert.equal(r.droppable, 0);
+});
+
+test("an age that was never measured is not gated: the floor narrows a read, it is not one", () => {
+  const r = plan([tree({ ancestor: true })]);
+  assert.equal(r.rows[0].verdict, "remove");
+  assert.equal(r.olderThanHours, 24, "the default is still named on the plan");
+});
