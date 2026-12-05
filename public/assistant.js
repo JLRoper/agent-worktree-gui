@@ -5935,6 +5935,17 @@
       : initDoc.found === false
         ? `<p class="as-help">nothing saved yet - the first initiative creates <span class="mono">${esc(String(initDoc.file || "initiatives.json").split(/[\\/]/).pop())}</span> beside the panel's other state</p>`
         : `<p class="as-help">${activeCount} active initiative${activeCount === 1 ? "" : "s"}${archivedCount ? `, ${archivedCount} archived` : ""} in <span class="mono" title="${esc(initDoc.file || "")}">${esc(String(initDoc.file || "initiatives.json").split(/[\\/]/).pop())}</span></p>`;
+    // THE BOARD'S UNFILED COUNT (row 975, R10): the tab's half of the number, read off the document the server folded
+    // (`board`, lib/initiative-stats.js) so it cannot mean a different board than the chart behind it. The press
+    // filters the table to exactly these trees; `__boardUnfiledOn` is the board's own answer, so the control's
+    // aria-pressed says what the table is doing rather than what the last press asked for.
+    const board = initDoc.board && Number.isFinite(Number(initDoc.board.unfiled)) ? { unfiled: Number(initDoc.board.unfiled), trees: Number(initDoc.board.trees) || 0 } : null;
+    const unfiledOn = typeof window.__boardUnfiledOn === "function" ? window.__boardUnfiledOn() === true : false;
+    const boardLine = board
+      ? board.unfiled
+        ? `${board.unfiled} tree${board.unfiled === 1 ? "" : "s"} on this board ${board.unfiled === 1 ? "is" : "are"} not filed`
+        : "every tree on this board is filed"
+      : "";
     const newForm = initNewOpen
       ? `<div class="init-form" data-init-newform>
           <label class="as-role-caption" for="as-init-new-title">title</label>
@@ -6038,6 +6049,7 @@
         ${initTagFilterRowHtml()}
         <div class="init-meta">
           ${storeLine}
+          ${!unreadable && board ? `<button type="button" class="init-mini init-unfiled${unfiledOn ? " is-on" : ""}" data-init-unfiled aria-pressed="${unfiledOn ? "true" : "false"}" title="the trees on this board that no active initiative holds - a press filters the table to exactly them, and a second press shows every row again. The number is GET /api/stats' unfiled count (${board.trees} tree${board.trees === 1 ? "" : "s"} on the board).">${esc(boardLine)}</button>` : ""}
           ${showingArchived ? "" : initOrderLineHtml()}
           <p class="as-help init-tier" data-init-tier="${esc(tier.id)}">Initiative and wave changes: <b>${esc(tier.label)}</b> - ${esc(tier.hint)}. Settings, Board tab changes the level.</p>
           ${initErr ? `<span class="as-hint init-read">read failed: ${esc(initErr)}${esc(initRetryReason())}</span>` : ""}
@@ -6808,6 +6820,16 @@
           initPageJump = true;
           renderAssistantInitiatives(true);
         }
+        return;
+      }
+      // THE BOARD'S UNFILED COUNT (row 975, R10), answered before the press rule for the arrows' reason: it sits
+      // outside every card, so the rule would stop at "outside". The press hands the board its own toggle and repaints
+      // this pane, so the control's aria-pressed follows the table rather than the last thing the reader asked for.
+      const unfiledBtn = e.target && e.target.closest ? e.target.closest("[data-init-unfiled]") : null;
+      if (unfiledBtn) {
+        e.preventDefault();
+        if (typeof window.__boardFilterUnfiled === "function") window.__boardFilterUnfiled();
+        renderAssistantInitiatives(true);
         return;
       }
       const viewBtn = e.target && e.target.closest ? e.target.closest("[data-init-filter]") : null;

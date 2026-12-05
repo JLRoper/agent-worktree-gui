@@ -126,6 +126,11 @@ export function createInitiativesRoutes({
   // the board snapshot and broadcasts it, so a chart chip appears the moment a membership changes rather than on the
   // next unrelated repaint. Defaulted so a fixture can drive the routes without a server.
   onChange = () => {},
+  // THE BOARD'S UNFILED COUNT (row 975, R10): the tree half of lib/initiative-stats.js, supplied by the composition
+  // root because only it holds the board's rows. It rides the tab's document (`board`) so the head's number and the
+  // press beside it are drawn from the same read as the cards. Absent, the document carries `board: null` and the tab
+  // draws no line.
+  boardCounts = null,
   log = () => {},
 } = {}) {
   if (!initiatives) throw new Error("createInitiativesRoutes needs the Initiatives store");
@@ -223,6 +228,7 @@ export function createInitiativesRoutes({
         templateExists,
         boardTasks: tasks,
         tagStore: tags,
+        boardCounts,
         evidenceFor: (member) => (evidence ? evidence.get(member.key) || null : null),
       }),
     );

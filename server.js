@@ -137,6 +137,9 @@ import { LANDING_PATH, createProjectLandingRoutes } from "./routes/project-landi
 // The initiatives: the big pieces of work, keyed by tree path in a side store beside the locks (lib/initiatives.js),
 // overlaid onto the board's rows on every read, and moved only through the permission box.
 import { Initiatives, normTreePath } from "./lib/initiatives.js";
+// The initiatives' board counts (lib/initiative-stats.js): the tree half the tab's head draws and the row half
+// GET /api/stats reports, computed by one function so the two cannot disagree (row 975, R6 and R10).
+import { boardCounts, initiativeCounts } from "./lib/initiative-stats.js";
 // The board's tag registry (lib/initiative-tags.js): the vocabulary an initiative's `tagIds` resolve against, in its own
 // state file beside initiatives.json so a rename of one chip never rewrites a card.
 import { InitiativeTags } from "./lib/initiative-tags.js";
@@ -2690,6 +2693,9 @@ assistant = new Assistant({
   // `applyActions`). One store, the same object the initiatives tab writes, so a note logged by a turn and a note
   // typed by the reader are the same log.
   initiatives,
+  // The wave store, so a cut whose row names a wave files the new tree on that wave's initiative in the same step
+  // that links the row (`fileCutOnWaveInitiative`). One store, so the cut and the waves lane read one record.
+  waves,
   // WHAT A ROW PARKED ON A PERMISSION RECORD IS WAITING ON. A cut's turnover ask parks its queue row on the record id
   // (lib/turnover-ask.js), and the queue's `permission` hold reads THIS answer: still pending holds the row, and a deny
   // or an expiry releases it to `queued` with the reason. The mapping lives in the module, so the hold, the server and
@@ -2726,6 +2732,20 @@ const waveDriver = createWaveDriver({
   log,
 });
 jobs.onTurnSettled = (settle) => waveDriver.advanceSettle(settle);
+
+// THE INITIATIVES' COUNTS, ONE COMPOSER FOR TWO SURFACES (row 975). The tree half is what the Initiatives tab's head
+// draws ("N trees on this board are not filed") and it travels on GET /api/initiatives' document, folded once per
+// memo rebuild; the row half costs a queue fold per assistant, so it rides GET /api/stats, the route an operator asks
+// for by name. Both read `initiatives.index()`: an archived initiative is not a filing, and the tree half therefore
+// counts exactly what the chart's chips draw. `rowsWithProject` is the board's own row set, so the number cannot mean
+// a different board than the one on screen.
+const initiativeBoardCounts = () => boardCounts({ rows: rowsWithProject(), index: initiatives.index() });
+const initiativeStats = () =>
+  initiativeCounts({
+    rows: rowsWithProject(),
+    index: initiatives.index(),
+    tasks: assistant ? queueRows(assistant) : [],
+  });
 
 // WHERE A QUESTION'S NAMES COME FROM. The header's Clarify history names the assistant that asked on every row, and
 // has to keep naming it after a rename: the roster is the authority, resolved at ask time for the record and again at
@@ -3003,6 +3023,7 @@ const PREFIX_MOUNTS = [
       waves,
       templateExists: waveTemplateExists,
       waveEvidence: readWaveEvidence,
+      boardCounts: initiativeBoardCounts,
       log,
     }),
   },
@@ -7384,6 +7405,10 @@ const server = createServer(async (req, res) => {
         store: store.stats,
         jobs: { total: jobs.jobs.size, running: jobs.list().filter((j) => j.status === "running").length },
         clients: clients.size,
+        // THE MAP'S SIX COUNTERS (row 975, R6): trees on the board, how many an active initiative holds, the rest,
+        // and the queue's own rows, rows naming a tree, rows whose tree is filed, and rows naming a wave. `board` also
+        // rides GET /api/initiatives (the tab's head), computed by the same function, so the two reads agree.
+        initiatives: initiativeStats(),
       });
     }
 
