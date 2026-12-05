@@ -5924,6 +5924,28 @@ window.addEventListener("keydown", (e) => {
   if (collapse) collapseOneTier();
   else setEverythingOpen(true);
 });
+// Ctrl+I is the Initiatives search's key: from anywhere outside a contenteditable it raises the float if it is shut,
+// puts the ACTIVE map on screen and leaves the caret in the tab's search box with its text selected, so the next word
+// typed replaces the last search. A contenteditable is where Ctrl+I is italic - the card's reply box and the board's
+// prompt field are exactly that - so the chord is refused there and left to the browser; a plain input or textarea
+// has no default on Ctrl+I, so a filter or a field answers it like the board does. Shift, Alt, Meta and a repeated
+// key are all refused: Ctrl+Shift+I is the browser's devtools and this page never claims it.
+window.addEventListener("keydown", (e) => {
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (e.repeat) return;
+  if (e.key !== "i" && e.key !== "I" && e.code !== "KeyI") return;
+  const editable = (node) => {
+    const el = node && node.nodeType === 1 ? node : null;
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    const host = el.closest?.("[contenteditable]");
+    return Boolean(host && host.isContentEditable);
+  };
+  if (editable(e.target) || editable(document.activeElement)) return;
+  if (typeof window.__assistantFocusInitiativeFind !== "function") return;
+  e.preventDefault();
+  window.__assistantFocusInitiativeFind();
+});
 $("btn-fetch").addEventListener("click", () =>
   readNow("/api/fetch", () => {
     const n = [...state.projects.values()].filter((p) => p.remote).length;

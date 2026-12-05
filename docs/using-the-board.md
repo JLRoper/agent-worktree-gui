@@ -1366,6 +1366,7 @@ does not price; no press can re-fetch it — `python tools/openrouter-prices.py`
 | `Ctrl+wheel` | Over a card's console text — its words, a tool's output or the reasoning | Size that card's console, all three kinds of text together; anywhere else it zooms the page. |
 | `Ctrl+` / `Ctrl-` / `Ctrl+0` | Anywhere | Page zoom in, out, reset. |
 | `Ctrl+Q` | Anywhere in the assistant panel | Focus the turns search box and select the filter it holds, so typing replaces it. Ignored while the caret is in a textarea or the composer. |
+| `Ctrl+I` | Anywhere outside a contenteditable | Open the assistant window if it is shut, bring the **ACTIVE** Initiatives list on screen and put the caret in its search box with the text selected, so typing replaces the last search. Refused in a reply box or a prompt field, where `Ctrl+I` is italic; Shift, Alt and a held key are ignored, and `Ctrl+Shift+I` is never bound. |
 | `Up` / `Down` | Turns search box | Step the current match one whole turn per press (`2 of 4`, `3 of 4`, ...), scroll it into view and ring it. Wraps at both ends. |
 | `Enter` | Turns search box | Open the current match where it stands - unfold it if it was folded, mark the match inside it. |
 | `Esc` | Turns search box | Clear the filter, the count and the highlight, and hand the caret back to where `Ctrl+Q` took it. |
