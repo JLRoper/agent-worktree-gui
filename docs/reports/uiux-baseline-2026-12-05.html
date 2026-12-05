@@ -46,10 +46,10 @@
   <div class="chips">
     <span class="chip">baseline v2.6.3 at 811d128f</span>
     <span class="chip">audit commit eb1632f1</span>
-    <span class="chip">measured v2.10.3 at 1bdbde91</span>
-    <span class="chip ok">16 of 16 pinned values match</span>
-    <span class="chip warn">12 population values reported, not asserted</span>
-    <span class="chip">run 2026-12-05T18:41:17.338Z</span>
+    <span class="chip">measured v2.10.7 at 775ccce5</span>
+    <span class="chip ok">17 of 17 pinned values match</span>
+    <span class="chip warn">11 population rows reported, not asserted</span>
+    <span class="chip">run 2026-12-05T23:15:02.770Z</span>
   </div>
 
   <h2>What is frozen</h2>
@@ -80,16 +80,16 @@
   <table>
     <thead><tr><th>measure</th><th>how it is taken</th><th>in the harness</th></tr></thead>
     <tbody>
-      <tr><td>Contrast</td><td>The element's computed colour against the nearest opaque background, WCAG 2.1 relative luminance, two decimals.</td><td class="m">tools/measure-uiux.mjs:378 (probes), :394 (measure)</td></tr>
-      <tr><td>Truncation</td><td>clientWidth and scrollWidth of the element the audit named, in CSS px.</td><td class="m">tools/measure-uiux.mjs:453 (queue), :485 (table)</td></tr>
-      <tr><td>Type census</td><td>Every visible text run with its own direct text node, by computed font size; the 19px and 20px project names are excluded, as the audit's total excludes them.</td><td class="m">tools/measure-uiux.mjs:431</td></tr>
-      <tr><td>Geometry</td><td>Bounding boxes: table row, queue row, float and board main, settings window, header at three widths, document width against the viewport.</td><td class="m">tools/measure-uiux.mjs:538, :548, :566</td></tr>
-      <tr><td>The state</td><td>A copy of the live data directory, the assistant loop off, and queue row 971 set back to queued by id (a done row renders its title at weight 400, public/queue.css:58, 18px narrower than the queued row the audit measured).</td><td class="m">tools/measure-uiux.mjs:161 (pin), :229 (panel), :296 (settle)</td></tr>
+      <tr><td>Contrast</td><td>The element's computed colour against the nearest opaque background, WCAG 2.1 relative luminance, two decimals.</td><td class="m">tools/measure-uiux.mjs:411 (probes), :427 (measure)</td></tr>
+      <tr><td>Truncation</td><td>clientWidth and scrollWidth of the element the audit named, in CSS px.</td><td class="m">tools/measure-uiux.mjs:485 (queue), :517 (table)</td></tr>
+      <tr><td>Type census</td><td>Every visible text run with its own direct text node, by computed font size; the 19px and 20px project names are excluded, as the audit's total excludes them.</td><td class="m">tools/measure-uiux.mjs:463</td></tr>
+      <tr><td>Geometry</td><td>Bounding boxes: table row, queue row, float and board main, settings window, header at three widths, document width against the viewport.</td><td class="m">tools/measure-uiux.mjs:570, :580, :601</td></tr>
+      <tr><td>The state</td><td>A copy of the live data directory, the assistant loop off, and queue row 971 set back to queued by id (a done row renders its title at weight 400, public/queue.css:58, 18px narrower than the queued row the audit measured).</td><td class="m">tools/measure-uiux.mjs:179 (pin), :247 (panel), :318 (settle)</td></tr>
     </tbody>
   </table>
 
   <h2>The parity run</h2>
-  <p>Sixteen values are pinned: they are properties of the stylesheet, or cases the audit named and the baseline freezes. All sixteen match the v2.6.3 audit on this build.</p>
+  <p>Seventeen values are pinned: they are properties of the stylesheet, or cases the audit named and the baseline freezes. All seventeen match the v2.6.3 audit on this build, and the run prints the audit's 28 Measurement rows section by section: 17 asserted and 11 reported as population.</p>
   <h3>Contrast (8 of 8)</h3>
   <table>
     <thead><tr><th>text</th><th>size</th><th>colours</th><th>measured</th><th>audit</th><th>verdict</th></tr></thead>
@@ -112,21 +112,21 @@
   </table>
 
   <h3>What moves with the board's content</h3>
-  <p>Twelve values are population, not style: they are reported with the delta and never asserted. The board moved between the audit and this run, and the run prints the same stamp the audit printed so a reader can see it before trusting a delta.</p>
+  <p>Twelve printed values are population, the audit's 11 rows plus the Kind header beside them: they are reported with the delta and never asserted. The board moved between the audit and this run, and the run prints the same stamp the audit printed so a reader can see it before trusting a delta. The stamp is a capture-time count of the scratch copy while its scan is still filling rows, not the served board's count.</p>
   <table>
     <thead><tr><th>stamp</th><th>this run</th><th>audit</th></tr></thead>
-    <tbody><tr><td>projects</td><td class="n">124</td><td class="n">124</td></tr><tr><td>worktrees</td><td class="n">395</td><td class="n">432</td></tr><tr><td>unmerged</td><td class="n">386</td><td class="n">290</td></tr><tr><td>dirty</td><td class="n">not read</td><td class="n">60</td></tr></tbody>
+    <tbody><tr><td>projects</td><td class="n">125</td><td class="n">124</td></tr><tr><td>worktrees</td><td class="n">409</td><td class="n">432</td></tr><tr><td>unmerged</td><td class="n">400</td><td class="n">290</td></tr><tr><td>dirty</td><td class="n">2</td><td class="n">60</td></tr></tbody>
   </table>
   <table>
     <thead><tr><th>surface</th><th>measured</th><th>audit</th><th>why it moves</th></tr></thead>
-    <tbody><tr><td>Board branch cell</td><td class="n">210 / 524 (58 of 60 rows clip)</td><td class="n">199 / 275</td><td>the widest branch is content</td></tr><tr><td>Board verdict badge</td><td class="n">103 / 158</td><td class="n">103 / 147</td><td>the badge text is content</td></tr><tr><td>Header &quot;Kind&quot;</td><td class="n">46 / 47</td><td class="n">46 (finding only)</td><td>the audit&#x27;s table carries no case for it</td></tr><tr><td>Queue row</td><td class="n">117px (median 82px)</td><td class="n">99px</td><td>its fact and note lines are content</td></tr><tr><td>Header height at 1440</td><td class="n">88px, doc 1440/1440</td><td class="n">95px</td><td>chips wrap when the counts grow</td></tr><tr><td>Header height at 1100</td><td class="n">124px, doc 1100/1100</td><td class="n">125px</td><td>as above</td></tr><tr><td>Header height at 900</td><td class="n">147px, doc 900/900</td><td class="n">148px</td><td>as above</td></tr></tbody>
+    <tbody><tr><td>Board branch cell</td><td class="n">215 / 524 (58 of 59 rows clip)</td><td class="n">199 / 275</td><td>the widest branch is content</td></tr><tr><td>Board verdict badge</td><td class="n">104 / 158</td><td class="n">103 / 147</td><td>the badge text is content</td></tr><tr><td>Header &quot;Kind&quot;</td><td class="n">46 / 47</td><td class="n">46 (finding only)</td><td>the audit&#x27;s table carries no case for it</td></tr><tr><td>Queue row</td><td class="n">117px (median 95px)</td><td class="n">99px</td><td>its fact and note lines are content</td></tr><tr><td>Header height at 1440</td><td class="n">88px, doc 1440/1440</td><td class="n">95px</td><td>chips wrap when the counts grow</td></tr><tr><td>Header height at 1100</td><td class="n">124px, doc 1100/1100</td><td class="n">125px</td><td>as above</td></tr><tr><td>Header height at 900</td><td class="n">147px, doc 900/900</td><td class="n">148px</td><td>as above</td></tr></tbody>
   </table>
   <h3>The type census</h3>
   <table>
     <thead><tr><th>size</th><th>runs</th><th>share</th><th>audit runs</th><th>audit share</th><th>typical use</th></tr></thead>
-    <tbody><tr><td class="n">11px</td><td class="n">233</td><td class="n">44%</td><td class="n">258</td><td class="n">46%</td><td>chips, meta, paths, table cells</td></tr><tr><td class="n">12px</td><td class="n">141</td><td class="n">26%</td><td class="n">141</td><td class="n">25%</td><td>buttons, secondary copy, paths</td></tr><tr><td class="n">14px</td><td class="n">127</td><td class="n">24%</td><td class="n">126</td><td class="n">23%</td><td>section headings at weight 700</td></tr><tr><td class="n">11.5px</td><td class="n">28</td><td class="n">5%</td><td class="n">27</td><td class="n">5%</td><td>labels and code snippets</td></tr><tr><td class="n">15px</td><td class="n">1</td><td class="n">0%</td><td class="n">1</td><td class="n">&lt;1%</td><td>the product name</td></tr></tbody>
+    <tbody><tr><td class="n">11px</td><td class="n">246</td><td class="n">45%</td><td class="n">258</td><td class="n">46%</td><td>chips, meta, paths, table cells</td></tr><tr><td class="n">12px</td><td class="n">141</td><td class="n">26%</td><td class="n">141</td><td class="n">25%</td><td>buttons, secondary copy, paths</td></tr><tr><td class="n">14px</td><td class="n">127</td><td class="n">23%</td><td class="n">126</td><td class="n">23%</td><td>section headings at weight 700</td></tr><tr><td class="n">11.5px</td><td class="n">28</td><td class="n">5%</td><td class="n">27</td><td class="n">5%</td><td>labels and code snippets</td></tr><tr><td class="n">15px</td><td class="n">1</td><td class="n">0%</td><td class="n">1</td><td class="n">&lt;1%</td><td>the product name</td></tr></tbody>
   </table>
-  <p class="muted">534 runs at 15px and below on the collapsed board (790 at every size). The audit counted 556; the difference is the board's content, mostly the 11px chips that appear only when a count is above zero (11px: 233 here against 258). 12px, 11.5px and 15px match exactly, which is the part a stylesheet decides.</p>
+  <p class="muted">547 runs at 15px and below on the collapsed board (803 at every size). The audit counted 556; the difference is the board's content, mostly the 11px chips that appear only when a count is above zero (11px: 246 here against 258). 12px, 11.5px and 15px match exactly, which is the part a stylesheet decides.</p>
 
   <h2>The reference shots</h2>
   <p>Saved by this run under <code>docs/reports/uiux-baseline/shots/</code>: 1440 x 950, 1100 x 900 and 900 x 800 with the float closed, and the assistant float open at 1440 and 900. They are this build's renders. The 2.6.3 renders are inside the audit, one per finding.</p>
@@ -140,7 +140,7 @@
     <li>Read the POPULATION table second, with the state stamp beside it. A population delta is only a finding when the two boards are comparable (same stamp) or the delta is large enough to survive the content difference.</li>
     <li>Write the comparison page with before and after for each of the 20 findings, in the units above, and name the build it measured.</li>
   </ol>
-  <p>Use <code>--assert</code> when a strict answer is wanted: it exits 1 when any pinned value moved. It is not wired into <code>npm run verify:all</code> on purpose. A comparison harness that goes red when the interface improves is not a gate.</p>
+  <p>Use <code>--assert</code> when a strict answer is wanted: it exits 1 unless the audit's 28 measurements reproduce. A pinned value moved, a state directory or a Playwright install missing, a page error, or an audit page whose bytes are no longer the frozen ones all fail it, and the run prints the audit's rows section by section, 17 asserted and 11 population. It is not wired into <code>npm run verify:all</code> on purpose. A comparison harness that goes red when the interface improves is not a gate.</p>
 
   <h2>Limits a reader should know</h2>
   <ul>
@@ -152,8 +152,8 @@
   </ul>
 
   <div class="note">
-    <p><strong>Files:</strong> <code>tools/measure-uiux.mjs</code> (1,151 lines, the method), <code>docs/reports/uiux-audit-2026-12-05.html</code> (the frozen audit), <code>docs/reports/uiux-baseline/measurements.json</code> (the frozen values), <code>docs/reports/uiux-baseline/parity.json</code> (this run), <code>docs/reports/uiux-baseline/README.md</code> (how to repeat it).</p>
-    <p><strong>Build measured:</strong> v2.10.3 at commit 1bdbde91, served from <code>C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline</code>. <strong>Panel:</strong> http://127.0.0.1:53650 (a scratch port, never 7331). <strong>Run:</strong> 2026-12-05T18:41:17.338Z.</p>
+    <p><strong>Files:</strong> <code>tools/measure-uiux.mjs</code> (1,357 lines, the method), <code>docs/reports/uiux-audit-2026-12-05.html</code> (the frozen audit), <code>docs/reports/uiux-baseline/measurements.json</code> (the frozen values), <code>docs/reports/uiux-baseline/parity.json</code> (this run), <code>docs/reports/uiux-baseline/README.md</code> (how to repeat it).</p>
+    <p><strong>Build measured:</strong> v2.10.7 at commit 775ccce5, served from this worktree's own checkout. <strong>Panel:</strong> http://127.0.0.1:58642 (a scratch port, never 7331). <strong>Run:</strong> 2026-12-05T23:15:02.770Z.</p>
   </div>
 </main>
 </body>
