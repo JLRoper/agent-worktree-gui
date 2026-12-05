@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.10.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.10.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-975 releases from v0.1.0 (2026-10-20) to v2.10.1 (2026-12-05), 3411 commits between the tags. Every release is anchored by an
+976 releases from v0.1.0 (2026-10-20) to v2.10.2 (2026-12-05), 3414 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.10.2 — 2026-12-05 · 3 commits
+
+[`ada5257`](https://github.com/JLRoper/agent-worktree-gui/commit/ada5257cc98ac973c865bcf340e9ee3405672413) · [compare v2.10.1...v2.10.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.10.1...v2.10.2)
+
+### Fixed
+
+- fix(watchdog): a report about a report is a no-op, never a quoted chain ([`ada5257`](https://github.com/JLRoper/agent-worktree-gui/commit/ada5257cc98ac973c865bcf340e9ee3405672413))
+
+### Docs & tests
+
+- docs: name the checkout relatively in the sweep page, so the pre-push path gate passes ([`1369260`](https://github.com/JLRoper/agent-worktree-gui/commit/1369260d73b1f737462ae945d1eaca6b80fc7485))
+- docs: render the changelog - 975 releases ([`b509472`](https://github.com/JLRoper/agent-worktree-gui/commit/b509472f20492e24e8013fa56153fc3ab731deda))
 
 ## v2.10.1 — 2026-12-05 · 5 commits
 
