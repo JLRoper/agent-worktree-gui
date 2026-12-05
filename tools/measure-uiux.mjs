@@ -669,10 +669,12 @@ async function main() {
   const port = await freePort();
   if (port === 7331) throw new Error("the OS handed out the live panel's port; re-run");
   const config = {
+    // The reader's own panel configuration, because it is part of what was measured: the hidden columns,
+    // the dock mode, the chip set and the scan cadence all change the layout. Only the paths, the port and
+    // the loops that must not run are overridden.
+    ...live.config,
     port,
     host: "127.0.0.1",
-    scanRoots: live.config.scanRoots || [],
-    projects: live.config.projects || [],
     dataDir: dataRoot.replace(/\\/g, "/"),
     scratchDir: path.join(runDir, "scratch").replace(/\\/g, "/"),
     // A measurement must not start a turn, a fetch or a cleanup: the board is read, never driven.
