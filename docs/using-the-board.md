@@ -940,6 +940,12 @@ Scrolling up past about a line lets go, so reading history is not fought, and th
 another session, or pulling out another tree's chat, clears it. A pane nobody has touched is never moved by any of
 this.
 
+**A send lands its own card and never moves the page.** Your own send takes the card to its last page of five turns,
+folds every other turn (both copies of a pinned one) and leaves the turn you sent open with its console on its foot;
+in the assistant's Chat pane the pane's own transcript is what scrolls, so the newest line comes to rest just above
+the turn input box. The board behind it does not scroll: a card that is above the fold when you press Enter stays
+above it, the same as one that is in view. Only a card's own transcript, or the console inside it, ever moves.
+
 **Every tool result is one folded box with one read control.** Whatever a call returned — a shell transcript, a
 search, a file, a skill, a diff — sits under its `↳ tool · 3.27s` line. The header names the tool or file, counts its
 lines and says `click to read`; a diff also says what it adds and removes (`patch · …/package.json +3 −2`). Clicking

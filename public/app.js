@@ -4730,7 +4730,7 @@ function previousTurnPlan(mode, turns) {
 // FORM of a turn it was showing (a snippet), so its compact answer rides along, and its open answer is dropped when
 // the fold-all rule is the one speaking. The clarify re-ask landing is the other caller and keeps the setting's
 // answer whole.
-function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
+function focusNewTurn(thread, turnId, { foldAll = false, keepDocument = false } = {}) {
   // The reply box is where the reader's hands are. Folding a turn shortens the card above it, and the box
   // used to travel up by exactly that much; measure it first, put it back after.
   const boxBefore = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
@@ -4762,15 +4762,28 @@ function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
   applyPreviousTurnPlan(plan);
   renderConversation(thread);
   scrollThreadToBottom(thread);
-  // Put the composer back under the reader's hands (the page clamps at its own ends; a clamped correction just
-  // leaves the box where the layout put it).
+  // Put the composer back under the reader's hands WHEN THE THING THAT MOVED IT IS A SCROLLER OF ITS OWN. A reader's
+  // own send never moves the document (row 968): the correction used to be a page write, and on the assistant's card -
+  // a pane whose body is the scroller - it scrolled the whole board down through its projects while the console it was
+  // meant to land sat where it already was. A card inside a pane (the assistant's Chat, a maximized card) moves that
+  // body instead, unless the pane is already latched to its foot (the latch is the reader's "keep me on the newest
+  // turn", and a correction there would push the newest output back up); a board card has no scroller of its own, so
+  // nothing is written at all and the layout carries the box.
   const boxAfter = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
   if (yBefore != null && boxAfter) {
     const delta = Math.round(boxAfter.getBoundingClientRect().top) - yBefore;
     if (Math.abs(delta) > 1 && Math.abs(delta) < window.innerHeight * 0.9) {
-      programmaticScroll();
-      window.scrollBy(0, delta);
-      refreshAnchorBaseline();
+      const pane = keepDocument ? followTailBodyFor(thread) : null;
+      if (pane) {
+        if (!followTailOn(thread)) {
+          setScroll(pane, pane.scrollTop + delta);
+          noteCardBodyScroll(pane, 0);
+        }
+      } else if (!keepDocument) {
+        programmaticScroll();
+        window.scrollBy(0, delta);
+        refreshAnchorBaseline();
+      }
     }
   }
   // LAST, so it is the write the reader sees: the page above is already the new turn's own (the reveal wrote the fold
@@ -4778,8 +4791,13 @@ function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
   // page on a board card. The reveal asks for the turn's head in view and writes nothing at all when it already is;
   // the pin stays armed so each line of the answer re-seats it on the turn's tail until the reader wheels or presses
   // (public/turns.js, "the new turn's page").
+  //
+  // On the reader's own send (`keepDocument`) BOTH are page writers - `revealTurnInView` targets the document for a
+  // board card and `armTurnView` re-seats it on every arriving line - so neither runs: the newest console is at its own
+  // foot, the card is on its last page, and the board the reader is looking at does not travel. A card inside a pane
+  // is already the latch's business (the reveal answers "latched" and writes nothing there).
   const landedCard = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
-  if (landedCard) {
+  if (landedCard && !keepDocument) {
     revealTurnInView(turnId, { card: landedCard });
     armTurnView(thread, turnId);
   }
@@ -4789,8 +4807,11 @@ function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
 // folded, the new one open, its tail followed. This is the only caller of the fold-all landing above, and the only
 // place a console is armed for the tail (public/core/turn-own-send.js owns both rules). An automated turn never
 // reaches here: the reply path asks the predicate before it calls, and a repaint has no stamp to pass.
+//
+// keepDocument is the row 968 rule: the document does not move on this press. The landing pages the card, folds the
+// other turns and seats the turn's console on its foot; the only scrollport it may write is the card's own pane body.
 function ownSendFocus(thread, turnId) {
-  focusNewTurn(thread, turnId, { foldAll: true });
+  focusNewTurn(thread, turnId, { foldAll: true, keepDocument: true });
   if (!turnId) return;
   // The tail belongs to the turn he typed and to no other. The next send arms the next turn's console; a scroll up
   // inside this one stops it, and the page's scroll handler asks the same rule to decide that.
