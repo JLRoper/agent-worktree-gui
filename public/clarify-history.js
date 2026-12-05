@@ -265,6 +265,17 @@ function chAnswerNote(entry) {
     : "";
 }
 
+// THE RE-ASK CONTROL, on a missed row and on a LATE one. A record of the reader's own re-ask replaces the button, so
+// the one-send rule is drawn rather than merely enforced by the route.
+function chReaskHtml(entry) {
+  const C = chCore();
+  const reask = entry.reask && typeof entry.reask === "object" ? entry.reask : null;
+  const busy = clarifyHist.reasking.has(Number(entry.seq) || 0);
+  return reask
+    ? `<span class="ch-reask-note mono" title="the panel sent one re-ask of this question into the thread that asked it; a second press sends nothing">↻ re-asked${reask.at ? ` ${chEsc(C.ageText({ askedAt: reask.at }))}` : ""}${reask.jobId ? ` · turn ${chEsc(reask.jobId)}` : ""}</span>`
+    : `<button type="button" class="ch-reask" data-seq="${Number(entry.seq) || 0}"${busy ? " disabled" : ""} title="ask this question again, in the thread that asked it - one press sends the full question and its choices, no second confirm">${busy ? "sending…" : "↻ Re-ask this question"}</button>`;
+}
+
 function clarifyHistoryRowHtml(entry, index) {
   const C = chCore();
   const state = C.stateOf(entry);
@@ -321,11 +332,6 @@ function clarifyHistoryRowHtml(entry, index) {
   if (state === "closed") {
     // A MISSED question is the one row that may be asked again, and the record decides which half it draws: NO button
     // once the reader has re-asked it (the store's one-send record), so the double press cannot even be offered.
-    const reask = entry.reask && typeof entry.reask === "object" ? entry.reask : null;
-    const busy = clarifyHist.reasking.has(Number(entry.seq) || 0);
-    const ask = reask
-      ? `<span class="ch-reask-note mono" title="the panel sent one re-ask of this question into the thread that asked it; a second press sends nothing">↻ re-asked${reask.at ? ` ${chEsc(C.ageText({ askedAt: reask.at }))}` : ""}${reask.jobId ? ` · turn ${chEsc(reask.jobId)}` : ""}</span>`
-      : `<button type="button" class="ch-reask" data-seq="${Number(entry.seq) || 0}"${busy ? " disabled" : ""} title="ask this question again, in the thread that asked it - one press sends the full question and its choices, no second confirm">${busy ? "sending…" : "↻ Re-ask this question"}</button>`;
     return chRowShell(
       entry,
       index,
@@ -333,7 +339,28 @@ function clarifyHistoryRowHtml(entry, index) {
       `
         <span class="ch-mark ch-mark-closed">✕ ${chEsc(C.closedLine(entry))}</span>
         <span class="ch-q">${chEsc(question)}</span>
-        ${ask}
+        ${chReaskHtml(entry)}
+        ${meta}`,
+    );
+  }
+  if (entry.late) {
+    // ITS TURN ENDED AND THE CARD IS STILL ANSWERABLE. The answer cannot resume a run that is over, so the panel
+    // delivers it as a REPLY on the asking thread, carrying the digest the card captured at ask time. The row says
+    // both facts: why the wait stopped (the amber reason, in the row's own line) and that a press continues the
+    // thread. The choices are the same presses a live card draws; the re-ask stays beside them for a reader who would
+    // rather the agent asked again than carry an answer to work that has moved on.
+    const why = C.closedLine(entry);
+    return chRowShell(
+      entry,
+      index,
+      "is-late",
+      `
+        <span class="ch-mark ch-mark-late">→ its turn ended - an answer continues it</span>
+        <span class="ch-q">${chEsc(question)}</span>
+        ${why ? `<span class="ch-when mono">${chEsc(why)}</span>` : ""}
+        ${chChoicesHtml(entry)}
+        ${chAnswerNote(entry)}
+        ${chReaskHtml(entry)}
         ${meta}`,
     );
   }

@@ -201,6 +201,13 @@
 .ch-pop .ch-row.is-closed:hover { background: #1a170f; }
 .ch-pop .ch-mark-closed { color: #ffd479; background: #2a2312; text-transform: none; }
 .ch-pop .ch-row.is-closed .ch-q { color: #c9cdd4; }
+/* A LATE ANSWER: its turn ended, and the card is answerable anyway. The row keeps the violet of a card the reader can
+   answer, with the reason the wait stopped in the soft violet line under the question - so a missed question never
+   reads as a live park, and never as an answered row either. */
+.ch-pop .ch-row.is-late { border-left-color: var(--violet); background: #15121d; }
+.ch-pop .ch-row.is-late:hover { background: #1a1626; }
+.ch-pop .ch-mark-late { color: #d9c6ff; background: #241a3c; text-transform: none; }
+.ch-pop .ch-row.is-late .ch-when { color: #b79bff; }
 /* THE RE-ASK, on a missed row only. Amber, the row's own warning voice, because the press is an act on a question
    that slipped: it sits under the question, is a real button (keyboard reaches it and Enter activates it), and is
    replaced by the quiet violet "re-asked ... " record once the reader has used it. */

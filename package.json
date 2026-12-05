@@ -175,6 +175,7 @@
     "verify:active-button-toggle": "node tools/verify-active-button-toggle.mjs",
     "verify:turn-fold": "node tools/verify-turn-fold.mjs",
     "verify:clarify-history": "node tools/verify-clarify-history.mjs",
+    "verify:clarify-late-answer": "node tools/verify-clarify-late-answer.mjs",
     "verify:header-without-human": "node tools/verify-header-without-human.mjs",
     "verify:clarify-reask": "node tools/verify-clarify-reask.mjs",
     "verify:clarify-shape": "node tools/verify-clarify-shape.mjs",
