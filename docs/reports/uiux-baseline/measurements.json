@@ -1,0 +1,390 @@
+{
+  "schema": 1,
+  "what": "The Measurements section of the v2.6.3 UI/UX audit, frozen as the comparison baseline for the remediation initiative.",
+  "audit": {
+    "title": "Worktree Agent Monitor: what reads well, what does not, and what to fix first",
+    "report": "docs/reports/uiux-audit-2026-12-05.html",
+    "reportSha256": "e4600241a254840c1149365e3c7f221ac63e865bcbe74d10c5527032c55c0b9e",
+    "build": "2.6.3",
+    "commit": "811d128f",
+    "auditCommit": "eb1632f1",
+    "date": "2026-12-05",
+    "screenshots": 27,
+    "screenshotsBytes": 4093141,
+    "screenshotList": [
+      {
+        "alt": "The expanded board with the agent-worktree-gui project table",
+        "bytes": 168796,
+        "sha256_16": "19e0e6eedaacd3f5"
+      },
+      {
+        "alt": "A project card with merged, unmerged and dirty chips",
+        "bytes": 99887,
+        "sha256_16": "fb2b0afe8098cba2"
+      },
+      {
+        "alt": "Queue row 971 with its detail expanded",
+        "bytes": 213560,
+        "sha256_16": "3dfd3e04e42a9930"
+      },
+      {
+        "alt": "The permissions history popup with approval cards",
+        "bytes": 231655,
+        "sha256_16": "8929ab1a50e68f7a"
+      },
+      {
+        "alt": "Alert cards in the assistant float",
+        "bytes": 187916,
+        "sha256_16": "b2de5409b30a9efa"
+      },
+      {
+        "alt": "The turn console showing a failed turn with an inline gateway error",
+        "bytes": 190273,
+        "sha256_16": "47330bea860fc4f5"
+      },
+      {
+        "alt": "The Settings button with a white keyboard focus ring",
+        "bytes": 138283,
+        "sha256_16": "d993ee87e5e8c3bc"
+      },
+      {
+        "alt": "The assistant chat empty state with examples and a Send button",
+        "bytes": 91991,
+        "sha256_16": "1273a676b0701926"
+      },
+      {
+        "alt": "The turnover settings page with five numbered rules",
+        "bytes": 183046,
+        "sha256_16": "f4d0e8c622440c1e"
+      },
+      {
+        "alt": "Queue rows with truncated titles and several state chips",
+        "bytes": 217250,
+        "sha256_16": "a348ad982a1fc057"
+      },
+      {
+        "alt": "The board table with clipped column headers",
+        "bytes": 190129,
+        "sha256_16": "40622e70afff5be5"
+      },
+      {
+        "alt": "The board squeezed beside the docked assistant float",
+        "bytes": 207616,
+        "sha256_16": "98de94dfe9146816"
+      },
+      {
+        "alt": "The narrow settings window with tabs in three rows",
+        "bytes": 179523,
+        "sha256_16": "158216bf9530e688"
+      },
+      {
+        "alt": "The pipeline settings page with a repeated long path and wrapped stage counts",
+        "bytes": 177863,
+        "sha256_16": "c243416f791a3358"
+      },
+      {
+        "alt": "The assistant settings tab with long explanatory paragraphs",
+        "bytes": 196311,
+        "sha256_16": "95f217a4cc4c188e"
+      },
+      {
+        "alt": "The Notes tab with a raw textarea and a repeated note list",
+        "bytes": 182145,
+        "sha256_16": "c538b88483210c87"
+      },
+      {
+        "alt": "The watches tab with truncated names and a clipped input",
+        "bytes": 174525,
+        "sha256_16": "2e7c0faeb90f3887"
+      },
+      {
+        "alt": "The turn console with dense 11px body text",
+        "bytes": 171836,
+        "sha256_16": "6f9bfb78452b416e"
+      },
+      {
+        "alt": "The panel at 900px with clipped form controls",
+        "bytes": 79505,
+        "sha256_16": "03f3f4e9e4e95f9b"
+      },
+      {
+        "alt": "The panel at 900px with the assistant float open",
+        "bytes": 95059,
+        "sha256_16": "00f097f7e731a3fb"
+      },
+      {
+        "alt": "Settings permissions page with red error boxes repeating a long path",
+        "bytes": 177332,
+        "sha256_16": "0f17f4ed8b3248cb"
+      },
+      {
+        "alt": "The clarify popup with a duplicated empty message",
+        "bytes": 153719,
+        "sha256_16": "eadfa41005f4b51a"
+      },
+      {
+        "alt": "An empty assistant Notes tab with no placeholder",
+        "bytes": 114110,
+        "sha256_16": "abd57027e3d8bbac"
+      },
+      {
+        "alt": "A disabled pager arrow next to an enabled one",
+        "bytes": 4948,
+        "sha256_16": "82347ab9bcd9d3bb"
+      },
+      {
+        "alt": "A sparse project row with dash, question mark and ellipsis values",
+        "bytes": 31441,
+        "sha256_16": "d33a5e8d254f5fe5"
+      },
+      {
+        "alt": "Message cards with a misaligned meta row",
+        "bytes": 195771,
+        "sha256_16": "c6e9d5d31132937b"
+      },
+      {
+        "alt": "The cleanup chip in its reading state",
+        "bytes": 38651,
+        "sha256_16": "6988bfba6ebb7648"
+      }
+    ],
+    "state": {
+      "projects": 124,
+      "worktrees": 432,
+      "unmerged": 290,
+      "dirty": 60
+    },
+    "viewports": [
+      "1440x950",
+      "1100x900",
+      "900x800"
+    ],
+    "method": "Chromium computed styles on one running instance: clientWidth and scrollWidth for truncation, computed colour pairs against the nearest opaque background for contrast, bounding boxes for geometry. A second panel served the checkout on port 7483 over its own copy of the state; the live panel at 7331 was never opened.",
+    "source": "docs/reports/uiux-audit-2026-12-05.html, section Measurements (and the evidence lines inside each finding)"
+  },
+  "contrast": [
+    {
+      "key": "path",
+      "label": "Project path and secondary lines",
+      "size": "12px",
+      "fg": "#6b7482",
+      "bg": "#1d232b",
+      "ratio": 3.35,
+      "verdict": "fails 4.5:1"
+    },
+    {
+      "key": "badge",
+      "label": "Deliverables count badge",
+      "size": "10.5px",
+      "fg": "#ffffff",
+      "bg": "#3f9d6b",
+      "ratio": 3.36,
+      "verdict": "fails 4.5:1"
+    },
+    {
+      "key": "live",
+      "label": "Live-over-SSE helper line",
+      "size": "11.5px",
+      "fg": "#6b7482",
+      "bg": "#10141a",
+      "ratio": 3.91,
+      "verdict": "fails 4.5:1"
+    },
+    {
+      "key": "muted",
+      "label": "Muted meta text",
+      "size": "11px",
+      "fg": "#9aa4b2",
+      "bg": "#1d232b",
+      "ratio": 6.27,
+      "verdict": "passes"
+    },
+    {
+      "key": "unmerged",
+      "label": "Unmerged chip",
+      "size": "11px",
+      "fg": "#ff9c94",
+      "bg": "#2a1618",
+      "ratio": 8.51,
+      "verdict": "passes"
+    },
+    {
+      "key": "dirty",
+      "label": "Dirty chip",
+      "size": "11px",
+      "fg": "#f0c674",
+      "bg": "#2a2312",
+      "ratio": 9.67,
+      "verdict": "passes"
+    },
+    {
+      "key": "merged",
+      "label": "Merged chip",
+      "size": "11px",
+      "fg": "#7ee787",
+      "bg": "#12261a",
+      "ratio": 10.37,
+      "verdict": "passes"
+    },
+    {
+      "key": "body",
+      "label": "Body text",
+      "size": "12px",
+      "fg": "#e6e9ef",
+      "bg": "#1d232b",
+      "ratio": 13.01,
+      "verdict": "passes"
+    }
+  ],
+  "truncation": [
+    {
+      "key": "queueTitle",
+      "label": "Queue row title, 480px float",
+      "visible": 120,
+      "content": 575,
+      "element": ".as-task-title",
+      "note": "queue row 971, 106 characters, 11.5px, measured while the row was queued"
+    },
+    {
+      "key": "queueThread",
+      "label": "Queue thread id",
+      "visible": 119,
+      "content": 330,
+      "element": ".as-task-agent-thread",
+      "note": "10px; the visible width follows the fact pills the row carries, so only the content width is compared"
+    },
+    {
+      "key": "branchCell",
+      "label": "Board branch cell",
+      "visible": 199,
+      "content": 275,
+      "element": "td.branch",
+      "note": "population: the column width and the widest branch are content"
+    },
+    {
+      "key": "verdictBadge",
+      "label": "Board verdict badge",
+      "visible": 103,
+      "content": 147,
+      "element": ".verdict badge",
+      "note": "UNMERGED (1 commit); population"
+    },
+    {
+      "key": "headerOwner",
+      "label": "Header \"Owner\"",
+      "visible": 56,
+      "content": 60,
+      "element": "thead th"
+    },
+    {
+      "key": "headerAhead",
+      "label": "Header \"Ahead / Behind\"",
+      "visible": 58,
+      "content": 109,
+      "element": "thead th"
+    },
+    {
+      "key": "headerNextRead",
+      "label": "Header \"Next read\"",
+      "visible": 77,
+      "content": 79,
+      "element": "thead th"
+    }
+  ],
+  "typeScale": [
+    {
+      "size": "11px",
+      "runs": 258,
+      "share": "46%",
+      "use": "chips, meta, paths, table cells"
+    },
+    {
+      "size": "12px",
+      "runs": 141,
+      "share": "25%",
+      "use": "buttons, secondary copy, paths"
+    },
+    {
+      "size": "14px",
+      "runs": 126,
+      "share": "23%",
+      "use": "section headings at weight 700"
+    },
+    {
+      "size": "11.5px",
+      "runs": 27,
+      "share": "5%",
+      "use": "labels and code snippets"
+    },
+    {
+      "size": "15px",
+      "runs": 1,
+      "share": "<1%",
+      "use": "the product name"
+    }
+  ],
+  "typeScaleTotal": 556,
+  "typeScaleNote": "556 visible runs in the audit's census. The Measurements table lists the five sizes above; the finding's evidence adds the singletons at 10px, 10.5px and 13px, which the table folds into <1%. The census excludes the 19px and 20px project-name runs.",
+  "geometry": [
+    {
+      "key": "boardRow",
+      "surface": "Board table row",
+      "value": 37,
+      "unit": "px",
+      "at": "1440"
+    },
+    {
+      "key": "queueRow",
+      "surface": "Queue row",
+      "value": 99,
+      "unit": "px",
+      "at": "1440, assistant float 480",
+      "note": "population: a queue row's height follows the fact and note lines it carries"
+    },
+    {
+      "key": "float",
+      "surface": "Assistant float",
+      "value": {
+        "width": 480,
+        "boardMain": 960,
+        "viewport": 1440
+      },
+      "unit": "px"
+    },
+    {
+      "key": "settingsWindow",
+      "surface": "Settings window",
+      "value": {
+        "width": 340,
+        "height": 520,
+        "overflow": "hidden"
+      },
+      "unit": "px"
+    },
+    {
+      "key": "header1440",
+      "surface": "Header height at 1440",
+      "value": 95,
+      "unit": "px",
+      "note": "the audit prints 950 at 1440; 950 is the viewport height, so the value is read as 95, which is also what a 950px viewport leaves for a one-row header"
+    },
+    {
+      "key": "header1100",
+      "surface": "Header height at 1100",
+      "value": 125,
+      "unit": "px"
+    },
+    {
+      "key": "header900",
+      "surface": "Header height at 900",
+      "value": 148,
+      "unit": "px"
+    },
+    {
+      "key": "documentWidth",
+      "surface": "Document width",
+      "value": "equals the viewport at 1440, 1100 and 900",
+      "unit": "px"
+    }
+  ]
+}
