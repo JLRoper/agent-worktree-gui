@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A settled clarify card answers as a reply: the popup's late answer</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --violet: #b79bff;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 13px; }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--dim); font-size: 13px; margin-top: 6px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A settled clarify card answers as a reply: the popup's late answer</h1>
+  <p class="meta">
+    Frozen at <code>agent-worktree-gui</code> version <strong>2.6.0</strong>, branch
+    <code>20261204_1814_KEY-741984_clarifyPopupProof</code>, base commit <code>da368494</code>
+    (<code>origin/main</code> at the same commit), 2026-12-04.
+    This page measures row 965: a clarify card can be answered from the floating Clarify popup for a LIVE turn and for
+    a SETTLED one, proved in a real browser, and what stopped the settled half is fixed.
+  </p>
+
+  <div class="card summary">
+    <p><strong>The rule.</strong> A question the reader never answered stays answerable while the panel still holds the
+    turn that asked it. A live turn's answer resumes the parked run, as it always did. A SETTLED turn cannot be
+    resumed, so its answer is delivered as a <em>reply</em> on the thread that asked, carrying the digest the card
+    captured at ask time - the delivery the panel already had (<code>lib/clarify-answer.js</code>,
+    <code>answerDelivery</code> mode &quot;reply&quot;) and could not reach, because the popup never offered the
+    answer and the route refused it when the gateway no longer knew the run. A run the reader STOPPED is never
+    answerable late. The header count stays the number of runs actually parked, so a late card is listed without
+    claiming it holds a turn.</p>
+  </div>
+
+  <h2>1. What was asked, and what stopped it</h2>
+  <p>Row 932 (version 2.4.0) gave the Clarify popup the answer controls, so a card whose turn cannot draw it is still
+  answerable from the header. Row 965 asked for the proof of that for both turn states, in a real browser. The live
+  half already worked. The settled half did not, in two independent places:</p>
+
+  <div class="card note">
+    <p><strong>Defect 1 - the read drew the card closed.</strong> <code>resolveCard</code>
+    (<code>lib/clarify-history.js:258</code>) resolved every open history row whose asking job had settled into a dead
+    leftover, and the popup draws a closed row with only its re-ask. A probe on a throwaway panel, before the fix,
+    printed:</p>
+    <pre><code>ROUTE items: seq 10 state "open" (live) | seq 9 state "closed" | seq 8 state "closed"
+ROWS:        40 "● UNANSWERED ... the first way the second way Doesn't matter"
+             39 "✕ the turn ended after 2h ... ↻ Re-ask this question"
+             38 "✕ the turn ended after 10m ... ↻ Re-ask this question"
+PRESS seq 9: { "drew": false }</code></pre>
+    <p class="small">Both settled cards - the one whose store row was still open and the one the close had already
+    written - had no answer control anywhere: not in the popup, and not on their turn, where the card is a dead trace
+    by design (<code>public/app.js:2528</code>, row 94c4f27b).</p>
+  </div>
+
+  <div class="card note">
+    <p><strong>Defect 2 - the route refused the answer even when it was posted.</strong> <code>answerQuestion</code>
+    read the run's status, and a 404 from the gateway's run read (<code>controlContext</code> sets <code>gone</code>)
+    left <code>ctx.status</code> empty, so the answer went to a POST that answered 404 and came back
+    <code>{ok:false, code:"run_not_found"}</code>. <code>answerDelivery</code> read that as a gateway refusal, not as
+    a delivery failure, and refused. A real late card therefore met a refusal even when a surface offered the press:</p>
+    <pre><code>POST /api/jobs/answer {id:"t2", answer:"the first way", requestId:"p2"}
+400 {"ok":false,"error":"the run has ended","code":"run_not_found","mode":"refuse"}
+POSTS: [{"path":"/v1/runs/run-t2/clarify","runId":"run-t2"}]</code></pre>
+    <p class="small">A run the gateway no longer has IS a run that ended, and the panel already knew how to deliver to
+    that: <code>noteUndelivered</code> -&gt; <code>answerDelivery</code> mode &quot;reply&quot; -&gt;
+    <code>answerThread</code>, with the resume digest captured at ask time (version 2.4.3's late-answer work,
+    <code>06d12da2</code>). The route just never took that path.</p>
+  </div>
+
+  <h2>2. What changed</h2>
+  <table>
+    <tr><th>Place</th><th>What it owns now</th></tr>
+    <tr>
+      <td><code>lib/clarify-history.js:258</code> <code>resolveCard</code></td>
+      <td>A row nobody answered is decided here in three ways now: a live job parked on THIS question is open; a
+      settled job whose <code>questionDone.key</code> names THIS question, and which the reader did not stop, is open
+      and <code>late: true</code>; anything else is the dead leftover it was. The reason the wait stopped rides along
+      (<code>closedWhy</code>), so the row can say &quot;timed out after 5m&quot;. <code>STOPPED_JOB_STATUS</code>
+      at <code>:247</code> is the one set that keeps a stop closed.</td>
+    </tr>
+    <tr>
+      <td><code>lib/clarify-history.js:420</code> <code>outstandingOf</code>, <code>:354</code> <code>clarifyCards</code></td>
+      <td>The header count is what is actually parked. A late card is answerable but holds no run, so it is listed in
+      colour and not counted - the button never claims a turn is stopped waiting on it.</td>
+    </tr>
+    <tr>
+      <td><code>lib/jobs/control.js:286</code>, <code>:309</code>, <code>:331</code> <code>answerQuestion</code></td>
+      <td>A run the gateway no longer has is a run that ended: a 404 read (<code>ctx.gone</code>), a 404 or
+      <code>run_not_found</code> on the POST, and the same on the generation retry all take
+      <code>noteUndelivered(j, "gone")</code> - the reply path - instead of a refusal. <code>run_not_found</code> is
+      the gateway's word for a missing run, never for a missing prompt on a live run.</td>
+    </tr>
+    <tr>
+      <td><code>lib/clarify-answer.js:74</code> <code>answerDelivery</code></td>
+      <td>A stop outranks the word the attempt came back with: the statuses are read from BOTH the attempt and the
+      job, so a &quot;gone&quot; late attempt can never turn a reader's cancelled run into a continuation.</td>
+    </tr>
+    <tr>
+      <td><code>public/clarify-history.js:346</code> (the late row), <code>:270</code> <code>chReaskHtml</code></td>
+      <td>A late row draws the same choice presses a live card draws (the offered labels, then the no-preference
+      answer last), the mark &quot;its turn ended - an answer continues it&quot;, the reason its wait stopped, and
+      the re-ask beside them. The re-ask markup moved into one helper so the closed row and the late row cannot
+      drift.</td>
+    </tr>
+    <tr>
+      <td><code>public/feedback.css:207</code></td>
+      <td>The late row's own paint: the violet of a card the reader can answer, with the reason in a soft violet line,
+      so it reads neither as a live park nor as an answered row.</td>
+    </tr>
+    <tr>
+      <td><code>routes/clarify-history.js:169</code></td>
+      <td>The re-ask route keeps refusing an OPEN row (&quot;still waiting on the card&quot;), except a LATE one: the
+      two acts are different, and a reader may prefer asking again to carrying an answer to work that has moved on.</td>
+    </tr>
+  </table>
+
+  <h2>3. The proof, in a real browser</h2>
+  <p><code>npm run verify:clarify-late-answer</code> boots this checkout's <code>server.js</code> on its own port and
+  state folder, seeds one live turn, two settled turns and one stopped turn in real worktrees, opens the served page
+  in Playwright, and presses the popup's own buttons. Every line below is a PASS from that run:</p>
+
+  <pre><code>-- 1. the read: a settled card is answerable, a stopped one is not
+PASS  the settled card whose row stayed open reads answerable LATE: ["open",true,true]
+PASS  the settled card closed as timed out reads answerable LATE too: ["open",true,true]
+PASS  the card the reader STOPPED stays closed: ["closed",false]
+PASS  the header count is the run that is actually parked, and only it: 1
+
+-- 2. the rows: choices on the settled card, reasons on both, no answer on the stopped one
+PASS  the settled row is drawn as a LATE row, not as closed: "ch-row is-late"
+PASS  it offers the same choices a live card does, the no-preference answer last
+PASS  its mark says the turn ended and an answer continues it
+PASS  it says why the wait stopped: timed out after 5m
+PASS  the stopped card is still the closed row it was: "ch-row is-closed"
+
+-- 3. the press: the settled card answers as a REPLY on the asking thread
+PASS  the store records the answer it took: {"status":"answered","answer":"the second way"}
+PASS  as an answer delivered in a reply: "reply"
+PASS  a NEW turn was started on the thread that asked: {"id":"8e8dcfd3","thread":"wt-settled-thread"}
+PASS  its origin says the clarify answer wrote it: "clarify-answer"
+PASS  its prompt is the resume digest, not a bare answer: [resume] this turn resumes work an earlier run started...
+PASS  the panel started it through the Runs API
+PASS  the row became its receipt in place: "ch-row is-answered"
+PASS  saying it was answered in a reply, with the time
+PASS  the count did not move: nothing was parked: 1
+
+-- 4. a refusal keeps the card: the same thread is now live
+PASS  the panel's own thread_busy sentence is drawn in the row
+PASS  the card stays answerable: ["the first way","the second way","Doesn't matter"]
+PASS  and is still drawn as a late row, not removed: "ch-row is-late"
+PASS  the store still says that question is unanswered
+
+-- 5. a live card still resumes the parked run
+PASS  delivered to the parked run, not as a reply
+PASS  through the run's own clarify route
+PASS  nothing is waiting any more: 0
+
+40/40 checks passed</code></pre>
+
+  <figure>
+    <img src="../assets/clarify-late/01-late-row.png" alt="The Clarify popup: the live card offers its choices, two settled cards read 'its turn ended - an answer continues it' with their reasons and the same choices, and the stopped card keeps its re-ask only.">
+    <figcaption>The popup before the press. The live card is &#9679; UNANSWERED; the two settled cards say &quot;&#8594; its
+    turn ended - an answer continues it&quot; with &quot;timed out after 5m&quot; under the question and the same three
+    choices a live card draws; the card the reader stopped stays &#10005; cancelled with only its re-ask.</figcaption>
+  </figure>
+
+  <figure>
+    <img src="../assets/clarify-late/02-receipt.png" alt="The same popup after the press: the settled row is now an answered receipt reading 'answered in a reply' with the time, and no controls.">
+    <figcaption>After the press: the settled row is its receipt in place - the label, &quot;answered in a reply&quot;,
+    the time - with no live control left on it, and the live card beside it still waiting.</figcaption>
+  </figure>
+
+  <h2>4. The readings behind it</h2>
+  <table>
+    <tr><th>Gate</th><th>Result</th><th>What it proves</th></tr>
+    <tr>
+      <td><code>node --test test/clarify-late-answer.test.js</code></td>
+      <td class="pass">12 of 12</td>
+      <td>The read's four outcomes (live, late, stopped, moved), the count, the reply decision, a stop outranking
+      &quot;gone&quot;, and the two row shapes, on the shipped renderer sliced from <code>public/clarify-history.js</code>.</td>
+    </tr>
+    <tr>
+      <td><code>node --test test/clarify-*.test.js test/jobs.test.js</code></td>
+      <td class="pass">251 pass, 0 fail</td>
+      <td>Every clarify file plus the jobs store: the new late state did not change a live card, an answered one, a
+      re-ask or a delivery the suite already pinned.</td>
+    </tr>
+    <tr>
+      <td><code>npm run verify:clarify-late-answer</code></td>
+      <td class="pass">40 of 40</td>
+      <td>The real page, real route, real store: a settled press becomes a reply turn with the digest, a refusal keeps
+      the card, and a live press still resumes its parked run.</td>
+    </tr>
+    <tr>
+      <td><code>npm run verify:clarify-history</code></td>
+      <td class="pass">82 of 82</td>
+      <td>The surface row 932 landed is unchanged: the header order, the rows' states, the cap, the landing, the
+      keyboard, the size and the restart still read as they did.</td>
+    </tr>
+    <tr>
+      <td><code>npm run test:changed</code></td>
+      <td class="pass">201 files, 0 fail</td>
+      <td>Every test that names or imports the files this diff touched.</td>
+    </tr>
+    <tr>
+      <td><code>npm run verify:row-chips</code></td>
+      <td class="pass">101 checks, 0 failed</td>
+      <td>The board surface the popup sits in front of is unchanged.</td>
+    </tr>
+  </table>
+
+  <h2>5. What is not covered</h2>
+  <ul>
+    <li><strong>Free text.</strong> A late card with no choices still has no press in the popup: the reader answers it
+    in words on its turn, and the popup says &quot;a written answer&quot;. Unchanged from version 2.4.0.</li>
+    <li><strong>Tick lists.</strong> One press on a late multi-select card sends a one-item array, the shape a single
+    tick and Send posts; ticking several values is still the turn's card.</li>
+    <li><strong>The turn's own card.</strong> A settled turn's card stays the dead trace with the re-ask
+    (<code>public/app.js:2528</code>), by design: the popup is the surface that can answer a late card, exactly as it
+    is for a card whose turn cannot draw it.</li>
+    <li><strong>A busy thread or tree.</strong> A late answer that becomes a reply obeys the same guard every reply
+    does: while a run is live on that thread or in its tree the press is refused with the panel's sentence and the
+    card stays answerable (section 4 of the gate).</li>
+    <li><strong>A pruned job.</strong> When the job record is gone from <code>jobs.json</code> the panel has no thread
+    to continue, so the row stays closed with its re-ask.</li>
+  </ul>
+
+  <h2>6. Files this landing touches</h2>
+  <pre><code>lib/clarify-history.js        the late branch in resolveCard, the count, the cards list
+lib/jobs/control.js           a gone run is an ended run: the reply path
+lib/clarify-answer.js         a stop outranks the attempt's word
+public/clarify-history.js     the late row, the re-ask helper
+public/feedback.css           the late row's paint
+routes/clarify-history.js     the re-ask is allowed on a late row
+test/clarify-late-answer.test.js          (new) 12 unit checks
+tools/verify-clarify-late-answer.mjs      (new) the live browser gate
+docs/assets/clarify-late/*.png            the two shots above
+package.json                  the verify script, and the 2.6.0 bump</code></pre>
+
+  <footer>
+    Measured on <code>da368494</code> plus this branch's commits. A later <code>origin/main</code> is a new report,
+    never an edit to this one.
+  </footer>
+</main>
+</body>
+</html>

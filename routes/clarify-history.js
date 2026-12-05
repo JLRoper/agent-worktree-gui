@@ -32,6 +32,9 @@
 //                                  exception is proved from the job store: an open row whose asking turn has settled
 //                                  (done, failed, cancelled) is a leftover, because the card is drawn dead then. The
 //                                  route records the close the settle missed and the press carries on as the MISS it is.
+//                                  A LATE row (a settled turn whose question the panel can still answer as a reply)
+//                                  keeps this button beside its answer controls: the two are different acts, and the
+//                                  reader may prefer asking again to carrying an answer to work that has moved on.
 //   4. it was not already re-asked 409 - the durable record, and the in-flight claim for two presses that arrive
 //                                  together. This is the one-send-per-item rule.
 //   5. the thread is still here    404 - a deleted agent (or a thread the panel no longer holds) is NAMED, never sent
@@ -163,7 +166,7 @@ export function createClarifyHistoryRoutes({
       });
       return true;
     }
-    if (state === "open") {
+    if (state === "open" && !resolved.late) {
       sendJson(res, 400, {
         error: "that question is still waiting on the card, so there is nothing to re-ask",
         code: "open",
