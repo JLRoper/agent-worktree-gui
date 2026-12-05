@@ -42,6 +42,8 @@
     "verify:panel-boot": "node tools/panel-boot-audit.mjs --fail",
     "verify:snapshot-worker": "node tools/verify-snapshot-worker.mjs",
     "verify:turnover-policy": "node tools/verify-turnover-policy.mjs",
+    "verify:turn-input-scroll": "node tools/verify-turn-input-scroll.mjs",
+    "verify:turn-submit-reveal": "node tools/verify-turn-submit-reveal.mjs",
     "verify:legend": "node tools/verify-legend.mjs",
     "verify:css-split": "node tools/verify-css-split.mjs",
     "verify:pipeline-window-surface": "node tools/verify-pipeline-window-surface.mjs --control",
