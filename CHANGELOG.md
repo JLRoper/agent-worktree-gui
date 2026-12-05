@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.10.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.10.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-976 releases from v0.1.0 (2026-10-20) to v2.10.2 (2026-12-05), 3414 commits between the tags. Every release is anchored by an
+977 releases from v0.1.0 (2026-10-20) to v2.10.4 (2026-12-05), 3416 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.10.4 — 2026-12-05 · 2 commits
+
+[`a9f59f5`](https://github.com/JLRoper/agent-worktree-gui/commit/a9f59f5abeb9192f3b2bc6fe7808d88ff92dd061) · [compare v2.10.2...v2.10.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.10.2...v2.10.4)
+
+### Docs & tests
+
+- docs: render the changelog - 976 releases ([`8a88d74`](https://github.com/JLRoper/agent-worktree-gui/commit/8a88d745f6cc995ead9ed557472dd5f0a7fb40bc))
+
+### Other
+
+- Row 984: the read-only Initiatives view selects nothing, and its fields still do (#1150) ([`a9f59f5`](https://github.com/JLRoper/agent-worktree-gui/commit/a9f59f5abeb9192f3b2bc6fe7808d88ff92dd061))
 
 ## v2.10.2 — 2026-12-05 · 3 commits
 
