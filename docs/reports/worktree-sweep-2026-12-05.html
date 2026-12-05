@@ -35,7 +35,7 @@
 <main>
 
 <h1>Row 788 - 8 trees and 1 branch deleted, 65 trees kept, every decision with its numbers</h1>
-<p class="sub">agent-worktree-gui, census read at origin/main <code>1fb3300</code> and the content proofs re-checked at origin/main <code>dd622b9bd</code> (package.json : ), on 2026-12-05, run in the turnover tree <code>20261205_0155_sweepAgentWorktreeGuiDeleteWorktrees</code>. Removals only: <code>git worktree remove --force</code> then <code>git branch -D</code>, never <code>rm -rf</code>, never a remote branch.</p>
+<p class="sub">agent-worktree-gui, census read at origin/main <code>1fb3300</code> and the content proofs re-checked at origin/main <code>dd622b9bd</code> (package.json 2.10.0), on 2026-12-05, run in the turnover tree <code>20261205_0155_sweepAgentWorktreeGuiDeleteWorktrees</code>. Removals only: <code>git worktree remove --force</code> then <code>git branch -D</code>, never <code>rm -rf</code>, never a remote branch.</p>
 
 <div class="cards">
   <div class="card"><b>8</b><span>worktrees deleted, each provably landed</span></div>
@@ -865,19 +865,19 @@
 </ul>
 
 <h2>Reproduction, in order</h2>
-<pre>git -C C:/ProjectDevelopment/agent-worktree-gui worktree list --porcelain
+<pre>git -C &lt;the primary checkout&gt; worktree list --porcelain
 git -C &lt;tree&gt; status --porcelain                     # must be empty
 git -C &lt;tree&gt; log -1 --format=%cI                    # tip date, older than 24 h
 git -C &lt;tree&gt; rev-list --count origin/main..HEAD
 git -C &lt;tree&gt; cherry origin/main HEAD                # no '+' for rule C
 gh pr list --state all --json number,state,headRefName,headRefOid,mergedAt --limit 2000
 curl -s -m 10 http://127.0.0.1:7331/api/jobs          # no running job in the tree
-git -C C:/ProjectDevelopment/agent-worktree-gui worktree remove --force &lt;tree&gt;
-git -C C:/ProjectDevelopment/agent-worktree-gui branch -D &lt;branch&gt;
-git -C C:/ProjectDevelopment/agent-worktree-gui branch -D 20261204_0232_KEY-741984_inputLatency</pre>
+git -C &lt;the primary checkout&gt; worktree remove --force &lt;tree&gt;
+git -C &lt;the primary checkout&gt; branch -D &lt;branch&gt;
+git -C &lt;the primary checkout&gt; branch -D 20261204_0232_KEY-741984_inputLatency</pre>
 <p>The dry run printed every row above before any removal ran, then the same script ran with <code>--apply</code>; its per-tree return codes are the "Removal" column.</p>
 
-<footer>Frozen at origin/main <code>dd622b9bd</code> (2026-12-05T12:34:44-05:00 docs: render the changelog - 974 releases), package.json : , and branch <code>20261205_0155_sweepAgentWorktreeGuiDeleteWorktrees</code>. A later main is a new report, never an edit to this one. Landing command for this project: <code>npm run land:pr</code>.</footer>
+<footer>Frozen at origin/main <code>dd622b9bd</code> (2026-12-05T12:34:44-05:00 docs: render the changelog - 974 releases), package.json 2.10.0, and branch <code>20261205_0155_sweepAgentWorktreeGuiDeleteWorktrees</code>. A later main is a new report, never an edit to this one. Landing command for this project: <code>npm run land:pr</code>.</footer>
 
 </main>
 </body>
