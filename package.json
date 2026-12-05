@@ -1,6 +1,6 @@
 {
   "name": "agent-worktree-gui",
-  "version": "2.10.4",
+  "version": "2.10.5",
   "private": true,
   "type": "module",
   "description": "Local GUI panel that monitors git worktrees across one or more projects (branches, merge status vs remote main, PR state, dirty work, live activity).",
@@ -203,6 +203,7 @@
     "capture:settings-pipeline": "node tools/capture-settings-pipeline.mjs",
     "verify:task-pipeline-window": "node tools/verify-task-pipeline-window.mjs",
     "verify:action-harvest": "node tools/verify-action-harvest.mjs",
+    "verify:rule-line": "node tools/verify-rule-line.mjs",
     "verify:restart-line-harvest": "node tools/verify-restart-line-harvest.mjs",
     "verify:worktree-row-actions": "node tools/verify-worktree-row-actions.mjs",
     "verify:copy-full-name": "node tools/verify-copy-full-name.mjs",
