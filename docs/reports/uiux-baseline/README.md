@@ -22,7 +22,9 @@ node tools/measure-uiux.mjs --shots --out docs/reports/uiux-baseline/shots --jso
 
 That starts a scratch panel on a free port (never 7331), over a COPY of the panel's data directory under
 the OS temp folder, with the assistant loop switched off, and drives it with Playwright at 1440 x 950,
-1100 x 900 and 900 x 800. The live panel is never opened, restarted or written to.
+1100 x 900 and 900 x 800. The live panel is never opened, restarted or written to. Every run also hashes
+the frozen audit page and reports whether its bytes still match `measurements.json`'s `reportSha256`; a
+mismatch means the numbers on this side are being compared with a page nobody froze.
 
 Flags that matter:
 
@@ -30,8 +32,11 @@ Flags that matter:
   copy. A comparison audit should use the same prepared directory on both sides when it can.
 - `--root <dir>` serves another checkout, so a `git archive` of an older ref can be measured with the same
   file. This is how the harness was proved against v2.6.3 (`git archive v2.6.3`).
-- `--assert` exits 1 when a PINNED value has moved. It is not wired into package.json's `verify:*` scripts:
-  a comparison harness that goes red when the interface improves is not a gate.
+- `--assert` exits 1 unless the audit's measurements reproduce: a PINNED value moved, a state directory or
+  a Playwright install missing, a page error, or an audit page whose bytes are no longer the frozen ones all
+  fail it. The run also prints the audit's 28 Measurement rows section by section: 17 are asserted on every
+  run and 11 are reported as population. It is not wired into package.json's `verify:*` scripts: a comparison
+  harness that goes red when the interface improves is not a gate.
 
 ## Pinned and population values
 
@@ -47,6 +52,11 @@ A POPULATION value moves with how much the board holds: the type census, the bra
 header height at each width (the chips wrap when the counts grow). The audit's own stamp was 124 projects,
 432 worktrees, 290 unmerged and 60 dirty. The first parity run read 124, 395, 386 and 1. Every run prints
 its stamp so a reader can see whether the two boards are comparable before trusting a population delta.
+
+A population case with no content in the state prints `absent` and is named in the audit summary: a board
+whose measured table carries no UNMERGED row has no verdict badge to measure, which is a fact about the
+state, not a case the harness skipped. A case with no row at all prints `missing` and fails `--assert` when
+it is one of the pinned values.
 
 ## The measured queue row
 
