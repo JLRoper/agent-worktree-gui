@@ -203,6 +203,7 @@
     "capture:settings-pipeline": "node tools/capture-settings-pipeline.mjs",
     "verify:task-pipeline-window": "node tools/verify-task-pipeline-window.mjs",
     "verify:action-harvest": "node tools/verify-action-harvest.mjs",
+    "verify:rule-line": "node tools/verify-rule-line.mjs",
     "verify:restart-line-harvest": "node tools/verify-restart-line-harvest.mjs",
     "verify:worktree-row-actions": "node tools/verify-worktree-row-actions.mjs",
     "verify:copy-full-name": "node tools/verify-copy-full-name.mjs",
