@@ -1,0 +1,464 @@
+{
+  "tool": "tools/measure-uiux.mjs",
+  "generatedAt": "2026-12-05T18:41:17.338Z",
+  "build": {
+    "version": "2.10.3",
+    "commit": "1bdbde91",
+    "root": "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline"
+  },
+  "baseline": {
+    "build": "2.6.3",
+    "commit": "811d128f"
+  },
+  "panel": {
+    "port": 53650,
+    "url": "http://127.0.0.1:53650"
+  },
+  "state": {
+    "source": "C:\\Users\\roper\\.wag",
+    "copy": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\uiux-measure\\run-20280",
+    "pin": {
+      "pinned": true,
+      "inserted": false,
+      "before": {
+        "state": "done",
+        "doneAt": "2026-12-05T16:11:51.394Z"
+      },
+      "after": {
+        "state": "queued",
+        "thread": "wtgui-read-queue-row-971-in-your-q-927cba",
+        "titleLength": 106
+      }
+    },
+    "stamp": {
+      "text": "▾ C:\\ProjectDevelopment\\ 124 projects22 scanning395 worktrees386 unmerged ✕ All Expand all +",
+      "projects": 124,
+      "scanning": 22,
+      "worktrees": 395,
+      "unmerged": 386,
+      "dirty": null
+    }
+  },
+  "shots": [
+    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-1440.png",
+    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-1100.png",
+    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-900.png",
+    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-1440-float.png",
+    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-900-float.png"
+  ],
+  "contrast": [
+    {
+      "key": "path",
+      "label": "Project path and secondary lines",
+      "found": true,
+      "size": "12px",
+      "fg": "#6b7482",
+      "bg": "#1d232b",
+      "ratio": 3.35,
+      "text": "run · new worktree under C:/ProjectDevelopment/a",
+      "rendered": false,
+      "verdict": "same",
+      "baseline": {
+        "key": "path",
+        "label": "Project path and secondary lines",
+        "size": "12px",
+        "fg": "#6b7482",
+        "bg": "#1d232b",
+        "ratio": 3.35,
+        "verdict": "fails 4.5:1"
+      }
+    },
+    {
+      "key": "badge",
+      "label": "Deliverables count badge",
+      "found": true,
+      "size": "10.5px",
+      "fg": "#ffffff",
+      "bg": "#3f9d6b",
+      "ratio": 3.36,
+      "text": "85",
+      "rendered": false,
+      "verdict": "same",
+      "baseline": {
+        "key": "badge",
+        "label": "Deliverables count badge",
+        "size": "10.5px",
+        "fg": "#ffffff",
+        "bg": "#3f9d6b",
+        "ratio": 3.36,
+        "verdict": "fails 4.5:1"
+      }
+    },
+    {
+      "key": "live",
+      "label": "Live-over-SSE helper line",
+      "found": true,
+      "size": "11.5px",
+      "fg": "#6b7482",
+      "bg": "#10141a",
+      "ratio": 3.91,
+      "text": "Live over SSE: each worktree refreshes on its ow",
+      "rendered": false,
+      "verdict": "same",
+      "baseline": {
+        "key": "live",
+        "label": "Live-over-SSE helper line",
+        "size": "11.5px",
+        "fg": "#6b7482",
+        "bg": "#10141a",
+        "ratio": 3.91,
+        "verdict": "fails 4.5:1"
+      }
+    },
+    {
+      "key": "muted",
+      "label": "Muted meta text",
+      "found": true,
+      "size": "11px",
+      "fg": "#9aa4b2",
+      "bg": "#1d232b",
+      "ratio": 6.27,
+      "text": "tree list cached · read 5m ago",
+      "rendered": false,
+      "verdict": "same",
+      "baseline": {
+        "key": "muted",
+        "label": "Muted meta text",
+        "size": "11px",
+        "fg": "#9aa4b2",
+        "bg": "#1d232b",
+        "ratio": 6.27,
+        "verdict": "passes"
+      }
+    },
+    {
+      "key": "unmerged",
+      "label": "Unmerged chip",
+      "found": true,
+      "size": "11px",
+      "fg": "#ff9c94",
+      "bg": "#2a1618",
+      "ratio": 8.51,
+      "text": "386 unmerged",
+      "rendered": false,
+      "verdict": "same",
+      "baseline": {
+        "key": "unmerged",
+        "label": "Unmerged chip",
+        "size": "11px",
+        "fg": "#ff9c94",
+        "bg": "#2a1618",
+        "ratio": 8.51,
+        "verdict": "passes"
+      }
+    },
+    {
+      "key": "dirty",
+      "label": "Dirty chip",
+      "found": true,
+      "size": "11px",
+      "fg": "#f0c674",
+      "bg": "#2a2312",
+      "ratio": 9.67,
+      "text": "8 dirty",
+      "rendered": false,
+      "verdict": "same",
+      "baseline": {
+        "key": "dirty",
+        "label": "Dirty chip",
+        "size": "11px",
+        "fg": "#f0c674",
+        "bg": "#2a2312",
+        "ratio": 9.67,
+        "verdict": "passes"
+      }
+    },
+    {
+      "key": "merged",
+      "label": "Merged chip",
+      "found": true,
+      "size": "11px",
+      "fg": "#7ee787",
+      "bg": "#12261a",
+      "ratio": 10.37,
+      "text": "1 merged",
+      "rendered": true,
+      "verdict": "same",
+      "baseline": {
+        "key": "merged",
+        "label": "Merged chip",
+        "size": "11px",
+        "fg": "#7ee787",
+        "bg": "#12261a",
+        "ratio": 10.37,
+        "verdict": "passes"
+      }
+    },
+    {
+      "key": "body",
+      "label": "Body text",
+      "found": true,
+      "size": "12px",
+      "fg": "#e6e9ef",
+      "bg": "#1d232b",
+      "ratio": 13.01,
+      "text": "✧ Assistant",
+      "rendered": false,
+      "verdict": "same",
+      "baseline": {
+        "key": "body",
+        "label": "Body text",
+        "size": "12px",
+        "fg": "#e6e9ef",
+        "bg": "#1d232b",
+        "ratio": 13.01,
+        "verdict": "passes"
+      }
+    }
+  ],
+  "truncation": [
+    {
+      "key": "queueTitle",
+      "label": "Queue row title, 480px float",
+      "found": true,
+      "client": 120,
+      "scroll": 575,
+      "size": "11.5px",
+      "weight": "500",
+      "text": "Playwright UI/UX audit of agent-worktree-gui - good, bad, an",
+      "verdict": "same",
+      "baseline": {
+        "key": "queueTitle",
+        "label": "Queue row title, 480px float",
+        "visible": 120,
+        "content": 575,
+        "element": ".as-task-title",
+        "note": "queue row 971, 106 characters, 11.5px, measured while the row was queued"
+      }
+    },
+    {
+      "key": "queueThread",
+      "label": "Queue thread id",
+      "found": true,
+      "client": 151,
+      "scroll": 330,
+      "size": "10px",
+      "text": "agent-worktree-gui:wtgui-read-queue-row-971-in-your-q-927cba",
+      "verdict": "same",
+      "baseline": {
+        "key": "queueThread",
+        "label": "Queue thread id",
+        "visible": 119,
+        "content": 330,
+        "element": ".as-task-agent-thread",
+        "note": "10px; the visible width follows the fact pills the row carries, so only the content width is compared"
+      }
+    },
+    {
+      "key": "headerOwner",
+      "label": "Header \"Owner\"",
+      "found": true,
+      "client": 56,
+      "scroll": 60,
+      "baseline": {
+        "key": "headerOwner",
+        "label": "Header \"Owner\"",
+        "visible": 56,
+        "content": 60,
+        "element": "thead th"
+      },
+      "verdict": "same"
+    },
+    {
+      "key": "headerAhead",
+      "label": "Header \"Ahead / Behind\"",
+      "found": true,
+      "client": 58,
+      "scroll": 109,
+      "baseline": {
+        "key": "headerAhead",
+        "label": "Header \"Ahead / Behind\"",
+        "visible": 58,
+        "content": 109,
+        "element": "thead th"
+      },
+      "verdict": "same"
+    },
+    {
+      "key": "headerNextRead",
+      "label": "Header \"Next read\"",
+      "found": true,
+      "client": 77,
+      "scroll": 79,
+      "baseline": {
+        "key": "headerNextRead",
+        "label": "Header \"Next read\"",
+        "visible": 77,
+        "content": 79,
+        "element": "thead th"
+      },
+      "verdict": "same"
+    },
+    {
+      "key": "headerKind",
+      "label": "Header \"Kind\"",
+      "client": 46,
+      "scroll": 47,
+      "verdict": "population"
+    },
+    {
+      "key": "branchCell",
+      "label": "Board branch cell",
+      "client": 210,
+      "scroll": 524,
+      "cells": 60,
+      "clipped": 58,
+      "baseline": {
+        "key": "branchCell",
+        "label": "Board branch cell",
+        "visible": 199,
+        "content": 275,
+        "element": "td.branch",
+        "note": "population: the column width and the widest branch are content"
+      },
+      "verdict": "population"
+    },
+    {
+      "key": "verdictBadge",
+      "label": "Board verdict badge",
+      "client": 103,
+      "scroll": 158,
+      "text": "UNMERGED (10 commits)⇥",
+      "baseline": {
+        "key": "verdictBadge",
+        "label": "Board verdict badge",
+        "visible": 103,
+        "content": 147,
+        "element": ".verdict badge",
+        "note": "UNMERGED (1 commit); population"
+      },
+      "verdict": "population"
+    }
+  ],
+  "census": {
+    "total": 790,
+    "bySize": {
+      "20px": 129,
+      "19px": 127,
+      "15px": 1,
+      "14px": 127,
+      "13px": 2,
+      "12px": 141,
+      "11.5px": 28,
+      "11px": 233,
+      "10.5px": 2
+    },
+    "cappedTotal": 534,
+    "cappedBySize": {
+      "15px": 1,
+      "14px": 127,
+      "13px": 2,
+      "12px": 141,
+      "11.5px": 28,
+      "11px": 233,
+      "10.5px": 2
+    },
+    "comparison": [
+      {
+        "size": "11px",
+        "runs": 233,
+        "share": 44,
+        "baselineRuns": 258,
+        "baselineShare": "46%"
+      },
+      {
+        "size": "12px",
+        "runs": 141,
+        "share": 26,
+        "baselineRuns": 141,
+        "baselineShare": "25%"
+      },
+      {
+        "size": "14px",
+        "runs": 127,
+        "share": 24,
+        "baselineRuns": 126,
+        "baselineShare": "23%"
+      },
+      {
+        "size": "11.5px",
+        "runs": 28,
+        "share": 5,
+        "baselineRuns": 27,
+        "baselineShare": "5%"
+      },
+      {
+        "size": "15px",
+        "runs": 1,
+        "share": 0,
+        "baselineRuns": 1,
+        "baselineShare": "<1%"
+      }
+    ]
+  },
+  "geometry": {
+    "float": {
+      "width": 480,
+      "main": 960,
+      "viewport": 1440
+    },
+    "queueRow": {
+      "height": 117,
+      "median": 82,
+      "rows": 29,
+      "state": "queued"
+    },
+    "boardRow": {
+      "height": 37,
+      "rows": 60,
+      "project": "agent-worktree-gui"
+    },
+    "settings": {
+      "found": true,
+      "width": 340,
+      "height": 520,
+      "overflow": "hidden",
+      "bodyClient": 387,
+      "bodyScroll": 1707
+    },
+    "header1440": {
+      "at": "1440",
+      "viewport": 1440,
+      "header": 88,
+      "docScroll": 1440,
+      "docClient": 1440,
+      "verdict": "differs",
+      "baseline": 95
+    },
+    "header1100": {
+      "at": "1100",
+      "viewport": 1100,
+      "header": 124,
+      "docScroll": 1100,
+      "docClient": 1100,
+      "verdict": "differs",
+      "baseline": 125
+    },
+    "header900": {
+      "at": "900",
+      "viewport": 900,
+      "header": 147,
+      "docScroll": 900,
+      "docClient": 900,
+      "verdict": "differs",
+      "baseline": 148
+    }
+  },
+  "parity": {
+    "pinned": 16,
+    "same": 16,
+    "failures": [],
+    "population": 12,
+    "pageErrors": []
+  }
+}
