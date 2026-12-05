@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.8.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.9.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-972 releases from v0.1.0 (2026-10-20) to v2.8.0 (2026-12-05), 3395 commits between the tags. Every release is anchored by an
+973 releases from v0.1.0 (2026-10-20) to v2.9.0 (2026-12-05), 3401 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.9.0 — 2026-12-05 · 6 commits
+
+[`987fe44`](https://github.com/JLRoper/agent-worktree-gui/commit/987fe44825f40636a2bc11119f0ba113bc62fca7) · [compare v2.8.0...v2.9.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.8.0...v2.9.0)
+
+### Added
+
+- feat(cleanup): an age floor, a removals-only apply, and a daily pass that is off by default ([`987186e`](https://github.com/JLRoper/agent-worktree-gui/commit/987186e142ca3cf23184fda4d9c4b0917c79243f))
+
+### Docs & tests
+
+- docs: render the changelog - 972 releases ([`42d2e70`](https://github.com/JLRoper/agent-worktree-gui/commit/42d2e7070afe84587e0681513982653f87aadca8))
+- docs: the row 787 report - the age floor, the removals-only pass, and today's would-remove counts ([`47b4ce9`](https://github.com/JLRoper/agent-worktree-gui/commit/47b4ce9bba59b09447ff2bfc4570100bd29f0085))
+- docs: the report names its projects, not a folder on one machine ([`76db210`](https://github.com/JLRoper/agent-worktree-gui/commit/76db210f06f59cb53676ad79a8b4934b38f8aa69))
+
+### Other
+
+- wip: salvaged from run run_89274002437a4c4b9c122d3fa34d8142 ([`c09e9fa`](https://github.com/JLRoper/agent-worktree-gui/commit/c09e9faadfee86dbc1c9aef35083d81b08799bf2))
+- chore: 2.9.0 - the version this landing carries ([`987fe44`](https://github.com/JLRoper/agent-worktree-gui/commit/987fe44825f40636a2bc11119f0ba113bc62fca7))
 
 ## v2.8.0 — 2026-12-05 · 2 commits
 
