@@ -246,6 +246,12 @@ assistant needs that agent working again.
     (`git log`, `git status`, the tree's TODO list) before anything is overwritten.
 - There is **no clean-tree requirement**. A disrupted tree is dirty with the previous run's work by definition.
   The panel does not refuse it and does not ask for a clean one - it makes the new agent read what is there.
+- **A dirty tree WARNS, it never refuses.** Any tree with uncommitted files and no live run may take a new worker:
+  starting a worker where the last one stopped is how an interrupted run's work is picked up. The pre-flight answers
+  `ok` with a `tree-dirty` warning that names the files, and the card says `warned and resumed` with the same list.
+  The worker's brief says to read `git status`, `git log --oneline -20` (including any `wip:` salvage commit) and the
+  tree's TODO list before it overwrites anything. The one-live-agent refusal is untouched: a tree a live run holds
+  still refuses a second worker.
 - **A tree the panel settled is a recovery too, with no run card to name.** When a run is killed mid-edit, its tree
   can hold files and no commit of its own. That shape used to be read as "finished" (the board's `NO COMMITS`) and
   as "unfit to take a worker" (the dirty files) at once, so the work could be neither continued nor replaced. It is
@@ -290,12 +296,13 @@ so the pre-flight and the cut cannot disagree.
 
 A **named tree** is measured directly from git, not read off the board's scanned row (that row can be minutes old,
 or absent for a tree the scan has not reached). The answer carries `treeState`: `ahead` - the commits the tree
-holds that the project's main does not - `dirty` - the files nobody has committed - `behind`, `branch`, `mainRef`,
-`holder` (the live run standing in it, or `null`) and `source` (`git`, `board row`, or `unmeasured`). A dirty tree
-over a commit of its own, or one whose base main has left far behind, is REFUSED with the cut's own sentence
-(`jobs.create`'s `tree_unfit`, built by the same `treeFitnessRefusal`), and the reason quotes both counts. A dirty
-tree with NO commit of its own and no live run is the recovery, not unfit. A tree that is clean but ahead of main
-is allowed, as the cut allows it, and reported with its commit count and branch under `tree-unlanded`.
+holds that the project's main does not - `dirty` - the files nobody has committed - `files` - their paths - `behind`,
+`branch`, `mainRef`, `holder` (the live run standing in it, or `null`) and `source` (`git`, `board row`, or
+`unmeasured`). A tree whose base main has left far behind is REFUSED with the cut's own sentence (`jobs.create`'s
+`tree_unfit`, built by the same `treeFitnessRefusal`), and the reason quotes the counts. A DIRTY tree is NOT
+refused: with no live run it answers `ok` with a `tree-dirty` warning that names every uncommitted file, and the
+SPAWN starts there with a brief that says to read that work before overwriting it. A tree that is clean but ahead of
+main is allowed, as the cut allows it, and reported with its commit count and branch under `tree-unlanded`.
 
 ### Attachments
 
@@ -318,8 +325,9 @@ it has no job, no row and no card on the board, so it is shown where you cannot 
 - **The strip at the top of the board** says `N spawn cards waiting`, one row per card, oldest first. A row shows
   the tree it would use, the prompt the worker would be given, how long it has waited, **Create worktree & start**
   (or **Start worker there**, for a card aimed at a tree that already exists) and **Open card**. Pressing Start is
-  the same action as the button inside the assistant panel; nothing here starts by itself, and a refusal (a dirty
-  tree, an unknown project, the gateway down) is printed on the row in red while the card stays for a retry.
+  the same action as the button inside the assistant panel; nothing here starts by itself, and a refusal (an unknown
+  project, the gateway down, a tree a live run holds) is printed on the row in red while the card stays for a retry.
+  A dirty tree is not one of those: the card starts the worker and says `warned and resumed`, with the files named.
 - **The header's ✧ Assistant button** carries two counts: the open alerts, and a violet `N spawn` pill for the
   cards. Both are read at the scope the Alerts tab is showing — **All assistants**, the default, counts the whole
   board. The pill turns amber once the oldest card has waited more than two minutes. **Review in Alerts** in the
@@ -346,12 +354,13 @@ line`), so either can be raised to a wake. To clear a card without starting it, 
 that is the only thing that cancels a proposal.
 
 **A refused SPAWN is a card too.** When the panel refuses a `SPAWN` or `SPAWN IN` line before anything is cut -
-the row is missing, finished, parked or on another assistant's queue, or the named tree is held by a live run,
-dirty, or trailing main - it writes `spawn-refused` to the journal **and raises a red card** under that assistant's
+the row is missing, finished, parked or on another assistant's queue, or the named tree is held by a live run or
+trailing main - it writes `spawn-refused` to the journal **and raises a red card** under that assistant's
 Alerts with rule `spawn-refused`. The card names the line, the reason and the remedy as labelled evidence, and says
 nothing was cut: no tree, no job and no thread exist behind it. There is one card per row or tree, rewritten in
 place when the reason changes, and it closes by itself when the same row or tree is finally carried out. It is not a
-spawn card: it has no Start button, because there is nothing left to start.
+spawn card: it has no Start button, because there is nothing left to start. A dirty tree is not a refusal and never
+raises this card (queue row 989): it warns by name and the SPAWN proceeds.
 
 
 ---

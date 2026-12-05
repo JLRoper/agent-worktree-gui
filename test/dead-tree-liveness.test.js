@@ -21,7 +21,7 @@ import path from "node:path";
 import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
 import { landedTreeCut, landedTreeOf, recoveryTreeOf, recoveryBrief, runVerdict } from "../lib/reuse-policy.js";
-import { liveRunInTree, liveTreeHolders, treeFitnessRefusal } from "../lib/spawn-check.js";
+import { dirtyTreeWarning, liveRunInTree, liveTreeHolders, treeFitnessRefusal } from "../lib/spawn-check.js";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
 const ROOT = "/repos/demo";
@@ -149,7 +149,7 @@ test("NO COMMITS and dirty with no live run is a RECOVERY, and the cut is not re
   assert.equal(tree.dirty, 12);
   const cut = landedTreeCut({ row, taskId: 899, mainBranch: "main" });
   assert.equal(cut.refusal, null, "the cut goes into the same tree");
-  assert.match(cut.note, /REUSE ON A RECOVERY/);
+  assert.match(cut.note, /WARNED AND RESUMED/);
   assert.match(cut.note, /12 uncommitted files/);
   assert.match(cut.note, /Read what is already there before you overwrite anything/);
   assert.match(recoveryBrief({ tree: TREE, dirty: 1 }), /1 uncommitted file /, "one file is singular in the brief");
@@ -161,15 +161,24 @@ test("NO COMMITS and dirty while a run is LIVE is still held, not a recovery", (
   assert.equal(landedTreeCut({ row: noCommits({ dirty: 2, live: true }), taskId: 899 }).refusal?.code, "tree_landed");
 });
 
-test("MERGED is still landed, and a dirty tree with a commit of its own is still unfit", () => {
+test("MERGED is still landed, a dirty tree warns instead of refusing, and a stale base still refuses", () => {
   const merged = landedTreeOf({ path: TREE, branch: "b", verdict: "MERGED (3 commits)", ahead: 3, dirty: 2 });
   assert.equal(merged.landed, true, "a merged branch stays finished");
   assert.equal(merged.recovery, false);
 
-  assert.equal(treeFitnessRefusal({ path: TREE, branch: "b", dirty: 1, ahead: 0, behind: 0 }), null, "dirty and nothing committed is a recovery");
-  assert.equal(treeFitnessRefusal({ path: TREE, branch: "b", dirty: 1, ahead: 1, behind: 0 })?.code, "tree_dirty", "dirty over its own commit is still refused");
+  // QUEUE ROW 989: dirt is a warning at the cut, never a refusal. A tree with nothing committed and one over a
+  // commit of its own both answer null here; `dirtyTreeWarning` is what names the files.
+  assert.equal(treeFitnessRefusal({ path: TREE, branch: "b", dirty: 1, ahead: 0, behind: 0 }), null, "dirty and nothing committed is a resume");
+  assert.equal(treeFitnessRefusal({ path: TREE, branch: "b", dirty: 1, ahead: 1, behind: 0 }), null, "dirty over its own commit is a resume too");
+  const warning = dirtyTreeWarning({ path: TREE, dirty: 2, files: ["a.png", "b.png"] });
+  assert.equal(warning.allowed, true, "the dirty answer is a NOTE, so no caller can classify it as a refusal");
+  assert.deepEqual(warning.files, ["a.png", "b.png"]);
+  assert.match(warning.reason, /a\.png, b\.png/, "every uncommitted file is named");
+  assert.match(warning.reason, /WARNED, not refused/);
+  assert.equal(dirtyTreeWarning({ path: TREE, dirty: 0, files: [] }), null, "a clean tree earns no warning");
+
   const stale = treeFitnessRefusal({ path: TREE, branch: "b", dirty: 1, ahead: 0, behind: 51 });
-  assert.equal(stale?.code, "tree_dirty", "and a base main left behind still refuses the recovery");
+  assert.equal(stale?.code, "tree_stale", "and a base main left behind is the one fact that still refuses");
   assert.match(stale.reason, /trails main by 51 commits/, "naming the lag that refused it");
 });
 
@@ -196,7 +205,7 @@ test("a dirty tree with nothing committed RESUMES, and a genuinely empty one sti
   const resume = landedTreeCut({ row: scanned, measured: sevenFiles, taskId: 952, mainBranch: "main" });
   assert.equal(resume.refusal, null, "the cut goes into the same tree");
   assert.match(resume.note, /7 uncommitted files/);
-  assert.match(resume.note, /REUSE ON A RECOVERY/);
+  assert.match(resume.note, /WARNED AND RESUMED/);
 
   const empty = { read: true, dirty: 0, ahead: 0, behind: 0, branch: "wtgui/killed-tree" };
   const finished = landedTreeOf(scanned, { measured: empty });
