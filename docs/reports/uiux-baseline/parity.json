@@ -1,22 +1,28 @@
 {
   "tool": "tools/measure-uiux.mjs",
-  "generatedAt": "2026-12-05T18:41:17.338Z",
+  "generatedAt": "2026-12-05T23:15:02.770Z",
   "build": {
-    "version": "2.10.3",
-    "commit": "1bdbde91",
-    "root": "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline"
+    "version": "2.10.7",
+    "commit": "775ccce5",
+    "root": "."
   },
   "baseline": {
     "build": "2.6.3",
     "commit": "811d128f"
   },
+  "audit": {
+    "file": "docs/reports/uiux-audit-2026-12-05.html",
+    "sha256": "e4600241a254840c1149365e3c7f221ac63e865bcbe74d10c5527032c55c0b9e",
+    "frozen": true,
+    "why": null
+  },
   "panel": {
-    "port": 53650,
-    "url": "http://127.0.0.1:53650"
+    "port": 58642,
+    "url": "http://127.0.0.1:58642"
   },
   "state": {
-    "source": "C:\\Users\\roper\\.wag",
-    "copy": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\uiux-measure\\run-20280",
+    "source": "the live data directory (--live)",
+    "copy": "a scratch copy",
     "pin": {
       "pinned": true,
       "inserted": false,
@@ -31,20 +37,20 @@
       }
     },
     "stamp": {
-      "text": "▾ C:\\ProjectDevelopment\\ 124 projects22 scanning395 worktrees386 unmerged ✕ All Expand all +",
-      "projects": 124,
-      "scanning": 22,
-      "worktrees": 395,
-      "unmerged": 386,
-      "dirty": null
+      "folders": 2,
+      "projects": 125,
+      "scanning": 23,
+      "worktrees": 409,
+      "unmerged": 400,
+      "dirty": 2
     }
   },
   "shots": [
-    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-1440.png",
-    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-1100.png",
-    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-900.png",
-    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-1440-float.png",
-    "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261205_1208_uxBaseline/docs/reports/uiux-baseline/shots/reference-900-float.png"
+    "docs/reports/uiux-baseline/shots/reference-1440.png",
+    "docs/reports/uiux-baseline/shots/reference-1100.png",
+    "docs/reports/uiux-baseline/shots/reference-900.png",
+    "docs/reports/uiux-baseline/shots/reference-1440-float.png",
+    "docs/reports/uiux-baseline/shots/reference-900-float.png"
   ],
   "contrast": [
     {
@@ -55,7 +61,6 @@
       "fg": "#6b7482",
       "bg": "#1d232b",
       "ratio": 3.35,
-      "text": "run · new worktree under C:/ProjectDevelopment/a",
       "rendered": false,
       "verdict": "same",
       "baseline": {
@@ -76,7 +81,6 @@
       "fg": "#ffffff",
       "bg": "#3f9d6b",
       "ratio": 3.36,
-      "text": "85",
       "rendered": false,
       "verdict": "same",
       "baseline": {
@@ -97,7 +101,6 @@
       "fg": "#6b7482",
       "bg": "#10141a",
       "ratio": 3.91,
-      "text": "Live over SSE: each worktree refreshes on its ow",
       "rendered": false,
       "verdict": "same",
       "baseline": {
@@ -118,7 +121,6 @@
       "fg": "#9aa4b2",
       "bg": "#1d232b",
       "ratio": 6.27,
-      "text": "tree list cached · read 5m ago",
       "rendered": false,
       "verdict": "same",
       "baseline": {
@@ -139,7 +141,6 @@
       "fg": "#ff9c94",
       "bg": "#2a1618",
       "ratio": 8.51,
-      "text": "386 unmerged",
       "rendered": false,
       "verdict": "same",
       "baseline": {
@@ -160,7 +161,6 @@
       "fg": "#f0c674",
       "bg": "#2a2312",
       "ratio": 9.67,
-      "text": "8 dirty",
       "rendered": false,
       "verdict": "same",
       "baseline": {
@@ -181,7 +181,6 @@
       "fg": "#7ee787",
       "bg": "#12261a",
       "ratio": 10.37,
-      "text": "1 merged",
       "rendered": true,
       "verdict": "same",
       "baseline": {
@@ -202,7 +201,6 @@
       "fg": "#e6e9ef",
       "bg": "#1d232b",
       "ratio": 13.01,
-      "text": "✧ Assistant",
       "rendered": false,
       "verdict": "same",
       "baseline": {
@@ -309,9 +307,9 @@
     {
       "key": "branchCell",
       "label": "Board branch cell",
-      "client": 210,
+      "client": 215,
       "scroll": 524,
-      "cells": 60,
+      "cells": 59,
       "clipped": 58,
       "baseline": {
         "key": "branchCell",
@@ -326,7 +324,7 @@
     {
       "key": "verdictBadge",
       "label": "Board verdict badge",
-      "client": 103,
+      "client": 104,
       "scroll": 158,
       "text": "UNMERGED (10 commits)⇥",
       "baseline": {
@@ -341,7 +339,7 @@
     }
   ],
   "census": {
-    "total": 790,
+    "total": 803,
     "bySize": {
       "20px": 129,
       "19px": 127,
@@ -350,24 +348,24 @@
       "13px": 2,
       "12px": 141,
       "11.5px": 28,
-      "11px": 233,
+      "11px": 246,
       "10.5px": 2
     },
-    "cappedTotal": 534,
+    "cappedTotal": 547,
     "cappedBySize": {
       "15px": 1,
       "14px": 127,
       "13px": 2,
       "12px": 141,
       "11.5px": 28,
-      "11px": 233,
+      "11px": 246,
       "10.5px": 2
     },
     "comparison": [
       {
         "size": "11px",
-        "runs": 233,
-        "share": 44,
+        "runs": 246,
+        "share": 45,
         "baselineRuns": 258,
         "baselineShare": "46%"
       },
@@ -381,7 +379,7 @@
       {
         "size": "14px",
         "runs": 127,
-        "share": 24,
+        "share": 23,
         "baselineRuns": 126,
         "baselineShare": "23%"
       },
@@ -405,26 +403,30 @@
     "float": {
       "width": 480,
       "main": 960,
-      "viewport": 1440
+      "viewport": 1440,
+      "verdict": "same"
     },
     "queueRow": {
       "height": 117,
-      "median": 82,
-      "rows": 29,
-      "state": "queued"
+      "median": 95,
+      "rows": 28,
+      "state": "queued",
+      "verdict": "population"
     },
     "boardRow": {
       "height": 37,
-      "rows": 60,
-      "project": "agent-worktree-gui"
+      "rows": 59,
+      "project": "agent-worktree-gui",
+      "verdict": "same"
     },
-    "settings": {
+    "settingsWindow": {
       "found": true,
       "width": 340,
       "height": 520,
       "overflow": "hidden",
       "bodyClient": 387,
-      "bodyScroll": 1707
+      "bodyScroll": 1707,
+      "verdict": "same"
     },
     "header1440": {
       "at": "1440",
@@ -452,13 +454,66 @@
       "docClient": 900,
       "verdict": "differs",
       "baseline": 148
+    },
+    "documentWidth": {
+      "verdict": "same",
+      "at": null,
+      "scroll": null,
+      "client": null,
+      "baseline": "equals the viewport at 1440, 1100 and 900"
     }
   },
   "parity": {
-    "pinned": 16,
-    "same": 16,
+    "pinned": 17,
+    "same": 17,
     "failures": [],
     "population": 12,
-    "pageErrors": []
+    "pageErrors": [],
+    "audit": {
+      "sections": [
+        {
+          "section": "contrast",
+          "rows": 8,
+          "asserted": 8,
+          "same": 8,
+          "population": 0,
+          "absent": [],
+          "missing": []
+        },
+        {
+          "section": "truncation",
+          "rows": 7,
+          "asserted": 5,
+          "same": 5,
+          "population": 2,
+          "absent": [],
+          "missing": []
+        },
+        {
+          "section": "type scale",
+          "rows": 5,
+          "asserted": 0,
+          "same": 0,
+          "population": 5,
+          "absent": [],
+          "missing": []
+        },
+        {
+          "section": "geometry",
+          "rows": 8,
+          "asserted": 4,
+          "same": 4,
+          "population": 4,
+          "absent": [],
+          "missing": []
+        }
+      ],
+      "rows": 28,
+      "asserted": 17,
+      "same": 17,
+      "population": 11,
+      "absent": [],
+      "missing": []
+    }
   }
 }

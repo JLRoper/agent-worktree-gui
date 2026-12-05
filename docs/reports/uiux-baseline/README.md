@@ -50,8 +50,10 @@ A change in one of these is a finding.
 A POPULATION value moves with how much the board holds: the type census, the branch cell and verdict badge
 (the widest branch and the badge text are content), the queue row height (its fact and note lines), and the
 header height at each width (the chips wrap when the counts grow). The audit's own stamp was 124 projects,
-432 worktrees, 290 unmerged and 60 dirty. The first parity run read 124, 395, 386 and 1. Every run prints
-its stamp so a reader can see whether the two boards are comparable before trusting a population delta.
+432 worktrees, 290 unmerged and 60 dirty. The parity run on this build read 125, 409, 400 and 2. Every run
+prints its stamp so a reader can see whether the two boards are comparable before trusting a population
+delta; the scratch copy's rows are still filling as its scan runs, so the stamp is a capture-time count and
+not the served board's.
 
 A population case with no content in the state prints `absent` and is named in the audit summary: a board
 whose measured table carries no UNMERGED row has no verdict badge to measure, which is a fact about the
