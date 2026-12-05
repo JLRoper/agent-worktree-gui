@@ -7,6 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { LIVE_AGE_MS, freezeSeedTimes, readFixtureClock, writeFixtureClock } from "./fixture-clock.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const slash = (p) => String(p || "").replace(/\\/g, "/");
@@ -30,6 +31,13 @@ const GIT_TEST_ID = [
 // One synchronous git helper for test and verify fixtures. Accepts either `git(cwd, ["status"])` or
 // `git(cwd, "status")` and supplies a non-interactive environment plus commit identity flags so a
 // throwaway repo does not need three `git config` subprocesses before its first commit.
+//
+// IT DOES NOT DATE THE COMMIT FOR YOU. A commit made at seed time is a wall clock the panel reads into the same
+// `lastEdit` as the file mtimes (lib/scan.js), so a fixture that must repeat itself passes GIT_AUTHOR_DATE and
+// GIT_COMMITTER_DATE from the fixture clock (tools/fixture-clock.mjs) - the two shared fixture modules do. A default
+// date here was tried and reverted: a fixture whose newest commit falls outside the discovery window is classified
+// old-tier and its rows are parked ("old tier: stat-gated until something moves"), which rewrites every kit-booted
+// board in one go instead of fixing the clock this row is about.
 export function git(cwd, ...rest) {
   let args = rest;
   let env = GIT_TEST_ENV;
@@ -123,12 +131,25 @@ export function freePort() {
 // `root` boots a DIFFERENT checkout — a `git archive` of another branch or of main — through this same kit. It is
 // how a failing-first proof is made: the same gate, run against the code before the change and after it, with no
 // second worktree to clean up. Absent, the panel is the one beside this file.
-export async function startPanel({ token = null, config = {}, env = {}, dir: givenDir = null, keep = false, reuseConfig = false, port: fixedPort = null, root = ROOT } = {}) {
+//
+// `freeze` is the fixture clock (tools/fixture-clock.mjs). Before every boot the sandbox's repos are stamped so the
+// mtimes the panel's liveness signal reads are an input to the fixture and not the wall clock. The default stamps
+// them to one instant recorded in `dir/fixture-clock.json`, so a re-boot of the SAME sandbox reads a byte-identical
+// board: the seed keeps that instant and anything the harness wrote between boots keeps its own clock. A fixture that
+// means its rows to read LIVE passes `{ ageMs }` (60 s by default, which is what the default does); a snapshot fixture
+// that wants "not live" passes `{ at: FIXTURE_INSTANT }`; and a harness that seeds its own deliberate ages - the
+// ranking harness's 1-minute and 20-minute trees - passes `false` and owns the clock itself.
+export async function startPanel({ token = null, config = {}, env = {}, dir: givenDir = null, keep = false, reuseConfig = false, port: fixedPort = null, root = ROOT, freeze = {} } = {}) {
   const dir = givenDir || (await mkdtemp(path.join(os.tmpdir(), "wtgui-test-")));
   const repos = path.join(dir, "repos");
   await mkdir(repos, { recursive: true });
   const port = fixedPort || (await freePort());
   const cfgPath = path.join(dir, "config.json");
+  // THE FIXTURE'S CLOCK RECORD is read before the config is written: a fixture module that stamped its own absolute
+  // clock (kind-fixture does) records it here, and it carries the one setting a snapshot fixture needs with it -
+  // `tierDays`. A project whose newest commit is older than that window is parked on the hourly stat gate and its rows
+  // never get a liveness reading, so a fixture dated months back without this boots a board of parked rows.
+  const clockRecord = readFixtureClock(dir);
   const cfg = {
     port,
     host: "127.0.0.1",
@@ -148,6 +169,7 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
     // "empty scan root" then still holds every project the real panel discovered, /api/fetch sweeps
     // them over the network, and /api/reload resets the connection mid-sweep (ECONNRESET).
     projectsCacheFile: path.join(dir, "logs", "projects.json"),
+    ...(clockRecord && Number(clockRecord.tierDays) > 0 ? { tierDays: Number(clockRecord.tierDays) } : {}),
     ...config,
   };
   // The existing file wins when a test is re-booting its own sandbox: every key the last process (or a route it
@@ -162,6 +184,25 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
     }
   }
   await writeFile(cfgPath, JSON.stringify(boot, null, 2), "utf8");
+
+  // THE FIXTURE CLOCK, stamped before every boot. `fixture-clock.json` remembers the instant this sandbox was first
+  // stamped - the kit writes it, or a fixture module writes it when it chooses an absolute clock (kind-fixture does).
+  // A recorded instant wins, so a consumer of a snapshot fixture boots the snapshot's clock and not the kit's live
+  // default; a re-boot re-uses it, so two boots of the same board agree on `lastEdit` to the millisecond; and only
+  // entries older than the first stamp are touched, so a file the harness wrote between boots keeps its own clock and
+  // a gate that edits a tree mid-run still sees the row wake up.
+  if (freeze !== false) {
+    const opts = freeze && typeof freeze === "object" ? freeze : {};
+    const saved = readFixtureClock(dir);
+    const ageMs = Number(opts.ageMs ?? LIVE_AGE_MS);
+    let at = opts.at || (saved && saved.at) || null;
+    const frozeAt = saved && Number(saved.frozeAt) ? Number(saved.frozeAt) : Date.now();
+    if (!at) {
+      at = new Date(Date.now() - ageMs);
+    }
+    if (!saved || opts.at) writeFixtureClock(dir, { at, ageMs });
+    freezeSeedTimes(repos, { at, onlyOlderThan: frozeAt });
+  }
 
   const out = [];
   const child = spawn(process.execPath, ["server.js"], {

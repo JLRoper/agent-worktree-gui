@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import os from "node:os";
 import path from "node:path";
 import { ROOT, freePort, git } from "./panel-testkit.mjs";
+import { FIXTURE_INSTANT, freezeSeedTimes } from "./fixture-clock.mjs";
 
 export const KEEPER = "row-180-initiatives";
 
@@ -300,9 +301,14 @@ function writeState(home) {
   return { initiatives: path.join(state, "initiatives.json"), assistants: path.join(state, "assistants.json") };
 }
 
+// Every commit is dated from the fixture's one instant: the panel reads a row's newest commit into the same
+// `lastEdit` the liveness signal reads, so a commit made at seed time would keep this board "live" for the first five
+// minutes of a run and "not live" after them - the same drift the file mtimes caused (row 962).
+const SEED_DATE = { GIT_AUTHOR_DATE: FIXTURE_INSTANT, GIT_COMMITTER_DATE: FIXTURE_INSTANT };
+
 const commit = (where, message) => {
   git(where, ["add", "-A"]);
-  git(where, ["commit", "-q", "-m", message]);
+  git(where, ["commit", "-q", "-m", message], SEED_DATE);
 };
 
 // Build the repositories and the three stores. `reset` removes a previous fixture at the same home first, so a
@@ -322,6 +328,11 @@ export async function buildFixture({ home = defaultHome(), reset = true } = {}) 
     slowSeconds: 20,
     fetchSeconds: 3600,
     scanMode: "all",
+    // The fixture's commits are dated from FIXTURE_INSTANT (months back), and a project whose newest commit is past
+    // the panel's 7-day recent window is parked on the hourly stat gate: its rows would never get a liveness reading,
+    // and the tab would photograph a board of parked rows. Keeping the window wide holds the recent tier the fixture
+    // had when its commits were made at seed time, while the verdict now comes from the fixture clock.
+    tierDays: 3650,
     defaultCwd: path.join(repos, "oauth2-multi"),
     apiServer: { url: "http://127.0.0.1:9", key: "fixture" },
     assistant: { enabled: false, autonomy: "draft", seconds: 3600, maxWakesPerHour: 0 },
@@ -342,7 +353,12 @@ export async function buildFixture({ home = defaultHome(), reset = true } = {}) 
     }
   }
   const files = writeState(home);
-  return { home, repos, files, projects: PROJECTS, trees: treePaths(home) };
+  // THE BOARD'S CLOCK IS THE FIXTURE'S, not the seed's. Freezing only the clean files would change nothing - the scan
+  // stats dirty and untracked entries only - but the worktrees are cut under `<repo>/.worktrees`, which the project's
+  // own checkout reports as untracked, so the root row's mtime is seed time without this. Stamped to the fixture's one
+  // instant, every row reads "not live" on every boot instead of "live via files" for the first five minutes.
+  const frozen = freezeSeedTimes(repos, { at: FIXTURE_INSTANT });
+  return { home, repos, files, projects: PROJECTS, trees: treePaths(home), clock: frozen.at };
 }
 
 // Boot `server.js` from `root` with this fixture's home. No PANEL_CONFIG: WAG_HOME is the one authority, which is
