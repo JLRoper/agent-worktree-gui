@@ -4,16 +4,79 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.6.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.10.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-970 releases from v0.1.0 (2026-10-20) to v2.6.3 (2026-12-05), 3389 commits between the tags. Every release is anchored by an
+974 releases from v0.1.0 (2026-10-20) to v2.10.0 (2026-12-05), 3406 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.10.0 — 2026-12-05 · 5 commits
+
+[`26a76f7`](https://github.com/JLRoper/agent-worktree-gui/commit/26a76f722d7772d538a4972dd0e6a2b7d58efa1a) · [compare v2.9.0...v2.10.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.9.0...v2.10.0)
+
+### Fixed
+
+- fix(harness): wire verify:initiatives-find-hotkey, the live gate main landed without its script ([`06ecc1f`](https://github.com/JLRoper/agent-worktree-gui/commit/06ecc1fdd3b427bb73bacc50d87b84b225b65cf2))
+
+### Docs & tests
+
+- docs: render the changelog - 973 releases ([`1fb3300`](https://github.com/JLRoper/agent-worktree-gui/commit/1fb3300069903bf79f49e7ac29dd2adbc4c4e913))
+- docs: the row 975 report, with the counters measured and the press driven ([`6345ecd`](https://github.com/JLRoper/agent-worktree-gui/commit/6345ecdcb657d4fec22bdff42bf0c408c1b4d9a9))
+
+### Other
+
+- Row 975: the settle note, the unfiled counters and the cut's own filing ([`9df3ae7`](https://github.com/JLRoper/agent-worktree-gui/commit/9df3ae793f8599b5b837bcd1831b4c1f05337023))
+- chore: 2.10.0 - the version this landing carries ([`26a76f7`](https://github.com/JLRoper/agent-worktree-gui/commit/26a76f722d7772d538a4972dd0e6a2b7d58efa1a))
+
+## v2.9.0 — 2026-12-05 · 6 commits
+
+[`987fe44`](https://github.com/JLRoper/agent-worktree-gui/commit/987fe44825f40636a2bc11119f0ba113bc62fca7) · [compare v2.8.0...v2.9.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.8.0...v2.9.0)
+
+### Added
+
+- feat(cleanup): an age floor, a removals-only apply, and a daily pass that is off by default ([`987186e`](https://github.com/JLRoper/agent-worktree-gui/commit/987186e142ca3cf23184fda4d9c4b0917c79243f))
+
+### Docs & tests
+
+- docs: render the changelog - 972 releases ([`42d2e70`](https://github.com/JLRoper/agent-worktree-gui/commit/42d2e7070afe84587e0681513982653f87aadca8))
+- docs: the row 787 report - the age floor, the removals-only pass, and today's would-remove counts ([`47b4ce9`](https://github.com/JLRoper/agent-worktree-gui/commit/47b4ce9bba59b09447ff2bfc4570100bd29f0085))
+- docs: the report names its projects, not a folder on one machine ([`76db210`](https://github.com/JLRoper/agent-worktree-gui/commit/76db210f06f59cb53676ad79a8b4934b38f8aa69))
+
+### Other
+
+- wip: salvaged from run run_89274002437a4c4b9c122d3fa34d8142 ([`c09e9fa`](https://github.com/JLRoper/agent-worktree-gui/commit/c09e9faadfee86dbc1c9aef35083d81b08799bf2))
+- chore: 2.9.0 - the version this landing carries ([`987fe44`](https://github.com/JLRoper/agent-worktree-gui/commit/987fe44825f40636a2bc11119f0ba113bc62fca7))
+
+## v2.8.0 — 2026-12-05 · 2 commits
+
+[`97cc191`](https://github.com/JLRoper/agent-worktree-gui/commit/97cc191ed85f15472673a2954079abbbfbc60008) · [compare v2.6.4...v2.8.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.6.4...v2.8.0)
+
+### Docs & tests
+
+- docs: render the changelog - 971 releases ([`1ac1861`](https://github.com/JLRoper/agent-worktree-gui/commit/1ac1861ec516efa621713e05028290995472f7a6))
+
+### Other
+
+- Row 973: Ctrl+I opens the Initiatives search from anywhere outside a contenteditable (#1146) ([`97cc191`](https://github.com/JLRoper/agent-worktree-gui/commit/97cc191ed85f15472673a2954079abbbfbc60008))
+
+## v2.6.4 — 2026-12-05 · 4 commits
+
+[`f1c8050`](https://github.com/JLRoper/agent-worktree-gui/commit/f1c805001a45e8ec425cec30e2ede7f8636c6cbe) · [compare v2.6.3...v2.6.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.6.3...v2.6.4)
+
+### Docs & tests
+
+- docs: render the changelog - 970 releases ([`811d128`](https://github.com/JLRoper/agent-worktree-gui/commit/811d128fd566d939d8eb1400a041943df17f6265))
+- docs: the row 968 report, with the red run and the mover named ([`c2d1fa5`](https://github.com/JLRoper/agent-worktree-gui/commit/c2d1fa58dab3df536654c82867e03651a8d63b1a))
+
+### Other
+
+- Row 968: a human submit lands its own card and never moves the page ([`2856294`](https://github.com/JLRoper/agent-worktree-gui/commit/2856294f3dcd5d1ba97c57fa88d8d94c1cfc9602))
+- chore: 2.6.4 - the version this landing carries ([`f1c8050`](https://github.com/JLRoper/agent-worktree-gui/commit/f1c805001a45e8ec425cec30e2ede7f8636c6cbe))
 
 ## v2.6.3 — 2026-12-05 · 3 commits
 

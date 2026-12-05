@@ -3666,6 +3666,13 @@
   // their stored order and the arrows keep reading the server's `position` against the whole active list, so a card
   // the search hides is still a place a move can land on.
   let initQuery = "";
+  // THE CTRL+I ASK (row 973). A chord pressed before this tab has ever read the store draws "reading the
+  // initiatives…" and has nothing to focus, so the ask is parked here and the render that draws [data-init-find]
+  // lands it - the same shape as initLandId's card landing below, with the same expiry, so a read that arrives long
+  // after the press may not steal the caret from a reader who has moved on.
+  let initFindPending = false;
+  let initFindAt = 0;
+  const INIT_FIND_MS = 20_000;
   // WHICH PAGE OF CARDS IS ON SCREEN (row 888). Ten cards a page, over the list the pane is DRAWING - the search and
   // the tag filter have already narrowed it (public/core/initiative-pages.js), so a filtered set pages its own results.
   // The number is clamped on every paint, reset to page one when the narrowing changes, and moved with a reorder to
@@ -5928,6 +5935,17 @@
       : initDoc.found === false
         ? `<p class="as-help">nothing saved yet - the first initiative creates <span class="mono">${esc(String(initDoc.file || "initiatives.json").split(/[\\/]/).pop())}</span> beside the panel's other state</p>`
         : `<p class="as-help">${activeCount} active initiative${activeCount === 1 ? "" : "s"}${archivedCount ? `, ${archivedCount} archived` : ""} in <span class="mono" title="${esc(initDoc.file || "")}">${esc(String(initDoc.file || "initiatives.json").split(/[\\/]/).pop())}</span></p>`;
+    // THE BOARD'S UNFILED COUNT (row 975, R10): the tab's half of the number, read off the document the server folded
+    // (`board`, lib/initiative-stats.js) so it cannot mean a different board than the chart behind it. The press
+    // filters the table to exactly these trees; `__boardUnfiledOn` is the board's own answer, so the control's
+    // aria-pressed says what the table is doing rather than what the last press asked for.
+    const board = initDoc.board && Number.isFinite(Number(initDoc.board.unfiled)) ? { unfiled: Number(initDoc.board.unfiled), trees: Number(initDoc.board.trees) || 0 } : null;
+    const unfiledOn = typeof window.__boardUnfiledOn === "function" ? window.__boardUnfiledOn() === true : false;
+    const boardLine = board
+      ? board.unfiled
+        ? `${board.unfiled} tree${board.unfiled === 1 ? "" : "s"} on this board ${board.unfiled === 1 ? "is" : "are"} not filed`
+        : "every tree on this board is filed"
+      : "";
     const newForm = initNewOpen
       ? `<div class="init-form" data-init-newform>
           <label class="as-role-caption" for="as-init-new-title">title</label>
@@ -6031,6 +6049,7 @@
         ${initTagFilterRowHtml()}
         <div class="init-meta">
           ${storeLine}
+          ${!unreadable && board ? `<button type="button" class="init-mini init-unfiled${unfiledOn ? " is-on" : ""}" data-init-unfiled aria-pressed="${unfiledOn ? "true" : "false"}" title="the trees on this board that no active initiative holds - a press filters the table to exactly them, and a second press shows every row again. The number is GET /api/stats' unfiled count (${board.trees} tree${board.trees === 1 ? "" : "s"} on the board).">${esc(boardLine)}</button>` : ""}
           ${showingArchived ? "" : initOrderLineHtml()}
           <p class="as-help init-tier" data-init-tier="${esc(tier.id)}">Initiative and wave changes: <b>${esc(tier.label)}</b> - ${esc(tier.hint)}. Settings, Board tab changes the level.</p>
           ${initErr ? `<span class="as-hint init-read">read failed: ${esc(initErr)}${esc(initRetryReason())}</span>` : ""}
@@ -6095,6 +6114,9 @@
     // leaves `initLandId` set and the render that follows the read lands it - unless the read took longer than the
     // press is worth remembering (INIT_LAND_MS), in which case it is dropped here.
     if (initLandId && (landInitCard(initLandId) || Date.now() - initLandAt > INIT_LAND_MS)) initLandId = "";
+    // ...and the Ctrl+I ask, on the same rule: the render that draws the search box focuses it, so a chord pressed
+    // before this tab had read the store lands on the node the read's own paint placed rather than on nothing.
+    if (initFindPending && (landInitFind() || Date.now() - initFindAt > INIT_FIND_MS)) initFindPending = false;
     scheduleInitRefresh();
   }
 
@@ -6241,6 +6263,43 @@
     renderAssistantInitiatives(true);
     return true;
   }
+  // CTRL+I FINDS AN INITIATIVE: THE SEARCH BOX IS THE POINT. The chord is the panel's own (public/app.js answers
+  // the key and calls the opener this file publishes), and what it means is the same thing the chart's chip means:
+  // raise the float if it is shut, put the ACTIVE map on screen - an archived list keeps its own box and reads two
+  // fields rather than three - and leave the caret in [data-init-find] with whatever it held selected, so the next
+  // word typed replaces the last search instead of appending to it. Nothing is written to the store and nothing
+  // scrolls: focus is taken with preventScroll, and the page under a float that was already open does not move.
+  //
+  // THE BOX MAY NOT BE DRAWN YET: the ask is parked in `initFindPending` (declared with the tab's state) and the
+  // render that follows the read lands it.
+  // The live node, focused with its text selected: false when the pane is off screen or has not drawn its box, which
+  // is the caller's cue to leave the ask parked.
+  function landInitFind() {
+    if (state.assistantView?.assistant !== "initiatives") return false;
+    const box = as$("as-initiatives")?.querySelector("[data-init-find]");
+    if (!box) return false;
+    box.focus({ preventScroll: true });
+    try {
+      box.select();
+    } catch {
+      /* a browser that refuses the range leaves the caret where it is */
+    }
+    return document.activeElement === box;
+  }
+
+  function openInitiativeFind() {
+    if (!state.assistantOpen) toggleAssistant(true);
+    // The chart counts the ACTIVE map and the box Ctrl+I reaches is the active list's; the archived list's search is
+    // a different field over different words, so this never lands there.
+    initView = "active";
+    initFindPending = true;
+    initFindAt = Date.now();
+    setView({ assistant: "initiatives" });
+    renderAssistantInitiatives(true);
+    if (landInitFind()) initFindPending = false;
+    return true;
+  }
+
   function openInitiativeCard(id) {
     const want = String(id || "").trim();
     if (!want) return false;
@@ -6761,6 +6820,16 @@
           initPageJump = true;
           renderAssistantInitiatives(true);
         }
+        return;
+      }
+      // THE BOARD'S UNFILED COUNT (row 975, R10), answered before the press rule for the arrows' reason: it sits
+      // outside every card, so the rule would stop at "outside". The press hands the board its own toggle and repaints
+      // this pane, so the control's aria-pressed follows the table rather than the last thing the reader asked for.
+      const unfiledBtn = e.target && e.target.closest ? e.target.closest("[data-init-unfiled]") : null;
+      if (unfiledBtn) {
+        e.preventDefault();
+        if (typeof window.__boardFilterUnfiled === "function") window.__boardFilterUnfiled();
+        renderAssistantInitiatives(true);
         return;
       }
       const viewBtn = e.target && e.target.closest ? e.target.closest("[data-init-filter]") : null;
@@ -11311,6 +11380,10 @@
   // initiative's card unfolded, scrolled to and flashed once. Nothing is written to the store and no question is
   // asked - the press only moves the reader to what is already there.
   window.__assistantOpenInitiative = openInitiativeCard;
+  // Ctrl+I's half (public/app.js answers the chord): the float raised, the ACTIVE Initiatives list on screen and the
+  // caret in its search box with the text selected. This file owns the pane, so the press and the chart's chip reach
+  // it through the same one record of where the float is.
+  window.__assistantFocusInitiativeFind = openInitiativeFind;
   // The chart's owner column chip: app.js hands the four fields it drew on the chip (the assistant, the project, the
   // worktree, the branch) and this opens that assistant's Chat with "Regarding <project> <worktree> <branch>: " in the
   // box, the caret at the end and the box focused. Nothing is sent.

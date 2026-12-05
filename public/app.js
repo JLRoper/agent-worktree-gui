@@ -548,6 +548,10 @@ const state = {
   // count is what toggles it). It is a second narrowing beside focus mode and the chart's top N, and it overrides
   // both - see tableHidesRow in the focus-mode section.
   reviewMode: false,
+  // THE INITIATIVES' UNFILED FILTER (row 975, R10): true while the table is narrowed to the trees no active
+  // initiative holds. The Initiatives tab's head counts them and its press sets this - the same kind of narrowing the
+  // review lane is, and the two never stand together (turning one on turns the other off).
+  unfiledMode: false,
   rowEls: new Map(),
   detailEls: new Map(),
   // The open "remove this worktree?" row, by row key. It lives in the table between the row and its
@@ -4730,7 +4734,7 @@ function previousTurnPlan(mode, turns) {
 // FORM of a turn it was showing (a snippet), so its compact answer rides along, and its open answer is dropped when
 // the fold-all rule is the one speaking. The clarify re-ask landing is the other caller and keeps the setting's
 // answer whole.
-function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
+function focusNewTurn(thread, turnId, { foldAll = false, keepDocument = false } = {}) {
   // The reply box is where the reader's hands are. Folding a turn shortens the card above it, and the box
   // used to travel up by exactly that much; measure it first, put it back after.
   const boxBefore = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
@@ -4762,15 +4766,28 @@ function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
   applyPreviousTurnPlan(plan);
   renderConversation(thread);
   scrollThreadToBottom(thread);
-  // Put the composer back under the reader's hands (the page clamps at its own ends; a clamped correction just
-  // leaves the box where the layout put it).
+  // Put the composer back under the reader's hands WHEN THE THING THAT MOVED IT IS A SCROLLER OF ITS OWN. A reader's
+  // own send never moves the document (row 968): the correction used to be a page write, and on the assistant's card -
+  // a pane whose body is the scroller - it scrolled the whole board down through its projects while the console it was
+  // meant to land sat where it already was. A card inside a pane (the assistant's Chat, a maximized card) moves that
+  // body instead, unless the pane is already latched to its foot (the latch is the reader's "keep me on the newest
+  // turn", and a correction there would push the newest output back up); a board card has no scroller of its own, so
+  // nothing is written at all and the layout carries the box.
   const boxAfter = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
   if (yBefore != null && boxAfter) {
     const delta = Math.round(boxAfter.getBoundingClientRect().top) - yBefore;
     if (Math.abs(delta) > 1 && Math.abs(delta) < window.innerHeight * 0.9) {
-      programmaticScroll();
-      window.scrollBy(0, delta);
-      refreshAnchorBaseline();
+      const pane = keepDocument ? followTailBodyFor(thread) : null;
+      if (pane) {
+        if (!followTailOn(thread)) {
+          setScroll(pane, pane.scrollTop + delta);
+          noteCardBodyScroll(pane, 0);
+        }
+      } else if (!keepDocument) {
+        programmaticScroll();
+        window.scrollBy(0, delta);
+        refreshAnchorBaseline();
+      }
     }
   }
   // LAST, so it is the write the reader sees: the page above is already the new turn's own (the reveal wrote the fold
@@ -4778,8 +4795,13 @@ function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
   // page on a board card. The reveal asks for the turn's head in view and writes nothing at all when it already is;
   // the pin stays armed so each line of the answer re-seats it on the turn's tail until the reader wheels or presses
   // (public/turns.js, "the new turn's page").
+  //
+  // On the reader's own send (`keepDocument`) BOTH are page writers - `revealTurnInView` targets the document for a
+  // board card and `armTurnView` re-seats it on every arriving line - so neither runs: the newest console is at its own
+  // foot, the card is on its last page, and the board the reader is looking at does not travel. A card inside a pane
+  // is already the latch's business (the reveal answers "latched" and writes nothing there).
   const landedCard = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
-  if (landedCard) {
+  if (landedCard && !keepDocument) {
     revealTurnInView(turnId, { card: landedCard });
     armTurnView(thread, turnId);
   }
@@ -4789,8 +4811,11 @@ function focusNewTurn(thread, turnId, { foldAll = false } = {}) {
 // folded, the new one open, its tail followed. This is the only caller of the fold-all landing above, and the only
 // place a console is armed for the tail (public/core/turn-own-send.js owns both rules). An automated turn never
 // reaches here: the reply path asks the predicate before it calls, and a repaint has no stamp to pass.
+//
+// keepDocument is the row 968 rule: the document does not move on this press. The landing pages the card, folds the
+// other turns and seats the turn's console on its foot; the only scrollport it may write is the card's own pane body.
 function ownSendFocus(thread, turnId) {
-  focusNewTurn(thread, turnId, { foldAll: true });
+  focusNewTurn(thread, turnId, { foldAll: true, keepDocument: true });
   if (!turnId) return;
   // The tail belongs to the turn he typed and to no other. The next send arms the next turn's console; a scroll up
   // inside this one stops it, and the page's scroll handler asks the same rule to decide that.
@@ -5902,6 +5927,28 @@ window.addEventListener("keydown", (e) => {
   e.preventDefault();
   if (collapse) collapseOneTier();
   else setEverythingOpen(true);
+});
+// Ctrl+I is the Initiatives search's key: from anywhere outside a contenteditable it raises the float if it is shut,
+// puts the ACTIVE map on screen and leaves the caret in the tab's search box with its text selected, so the next word
+// typed replaces the last search. A contenteditable is where Ctrl+I is italic - the card's reply box and the board's
+// prompt field are exactly that - so the chord is refused there and left to the browser; a plain input or textarea
+// has no default on Ctrl+I, so a filter or a field answers it like the board does. Shift, Alt, Meta and a repeated
+// key are all refused: Ctrl+Shift+I is the browser's devtools and this page never claims it.
+window.addEventListener("keydown", (e) => {
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (e.repeat) return;
+  if (e.key !== "i" && e.key !== "I" && e.code !== "KeyI") return;
+  const editable = (node) => {
+    const el = node && node.nodeType === 1 ? node : null;
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    const host = el.closest?.("[contenteditable]");
+    return Boolean(host && host.isContentEditable);
+  };
+  if (editable(e.target) || editable(document.activeElement)) return;
+  if (typeof window.__assistantFocusInitiativeFind !== "function") return;
+  e.preventDefault();
+  window.__assistantFocusInitiativeFind();
 });
 $("btn-fetch").addEventListener("click", () =>
   readNow("/api/fetch", () => {
@@ -7985,7 +8032,12 @@ function projectHasFocusRow(name, trees = null) {
 // the trees a live panel is working in, and a project left folded would hide the very rows the list exists to show.
 // This reads the two records and writes neither, so `expandedProjects` keeps the reader's own folds for the way out.
 function projectDrawsOpen(name) {
-  return state.expandedProjects.has(name) || (focusModeOn() && projectHasFocusRow(name)) || (reviewModeOn() && projectHasReviewRow(name));
+  return (
+    state.expandedProjects.has(name) ||
+    (focusModeOn() && projectHasFocusRow(name)) ||
+    (reviewModeOn() && projectHasReviewRow(name)) ||
+    (unfiledModeOn() && projectHasUnfiledRow(name))
+  );
 }
 
 // ---- the review lane's filter --------------------------------------------------------------------------------
@@ -8014,8 +8066,79 @@ function projectHasReviewRow(name) {
 // cannot disagree about which rows are on screen.
 function tableHidesRow(row) {
   if (reviewModeOn()) return !wtReviewLane.awaiting(row);
+  if (unfiledModeOn()) return unfiledHidesRow(row);
   return rowTopHidden(row) || focusHidesRow(row);
 }
+
+// ---- the initiatives' unfiled filter (row 975, R10) -----------------------------------------------------------
+// The Initiatives tab's head counts the board's unfiled trees ("N trees on this board are not filed") and its press
+// is this narrowing: the table draws exactly the rows no ACTIVE initiative holds, and nothing else. It is the review
+// lane's shape - one boolean, a structural rebuild, a banner that says what is showing - and it deliberately overrides
+// the chart's top N and focus mode for the same reason: the promise is "these rows, all of them".
+//
+// A ROW IS FILED WHEN THE SERVER'S OVERLAY SAYS SO (`row.initiatives`, server.js `withInitiatives`). The page never
+// reads the initiative store itself: an archived initiative is dropped from that overlay on the server, so the count
+// here and the tab's number are one reading of one fact.
+function unfiledModeOn() {
+  return Boolean(state.unfiledMode);
+}
+
+function rowIsFiled(row) {
+  return Array.isArray(row?.initiatives) && row.initiatives.length > 0;
+}
+
+function unfiledHidesRow(row) {
+  return unfiledModeOn() && rowIsFiled(row);
+}
+
+// A project belongs to the filtered table while at least one of its rows is unfiled, counted from state.rows rather
+// than from the document, so a folded project answers exactly like an open one.
+function projectHasUnfiledRow(name) {
+  for (const row of state.rows.values()) if (row.project === name && !rowIsFiled(row)) return true;
+  return false;
+}
+
+// The filter's own repaint: a STRUCTURAL rebuild, because the narrowing is a property of each section too - a project
+// that holds only filed trees goes quiet, and one the filter forces open has to be drawn open. An incremental row
+// paint cannot change a fold, so this is the one path that rebuilds the sections (the review lane's own reason).
+function paintUnfiledTable() {
+  renderAll();
+  reorderProjects();
+  renderJobs();
+}
+
+function unfiledCount() {
+  let n = 0;
+  for (const row of state.rows.values()) if (!rowIsFiled(row)) n += 1;
+  return n;
+}
+
+// The one writer, named for what it does. `on` absent toggles; the tab's press passes nothing. Returns the state it
+// left the board in, so the caller (the tab) can paint its own aria-pressed without a second read.
+function setUnfiledFilter(on = undefined) {
+  const want = on === undefined || on === null ? !state.unfiledMode : Boolean(on);
+  if (want === state.unfiledMode) return state.unfiledMode;
+  state.unfiledMode = want;
+  // THE TWO NARROWINGS DO NOT STACK. A table narrowed by two unrelated rules reads as neither of them, and the banner
+  // would have to name both; turning one on is the reader choosing it over the other.
+  if (want) state.reviewMode = false;
+  paintUnfiledTable();
+  const n = unfiledCount();
+  showBanner(
+    want
+      ? n
+        ? `Initiatives: showing the ${n} tree${n === 1 ? "" : "s"} on this board with no initiative - press the count again for every row`
+        : "Initiatives: every tree on this board is filed - the table is empty while this filter is on"
+      : "Initiatives: every row is shown again",
+  );
+  return state.unfiledMode;
+}
+
+// The tab's door, published for the same reason `__assistantOpenInitiative` is: the Initiatives tab lives in
+// public/assistant.js and the table lives here. A page without this half (a fixture that loaded one file) draws the
+// count and a press that does nothing rather than throwing.
+window.__boardFilterUnfiled = (on = undefined) => setUnfiledFilter(on);
+window.__boardUnfiledOn = () => unfiledModeOn();
 
 // Is this row DRAWN open? While the mode is on no row is: the narrowed board is one line per live tree, and the
 // reader's own open rows come back when the mode goes off, because the mode never touches `state.expanded`.
@@ -9107,6 +9230,9 @@ function paintReviewTable() {
 
 function toggleReviewFilter() {
   state.reviewMode = !state.reviewMode;
+  // The two narrowings are exclusive (see setUnfiledFilter): choosing the review lane takes the table back from the
+  // Initiatives tab's unfiled filter rather than stacking two rules a reader cannot see together.
+  if (state.reviewMode) state.unfiledMode = false;
   paintReviewTable();
   const n = wtReviewLane.count(state.rows.values());
   showBanner(

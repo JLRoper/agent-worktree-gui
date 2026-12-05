@@ -121,7 +121,7 @@ async function panelFor(extra = {}) {
 test("cleanup route: the dry run returns a plan per rule and removes nothing", async () => {
   const panel = await panelFor();
   try {
-    const r = await post(panel.base, "/api/projects/fixture/cleanup", { body: { dryRun: true }, token: panel.token });
+    const r = await post(panel.base, "/api/projects/fixture/cleanup", { body: { dryRun: true, olderThanHours: 0 }, token: panel.token });
     assert.equal(r.status, 200, r.text);
     assert.equal(r.json.ok, true);
     assert.equal(r.json.dryRun, true);
@@ -164,7 +164,7 @@ test("cleanup route: the dry run returns a plan per rule and removes nothing", a
 test("cleanup route: the apply removes the landed trees, merges the rest into children, and never pushes", async () => {
   const panel = await panelFor();
   try {
-    const r = await post(panel.base, "/api/projects/fixture/cleanup", { body: { dryRun: false }, token: panel.token });
+    const r = await post(panel.base, "/api/projects/fixture/cleanup", { body: { dryRun: false, olderThanHours: 0 }, token: panel.token });
     assert.equal(r.status, 200, r.text);
     assert.equal(r.json.ok, true);
     assert.equal(r.json.dryRun, false);
@@ -249,6 +249,12 @@ test("cleanup route: 404 for an unknown project, 405 for a GET, and no flag at a
     // No `dryRun: false` is a DRY RUN: a caller that forgets the flag cannot delete a tree by accident.
     assert.equal(missingFlag.status, 200);
     assert.equal(missingFlag.json.dryRun, true);
+    assert.equal(missingFlag.json.removalsOnly, false, "the default apply shape is a full plan");
+    // The flag is echoed so a caller can tell which plan it asked for; the plan's own 24 h floor stays the default.
+    const removalsOnly = await post(panel.base, "/api/projects/fixture/cleanup", { body: { dryRun: true, removalsOnly: true }, token: panel.token });
+    assert.equal(removalsOnly.status, 200);
+    assert.equal(removalsOnly.json.removalsOnly, true);
+    assert.equal(removalsOnly.json.plan.olderThanHours, 24);
     // ...and neither is the STRING "false": only the literal boolean buys the write.
     const stringFlag = await post(panel.base, "/api/projects/fixture/cleanup", { body: { dryRun: "false" }, token: panel.token });
     assert.equal(stringFlag.status, 200);
@@ -298,7 +304,7 @@ test("cleanup route: a merge that conflicts still writes its page, with the row'
     env: { WTGUI_TEST_PLATFORM: "linux" },
   });
   try {
-    const r = await post(panel.base, "/api/projects/conflict/cleanup", { body: { dryRun: false }, token: panel.token });
+    const r = await post(panel.base, "/api/projects/conflict/cleanup", { body: { dryRun: false, olderThanHours: 0 }, token: panel.token });
     assert.equal(r.status, 200, r.text);
     assert.equal(r.json.ok, true);
     assert.equal(r.json.run.counts.failed, 1, JSON.stringify(r.json.run.counts));

@@ -7,9 +7,14 @@
 //   node tools/verify-turn-submit-reveal.mjs --json <file>      # keep the raw ledger
 //
 // THE REPORT. A reader types into a card's composer and presses Enter. The console the answer streams into is put on
-// its foot by the shipped pin, but the card's PAGE of five turns keeps whatever offset the reader last looked at, and
-// the scroller that holds that group of five - the page itself, on a board card - is not touched at all. So the new
-// turn lands behind a pager arrow and below the fold, and the reader scrolls to find it.
+// its foot by the shipped pin, but the card's PAGE of five turns keeps whatever offset the reader last looked at, so
+// the new turn lands behind a pager arrow and below the fold, and the reader scrolls to find it.
+//
+// THE RULE THIS GATE ALSO HOLDS (queue row 968). The landing may page the card, fold the turns and seat the newest
+// console, and it must NOT move the document. `focusNewTurn` used to keep the composer still with a
+// `window.scrollBy` and to re-seat the turn's head with `revealTurnInView`, both of which target the page scroller for
+// a board card: pressing Enter scrolled the whole board down through its projects. The document is the reader's;
+// only a card's own pane body or a console may move. A card above the fold when the press lands STAYS above it.
 //
 // WHAT IS DRIVEN (nothing synthetic reaches the page): a throwaway panel of its own (tools/panel-testkit.mjs - spare
 // port, own PANEL_CONFIG / HERMES_HOME / jobs.json), a dead apiServer and the board assistant OFF, so no gateway is
@@ -23,12 +28,11 @@
 //       the new turn's head is in view, and nothing yanks the group to the viewport's top;
 //   (2) card paged back two pages: submit lands on the newest page, the new turn's head is inside the viewport, and
 //       the console is at its foot;
-//   (3) the window scrolled away from the card: submit brings the group of five back into view, measured as the
-//       turn element's rect fully inside the viewport after the first chunk of its answer;
+//   (3) the window scrolled away from the card: submit still lands the newest page and the console's foot, and the
+//       document does not move - the card above the fold stays above it (row 968);
 //   (4) paging back with NO submit leaves the page exactly where the reader put it, and the window where it was;
-//   (5) the reader's own wheel after a submit ends the pin (the next chunk does not chase them), and a card the
-//       console's corner gesture holds is never written through - while the pin survives the hold and seats the turn
-//       again on the first line after the hand lets go.
+//   (5) the reader's own wheel after a submit ends the console's tail (the next chunk does not chase them) and the
+//       document does not move either. The corner gesture's hold rule is tools/verify-console-corner-drag.mjs's.
 //
 // Every case prints the numbers it read: the console's scrollTop against its max, the outer scroller's scrollTop, and
 // the new turn's getBoundingClientRect before and after. Nothing here asserts that a function was called.
@@ -399,10 +403,11 @@ try {
       check((after2.console?.gap ?? 99) <= 1, "the console is at its foot", `gap ${after2.console?.gap}px`);
       await shot("02-paged-back-submit");
 
-      // ---- (3) the window scrolled away from the card: the group of five comes back ---------------------------
+      // ---- (3) the window scrolled away from the card: the landing holds, the document does not move ------------
       // The reader types in the composer, then wheels down the board with the caret still in the box (focus does not
       // follow a wheel), and presses Enter from the keyboard. The card and its newest page are above the fold when the
-      // press lands, which is the state the report describes: the answer starts somewhere the reader is not looking.
+      // press lands. The turn still has to land on the newest page with its console on its foot - and the page the
+      // reader moved to is theirs: no write of the panel's may bring them back (row 968).
       await settle(14);
       await scrollCardTop();
       await submit(15, { press: false });
@@ -419,6 +424,27 @@ try {
       if (!(cardAway.bottom < 0)) {
         out.notMeasured.push(`3: the wheel could not put the card above the fold (card bottom ${cardAway.bottom}, window ${cardAway.y})`);
       }
+      // Every page-level write from here on is named: a restore to the offset the reader is already at is the
+      // rebuild putting them back, and anything else would be the panel moving the document.
+      await page.evaluate(() => {
+        window.__movers = [];
+        if (window.__moversInstalled) return;
+        window.__moversInstalled = true;
+        const rec = (what, target) => window.__movers.push({ what, target, at: Math.round(window.scrollY), stack: String(new Error().stack || "").split("\n").slice(1, 6).map((s) => s.trim()).join(" <- ") });
+        const st = window.scrollTo.bind(window);
+        window.scrollTo = (...a) => {
+          const arg = a[0];
+          rec("scrollTo", arg && typeof arg === "object" ? Number(arg.top) : Number(a[1]));
+          return st(...a);
+        };
+        const sb = window.scrollBy.bind(window);
+        window.scrollBy = (...a) => {
+          const arg = a[0];
+          const dy = arg && typeof arg === "object" ? Number(arg.top) : Number(a[1]);
+          rec("scrollBy", window.scrollY + dy);
+          return sb(...a);
+        };
+      });
       await page.keyboard.press("Enter");
       const landed3 = await waitPage(`${THREAD}15`, "3-landed");
       // The first chunk of the answer, through the page's own append path (the one an SSE jobline frame calls).
@@ -433,20 +459,25 @@ try {
       );
       await page.waitForTimeout(500);
       const after3 = await read("3-after", `${THREAD}15`);
+      const movers3 = await page.evaluate(() => window.__movers || []);
+      const moved3 = movers3.filter((m) => m.target === null || Math.abs(m.target - before3.windowY) > 1);
       note(
         `3 landed: turn ${JSON.stringify(landed3.turn)} - console ${landed3.console?.top}/${landed3.console?.max} (gap ${landed3.console?.gap}) - window ${landed3.windowY}`,
       );
       note(
         `3 after chunk: turn ${JSON.stringify(after3.turn)} - console ${after3.console?.top}/${after3.console?.max} (gap ${after3.console?.gap}) - window ${after3.windowY} - outer ${after3.outer.top}/${after3.outer.max}`,
       );
+      note(`3 page writes: ${JSON.stringify(movers3.map((m) => ({ what: m.what, target: m.target, at: m.at })))}`);
       check(after3.pageIds.includes(`${THREAD}15`), "the new turn is drawn, on the newest page", linesOf(after3.pageIds));
-      check(Boolean(after3.turn?.fullyInWindow && after3.turn?.belowBar), "the turn's rect is fully inside the viewport after the first chunk, under the top bar", JSON.stringify(after3.turn));
+      check((() => { const p = /(\d+)\D+(\d+)\s*\/\s*(\d+)/.exec(after3.pager || ""); return Boolean(p && p[1] === "11" && p[2] === "15" && p[3] === "15"); })(), "the landing still moved the card to its newest page", JSON.stringify(after3.pager));
       check((after3.console?.gap ?? 99) <= 1, "the console is at its foot", `gap ${after3.console?.gap}px`);
-      check(after3.windowY < before3.windowY, "the page came back down to the card the reader left", `${before3.windowY} -> ${after3.windowY}`);
+      check(after3.windowY === before3.windowY, "THE DOCUMENT DOES NOT MOVE: the reader's page is where they left it", `${before3.windowY} -> ${after3.windowY}`);
+      check(moved3.length === 0, "and no page-level write asked for any offset but the reader's", JSON.stringify(moved3.slice(0, 2)));
+      check(!after3.turn?.fullyInWindow, "the card above the fold stays above it: the panel does not chase the reader back", JSON.stringify(after3.turn));
       await page.waitForTimeout(1500);
       const settled3 = await read("3-settled", `${THREAD}15`);
       note(`3 settled: turn ${JSON.stringify(settled3.turn)} - window ${settled3.windowY}`);
-      check(Boolean(settled3.turn?.fullyInWindow && settled3.turn?.belowBar), "and it is still there a second and a half later", JSON.stringify(settled3.turn));
+      check(settled3.windowY === before3.windowY, "and it is still there a second and a half later", `${before3.windowY} -> ${settled3.windowY}`);
       await shot("03-window-away-submit");
 
       // ---- (4) paging back with NO submit leaves the page where the reader put it -----------------------------
@@ -476,87 +507,43 @@ try {
       );
       await shot("04-paged-back-no-submit");
 
-      // ---- (5) the pin is the reader's to end, and a held card is never written through ------------------------
-      // Two rules that no rect can show on its own: the reader's own wheel ends the pin (so the next line of the answer
-      // does not fight their reading), and a card the console's corner gesture is holding is not scrolled at all (the
-      // hand owns that geometry). Both are measured as "the window did not move".
+      // ---- (5) the console's tail is the reader's to end, and the document never moves -------------------------
+      // Two rules no rect can show on its own: a submit seats the newest console on its own foot, and the reader's
+      // own wheel inside that console ends the tail so the next line does not fight their reading (the page pin no
+      // longer runs on a board card at all, row 968). Both are measured as the console's scrollTop and the window's y.
       await settle(15);
       await scrollCardTop();
       await submit(16);
       const landed5 = await waitPage(`${THREAD}16`, "5-after-submit");
-      note(`5 submit: turn ${JSON.stringify(landed5.turn)} - window ${landed5.windowY}`);
-      check(Boolean(landed5.turn?.fullyInWindow && landed5.turn?.belowBar), "the submit's turn is in view before the reader takes over", JSON.stringify(landed5.turn));
-      // The wheel goes to the card's HEAD, which has nothing of its own to scroll: a wheel over the turn lands in the
-      // console's own box and scrolls that instead of the page, which is a different gesture.
-      await scrollCardTop();
-      const headPoint = await page.evaluate(([thread]) => {
-        const head = document.querySelector(`.job[data-thread="${thread}"] .job-head`);
-        const r = head.getBoundingClientRect();
-        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      note(`5 submit: console ${landed5.console?.top}/${landed5.console?.max} (gap ${landed5.console?.gap}) - window ${landed5.windowY}`);
+      check((landed5.console?.gap ?? 99) <= 1, "the submit's console is on its own foot", `gap ${landed5.console?.gap}px`);
+      const consolePoint = await page.evaluate(([thread]) => {
+        const out = document.querySelector(`.job[data-thread="${thread}"] .job-body pre.job-out[data-out="${thread}16"]`);
+        if (!out) return null;
+        const r = out.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + Math.min(28, r.height / 2)), top: Math.round(out.scrollTop), max: Math.round(out.scrollHeight - out.clientHeight) };
       }, [THREAD]);
-      await page.mouse.move(headPoint.x, headPoint.y);
-      await page.mouse.wheel(0, 900);
-      await page.waitForTimeout(350);
-      const reading5 = await read("5-reader-wheeled", `${THREAD}16`);
-      await page.evaluate(
-        ([thread]) => appendJobLine({ id: `${thread}16`, line: { kind: "out", text: "a line after the reader took the page over", lid: 1, at: Date.now() } }),
-        [THREAD],
-      );
-      await page.waitForTimeout(450);
-      const unfought5 = await read("5-chunk-after-wheel", `${THREAD}16`);
-      note(`5 reader wheeled: window ${reading5.windowY} - turn ${JSON.stringify(reading5.turn)} - window after the chunk ${unfought5.windowY}`);
-      // A couple of px of scroll anchoring as the console grows is the browser holding the reader's line, not the pin:
-      // the turn this would chase is 85 px tall, and it is still above the fold.
-      check(Math.abs(unfought5.windowY - reading5.windowY) <= 4, "the wheel ended the pin: the next chunk does not chase the reader", `${reading5.windowY} -> ${unfought5.windowY}`);
-      check(!unfought5.turn?.fullyInWindow, "the reader is still looking where they left the page", JSON.stringify(unfought5.turn));
-
-      // The card is held by the corner gesture: force its own hold predicate true (the gesture's answer, without a
-      // hand), put the page away from the card with the panel's own scroll (no wheel, so the pin stays armed), and ask
-      // for a line. Nothing may move.
-      await settle(16);
-      await scrollCardTop();
-      await submit(17);
-      const landedHeld = await waitPage(`${THREAD}17`, "5-held-submit");
-      note(`5 held: submit landed at ${JSON.stringify(landedHeld.turn)} - window ${landedHeld.windowY}`);
-      await page.evaluate(
-        ([thread]) => {
-          const card = document.querySelector(`.job[data-thread="${thread}"]`);
-          window.scrollTo(0, window.scrollY + 900);
-          window.__holds = 0;
-          window.__origHolds = globalThis.outGripHoldsCard;
-          globalThis.outGripHoldsCard = () => {
-            window.__holds += 1;
-            return true;
-          };
-        },
-        [THREAD],
-      );
-      await page.waitForTimeout(350);
-      const heldBefore = await read("5-held-before", `${THREAD}17`);
-      await page.evaluate(
-        ([thread]) => appendJobLine({ id: `${thread}17`, line: { kind: "out", text: "a line while the corner is held", lid: 2, at: Date.now() } }),
-        [THREAD],
-      );
-      await page.waitForTimeout(450);
-      const heldAfter = await read("5-held-after", `${THREAD}17`);
-      const holds = await page.evaluate(() => window.__holds);
-      note(`5 held: window ${heldBefore.windowY} -> ${heldAfter.windowY} - turn ${JSON.stringify(heldAfter.turn)} - the predicate was asked ${holds} time(s)`);
-      check(holds > 0, "the corner gesture's hold predicate is what the pin asks", `${holds} ask(s)`);
-      check(Math.abs(heldAfter.windowY - heldBefore.windowY) <= 1, "a card the corner gesture holds is never written through", `${heldBefore.windowY} -> ${heldAfter.windowY}`);
-      check(!heldAfter.turn?.fullyInWindow, "and the held card is left exactly as the hand had it", JSON.stringify(heldAfter.turn));
-
-      // The hand lets go: the pin was not lost, and the next line seats the turn again.
-      await page.evaluate(() => {
-        globalThis.outGripHoldsCard = window.__origHolds;
-      });
-      await page.evaluate(
-        ([thread]) => appendJobLine({ id: `${thread}17`, line: { kind: "out", text: "a line after the hand let go", lid: 3, at: Date.now() } }),
-        [THREAD],
-      );
-      await page.waitForTimeout(500);
-      const released5 = await read("5-released", `${THREAD}17`);
-      note(`5 released: window ${released5.windowY} - turn ${JSON.stringify(released5.turn)}`);
-      check(Boolean(released5.turn?.fullyInWindow && released5.turn?.belowBar), "the next line after the hand lets go seats the turn in view", JSON.stringify(released5.turn));
+      if (!consolePoint || consolePoint.max < 40) {
+        out.notMeasured.push(`5: the newest console had no slack to wheel in (max ${consolePoint?.max ?? "no console"})`);
+      } else {
+        // The wheel goes over the console's own text so it scrolls THAT box: a wheel over the card's head goes to the
+        // page, which is a different gesture and a different measurement.
+        const yBefore = await page.evaluate(() => Math.round(window.scrollY));
+        await page.mouse.move(consolePoint.x, consolePoint.y);
+        await page.mouse.wheel(0, -140);
+        await page.waitForTimeout(400);
+        const reading5 = await read("5-reader-wheeled", `${THREAD}16`);
+        await page.evaluate(
+          ([thread]) => appendJobLine({ id: `${thread}16`, line: { kind: "out", text: "a line after the reader took the console over", lid: 3, at: Date.now() } }),
+          [THREAD],
+        );
+        await page.waitForTimeout(450);
+        const unfought5 = await read("5-chunk-after-wheel", `${THREAD}16`);
+        note(`5 reader wheeled: console ${reading5.console?.top} (gap ${reading5.console?.gap}) - after the chunk ${unfought5.console?.top} (gap ${unfought5.console?.gap}) - window ${yBefore} -> ${unfought5.windowY}`);
+        check((reading5.console?.gap ?? 0) > 20, "the wheel took the console off its foot", `gap ${reading5.console?.gap}px`);
+        check(Math.abs((unfought5.console?.top ?? -1) - (reading5.console?.top ?? -2)) <= 1, "the wheel ended the tail: the next chunk does not chase the reader", `${reading5.console?.top} -> ${unfought5.console?.top}`);
+        check(unfought5.windowY === yBefore, "and the document did not move for any of it", `${yBefore} -> ${unfought5.windowY}`);
+      }
       await shot("05-standdown-and-hold");
       await clearRoute();
 

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 787: the cleanup age floor and the removals-only daily pass, measured 2026-12-05</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d9dee7;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5fa; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a2f38; padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 24px 0 8px; color: #cfd8e6; }
+  p, li { max-width: 1060px; }
+  .sub { color: #8d97a6; margin: 0 0 24px; font-size: 13px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .mono { color: #b9e6c1; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33; vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; background: #1a1e24; position: sticky; top: 0; }
+  tr:hover td { background: #191d23; }
+  .ok { color: #7fd18b; font-weight: 600; }
+  .warn { color: #d8b46a; }
+  .note { border-left: 3px solid #4b7dbd; background: #1a2029; padding: 12px 16px; margin: 16px 0; border-radius: 0 4px 4px 0; }
+  .warnbox { border-left-color: #c98a3a; background: #241f18; }
+  pre { background: #101317; border: 1px solid #262b33; border-radius: 4px; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #c6d3e2; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; background: #23303f; color: #9fc3ea; }
+  .small { font-size: 12.5px; color: #93a0b1; }
+</style>
+</head>
+<body>
+
+<h1>Row 787: an age floor and a removals-only daily pass, measured</h1>
+<p class="sub">Panel version <span class="mono">2.6.3</span>, branch <span class="mono">20261205_0149_agentWorktreeGuiAgeFloorPlusRemovalsOnly</span>.
+Measured 2026-12-05 03:05 -0500 on the branch's own code, against the live checkouts. Nothing was deleted, no branch was merged, and
+<span class="mono">autoCleanup</span> stays <span class="mono">false</span>.</p>
+
+<div class="note">
+<p><strong>The headline.</strong> Today the switch would remove <span class="ok">nothing</span>: 0 rows in agent-worktree-gui and 0 in
+ai-development-factory. Every landed tree there is younger than the 24 h floor, and the 8 unregistered folders are
+inventoried, not acted on. The floor is doing the work the reader asked for - it is the reason the answer is 0 and not 3.</p>
+</div>
+
+<h2>1. What the landing changes</h2>
+<table>
+<thead><tr><th>piece</th><th>rule</th><th>where</th></tr></thead>
+<tbody>
+<tr><td>age floor</td><td><span class="mono">olderThanHours</span> (default 24) narrows the plan: a branch tip younger than the floor is a keep, whatever proof sits above it. An unlanded branch stays a keep call however old it is, and an unmeasured age is not gated.</td><td class="mono">lib/cleanup-plan.js:73, 293-303</td></tr>
+<tr><td>the measurement</td><td>the COMMITTER date of the branch tip (<span class="mono">git log -1 --format=%ct HEAD</span>), not the worktree folder's mtime; a failed read leaves the age unmeasured.</td><td class="mono">lib/cleanup-run.js:159-165</td></tr>
+<tr><td>removals-only apply</td><td><span class="mono">removalsOnly: true</span> turns every merge row into a keep before any ref is read, so a pass nobody is watching can never merge a branch into a child.</td><td class="mono">lib/cleanup-run.js:395-404</td></tr>
+<tr><td>the daily pass</td><td>once per project per day behind a persisted stamp; with <span class="mono">autoCleanup</span> off (the default) it journals "would remove N" and touches nothing; with it on it applies the same plan removals-only.</td><td class="mono">lib/scheduler-passes.js:280-283, 556-585; lib/auto-cleanup.js:19-66</td></tr>
+<tr><td>the default</td><td><span class="mono">cfg.autoCleanup = cfg.autoCleanup === true</span> - absent, false, or the string "true" is off.</td><td class="mono">server.js:597-598; config.example.json:18-19</td></tr>
+<tr><td>the route</td><td><span class="mono">POST /api/projects/:id/cleanup</span> takes <span class="mono">removalsOnly</span> and <span class="mono">olderThanHours</span>; a non-number keeps the plan's own 24 h.</td><td class="mono">routes/project-cleanup.js:60-62</td></tr>
+</tbody></table>
+
+<div class="note warnbox">
+<p><strong>Age is a narrowing gate, never a proof.</strong> The only rows the floor can change are rows the rules above already
+proved landed. It cannot make an unlanded branch deletable, and a tree with uncommitted files is still a keep whose
+reason names the dirty files - the floor is placed after the protections and before the first act
+(<span class="mono">lib/cleanup-plan.js:293-296</span>).</p>
+</div>
+
+<h2>2. How these numbers were read</h2>
+<p>The report calls the same function the pass calls - <span class="mono">readCleanup({ project, ownPath, olderThanHours: 24 })</span>
+(<span class="mono">lib/cleanup-run.js:207</span>) - with each project's live config and turnover branch, on the branch's code.
+No route, no panel, no cached board: every row is a fresh <span class="mono">git status</span>, <span class="mono">rev-list</span>,
+<span class="mono">cherry</span> and <span class="mono">log</span> read. The comparison run differs only in
+<span class="mono">olderThanHours: 0</span>.</p>
+<p class="small">Projects: agent-worktree-gui (this tree's project, turnover 20261203_2056_KEY-741984_cleanupChipApply),
+ai-development-factory (turnover 20261201_0237_frontendBreakRecon). Each was read from its own live checkout.</p>
+
+<h2>agent-worktree-gui</h2>
+<table><thead><tr><th>rows read</th><th>remove</th><th>merge</th><th>keep</th><th>skip</th></tr></thead><tbody>
+<tr><td class="mono">71</td><td class="ok">0</td><td>23</td><td>47</td><td>1</td></tr></tbody></table>
+<p>With the floor at 24 h the plan is <span class="mono">droppable = 0</span>. The journal line the pass would write, in the reader's own words:</p>
+<pre>cleanup: agent-worktree-gui: would remove 0 (0 of 71 worktrees past the 24 h floor and proved landed; 23 merge rows not run) - autoCleanup is off, nothing was touched</pre>
+<h3>What it would keep, and why</h3>
+<table><thead><tr><th>why</th><th>rows</th><th>the clause the plan writes</th></tr></thead><tbody>
+<tr><td>a registered turnover branch that holds commits main lacks</td><td class="mono">33</td><td class="small">turnover branch (20261129_0357_TASK-740_an-assistant-spawned-tre) - it holds 4 commits main lacks that are not proved cherry-equivalent, so it is never deleted</td></tr>
+<tr><td>landed, but the tree holds uncommitted work</td><td class="mono">8</td><td class="small">its commits are cherry-equivalent in main but its tree holds uncommitted work - remove the tree from its row&#x27;s x first</td></tr>
+<tr><td>landed, but its branch tip is younger than the 24 h floor</td><td class="mono">6</td><td class="small">its branch tip is 2.3 h old, younger than the 24 h age floor - kept, and no act was taken on it</td></tr>
+<tr><td>the project&#x27;s primary checkout</td><td class="mono">1</td><td class="small">the project&#x27;s primary checkout - the plan never touches it</td></tr>
+</tbody></table>
+<h3>The age floor's own work today</h3>
+<p>These rows are kept ONLY by the floor: with <span class="mono">olderThanHours: 0</span> the plan would have acted on them.</p>
+<table><thead><tr><th>branch</th><th>tip age</th><th>verdict with the floor</th><th>verdict without it</th></tr></thead><tbody>
+<tr><td class="mono">20261205_0155_sweepAgentWorktreeGuiDeleteWorktrees</td><td>2.3 h</td><td class="ok">keep</td><td>remove</td></tr>
+<tr><td class="mono">wtgui/cssSplitReport-fed6d7</td><td>7.6 h</td><td class="ok">keep</td><td>merge</td></tr>
+<tr><td class="mono">wtgui/memTierExternal-1f9435</td><td>0.1 h</td><td class="ok">keep</td><td>merge</td></tr>
+<tr><td class="mono">wtgui/memTierInternal-0deca7</td><td>0.1 h</td><td class="ok">keep</td><td>merge</td></tr>
+<tr><td class="mono">wtgui/memTierSynthesis-09364a</td><td>2.3 h</td><td class="ok">keep</td><td>remove</td></tr>
+<tr><td class="mono">wtgui/uiuxAudit-fb205e</td><td>2.3 h</td><td class="ok">keep</td><td>keep</td></tr>
+</tbody></table>
+<h3>The merge rows (never run by the daily pass)</h3>
+<p>An unlanded branch is a <span class="mono">merge</span> row: its tree stays and a manual apply would write a --no-ff child commit. The daily pass runs removals-only, so none of these move.</p>
+<table><thead><tr><th>branch</th><th>tip age</th><th>commits main lacks</th><th>dirty</th></tr></thead><tbody>
+<tr><td class="mono">wtgui/cleanupInventoryRunCleanupChipPlanRead-adc676</td><td>33.3 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/reviewKindDone-39fc96</td><td>78.6 h</td><td class="mono">3</td><td>no</td></tr>
+<tr><td class="mono">wtgui/codeReviewPlan-82ef8b</td><td>82.9 h</td><td class="mono">2</td><td>no</td></tr>
+<tr><td class="mono">wtgui/clarifyAskOwnerDesign-0b0d6e</td><td>83.1 h</td><td class="mono">3</td><td>no</td></tr>
+<tr><td class="mono">wtgui/clarifyAskOwner-8a66c2</td><td>84.8 h</td><td class="mono">13</td><td>no</td></tr>
+<tr><td class="mono">wtgui/fanoutDrive-03f9e1</td><td>92.4 h</td><td class="mono">9</td><td>no</td></tr>
+<tr><td class="mono">wtgui/integrationAgent-a27588</td><td>93.7 h</td><td class="mono">2</td><td>no</td></tr>
+<tr><td class="mono">wtgui/capsAndTitles-6f6969</td><td>98.9 h</td><td class="mono">10</td><td>no</td></tr>
+<tr><td class="mono">wtgui/cutReceipt-8a55fa</td><td>99.7 h</td><td class="mono">8</td><td>no</td></tr>
+<tr><td class="mono">wtgui/charterResolver-ab5b22</td><td>102.4 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf</td><td>102.4 h</td><td class="mono">6</td><td>no</td></tr>
+<tr><td class="mono">wtgui/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411</td><td>102.5 h</td><td class="mono">2</td><td>no</td></tr>
+<tr><td class="mono">wtgui/spawnFromFix-82d0d8</td><td>103.1 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/submitBringNewTurnViewNewestPageFivePlus-911d8b</td><td>103.1 h</td><td class="mono">3</td><td>no</td></tr>
+<tr><td class="mono">wtgui/row-797-read-its-full-detail-in-wag-2a17b1</td><td>120.7 h</td><td class="mono">2</td><td>no</td></tr>
+<tr><td class="mono">wtgui/counts-strip-stub-table-ea7906</td><td>122.3 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/testBoardLookupsTestJsFails3TestsMain-1f2731</td><td>122.5 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/guard-the-full-suite-and-tell-every-527579</td><td>131.3 h</td><td class="mono">5</td><td>no</td></tr>
+<tr><td class="mono">wtgui/two-worktrees-still-hold-the-pre-rebase-adde05</td><td>131.9 h</td><td class="mono">3</td><td>no</td></tr>
+<tr><td class="mono">wtgui/sweep-two-finished-trees-their-work-is-c379d1</td><td>132.1 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/surface-2-of-15-c0b17a</td><td>132.7 h</td><td class="mono">3</td><td>no</td></tr>
+<tr><td class="mono">wtgui/css-surface-pipeline-window-593f9f</td><td>134.4 h</td><td class="mono">2</td><td>yes</td></tr>
+<tr><td class="mono">wtgui/row-677-detail-is-in-the-queue-file-f1cbe5</td><td>242.6 h</td><td class="mono">3</td><td>yes</td></tr>
+</tbody></table>
+
+<h2>ai-development-factory</h2>
+<table><thead><tr><th>rows read</th><th>remove</th><th>merge</th><th>keep</th><th>skip</th></tr></thead><tbody>
+<tr><td class="mono">22</td><td class="ok">0</td><td>13</td><td>8</td><td>1</td></tr></tbody></table>
+<p>With the floor at 24 h the plan is <span class="mono">droppable = 0</span>. The journal line the pass would write, in the reader's own words:</p>
+<pre>cleanup: ai-development-factory: would remove 0 (0 of 22 worktrees past the 24 h floor and proved landed; 13 merge rows not run) - autoCleanup is off, nothing was touched</pre>
+<h3>What it would keep, and why</h3>
+<table><thead><tr><th>why</th><th>rows</th><th>the clause the plan writes</th></tr></thead><tbody>
+<tr><td>a registered turnover branch that holds commits main lacks</td><td class="mono">6</td><td class="small">the project&#x27;s base branch and a turnover branch (20261201_0237_frontendBreakRecon) - it is never deleted</td></tr>
+<tr><td>landed, but its branch tip is younger than the 24 h floor</td><td class="mono">2</td><td class="small">its branch tip is 1.1 h old, younger than the 24 h age floor - kept, and no act was taken on it</td></tr>
+<tr><td>the project&#x27;s primary checkout</td><td class="mono">1</td><td class="small">the project&#x27;s primary checkout - the plan never touches it</td></tr>
+</tbody></table>
+<h3>The age floor's own work today</h3>
+<p>These rows are kept ONLY by the floor: with <span class="mono">olderThanHours: 0</span> the plan would have acted on them.</p>
+<table><thead><tr><th>branch</th><th>tip age</th><th>verdict with the floor</th><th>verdict without it</th></tr></thead><tbody>
+<tr><td class="mono">20261205_0202_aiDevelopmentFactorySweepBranchPileDown</td><td>1.1 h</td><td class="ok">keep</td><td>remove</td></tr>
+<tr><td class="mono">wtgui/pyWebappPipelineBlueprint-ab1d7e</td><td>8.8 h</td><td class="ok">keep</td><td>merge</td></tr>
+</tbody></table>
+<h3>The merge rows (never run by the daily pass)</h3>
+<p>An unlanded branch is a <span class="mono">merge</span> row: its tree stays and a manual apply would write a --no-ff child commit. The daily pass runs removals-only, so none of these move.</p>
+<table><thead><tr><th>branch</th><th>tip age</th><th>commits main lacks</th><th>dirty</th></tr></thead><tbody>
+<tr><td class="mono">wtgui/mergeUsefulPrs-40523f</td><td>85.8 h</td><td class="mono">2</td><td>no</td></tr>
+<tr><td class="mono">wtgui/campaignRollup-a75af9</td><td>91.5 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/mergeParity-f085e7</td><td>92.4 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/pdlSchemaShapes-645b50</td><td>92.5 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/roundTripProof-2481ac</td><td>93.4 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/read-queue-row-305-first-1cc776</td><td>252.3 h</td><td class="mono">3</td><td>no</td></tr>
+<tr><td class="mono">wtgui/rewire-post-move-build-and-settle-tags-d1648a</td><td>531.1 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/poc-breaking-effectiveness</td><td>536.1 h</td><td class="mono">3</td><td>no</td></tr>
+<tr><td class="mono">wtgui/poc-breaking-run-1-drive-s220-to-s223-a8dd62</td><td>586.0 h</td><td class="mono">2</td><td>no</td></tr>
+<tr><td class="mono">wtgui/poc-breaking-run-1-drive-s220-to-s223-stage-1-s220-62600a</td><td>586.0 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/prove-the-two-agent-iter-25dbfc</td><td>604.2 h</td><td class="mono">5</td><td>yes</td></tr>
+<tr><td class="mono">wtgui/publish-this-repository-13f050</td><td>656.1 h</td><td class="mono">1</td><td>no</td></tr>
+<tr><td class="mono">wtgui/consolidate-every-java-s-24f0ac</td><td>756.2 h</td><td class="mono">2</td><td>no</td></tr>
+</tbody></table>
+
+<h2>3. The 8 unregistered folders</h2>
+<p>Directories under agent-worktree-gui <span class="mono">.worktrees</span> that <span class="mono">git worktree list</span> does not
+know. They are listed here on the page, never deleted by this run. Seven are empty; the eighth is a panel state directory
+that happens to sit under <span class="mono">.worktrees</span> and is not a worktree at all.</p>
+<table>
+<thead><tr><th>folder</th><th>last write</th><th>entries</th><th>has .git</th><th>note</th></tr></thead>
+<tbody>
+<tr><td class="mono">20261201_2249_cutErrorText</td><td>2026-12-01 23:17</td><td class="mono">0</td><td>no</td><td class="small">empty folder; git does not know it, so no ref and no work inside</td></tr>
+<tr><td class="mono">20261204_0309_KEY-741984_initiativeEditForm</td><td>2026-12-04 04:38</td><td class="mono">0</td><td>no</td><td class="small">empty folder; git does not know it, so no ref and no work inside</td></tr>
+<tr><td class="mono">20261204_0518_KEY-741984_nounGlossary</td><td>2026-12-04 06:26</td><td class="mono">0</td><td>no</td><td class="small">empty folder; git does not know it, so no ref and no work inside</td></tr>
+<tr><td class="mono">20261204_0948_KEY-741984_dirtyTreeR2</td><td>2026-12-04 11:23</td><td class="mono">0</td><td>no</td><td class="small">empty folder; git does not know it, so no ref and no work inside</td></tr>
+<tr><td class="mono">20261204_1032_KEY-741984_rowTrees</td><td>2026-12-04 11:57</td><td class="mono">0</td><td>no</td><td class="small">empty folder; git does not know it, so no ref and no work inside</td></tr>
+<tr><td class="mono">20261204_1521_KEY-741984_cssPixelHalf</td><td>2026-12-04 16:45</td><td class="mono">0</td><td>no</td><td class="small">empty folder; git does not know it, so no ref and no work inside</td></tr>
+<tr><td class="mono">20261204_1646_KEY-741984_mtimeAudit</td><td>2026-12-04 20:15</td><td class="mono">0</td><td>no</td><td class="small">empty folder; git does not know it, so no ref and no work inside</td></tr>
+<tr><td class="mono">wag-wave-lane-counts</td><td>2026-12-04 09:05</td><td class="mono">5</td><td>no</td><td class="small">attachments, config.json, logs, repos, state - a panel&#x27;s own state directory, not a worktree</td></tr>
+</tbody></table>
+<p class="small">Read with <span class="mono">git worktree list --porcelain</span> against a plain directory listing; the deltas are the eight above.
+A folder git does not know has no ref, so there is nothing to prove landed and nothing to remove: the inventory is the whole act.</p>
+
+<h2>4. What the daily pass does now, and what it never does</h2>
+<ul>
+<li>It runs on the project pass, not on the boot (<span class="mono">lib/scheduler-passes.js:280-283</span>), and at most once per project
+per day: a persisted stamp in <span class="mono">state/auto-cleanup.json</span> plus an in-memory stamp, taken BEFORE the read so a slow
+repository cannot stack a second pass behind the first (<span class="mono">lib/scheduler-passes.js:556-585</span>).</li>
+<li>With the default (<span class="mono">autoCleanup: false</span>) it writes one journal line - <em>"cleanup: agent-worktree-gui: would remove 0
+(0 of 71 worktrees past the 24 h floor and proved landed; 23 merge rows not run) - autoCleanup is off, nothing was touched"</em> - and acts on nothing.</li>
+<li>With <span class="mono">autoCleanup: true</span> it applies the SAME plan removals-only, so it still removes 0 today and merges no branch. The
+merge rows are a manual apply's work, not the pass's.</li>
+<li>It never pushes, never forces, and never runs on boot.</li>
+</ul>
+
+<h2>5. The proof</h2>
+<table>
+<thead><tr><th>gate</th><th>answer</th></tr></thead>
+<tbody>
+<tr><td><span class="mono">npm run test:module lib/auto-cleanup.js</span></td><td class="ok">17 files, 95 tests, 0 fail, exit 0 (17.6 s)</td></tr>
+<tr><td><span class="mono">npm run test:changed</span></td><td class="ok">74 files, 651 tests, 0 fail, exit 0 (336.8 s)</td></tr>
+</tbody></table>
+<p>The new tests pin the three sentences the row asked for: the floor keeps a young landed tree and names its age, the same
+tree is dropped with the floor off and dropped when old enough, an unlanded branch stays a keep call at 100 h, an unmeasured
+age is not gated (<span class="mono">test/cleanup-plan.test.js</span>); a removals-only apply reaches the remover once, writes no child branch,
+and turns the merge row into a keep with its own sentence kept after the run's (<span class="mono">test/cleanup-run.test.js</span>); the pass
+asks a project once per window and the journal line says "would remove N" off and what it removed on
+(<span class="mono">test/auto-cleanup.test.js</span>).</p>
+
+<h2>6. Reconciling with the row's own measurement</h2>
+<p>Row 787 measured "only 10 landed/removable" for agent-worktree-gui. Today's plan reconciles exactly: 2 rows are
+<span class="mono">remove</span>-eligible with the floor off and 8 more are landed but hold uncommitted work, which is 10 landed trees -
+and with the 24 h floor on, both of the removable ones are younger than the floor, so the answer is 0. That is the intended
+shape: the floor narrows, and the dirty 8 were never the pass's to touch.</p>
+
+<h2>7. Not done in this run</h2>
+<ul>
+<li>Nothing was deleted and no branch was merged: this report read plans; it did not apply one.</li>
+<li>No default changed: <span class="mono">autoCleanup</span> stays <span class="mono">false</span>, and <span class="mono">autoCleanupSeconds</span> stays a day.</li>
+<li>The 8 unregistered folders are inventoried only; removing them is a later, separate decision.</li>
+</ul>
+
+</body>
+</html>
