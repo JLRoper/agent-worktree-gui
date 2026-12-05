@@ -14,11 +14,12 @@
 // carded: `ok` is exactly "the cut would take this line", and a refusal is the sentence the cut would give, with the
 // remedy the cut would print.
 //
-// `treeState` is the NAMED TREE measured by `Assistant#spawnCheck`: `{path, branch, ahead, dirty, behind, mainRef,
-// read, source, baseCheckout, holder}`. `ahead` is the commits the tree holds that the project's main does not,
-// `dirty` the uncommitted files, `holder` the live run standing in it (null when free), and `source` which read
-// produced them ("git", "board row", or "unmeasured"). The counts are quoted in `reason`/`checks` as well; the
-// object is there so a caller never has to parse a sentence to get a number.
+// `treeState` is the NAMED TREE measured by `Assistant#spawnCheck`: `{path, branch, ahead, dirty, files, behind,
+// mainRef, read, source, baseCheckout, holder}`. `ahead` is the commits the tree holds that the project's main does
+// not, `dirty` the uncommitted files and `files` their paths, `holder` the live run standing in it (null when free),
+// and `source` which read produced them ("git", "board row", or "unmeasured"). A dirty tree with no live run answers
+// `ok: true` with a `tree_dirty` warning naming those files (queue row 989); the counts are quoted in `reason`/`checks`
+// as well, and the object is there so a caller never has to parse a sentence to get a number.
 //
 // Why the route exists: on 2026-11-21 a SPAWN naming parked row 184 was refused with "task #184 is parked" AFTER the
 // manager had already told the reader the run had started, and the same evening two SPAWNs were cut inside worktrees

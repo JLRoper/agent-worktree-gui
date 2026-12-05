@@ -443,8 +443,10 @@ test("a NO COMMITS row over seven modified files resumes, and an empty tree stil
   const job = await p.assistant.startSpawn({ prompt: "continue the killed run", taskId: second.id, existing: true, target: tree, project: "proj", assistantId: "assistant-1" });
   assert.equal(p.stub.submitted.length, before + 1, "the worker was posted into the SAME tree");
   assert.equal(job.cwd || job.worktreePath, tree);
-  assert.match(p.stub.last(), /REUSE ON A RECOVERY/, "and its brief says the files are the previous run's work");
+  assert.match(p.stub.last(), /WARNED AND RESUMED/, "and its brief says the files are the previous run's work");
   assert.match(p.stub.last(), /7 uncommitted files/);
+  assert.match(p.stub.last(), /wip-1\.md/, "and names them, so the worker knows what to read first");
+  assert.match(p.stub.last(), /Read what is already there before you overwrite anything/);
 });
 
 test("the runs-API reading is the only DEAD verdict: a stale card, a 404 and an unreadable answer all keep it alive", () => {

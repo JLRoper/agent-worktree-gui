@@ -284,27 +284,32 @@ test("the night's refusals agree between the dry run and the cut", async (t) => 
     return { name: "the assistant cap", dry, cut: cut.reason, code: "tree_cap_assistant" };
   })());
 
-  // (f) A SPAWN IN ON A DIRTY TREE - `jobs.create`'s own tree_unfit, which `spawnCheck` words with the same function.
-  cases.push(await (async () => {
-    // A tree with an unlanded commit of its own AND uncommitted files is the shape that refuses: a dirty tree with
-    // NOTHING committed and no live run is the recovery case (queue row 899) the cut allows on purpose.
+  // (f) A SPAWN IN ON A DIRTY TREE IS NOT A REFUSAL (queue row 989). The dry run answers ok with a `tree_dirty`
+  //     warning that names the files, and the cut's own gate answers null for the same facts - which is why this case
+  //     is kept OUT of the refusal table below: the table's contract is that both sides refuse the line.
+  await (async () => {
     gitRun(p.tree, "commit", "-q", "--allow-empty", "-m", "one unlanded commit");
     writeFileSync(path.join(p.tree, "one.txt"), "one\n");
     writeFileSync(path.join(p.tree, "two.txt"), "two\n");
     const line = `SPAWN IN ${p.tree} | keep working in that tree`;
     const dry = await p.assistant.spawnLineCheck({ line });
-    assert.equal(dry.code, "tree_dirty", `the dirty tree is refused: ${JSON.stringify({ code: dry.code, reason: dry.reason, checks: dry.checks, treeState: dry.treeState })}`);
-    assert.match(dry.reason, /2 uncommitted files/);
-    // The cut's sentence for the same tree, from `jobs.create` - the refusal the spawner reaches a beat later.
-    const fitness = treeFitnessRefusal({ path: p.tree, branch: "wtgui/fit-one-aaaa11", dirty: 2, behind: 0, ahead: 1, main: "main" });
-    assert.equal(`${fitness.reason}. ${fitness.remedy}.`, `${dry.reason}. ${dry.remedy}.`, "the dry run's sentence is the fitness refusal's sentence");
+    assert.equal(dry.ok, true, `a dirty tree is warned, not refused: ${JSON.stringify({ code: dry.code, reason: dry.reason, checks: dry.checks })}`);
+    const warning = (dry.checks || []).find((c) => c.code === "tree_dirty");
+    assert.ok(warning, `the dirty warning is in the answer: ${JSON.stringify(dry.checks)}`);
+    assert.equal(warning.allowed, true, "the warning is a NOTE, so ok stays true");
+    assert.deepEqual([...warning.files].sort(), ["one.txt", "two.txt"], "the files are named on the answer");
+    assert.match(warning.reason, /WARNED, not refused/);
+    assert.equal(
+      treeFitnessRefusal({ path: p.tree, branch: "wtgui/fit-one-aaaa11", dirty: 2, behind: 0, ahead: 1, main: "main" }),
+      null,
+      "the cut's gate answers null for the same tree, so no line is refused a beat later",
+    );
     rmSync(path.join(p.tree, "one.txt"));
     rmSync(path.join(p.tree, "two.txt"));
-    return { name: "a SPAWN IN on a dirty tree", dry, cut: `${dry.reason}. ${dry.remedy}.`, code: "tree_dirty" };
-  })());
+  })();
 
   // The table's own contract: every case was compared, every dry run refused, and the two sides agree on the words.
-  assert.ok(cases.length >= 6, `the table carries the night's cases: ${cases.length}`);
+  assert.ok(cases.length >= 5, `the table carries the night's refusals: ${cases.length}`);
   for (const c of cases) {
     assert.equal(c.dry.ok, false, `${c.name}: the dry run refuses`);
     assert.equal(typeof c.cut, "string", `${c.name}: the cut side is a sentence`);

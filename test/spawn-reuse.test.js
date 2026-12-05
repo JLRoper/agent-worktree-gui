@@ -236,21 +236,22 @@ test("a phrase that names a tree a live run holds is still refused by the PHRASE
   assert.match(decision.refusal.remedy, /one phrase names one tree/);
 });
 
-test("a phrase tree the fitness gate refuses is a refusal by the PHRASE rule, not a fresh cut", () => {
+test("a phrase tree a STALE base makes unfit is a refusal by the PHRASE rule, not a fresh cut", () => {
   const mine = treeRow("spawnPhraseCut", "983d11");
   const decision = reuseDecision({
     phrase: "spawnPhraseCut",
     rows: [mine],
     project: PROJECT,
     mainBranch: "main",
-    unfit: () => "3 uncommitted files",
+    // A dirty tree is not unfit any more (queue row 989); the one obstacle left is a base main left far behind.
+    unfit: () => "51 commits behind main",
   });
   assert.equal(decision.reuse, null);
   assert.equal(decision.refusal?.rule, REUSE_RULES.PHRASE);
   assert.equal(decision.refusal?.code, "reuse_phrase_unfit");
   assert.match(decision.refusal.reason, /PHRASE rule refused/);
-  assert.match(decision.refusal.reason, /3 uncommitted files/);
-  assert.match(decision.refusal.remedy, /commit or discard/);
+  assert.match(decision.refusal.reason, /51 commits behind main/);
+  assert.match(decision.refusal.remedy, /FRESH tree under a different phrase/);
 });
 
 // ---------------------------------------------------------------------------------------------

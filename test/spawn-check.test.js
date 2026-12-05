@@ -30,6 +30,7 @@ import { jobRecord } from "../lib/jobs/job-record.js";
 import { Assistant } from "../lib/assistant.js";
 import { SPAWN_CHECK_PATH, createSpawnCheckRoutes } from "../routes/assistant-spawn-check.js";
 import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
+import { treeFitnessRefusal } from "../lib/spawn-check.js";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
 
@@ -434,7 +435,7 @@ function gitRepo(p) {
   return run;
 }
 
-test("a named tree that is ahead of main and dirty is refused with its own counts, not answered ok", async (t) => {
+test("a named tree that is ahead of main and dirty answers ok with a warning that names every file (queue row 989)", async (t) => {
   const p = fixture(t);
   const run = gitRepo(p);
   const tree = slash(path.join(p.dir, "fit-dirty"));
@@ -442,33 +443,42 @@ test("a named tree that is ahead of main and dirty is refused with its own count
   for (let i = 1; i <= 3; i += 1) run(tree, "commit", "-q", "--allow-empty", "-m", `unlanded ${i}`);
   writeFileSync(path.join(tree, "dirty-one.txt"), "one\n");
   writeFileSync(path.join(tree, "dirty-two.txt"), "two\n");
+  // A TRACKED file, modified: its porcelain line is ` M path`, and the first line of the status would lose its
+  // leading space to a trimming read - the path came back as `EADME.md` before the raw read (queue row 989).
+  writeFileSync(path.join(tree, "README.md"), "the tree's own edit\n");
   assert.equal(run(tree, "rev-list", "--count", "main..HEAD").trim(), "3", "the fixture tree is genuinely ahead");
-  assert.equal(run(tree, "status", "--porcelain").trim().split(String.fromCharCode(10)).length, 2, "and genuinely dirty");
+  assert.equal(run(tree, "status", "--porcelain").trim().split(String.fromCharCode(10)).length, 3, "and genuinely dirty");
 
   const out = await ask(p, { tree });
   assert.equal(out.status, 200);
-  // The CUT's own sentence, measured from the same function: the pre-flight cannot allow a tree jobs.create refuses.
-  assert.equal(out.body.ok, false, "a tree the cut refuses cannot answer ok before the line");
-  const fitness = out.body.checks.find((c) => c.check === "tree");
-  assert.ok(fitness, `the fitness refusal is in the answer: ${JSON.stringify(out.body.checks)}`);
-  assert.equal(fitness.code, "tree_dirty");
-  assert.match(fitness.reason, /3 unlanded commits that main does not have/, "the commits it holds, counted");
-  assert.match(fitness.reason, /2 uncommitted files/, "the files nobody committed, counted");
-  assert.match(fitness.remedy, /commit or discard those files/);
-  assert.equal(out.body.reason, fitness.reason);
-  // The machine-readable half: quoted numbers, and which read produced them.
+  // THE SPAWN PROCEEDS (queue row 989): uncommitted files are where an interrupted run stopped, so the answer is ok
+  // with a warning, never a refusal.
+  assert.equal(out.body.ok, true, "a dirty tree with no live run passes the pre-flight");
+  assert.deepEqual(
+    out.body.checks.filter((c) => c.allowed !== true),
+    [],
+    "no refusal was raised for dirt alone",
+  );
+  const warning = out.body.checks.find((c) => c.code === "tree_dirty");
+  assert.ok(warning, `the dirty warning is in the answer: ${JSON.stringify(out.body.checks)}`);
+  assert.equal(warning.allowed, true, "it is a NOTE, so no caller can classify it as the refusal");
+  assert.deepEqual(warning.files, ["README.md", "dirty-one.txt", "dirty-two.txt"], "the files are on the answer as well as in words");
+  assert.match(warning.reason, /3 uncommitted files/);
+  assert.match(warning.reason, /README\.md, dirty-one\.txt, dirty-two\.txt/, "the warning NAMES the files, the first tracked one included");
+  assert.match(warning.reason, /WARNED, not refused/);
+  assert.match(warning.remedy, /the files stay, and the new worker reads/);
+  assert.equal(out.body.reason, warning.reason, "the note is the answer's own reason");
+  // The machine-readable half: quoted numbers, the paths, and which read produced them.
   assert.deepEqual(
     { read: out.body.treeState.read, source: out.body.treeState.source, ahead: out.body.treeState.ahead, dirty: out.body.treeState.dirty, branch: out.body.treeState.branch },
-    { read: true, source: "git", ahead: 3, dirty: 2, branch: "wtgui/fit-dirty" },
+    { read: true, source: "git", ahead: 3, dirty: 3, branch: "wtgui/fit-dirty" },
   );
-  // The cut throws exactly this sentence, so the answer above is the cut's answer by construction.
-  await assert.rejects(
-    () => p.jobs.create({ prompt: "start in the dirty tree", thread: "t-fit-dirty", existing: true, cwd: tree }),
-    (err) => {
-      assert.equal(err.code, "tree_unfit");
-      assert.equal(err.message, `${fitness.reason}. ${fitness.remedy}.`);
-      return true;
-    },
+  assert.deepEqual(out.body.treeState.files, ["README.md", "dirty-one.txt", "dirty-two.txt"]);
+  // The cut's own gate for the same facts answers null, which is why the SPAWN that follows is not refused.
+  assert.equal(
+    treeFitnessRefusal({ path: tree, branch: "wtgui/fit-dirty", dirty: 3, ahead: 3, behind: 0, main: "main" }),
+    null,
+    "the cut allows the same tree the pre-flight allowed",
   );
 });
 
@@ -498,10 +508,10 @@ test("a clean tree ahead of main answers with its count and the cut's allowance"
 // ---------------------------------------------------------------------------------------------
 // QUEUE ROW 727: the other three answers are UNCHANGED.
 //
-// A clean tree carrying unlanded commits is REPORTED (ok true, a `tree-unlanded` note). The two facts beside it in
-// `treeFitnessRefusal` still refuse, and so does a live run standing in the tree: the marker that lets the work note
-// through must not let anything else through, and a turnover landing on its own container is the case those guards
-// exist for.
+// A clean tree carrying unlanded commits is REPORTED (ok true, a `tree-unlanded` note). A STALE base still refuses,
+// and so does a live run standing in the tree: the marker that lets the work note through must not let anything else
+// through, and a turnover landing on its own container is the case those guards exist for. Dirt is a warning now
+// (queue row 989), so it is the stale half and the holder that are pinned here.
 // ---------------------------------------------------------------------------------------------
 
 test("a clean tree far behind main still refuses, and unlanded commits ride as evidence rather than as the reason", async (t) => {

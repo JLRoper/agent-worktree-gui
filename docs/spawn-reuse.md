@@ -20,9 +20,12 @@ A SPAWN carrying the row asks each tree the row records, its current one first:
 
 - the first tree that **can take the worker** is reused, and the run starts in it (`existing: true`). The note says
   `reused the tree row #N already had: <path> (<branch>) - a second tree was not cut`, exactly as before;
-- a tree that **cannot** take the worker is LEFT, and the cut goes on. The obstacles are the four the panel
-  already knows: a landed branch, a per-round review branch, a live run in that tree, and a tree the fitness gate
-  refuses (uncommitted files, or a base main has left far behind). None of them refuses the row any more;
+- a tree that **cannot** take the worker is LEFT, and the cut goes on. The obstacles are the three the panel
+  already knows: a landed branch, a per-round review branch, and a live run in that tree. A stale base (one main has
+  left far behind) is the fourth. None of them refuses the row any more;
+- a DIRTY tree is not an obstacle (queue row 989): uncommitted files are where an interrupted run stopped, so the
+  first such tree is reused, and the worker is briefed to read those files before it overwrites anything. The tooltip
+  and the card name them;
 - a tree that is not a worktree of this project at all (the checkout, another project's tree, a released tree, a
   path nothing on the board or in the store shows) is skipped with a sentence on the card, because the row has no
   tree here.
@@ -47,7 +50,8 @@ store's trees. A match is the tree the phrase names; no word of the brief is con
 - The store lookup is what makes a second dispatch safe in the seconds before the scan sees the first tree: the
   just-cut tree is already on the job record, so the same phrase cannot cut a twin.
 - A phrase that names a tree a worker **cannot** use is a REFUSAL, whichever line asked. One phrase names one
-  tree, so cutting a second tree under it is the duplication this key exists to stop:
+  tree, so cutting a second tree under it is the duplication this key exists to stop. The one obstacle left is a base
+  main has left far behind; a DIRTY tree is reused, not refused (queue row 989):
 
       the PHRASE rule refused to cut a second tree: the phrase `spawnPhraseCut` already names the tree <path>
       (<branch>), and its branch has landed (MERGED (3 commits)). Spell a different phrase for a new tree, or
@@ -117,11 +121,11 @@ Pure (`reuseDecision`, no git):
 3. a phrase that names an exact directory reuses it; a phrase that names nothing cuts one;
 4. **a reused tree**: a row's usable tree is reused and the note says so; a row with several trees reuses the first
    one that can take the job, its current tree first, and `reuseKeyPaths` measures all of them;
-5. **a fresh tree beside a landed one**: a row whose tree has landed (or is held, or unfit) is not refused, the
+5. **a fresh tree beside a landed one**: a row whose tree has landed (or is held, or stale) is not refused, the
    left tree and its reason are on the note and in `left`, and the phrase the row was named with is spent rather
    than refused;
 6. **a refused phrase family**: a phrase naming a landed tree is refused even when a row asks, a phrase naming a
-   held or unfit tree is refused with the obstacle named, and a phrase naming a tree the row itself left is the one
+   held or stale tree is refused with the obstacle named, and a phrase naming a tree the row itself left is the one
    exception, answered with `phrase: null`;
 7. a store record of a phrase's tree is enough before the board has a row, and a row whose recorded tree is gone
    falls through to the phrase.

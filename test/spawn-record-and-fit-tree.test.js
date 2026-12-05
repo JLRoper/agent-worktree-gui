@@ -6,7 +6,8 @@
 //   2. a SPAWN line that misses the grammar leaves a journal line naming its reason, its length and the line
 //      itself - on a panel whose command audit is OFF, which is the default. Before this the line vanished: no
 //      job, no refusal, no journal line (the 2026-11-28 defect).
-//   3. a spawn asked to use a DIRTY or STALE-BASE tree is refused BY NAME, before a record or a run exists.
+//   3. a spawn asked to use a DIRTY tree is warned by name and starts there; a STALE-BASE tree is still refused by
+//      name, before a record or a run exists.
 //   4. a plain SPAWN on a project whose named turnover branch has LANDED cuts from main, not from the dead branch
 //      (the trap that put three children on a branch main had left behind).
 //
@@ -261,15 +262,15 @@ test("a malformed SPAWN line journals its refusal with the reason and its length
 });
 
 // ---------------------------------------------------------------------------------------------
-// 3. a spawn asked to use a dirty or stale tree is refused BY NAME
+// 3. a spawn asked to use a DIRTY tree is warned and resumed; a STALE base still refuses by name
 // ---------------------------------------------------------------------------------------------
 
-test("a spawn asked to use a dirty or stale-base tree is refused by name, before anything runs", async (t) => {
+test("a spawn asked to use a dirty tree warns by name and starts there, and a stale base still refuses", async (t) => {
   const p = await panel(t);
 
-  // (a) DIRTY: a real worktree with one uncommitted file over a commit of its own - the shape of the three PNGs left
-  // in row 677's tree. (A dirty tree with NO commit of its own is the RECOVERY case now, queue row 899, and is
-  // pinned by `test/dead-tree-liveness.test.js` instead: this test is about a tree that holds work of its own.)
+  // (a) DIRTY: a real worktree with one uncommitted file over a commit of its own. Starting a worker here is how an
+  // interrupted run's work is picked up (queue row 989), so the line is WARNED, not refused: the run starts in that
+  // tree, the card says `warned and resumed` with the file named, and the brief says to read it before overwriting.
   const dirty = slash(path.join(p.repo.tree, ".worktrees", "dirty-tree"));
   p.repo.git("worktree", "add", "-q", "-b", "wtgui/dirty-tree", dirty);
   writeFileSync(path.join(dirty, "committed.png"), "the tree's own work\n");
@@ -281,51 +282,55 @@ test("a spawn asked to use a dirty or stale-base tree is refused by name, before
   // Driven through the REAL harvest, because the line's record is half of what this row is about.
   await p.assistant.harvest(turn("turn-dirty-1", `SPAWN KIND research IN ${dirty} | continue the work in this tree`));
 
-  assert.equal(p.gw.posts.length, before, "no run was posted");
-  assert.equal(p.spawns().length, 0, "and no run record exists");
-  // A refusal is `spawn-refused` (the same kind a held tree writes), and it raises a CARD - queue row 419: a
-  // refusal the reader cannot see is the absence the row is about.
-  const refused = kinds(p.assistant, "spawn-refused");
-  assert.equal(refused.length, 1, `the refusal was journalled: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
-  assert.match(refused[0].text, /cannot take a new worker/);
-  assert.match(refused[0].text, /dirty-tree/, "the refusal NAMES the tree");
-  assert.match(refused[0].text, /1 uncommitted file/);
-  assert.match(refused[0].text, /cut a FRESH tree from current main/);
-  const card = p.assistant.alerts.find((a) => a.rule === "spawn-refused" && a.status === "open");
-  assert.ok(card, "the dirty-tree refusal raised a card");
-  assert.match(card.detail, /1 uncommitted file/, "the card carries the reason");
-  assert.match(card.detail, /commit or discard those files/, "and the remedy");
-  assert.equal(p.assistant.spawnIntents.find((x) => x.turnId === "turn-dirty-1")?.outcome, "failed", "the debt is settled, not left owed");
+  assert.equal(p.gw.posts.length, before + 1, "the dirty tree took the worker: the SPAWN proceeded");
+  const job = p.spawns().find((j) => slash(j.cwd) === dirty);
+  assert.ok(job?.id, `the run is in that tree: ${JSON.stringify(p.spawns().map((j) => j.cwd))}`);
+  assert.equal(job.reuse?.case, "resume", "the card records that the tree was resumed, not refused");
+  assert.equal(kinds(p.assistant, "spawn-refused").length, 0, `nothing refused the dirt: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
+  assert.equal(p.assistant.alerts.filter((a) => a.rule === "spawn-refused" && a.status === "open").length, 0, "and no refusal card was raised");
+  // The card's own line, which the READER sees: the tree, the count, the file and why the cut went ahead.
+  const cardLine = (job.lines || []).map((l) => String(l.text || "")).find((txt) => /warned and resumed/i.test(txt)) || "";
+  assert.match(cardLine, /dirty-tree/, "the card names the tree");
+  assert.match(cardLine, /1 uncommitted file/, "and the count");
+  assert.match(cardLine, /uncommitted\.png/, "and the file");
+  // The worker's brief carries the read-before-overwrite paragraph.
+  const input = String(p.gw.posts[before].input || "");
+  assert.match(input, /WARNED AND RESUMED/, "the worker is told the tree is not clean");
+  assert.match(input, /1 uncommitted file \(uncommitted\.png\)/, "the file is named in the brief");
+  assert.match(input, /Read what is already there before you overwrite anything/, "and what to do first");
+  assert.equal(p.assistant.spawnIntents.find((x) => x.turnId === "turn-dirty-1")?.outcome !== "failed", true, "the debt is not settled as a failure");
 
-  // The same refusal through a direct start (a card press takes this path): it throws, and the sentence is the same.
-  await assert.rejects(
-    () => p.assistant.startSpawn({ existing: true, target: dirty, kind: "research", prompt: "continue the work in this tree" }, { source: "assistant" }),
-    (e) => {
-      assert.match(e.message, /cannot take a new worker/);
-      assert.ok(e.message.includes("dirty-tree"), `the refusal NAMES the tree: ${e.message}`);
-      return true;
-    },
-  );
-  assert.equal(p.gw.posts.length, before, "still nothing posted");
+  // The same path through a direct start (a card press takes this path) in a SECOND dirty tree: it starts, it does
+  // not throw. (The first tree is held by the run just posted - the one-live-agent rule is untouched - so reusing it
+  // here would prove the holder, not the resume.)
+  const dirtyTwo = slash(path.join(p.repo.tree, ".worktrees", "dirty-tree-two"));
+  p.repo.git("worktree", "add", "-q", "-b", "wtgui/dirty-tree-two", dirtyTwo);
+  writeFileSync(path.join(dirtyTwo, "left-behind.js"), "the interrupted worker's edit\n");
+  const direct = await p.assistant.startSpawn({ existing: true, target: dirtyTwo, kind: "research", prompt: "continue the work in this tree" }, { source: "assistant" });
+  assert.ok(direct?.id, "a direct start in a dirty tree also proceeds");
+  assert.equal(slash(direct.cwd || direct.worktreePath), dirtyTwo);
+  assert.equal(p.gw.posts.length, before + 2, "and posted its run");
+  assert.match(String(p.gw.posts[before + 1].input || ""), /left-behind\.js/, "with the file named in its brief");
 
-  // (b) STALE: a clean worktree whose base main has left behind by more than the trivial drift.
+  // (b) STALE: a clean worktree whose base main has left behind by more than the trivial drift. This is the ONE fact
+  // that still refuses.
   const stale = slash(path.join(p.repo.tree, ".worktrees", "stale-tree"));
   p.repo.git("worktree", "add", "-q", "-b", "wtgui/stale-tree", stale);
   advanceMain(p.repo, TRIVIAL_BEHIND + 1);
   assert.equal(p.repo.inDir(stale, "status", "--porcelain"), "", "the stale tree itself is clean");
 
   await p.assistant.harvest(turn("turn-stale-1", `SPAWN KIND research IN ${stale} | carry on here`));
-  assert.equal(p.gw.posts.length, before, "the stale tree posted nothing either");
+  assert.equal(p.gw.posts.length, before + 2, "the stale tree posted nothing");
   const second = kinds(p.assistant, "spawn-refused").find((e) => /turn-stale-1|stale-tree/.test(e.text));
-  assert.ok(second, `the stale refusal is a second journal line: ${JSON.stringify(p.assistant.journal.filter((e) => e.kind === "spawn-refused").map((e) => e.text))}`);
-  assert.match(second.text, /cannot take a new worker/);
+  assert.ok(second, `the stale refusal is a journal line: ${JSON.stringify(p.assistant.journal.filter((e) => e.kind === "spawn-refused").map((e) => e.text))}`);
+  assert.match(second.text, /too far behind main to take a new worker/);
   assert.match(second.text, /stale-tree/, "named, not guessed at");
   assert.match(second.text, new RegExp(`trails main by ${(TRIVIAL_BEHIND + 1).toLocaleString("en-US")} commits`));
 
   // A FRESH cut on the same project is unaffected: the refusal is about the tree, not about spawning.
   const fresh = await p.assistant.startSpawn({ project: "demo", kind: "research", prompt: "read the notes and report what the ladder does" }, { source: "assistant" });
   assert.ok(fresh?.id, "a plain SPAWN still cuts a tree of its own");
-  assert.equal(p.gw.posts.length, before + 1);
+  assert.equal(p.gw.posts.length, before + 3);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -360,10 +365,10 @@ test("a plain SPAWN on a project whose turnover branch has landed cuts from main
 });
 
 // ---------------------------------------------------------------------------------------------
-// 5. the incident itself, under the ROW key: a row re-issued into a dirty tree is refused, not duplicated
+// 5. the incident itself, under the ROW key: a row re-issued into a dirty tree RESUMES in it, never duplicates it
 // ---------------------------------------------------------------------------------------------
 
-test("a row re-issued into a dirty tree is refused by the ROW rule, and no second tree is cut", async (t) => {
+test("a row re-issued into a dirty tree resumes in that same tree with the file named, and no second tree is cut", async (t) => {
   const p = await panel(t);
   const slug = "convert-built-in-ladder-pipelines-to-pdl";
   const dir = slash(path.join(p.repo.tree, ".worktrees", `${slug}-abc123`));
@@ -376,7 +381,8 @@ test("a row re-issued into a dirty tree is refused by the ROW rule, and no secon
   // The row the scanner would write: one commit of its own, one uncommitted file, no live run.
   p.rows.push({ path: dir, branch, project: "demo", verdict: "UNMERGED (1 commit)", ahead: 1, dirty: 1, untracked: 0, live: false });
 
-  // The queue row records that tree. The ROW key names it, and the fitness gate says it cannot take a worker.
+  // The queue row records that tree. The ROW key names it, and a dirty tree with no live run is a RESUME (queue row
+  // 989): the worker goes into the same tree with a brief that names the file, and no second tree is cut beside it.
   const id = 830;
   const holder = p.assistant.assistantRecord("assistant-1");
   assert.ok(holder, "the primary assistant record");
@@ -384,23 +390,20 @@ test("a row re-issued into a dirty tree is refused by the ROW rule, and no secon
   const added = addTask([], { title: "Convert all seven built-in ladder pipelines to PDL", worktree: dir, project: "demo" }, { nextId: id });
   writeQueueFile(file, added.tasks, added.nextId);
 
-  await assert.rejects(
-    () => p.assistant.startSpawn({ taskId: id, project: "demo", kind: "research", prompt: "Convert all seven built-in ladder pipelines to PDL" }, { source: "assistant" }),
-    (e) => {
-      assert.equal(e.check, "reuse", "the spawner's own reuse refusal");
-      assert.match(e.message, /ROW rule refused/);
-      assert.match(e.message, /1 uncommitted file/);
-      assert.ok(e.message.includes(dir), "the sentence names the tree");
-      return true;
-    },
-  );
+  const job = await p.assistant.startSpawn({ taskId: id, project: "demo", kind: "research", prompt: "Convert all seven built-in ladder pipelines to PDL" }, { source: "assistant" });
+  assert.ok(job?.id, "the row's own dirty tree took the worker");
+  assert.equal(slash(job.cwd || job.worktreePath), dir, "in the tree the row records, not a fresh one");
+  // The STORE's record is the card: the returned summary is a copy, and `reuse` rides on the record.
+  const stored = p.spawns().find((x) => x.id === job.id);
+  assert.equal(stored?.reuse?.case, "resume", "the card records the resume");
+  assert.equal(p.gw.posts.length, 1, "one run, in the tree that already stood");
+  assert.match(String(p.gw.posts[0].input || ""), /WARNED AND RESUMED/, "the worker is told the tree is not clean");
+  assert.match(String(p.gw.posts[0].input || ""), /leftover\.png/, "and which file it must read first");
   assert.equal(p.trees().length, 1, "no second tree was cut beside the dirty one");
-  assert.equal(p.gw.posts.length, 0, "and no run was started");
+  assert.equal(kinds(p.assistant, "spawn-refused").length, 0, "nothing was refused");
 
   const card = p.assistant.alerts.find((a) => a.key === `spawn-refused|task-${id}`);
-  assert.ok(card, "the refusal is on a card, not only in a journal line");
-  assert.match(String(card.detail || ""), /ROW rule refused/);
-  assert.ok(String(card.detail || "").includes(dir));
+  assert.equal(card, undefined, "no refusal card was raised for the row");
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -410,7 +413,8 @@ test("a row re-issued into a dirty tree is refused by the ROW rule, and no secon
 // Queue row 899, measured 2026-12-03: a worker was killed mid-edit, and its tree had no commit of its own and
 // uncommitted files. The cut called it "already finished" (NO COMMITS) and "cannot take a new worker" (dirty) at the
 // same time, so the work could be neither continued nor replaced. It is a RECOVERY: the tree is reused and the worker
-// is told to read what the previous run left before it overwrites anything.
+// is told to read what the previous run left before it overwrites anything. Queue row 989 then made that the rule for
+// EVERY dirty tree, not only this shape.
 test("a dirty tree with no commit of its own and no live run is a recovery: SPAWN IN starts and the brief says so", async (t) => {
   const p = await panel(t);
   const killed = slash(path.join(p.repo.tree, ".worktrees", "killed-tree"));
@@ -429,7 +433,7 @@ test("a dirty tree with no commit of its own and no live run is a recovery: SPAW
   assert.match(p.repo.inDir(killed, "status", "--porcelain"), /^\?\? half-written\.js$/m, "the killed worker's file is still uncommitted");
 
   const input = String(p.gw.posts[before].input || "");
-  assert.match(input, /REUSE ON A RECOVERY/, "the worker is told why the tree is not clean");
+  assert.match(input, /WARNED AND RESUMED/, "the worker is told why the tree is not clean");
   assert.match(input, /Read what is already there before you overwrite anything/, "and what to do first");
   assert.match(input, /killed-tree/, "the paragraph names the tree");
 

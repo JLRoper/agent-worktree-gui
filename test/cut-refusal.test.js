@@ -11,7 +11,8 @@
 //   1. a root-rule refusal reads as a refusal, names the rule and its remedy, says no tree was cut, and the job
 //      record says WHICH kind of failure it was (`errorKind: "refused"`);
 //   2. a queue row whose kind disagrees with the SPAWN line is refused the same way, before anything is cut;
-//   3. a dirty tree that cannot take a new worker is refused the same way, on the queue row's own cut receipt;
+//   3. a STALE tree is refused the same way, on the queue row's own cut receipt, and a DIRTY tree is not a refusal
+//      at all (queue row 989): it is a warning the reader can see, never a refused cut;
 //   4. a simulated mkdir failure keeps the filesystem wording - `could not create a worktree in <repo>: <git error>` -
 //      and is marked with the other kind (`errorKind: "worktree"`), so the two never read alike.
 //
@@ -32,6 +33,7 @@ import { ParentBook } from "../lib/parents.js";
 import { createSpawn } from "../lib/features/spawn.js";
 import { readQueueFile } from "../lib/assistant/queue.js";
 import { ERROR_KIND_REFUSED, ERROR_KIND_WORKTREE, REFUSED_PREFIX, cutFailure, isPolicyCutRefusal, refusedLine } from "../lib/cut-refusal.js";
+import { TRIVIAL_BEHIND, dirtyTreeWarning, treeFitnessRefusal } from "../lib/spawn-check.js";
 
 const EMAIL = ["cut", "example.invalid"].join(String.fromCharCode(64));
 const TURNOVER = "20261202_0900_TASK-730_cutErrorText";
@@ -229,23 +231,43 @@ test("a row kind and a line kind that disagree are refused as a refusal, and not
   assert.deepEqual(cutTrees(r.dir), [], "and no tree");
 });
 
-// ---- 3: a dirty tree ---------------------------------------------------------------------------------------------
-test("a dirty tree that cannot take a new worker is refused as a refusal on the row's own cut receipt", async (t) => {
+// ---- 3: a stale tree, and the dirty answer that is no longer a refusal -----------------------------------------
+// Queue row 989: uncommitted files stopped refusing a cut, so the receipt case here is the ONE fitness refusal left
+// (a base main has left far behind). The dirty answer is pinned as a NOTE, which is what keeps it off this module's
+// policy list - a refusal the reader cannot see, or a note worded as one, are the two ways this split goes wrong.
+test("a stale tree is refused as a refusal on the row's own cut receipt, and a dirty tree is not a refusal at all", async (t) => {
   const r = repo(t);
   const gw = await stubGateway();
   t.after(() => gw.close());
   const jobs = jobsAt(r.dir, { apiServer: { url: gw.url } });
   const a = await assistantAt(t, r, jobs, gw.url);
-  const tree = path.join(r.dir, ".worktrees", "dirty-tree");
-  r.git("worktree", "add", "-q", "-b", "wtgui/dirty-tree", tree, "main");
-  writeFileSync(path.join(tree, "uncommitted.txt"), "nobody has committed this\n");
+  const tree = path.join(r.dir, ".worktrees", "stale-tree");
+  r.git("worktree", "add", "-q", "-b", "wtgui/stale-tree", tree, "main");
+  // FIFTY-ONE EMPTY COMMITS IN ONE PROCESS (the same fast-import fixture test/spawn-record-and-fit-tree.test.js uses):
+  // one `git commit` per commit would spend half a minute on nothing.
+  const email = ["cut", "example.invalid"].join(String.fromCharCode(64));
+  const lines = [];
+  for (let i = 0; i < TRIVIAL_BEHIND + 1; i += 1) {
+    lines.push("commit refs/heads/main");
+    lines.push(`committer Test <${email}> ${Math.floor(Date.now() / 1000) + i} +0000`);
+    const message = `main moves ${i + 1}`;
+    lines.push(`data ${Buffer.byteLength(message)}`, message);
+    if (i === 0) lines.push(`from ${r.git("rev-parse", "main")}`);
+  }
+  execFileSync("git", ["-C", r.dir, "fast-import", "--quiet"], { input: `${lines.join(String.fromCharCode(10))}${String.fromCharCode(10)}`, stdio: ["pipe", "pipe", "pipe"] });
+  assert.equal(
+    execFileSync("git", ["-C", tree, "rev-list", "--count", "HEAD..main"], { encoding: "utf8" }).trim(),
+    String(TRIVIAL_BEHIND + 1),
+    "the fixture tree is genuinely far behind",
+  );
+
   const row = fileRow(a, { title: "read the seams", kind: "research" });
   await assert.rejects(
     () => a.startSpawn({ taskId: row.id, target: tree, existing: true, kind: "research", prompt: "read the seams where the two halves meet" }, { source: "assistant" }),
     (e) => {
       assert.equal(e.code, "tree_unfit");
       assert.equal(e.errorKind, ERROR_KIND_REFUSED, "the error itself is marked as a policy refusal");
-      assert.equal(e.reasonCode, "tree_dirty");
+      assert.equal(e.reasonCode, "tree_stale");
       return true;
     },
   );
@@ -253,10 +275,17 @@ test("a dirty tree that cannot take a new worker is refused as a refusal on the 
   const rec = a.assistantRecord("assistant-1");
   const read = readQueueFile(a.queuePathOf(rec)).tasks.find((x) => Number(x.id) === Number(row.id));
   assert.equal(read?.cut?.refused, true, "the row carries a refusal receipt");
-  assert.equal(read.cut.code, "tree_dirty", "the receipt names the tree's own state");
+  assert.equal(read.cut.code, "tree_stale", "the receipt names the tree's own state");
   assert.ok(String(read.cut.reason).startsWith(REFUSED_PREFIX), `the receipt reads as a refusal: ${read.cut.reason}`);
-  assert.match(String(read.cut.reason), /uncommitted file/, "and says what refused it");
+  assert.match(String(read.cut.reason), /trails main by 51 commits/, "and says what refused it");
   assert.equal(existsSync(tree), true, "the tree is somebody's work: a refusal never removes it");
+
+  // THE DIRTY ANSWER IS NOT A REFUSAL (queue row 989): the cut's own gate answers null for a dirty tree, and the
+  // warning is a NOTE that this module's classifier cannot read as a policy refusal.
+  assert.equal(treeFitnessRefusal({ path: tree, branch: "wtgui/stale-tree", dirty: 7, behind: 0, ahead: 4, main: "main" }), null, "dirt does not refuse");
+  const warning = dirtyTreeWarning({ path: tree, dirty: 1, files: ["uncommitted.txt"] });
+  assert.equal(warning.allowed, true);
+  assert.equal(isPolicyCutRefusal({ code: warning.code }), false, "a dirty note is not on the policy refusal list");
 });
 
 // ---- 4: the filesystem failure ----------------------------------------------------------------------------------
