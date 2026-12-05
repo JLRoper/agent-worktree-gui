@@ -3666,6 +3666,13 @@
   // their stored order and the arrows keep reading the server's `position` against the whole active list, so a card
   // the search hides is still a place a move can land on.
   let initQuery = "";
+  // THE CTRL+I ASK (row 973). A chord pressed before this tab has ever read the store draws "reading the
+  // initiatives…" and has nothing to focus, so the ask is parked here and the render that draws [data-init-find]
+  // lands it - the same shape as initLandId's card landing below, with the same expiry, so a read that arrives long
+  // after the press may not steal the caret from a reader who has moved on.
+  let initFindPending = false;
+  let initFindAt = 0;
+  const INIT_FIND_MS = 20_000;
   // WHICH PAGE OF CARDS IS ON SCREEN (row 888). Ten cards a page, over the list the pane is DRAWING - the search and
   // the tag filter have already narrowed it (public/core/initiative-pages.js), so a filtered set pages its own results.
   // The number is clamped on every paint, reset to page one when the narrowing changes, and moved with a reorder to
@@ -6095,6 +6102,9 @@
     // leaves `initLandId` set and the render that follows the read lands it - unless the read took longer than the
     // press is worth remembering (INIT_LAND_MS), in which case it is dropped here.
     if (initLandId && (landInitCard(initLandId) || Date.now() - initLandAt > INIT_LAND_MS)) initLandId = "";
+    // ...and the Ctrl+I ask, on the same rule: the render that draws the search box focuses it, so a chord pressed
+    // before this tab had read the store lands on the node the read's own paint placed rather than on nothing.
+    if (initFindPending && (landInitFind() || Date.now() - initFindAt > INIT_FIND_MS)) initFindPending = false;
     scheduleInitRefresh();
   }
 
@@ -6241,6 +6251,43 @@
     renderAssistantInitiatives(true);
     return true;
   }
+  // CTRL+I FINDS AN INITIATIVE: THE SEARCH BOX IS THE POINT. The chord is the panel's own (public/app.js answers
+  // the key and calls the opener this file publishes), and what it means is the same thing the chart's chip means:
+  // raise the float if it is shut, put the ACTIVE map on screen - an archived list keeps its own box and reads two
+  // fields rather than three - and leave the caret in [data-init-find] with whatever it held selected, so the next
+  // word typed replaces the last search instead of appending to it. Nothing is written to the store and nothing
+  // scrolls: focus is taken with preventScroll, and the page under a float that was already open does not move.
+  //
+  // THE BOX MAY NOT BE DRAWN YET: the ask is parked in `initFindPending` (declared with the tab's state) and the
+  // render that follows the read lands it.
+  // The live node, focused with its text selected: false when the pane is off screen or has not drawn its box, which
+  // is the caller's cue to leave the ask parked.
+  function landInitFind() {
+    if (state.assistantView?.assistant !== "initiatives") return false;
+    const box = as$("as-initiatives")?.querySelector("[data-init-find]");
+    if (!box) return false;
+    box.focus({ preventScroll: true });
+    try {
+      box.select();
+    } catch {
+      /* a browser that refuses the range leaves the caret where it is */
+    }
+    return document.activeElement === box;
+  }
+
+  function openInitiativeFind() {
+    if (!state.assistantOpen) toggleAssistant(true);
+    // The chart counts the ACTIVE map and the box Ctrl+I reaches is the active list's; the archived list's search is
+    // a different field over different words, so this never lands there.
+    initView = "active";
+    initFindPending = true;
+    initFindAt = Date.now();
+    setView({ assistant: "initiatives" });
+    renderAssistantInitiatives(true);
+    if (landInitFind()) initFindPending = false;
+    return true;
+  }
+
   function openInitiativeCard(id) {
     const want = String(id || "").trim();
     if (!want) return false;
@@ -11311,6 +11358,10 @@
   // initiative's card unfolded, scrolled to and flashed once. Nothing is written to the store and no question is
   // asked - the press only moves the reader to what is already there.
   window.__assistantOpenInitiative = openInitiativeCard;
+  // Ctrl+I's half (public/app.js answers the chord): the float raised, the ACTIVE Initiatives list on screen and the
+  // caret in its search box with the text selected. This file owns the pane, so the press and the chart's chip reach
+  // it through the same one record of where the float is.
+  window.__assistantFocusInitiativeFind = openInitiativeFind;
   // The chart's owner column chip: app.js hands the four fields it drew on the chip (the assistant, the project, the
   // worktree, the branch) and this opens that assistant's Chat with "Regarding <project> <worktree> <branch>: " in the
   // box, the caret at the end and the box focused. Nothing is sent.
