@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.10.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.10.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-979 releases from v0.1.0 (2026-10-20) to v2.10.6 (2026-12-05), 3420 commits between the tags. Every release is anchored by an
+980 releases from v0.1.0 (2026-10-20) to v2.10.7 (2026-12-05), 3425 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.10.7 — 2026-12-05 · 5 commits
+
+[`cda7161`](https://github.com/JLRoper/agent-worktree-gui/commit/cda71616a350dd050fee16f5ad5887e4aae52381) · [compare v2.10.6...v2.10.7](https://github.com/JLRoper/agent-worktree-gui/compare/v2.10.6...v2.10.7)
+
+### Added
+
+- feat(measure): the parity assert reproduces the audit's 28 measurements ([`cda7161`](https://github.com/JLRoper/agent-worktree-gui/commit/cda71616a350dd050fee16f5ad5887e4aae52381))
+
+### Docs & tests
+
+- docs: render the changelog - 979 releases ([`38eb032`](https://github.com/JLRoper/agent-worktree-gui/commit/38eb032e72edaa41415303e5e6a6e4bc55f35452))
+- docs: freeze the 2.6.3 UI/UX audit and add the measurement harness ([`31378aa`](https://github.com/JLRoper/agent-worktree-gui/commit/31378aaf1ca24bc68ba5d8b7e7f5d9721b3a9d48))
+- docs: the wave 0 baseline page, the reference shots and the parity record ([`35e3560`](https://github.com/JLRoper/agent-worktree-gui/commit/35e3560af3dfc01fd5e0293a0fa740edf122891a))
+
+### Other
+
+- wip: salvaged from run run_3269365f49b8498abfd21276ca411752 ([`d8a0703`](https://github.com/JLRoper/agent-worktree-gui/commit/d8a0703ecc5535aef7185ad6dfa2c19b7b925d55))
 
 ## v2.10.6 — 2026-12-05 · 2 commits
 
