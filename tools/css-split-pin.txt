@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3529, split sheets 19, split rules 3447
+# sheets 21, rules 3533, split sheets 19, split rules 3451
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2835,6 +2835,8 @@
 |#as-initiatives .init-tree:first-child|border-top:0;padding-top:var(--tab-s1);
 |#as-initiatives .init-trees|margin:0 0 var(--tab-s2) 6px;border-left:1px solid var(--tab-line);padding-left:var(--tab-s4);
 |#as-initiatives .init-tree|display:flex;flex-direction:column;gap:var(--tab-s1);padding:var(--tab-s2) 0;border-top:1px solid var(--tab-line);font-size:var(--tab-fs-body);
+|#as-initiatives .init-unfiled.is-on|color:var(--tab-accent);border-color:var(--tab-accent);
+|#as-initiatives .init-unfiled|align-self:flex-start;min-height:24px;padding:0 var(--tab-s2);font-size:var(--tab-fs-meta);
 |#as-initiatives .init-views|display:flex;align-items:center;flex-wrap:wrap;gap:var(--tab-s2);margin:0 0 var(--tab-s3);
 |#as-initiatives .init-wave-note|order:3;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--tab-fs-meta);color:var(--tab-ink-3);
 |#as-initiatives .init-wavefold .init-sechead .chip|font-size:var(--tab-fs-meta);padding:0;border:0;background:transparent;text-transform:none;letter-spacing:0;
@@ -2981,11 +2983,13 @@
 |#as-initiatives button.wave-member-title:hover|color:var(--tab-ink);text-decoration:underline;text-underline-offset:2px;
 |#as-initiatives button.wave-member-title|appearance:none;margin:0;padding:0;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;
 |#as-initiatives button:focus-visible,#as-initiatives a:focus-visible,#as-initiatives select:focus-visible,#as-initiatives input:focus-visible,#as-initiatives textarea:focus-visible,#as-initiatives .init-focus-restored|outline:var(--tab-ring);outline-offset:2px;border-radius:var(--tab-r2);
+|#as-initiatives input,#as-initiatives textarea,#as-initiatives select,#as-initiatives [contenteditable]:not([contenteditable="false"])|user-select:text;cursor:auto;
 |#as-initiatives>.as-group.init-shell|padding:var(--tab-s4);border:1px solid var(--tab-line);border-radius:var(--tab-r4);background:var(--tab-surface);box-shadow:var(--tab-e1);margin-bottom:var(--tab-s3);
 |#as-initiatives[data-density="compact"]|--tab-lane-col:142px;
 |#as-initiatives[data-density="compact"]|--tab-s3:8px;--tab-s4:12px;--tab-s5:16px;--tab-row-h:28px;--tab-member:22px;
 |#as-initiatives|--tab-ground:#0f1115;--tab-surface:#141922;--tab-row:#171d27;--tab-raised:#1c2330;--tab-sunken:#10151c;--tab-hover:#1c2330;--tab-line:#232a36;--tab-line-strong:#35404f;--tab-ink:#e9edf4;--tab-ink-2:#aeb8c6;--tab-ink-3:#7f8a9a;--tab-link:#79b8ff;--tab-accent:#3fb950;--tab-ready:#9ecbff;--tab-ready-bg:rgba(56,139,253,0.12);--tab-ready-line:rgba(56,139,253,0.38);--tab-run:#56d364;--tab-run-bg:rgba(46,160,67,0.14);--tab-run-line:rgba(46,160,67,0.42);--tab-warn:#e3b341;--tab-warn-bg:rgba(210,153,34,0.12);--tab-warn-line:rgba(210,153,34,0.4);--tab-bad:#ff7b72;--tab-bad-bg:rgba(229,83,75,0.12);--tab-bad-line:rgba(229,83,75,0.4);--tab-idle:#8b95a5;--tab-idle-bg:rgba(139,149,165,0.1);--tab-idle-line:rgba(139,149,165,0.32);--tab-fs-display:15.5px;--tab-fs-title:13px;--tab-fs-body:12.5px;--tab-fs-meta:11.5px;--tab-fs-chip:10.5px;--tab-lh-tight:1.25;--tab-lh-body:1.6;--tab-font-ui:var(--ui);--tab-font-mono:var(--mono);--tab-s1:4px;--tab-s2:8px;--tab-s3:12px;--tab-s4:16px;--tab-s5:24px;--tab-s6:32px;--tab-r1:4px;--tab-r2:8px;--tab-r3:12px;--tab-r4:16px;--tab-r-pill:999px;--tab-row-h:32px;--tab-control:30px;--tab-chip-h:20px;--tab-member:26px;--init-dot-slot:27px;--init-title-gutter:45px;--init-row-top:calc(var(--tab-s4)+1px);--tab-e1:inset 0 1px 0 rgba(255,255,255,0.03),0 1px 2px rgba(0,0,0,0.35);--tab-e2:0 8px 24px rgba(0,0,0,0.28);--tab-ring:2px solid #79b8ff;--surface:var(--tab-surface);--card:var(--tab-row);--panel:var(--tab-ground);--line:var(--tab-line);--text:var(--tab-ink);--dim:var(--tab-ink-2);--dimmer:var(--tab-ink-3);--hover:var(--tab-hover);--blue:var(--tab-link);container-type:inline-size;
 |#as-initiatives|--tab-lane-col:162px;
+|#as-initiatives|user-select:none;cursor:default;
 ## worktrees.css
 |.as-wtgroup-count|font-family:var(--mono);font-size:10.5px;color:var(--dim);
 |.as-wtgroups .project-head h2|font-size:12.5px;

@@ -109,6 +109,7 @@
     "verify:initiatives-scroll": "node tools/verify-initiatives-scroll.mjs",
     "verify:initiatives-creep": "node tools/verify-initiatives-creep.mjs",
     "verify:initiatives-read-backoff": "node tools/verify-initiatives-read-backoff.mjs",
+    "verify:initiatives-select": "node tools/verify-initiatives-select.mjs",
     "verify:initiative-tasks": "node tools/verify-initiative-tasks.mjs",
     "verify:initiative-task-bounds": "node tools/verify-initiative-task-bounds.mjs",
     "verify:initiative-card": "node tools/verify-initiative-card-anchor.mjs",
