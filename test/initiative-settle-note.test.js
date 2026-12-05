@@ -34,8 +34,8 @@ const dir = mkdtempSync(path.join(tmpdir(), "wag-settle-note-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
 const T0 = Date.parse("2026-12-05T15:00:00.000Z");
-const TREE = "C:/ProjectDevelopment/demo/.worktrees/filed-one";
-const OTHER = "C:/ProjectDevelopment/demo/.worktrees/unfiled-one";
+const TREE = "/work/demo/.worktrees/filed-one";
+const OTHER = "/work/demo/.worktrees/unfiled-one";
 const HOUR = SETTLE_NOTE_WINDOW_MS;
 
 // One clock for the store and the driver: `addNote` stamps `at` with the store's clock and the window is read against

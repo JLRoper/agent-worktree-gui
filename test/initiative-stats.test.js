@@ -20,8 +20,8 @@ import { boardCounts, initiativeCounts, queueCounts, treeIsFiled } from "../lib/
 const dir = mkdtempSync(path.join(tmpdir(), "wag-initiative-stats-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
-const TREE_A = "C:/ProjectDevelopment/one/.worktrees/filed";
-const TREE_B = "C:/ProjectDevelopment/one/.worktrees/unfiled";
+const TREE_A = "/work/one/.worktrees/filed";
+const TREE_B = "/work/one/.worktrees/unfiled";
 
 // A real store, because the index's archived rule is half of what "filed" means here.
 function storeWith({ trees = [TREE_A] } = {}) {
