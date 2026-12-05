@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.6.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.6.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-967 releases from v0.1.0 (2026-10-20) to v2.6.0 (2026-12-04), 3383 commits between the tags. Every release is anchored by an
+968 releases from v0.1.0 (2026-10-20) to v2.6.1 (2026-12-04), 3385 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.6.1 — 2026-12-04 · 2 commits
+
+[`7f5e436`](https://github.com/JLRoper/agent-worktree-gui/commit/7f5e436db445fa5c6fa7837f20969886b45ca9eb) · [compare v2.6.0...v2.6.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.6.0...v2.6.1)
+
+### Docs & tests
+
+- docs: render the changelog - 967 releases ([`fa7751f`](https://github.com/JLRoper/agent-worktree-gui/commit/fa7751f0958952e826f94ee32f50d22e4aae9c1d))
+
+### Other
+
+- Row 966: one split-sheet count, no stale totals, and the queue list's three dead rules (#1141) ([`7f5e436`](https://github.com/JLRoper/agent-worktree-gui/commit/7f5e436db445fa5c6fa7837f20969886b45ca9eb))
 
 ## v2.6.0 — 2026-12-04 · 3 commits
 
