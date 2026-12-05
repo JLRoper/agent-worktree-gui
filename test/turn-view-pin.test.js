@@ -121,13 +121,18 @@ test("the margin is honoured in both directions", () => {
 test("the submit wires the module's one reveal and arms its pin, and both names are page globals", () => {
   // `focusNewTurn` is the landing every reply takes (public/board/replies.js calls it with the new turn's id): one
   // reveal of the page, one write on the outer scroller, one pin armed for the lines that follow.
+  //
+  // ROW 968: the reader's own send passes keepDocument, and BOTH of those are page writers, so neither runs on it -
+  // that is asserted here so a later edit cannot quietly put the page back under the reader's press.
   const start = appSrc.indexOf("function focusNewTurn(");
   assert.ok(start >= 0, "public/app.js still carries focusNewTurn()");
   const end = appSrc.indexOf("\n}\n", start);
   const body = appSrc.slice(start, end);
   assert.match(body, /wtTurnFold\.reveal\(state, thread, conv\.turns, turnId\)/, "the page is the fold book's reveal");
+  assert.match(body, /if \(landedCard && !keepDocument\) \{/, "a reader's own send stands the page reveal down");
   assert.match(body, /revealTurnInView\(turnId, \{ card: landedCard \}\)/, "the outer scroller is moved by the one reveal");
   assert.match(body, /armTurnView\(thread, turnId\)/, "the pin is armed for the turn's streaming output");
+  assert.match(body, /const pane = keepDocument \? followTailBodyFor\(thread\) : null;/, "the composer correction is scoped to a pane body");
   // Both are top-level `function`s: the page is one global scope, and app.js calls them by bare name.
   for (const name of ["revealTurnInView", "armTurnView", "turnScrollerOf", "followPinnedTurn"]) {
     assert.ok(turnsSrc.includes(`function ${name}(`), `public/turns.js declares ${name}() at the top level`);
