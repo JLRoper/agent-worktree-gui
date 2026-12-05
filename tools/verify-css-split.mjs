@@ -11,8 +11,8 @@
 //             (`--pin`) and never typed, so it is the tree's own multiset; a rule deleted, duplicated or edited, or
 //             a sheet renamed, added or dropped, fails and the rule is named. The pin replaced the deleted file as
 //             the base: pinning a file that no longer exists kept the gate red against every later landing - the
-//             pages hold 3,321 rules today against that file's 3,061 - so it could not say whether a row had
-//             changed a rule. See "THE PIN" below for the arithmetic that accounts for the difference.
+//             sheets hold more rules today than that file's 3,061, and the run prints both totals - so it could not
+//             say whether a row had changed a rule. See "THE PIN" below for how the two are reconciled.
 //
 //   THE ORIGIN every (selector, declaration block) entry of the pre-split file is still on the page or in chart.css
 //             today, exactly once, and unedited but for the recorded edits and removals; a rule the split borrowed from
@@ -96,6 +96,12 @@ const sheetsInLoadOrder = (root = ROOT) =>
 // standalone pipeline and task pages and were never part of the one sheet, so pinning them would widen this gate
 // into those pages' business.
 const pinnedSheetFiles = (root = ROOT) => styleSheetFiles({ root }).filter((name) => !name.startsWith("core/"));
+
+// The two sheets the cut did not produce: chart.css predates the split and the block layer (public/blocks.css) came
+// after it. Neither is a split sheet, and every line that prints a split subtotal asks this one predicate - the pin
+// header, the page line and the origin's counted line - because two definitions of the word printed two numbers for
+// one tree (row 966: 19 split sheets on the pin's line, 20 on the page's).
+export const isSplitSheet = (name) => name !== "chart.css" && name !== "blocks.css";
 
 const PIN_FILE = path.join(ROOT, "tools", "css-split-pin.txt");
 
@@ -211,11 +217,10 @@ export function originKeys(rules) {
 //
 // The gate's first base was the deleted file itself: every rule of public/style.css at the commit before the split
 // had to appear on the page. That is a claim about 1.191.0, not about the tree a reader is looking at, and it went
-// stale by construction - today's sheets hold 3,321 rules against that file's 3,061 - so it could not say whether
-// THIS row changed a rule. The arithmetic that accounts for the difference, measured by this file's own parser:
-// 3,061 in the deleted file, minus 21 the board-table cut moved into chart.css, plus 225 the split borrowed from
-// chart.css, plus 56 later rows added = 3,321. The origin half below still proves that every one of those 3,061 is
-// still where it went; the pin is what proves nothing has moved since.
+// stale by construction - the sheets hold more rules today than that file did, and the run prints both totals - so
+// it could not say whether THIS row changed a rule. The origin half below still proves that every one of those
+// 3,061 is still where it went, and its `accounted` line prints the arithmetic that turns them into the entries the
+// sheets hold today; the pin is what proves nothing has moved since.
 //
 // The pin is a file, written from measurement and never typed: one line per rule, `ctx|selector|declarations`
 // exactly as parseRules normalizes it, grouped under a `## <sheet>` header in load order and sorted inside each
@@ -232,7 +237,7 @@ const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\
 // `measure` is [{ sheet, keys, ... }] in load order. chart.css and blocks.css are the two sheets here the cut did
 // not produce (the chart predates the split, the block layer came after it), so the split subtotal counts them out.
 export function pinText(measure) {
-  const split = measure.filter((m) => m.sheet !== "chart.css" && m.sheet !== "blocks.css");
+  const split = measure.filter((m) => isSplitSheet(m.sheet));
   const rules = measure.reduce((a, m) => a + m.keys.length, 0);
   const splitRules = split.reduce((a, m) => a + m.keys.length, 0);
   const out = [
@@ -275,7 +280,7 @@ export function parsePin(text) {
     bySheet.get(current).push(raw);
   }
   const rules = [...bySheet.values()].reduce((a, keys) => a + keys.length, 0);
-  const split = [...bySheet.entries()].filter(([name]) => name !== "chart.css" && name !== "blocks.css");
+  const split = [...bySheet.entries()].filter(([name]) => isSplitSheet(name));
   const splitRules = split.reduce((a, [, keys]) => a + keys.length, 0);
   const disagree =
     meta.sheets !== bySheet.size || meta.rules !== rules || meta.splitSheets !== split.length || meta.splitRules !== splitRules;
@@ -666,6 +671,24 @@ const ACCEPTED_REMOVALS = [
     decls: "margin-left:0;justify-self:start;",
     by: "1.214.2, row 882 - the member end group holds the right edge",
   },
+  {
+    // ROW 966 removed the three dead rules of the queue list: the held reply is drawn as a .ghost-turn now
+    // (public/board/replies.js), and no shipped file writes .queue-list, .queue-item or .queue-text, so the rules
+    // styled markup nothing produces. .queue-ago, the one member of that group a writer still names, stays.
+    sel: ".queue-list",
+    decls: "margin:6px 0 0 18px;display:flex;flex-direction:column;gap:2px;min-width:0;",
+    by: "2.6.1, row 966 - the queue list's three dead rules are removed",
+  },
+  {
+    sel: ".queue-item",
+    decls: "display:flex;gap:8px;align-items:baseline;font-size:11.5px;color:var(--dim);min-width:0;",
+    by: "2.6.1, row 966 - the queue list's three dead rules are removed",
+  },
+  {
+    sel: ".queue-text",
+    decls: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;",
+    by: "2.6.1, row 966 - the queue list's three dead rules are removed",
+  },
 ];
 
 function halfStream() {
@@ -711,12 +734,24 @@ function halfStream() {
   const pin = readPin();
   const pinDelta = comparePin(pin, measured);
   const measuredRules = measured.reduce((a, m) => a + m.keys.length, 0);
-  const measuredSplit = measured.filter((m) => m.sheet !== "chart.css");
+  const measuredSplit = measured.filter((m) => isSplitSheet(m.sheet));
   const measuredSplitRules = measuredSplit.reduce((a, m) => a + m.keys.length, 0);
   const pinRow = new Map(pinDelta.perSheet.map((s) => [s.sheet, s]));
   line("  THE PIN");
   line(`  the pin             tools/css-split-pin.txt: ${pin.meta.sheets} sheets / ${pin.meta.rules} rules (${pin.meta.splitSheets} split sheets hold ${pin.meta.splitRules})`);
   line(`  the page today      ${measured.length} sheets / ${measuredRules} rules (${measuredSplit.length} split sheets hold ${measuredSplitRules})`);
+  // The two lines above must be the same claim about the same set: the same predicate counts the split sheets on both
+  // sides, and the pin's header is held to the page's own measurement here, in the run that prints both. It failed
+  // before this check existed - the pin counted chart.css and blocks.css out of the split subtotal and the page line
+  // counted only chart.css - so the same tree printed 19 sheets on one line and 20 on the next.
+  const countsAgree = pin.meta.splitSheets === measuredSplit.length && pin.meta.splitRules === measuredSplitRules;
+  ok(
+    "counts: the pin header and the page line name the same split sheets and the same rule total",
+    countsAgree,
+    countsAgree
+      ? `${measuredSplit.length} split sheets hold ${measuredSplitRules} rules, blocks.css counted once, out of the ${measured.length} the page links`
+      : `the pin says ${pin.meta.splitSheets} sheets / ${pin.meta.splitRules} rules, the page says ${measuredSplit.length} / ${measuredSplitRules} - re-pin, or the two lines count different sets`,
+  );
   for (const m of measured) {
     const row = pinRow.get(m.sheet);
     const mark = row ? `${String(row.pinned).padStart(5)} -> ${String(row.now).padStart(5)}${row.lost.length || row.added.length ? "   DIFFERS" : ""}` : "  NOT IN THE PIN";
@@ -744,7 +779,7 @@ function halfStream() {
   // today, exactly once. This is the half that accounts for the pin against the deleted file, and it is what refuses
   // a rule that leaves BOTH the sheets and chart.css.
   line("  THE ORIGIN");
-  line(`  the deleted file    ${oldRules.length} rules (${originKeys(oldRules).length} selector entries); the ${sheets.length} split sheets today hold ${newRules.length} rules (${originKeys(newRules).length} selector entries)`);
+  line(`  the deleted file    ${oldRules.length} rules (${originKeys(oldRules).length} selector entries); the ${sheets.length} sheets it compares hold ${newRules.length} rules (${originKeys(newRules).length} selector entries)`);
   const oldKeys = originKeys(oldRules);
   const newKeys = originKeys(newRules);
   const delta = multisetDelta(oldKeys, newKeys);
