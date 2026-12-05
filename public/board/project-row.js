@@ -589,7 +589,7 @@ function goneMarkHtml(row) {
 function initiativeCellHtml(row) {
   const list = Array.isArray(row?.initiatives) ? row.initiatives.filter((i) => i && i.title) : [];
   if (!list.length) {
-    return `<td class="initiative"><span class="dim" title="no initiative - the normal case: nothing enforces one, and a tree with none behaves exactly as it always did. An initiative is a big piece of work that can span several projects and several assistants; add this tree in the Initiatives tab beside Role.">-</span></td>`;
+    return `<td class="initiative"><span class="dim" title="no initiative - nothing enforces one. The Initiatives tab beside Role counts the board's unfiled trees and filters the table to them in one press, and that is where this tree is added to a piece of work.">-</span></td>`;
   }
   const chips = list
     .map(

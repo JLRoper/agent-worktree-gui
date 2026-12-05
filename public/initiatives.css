@@ -238,6 +238,20 @@
    .init-meta is still a flex item in a column with a gap, so it would cost 8px and could take a line box from a later
    change that puts a word here. `display: none` removes it from the column entirely. */
 #as-initiatives .init-read:empty { display: none; }
+/* THE BOARD'S UNFILED COUNT (row 975, R10): a control, not a badge - a press filters the table to exactly the trees
+   the number counted, and its aria-pressed says whether that filter is on. It aligns to the start of the meta column
+   rather than stretching the width of the pane, and at rest it reads like the line above it; the on state is the
+   panel's accent, the same pairing the wave switch and the pin use. */
+#as-initiatives .init-unfiled {
+  align-self: flex-start;
+  min-height: 24px;
+  padding: 0 var(--tab-s2);
+  font-size: var(--tab-fs-meta);
+}
+#as-initiatives .init-unfiled.is-on {
+  color: var(--tab-accent);
+  border-color: var(--tab-accent);
+}
 #as-initiatives .init-about {
   margin: 0 0 var(--tab-s3);
   padding: var(--tab-s3) var(--tab-s4);

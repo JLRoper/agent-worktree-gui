@@ -115,6 +115,7 @@
     "verify:initiative-tier": "node tools/verify-initiative-tier.mjs",
     "verify:initiative-branch-link": "node tools/verify-initiative-branch-link.mjs",
     "verify:initiative-chip": "node tools/verify-initiative-chip.mjs",
+    "verify:initiative-adoption": "node tools/verify-initiative-adoption.mjs",
     "verify:initiative-notes": "node tools/verify-initiative-notes.mjs",
     "verify:initiative-notes-fold": "node tools/verify-initiative-notes-fold.mjs",
     "verify:initiative-links": "node tools/verify-initiative-links.mjs",

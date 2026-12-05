@@ -260,7 +260,7 @@ const CHART_COLUMNS = [
     min: 76,
     give: 0.6,
     title:
-      "the big pieces of work this worktree is behind, as chips. One initiative may span several projects and several assistants, and a tree may be in more than one, so the cell can carry more than one chip. A dash means none - which is the normal case: nothing about an initiative is enforced, and a tree with no initiative behaves exactly as it always did. The membership lives in the panel's initiatives store, keyed by tree path, so a rescan cannot lose it; add or remove a tree in the Initiatives tab beside Role, where a move asks you first. Switch it off in Settings -> Display -> Chart columns.",
+      "the big pieces of work this worktree is behind, as chips. One initiative may span several projects and several assistants, and a tree may be in more than one, so the cell can carry more than one chip. A dash means none: nothing about an initiative is enforced, and the Initiatives tab beside Role counts the board's unfiled trees and filters the table to them in one press. The membership lives in the panel's initiatives store, keyed by tree path, so a rescan cannot lose it; add or remove a tree in the Initiatives tab, where a move asks you first. Switch it off in Settings -> Display -> Chart columns.",
   },
   { id: "tip", label: "Tip", min: 70, give: 1 },
   {

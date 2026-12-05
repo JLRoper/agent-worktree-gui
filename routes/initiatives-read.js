@@ -88,10 +88,11 @@ function taskRowOf(task, nowMs, rowFor) {
 
 
 /**
- * The whole tab's document, built from the store plus the two things only the composition root knows: which project a
- * path belongs to, and what the board's row for it says. Pure enough to run over a fixture: every seam is a function.
+ * The whole tab's document, built from the store plus the three things only the composition root knows: which project
+ * a path belongs to, what the board's row for it says, and how many board trees no active initiative holds (the head's
+ * count and the press beside it). Pure enough to run over a fixture: every seam is a function.
  */
-export function initiativesView({ initiatives, projectForPath, rowFor, assistants = [], queueFor = () => null, now = Date.now(), tier = null, waves = null, templateExists = null, evidenceFor = null, boardTasks = null, ownerLabel = null, tagStore = null, orderMode = "recency" }) {
+export function initiativesView({ initiatives, projectForPath, rowFor, assistants = [], queueFor = () => null, now = Date.now(), tier = null, waves = null, templateExists = null, evidenceFor = null, boardTasks = null, ownerLabel = null, tagStore = null, orderMode = "recency", boardCounts = null }) {
   const status = initiatives.statusOf();
   const list = initiatives.initiativeList();
   // THE ORDER IN FORCE, read from config on every request and carried on the document the tab draws. The page's
@@ -363,6 +364,11 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
     archived,
     // The two counts the filter draws, taken from the arrays the answer carries so a chip cannot disagree with them.
     counts: { active: out.length, archived: archived.length },
+    // THE BOARD'S OWN UNFILED COUNT (row 975, R10): "N trees on this board are not filed", the number the tab's head
+    // draws with the press that filters the board to them. It is computed by the composition root's `boardCounts`
+    // (lib/initiative-stats.js) over the same rows the chart draws, and it rides this document so the head needs no
+    // second request. Null when no counter was handed in (a fixture), which the tab draws as no line at all.
+    board: typeof boardCounts === "function" ? boardCounts() : null,
   };
 }
 

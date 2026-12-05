@@ -74,7 +74,10 @@ test("a tree with no initiative still draws the dash, with its reason, and no ch
   const html = initiativeCellHtml({ initiatives: [] });
   assert.equal(chipsOf(html).length, 0);
   assert.ok(dashCell(html), html);
-  assert.match(html, /no initiative - the normal case/);
+  // THE DASH NO LONGER CALLS ITSELF NORMAL (row 975, R10): it points at the count and the press that files the trees,
+  // which is the one thing the reader can do about a dash.
+  assert.match(html, /no initiative - nothing enforces one/);
+  assert.match(html, /counts the board's unfiled trees and filters the table to them/);
   // A list of records with no title is the same absence: an empty chip would be a chip a reader could press to
   // nothing, so it is drawn as the dash instead.
   assert.ok(dashCell(initiativeCellHtml({ initiatives: [{ id: "x", title: "" }] })));
