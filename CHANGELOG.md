@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.11.8 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.11.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-992 releases from v0.1.0 (2026-10-20) to v2.11.8 (2026-12-06), 3451 commits between the tags. Every release is anchored by an
+993 releases from v0.1.0 (2026-10-20) to v2.11.10 (2026-12-06), 3453 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.11.10 — 2026-12-06 · 2 commits
+
+[`1e0df28`](https://github.com/JLRoper/agent-worktree-gui/commit/1e0df284cf289a963544c73d782d773baac4e51b) · [compare v2.11.8...v2.11.10](https://github.com/JLRoper/agent-worktree-gui/compare/v2.11.8...v2.11.10)
+
+### Docs & tests
+
+- docs: render the changelog - 992 releases ([`b256189`](https://github.com/JLRoper/agent-worktree-gui/commit/b2561893e6f77301be96b3e39020e2f43d9e1c8b))
+
+### Other
+
+- verify-console-height: the two inherited fold checks and the drag that never landed (2.11.10) (#1166) ([`1e0df28`](https://github.com/JLRoper/agent-worktree-gui/commit/1e0df284cf289a963544c73d782d773baac4e51b))
 
 ## v2.11.8 — 2026-12-06 · 2 commits
 
