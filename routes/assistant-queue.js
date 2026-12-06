@@ -27,6 +27,11 @@
 //                                                `budget` - the run's wall-clock budget in seconds, carried onto the
 //                                                job at the cut (queue row 915); a number that is not positive is
 //                                                refused 400 with `queue-budget`. `add` also takes
+//                                                `waveId` - the wave the new card joins - and both doors resolve the
+//                                                wave's initiative onto the task as `initiativeId` in the same write
+//                                                (lib/wave-initiative.js), so the card draws its initiative chip
+//                                                straight away; clearing the wave clears the derived initiative. `add`
+//                                                also takes
 //                                                `pipeline` + `stage`: a row can be FILED
 //                                                onto a stage in the one write that creates it, instead of an add and a
 //                                                pipeline write with a crash window between them. `pipeline` puts an

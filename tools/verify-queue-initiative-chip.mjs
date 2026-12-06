@@ -117,8 +117,19 @@ try {
       worktree: TREE_NONE,
       files: [],
     },
+    // THE WAVE-ONLY ROW (queue row 992): a card filed under a wave before it has a tree of its own. Its only route to
+    // an initiative is the wave record, and the chip must be drawn from that - the case rows 977 and 978-983 are.
+    {
+      id: 4,
+      title: "Sit in a wave, not a tree",
+      state: "queued",
+      createdBy: "reader",
+      createdAt: at,
+      waveId: "wave-a",
+      files: [],
+    },
   ];
-  writeFileSync(queueFile, `${JSON.stringify({ version: 1, nextId: 4, tasks }, null, 2)}\n`, "utf8");
+  writeFileSync(queueFile, `${JSON.stringify({ version: 1, nextId: 5, tasks }, null, 2)}\n`, "utf8");
 
   // The store the Initiatives tab writes. Two initiatives hold task 1's tree (the two-chip case, with the store's list
   // in the OPPOSITE order to their positions, so position order is what the read has to produce); a third holds task 2's
@@ -146,6 +157,26 @@ try {
     "utf8",
   );
 
+  // THE WAVE the fourth row names. A wave record is the only place this panel knows which initiative a wave belongs to
+  // (lib/waves.js `initiativeId`), and row 4 carries no tree: if the chip is drawn at all it is drawn from here.
+  const wavesFile = path.join(panel.dir, "logs", "waves.json");
+  writeFileSync(
+    wavesFile,
+    `${JSON.stringify(
+      {
+        version: 2,
+        byInitiative: {
+          "init-a": [
+            { id: "wave-a", initiativeId: "init-a", position: 1, title: "Wave A", entryGate: null, exitGate: null, template: null, auto: false, at, by: "reader" },
+          ],
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+
   section("the read: every task carries its initiatives");
   const read = await view();
   const one = read?.tasks?.find((t) => t.id === 1);
@@ -164,6 +195,14 @@ try {
   eq("task 2 resolves the long-titled initiative alone", (two?.initiatives || []).map((i) => i.title), [LONG_TITLE]);
   eq("task 3 resolves nothing", three?.initiatives || [], []);
   ok("…and says why, rather than leaving the page to guess", /no initiative holds this task's worktree/.test(three?.initiativesWhy || ""), three?.initiativesWhy || "(none)");
+  const four = read?.tasks?.find((t) => t.id === 4);
+  eq(
+    "task 4, which names a wave and no tree, resolves the wave's initiative on the read",
+    (four?.initiatives || []).map((i) => [i.id, i.title]),
+    [["init-a", "SSO migration"]],
+  );
+  ok("…and the store's own position rides with it", four?.initiatives?.[0]?.position === 1, String(four?.initiatives?.[0]?.position));
+  ok("…with no backfill: the row still carries no initiativeId of its own", four?.initiativeId === null, four?.initiativeId || "(none)");
 
   // ---- the pane, in a browser --------------------------------------------------------------------------------
   section("the chips, the line, the press");
@@ -209,6 +248,14 @@ try {
     eq("row 3 draws ONE muted chip", rowThree.length, 1);
     eq("…carrying no id, so the press opens the tab and not a card", rowThree[0].id, "");
     ok("…and the reason in its title", rowThree[0].muted && /^no initiative: no initiative holds this task's worktree - /.test(rowThree[0].title), rowThree[0].title);
+
+    // THE WAVE-ONLY ROW (queue row 992): its chip is drawn from the wave record, and it is a real named chip, not the
+    // muted one - the exact thing rows 977 and 978-983 were missing on the live board.
+    const rowFour = await tags(4);
+    eq("row 4, which names a wave and no tree, draws ONE chip", rowFour.length, 1);
+    eq("…naming the wave's initiative", rowFour[0].id, "init-a");
+    eq("…wearing the card's own title", rowFour[0].text, "SSO migration");
+    ok("…not the muted one, so the press opens that card", rowFour[0].muted === false, rowFour[0].muted ? "muted" : "named");
 
     // THE LINE: the initiative group starts before the pipeline chip, and both sit on one line with the flow glyph.
     const box = await page.evaluate((sel) => {

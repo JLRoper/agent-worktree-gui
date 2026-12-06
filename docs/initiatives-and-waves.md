@@ -22,13 +22,21 @@ initiative "Module separation: one subject per file in lib/"
 | list | a member is | membership lives in | changes with | drives |
 |---|---|---|---|---|
 | attached trees | a worktree | the initiative's own tree list | POST /api/initiatives/move, action add or remove | the initiative chip on that worktree's row |
-| waves | a task in any assistant's queue | the task's own waveId | POST /api/assistant/queue, action edit, field wave | the wave lane: members, derived state, gates |
+| waves | a task in any assistant's queue | the task's own waveId | POST /api/assistant/queue, action edit, field wave | the wave lane (members, derived state, gates) and the initiative chip on that task's row |
 
 Attached trees are subject membership. A tree is in the list because its subject is the initiative's subject; the chip drawn on the worktree row follows that list, and a tree may carry two chips when two pieces of work share it. The list says what the tree is about, not what it is doing: a tree attached to an initiative can be idle, landed or abandoned, and none of that changes the attachment.
 
 Waves are plans. A wave is an ordered, gated group of TASKS inside one initiative. It never owns a tree, never stores a member list, and never stores its state: the members are exactly the tasks whose own waveId names that wave, from any project, and the state is folded from those members plus one live read of the wave's gates on every read (lib/waves.js). A task with no waveId is in no wave at all; it is never defaulted into the first one. No wave record lists its members, so there is nothing to keep in sync when a card moves.
 
 The two lists meet only in the read. The initiative's assistants strip counts a task in two cases: the task's worktree is one of the attached trees, or the task names one of this initiative's waves and its owner is an assistant the initiative has recorded (routes/initiatives-read.js). A filing records that owner on the initiative itself, so a task with no worktree of its own still lists under the assistant who owns it. The wave lane counts a task when the task names the wave, whatever its worktree. That is why a wave can show a task from a tree the initiative does not list, and why attaching a tree puts no task in any wave: the writes are independent, and neither route checks the other list.
+
+## The initiative a task row shows
+
+A task card carries an initiative chip for two reasons, and they are read as one list: an initiative holds one of the task's trees, or the task names a wave that belongs to an initiative. The second is a derivation, not a second field the reader sets. A wave record already carries `initiativeId` (lib/waves.js), so a task that names the wave names its initiative one hop away (lib/wave-initiative.js). Rows 977 and 978-983 are the case that exposed it: wave members with no worktree of their own, drawing "no initiative" while their wave's card listed them.
+
+The derivation happens at both ends. A write that sets the wave membership (queue add with `waveId`, or edit with `wave`) resolves the wave's initiative and stores it on the task as `initiativeId`, in the same write, so a later read without the wave store still has the chip. An edit that does not name `wave` leaves the field alone. Clearing the wave clears the derived initiative in the same write, and the card falls back to its trees (or to the muted chip). A read derives it again for any row that carries only `waveId`, which is why a panel restarted onto this code draws the chip for rows written before the field existed, with no backfill write to any queue file.
+
+A wave the store does not hold, or an initiative id the map does not hold, adds no chip: the muted chip says so in its title rather than naming a piece of work nobody can open. The chip and any initiative view read the same resolved list, so the row and the initiative's own card cannot disagree about which piece of work a task belongs to.
 
 ## What a wave's state is
 
@@ -52,7 +60,7 @@ A wave member's key is `<task id>@<tree>`, from waveMemberKey in lib/wave-views.
 
 ## Filing a card, and carding a done row after the fact
 
-Filing a card is one edit on the task row: POST /api/assistant/queue {action:"edit", id, wave}. Membership is the task's own waveId, so that edit is the one door a card joins a wave through. An absent wave field leaves the row where it is; null or an empty string takes it out; there is no separate move and no default wave. An id the wave store does not hold is written verbatim, and the card stays in no wave's member list until the record exists; the row still names it. The same edit files the card on that wave's initiative: the row's worktree joins the card's Projects section, and the row's owner assistant joins its Assistants section even when the row has no worktree. Re-filing the same pair writes nothing a second time.
+Filing a card is one edit on the task row: POST /api/assistant/queue {action:"edit", id, wave}. Membership is the task's own waveId, so that edit is the one door a card joins a wave through. An absent wave field leaves the row where it is; null or an empty string takes it out; there is no separate move and no default wave. An id the wave store does not hold is written verbatim, and the card stays in no wave's member list until the record exists; the row still names it. The same write resolves the wave's initiative onto the row (`initiativeId`), so the card shows its initiative chip without the reader naming the initiative a second time, and an edit that clears the wave clears that derived field with it. The same edit files the card on that wave's initiative: the row's worktree joins the card's Projects section, and the row's owner assistant joins its Assistants section even when the row has no worktree. Re-filing the same pair writes nothing a second time.
 
 Worked example, carding a done row after the fact. Assume row 712 in your own queue is done and carries no waveId: the work landed before anyone planned it, and re-running it would be wrong. Membership is a field, not a state, so the row can still join a wave now.
 
