@@ -297,3 +297,4 @@ docs/reports/pane-containment-2.0.2/measure-before-209.json | 1 | record: the me
 docs/reports/pane-containment-2.0.2/measure-toggle-pairs.json | 1 | record: the toggle pairs name the checkout they were taken in, and the file is the frozen record of that run
 docs/reports/pane-containment-2.0.2/verify-after.json | 1 | record: the gate output names the checkout it was taken in, and the file is the frozen record of that run
 docs/reports/pane-containment-2.0.2/verify-before.json | 1 | record: the gate output names the 2.0.1 base it was taken in, and the file is the frozen record of that run
+docs/reports/row-992-wave-initiative-chip-2.10.8.html | 3 | record: the page quotes the live queue read and the probe command it was taken with, both naming this machine, and the page is the frozen record of that run

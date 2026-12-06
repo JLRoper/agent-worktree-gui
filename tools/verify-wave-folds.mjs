@@ -13,18 +13,23 @@
 //
 // WHAT THIS GATE PROVES, each half a measurement rather than a look:
 //
-//   1. EVERY WAVE DRAWS A CHEVRON IN ITS OWN HEAD, beside the station marker and before its title, so the green
-//      numbered circle keeps the place it has always had.
+//   1. THE HEAD IS THE FOLD CONTROL (KEY-741984). It carries role=button, tabindex=0, aria-expanded and an
+//      aria-controls naming the one hidden box, its line is the station marker, the title and the presses, and no
+//      chevron button and no caret glyph is drawn anywhere.
 //   2. THE DEFAULT IS THE READ'S: the complete wave starts folded, the wave in flight stays open, and the highest wave
 //      stays open - and the route's own read is quoted beside the DOM so a wrong rule cannot pass as a drawing choice.
 //   3. A FOLDED WAVE KEEPS ITS NUMBER, ITS NAME, ITS GATE CHIPS AND ITS MEMBER COUNT, all with a real box.
 //   4. A FOLDED WAVE'S MEMBERS ARE NOT REACHABLE BY TAB. Its member box has no rects, a member button inside it cannot
-//      take focus, and a Tab walk that starts on the folded wave's chevron never lands on one of its members.
+//      take focus, and a Tab walk that starts on the folded wave's head never lands on one of its members.
 //   5. A PRESS FOLDS ONE WAVE AND TOUCHES NO SIBLING, a second press unfolds it, a repaint keeps the reader's press,
 //      and a reload starts from the read again (the fold is computed on every load, never remembered).
 //   6. A FOLDED WAVE IS THE SAME TWO BLOCKS AT ANY LANE COUNT (row 947): the two-lane wave folded draws its head and
 //      its information line and nothing else, its lane heads and join note included, and it is as tall as the one-lane
 //      wave folded. One press brings the whole lane drawing back as one block of body.
+//   7. A CLICK ON THE CENTRE OF THE TITLE TEXT FOLDS ITS WAVE, and Enter and Space on the focused head toggle it with
+//      the focus left on the head after the in-place paint.
+//   8. A PRESS ON THE WAVE'S OWN PENCIL KEEPS ITS JOB AND DOES NOT FOLD: the edit form opens and the wave stays open.
+//   9. A DRAG THAT SELECTS TEXT ON THE HEAD DOES NOT FOLD ON ITS RELEASE.
 //
 // Exit codes: 0 every check held; 1 one failed; 2 the run could not measure what it claims (no Playwright, no fixture,
 // no card). Nothing here needs the reader's panel, a gateway or a network.
@@ -118,21 +123,23 @@ try {
         );
         return toggles;
       };
-      // One wave as the DOM draws it: the head's own words, the chevron's state, and whether its member box has a box.
+      // One wave as the DOM draws it: the head's own words, the head's control state, and whether its member box has a box.
       const readWave = (id) =>
         page.evaluate((waveId) => {
           const row = document.querySelector(`[data-wave-id="${waveId}"]`);
           if (!row) return { missing: true };
-          const button = row.querySelector("[data-wave-fold]");
+          const head = row.querySelector("[data-wave-fold]");
           const box = row.querySelector("[data-wave-members-box]");
           const visible = (el) => Boolean(el) && el.getClientRects().length > 0 && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden";
           const text = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
           return {
             missing: false,
             folded: row.getAttribute("data-wave-folded"),
-            expanded: button ? button.getAttribute("aria-expanded") : null,
-            controls: button ? button.getAttribute("aria-controls") : "",
-            caret: button ? text(button.querySelector(".wave-caret")) : "",
+            expanded: head ? head.getAttribute("aria-expanded") : null,
+            controls: head ? head.getAttribute("aria-controls") : "",
+            role: head ? head.getAttribute("role") : null,
+            tabindex: head ? head.getAttribute("tabindex") : null,
+            headActs: row.querySelectorAll(".wave-fold, .wave-caret").length,
             pos: text(row.querySelector(".wave-pos")),
             posVisible: visible(row.querySelector(".wave-pos")),
             title: text(row.querySelector(".wave-title")),
@@ -153,24 +160,31 @@ try {
       ok("the fixture's cards are drawn and opened", cards.length >= 1, cards.join(", "));
       await page.waitForSelector(`[data-wave-id="${PROOF}"] [data-wave-fold]`, { timeout: 20_000 });
 
-      // ---- 1. THE CHEVRON IS IN THE WAVE'S OWN HEAD -----------------------------------------------------------------
+      // ---- 1. THE HEAD IS THE FOLD CONTROL, AND NO CHEVRON IS DRAWN ------------------------------------------------
       const shape = await page.evaluate((waveId) => {
         const row = document.querySelector(`[data-wave-id="${waveId}"]`);
         const head = row?.querySelector(".wave-head");
         if (!head) return null;
         const order = [...head.children].map((n) => n.className || n.tagName.toLowerCase());
-        const pos = head.querySelector(".wave-pos")?.getBoundingClientRect();
-        const fold = head.querySelector("[data-wave-fold]")?.getBoundingClientRect();
-        return { order, posLeft: pos?.left, foldLeft: fold?.left, posTop: pos?.top, foldTop: fold?.top, count: head.querySelectorAll("[data-wave-fold]").length };
+        const title = head.querySelector(".wave-title");
+        return {
+          order,
+          folded: row.getAttribute("data-wave-folded"),
+          role: head.getAttribute("role"),
+          tabindex: head.getAttribute("tabindex"),
+          expanded: head.getAttribute("aria-expanded"),
+          controls: head.getAttribute("aria-controls"),
+          title: title ? title.textContent.replace(/\s+/g, " ").trim() : "",
+        };
       }, PROOF);
-      ok("the wave head is marker, chevron, title, in that order", Boolean(shape) && shape.order[0] === "wave-pos" && shape.order[1] === "wave-fold" && shape.order[2] === "wave-title", JSON.stringify(shape && shape.order));
+      eq("the wave head is the marker, the title and the presses, in that order", shape ? shape.order : null, ["wave-pos", "wave-title", "wave-actions"]);
       ok(
-        "the chevron sits beside the numbered circle, on its own line and to its right",
-        Boolean(shape) && shape.foldLeft > shape.posLeft && Math.abs(shape.foldTop - shape.posTop) < 12,
-        shape ? `pos x ${Math.round(shape.posLeft)} y ${Math.round(shape.posTop)}, chevron x ${Math.round(shape.foldLeft)} y ${Math.round(shape.foldTop)}` : "no box",
+        "the head is the fold control: role=button, a tab stop, its state, and the one box it hides",
+        Boolean(shape) && shape.role === "button" && shape.tabindex === "0" && shape.expanded === (shape.folded === "true" ? "false" : "true") && shape.controls === `wave-members-${PROOF}` && shape.title.length > 0,
+        JSON.stringify(shape),
       );
-      const chevrons = await page.$$eval("#as-initiatives [data-init-waves] [data-wave-fold]", (nodes) => nodes.length);
-      eq("every wave on the page carries its own chevron", chevrons, 3);
+      const chevrons = await page.$$eval("#as-initiatives [data-init-waves] .wave-fold, #as-initiatives [data-init-waves] .wave-caret", (nodes) => nodes.length);
+      eq("no chevron button and no caret glyph is drawn anywhere on the lane", chevrons, 0);
 
       // ---- 2. THE DEFAULT IS THE READ'S -----------------------------------------------------------------------------
       const fresh = { proof: await readWave(PROOF), flip: await readWave(FLIP), retire: await readWave(RETIRE) };
@@ -178,7 +192,7 @@ try {
       ok("wave-flip is in flight, so it starts open", fresh.flip.folded === "false" && fresh.flip.expanded === "true" && fresh.flip.boxRects > 0, JSON.stringify({ folded: fresh.flip.folded, rects: fresh.flip.boxRects }));
       ok("wave-retire is the highest position, so it starts open however its members read", fresh.retire.folded === "false" && fresh.retire.expanded === "true", JSON.stringify({ folded: fresh.retire.folded }));
       await page.screenshot({ path: shot("01-fresh-defaults") });
-      // The lane's own box, so the chevron's place beside the circle can be looked at rather than only measured.
+      // The lane's own box, so the summary's two lines can be looked at rather than only measured.
       await page.locator('[data-init-waves="init_sso"]').screenshot({ path: shot("01b-wave-lane") });
 
       // ---- 3. THE FOLDED LINE KEEPS EVERYTHING BUT THE ROWS ---------------------------------------------------------
@@ -221,16 +235,16 @@ try {
             const active = document.activeElement;
             const row = document.querySelector(`[data-wave-id="${waveId}"]`);
             const box = row?.querySelector("[data-wave-members-box]");
-            // The claim is about the MEMBER rows, not the wave's own controls: the chevron, the deliverables chip and
+            // The claim is about the MEMBER rows, not the wave's own controls: the head, the deliverables chip and
             // Edit/Up/Down/Delete are the row's head line and keep their place in the tab order on a folded wave.
             return { inMembers: Boolean(active && box && box.contains(active)), tag: active ? active.tagName.toLowerCase() : "", cls: active ? String(active.className || "").slice(0, 40) : "" };
           }, PROOF),
         );
       }
-      ok("six Tab presses from the folded wave's chevron never land in its member rows", walk.every((step) => !step.inMembers), walk.map((s) => `${s.tag}.${s.cls}`).join(" > "));
+      ok("six Tab presses from the folded wave's head never land in its member rows", walk.every((step) => !step.inMembers), walk.map((s) => `${s.tag}.${s.cls}`).join(" > "));
 
       // ---- 5. ONE PRESS FOLDS ONE WAVE ------------------------------------------------------------------------------
-      await page.locator(`[data-wave-id="${FLIP}"] [data-wave-fold]`).click();
+      await page.locator(`[data-wave-id="${FLIP}"] .wave-title`).click();
       await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "true", FLIP, { timeout: 15_000 });
       const pressed = { proof: await readWave(PROOF), flip: await readWave(FLIP), retire: await readWave(RETIRE) };
       ok("a press folds the wave it is on", pressed.flip.folded === "true" && pressed.flip.expanded === "false" && pressed.flip.boxRects === 0 && pressed.flip.memberRects === 0, JSON.stringify({ folded: pressed.flip.folded, rects: pressed.flip.boxRects }));
@@ -273,10 +287,10 @@ try {
       const oneFolded = await blocksOf(PROOF);
       eq("a folded two-lane wave is exactly its head and its information line", [twoFolded.blocks, twoFolded.classes], [2, ["wave-head", "wave-info"]]);
       eq("and none of its lane drawing survives the fold", [twoFolded.laneSummaries, twoFolded.laneHeads, twoFolded.laneMembers, twoFolded.join, twoFolded.bodyRects], [0, 0, 0, 0, 0]);
-      ok("the chevron names the one body it hides", twoFolded.controls === `wave-body-${FLIP}`, twoFolded.controls);
+      ok("the head names the one body it hides", twoFolded.controls === `wave-body-${FLIP}`, twoFolded.controls);
       eq("a folded single-lane wave draws the same two blocks", [oneFolded.blocks, oneFolded.classes], [2, ["wave-head", "wave-info"]]);
 
-      await page.locator(`[data-wave-id="${FLIP}"] [data-wave-fold]`).click();
+      await page.locator(`[data-wave-id="${FLIP}"] .wave-info .wave-state`).click();
       await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "false", FLIP, { timeout: 15_000 });
       const twoOpen = await blocksOf(FLIP);
       ok(
@@ -293,6 +307,83 @@ try {
         Math.abs(removed - twoOpen.bodyHeight) <= 14,
         `${removed}px removed, body ${twoOpen.bodyHeight}px, ${twoFolded.height}px folded and ${twoOpen.height}px open`,
       );
+
+      // ---- 7. THE TITLE'S CENTRE FOLDS, AND THE KEYBOARD TOGGLES WITH FOCUS KEPT ------------------------------------
+      // KEY-741984. wave-retire is the highest wave, open by the read, and none of the presses above touched it.
+      const retireTitle = page.locator(`[data-wave-id="${RETIRE}"] .wave-title`);
+      const titleBox = await retireTitle.boundingBox();
+      ok("the title text has a box to aim at", Boolean(titleBox) && titleBox.width > 20 && titleBox.height > 8, JSON.stringify(titleBox));
+      await retireTitle.click({ position: { x: Math.round(titleBox.width / 2), y: Math.round(titleBox.height / 2) } });
+      await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "true", RETIRE, { timeout: 15_000 });
+      const byTitle = await readWave(RETIRE);
+      ok(
+        "a click on the centre of the title text folds its wave in place",
+        byTitle.folded === "true" && byTitle.expanded === "false" && byTitle.boxRects === 0 && byTitle.memberRects === 0,
+        JSON.stringify({ folded: byTitle.folded, expanded: byTitle.expanded, rects: byTitle.boxRects }),
+      );
+      // FOCUS STAYS ON THE HEAD: the in-place paint moves attributes and the member boxes, never the head element.
+      const headFocused = () => page.evaluate((id) => document.activeElement === document.querySelector(`[data-wave-id="${id}"] .wave-head`), RETIRE);
+      await page.locator(`[data-wave-id="${RETIRE}"] .wave-head`).focus();
+      ok("the head takes focus, so the summary is one Tab stop", (await headFocused()) && (await readWave(RETIRE)).tabindex === "0");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "false", RETIRE, { timeout: 15_000 });
+      ok("Enter on the focused head unfolds it, and the focus is still on the head after the paint", await headFocused());
+      await page.keyboard.press("Space");
+      await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "true", RETIRE, { timeout: 15_000 });
+      ok("Space folds it again, and the focus is still on the head", await headFocused());
+      await page.keyboard.press("Enter");
+      await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "false", RETIRE, { timeout: 15_000 });
+      await page.screenshot({ path: shot("04-title-click-and-keyboard") });
+
+      // ---- 8. A PRESS ON THE WAVE'S OWN PENCIL KEEPS ITS JOB AND DOES NOT FOLD --------------------------------------
+      await page.locator(`[data-wave-id="${RETIRE}"] [data-wave-edit]`).click();
+      await page.waitForSelector(`[data-wave-form="${SSO}"]`, { timeout: 10_000 });
+      const byPencil = await readWave(RETIRE);
+      ok("the pencil opens its edit form and the wave stays open", byPencil.folded === "false" && byPencil.expanded === "true", JSON.stringify({ folded: byPencil.folded }));
+      await page.locator(`[data-wave-form="${SSO}"] [data-wave-cancel]`).click();
+      await page.waitForFunction((sel) => !document.querySelector(sel), `[data-wave-form="${SSO}"]`, { timeout: 10_000 });
+
+      // ---- 9. A DRAG THAT SELECTS TEXT ON THE HEAD DOES NOT FOLD ON ITS RELEASE ------------------------------------
+      await retireTitle.scrollIntoViewIfNeeded();
+      const dragBox = await retireTitle.boundingBox();
+      await page.mouse.move(dragBox.x + 3, dragBox.y + dragBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(dragBox.x + dragBox.width - 3, dragBox.y + dragBox.height / 2, { steps: 12 });
+      await page.mouse.up();
+      const byDrag = await readWave(RETIRE);
+      ok("a drag across the title's text does not fold on its release", byDrag.folded === "false" && byDrag.expanded === "true", JSON.stringify({ folded: byDrag.folded }));
+      // THE SELECTION GUARD IS PROVED IN THE BROWSER TOO. The Initiatives pane carries `user-select: none`
+      // (public/initiatives.css), so no drag there selects text; the harness lifts that rule on this one head, makes a
+      // selection a reader's browser could hold, and presses the title with it standing.
+      const selectedText = await page.evaluate((id) => {
+        const head = document.querySelector(`[data-wave-id="${id}"] .wave-head`);
+        const title = head.querySelector(".wave-title");
+        head.style.userSelect = "text";
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const selection = document.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return selection.toString();
+      }, RETIRE);
+      // A press that started elsewhere must not keep a stale pointerdown alive: the guard under test is the selection.
+      await page.evaluate(() => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+      await page.evaluate((id) => document.querySelector(`[data-wave-id="${id}"] .wave-title`).click(), RETIRE);
+      const bySelection = await readWave(RETIRE);
+      ok(
+        "a live selection on the head blocks the press, so a selecting drag can never fold",
+        selectedText.trim().length > 0 && bySelection.folded === "false" && bySelection.expanded === "true",
+        JSON.stringify({ selected: selectedText.slice(0, 32), folded: bySelection.folded }),
+      );
+      await page.evaluate((id) => {
+        document.getSelection()?.removeAllRanges();
+        const head = document.querySelector(`[data-wave-id="${id}"] .wave-head`);
+        if (head) head.style.userSelect = "";
+      }, RETIRE);
+      // THE CONTROL: with no selection, the same dispatched press folds, so the block above is the selection itself.
+      await page.evaluate((id) => document.querySelector(`[data-wave-id="${id}"] .wave-title`).click(), RETIRE);
+      await page.waitForFunction((id) => document.querySelector(`[data-wave-id="${id}"]`)?.getAttribute("data-wave-folded") === "true", RETIRE, { timeout: 15_000 });
+      ok("with no selection the same pressed title folds, so the guard is the selection and not a dead press", (await readWave(RETIRE)).folded === "true");
 
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForSelector("#projects", { timeout: 40_000 });
