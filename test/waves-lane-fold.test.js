@@ -1,15 +1,20 @@
-// The wave fold as the lane draws it: the control's place in the header line, what a folded wave keeps, what it
-// hides, and the one-row press. The DEFAULT state's three decisions live in test/wave-fold.test.js; this file proves
-// the drawing half reads that answer and that a press moves one wave and nothing else.
+// The wave fold as the lane draws it: the summary as the control, what a folded wave keeps, what it hides, and the
+// one-row press. The DEFAULT state's three decisions live in test/wave-fold.test.js; this file proves the drawing half
+// reads that answer and that a press moves one wave and nothing else.
 //
 // ROW 947 IS THE LANE HALF: a folded wave is its head and its information line and nothing else, whatever its lane
 // count, so the lane drawings, the three-or-more summary strip and the join note are all BODY and all fold together.
 // The one thing drawn outside the body is the refusal sentence, because a wave that cannot close must say so while it
 // is folded.
 //
-// A browser is what can prove the tab order and the pixels (tools/verify-wave-folds.mjs); what this file can prove
-// without one is that the markup puts `hidden` and `inert` on the body of a folded wave, so nothing inside it is
-// focusable, reachable or read out, and that the head keeps the number, the name, the gates and the count.
+// KEY-741984 IS THE CONTROL: the head line and the information line are one press target, the head is the control a
+// keyboard and a screen reader name (role=button, tabindex=0, aria-expanded, aria-controls), and the chevron button and
+// its caret glyph are gone. A press that belongs to an interactive child, and the end of a drag that selected text, do
+// not fold.
+//
+// A browser is what can prove the tab order, the focus after a press and the pixels (tools/verify-wave-folds.mjs); what
+// this file can prove without one is the markup, the press decision, and the handlers installReports puts on a
+// document, which a fake document captures and fires.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -51,15 +56,22 @@ test("the fold rule loads before the lane that asks it", () => {
   assert.ok(drawer < pane, "both before the pane that draws them");
 });
 
-test("the chevron sits in the wave's own head line, beside the station marker and before the title", () => {
+test("the head is the wave's fold control, and the card draws no chevron and no caret glyph", () => {
   const markup = lane.waveHtml(wave("wave_01", 1, [member(4, "running")]), null);
   const head = markup.slice(markup.indexOf('class="wave-head"'), markup.indexOf('class="wave-info"'));
+  // THE ONE NAMED CONTROL: the head carries the role, the tab stop, the state and the id of the box it hides.
+  assert.match(head, /^class="wave-head" role="button" tabindex="0" data-wave-fold="wave_01" aria-expanded="true" aria-controls="wave-members-wave_01"/);
   const pos = head.indexOf('class="wave-pos"');
-  const fold = head.indexOf('data-wave-fold="wave_01"');
   const title = head.indexOf('class="wave-title"');
-  assert.ok(pos > -1 && fold > pos, "the marker is drawn first and the chevron is beside it");
-  assert.ok(fold < title, "the chevron is before the title, so the title is not pushed off its place");
-  assert.match(head, /class="wave-fold" data-wave-fold="wave_01" aria-expanded="true" aria-controls="wave-members-wave_01"/);
+  assert.ok(pos > -1 && title > pos, "the marker is drawn first and the title after it");
+  // THE BUTTON AND ITS GLYPH ARE GONE: neither the old control class nor the caret span is drawn anywhere.
+  assert.doesNotMatch(markup, /class="wave-fold"/, "the chevron button is gone");
+  assert.doesNotMatch(markup, /wave-caret/, "and so is its glyph");
+  assert.doesNotMatch(markup, /aria-label="(un)?fold wave/, "the head's accessible name is its own text, not a fold sentence");
+  // THE INFORMATION LINE IS THE SAME PRESS for a pointer, and it is not a second tab stop or a second role.
+  assert.match(markup, /<div class="wave-info" data-wave-fold-info="wave_01">/);
+  assert.equal((markup.match(/tabindex="0"/g) || []).length, 1, "the head is the summary's one tab stop");
+  assert.equal((markup.match(/role="button"/g) || []).length, 1, "and its one named control");
 });
 
 test("a folded wave keeps its number, its name, its gate chips and its member count, and hides only its member rows", () => {
@@ -78,7 +90,7 @@ test("a folded wave keeps its number, its name, its gate chips and its member co
   assert.match(folded, /data-wave-member="5"/);
   // The gates are outside the hidden box: a folded wave's line says what it is waiting on.
   assert.ok(folded.indexOf('class="wave-info"') < folded.indexOf("data-wave-members-box"));
-  assert.match(folded, /class="wave-fold" data-wave-fold="wave_01" aria-expanded="false"/);
+  assert.match(folded, /class="wave-head" role="button"[^>]*aria-expanded="false"/, "the head says it is folded");
 });
 
 test("an open wave draws the same boxes with no hidden attribute, so nothing is folded by accident", () => {
@@ -86,7 +98,7 @@ test("an open wave draws the same boxes with no hidden attribute, so nothing is 
   assert.match(open, /data-wave-folded="false"/);
   assert.match(open, /<div class="wave-members" id="wave-members-wave_01" data-wave-members-box>/);
   assert.doesNotMatch(open, /data-wave-members-box[^>]*hidden/);
-  assert.match(open, /class="wave-fold" data-wave-fold="wave_01" aria-expanded="true"/);
+  assert.match(open, /class="wave-head" role="button"[^>]*aria-expanded="true"/);
 });
 
 test("the default state is the read's: a complete wave is folded, the highest and the current stay open", () => {
@@ -117,7 +129,7 @@ test("a folded wave is exactly its head and its information line at every lane c
   // TWO LANES: the lane cards and their join note are body, so the fold hides them together. Row 947 is this line.
   const cards = lane.waveHtml(wave("wave_01", 1, [], { lanes: two, laneJoinOwed: true }), null, undefined, { folded: true });
   assert.match(cards, /<div class="wave-body" id="wave-body-wave_01" data-wave-members-box hidden inert>/);
-  assert.match(cards, /aria-controls="wave-body-wave_01"/, "the chevron names the one box it hides");
+  assert.match(cards, /aria-controls="wave-body-wave_01"/, "the head names the one box it hides");
   assert.ok(cards.indexOf('class="wave-body"') > cards.indexOf('class="wave-info"'), "the body sits under the information line");
   const cardBody = cards.slice(cards.indexOf('id="wave-body-wave_01"'));
   assert.match(cardBody, /class="wave-lane" data-wave-lane="cookie"/, "the lane cards are inside the hidden body");
@@ -161,53 +173,237 @@ test("a refused lane set says so on a folded wave, because the alert is not body
   assert.equal(lane.laneRefusalHtml({ id: "w", lanes }, undefined), "");
 });
 
-test("a press folds one wave and leaves its siblings exactly as they were", () => {
-  const caret = { textContent: "▾" };
+test("a press on the head folds one wave, a press on the information line unfolds it, and siblings are untouched", () => {
   const box = () => ({ hidden: false, attrs: new Map(), setAttribute(k, v) { this.attrs.set(k, v); }, removeAttribute(k) { this.attrs.delete(k); } });
-  const button = (row, waveId) => ({
-    attrs: new Map([["data-wave-fold", waveId]]),
-    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
-    setAttribute(k, v) { this.attrs.set(k, String(v)); },
-    querySelector(sel) { return sel === ".wave-caret" ? caret : null; },
-    closest(sel) {
-      if (sel === ".wave-row") return row;
-      if (sel === "[data-init-waves]") return { getAttribute: () => "init_a" };
-      return null;
-    },
-  });
-  const row = (waveId, position, boxes) => {
-    const attrs = new Map([["data-wave-folded", "false"], ["data-wave-position", position]]);
-    const b = button(null, waveId);
-    const self = {
-      attrs,
-      boxes,
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-      setAttribute(k, v) { attrs.set(k, String(v)); },
-      querySelector(sel) { return sel === "[data-wave-fold]" ? b : null; },
-      querySelectorAll() { return boxes; },
+  const ui = (waveId, boxes) => {
+    const section = { getAttribute: () => "init_a" };
+    const row = {
+      attrs: new Map([["data-wave-folded", "false"]]),
+      getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+      setAttribute(k, v) { this.attrs.set(k, String(v)); },
     };
-    b.closest = (sel) => (sel === ".wave-row" ? self : sel === "[data-init-waves]" ? { getAttribute: () => "init_a" } : null);
-    return { row: self, button: b };
+    const head = {
+      attrs: new Map([["data-wave-fold", waveId], ["aria-expanded", "true"]]),
+      getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+      setAttribute(k, v) { this.attrs.set(k, String(v)); },
+    };
+    const info = { getAttribute: (k) => (k === "data-wave-fold-info" ? waveId : null) };
+    row.querySelector = (sel) => (sel === "[data-wave-fold]" ? head : null);
+    row.querySelectorAll = () => boxes;
+    row.boxes = boxes;
+    const near = (control) => (sel) => {
+      if (sel === ".wave-row") return row;
+      if (sel === "[data-init-waves]") return section;
+      if (sel === "[data-wave-fold], [data-wave-fold-info]") return control;
+      return null;
+    };
+    head.closest = near(head);
+    info.closest = near(info);
+    return { row, head, info };
   };
-  const a = row("wave_1", "1", [box(), box()]);
-  const b = row("wave_2", "2", [box()]);
+  const a = ui("wave_1", [box(), box()]);
+  const b = ui("wave_2", [box()]);
 
-  assert.equal(lane.pressWaveFold(a.button), true, "the first press folds wave 1");
+  assert.equal(lane.pressWaveFold(a.head), true, "the first press folds wave 1");
   assert.equal(a.row.getAttribute("data-wave-folded"), "true");
-  assert.equal(a.button.getAttribute("aria-expanded"), "false");
-  assert.equal(caret.textContent, "▸");
+  assert.equal(a.head.getAttribute("aria-expanded"), "false");
   assert.ok(a.row.boxes.every((x) => x.hidden === true && x.attrs.has("inert")), "every box of the pressed wave is hidden and inert");
+  assert.equal(a.row.querySelector("[data-wave-fold]"), a.head, "the control is the same element after the paint, so focus on it stays");
   assert.equal(b.row.getAttribute("data-wave-folded"), "false", "the sibling is untouched");
   assert.equal(b.row.boxes[0].hidden, false);
-  assert.equal(b.button.getAttribute("aria-expanded"), null, "the sibling's chevron was never repainted");
+  assert.equal(b.head.getAttribute("aria-expanded"), "true", "the sibling's head was never repainted");
 
-  assert.equal(lane.pressWaveFold(a.button), false, "the second press unfolds it");
+  assert.equal(lane.pressWaveFold(a.info), false, "a press on the information line unfolds it");
   assert.equal(a.row.getAttribute("data-wave-folded"), "false");
   assert.ok(a.row.boxes.every((x) => x.hidden === false && !x.attrs.has("inert")));
   assert.equal(b.row.getAttribute("data-wave-folded"), "false", "and the sibling is still untouched");
 });
 
-test("a wave with no id draws no chevron, because there is nothing to name its members by", () => {
+test("a press is the summary's unless a child owns it, a selection covers it, or the pointer dragged", () => {
+  // The nearest interactive thing under a press decides: a title span folds, the wave's own pencil does not.
+  const head = { name: "head" };
+  const title = { closest: () => null };
+  const pencil = { closest: (sel) => (sel === lane.FOLD_CHILD_SELECTOR ? pencil : null) };
+  assert.equal(lane.foldPressWanted({ target: title, control: head }), true, "a press on plain text is the summary's");
+  assert.equal(lane.foldPressWanted({ target: pencil, control: head }), false, "the pencil keeps its own press");
+  assert.equal(lane.foldChildPressed(head, head), false, "the head is not its own interactive child");
+  // A drag that selected text on the summary is the end of a selection, not a press.
+  const text = { nodeType: 3 };
+  const selecting = { isCollapsed: false, toString: () => "wave 1", anchorNode: text, focusNode: text };
+  const host = { contains: (node) => node === text };
+  assert.equal(lane.selectionInside(host, selecting), true, "the live selection is inside the control");
+  assert.equal(lane.selectionInside(host, { isCollapsed: true, anchorNode: text, focusNode: text }), false, "a caret is not a selection");
+  assert.equal(lane.selectionInside(host, { isCollapsed: false, toString: () => "", anchorNode: text, focusNode: text }), false, "an empty selection selects nothing");
+  assert.equal(lane.foldPressWanted({ target: title, control: host, selection: selecting }), false, "a selecting drag does not fold");
+  // A pointer that travelled further than the slop is a drag even when nothing is selected yet.
+  assert.equal(lane.foldPressWanted({ target: title, control: head, from: { x: 10, y: 10 }, at: { x: 10 + lane.FOLD_DRAG_SLOP, y: 10 } }), true, "within the slop is a press");
+  assert.equal(lane.foldPressWanted({ target: title, control: head, from: { x: 10, y: 10 }, at: { x: 80, y: 10 } }), false, "a drag is not");
+  assert.equal(lane.foldPressWanted({ target: title, control: head, at: { x: 80, y: 10 } }), true, "no pointerdown means no drag, as on a keyboard press");
+});
+
+test("a wave with no id draws no control, because there is nothing to name its members by", () => {
   const markup = lane.waveHtml(wave("", 1, [member(4, "running")]), null);
   assert.doesNotMatch(markup, /data-wave-fold=/);
+  assert.doesNotMatch(markup, /data-wave-fold-info/);
+  assert.doesNotMatch(markup, /role="button"/);
+  assert.doesNotMatch(markup, /tabindex="0"/);
+});
+
+// ---- the installed listeners --------------------------------------------------------------------------------------
+// installReports is what a page runs, so a fake document that records the listeners proves the same handlers the browser
+// would call. One install per process is the module's own contract (reportsBound), so they are captured once here and
+// every case below fires through them.
+const listeners = new Map();
+const LIVE = { selection: null };
+const fakeDocument = {
+  head: { appendChild() {} },
+  getElementById: () => ({}),
+  createElement: () => ({ set id(value) {}, set textContent(value) {} }),
+  addEventListener(type, fn) { listeners.set(type, [...(listeners.get(type) || []), fn]); },
+  getSelection: () => LIVE.selection,
+};
+assert.equal(lane.installReports({ document: fakeDocument }), true, "the installer binds the fake document");
+
+const fire = (type, event) => {
+  const prevented = { count: 0, stopped: 0 };
+  const full = {
+    target: null,
+    key: "",
+    clientX: 40,
+    clientY: 40,
+    preventDefault() { prevented.count += 1; },
+    stopPropagation() { prevented.stopped += 1; },
+    ...event,
+  };
+  for (const fn of listeners.get(type) || []) fn(full);
+  return prevented;
+};
+
+const fakeUi = (waveId) => {
+  const boxes = [{ hidden: false, attrs: new Map(), setAttribute(k, v) { this.attrs.set(k, v); }, removeAttribute(k) { this.attrs.delete(k); } }];
+  const section = { getAttribute: () => "init_a" };
+  const text = { nodeType: 3 };
+  const row = {
+    attrs: new Map([["data-wave-folded", "false"]]),
+    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+    setAttribute(k, v) { this.attrs.set(k, String(v)); },
+    querySelectorAll: () => boxes,
+  };
+  const head = {
+    attrs: new Map([["data-wave-fold", waveId], ["aria-expanded", "true"]]),
+    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+    setAttribute(k, v) { this.attrs.set(k, String(v)); },
+    contains: (node) => node === text,
+    closest(sel) {
+      if (sel === "[data-wave-fold]") return head;
+      if (sel === "[data-wave-fold], [data-wave-fold-info]") return head;
+      if (sel === ".wave-row") return row;
+      if (sel === "[data-init-waves]") return section;
+      return null;
+    },
+  };
+  row.querySelector = (sel) => (sel === "[data-wave-fold]" ? head : null);
+  const info = {
+    closest(sel) {
+      if (sel === "[data-wave-fold], [data-wave-fold-info]") return info;
+      if (sel === ".wave-row") return row;
+      if (sel === "[data-init-waves]") return section;
+      return null;
+    },
+  };
+  const title = {
+    closest(sel) {
+      if (sel === "[data-wave-fold], [data-wave-fold-info]") return head;
+      if (sel === ".wave-row") return row;
+      if (sel === "[data-init-waves]") return section;
+      return null;
+    },
+  };
+  const pencil = {
+    closest(sel) {
+      if (sel === "[data-wave-fold], [data-wave-fold-info]") return head;
+      if (sel === lane.FOLD_CHILD_SELECTOR) return pencil;
+      if (sel === ".wave-row") return row;
+      if (sel === "[data-init-waves]") return section;
+      return null;
+    },
+  };
+  return { row, head, info, title, pencil, text };
+};
+
+test("a click on the title text folds the wave, and a click on the information line unfolds it", () => {
+  const ui = fakeUi("wave_ui");
+  const first = fire("click", { target: ui.title, clientX: 12, clientY: 12 });
+  assert.equal(ui.row.getAttribute("data-wave-folded"), "true", "a click anywhere on the head folds it in place");
+  assert.equal(ui.head.getAttribute("aria-expanded"), "false");
+  assert.ok(first.count > 0 && first.stopped > 0, "the press is consumed by the fold");
+  const second = fire("click", { target: ui.info, clientX: 12, clientY: 12 });
+  assert.equal(ui.row.getAttribute("data-wave-folded"), "false", "the information line is the same press");
+  assert.equal(ui.head.getAttribute("aria-expanded"), "true");
+  assert.ok(second.count > 0, "and it is consumed too");
+});
+
+test("a click on the wave's pencil keeps its own job and never folds", () => {
+  const ui = fakeUi("wave_pencil");
+  const spared = fire("click", { target: ui.pencil, clientX: 12, clientY: 12 });
+  assert.equal(ui.row.getAttribute("data-wave-folded"), "false", "the pencil does not fold the wave");
+  assert.equal(spared.count, 0, "and the press is not consumed, so the pencil's own handler runs");
+});
+
+test("a drag that selects text on the summary does not fold on its release", () => {
+  // A live selection inside the head is the first guard.
+  const selected = fakeUi("wave_drag");
+  LIVE.selection = { isCollapsed: false, toString: () => "wave 1", anchorNode: selected.text, focusNode: selected.text };
+  const bySelection = fire("click", { target: selected.title });
+  assert.equal(selected.row.getAttribute("data-wave-folded"), "false", "a selected drag is not a press");
+  assert.equal(bySelection.count, 0, "nothing is consumed");
+  LIVE.selection = null;
+  // The pointer's own travel is the second: a press that ends far from where it went down is a drag even with no text
+  // selected yet.
+  const dragged = fakeUi("wave_drag_2");
+  fire("pointerdown", { target: dragged.title, clientX: 10, clientY: 10 });
+  const byTravel = fire("click", { target: dragged.title, clientX: 90, clientY: 10 });
+  assert.equal(dragged.row.getAttribute("data-wave-folded"), "false", "a pointer that travelled does not fold");
+  assert.equal(byTravel.count, 0);
+  // The control: the same press without the travel folds.
+  const pressed = fakeUi("wave_press");
+  fire("pointerdown", { target: pressed.title, clientX: 10, clientY: 10 });
+  fire("click", { target: pressed.title, clientX: 12, clientY: 11 });
+  assert.equal(pressed.row.getAttribute("data-wave-folded"), "true", "a press within the slop folds");
+});
+
+test("Enter and Space on the head toggle it, and the same keys on a child are the child's", () => {
+  const byEnter = fakeUi("wave_enter");
+  const enter = fire("keydown", { target: byEnter.head, key: "Enter" });
+  assert.equal(byEnter.row.getAttribute("data-wave-folded"), "true", "Enter folds the head that has focus");
+  assert.ok(enter.count > 0, "and the key is consumed");
+  const space = fire("keydown", { target: byEnter.head, key: " " });
+  assert.equal(byEnter.row.getAttribute("data-wave-folded"), "false", "Space unfolds it");
+  assert.ok(space.count > 0);
+  // A key pressed inside the head is not a second press: the child's own click is what runs.
+  const child = fakeUi("wave_child_key");
+  const onChild = fire("keydown", { target: child.pencil, key: "Enter" });
+  assert.equal(child.row.getAttribute("data-wave-folded"), "false", "Enter on the pencil does not fold");
+  assert.equal(onChild.count, 0, "and is not consumed");
+  // Any other key is left alone.
+  const other = fakeUi("wave_other_key");
+  const onOther = fire("keydown", { target: other.head, key: "a" });
+  assert.equal(other.row.getAttribute("data-wave-folded"), "false");
+  assert.equal(onOther.count, 0);
+});
+
+test("no em dash and no en dash in the files this change touches", () => {
+  const files = [
+    new URL("../public/core/waves-lane.js", import.meta.url),
+    new URL("../public/initiatives.css", import.meta.url),
+    new URL("./waves-lane-fold.test.js", import.meta.url),
+    new URL("./wave-fold.test.js", import.meta.url),
+  ];
+  const hits = [];
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    const found = [...text.matchAll(/[\u2013\u2014]/g)].length;
+    if (found) hits.push(`${file.pathname}: ${found}`);
+  }
+  assert.deepEqual(hits, [], "the count of em dashes and en dashes is zero");
 });

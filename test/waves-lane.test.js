@@ -552,13 +552,13 @@ test("a station carries Edit, Up, Down and Delete, and the ends are disabled rat
 // ROW 923: the four presses are INLINE SVG icon buttons, and they sit at the right end of the wave's OWN head line in
 // both states. What a press routes on (the data attribute), what a reader hears (the aria-label) and what a hover
 // shows (the title) are the strings this lane already carried, so the routing and the tooltips did not move with them.
-// ROW 930: the head line is the TITLE line - the number, the chevron, the name and the four presses - and every chip
+// ROW 930: the head line is the TITLE line - the number, the name and the four presses - and every chip
 // lives on the information line under it. The pane half (one line, the presses rightmost, a folded wave exactly two
 // lines tall) is measured in tools/verify-wave-head-line.mjs; what is proved here is the markup those measurements read.
 test("the four controls are icon buttons on the title line, Delete last and set apart", () => {
   const one = lane.waveHtml(wave(), null, undefined, { canWrite: true, initiativeId: "init_a", index: 0, count: 2 });
-  const headStart = one.indexOf('<div class="wave-head">');
-  const headEnd = one.indexOf('<div class="wave-info">');
+  const headStart = one.indexOf('<div class="wave-head"');
+  const headEnd = one.indexOf('<div class="wave-info"');
   assert.ok(headStart > -1 && headEnd > headStart, "the wave draws a head and then its information line");
   const head = one.slice(headStart, headEnd);
   for (const attr of ["data-wave-edit", "data-wave-up", "data-wave-down", "data-wave-del"]) {
@@ -588,24 +588,25 @@ test("the four controls are icon buttons on the title line, Delete last and set 
   assert.match(head, /data-wave-del="init_a\|wave_01" aria-label="delete The read path" title="delete this wave record - its task rows keep their wave id and read as members of no wave, and your tier decides whether this asks"/);
   // A FOLDED wave draws the same four controls in the same head: folding moves nothing off the line.
   const folded = lane.waveHtml(wave(), null, undefined, { canWrite: true, initiativeId: "init_a", index: 0, count: 2, folded: true });
-  const foldedHead = folded.slice(folded.indexOf('<div class="wave-head">'), folded.indexOf('<div class="wave-info">'));
+  const foldedHead = folded.slice(folded.indexOf('<div class="wave-head"'), folded.indexOf('<div class="wave-info"'));
   for (const attr of ["data-wave-edit", "data-wave-up", "data-wave-down", "data-wave-del"]) {
     assert.ok(foldedHead.includes(attr), `${attr} stays on a folded wave's head line`);
   }
   assert.match(foldedHead, /data-wave-up="init_a\|wave_01" disabled/, "the disabled ends are untouched by the fold");
 });
 
-test("the head line is the number, the chevron, the title and the presses, and holds no chip at all", () => {
+test("the head line is the number, the title and the presses, and holds no chip at all", () => {
   const one = lane.waveHtml(wave(), null, undefined, { canWrite: true, initiativeId: "init_a", index: 0, count: 2 });
-  const head = one.slice(one.indexOf('<div class="wave-head">'), one.indexOf('<div class="wave-info">'));
-  // The title line's own four things, in the order the reader reads them, and nothing between them.
-  const parts = ['class="wave-pos"', 'class="wave-fold"', 'class="wave-title"', 'class="wave-actions"'].map((k) => head.indexOf(k));
-  assert.ok(parts.every((at) => at > -1), "the marker, the chevron, the name and the presses are all on it");
-  assert.deepEqual([...parts].sort((a, b) => a - b), parts, "the order is marker, chevron, name, presses");
+  const head = one.slice(one.indexOf('<div class="wave-head"'), one.indexOf('<div class="wave-info"'));
+  // The title line's own three things, in the order the reader reads them, and nothing between them.
+  const parts = ['class="wave-pos"', 'class="wave-title"', 'class="wave-actions"'].map((k) => head.indexOf(k));
+  assert.ok(parts.every((at) => at > -1), "the marker, the name and the presses are all on it");
+  assert.deepEqual([...parts].sort((a, b) => a - b), parts, "the order is marker, name, presses");
+  assert.doesNotMatch(head, /class="wave-fold"/, "no chevron control is left on the title line");
   assert.doesNotMatch(head, /class="chip/, "no chip is left on the title line");
   assert.doesNotMatch(head, /wave-template/, "the template hint is not on the title line");
   // ...and every chip the wave draws is on the information line.
-  const info = one.slice(one.indexOf('<div class="wave-info">'), one.indexOf('<div class="wave-close">') > -1 ? one.indexOf('<div class="wave-close">') : one.indexOf('data-wave-members-box'));
+  const info = one.slice(one.indexOf('<div class="wave-info"'), one.indexOf('<div class="wave-close">') > -1 ? one.indexOf('<div class="wave-close">') : one.indexOf('data-wave-members-box'));
   for (const chip of ["wave-state", "wave-count", "wave-deliver", "wave-gate", "wave-auto"]) {
     assert.ok(info.includes(chip), `${chip} is on the information line`);
   }
@@ -613,7 +614,7 @@ test("the head line is the number, the chevron, the title and the presses, and h
   assert.equal((one.match(/class="chip wave-count/g) || []).length, 1, "the count chip is drawn once, on the information line");
   // A wave with a template hint draws it on the information line too, never as a line of its own under the head.
   const withTemplate = lane.waveHtml(wave({ template: "bundle.deploy", templateResolved: true }), null);
-  const tInfo = withTemplate.slice(withTemplate.indexOf('<div class="wave-info">'), withTemplate.indexOf('data-wave-members-box'));
+  const tInfo = withTemplate.slice(withTemplate.indexOf('<div class="wave-info"'), withTemplate.indexOf('data-wave-members-box'));
   assert.match(tInfo, /class="wave-template as-hint"/, "the template hint is the last item on the information line");
   // The order the reader named: the state word, the count, deliverables, current, then the gates and the switch.
   const orderOf = (html) => ["wave-state", "wave-count", "wave-deliver", "wave-current", "wave-gate", "wave-auto"].map((k) => html.indexOf(k));
@@ -621,9 +622,9 @@ test("the head line is the number, the chevron, the title and the presses, and h
   assert.equal(order[0] < order[1] && order[1] < order[2] && order[2] < order[4] && order[4] < order[5], true, "the chips keep the order the head drew them in");
   // A folded wave draws the same two lines: nothing is moved out of them when the rows are hidden.
   const folded = lane.waveHtml(wave({ template: "bundle.deploy", templateResolved: true }), null, undefined, { folded: true });
-  assert.equal((folded.match(/<div class="wave-head">/g) || []).length, 1, "one head line");
-  assert.equal((folded.match(/<div class="wave-info">/g) || []).length, 1, "one information line");
-  assert.match(folded, /<div class="wave-info">[\s\S]*class="wave-template/, "the template hint stays on the information line when folded");
+  assert.equal((folded.match(/<div class="wave-head"/g) || []).length, 1, "one head line");
+  assert.equal((folded.match(/<div class="wave-info"/g) || []).length, 1, "one information line");
+  assert.match(folded, /<div class="wave-info"[\s\S]*class="wave-template/, "the template hint stays on the information line when folded");
 });
 
 test("the stylesheet keeps the head on one line and lets the title give before the presses do", () => {
