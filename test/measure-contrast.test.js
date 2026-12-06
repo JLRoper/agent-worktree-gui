@@ -12,12 +12,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { ROOT } from "../tools/panel-testkit.mjs";
+import { sliceRegion } from "../tools/panel-testkit.mjs";
 import { contrastRatio, parseColor, relativeLuminance } from "../tools/measure-contrast.mjs";
 
 const read = (rel) => readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 const base = read("public/base.css");
 const board = read("public/board-table.css");
 const chrome = read("public/chrome.css");
+const app = read("public/app.js");
+const settings = read("public/settings.js");
 
 // The :root block's palette, as declared.
 function rootTokens(css) {
@@ -57,13 +60,44 @@ test("the audit's own v2.6.3 ratios reproduce from this file's formula", () => {
 
 test("the path ink clears 4.5:1 on every resting panel surface", () => {
   const dimmer = tokens.get("--dimmer");
-  assert.equal(String(dimmer).toLowerCase(), "#8a94a6", "--dimmer is the T1.3 ink");
-  for (const face of FACES) {
-    const bg = tokens.get(face);
-    assert.ok(bg, `the palette declares ${face}`);
-    const ratio = contrastRatio(dimmer, bg);
-    assert.ok(ratio >= 4.5, `${dimmer} on ${face} ${bg} reads ${ratio.toFixed(2)}:1, under 4.5:1`);
+  const pathInk = tokens.get("--path-ink");
+  assert.equal(String(dimmer).toLowerCase(), "#8a94a6", "--dimmer is the T1.3 helper ink");
+  assert.equal(String(pathInk).toLowerCase(), "#8a94a6", "--path-ink rests at the T1.3 ink");
+  assert.match(declarations(board, ".project-head .path").get("color"), /var\(--path-ink\)/, "the path reads the scale-driven ink");
+  for (const ink of [dimmer, pathInk]) {
+    for (const face of FACES) {
+      const bg = tokens.get(face);
+      assert.ok(bg, `the palette declares ${face}`);
+      const ratio = contrastRatio(ink, bg);
+      assert.ok(ratio >= 4.5, `${ink} on ${face} ${bg} reads ${ratio.toFixed(2)}:1, under 4.5:1`);
+    }
   }
+});
+
+test("the path ink holds 4.5:1 at every panel contrast stop", () => {
+  // The head row is painted with --panel-2, which the slider lightens under the path; the ink is computed from the
+  // same k, so the pair is measured at every step of the slider, not only at the three the report quotes.
+  const region = sliceRegion(app, "panel contrast");
+  const api = new Function("localStorage", `${region}\nreturn { contrastPathInk, contrastRgb, CONTRAST_MAX };`)({
+    getItem: () => null,
+  });
+  assert.equal(api.contrastPathInk(0.15), "rgb(138 148 166)", "the 15% ink is the T1.3 #8a94a6 the audit measured");
+  let worst = { ratio: Number.POSITIVE_INFINITY };
+  for (let pct = 0; pct <= 100; pct += 1) {
+    const k = pct / 100;
+    const ink = api.contrastPathInk(k);
+    const surface = api.contrastRgb(api.CONTRAST_MAX["--panel-2"], k);
+    const ratio = contrastRatio(ink, `rgb(${surface.join(" ")})`);
+    if (ratio < worst.ratio) worst = { ratio, pct, ink, surface };
+    assert.ok(ratio >= 4.5, `at ${pct}% ${ink} on rgb(${surface.join(" ")}) reads ${ratio.toFixed(2)}:1, under 4.5:1`);
+  }
+  assert.ok(worst.ratio >= 4.5, `the worst stop ${worst.pct}% reads ${worst.ratio.toFixed(2)}:1`);
+  // It holds the floor instead of racing to white: the 50% pair is barely above the floor, which is what keeps the
+  // path looking secondary wherever the scale allows it.
+  const halfSurface = api.contrastRgb(api.CONTRAST_MAX["--panel-2"], 0.5);
+  const half = contrastRatio(api.contrastPathInk(0.5), `rgb(${halfSurface.join(" ")})`);
+  assert.ok(half >= 4.5 && half <= 5, `the 50% pair reads ${half.toFixed(2)}:1, outside the floor-holding band 4.5 to 5.0`);
+  assert.match(settings, /root\.setProperty\("--path-ink", contrastPathInk\(k\)\)/, "applyContrast writes the computed ink");
 });
 
 test("the project path and the footer helper line read at 12.5px or above", () => {
@@ -72,7 +106,7 @@ test("the project path and the footer helper line read at 12.5px or above", () =
   const foot = declarations(chrome, ".foot");
   const footSize = px(foot.get("font-size"));
   assert.ok(footSize >= 12.5 && footSize <= 13, `.foot is ${footSize}px, T1.3 allows 12.5px or 13px`);
-  assert.match(foot.get("color"), /var\(--dimmer\)/, "the helper line reads the path ink, not a second colour");
+  assert.match(foot.get("color"), /var\(--dimmer\)/, "the helper line reads --dimmer, not a second colour");
 });
 
 test("the deliverables badge clears 4.5:1, whichever route the fill takes", () => {

@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3551, split sheets 19, split rules 3460
+# sheets 21, rules 3553, split sheets 19, split rules 3462
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -13,7 +13,7 @@
 |*::-webkit-scrollbar-track|background:transparent;
 |*::-webkit-scrollbar|width:11px;height:11px;background:transparent;
 |*|box-sizing:border-box;
-|:root|--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#8a94a6;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",monospace;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;
+|:root|--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#8a94a6;--path-ink:#8a94a6;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",monospace;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;
 |body|margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--ui);
 |button,select,input,textarea|font-family:var(--ui);
 |html|overflow-anchor:none;
@@ -502,6 +502,7 @@
 |.badge.cached|opacity:.8;border-style:dotted;
 |.badge.error|color:var(--dim);background:#20242c;border-color:var(--line);
 |.badge.gone|color:var(--amber);background:var(--amber-bg);border-color:#5a4a1c;border-style:dashed;
+|.badge.merge-start .badge-words|min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 |.badge.merge-start.is-merging,.badge.merge-start.is-starting|opacity:.7;background:var(--red-bg);border-color:#57262a;color:#ff9c94;
 |.badge.merge-start:active|transform:translateY(1px);
 |.badge.merge-start:disabled|cursor:default;transform:none;
@@ -808,13 +809,13 @@
 |.mc-note-rebase|color:#8d9bb0;
 |.mc-note|font-size:10px;color:var(--dimmer);padding:2px 4px;line-height:1.45;
 |.merge-chooser|position:fixed;z-index:60;min-width:260px;max-width:380px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#14171c;box-shadow:0 12px 32px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:6px;
-|.merge-glyph|margin-left:6px;font-size:11px;opacity:.75;
+|.merge-glyph|flex:0 0 auto;margin-left:0;font-size:11px;opacity:.75;
 |.owner-tag|display:inline-block;max-width:100%;padding:0 5px;border:1px solid #2f3b4c;border-radius:5px;background:#1a212b;color:#a9c0dd;font:600 10px/15px var(--mono);letter-spacing:.04em;vertical-align:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 |.parent-gap|margin-left:4px;color:#d9a441;font:11px/1 var(--term);cursor:help;
 |.pr-merged|color:var(--dim);
 |.pr-open|color:#f0c674;
 |.proj-bars|display:block;
-|.project-head .path|color:var(--dimmer);font-size:12.5px;font-family:var(--mono);
+|.project-head .path|color:var(--path-ink);font-size:12.5px;font-family:var(--mono);
 |.project-head .spacer|flex:1;
 |.project-head h2|margin:0;font-size:14px;
 |.project-head.meta-line|padding-top:6px;padding-bottom:6px;flex-wrap:wrap;row-gap:6px;
@@ -1144,6 +1145,7 @@
 |td.reviewed-extra .rowchip|max-width:100%;vertical-align:middle;
 |td.reviewed-extra|overflow:hidden;white-space:nowrap;
 |td.row-actions|padding-left:4px;padding-right:10px;
+|td.verdict .badge.merge-start|display:inline-flex;align-items:baseline;gap:6px;max-width:100%;
 |td.verdict .badge|display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;
 |thead th:nth-child(1)|width:28%;
 |thead th:nth-child(10)|width:5%;

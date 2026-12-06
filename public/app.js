@@ -10302,9 +10302,59 @@ const CONTRAST_MAX = {
   "--line": [120, 136, 156],
 };
 
+function contrastRgb(target, k) {
+  return target.map((v, i) => Math.round(CONTRAST_FLAT[i] + (v - CONTRAST_FLAT[i]) * k));
+}
+
 function contrastColor(target, k) {
-  const c = target.map((v, i) => Math.round(CONTRAST_FLAT[i] + (v - CONTRAST_FLAT[i]) * k));
-  return `rgb(${c.join(" ")})`;
+  return `rgb(${contrastRgb(target, k).join(" ")})`;
+}
+
+// The project path sits on the head row, the most raised surface (--panel-2), and the slider lightens that surface
+// under it. A fixed ink cannot follow it: #8a94a6 reads 5.17:1 on the resting head, 3.43:1 at half the slider and
+// 1.80:1 at the top, so the whole range above about a third sits under the 4.5:1 floor. Lowering the top end
+// instead would put --panel-2 under --card and invert the layer order the scale exists to draw, and capping the
+// slider would delete that range; so the ink climbs with the surface. It keeps the T1.3 ink while that pair clears
+// the floor, then takes the dimmest step toward white that clears it. The formula is WCAG 2.1 relative luminance,
+// the one the audit and tools/measure-contrast.mjs use, with a little headroom so channel rounding never lands a
+// hundredth under the floor.
+const CONTRAST_PATH_FLOOR = 4.55;
+const CONTRAST_PATH_INK = [138, 148, 166]; // #8a94a6, the T1.3 path and helper ink
+
+function contrastLinear(v) {
+  const c = v / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function contrastLuminance(rgb) {
+  return 0.2126 * contrastLinear(rgb[0]) + 0.7152 * contrastLinear(rgb[1]) + 0.0722 * contrastLinear(rgb[2]);
+}
+
+function contrastRatio(a, b) {
+  const one = contrastLuminance(a);
+  const two = contrastLuminance(b);
+  return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+}
+
+function contrastPathInk(k) {
+  const surface = contrastRgb(CONTRAST_MAX["--panel-2"], k);
+  const ink = CONTRAST_PATH_INK.slice();
+  if (contrastRatio(ink, surface) >= CONTRAST_PATH_FLOOR) return `rgb(${ink.join(" ")})`;
+  // The ratio rises with every channel, so a bisection on the mix toward white finds the dimmest ink that clears
+  // the floor; the rounded result is then lifted a channel at a time if rounding left it a hundredth short.
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 16; i += 1) {
+    const mid = (lo + hi) / 2;
+    const mixed = ink.map((v) => Math.round(v + (255 - v) * mid));
+    if (contrastRatio(mixed, surface) >= CONTRAST_PATH_FLOOR) hi = mid;
+    else lo = mid;
+  }
+  let mixed = ink.map((v) => Math.round(v + (255 - v) * hi));
+  while (contrastRatio(mixed, surface) < CONTRAST_PATH_FLOOR && mixed.some((v) => v < 255)) {
+    mixed = mixed.map((v) => Math.min(255, v + 1));
+  }
+  return `rgb(${mixed.join(" ")})`;
 }
 
 function contrastSetting() {
@@ -10316,6 +10366,7 @@ function contrastSetting() {
   }
   return 15;
 }
+// ---- end panel contrast
 
 // ---- the add-agent bar's green --------------------------------------------------------------
 // The + bar under a worktree's agents is the one thing on the row you click to start an agent, so it is meant to be

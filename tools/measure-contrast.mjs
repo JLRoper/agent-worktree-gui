@@ -10,11 +10,14 @@
 //
 // WHERE THE BACKGROUNDS COME FROM. "The darkest and lightest panel backgrounds" are the extremes of the panel's
 // own background scale as this page paints it: --bg, --console, --surface, --card, --panel, --panel-2, --band and
-// --hover are read from :root's computed style and sorted by relative luminance. The darkest and the lightest are
-// then the two backgrounds every target is judged against, and the surface the element actually paints on (its
-// nearest opaque ancestor, with a gradient's lightest stop taken as the worst case) is a third pair in the table.
+// --hover are read from :root's computed style and sorted by relative luminance. They are REPORTED beside every
+// row, not folded into its verdict: an element cannot sit on a token no ancestor paints, so the row gates on the
+// surface actually painted under the text (its nearest opaque ancestor, with a gradient's lightest stop taken as
+// the worst case), and a palette extreme gates only when it IS that surface. That is the rule the T1.3 paired
+// review (row 983, docs/reports/contrast-t1-3-verify-2.11.6.html section 2.2) settled: the footer sits on --bg,
+// not on the lightest token, and a verdict that folded the token in failed a correct page.
 // A reader-set panel contrast moves all of those tokens together; the script measures the page as a fresh browser
-// opens it, which is the condition the audit measured.
+// opens it, which is the condition the audit measured, and --contrast adds the reader stops the review asked for.
 //
 // THE FOUR ROWS. The audit's three pairs (path, helper line, badge) plus a themed project's path: a project can
 // carry a hue (Ctrl+click its title row) and its path is tinted by that hue, so the worst hue is measured on
@@ -31,9 +34,14 @@
 //   node tools/measure-contrast.mjs --json <file>   also write the run record
 //   node tools/measure-contrast.mjs --root <dir>    measure a different checkout (a git archive)
 //   node tools/measure-contrast.mjs --keep          keep the scratch sandbox for inspection
+//   node tools/measure-contrast.mjs --contrast 0,50,100   also measure each Settings > Panel contrast stop,
+//                                                   applied through the page's own slider and read back from
+//                                                   computed style before a row is measured
+//   node tools/measure-contrast.mjs --shots <dir>   also write one tight crop per target per stop
 //
 // Exit codes: 0 every row clears the floor, 1 a row does not, 2 the browser half could not run.
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -59,6 +67,14 @@ export const TARGETS = [
   { key: "badge", label: "deliverables badge", selector: "#deliver-badge", minSize: 0 },
 ];
 export const THEMED_TARGET = { key: "path-themed", label: "project path, themed", selector: "section.project[data-project] .project-head .path", minSize: MIN_PATH_PX };
+// What each crop shows. The path is cropped as its whole head row, because the ink can only be judged against the
+// surface the crop has to include; the helper line and the badge are cropped as themselves.
+export const SHOT_SELECTORS = {
+  path: "section.project[data-project] .project-head[data-toggle-project]",
+  helper: "footer.foot",
+  badge: "#deliver-badge",
+  "path-themed": "section.project.has-hue .project-head[data-toggle-project]",
+};
 
 // ---- the colour maths, exported so a unit test can hold the audit's own numbers to it --------------
 const toChannel = (v) => {
@@ -148,8 +164,9 @@ export function paletteExtremes(palette) {
   return { darkest: rows[0] || null, lightest: rows[rows.length - 1] || null, rows };
 }
 
-// One target's row: its ink against the surface it paints on, the darkest background and the lightest one, and
-// whether the worst of the three clears the floor at the size the row needs.
+// One target's row: its ink against the surface it paints on, and the palette's darkest and lightest backgrounds
+// reported beside it. The verdict gates on the pair under the text: a palette extreme gates only when it is that
+// surface, because an element cannot sit on a token no ancestor paints.
 export function judgeTarget(target, extremes) {
   if (!target.found) return { key: target.key, label: target.label, found: false };
   const ink = parseColor(target.color);
@@ -158,16 +175,24 @@ export function judgeTarget(target, extremes) {
   // An element that paints its own opaque fill keeps the same pair whatever the panel behind it is: the panel's
   // darkest and lightest backgrounds cannot show through it, so all three columns report that fill.
   const over = (extreme) => (own && own.self ? own.colour : extreme && extreme.colour);
+  const ownHex = own && own.colour ? hexOf(own.colour) : null;
   const pairs = [
     { key: "own", label: own ? (own.kind === "gradient" ? `gradient stop of ${own.from}` : own.from) : "no opaque surface", colour: own && own.colour },
     { key: "darkest", label: extremes.darkest ? extremes.darkest.name : "darkest", colour: over(extremes.darkest) },
     { key: "lightest", label: extremes.lightest ? extremes.lightest.name : "lightest", colour: over(extremes.lightest) },
-  ].map((pair) => ({
-    ...pair,
-    hex: pair.colour ? hexOf(pair.colour) : null,
-    ratio: pair.colour ? round2(contrastRatio(ink, pair.colour)) : null,
-  }));
-  const worst = Math.min(...pairs.filter((p) => p.ratio !== null).map((p) => p.ratio));
+  ].map((pair) => {
+    const hex = pair.colour ? hexOf(pair.colour) : null;
+    return {
+      ...pair,
+      hex,
+      ratio: pair.colour ? round2(contrastRatio(ink, pair.colour)) : null,
+      // `under` is the one flag the verdict reads: the own pair always gates, a palette column only when its hex is
+      // the surface actually painted under the text.
+      under: pair.key === "own" ? Boolean(own) : Boolean(own && hex && hex === ownHex),
+    };
+  });
+  const gating = pairs.filter((p) => p.under && p.ratio !== null);
+  const worst = gating.length ? Math.min(...gating.map((p) => p.ratio)) : null;
   return {
     key: target.key,
     label: target.label,
@@ -179,7 +204,7 @@ export function judgeTarget(target, extremes) {
     selfPainted: Boolean(own && own.self),
     pairs,
     worst,
-    passesColour: worst >= FLOOR,
+    passesColour: worst !== null && worst >= FLOOR,
     passesSize: !target.minSize || target.fontSize >= target.minSize,
   };
 }
@@ -287,12 +312,66 @@ function printRows(rows) {
     const own = row.pairs.find((p) => p.key === "own");
     const darkest = row.pairs.find((p) => p.key === "darkest");
     const lightest = row.pairs.find((p) => p.key === "lightest");
+    const mark = (pair) => (pair && pair.under ? "*" : "");
     const verdict = row.passesColour && row.passesSize ? "PASS" : `FAIL${row.passesColour ? "" : " colour"}${row.passesSize ? "" : " size"}`;
     say(
-      `${pad(row.label, 30)} ${pad(`${row.size}px`, 8)} ${pad(row.ink, 9)} ${pad(own ? own.label : "-", 34)} ${pad(own ? own.ratio : "-", 6)} ` +
-        `${pad(darkest ? darkest.hex : "-", 9)} ${pad(darkest ? darkest.ratio : "-", 6)} ${pad(lightest ? lightest.hex : "-", 9)} ${pad(lightest ? lightest.ratio : "-", 6)} ${verdict}`,
+      `${pad(row.label, 30)} ${pad(`${row.size}px`, 8)} ${pad(row.ink, 9)} ${pad(own ? `${own.label}${mark(own)}` : "-", 34)} ${pad(own ? own.ratio : "-", 6)} ` +
+        `${pad(darkest ? `${darkest.hex}${mark(darkest)}` : "-", 9)} ${pad(darkest ? darkest.ratio : "-", 6)} ${pad(lightest ? `${lightest.hex}${mark(lightest)}` : "-", 9)} ${pad(lightest ? `${lightest.ratio}${mark(lightest)}` : "-", 6)} ${verdict}`,
     );
   }
+  say("* the pair under the text: it decides the verdict. An unstarred hex is a palette extreme the element cannot sit on, reported for reading and not folded into the row.");
+}
+
+// One Settings > Panel contrast stop, applied the way the reader applies it: the slider's own input event, which
+// calls applyContrast and saves the value. The read-back is the proof the state applied: the slider, the label, the
+// stored key and the computed tokens the row will be judged against.
+async function applyContrastStop(page, pct) {
+  return page.evaluate((asked) => {
+    const input = document.getElementById("contrast");
+    if (!input) return { applied: false, asked, reason: "the page has no #contrast control" };
+    input.value = String(asked);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const root = getComputedStyle(document.documentElement);
+    const label = document.getElementById("contrast-pct");
+    let stored = null;
+    try {
+      stored = localStorage.getItem("wtgui.contrast");
+    } catch {
+      /* private mode */
+    }
+    const tokens = {};
+    for (const name of ["--panel-2", "--bg", "--path-ink", "--dimmer", "--dim"]) tokens[name] = root.getPropertyValue(name).trim();
+    return { applied: true, asked, slider: Number(input.value), label: label ? label.textContent.trim() : null, stored, tokens };
+  }, pct);
+}
+
+// One tight crop per target at the current state: the element's box plus 10px of padding, at the page's device
+// scale factor of 1 so a CSS pixel is a raster pixel. The rect is read AFTER the scroll, because a box measured
+// before it is stale.
+async function captureTargets(page, dir, stop, keys) {
+  const shots = [];
+  for (const key of keys) {
+    const selector = SHOT_SELECTORS[key];
+    const box = await page.evaluate((sel) => {
+      const el = Array.from(document.querySelectorAll(sel)).find((node) => node.getClientRects().length > 0);
+      if (!el) return null;
+      el.scrollIntoView({ block: "center", inline: "nearest" });
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return null;
+      return { x: r.left, y: r.top, width: r.width, height: r.height };
+    }, selector);
+    if (!box) continue;
+    const clip = {
+      x: Math.max(0, Math.round(box.x) - 10),
+      y: Math.max(0, Math.round(box.y) - 10),
+      width: Math.round(box.width) + 20,
+      height: Math.round(box.height) + 20,
+    };
+    const file = path.join(dir, `${stop === null ? "default" : `c${stop}`}-${key}.png`);
+    writeFileSync(file, await page.screenshot({ clip }));
+    shots.push(file.replace(/\\/g, "/"));
+  }
+  return shots;
 }
 
 async function main() {
@@ -304,6 +383,12 @@ async function main() {
   const rootOverride = opt("--root", null);
   const serveRoot = rootOverride ? path.resolve(rootOverride) : ROOT;
   const jsonOut = opt("--json", null);
+  const shotsOpt = opt("--shots", null);
+  const shotsDir = shotsOpt ? path.resolve(shotsOpt) : null;
+  const stopList = String(opt("--contrast", "") || "")
+    .split(",")
+    .map((v) => Number(v.trim()))
+    .filter((v) => Number.isFinite(v) && v >= 0 && v <= 100);
   const keep = flag("--keep");
   let head = "no git";
   try {
@@ -311,6 +396,7 @@ async function main() {
   } catch {
     /* a git archive has no .git, and the run is still a measurement of that tree */
   }
+  if (shotsDir) await mkdir(shotsDir, { recursive: true });
   const sandbox = await mkdtemp(path.join(os.tmpdir(), "wag-contrast-"));
   await seedProject(sandbox);
   const deliverablesFile = await seedDeliverable(sandbox);
@@ -326,19 +412,46 @@ async function main() {
   try {
     const measured = await withBrowser(
       async ({ page }) => {
-        await openPage(page, panel.base, { selector: "section.project[data-project]" });
-        await page.waitForSelector("section.project[data-project] .project-head .path", { timeout: 15_000 });
-        await page.waitForSelector("#deliver-badge", { timeout: 15_000 });
+        const openBoard = async () => {
+          await openPage(page, panel.base, { selector: "section.project[data-project]" });
+          await page.waitForSelector("section.project[data-project] .project-head .path", { timeout: 15_000 });
+          await page.waitForSelector("#deliver-badge", { timeout: 15_000 });
+        };
+        const setHue = async (on) => {
+          await page.evaluate(
+            ([key, hue]) => (hue === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify({ ContrastDemo: hue }))),
+            ["wm.projectHues", on ? THEMED_HUE : null],
+          );
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.waitForSelector(on ? "section.project.has-hue" : "section.project[data-project]", { timeout: 15_000 });
+          await page.waitForSelector(".project-head .path", { timeout: 15_000 });
+        };
+        await openBoard();
         const plain = await page.evaluate(pageProbe, { tokens: PANEL_TOKENS, targets: TARGETS });
-        await page.evaluate(
-          ([key, hue]) => localStorage.setItem(key, JSON.stringify({ ContrastDemo: hue })),
-          ["wm.projectHues", THEMED_HUE],
-        );
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await page.waitForSelector("section.project.has-hue", { timeout: 15_000 });
-        await page.waitForSelector(".project-head .path", { timeout: 15_000 });
+        const defaultShots = shotsDir ? await captureTargets(page, shotsDir, null, ["path", "helper", "badge"]) : [];
+        await setHue(true);
         const themed = await page.evaluate(pageProbe, { tokens: PANEL_TOKENS, targets: [THEMED_TARGET] });
-        return { plain, themed };
+        const themedShots = shotsDir ? await captureTargets(page, shotsDir, "themed", ["path-themed"]) : [];
+        // The stops are measured on the plain board, so the hue set for the themed row is cleared first. Each stop
+        // is applied through the slider and read back; the themed row follows at the same stop, as a boundary.
+        const stops = [];
+        if (stopList.length) {
+          await setHue(false);
+          for (const pct of stopList) {
+            const state = await applyContrastStop(page, pct);
+            const probe = await page.evaluate(pageProbe, { tokens: PANEL_TOKENS, targets: TARGETS });
+            const shots = shotsDir ? await captureTargets(page, shotsDir, pct, ["path", "helper", "badge"]) : [];
+            stops.push({ ...state, palette: probe.palette, targets: probe.targets, shots });
+          }
+          await setHue(true);
+          for (const stop of stops) {
+            const state = await applyContrastStop(page, stop.asked);
+            const probe = await page.evaluate(pageProbe, { tokens: PANEL_TOKENS, targets: [THEMED_TARGET] });
+            const shots = shotsDir ? await captureTargets(page, shotsDir, stop.asked, ["path-themed"]) : [];
+            stop.themed = { ...state, targets: probe.targets, shots };
+          }
+        }
+        return { plain, themed, defaultShots, themedShots, stops };
       },
       { playwright, viewport: { width: 1440, height: 950 } },
     );
@@ -369,10 +482,60 @@ async function main() {
       say(`${passed} of ${rows.length} rows clear ${FLOOR}:1 at or above their size floor.`);
     }
 
+    // The stops: one table per Settings > Panel contrast value, judged against the palette that value paints.
+    const stopRecords = [];
+    const stopFailed = [];
+    for (const stop of measured.stops || []) {
+      const stopExtremes = paletteExtremes(stop.palette);
+      const stopRows = stop.targets.map((t) => judgeTarget(t, stopExtremes));
+      const themedRows = stop.themed && stop.themed.targets[0] ? [judgeTarget({ ...stop.themed.targets[0], minSize: THEMED_TARGET.minSize }, stopExtremes)] : [];
+      say();
+      say(
+        `contrast ${stop.asked}%   slider ${stop.slider}   label ${stop.label}   stored ${stop.stored}   ` +
+          `--panel-2 ${stop.tokens["--panel-2"]}   --path-ink ${stop.tokens["--path-ink"] || "(unset)"}`,
+      );
+      if (!stop.applied) say(`NOT APPLIED: ${stop.reason || "the slider did not take the value"}`);
+      printRows([...stopRows, ...themedRows]);
+      const bad = [...stopRows, ...themedRows].filter((r) => !r.found || r.unreadable || !r.passesColour || !r.passesSize);
+      const ok = stopRows.length + themedRows.length - bad.length;
+      if (bad.length) {
+        say(`${ok} of ${stopRows.length + themedRows.length} rows clear ${FLOOR}:1 at this stop. FAILED: ${bad.map((r) => r.label).join(", ")}`);
+        stopFailed.push(...bad.map((r) => `${stop.asked}% ${r.label}`));
+      } else {
+        say(`${ok} of ${stopRows.length + themedRows.length} rows clear ${FLOOR}:1 at this stop.`);
+      }
+      stopRecords.push({
+        asked: stop.asked,
+        applied: stop.applied,
+        slider: stop.slider,
+        label: stop.label,
+        stored: stop.stored,
+        tokens: stop.tokens,
+        palette: stopExtremes.rows.map(({ name, hex }) => ({ name, hex })),
+        darkest: stopExtremes.darkest ? stopExtremes.darkest.name : null,
+        lightest: stopExtremes.lightest ? stopExtremes.lightest.name : null,
+        rows: stopRows,
+        themedRows,
+        shots: stop.shots,
+        failed: bad.map((r) => r.label),
+      });
+    }
+    if (stopRecords.length) {
+      say();
+      const total = stopRecords.reduce((n, s) => n + s.rows.length, 0);
+      const badStops = stopRecords.filter((s) => s.failed.length);
+      say(
+        badStops.length
+          ? `${badStops.length} of ${stopRecords.length} stops carry a row under ${FLOOR}:1: ${badStops.map((s) => `${s.asked}%`).join(", ")} (${total} plain rows judged).`
+          : `every one of ${stopRecords.length} stops clears ${FLOOR}:1 on its plain rows (${total} rows judged).`,
+      );
+    }
+
     if (jsonOut) {
       const record = {
         what: "T1.3 computed-colour check: path, helper line and deliverables badge",
         root: path.basename(serveRoot),
+        head,
         at: new Date().toISOString(),
         floor: FLOOR,
         minPathPx: MIN_PATH_PX,
@@ -383,12 +546,14 @@ async function main() {
         rows,
         passed,
         failed: failed.map((r) => r.label),
+        shots: [...(measured.defaultShots || []), ...(measured.themedShots || [])],
+        stops: stopRecords,
       };
       await mkdir(path.dirname(path.resolve(jsonOut)), { recursive: true });
       await writeFile(path.resolve(jsonOut), `${JSON.stringify(record, null, 2)}\n`, "utf8");
       say(`record: ${path.resolve(jsonOut).replace(/\\/g, "/")}`);
     }
-    return failed.length ? 1 : 0;
+    return failed.length || stopFailed.length ? 1 : 0;
   } finally {
     await panel.stop().catch(() => {});
     if (!keep) await rm(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }).catch(() => {});
