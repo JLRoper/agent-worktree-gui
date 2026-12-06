@@ -1862,6 +1862,12 @@
 
   function applyAssistant(data) {
     if (!data || typeof data !== "object") return;
+    // THE OWNER COLUMN CAN COME BACK OR GO ON THIS PAYLOAD. It is drawn from `state.assistant.assistants` and the
+    // rows' owners (public/charts.js ownerMatters), and the board's header is built once per full paint: a roster that
+    // changes under a settled board would otherwise repaint the rows with the extra cell and leave the header on the
+    // old set (observed on a reload with a second assistant: 15 cells under 14 headers, and `fitColumns` refuses to
+    // size a table whose header disagrees). One comparison here, and the board repaints whole when the answer moves.
+    const ownerBefore = typeof ownerMatters === "function" ? ownerMatters() : false;
     state.assistant = data;
     // The one-time move of the frame out of this payload and into the panel's own key. Before any paint, so the
     // reader never sees the rail flash where their window was.
@@ -1886,6 +1892,9 @@
     syncSessionTabs();
     for (const rec of sessionRecords()) renderAssistantChat(rec.id);
     if (state.assistantOpen) renderAssistant();
+    // The comparison above, acted on once per flip: the rows and their header are rebuilt together, which is what
+    // keeps the owner column's return from leaving a 15-cell row under a 14-cell header.
+    if (typeof ownerMatters === "function" && ownerMatters() !== ownerBefore && typeof renderAll === "function") renderAll();
     // A reload asked for a task (`#task=<assistant>/<id>`, written by openTaskRef): now that the roster is here, take
     // the reader to it through the same open path a press takes. A hash that names nobody is tried again on the next
     // snapshot, never spent on a guess.

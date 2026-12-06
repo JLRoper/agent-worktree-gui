@@ -154,16 +154,40 @@ function columnPlan(natural, total, cols = CHART_COLUMNS.map((_, i) => i)) {
     // column to its floor left it clipped mid-word while its neighbour sat at its full natural width.
     let over = -spare;
     for (let pass = 0; pass < 4 && over > 0.5; pass += 1) {
+      // A give weight above 1 (Cherry 1.1, Kind 1.2) says "this column reads the same squeezed", not "let it go below
+      // its floor": the per-column take is capped at the slack it actually has, and `applied` is what the next pass
+      // sees, so one overshooting weight can never put a header under its promised label width.
       const room = want.map((w, p) => (fixed[p] ? 0 : Math.max(0, w - COL_MIN[cols[p]]) * COL_GIVE[cols[p]]));
       const avail = sum(room);
       if (!avail) break;
       const take = Math.min(over, avail);
-      for (let p = 0; p < want.length; p += 1) if (room[p]) want[p] -= (room[p] / avail) * take;
-      over -= take;
+      let applied = 0;
+      for (let p = 0; p < want.length; p += 1) {
+        if (!room[p]) continue;
+        const part = Math.min((room[p] / avail) * take, Math.max(0, want[p] - COL_MIN[cols[p]]));
+        want[p] -= part;
+        applied += part;
+      }
+      over -= applied;
+      if (applied <= 0.5) break;
     }
-    // Every column at its floor and still too wide (a very narrow window): scale instead of letting the table grow
-    // past its card, which is the bug `table-layout: fixed` exists to prevent.
-    if (over > 0) {
+    // WHAT IS LEFT IS TAKEN FROM SLACK, NEVER FROM A FLOOR. The weighted passes deliberately stop short of the
+    // floors (a column that reads the same at any width gives up its room first), but four passes of a weight below
+    // 1 leave a fraction of the slack behind, and the old code then scaled EVERY column - including the ones already
+    // at their floors - which is how a header that was promised 109px could still render "AHEA...". `total` is at
+    // least the floors' sum (fitTarget), so zeroing the remaining slack always fits exactly.
+    if (over > 0.5) {
+      const slack = want.map((w, p) => (fixed[p] ? 0 : Math.max(0, w - COL_MIN[cols[p]])));
+      const avail = sum(slack);
+      if (avail > 0) {
+        const take = Math.min(over, avail);
+        for (let p = 0; p < want.length; p += 1) if (slack[p]) want[p] -= (slack[p] / avail) * take;
+        over -= take;
+      }
+    }
+    // Every column at its floor and still too wide (a total below the floors' sum, which fitTarget only reports for
+    // a table with no wrapper at all): scale instead of letting the table grow past its card.
+    if (over > 0.5) {
       const scale = Math.min(1, total / sum(want));
       for (let p = 0; p < want.length; p += 1) want[p] = Math.max(24, Math.floor(want[p] * scale));
     }
@@ -183,24 +207,38 @@ function columnPlan(natural, total, cols = CHART_COLUMNS.map((_, i) => i)) {
 }
 
 // ---- how wide the split is allowed to be, and what happens when there is less room than that ----------------
-// The table's box is the CARD, and the card's box is main's: the chart is planned to the width it is given and never
-// to a floor of its own. That is the whole fix for a table that painted under the docked assistant rail — the plan
-// used to keep a narrow window's floor width inside a card that had just lost 480px to the rail, and a fixed-layout
-// table cannot be narrower than the sum of its column widths, so it ran out of the card and the card clipped it at
-// the rail's edge with no scrollbar to reach the rest. Below the floors the columns now give up their slack and then
-// scale (columnPlan), and the cell text wraps or ellipsizes instead: a chart that fits is worth more than a column
-// at its measured floor.
+// The table's box is the CARD, and the card's box is main's: the chart is planned to the width it is given. That is
+// the fix for a table that painted under the docked assistant rail - the plan used to keep a narrow window's floor
+// width inside a card that had just lost 480px to the rail, and a fixed-layout table cannot be narrower than the sum
+// of its column widths, so it ran out of the card and the card clipped it at the rail's edge with no scrollbar to
+// reach the rest.
 //
-// The only horizontal scroll container on the page is `main` (style.css). Nothing between main and the table may
-// clip or scroll sideways, so an overflow that ever did happen would be reachable there instead of painted under the
-// rail. `fitTarget` therefore reports the card's own width and no scroll mode: `.wt-scroll` is a padded wrapper, not
-// a second scroller.
+// THE FLOORS ARE PROMISES NOW (the 2.6.3 audit, row 980). Every column's floor is the wider of its cell and its
+// HEADER LABEL (public/charts.js CHART_COLUMNS), so a plan that scales the columns below their floors is a plan that
+// clips the words a reader needs: "AHEAD / BEHIND" became "AHEA...". Below the floors the table is therefore no
+// longer squeezed; the wrapper becomes a real horizontal scroller (`is-scroll`) with the table at exactly the sum of
+// its floors, and the scrollbar is how the rest of the row is reached. The card itself still fits the board - the
+// scroller is inside it, not the page - and the horizontal scrollbar is drawn by the page's own scrollbar rules
+// (public/base.css), not by an overlay that fades.
+//
+// The only horizontal scroll container OUTSIDE the cards is still `main` (style.css): nothing between main and the
+// table may clip sideways except this one scroller, and it only exists while the card is narrower than the floors.
 const WT_SCROLL = "wt-scroll";
 
-function fitTarget(table) {
+// The sum of the shown columns' floors, in the order they are drawn. A hidden column takes its floor with it, so a
+// reader who hides the four low-value columns can bring the chart back under the card.
+function columnFloorSum(cols) {
+  return cols.reduce((sum, i) => sum + COL_MIN[i], 0);
+}
+
+function fitTarget(table, cols = CHART_COLUMNS.map((_, i) => i)) {
   const wrap = table.parentElement && table.parentElement.classList.contains(WT_SCROLL) ? table.parentElement : null;
   const box = Math.floor((wrap || table).clientWidth);
-  return { wrap, box, total: box, scroll: false };
+  // `total` is what the table is laid out at: the card's own width while the floors fit, and the floors' sum when
+  // they do not. `box` stays the CARD's width either way, because that is what a spanning row and the scroller see.
+  const floors = columnFloorSum(cols);
+  const total = Math.max(box, floors);
+  return { wrap, box, total, floors, scroll: floors > box };
 }
 
 // Measurements are only good while the cells are: a repaint that changed no text should not pay for a layout.
@@ -236,7 +274,7 @@ function fitColumns(table) {
   if (ths.length !== cols.length) return;
   installColumnGrips(table);
   const tbody = table.tBodies[0];
-  const fit = fitTarget(table);
+  const fit = fitTarget(table, cols);
   if (!fit.total || !tbody) return;
   // Applied BEFORE the "nothing changed" return below: whether the chart scrolls is not a fact about the rows, and
   // a phone rotating changes the answer with every cell staying exactly as it was.
@@ -244,6 +282,13 @@ function fitColumns(table) {
   const sig = columnSignature(tbody);
   if (columnSigs.get(table) === sig && ths[0].style.width) return;
   columnSigs.set(table, sig);
+  // In the scroller the plan IS the floors: the table is exactly as wide as their sum, every header keeps its whole
+  // label, and the natural widths are never measured (a table with an inline min-width would measure its clone at that
+  // min-width, and a natural width above a floor could hand that column slack the card cannot pay for).
+  if (fit.scroll) {
+    applyColumnWidths(table, cols.map((i) => COL_MIN[i]));
+    return;
+  }
   applyColumnWidths(table, columnPlan(naturalColumnWidths(table), fit.total, cols));
 }
 
