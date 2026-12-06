@@ -334,8 +334,8 @@ async function main() {
     await withBrowser(
       async ({ page, pageErrors }) => {
         // The Unattached agents card ships MINIMIZED (row 416: FIXED_DEFAULT_COLLAPSED in public/app.js) and every console
-        // here lives in it. Open it the way a reader does - a press on the card's own head, which records the choice
-        // (`wm.fixedChosen`), so the reload in step 8 finds it open again instead of waiting for a hidden console.
+        // here lives in it. Open it the way a reader does, a press on the card's own head. That press is a VISIT, not a
+        // stored choice (row 993): the reload in step 8 finds the card folded, so the gate reopens it there.
         await openPage(page, panel.base, { selector: "#agents" });
         await page.waitForFunction(() => typeof state !== "undefined", null, { timeout: 30_000 });
         await page.evaluate(() => {
@@ -576,6 +576,13 @@ async function main() {
         //         and a click in its own text is still not a resize
         {
           await page.reload({ waitUntil: "domcontentloaded" });
+          // Row 993: the card is folded on a fresh document, so open it with the reader's own press before the console
+          // is read.
+          await page.evaluate(() => {
+            if (document.getElementById("agents")?.classList.contains("fixed-collapsed")) {
+              document.querySelector('[data-toggle-fixed="agents"]')?.click();
+            }
+          });
           await page.waitForSelector(`.job[data-thread="${LONG}"] pre.job-out`, { state: "visible", timeout: 20_000 });
           const before = await show(page, LONG);
           check(near(before.h, chosen, 1) && near(parseFloat(before.inlineH), chosen, 1),
