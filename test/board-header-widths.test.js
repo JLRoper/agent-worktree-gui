@@ -42,8 +42,9 @@ const page = new Function(
 );
 
 // Measured by tools/verify-board-header.mjs on the 1440 board (label width + the 20px of cell padding). The Verdict
-// floor is not its label's: it is the "UNMERGED (1 commit)" chip's 147px plus the cell's insets, because a clipped
-// state label was half of the audit's finding.
+// floor is not its label's: it is the widest real count's chip - "UNMERGED (99 commits)" plus its roll-up marker - at
+// a 162px border box against the cell's 22px of insets, so 186 with two pixels of cushion (row 1007). A floor that
+// clipped a state label was the audit's finding; a floor that fit the words and cut the marker was the next one.
 const HEADER_NEEDS = {
   name: 77,
   reviewedExtra: 119,
@@ -58,7 +59,7 @@ const HEADER_NEEDS = {
   life: 41,
   nextread: 79,
   kind: 47,
-  verdict: 176,
+  verdict: 186,
   actions: 0,
 };
 
@@ -151,4 +152,23 @@ test("the header's panel carries the strip's three groups, and a button that say
   assert.match(btn, /aria-expanded="false"/);
   assert.match(btn, /aria-label="what the chart's marks mean"/);
   assert.equal((btn.match(/<button/g) || []).length, 1);
+});
+
+// ---- 4: the verdict chip's marker is a fixed item, never the part the ellipsis takes -----------------
+// The browser half is tools/verify-board-header.mjs and docs/reports/verdict-floor-2026-12-06/verify.mjs (the chip
+// at 1, 2, 5, 12 and 99 commits). What can be pinned without a browser is the LAYOUT DECISION: the words are the one
+// flex item that may shrink and ellipsize, and the marker is `flex 0 0 auto`, so no count can push it out of the
+// chip. A later edit that puts the chip back to one inline-block line re-creates the defect silently - the words
+// would still fit and only the marker would vanish - which is why this reads the sheet and the markup rather than
+// trusting the numbers.
+const mergeJs = lf("../public/board/merge.js");
+const sheet = lf("../public/board-table.css");
+
+test("the UNMERGED chip wraps its words and keeps the roll-up marker as a fixed sibling", () => {
+  const region = sliceRegion(mergeJs, "merge control");
+  assert.match(region, /function wordsHtml\(html\) \{\s*return `<span class="badge-words">\$\{html\}<\/span>`;/, "the chip's words are the badge-words span");
+  assert.match(region, /\$\{wordsHtml\(text\)\}<span class="merge-glyph"/, "the words span is followed by the marker, never the other way round");
+  assert.match(sheet, /td\.verdict \.badge\.merge-start \{[^}]*display: inline-flex;/, "the pressable chip is a flex row");
+  assert.match(sheet, /\.badge\.merge-start \.badge-words \{[^}]*min-width: 0;[^}]*overflow: hidden;/, "the words are the item that shrinks");
+  assert.match(sheet, /\.merge-glyph \{[^}]*flex: 0 0 auto;/, "the marker never shrinks");
 });

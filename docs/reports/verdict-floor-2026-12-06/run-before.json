@@ -1,0 +1,675 @@
+{
+ "label": "before",
+ "build": {
+  "version": "2.11.6",
+  "commit": "f51e7bab"
+ },
+ "measuredAt": "2026-12-06T20:39:29.577Z",
+ "scratch": "%TEMP%/wag/76027a7d",
+ "counts": [
+  1,
+  2,
+  5,
+  12,
+  99
+ ],
+ "checks": [
+  {
+   "ok": true,
+   "label": "the scratch panel serves the checkout's version",
+   "detail": "2.11.6 (checkout 2.11.6)"
+  },
+  {
+   "ok": true,
+   "label": "the measurement window is 1440 wide",
+   "detail": "1440x950"
+  },
+  {
+   "ok": true,
+   "label": "the assistant float is closed",
+   "detail": "{\"hidden\":true,\"display\":\"none\",\"width\":0,\"height\":0}"
+  },
+  {
+   "ok": true,
+   "label": "the page itself does not scroll sideways",
+   "detail": "1440 in 1440"
+  },
+  {
+   "ok": true,
+   "label": "the board paints at least one row per seeded count",
+   "detail": "7 rows for 6 counts"
+  },
+  {
+   "ok": true,
+   "label": "the Verdict header reads whole",
+   "detail": "Verdict 176/176"
+  },
+  {
+   "ok": true,
+   "label": "the Verdict label fits inside its cell padding",
+   "detail": "156 for 44.5"
+  },
+  {
+   "ok": true,
+   "label": "1440: UNMERGED (1 commit) reads whole",
+   "detail": "147/147"
+  },
+  {
+   "ok": true,
+   "label": "1440: UNMERGED (1 commit) keeps its roll-up marker inside the chip",
+   "detail": "marker 9.5x15 at 1467.4, inside the content box"
+  },
+  {
+   "ok": true,
+   "label": "1440: UNMERGED (1 commit)'s words read whole, no ellipsis in them",
+   "detail": "115.9 in 115.5"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (2 commits) reads whole",
+   "detail": "152/154 (cut by 2px)"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (2 commits) keeps its roll-up marker inside the chip",
+   "detail": "marker 9.5x15 at 1473.8, over by 1.8px"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (2 commits)'s words read whole, no ellipsis in them",
+   "detail": "122.3 in 120.5"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (5 commits) reads whole",
+   "detail": "152/154 (cut by 2px)"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (5 commits) keeps its roll-up marker inside the chip",
+   "detail": "marker 9.5x15 at 1473.8, over by 1.8px"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (5 commits)'s words read whole, no ellipsis in them",
+   "detail": "122.3 in 120.5"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (12 commits) reads whole",
+   "detail": "152/158 (cut by 6px)"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (12 commits) keeps its roll-up marker inside the chip",
+   "detail": "marker 9.5x15 at 1478.2, over by 6.2px"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (12 commits)'s words read whole, no ellipsis in them",
+   "detail": "126.7 in 120.5"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (99 commits) reads whole",
+   "detail": "152/160 (cut by 8px)"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (99 commits) keeps its roll-up marker inside the chip",
+   "detail": "marker 9.5x15 at 1480, over by 8px"
+  },
+  {
+   "ok": false,
+   "label": "1440: UNMERGED (99 commits)'s words read whole, no ellipsis in them",
+   "detail": "128.5 in 120.5"
+  },
+  {
+   "ok": false,
+   "label": "every measured count reads whole with its marker, largest included",
+   "detail": "1: 147/147 \u00b7 2: 152/154 marker CUT \u00b7 5: 152/154 marker CUT \u00b7 12: 152/158 marker CUT \u00b7 99: 152/160 marker CUT \u00b7 worst UNMERGED (99 commits)\u21e5 cut by 8px"
+  },
+  {
+   "ok": false,
+   "label": "a 100-commit count past the floor ellipsizes its words",
+   "detail": "ink null in a nullpx slot"
+  },
+  {
+   "ok": false,
+   "label": "a 100-commit count past the floor keeps its roll-up marker",
+   "detail": "marker 9.5x15 at 1484.3, inside the content box"
+  }
+ ],
+ "panel": {
+  "port": 53158,
+  "base": "http://127.0.0.1:53158",
+  "pid": 13248,
+  "sandbox": "%TEMP%/wag/76027a7d",
+  "servedVersion": "2.11.6"
+ },
+ "at1440": {
+  "viewport": {
+   "w": 1440,
+   "h": 950,
+   "dpr": 1
+  },
+  "doc": {
+   "scrollWidth": 1440,
+   "clientWidth": 1440
+  },
+  "assistant": {
+   "hidden": true,
+   "display": "none",
+   "width": 0,
+   "height": 0
+  },
+  "wrap": {
+   "clientW": 1324,
+   "scrollW": 1522,
+   "scrollLeft": 0,
+   "overflowX": "auto",
+   "isScroll": true
+  },
+  "table": {
+   "width": 1522,
+   "minWidth": "1522px"
+  },
+  "verdictHeader": {
+   "clientW": 176,
+   "scrollW": 176,
+   "label": "Verdict",
+   "labelW": 44.5,
+   "padL": 10,
+   "padR": 10
+  },
+  "rows": [
+   {
+    "name": "\u25b6verdict-repo\ud83d\udd13",
+    "text": "ON MAIN",
+    "words": "ON MAIN",
+    "wordsW": 49,
+    "wordsSlot": 49,
+    "wordsSlotW": null,
+    "inkW": null,
+    "wordsCut": null,
+    "display": "inline-block",
+    "clientW": 65,
+    "scrollW": 65,
+    "boxW": 67,
+    "whole": true,
+    "overBy": 0,
+    "padL": 8,
+    "padR": 8,
+    "hasTitle": true,
+    "marker": null,
+    "cell": {
+     "clientW": 176,
+     "boxW": 176,
+     "padL": 12,
+     "padR": 10
+    },
+    "offered": {
+     "contentW": 49,
+     "chipBoxW": 67,
+     "headroom": -9
+    }
+   },
+   {
+    "name": "\u25b6unmerged-05-aaaa05\u270e\ud83d\udd13\u2205\u25c7",
+    "text": "UNMERGED (5 commits)\u21e5",
+    "words": "UNMERGED (5 commits)",
+    "wordsW": 122.3,
+    "wordsSlot": 120.5,
+    "wordsSlotW": null,
+    "inkW": null,
+    "wordsCut": null,
+    "display": "inline-block",
+    "clientW": 152,
+    "scrollW": 154,
+    "boxW": 154,
+    "whole": false,
+    "overBy": 2,
+    "padL": 8,
+    "padR": 8,
+    "hasTitle": true,
+    "marker": {
+     "box": {
+      "x": 1464.3,
+      "w": 9.5,
+      "h": 15
+     },
+     "right": 1473.8,
+     "marginLeft": 6,
+     "inside": false,
+     "overBy": 1.8
+    },
+    "cell": {
+     "clientW": 176,
+     "boxW": 176,
+     "padL": 12,
+     "padR": 10
+    },
+    "offered": {
+     "contentW": 136,
+     "chipBoxW": 154,
+     "headroom": -1.8
+    }
+   },
+   {
+    "name": "\u25b6unmerged-01-aaaa01\u270e\ud83d\udd13\u2205\u25c7",
+    "text": "UNMERGED (1 commit)\u21e5",
+    "words": "UNMERGED (1 commit)",
+    "wordsW": 115.9,
+    "wordsSlot": 115.5,
+    "wordsSlotW": null,
+    "inkW": null,
+    "wordsCut": null,
+    "display": "inline-block",
+    "clientW": 147,
+    "scrollW": 147,
+    "boxW": 149.4,
+    "whole": true,
+    "overBy": 0,
+    "padL": 8,
+    "padR": 8,
+    "hasTitle": true,
+    "marker": {
+     "box": {
+      "x": 1457.9,
+      "w": 9.5,
+      "h": 15
+     },
+     "right": 1467.4,
+     "marginLeft": 6,
+     "inside": true,
+     "overBy": 0
+    },
+    "cell": {
+     "clientW": 176,
+     "boxW": 176,
+     "padL": 12,
+     "padR": 10
+    },
+    "offered": {
+     "contentW": 131.4,
+     "chipBoxW": 149.4,
+     "headroom": 0
+    }
+   },
+   {
+    "name": "\u25b6unmerged-02-aaaa02\u270e\ud83d\udd13\u2205",
+    "text": "UNMERGED (2 commits)\u21e5",
+    "words": "UNMERGED (2 commits)",
+    "wordsW": 122.3,
+    "wordsSlot": 120.5,
+    "wordsSlotW": null,
+    "inkW": null,
+    "wordsCut": null,
+    "display": "inline-block",
+    "clientW": 152,
+    "scrollW": 154,
+    "boxW": 154,
+    "whole": false,
+    "overBy": 2,
+    "padL": 8,
+    "padR": 8,
+    "hasTitle": true,
+    "marker": {
+     "box": {
+      "x": 1464.3,
+      "w": 9.5,
+      "h": 15
+     },
+     "right": 1473.8,
+     "marginLeft": 6,
+     "inside": false,
+     "overBy": 1.8
+    },
+    "cell": {
+     "clientW": 176,
+     "boxW": 176,
+     "padL": 12,
+     "padR": 10
+    },
+    "offered": {
+     "contentW": 136,
+     "chipBoxW": 154,
+     "headroom": -1.8
+    }
+   },
+   {
+    "name": "\u25b6unmerged-100-aaaa100\u270e\ud83d\udd13\u2205\u25c7",
+    "text": "UNMERGED (100 commits)\u21e5",
+    "words": "UNMERGED (100 commits)",
+    "wordsW": 132.8,
+    "wordsSlot": 120.5,
+    "wordsSlotW": null,
+    "inkW": null,
+    "wordsCut": null,
+    "display": "inline-block",
+    "clientW": 152,
+    "scrollW": 164,
+    "boxW": 154,
+    "whole": false,
+    "overBy": 12,
+    "padL": 8,
+    "padR": 8,
+    "hasTitle": true,
+    "marker": {
+     "box": {
+      "x": 1474.8,
+      "w": 9.5,
+      "h": 15
+     },
+     "right": 1484.3,
+     "marginLeft": 6,
+     "inside": false,
+     "overBy": 12.3
+    },
+    "cell": {
+     "clientW": 176,
+     "boxW": 176,
+     "padL": 12,
+     "padR": 10
+    },
+    "offered": {
+     "contentW": 136,
+     "chipBoxW": 154,
+     "headroom": -12.3
+    }
+   },
+   {
+    "name": "\u25b6unmerged-99-aaaa99\u270e\ud83d\udd13\u2205",
+    "text": "UNMERGED (99 commits)\u21e5",
+    "words": "UNMERGED (99 commits)",
+    "wordsW": 128.5,
+    "wordsSlot": 120.5,
+    "wordsSlotW": null,
+    "inkW": null,
+    "wordsCut": null,
+    "display": "inline-block",
+    "clientW": 152,
+    "scrollW": 160,
+    "boxW": 154,
+    "whole": false,
+    "overBy": 8,
+    "padL": 8,
+    "padR": 8,
+    "hasTitle": true,
+    "marker": {
+     "box": {
+      "x": 1470.5,
+      "w": 9.5,
+      "h": 15
+     },
+     "right": 1480,
+     "marginLeft": 6,
+     "inside": false,
+     "overBy": 8
+    },
+    "cell": {
+     "clientW": 176,
+     "boxW": 176,
+     "padL": 12,
+     "padR": 10
+    },
+    "offered": {
+     "contentW": 136,
+     "chipBoxW": 154,
+     "headroom": -8
+    }
+   },
+   {
+    "name": "\u25b6unmerged-12-aaaa12\u270e\ud83d\udd13\u2205",
+    "text": "UNMERGED (12 commits)\u21e5",
+    "words": "UNMERGED (12 commits)",
+    "wordsW": 126.7,
+    "wordsSlot": 120.5,
+    "wordsSlotW": null,
+    "inkW": null,
+    "wordsCut": null,
+    "display": "inline-block",
+    "clientW": 152,
+    "scrollW": 158,
+    "boxW": 154,
+    "whole": false,
+    "overBy": 6,
+    "padL": 8,
+    "padR": 8,
+    "hasTitle": true,
+    "marker": {
+     "box": {
+      "x": 1468.7,
+      "w": 9.5,
+      "h": 15
+     },
+     "right": 1478.2,
+     "marginLeft": 6,
+     "inside": false,
+     "overBy": 6.2
+    },
+    "cell": {
+     "clientW": 176,
+     "boxW": 176,
+     "padL": 12,
+     "padR": 10
+    },
+    "offered": {
+     "contentW": 136,
+     "chipBoxW": 154,
+     "headroom": -6.2
+    }
+   }
+  ]
+ },
+ "pageErrors": [],
+ "verdictFloorPx": 176,
+ "measured": [
+  {
+   "count": 1,
+   "text": "UNMERGED (1 commit)\u21e5",
+   "whole": true,
+   "clientW": 147,
+   "scrollW": 147,
+   "overBy": 0,
+   "wordsW": 115.9,
+   "wordsSlot": 115.5,
+   "wordsSlotW": null,
+   "inkW": null,
+   "wordsCut": null,
+   "display": "inline-block",
+   "marker": {
+    "box": {
+     "x": 1457.9,
+     "w": 9.5,
+     "h": 15
+    },
+    "right": 1467.4,
+    "marginLeft": 6,
+    "inside": true,
+    "overBy": 0
+   },
+   "cell": {
+    "clientW": 176,
+    "boxW": 176,
+    "padL": 12,
+    "padR": 10
+   },
+   "offered": {
+    "contentW": 131.4,
+    "chipBoxW": 149.4,
+    "headroom": 0
+   }
+  },
+  {
+   "count": 2,
+   "text": "UNMERGED (2 commits)\u21e5",
+   "whole": false,
+   "clientW": 152,
+   "scrollW": 154,
+   "overBy": 2,
+   "wordsW": 122.3,
+   "wordsSlot": 120.5,
+   "wordsSlotW": null,
+   "inkW": null,
+   "wordsCut": null,
+   "display": "inline-block",
+   "marker": {
+    "box": {
+     "x": 1464.3,
+     "w": 9.5,
+     "h": 15
+    },
+    "right": 1473.8,
+    "marginLeft": 6,
+    "inside": false,
+    "overBy": 1.8
+   },
+   "cell": {
+    "clientW": 176,
+    "boxW": 176,
+    "padL": 12,
+    "padR": 10
+   },
+   "offered": {
+    "contentW": 136,
+    "chipBoxW": 154,
+    "headroom": -1.8
+   }
+  },
+  {
+   "count": 5,
+   "text": "UNMERGED (5 commits)\u21e5",
+   "whole": false,
+   "clientW": 152,
+   "scrollW": 154,
+   "overBy": 2,
+   "wordsW": 122.3,
+   "wordsSlot": 120.5,
+   "wordsSlotW": null,
+   "inkW": null,
+   "wordsCut": null,
+   "display": "inline-block",
+   "marker": {
+    "box": {
+     "x": 1464.3,
+     "w": 9.5,
+     "h": 15
+    },
+    "right": 1473.8,
+    "marginLeft": 6,
+    "inside": false,
+    "overBy": 1.8
+   },
+   "cell": {
+    "clientW": 176,
+    "boxW": 176,
+    "padL": 12,
+    "padR": 10
+   },
+   "offered": {
+    "contentW": 136,
+    "chipBoxW": 154,
+    "headroom": -1.8
+   }
+  },
+  {
+   "count": 12,
+   "text": "UNMERGED (12 commits)\u21e5",
+   "whole": false,
+   "clientW": 152,
+   "scrollW": 158,
+   "overBy": 6,
+   "wordsW": 126.7,
+   "wordsSlot": 120.5,
+   "wordsSlotW": null,
+   "inkW": null,
+   "wordsCut": null,
+   "display": "inline-block",
+   "marker": {
+    "box": {
+     "x": 1468.7,
+     "w": 9.5,
+     "h": 15
+    },
+    "right": 1478.2,
+    "marginLeft": 6,
+    "inside": false,
+    "overBy": 6.2
+   },
+   "cell": {
+    "clientW": 176,
+    "boxW": 176,
+    "padL": 12,
+    "padR": 10
+   },
+   "offered": {
+    "contentW": 136,
+    "chipBoxW": 154,
+    "headroom": -6.2
+   }
+  },
+  {
+   "count": 99,
+   "text": "UNMERGED (99 commits)\u21e5",
+   "whole": false,
+   "clientW": 152,
+   "scrollW": 160,
+   "overBy": 8,
+   "wordsW": 128.5,
+   "wordsSlot": 120.5,
+   "wordsSlotW": null,
+   "inkW": null,
+   "wordsCut": null,
+   "display": "inline-block",
+   "marker": {
+    "box": {
+     "x": 1470.5,
+     "w": 9.5,
+     "h": 15
+    },
+    "right": 1480,
+    "marginLeft": 6,
+    "inside": false,
+    "overBy": 8
+   },
+   "cell": {
+    "clientW": 176,
+    "boxW": 176,
+    "padL": 12,
+    "padR": 10
+   },
+   "offered": {
+    "contentW": 136,
+    "chipBoxW": 154,
+    "headroom": -8
+   }
+  }
+ ],
+ "beyond": {
+  "count": 100,
+  "text": "UNMERGED (100 commits)\u21e5",
+  "clientW": 152,
+  "scrollW": 164,
+  "wordsCut": null,
+  "inkW": null,
+  "wordsSlotW": null,
+  "marker": {
+   "box": {
+    "x": 1474.8,
+    "w": 9.5,
+    "h": 15
+   },
+   "right": 1484.3,
+   "marginLeft": 6,
+   "inside": false,
+   "overBy": 12.3
+  }
+ },
+ "scrolled": {
+  "scrollLeft": 198,
+  "maxScroll": 198
+ },
+ "failures": 15,
+ "result": "VERDICT-CHIP-RED"
+}

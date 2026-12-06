@@ -20,8 +20,11 @@
 //     div), so the painted bar is proved separately by `--paint`, which launches the full browser with its window
 //     offscreen and asserts the wrapper's offsetHeight - clientHeight is a real bar. The gate without `--paint` asserts
 //     the scroll range and the sheet's own bar rules and says which half it ran.
-//   * THE UNMERGED STATE STILL READS: the row with one commit ahead of main carries a chip whose clientWidth holds
-//     its scrollWidth (or, where the count is longer than the floor, the chip's own title carries the state).
+//   * THE UNMERGED CHIP READS AT EVERY REAL COUNT: 1, 2, 5, 12 and 99 commits ahead of main, each chip's clientWidth
+//     holds its scrollWidth and its 9.5px roll-up marker sits inside the chip's content box. Row 1007 measured the
+//     seam this replaces: one commit read whole, and from two digits up the words fit while the cell's ellipsis took
+//     the marker - a pressable chip that no longer said it was pressable. A sixth tree at 100 commits is past the
+//     widest real count: there the words ellipsize and the marker stays, which is the flex layout's whole point.
 //   * THE GLOSSARY IS BEHIND A ? IN THE HEADER: the first column's label carries the control, it opens the strip's
 //     three groups, Escape closes it and returns the caret, an outside press closes it, and a board repaint re-anchors
 //     an open panel onto the rebuilt button.
@@ -58,7 +61,12 @@ const commit = (where, message) => {
   return git(where, ["-c", "user.name=verify", "-c", "user.email=verify@localhost", "commit", "-q", "-m", message], { env: gitEnv });
 };
 
-// ---- the sandbox: a main row, a one-commit UNMERGED tree, and a turnover parent -------------------------------
+// ---- the sandbox: a main row, the UNMERGED chip at every real count, and a turnover parent ----------------------
+// The chip's counts are 1, 2, 5, 12 and 99: one digit, two digits, and the widest two-digit count the board can
+// carry. Row 1007 measured each one - the chip read whole at 1 commit and lost its trailing roll-up marker at every
+// count of two digits and up - so the gate carries all five counts rather than the one-commit case alone. A sixth
+// tree at 100 commits is past the widest real count on purpose: it proves the layout (the words give way, the marker
+// does not) rather than the floor.
 const dir = path.join(ROOT, ".worktrees", ".board-header-sandbox");
 rmSync(dir, { recursive: true, force: true });
 const repos = path.join(dir, "repos");
@@ -68,10 +76,17 @@ mkdirSync(shotsDir, { recursive: true });
 git(repo, ["init", "-q", "-b", "main"]);
 writeFileSync(path.join(repo, "README.md"), "# board header\n", "utf8");
 commit(repo, "seed the sandbox repo");
-const one = path.join(repo, ".worktrees", "unmerged-one-aaaa11");
-git(repo, ["worktree", "add", "-q", "-b", "wtgui/unmerged-one-aaaa11", one]);
-writeFileSync(path.join(one, "one.txt"), "one commit\n", "utf8");
-commit(one, "one commit ahead of main");
+// One worktree per count, each N commits ahead of main. `commit` writes a file per message, so every commit is real.
+const counts = [1, 2, 5, 12, 99, 100];
+for (const n of counts) {
+  const slug = `unmerged-${String(n).padStart(3, "0")}-aaaa${String(n).padStart(2, "0")}`;
+  const tree = path.join(repo, ".worktrees", slug);
+  git(repo, ["worktree", "add", "-q", "-b", `wtgui/${slug}`, tree]);
+  for (let i = 1; i <= n; i += 1) {
+    writeFileSync(path.join(tree, `change-${i}.txt`), `commit ${i}\n`, "utf8");
+    commit(tree, `commit ${i} ahead of main`);
+  }
+}
 const parent = path.join(repo, ".worktrees", "20261205_2152_turnover-parent");
 git(repo, ["worktree", "add", "-q", "-b", "20261205_2152_turnover-parent", parent]);
 
@@ -116,12 +131,32 @@ const frame = (page) =>
       span.remove();
       return round(w);
     };
-    const badge = [...table.querySelectorAll("td.verdict .badge")].map((b) => ({
-      text: b.textContent.trim(),
-      clientW: b.clientWidth,
-      scrollW: b.scrollWidth,
-      title: b.getAttribute("title") || "",
-    }));
+    const badge = [...table.querySelectorAll("td.verdict .badge")].map((b) => {
+      const bcs = getComputedStyle(b);
+      const br = b.getBoundingClientRect();
+      // `text-overflow` replaces everything past the CONTENT edge with its ellipsis, so a marker laid out in the
+      // chip's padding is already unpainted: the marker counts as kept only while it sits in the content box.
+      const contentRight = br.right - (parseFloat(bcs.borderRightWidth) || 0) - (parseFloat(bcs.paddingRight) || 0);
+      const contentLeft = br.left + (parseFloat(bcs.borderLeftWidth) || 0) + (parseFloat(bcs.paddingLeft) || 0);
+      const glyph = b.querySelector(".merge-glyph");
+      const gr = glyph ? glyph.getBoundingClientRect() : null;
+      const words = b.querySelector(".badge-words");
+      let inkW = null;
+      if (words) {
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        inkW = round(range.getBoundingClientRect().width);
+      }
+      return {
+        text: b.textContent.trim(),
+        clientW: b.clientWidth,
+        scrollW: b.scrollWidth,
+        title: b.getAttribute("title") || "",
+        whole: b.clientWidth >= b.scrollWidth,
+        marker: gr ? { w: round(gr.width), inside: gr.width > 0 && gr.right <= contentRight + 0.5 && gr.left >= contentLeft - 0.5, overBy: round(Math.max(0, gr.right - contentRight)) } : null,
+        words: words ? { inkW, boxW: round(words.getBoundingClientRect().width), cut: inkW > words.getBoundingClientRect().width + 0.05 } : null,
+      };
+    });
     const cs = getComputedStyle(wrap);
     return {
       viewport: { w: innerWidth, h: innerHeight },
@@ -145,7 +180,7 @@ const frame = (page) =>
       })),
       helpCount: section.querySelectorAll("thead [data-chart-help]").length,
       colSum: Math.round(ths.reduce((s, th) => s + th.getBoundingClientRect().width, 0)),
-      badges: badge.map((b) => ({ text: b.text, whole: b.clientW >= b.scrollW, title: Boolean(b.title) })),
+      badges: badge,
     };
   });
 
@@ -189,6 +224,19 @@ try {
           },
           { timeout: 30000 },
         ).catch(() => {});
+        // THE FIXTURE'S SIX COUNTS, not just "some row painted": the board draws a row when its own read lands, and a
+        // wait that stops at the first four rows measures a board the scan has not finished. Waiting for every count
+        // by name is what makes the counts below a measurement of the fixture rather than of the scan's luck.
+        await page
+          .waitForFunction(
+            (want) => {
+              const texts = [...document.querySelectorAll("td.verdict .badge")].map((b) => b.textContent.replace(/\s+/g, " ").trim());
+              return want.every((t) => texts.some((x) => x.startsWith(`UNMERGED (${t} commit`)));
+            },
+            counts,
+            { timeout: 90000 },
+          )
+          .catch(() => {});
         await page.waitForTimeout(400);
         return frame(page);
       };
@@ -207,9 +255,37 @@ try {
       check(f.table.minW === `${f.wrap.scrollW}px` || Number.parseInt(f.table.minW, 10) >= f.wrap.scrollW, "the table is laid out at the floors' sum", `min-width ${f.table.minW}`);
       check(Math.abs(f.colSum - f.table.w) <= 1, "the columns add up to the table", `${f.colSum} vs ${f.table.w}`);
       check(f.helpCount === 1 && f.headers[0].help, "the header carries ONE ? on its first label", `${f.helpCount} control(s), first=${f.headers[0].help}`);
-      const one = f.badges.find((b) => /^UNMERGED \(1 commit\)/.test(b.text));
-      check(Boolean(one), "the board draws the UNMERGED (1 commit) row", f.badges.map((b) => b.text).join(" · "));
-      check(one && (one.whole || one.title), "…and its state label is whole or carries the same words in its title", one ? `client ${one.whole ? "whole" : "clipped, title present"}` : "no row");
+      // ---- the UNMERGED chip at every real count: whole, and its roll-up marker inside the chip -----------------
+      // Row 1007: the chip read whole at one commit and lost its marker from two digits up, because the words still
+      // fit while the 9.5px marker sat past the cell's content edge. The gate carries 1, 2, 5, 12 and 99 and reads
+      // both numbers for each - the chip's own clientWidth against its scrollWidth, and the marker's box against the
+      // chip's content box.
+      const unmergedRows = f.badges.filter((b) => /^UNMERGED/.test(b.text));
+      check(unmergedRows.length >= 5, "the board draws the UNMERGED chip at 1, 2, 5, 12 and 99 commits", unmergedRows.map((b) => b.text).join(" · "));
+      const perCount = [1, 2, 5, 12, 99].map((n) => {
+        const row = unmergedRows.find((b) => b.text.startsWith(`UNMERGED (${n} commit`));
+        return { n, row, ok: Boolean(row && row.whole && row.marker?.inside && row.words?.cut === false) };
+      });
+      check(
+        perCount.every((p) => p.ok),
+        "…and every count reads whole with its roll-up marker inside the chip",
+        perCount.map((p) => `${p.n}: ${p.row ? `${p.row.clientW}/${p.row.scrollW}${p.row.marker?.inside ? "" : " marker CUT"}${p.row.words?.cut ? " words CUT" : ""}` : "missing"}`).join(" · "),
+      );
+      const widest = perCount.find((p) => p.n === 99);
+      check(Boolean(widest?.row), "the widest real count - 99 commits - is on the board", widest?.row?.text || "missing");
+      check(
+        Boolean(widest?.row && widest.row.whole && widest.row.marker?.inside),
+        "…and the 99-commit chip reads whole, marker included",
+        widest?.row ? `${widest.row.clientW}/${widest.row.scrollW}, marker ${widest.row.marker?.inside ? "inside" : `over by ${widest.row.marker?.overBy}px`}, words ${widest.row.words?.inkW} in ${widest.row.words?.boxW}` : "missing",
+      );
+      // PAST THE FLOOR, the layout is what keeps the affordance: the words ellipsize and the marker stays. This is the
+      // state the old inline-block chip could not draw - it cut the marker first and left the words whole.
+      const beyond = unmergedRows.find((b) => b.text.startsWith("UNMERGED (100 commit"));
+      check(
+        Boolean(beyond && beyond.words?.cut && beyond.marker?.inside),
+        "a count past the floor ellipsizes its words and keeps its roll-up marker",
+        beyond ? `words ${beyond.words?.inkW} in ${beyond.words?.boxW}, marker ${beyond.marker?.inside ? "inside" : "CUT"}` : "no 100-commit row",
+      );
       await page.screenshot({ path: path.join(shotsDir, "01-header-1440.png") });
 
       // The scrollport can reach the last column: put the verdict column in view and read it whole.

@@ -227,9 +227,9 @@ function toggleShowOld(project) {
 // `max(cell floor, label width + the cell's 20px of padding)`, measured at the board header's own 10px/.07em
 // uppercase in the real page (tools/verify-board-header.mjs prints the pair). Owner 80 (label 60), Ahead / Behind
 // 112 (109), Next read 82 (79), Kind 50 (47), Cherry 64 (61), Initiative 78 (75) and Reviewed (extra) 120 (119)
-// are those numbers; the Verdict floor is 176 because "UNMERGED (1 commit)" measures 147px inside its chip and the
-// cell's insets leave the chip 4px less than the content box, so 176 is the first floor that shows the chip whole; a
-// floor that clipped a state label to "UNMER..." is the finding this row fixes.
+// are those numbers; the Verdict floor is 186 because the widest real count's chip - "UNMERGED (99 commits)" and its
+// roll-up marker - needs a 162px border box and the cell's insets are 22px, so 186 is the first floor with a cushion
+// (two pixels); row 1007 has the measurement and the 152/158 it replaced.
 //
 // WHAT HAPPENS WHEN THE FLOORS DO NOT FIT. They add up to 1602px, more than a 1440px window leaves a card, so the
 // chart no longer scales every column below its floor (which is what produced the clipped headers); `.wt-scroll`
@@ -328,7 +328,17 @@ const CHART_COLUMNS = [
     title:
       "the kind a cut recorded for this tree: T for a turnover tree (the feature container - research and implementation trees are cut from it, and an implementation tree's work merges back into it locally), R for a research tree (local only - commits, is copied out and released), I for an implementation tree (local only - always a child of its turnover branch, and merges into it). A push or a landing from R or I is REFUSED by name where the panel is asked: only a turnover tree may be granted one. Press R or I to lift that tree's local-only kind - a tree YOU lifted reads T, because it behaves as a turnover tree, and its tooltip names the kind it was. A tree the panel's SPAWN pre-lifted keeps its own R or I: a panel pre-lift is not the reader's grant, so an implementation child cut by the panel still reads I. An empty cell means no record was written, which is the normal case for a tree cut before the kind rule. The mark lives here rather than in the Verdict cell so the branch status keeps its whole words. Off means the header and the cell are not emitted on any row; the Verdict cell is untouched either way. Switch it off in Settings -> Board -> Chart columns.",
   },
-  { id: "verdict", label: "Verdict", min: 176, give: 0.5 },
+  // THE FLOOR FITS THE WIDEST REAL COUNT, MARKER INCLUDED (row 1007). It was 176, sized from "UNMERGED (1 commit)"
+  // at 147px, and one digit is the only case that ever read whole: the chip's content box at 176 is 156px, which
+  // gives the chip 152px after its border, and the measured needs are 154 at 2 and 5 commits, 158 at 12 and 160 at
+  // 99 - so every count from two digits up lost its trailing marker to the cell's ellipsis. The cell's insets are
+  // 22px (12 left, 10 right), so 186 gives the chip a 164px content box against the 162 its widest measured count
+  // asks for - two pixels of cushion, where 184 gave it none - and the widest count on the live board today is 69.
+  // The marker no longer depends on the floor either: the chip is a flex row (board-table.css
+  // `td.verdict .badge.merge-start`) and the marker is a fixed item, so a count past the floor ellipsizes the words
+  // and keeps the affordance. The 10px comes from the columns that give room up readily (`give`), and the chart
+  // already scrolls at 1440 - the floors' sum goes from 1522 to 1532.
+  { id: "verdict", label: "Verdict", min: 186, give: 0.5 },
   {
     id: "actions",
     // 90, not 52: the floor is the same thing it always was - the column's own content - and that content grew. It

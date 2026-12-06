@@ -92,6 +92,16 @@ function rebaseTargetOf(row, parent) {
   return String(row?.baseRef || "").trim() || parent.main;
 }
 
+// THE CHIP'S WORDS ARE THE PART THAT GIVES WAY, NEVER ITS MARKER (row 1007). The chip is a flex row when it is the
+// pressable one (`td.verdict .badge.merge-start`, board-table.css): the words are this span, which may shrink under
+// its own content and ellipsize, and the roll-up marker is a fixed-size sibling. Before this, the chip was one
+// inline-block line and the cell's ellipsis took whatever did not fit - which, from two digits up, was the 9.5px
+// marker at the end: at 12 commits the words measured 126.7px and still fit, and the marker that says the chip opens
+// the merge chooser was the 6px that got replaced by the ellipsis.
+function wordsHtml(html) {
+  return `<span class="badge-words">${html}</span>`;
+}
+
 function verdictHtml(row) {
   const verdict = String(row.verdict || "");
   const cls = `badge ${verdictClass(verdict)}${row.verdictStale ? " stale" : ""}${row.cached ? " cached" : ""}`;
@@ -131,7 +141,7 @@ function verdictHtml(row) {
   if (merging) {
     return `<button type="button" class="${cls} merge-start is-merging" ${attrs} disabled title="${esc(
       withVs(`${merging} is working this tree now — its card is under this row`),
-    )}">${text}</button>`;
+    )}">${wordsHtml(text)}</button>`;
   }
   const dirty = Number(row.dirty) || 0;
   const untracked = Number(row.untracked) || 0;
@@ -146,7 +156,7 @@ function verdictHtml(row) {
   const parent = mergeParentOf(row);
   return `<button type="button" class="${cls} merge-start" ${attrs} title="${esc(
     withVs(mergeChooserTitle(row, parent)),
-  )}">${text}<span class="merge-glyph" aria-hidden="true">\u21e5</span></button>`;
+  )}">${wordsHtml(text)}<span class="merge-glyph" aria-hidden="true">\u21e5</span></button>`;
 }
 // ---- end merge control
 
