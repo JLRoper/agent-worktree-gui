@@ -48,7 +48,7 @@ const shotDirArg = args.includes("--shots") ? args[args.indexOf("--shots") + 1] 
 const shotsDir = shotDirArg ? path.resolve(shotDirArg) : path.join(ROOT, ".worktrees", ".board-header-shots");
 const version = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 const headCommit = git(ROOT, ["rev-parse", "--short", "HEAD"]);
-const record = { build: { version, commit: headCommit }, measuredAt: new Date().toISOString(), shots: path.relative(ROOT, shotsDir).replace(/\/g, "/"), checks: results };
+const record = { build: { version, commit: headCommit }, measuredAt: new Date().toISOString(), shots: path.relative(ROOT, shotsDir).replace(/\\/g, "/"), checks: results };
 const paint = args.includes("--paint");
 const jsonArg = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
 
