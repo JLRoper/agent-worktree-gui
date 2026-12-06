@@ -39,6 +39,7 @@ export function createInitiativeWrites({
   dropView,
   nameOf,
   archiveBlockers,
+  ownersForTree = () => [],
 } = {}) {
   return async function initiativeWrites(req, res, route, url, config, params) {
     // ---- the board's tag registry (lib/initiative-tags.js) ---------------------------------------------------------
@@ -605,7 +606,22 @@ export function createInitiativeWrites({
         return true;
       }
       const has = initiatives.forTree(tree).some((i) => i.id === rec.id);
-      if ((action === "add" && has) || (action === "remove" && !has)) {
+      // THE OWNER IS PART OF THE ATTACH (queue row 994). A tree carries the assistants whose queue rows name it, and the
+      // card's Assistants section is written from that pair at the same moment as its Projects section. A tree already in
+      // the initiative whose owner is not yet recorded is therefore NOT "already there": the filing still has one half to
+      // write, and the answer must say so rather than answering changed:false to a change that was made.
+      const owners = (() => {
+        if (action !== "add") return [];
+        try {
+          const found = ownersForTree(tree);
+          return Array.isArray(found) ? found : [];
+        } catch {
+          return []; // a queue read that fails is no owner fact; the tree half still lands
+        }
+      })();
+      const recorded = (typeof initiatives.assistantsFor === "function" ? initiatives.assistantsFor(rec.id) : []).map((a) => a.id);
+      const missing = owners.filter((id) => !recorded.includes(id));
+      if ((action === "add" && has && !missing.length) || (action === "remove" && !has)) {
         sendJson(res, 200, {
           ok: true,
           changed: false,
@@ -622,7 +638,7 @@ export function createInitiativeWrites({
       // whether to ask. An attach has no earlier attachment to judge; the level reads only the action.
       const attachedBy = action === "remove" ? initiatives.attachmentInfo(tree, rec.id)?.by || null : null;
       if (!initiativeAsks(tierOf(), action === "add" ? "attach" : "detach", { actor: by, attachedBy })) {
-        const out = initiatives.move({ tree, initiative: rec.id, action, by });
+        const out = initiatives.move({ tree, initiative: rec.id, action, by, assistants: owners });
         if (!out.ok) {
           sendJson(res, out.refused === "unreadable" ? 409 : 400, out);
           return true;
@@ -656,7 +672,7 @@ export function createInitiativeWrites({
         grants: false,
         dedupeKey: `initiative-move:${rec.id}:${action}:${tree.replace(/\\/g, "/").toLowerCase()}`,
         resume: () => {
-          const out = initiatives.move({ tree, initiative: rec.id, action, by });
+          const out = initiatives.move({ tree, initiative: rec.id, action, by, assistants: owners });
           if (out.ok && out.changed) onChange("moved");
           return out;
         },
