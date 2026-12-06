@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.11.10 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.11.12 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-993 releases from v0.1.0 (2026-10-20) to v2.11.10 (2026-12-06), 3453 commits between the tags. Every release is anchored by an
+994 releases from v0.1.0 (2026-10-20) to v2.11.12 (2026-12-06), 3455 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.11.12 — 2026-12-06 · 2 commits
+
+[`fcb0d6e`](https://github.com/JLRoper/agent-worktree-gui/commit/fcb0d6ed5968763c432f85544db878aab1a8b591) · [compare v2.11.10...v2.11.12](https://github.com/JLRoper/agent-worktree-gui/compare/v2.11.10...v2.11.12)
+
+### Docs & tests
+
+- docs: render the changelog - 993 releases ([`4356d7a`](https://github.com/JLRoper/agent-worktree-gui/commit/4356d7a0199d432d098418eb1f505ebac9a95fb3))
+
+### Other
+
+- Row 1007: the UNMERGED chip keeps its roll-up marker at every real count (2.11.12) (#1168) ([`fcb0d6e`](https://github.com/JLRoper/agent-worktree-gui/commit/fcb0d6ed5968763c432f85544db878aab1a8b591))
 
 ## v2.11.10 — 2026-12-06 · 2 commits
 
