@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.10.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.10.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-980 releases from v0.1.0 (2026-10-20) to v2.10.7 (2026-12-05), 3425 commits between the tags. Every release is anchored by an
+981 releases from v0.1.0 (2026-10-20) to v2.10.8 (2026-12-05), 3429 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.10.8 — 2026-12-05 · 4 commits
+
+[`b968e2f`](https://github.com/JLRoper/agent-worktree-gui/commit/b968e2fa98a9c7bab1597f06dac2ead983b457d8) · [compare v2.10.7...v2.10.8](https://github.com/JLRoper/agent-worktree-gui/compare/v2.10.7...v2.10.8)
+
+### Docs & tests
+
+- docs(uiux): the 2.10.7 parity record, the reference shots and the page that reads them ([`a377b77`](https://github.com/JLRoper/agent-worktree-gui/commit/a377b77ac69d43c2aee156ee5d868d22dacc3a0d))
+- docs: render the changelog - 980 releases ([`8df65db`](https://github.com/JLRoper/agent-worktree-gui/commit/8df65dbaec9147b15f6bf0b537e67ee46d86306b))
+
+### Other
+
+- Row 992: a row filed under a wave shows its initiative chip ([`cfb0392`](https://github.com/JLRoper/agent-worktree-gui/commit/cfb039222cc9a3505f1751dee67d6a970423c5f4))
+- chore: 2.10.8 - the version this landing carries ([`b968e2f`](https://github.com/JLRoper/agent-worktree-gui/commit/b968e2fa98a9c7bab1597f06dac2ead983b457d8))
 
 ## v2.10.7 — 2026-12-05 · 5 commits
 
