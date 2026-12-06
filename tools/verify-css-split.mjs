@@ -589,6 +589,21 @@ const ACCEPTED_EDITS = [
     now: "display:inline-block;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#2f7d54;color:#fff;cursor:pointer;font:700 10.5px/17px var(--ui);text-align:center;box-shadow:0 0 0 1px #2f7d5455;",
     by: "2.11.6, row 982 - the badge fill at 5.02:1",
   },
+  {
+    // ROW 1016 put the budget, the initiative and the pipeline chips on ONE 14px line: the budget pill was already
+    // 9px/1.3, the two beside it were 9px/1.6, so the line box took the taller one and the audit-shaped row paid the
+    // difference. Both rules below gain the budget's 1.3 and nothing else; the pin was re-measured with the same row.
+    sel: ".as-qpane .as-task-pipeline .as-qflow",
+    was: "margin-left:0;padding:0 5px;font-size:9px;line-height:1.6;border-radius:999px;",
+    now: "margin-left:0;padding:0 5px;font-size:9px;line-height:1.3;border-radius:999px;",
+    by: "2.11.14, row 1016 - the three chips on one 14px line",
+  },
+  {
+    sel: ".as-qpane .as-task-pipe",
+    was: "font-size:9px;line-height:1.6;padding:0 6px;",
+    now: "font-size:9px;line-height:1.3;padding:0 6px;",
+    by: "2.11.14, row 1016 - the three chips on one 14px line",
+  },
 ];
 
 // REMOVALS that landed AFTER the split and are accepted by name, with the landing that made them. A rule a later

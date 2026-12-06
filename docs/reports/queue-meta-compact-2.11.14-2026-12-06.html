@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queue row 1016: the project word off the meta row, the audit shape at 109px on 2.11.14</title>
+<style>
+  :root {
+    --bg: #0f1318; --panel: #161c24; --line: #2a3442; --ink: #dfe6f0; --dim: #9aa7ba;
+    --faint: #7d8a9c; --accent: #6fa8ff; --pass: #6fcf97; --fail: #ff7b72; --warn: #e0b341;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 34px 26px 70px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 26px; }
+  .kicker { color: var(--accent); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+  h1 { font-size: 30px; line-height: 1.18; margin: 8px 0 10px; }
+  h2 { font-size: 20px; margin: 34px 0 10px; }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  p { margin: 10px 0; }
+  .meta { color: var(--dim); font-size: 13.5px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .verdict { display: flex; gap: 18px; align-items: flex-start; background: var(--panel); border: 1px solid #2a4a37; border-left: 4px solid var(--pass); border-radius: 8px; padding: 18px 20px; margin: 22px 0 8px; }
+  .verdict .word { font-size: 34px; font-weight: 800; color: var(--pass); letter-spacing: .02em; line-height: 1; }
+  .verdict p { margin: 0; color: var(--ink); }
+  .verdict .sub { color: var(--dim); font-size: 13.5px; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.hi td { background: #12211a; }
+  .pass { color: var(--pass); font-weight: 700; }
+  .fail { color: var(--fail); font-weight: 700; }
+  .warn { color: var(--warn); font-weight: 700; }
+  code { font: 12.5px/1.45 Consolas, "Cascadia Mono", monospace; background: #10161d; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe0f5; }
+  pre { background: #10161d; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 12.5px/1.5 Consolas, "Cascadia Mono", monospace; color: #cfe0f5; }
+  figure { margin: 18px 0 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  figure img { width: 100%; height: auto; display: block; border-radius: 5px; }
+  figcaption { color: var(--dim); font-size: 12.5px; margin-top: 9px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
+  .boxed { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .boxed h3 { margin-top: 0; }
+  ol, ul { margin: 10px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .cite { color: var(--faint); font-size: 12.5px; }
+  footer { border-top: 1px solid var(--line); margin-top: 36px; padding-top: 14px; color: var(--faint); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">Queue row 1016, the 2.11.8 follow-up</div>
+  <h1>The project word off the meta row: the audit-shaped queue row at 106px, under the 110px cap</h1>
+  <p class="meta">Measured on <b>Worktree Agent Monitor 2.11.14</b> (branch <b>20261206_1625_queueMetaCompact</b>, cut from main <b>4356d7a0</b> at 2.11.10 and rebased onto main <b>f0b5fa46</b> at 2.11.13 for the landing; the failing baseline is 2.11.8, commit <b>7e4603aa</b>). Both columns are the same browser harness, <code>tools/verify-queue-title.mjs</code>, on a 480px float at a 1440x950 viewport: before, the tree as it stood at 2.11.10 (the same code 2.11.8 landed); after, this worktree. Measured 2026-12-06 on a scratch panel from <code>tools/panel-testkit.mjs</code>, never on the live board at 127.0.0.1:7331.</p>
+</header>
+
+<div class="verdict">
+  <div class="word">PASS</div>
+  <div>
+    <p>The audit-shaped row now measures <b>106px</b> at the audit's 480px float, 4px under the 110px cap, down from <b>125px</b>. The plain row measures <b>90px</b>. The project word left the meta row, and the budget, the initiative and the pipeline share one 14px line; the disclosure is still the card's last row.</p>
+    <p class="sub">The project word was the whole second meta line: dropping it takes 16px off every queued shape, and making the three pills one 14px height takes the other 3 off the audit shape (which is the line box the taller chips were setting). Nothing else moved, and no press changed hands.</p>
+  </div>
+</div>
+
+<h2>The numbers</h2>
+<p>Every height is <code>getBoundingClientRect().height</code> rounded, read from the painted card in Chromium at a 480px float; every width is the same read. The five seeded rows are the harness's own seed: #1 is the audit's shape (the 106-character title, a run-ended reason, a budget, a tree, two files), #2 a queued row with a budget and a PR, #3 a parked row waiting on #1, #4 a done row, #5 a plain queued row with a budget and no fold.</p>
+<table>
+  <thead>
+    <tr><th>Row shape at the 480px float</th><th>2.11.8 / 2.11.10</th><th>2.11.14</th><th>Cap</th><th>Result</th></tr>
+  </thead>
+  <tbody>
+    <tr class="hi"><td><b>#1 the audit shape</b> (two-line title, reason, tree, files, disclosure last)</td><td class="num">125px</td><td class="num"><b>106px</b></td><td class="num">110px</td><td class="pass">PASS, 4px under</td></tr>
+    <tr class="hi"><td>#5 the plain row (title, budget, no fold)</td><td class="num">109px</td><td class="num"><b>90px</b></td><td class="num">109px</td><td class="pass">PASS</td></tr>
+    <tr><td>#2 a second queued row (budget, PR)</td><td class="num">109px</td><td class="num">90px</td><td class="num">110px</td><td class="pass">PASS</td></tr>
+    <tr><td>#3 the parked row (hold chip, parked note)</td><td class="num">128px</td><td class="num">110px</td><td class="num">no cap named</td><td class="pass">PASS, 18px down</td></tr>
+    <tr><td>#4 the done row</td><td class="num">93px</td><td class="num">90px</td><td class="num">110px</td><td class="pass">PASS</td></tr>
+    <tr><td>The meta line itself (height / lines)</td><td class="num">32px, 2 lines</td><td class="num"><b>14px, 1 line</b></td><td class="num">one 14px line</td><td class="pass">PASS</td></tr>
+    <tr><td>The three chips' boxes (budget / initiative / pipeline)</td><td class="num">14px / 16px / 16px, two lines</td><td class="num"><b>14px / 14px / 14px, one line</b></td><td class="num">one line</td><td class="pass">PASS</td></tr>
+    <tr><td>The title's own line (unchanged guard)</td><td class="num">13px, clamp 2, 296px wide</td><td class="num">13px, clamp 2, 296px wide</td><td class="num">at least 240px</td><td class="pass">PASS</td></tr>
+  </tbody>
+</table>
+<p class="cite">Before: <code>125px</code> for #1 and <code>109px</code> for #5, from the run recorded at 2.11.8 (the harness's own note, and <code>docs/reports/assets/queue-chip-swap-2.11.8/README.md</code>'s numbers). After: the run this page is frozen at, 53 checks, 0 failed.</p>
+
+<h2>What changed</h2>
+<p>One fact left one line, and one rule keeps the chips on it. The disclosure, its press and every other control are untouched.</p>
+
+<h3>1. The project word left the meta row</h3>
+<p><code>public/board/queue-detail.js:308</code> builds the meta row's facts. It used to push <code>project &lt;name&gt;</code> first, then the PR. The project push is gone; the span now carries only the tree's landing, and the whole fact is repeated in its <code>title=</code> so a narrow row can ellipsise it without losing it (<code>queue-detail.js:431</code>).</p>
+<pre>const meta = [];
+if (t.row?.pr?.number) meta.push(`PR #${String(t.row.pr.number)} ${String(t.row.pr.state || "")}`.trim());
+else if (t.row?.verdict) meta.push(`PR ${String(t.row.verdict)}`);
+const metaText = meta.join(" · ");</pre>
+<p>The project is not lost from the card. The fold's tree sub-row carries it in the worktree path (<code>queue-detail.js:332</code>), and an agent line leads with <code>project:branch</code> (<code>public/board/queue-row.js:577</code>, whose <code>queueProjectName</code> still derives the name from the path). The harness asserts both: the meta row says no <code>project</code> word, and the fold's tree line still reads <code>tree .../agent-worktree-gui/...</code>.</p>
+
+<h3>2. The chips hold one line, and all three are the same 14px pill</h3>
+<p><code>public/queue.css:86</code> gives the meta span <code>flex: 0 1 auto</code> with its own ellipsis and <code>white-space: nowrap</code>, so a landing fact gives way rather than taking the chips to a second line. The line itself is <code>public/queue.css:79</code>, unchanged. A wrapped meta line cost exactly the 16px the audit shape was over by.</p>
+<p>Then the three pills were levelled: the budget pill was already <code>9px/1.3</code> (a 14px box) while the initiative and the pipeline pills were <code>9px/1.6</code> (16px), so the meta line's line box took the taller one. <code>public/queue.css:152</code>, <code>public/queue.css:163</code> and <code>public/queue.css:164</code> now all read <code>line-height: 1.3</code>: one 14px line, the height the project word's old text line had. That is the last 3px of the 19px the row came down by.</p>
+
+<h3>3. The disclosure is still the card's last row, and every press is its own job</h3>
+<p>No markup moved. The fold is still <code>&lt;details class="as-task-more"&gt;</code> inside <code>.as-task-body</code> and remains its last child; its summary still says <code>reason · tree · files</code>; the reason is still the fold's first line. The harness drives each press for real, in the shipped page:</p>
+<ul>
+  <li>a press on the fold summary opens the fold and keeps the queue on screen, and a second press closes it;</li>
+  <li>the initiative chip opens its tab and opens no pipeline window;</li>
+  <li>the pipeline chip opens its window, and Escape shuts it;</li>
+  <li>a pointer gesture on a queued card still enters and leaves the drag state;</li>
+  <li>a real press on Done writes the state through the route;</li>
+  <li>a press on the title still opens the agent's card with the row's own thread.</li>
+</ul>
+
+<h2>The proof</h2>
+<div class="boxed">
+  <h3>What was run, and what it answered</h3>
+  <ul>
+    <li><code>node tools/verify-queue-title.mjs --shots &lt;dir&gt;</code> (the harness T1.1 and R1.1b used): <b class="pass">53 checks, 0 failed</b>. The audit shape is asserted at exactly 106px and at or under 110; the plain row at 90px; the meta line at one 14px line; all three chips at 14px and within 1px of one another; every press above.</li>
+    <li><code>node --test test/assistant-queue-ui.test.js test/queue-initiative-chip.test.js</code>: <b class="pass">42 tests, 0 failed</b>. The markup contract is rewritten: the meta line carries the landing and no project word, and the derived project name leads the agent line.</li>
+    <li><code>npm run verify:queue-init-chip</code> (the initiative chip's own gate): <b class="pass">38 checks, 0 failed</b>.</li>
+    <li><code>npm run verify:row-chips</code> (this project's row-surface gate): <b class="pass">101 checks, 0 failed</b>.</li>
+    <li><code>node tools/verify-queue-agents.mjs</code>: 70 checks passed and 1 failed, the failure being <code>#410: the chip carries the run id</code>, which reads <code>guessing</code>. That failure is <b>pre-existing on main 2.11.10</b> and was reproduced on the untouched tree before this change: the fixture's job store carries no run id for its live thread, so the row draws the guess chip. It is not this row's work and was left alone.</li>
+    <li><code>node tools/verify-queue-cards.mjs</code>: the same two failures main carries (the actions-row fold text and a STALE wording drift) and no new one; the meta-line assertions were rewritten to the new contract and pass.</li>
+    <li><code>node tools/verify-css-split.mjs</code> (the sheet multiset pin): re-pinned with the row, so the one edited rule is in <code>tools/css-split-pin.txt</code>.</li>
+  </ul>
+</div>
+
+<h2>The measured row</h2>
+<div class="row">
+  <figure>
+    <img src="assets/queue-meta-compact-2.11.14/before-audit-row-480.png" alt="The audit-shaped queue row at 2.11.8: project word on its own meta line, the chips under it, the disclosure last">
+    <figcaption><b>Before (2.11.8, 125px).</b> Two meta lines: <code>project agent-worktree-gui</code> on the first, the budget, the initiative and the pipeline on the second. The disclosure is the last row, as row 1002 asked.</figcaption>
+  </figure>
+  <figure>
+    <img src="assets/queue-meta-compact-2.11.14/after-audit-row-480.png" alt="The same queue row at 2.11.14: budget, initiative and pipeline on one meta line, the disclosure last">
+    <figcaption><b>After (2.11.14, 106px).</b> One meta line: <code>budget 4500s</code>, <code>no initiative</code>, <code>assistant decides</code>, and the flow press, all 14px pills on one line. The project is named by the agent line and by the fold's tree sub-row; the disclosure still ends the card.</figcaption>
+  </figure>
+</div>
+<figure>
+  <img src="assets/queue-meta-compact-2.11.14/after-plain-row-480.png" alt="The plain queued row at 2.11.14: one 14px meta line with the budget, the initiative and the pipeline">
+  <figcaption><b>The plain row (2.11.14, 90px).</b> The same one-line meta row without a disclosure, which is what the audit shape's 106px is made of once the fold's line is added.</figcaption>
+</figure>
+
+<h2>What this does not claim</h2>
+<ul>
+  <li>The 110px cap is proved for the audit shape and the two queued shapes the harness seeds. A row carrying a <code>held by</code>, <code>waiting on</code>, <code>ready</code> or <code>question</code> chip adds chips to the same line; the line is a wrapping flex line and those chips are <code>flex: none</code>, so a row with several of them can still take a second line. The meta span is the only item that gives way, by design.</li>
+  <li>Rows that name no worktree and no PR draw no meta span at all now, so the project word is not on those cards. That is the trade the row asked for: the card that cannot say where the work is does not say it in the wrong place.</li>
+  <li>The live board at 127.0.0.1:7331 was never opened, restarted or written to. Every number here comes from the scratch panel the harness boots.</li>
+</ul>
+
+<footer>
+  Frozen at 2.11.14 (this branch, cut from main 4356d7a0 at 2.11.10 and rebased onto f0b5fa46 at 2.11.13). A later main is a new report, never an edit to this one. Files touched by the row: <code>public/board/queue-detail.js</code>, <code>public/queue.css</code>, <code>tools/verify-queue-title.mjs</code>, <code>tools/verify-queue-agents.mjs</code>, <code>tools/verify-queue-cards.mjs</code>, <code>test/assistant-queue-ui.test.js</code>, <code>tools/css-split-pin.txt</code>, <code>package.json</code>.
+</footer>
+</div>
+</body>
+</html>

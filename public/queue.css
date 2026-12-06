@@ -73,11 +73,17 @@
    pushing the row sideways. */
 .as-qpane .as-task-title { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-width: 0; font-size: 13px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
 /* THE META LINE (queue row 978). Everything the state word alone cannot say, on one line under the title: the ready
-   wait and its distance behind main, the row it waits on, a hold, a question, the tree's own status (the project and
-   its PR) and the run budget. It is one wrapping flex line, not a block, so a chip is never printed twice and the
-   budget cannot take width from the title again. */
+   wait and its distance behind main, the row it waits on, a hold, a question, the tree's own landing (its PR) and the
+   run budget. It is one wrapping flex line, not a block, so a chip is never printed twice and the budget cannot take
+   width from the title again. */
 .as-qpane .as-task-meta-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; margin: 0; min-width: 0; }
-.as-qpane .as-task-meta-line .as-task-meta { margin: 0; font-size: 10px; color: var(--dim); }
+/* THE PROJECT WORD LEFT THIS LINE (queue row 1016). `project <name>` used to lead the meta row and, at a 480px float,
+   that one word took the line the budget, the initiative and the pipeline chips needed: the audit-shaped row wrapped
+   to a second meta line and measured 125px against the 110px cap T1.1 and R1.1b settled at 109. The project is named
+   by the fold's tree sub-row and by an agent line's `project:branch`, so the span now carries only the landing (a PR)
+   and GIVES WAY instead of wrapping: it shrinks with its own ellipsis, the whole fact stays in title=, and the three
+   chips keep the one line. A wrapped meta line is the 16px this row cannot afford. */
+.as-qpane .as-task-meta-line .as-task-meta { margin: 0; font-size: 10px; color: var(--dim); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The two chips are different objects: `waiting on #N` is a fact (a span), `question` is a press (a button) and says
    so with a pointer and a warmer fill. Neither is pushed to the far edge: they ride the meta line with the tree and
    the budget, in the order the row is read. */
@@ -143,7 +149,7 @@
   color: #b9c6d8;
   font: inherit;
   font-size: 9px;
-  line-height: 1.6;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -154,8 +160,12 @@
 .as-qpane .as-task-init:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 .as-qpane .as-task-init.is-none { border-color: var(--line); background: transparent; color: var(--dimmer); font-style: italic; }
 .as-qpane .as-task-init.is-none:hover { color: var(--dim); border-color: #4d6a8a; }
-.as-qpane .as-task-pipeline .as-qflow { margin-left: 0; padding: 0 5px; font-size: 9px; line-height: 1.6; border-radius: 999px; }
-.as-qpane .as-task-pipe { font-size: 9px; line-height: 1.6; padding: 0 6px; }
+/* ONE 14px LINE FOR THE THREE CHIPS (queue row 1016). The budget pill is 9px/1.3 (a 14px box); the initiative and
+   the pipeline pills were 9px/1.6 (16px), so the three sat on the line at two different heights and the meta row's
+   line box took the taller one. They now share the budget's 1.3: the same 9px type, the same border, one 14px line -
+   the height the project word's old text line had, which is the line the three chips replace. */
+.as-qpane .as-task-pipeline .as-qflow { margin-left: 0; padding: 0 5px; font-size: 9px; line-height: 1.3; border-radius: 999px; }
+.as-qpane .as-task-pipe { font-size: 9px; line-height: 1.3; padding: 0 6px; }
 .as-qpane .as-task-note { margin: 1px 0 0 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A STALE ROW'S NOTE CARRIES ITS REPAIR (row 570): the Requeue press sits beside the sentence, so this one note wraps
    and lets the control paint instead of clipping it. Every other note keeps the one-line ellipsis rule above. */
