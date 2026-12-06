@@ -1,0 +1,579 @@
+{
+ "build": {
+  "version": "2.11.4",
+  "commit": "241786d6"
+ },
+ "measuredAt": "2026-12-06T04:09:41.337Z",
+ "shots": "docs/reports/board-header-2026-12-06/shots",
+ "checks": [
+  {
+   "ok": true,
+   "label": "1440px, float closed: every header's scrollWidth is at or under its clientWidth",
+   "detail": "14 headers"
+  },
+  {
+   "ok": true,
+   "label": "\u2026and every one has room for its label plus the cell's 20px of padding",
+   "detail": "name 368/57.3 \u00b7 reviewedExtra 120/98.8 \u00b7 branch 110/44.4 \u00b7 initiative 78/55 \u00b7 tip 70/16.4 \u00b7 ahead 112/89 \u00b7 cherry 64/41 \u00b7 pr 62/13.5 \u00b7 dirty 64/31 \u00b7 life 76/20.8 \u00b7 nextread 82/59.3 \u00b7 kind 50/26.7 \u00b7 verdict 176/44.5 \u00b7 actions 90/0"
+  },
+  {
+   "ok": true,
+   "label": "the wrapper is the card's own horizontal scroller",
+   "detail": "is-scroll=true overflow-x=auto"
+  },
+  {
+   "ok": true,
+   "label": "\u2026because the floors are wider than the card",
+   "detail": "1522 in 1324"
+  },
+  {
+   "ok": true,
+   "label": "the table is laid out at the floors' sum",
+   "detail": "min-width 1522px"
+  },
+  {
+   "ok": true,
+   "label": "the columns add up to the table",
+   "detail": "1522 vs 1522"
+  },
+  {
+   "ok": true,
+   "label": "the header carries ONE ? on its first label",
+   "detail": "1 control(s), first=true"
+  },
+  {
+   "ok": true,
+   "label": "the board draws the UNMERGED (1 commit) row",
+   "detail": "ON MAIN \u00b7 NO COMMITS \u00b7 UNMERGED (1 commit)\u21e5"
+  },
+  {
+   "ok": true,
+   "label": "\u2026and its state label is whole or carries the same words in its title",
+   "detail": "client whole"
+  },
+  {
+   "ok": true,
+   "label": "scrolling to the end puts the Verdict header whole in the scrollport",
+   "detail": "scrollLeft 198, visible true, chip ON MAIN"
+  },
+  {
+   "ok": true,
+   "label": "the ? opens the glossary's three groups",
+   "detail": "3 groups: liveness evidence / the kind column / folding"
+  },
+  {
+   "ok": true,
+   "label": "the panel is measured into the window",
+   "detail": "true"
+  },
+  {
+   "ok": true,
+   "label": "Escape closes it, marks the ?, and hands the caret back",
+   "detail": "{\"closed\":true,\"expanded\":\"false\",\"focusBack\":true}"
+  },
+  {
+   "ok": true,
+   "label": "an outside press closes it",
+   "detail": "true"
+  },
+  {
+   "ok": true,
+   "label": "a board repaint re-anchors an open panel onto the rebuilt ?",
+   "detail": "{\"open\":true,\"expanded\":\"true\",\"rebuilt\":true}"
+  },
+  {
+   "ok": true,
+   "label": "1920px: the floors fit, so the card does not scroll",
+   "detail": "is-scroll=false overflow-x=visible"
+  },
+  {
+   "ok": true,
+   "label": "1920px: every header is still whole",
+   "detail": "14 headers"
+  },
+  {
+   "ok": true,
+   "label": "1920px: the table is the card's width again",
+   "detail": "1804 in 1804"
+  },
+  {
+   "ok": true,
+   "label": "1100px: the card scrolls rather than clipping",
+   "detail": "1522 in 984"
+  },
+  {
+   "ok": true,
+   "label": "1100px: every header is still whole",
+   "detail": "14 headers"
+  },
+  {
+   "ok": true,
+   "label": "the full browser paints a real horizontal scrollbar under the chart",
+   "detail": "11px tall, 1522 in 1315"
+  }
+ ],
+ "frame": {
+  "viewport": {
+   "w": 1440,
+   "h": 950
+  },
+  "section": {
+   "w": 1378
+  },
+  "wrap": {
+   "clientW": 1324,
+   "scrollW": 1522,
+   "scrollLeft": 0,
+   "overflowX": "auto",
+   "scrollClass": true,
+   "barHeight": 0
+  },
+  "table": {
+   "w": 1522,
+   "minW": "1522px"
+  },
+  "headers": [
+   {
+    "id": "name",
+    "label": "Worktree",
+    "labelW": 57.3,
+    "clientW": 368,
+    "scrollW": 368,
+    "help": true
+   },
+   {
+    "id": "reviewedExtra",
+    "label": "Reviewed (extra)",
+    "labelW": 98.8,
+    "clientW": 120,
+    "scrollW": 120,
+    "help": false
+   },
+   {
+    "id": "branch",
+    "label": "Branch",
+    "labelW": 44.4,
+    "clientW": 110,
+    "scrollW": 110,
+    "help": false
+   },
+   {
+    "id": "initiative",
+    "label": "Initiative",
+    "labelW": 55,
+    "clientW": 78,
+    "scrollW": 78,
+    "help": false
+   },
+   {
+    "id": "tip",
+    "label": "Tip",
+    "labelW": 16.4,
+    "clientW": 70,
+    "scrollW": 70,
+    "help": false
+   },
+   {
+    "id": "ahead",
+    "label": "Ahead / Behind",
+    "labelW": 89,
+    "clientW": 112,
+    "scrollW": 112,
+    "help": false
+   },
+   {
+    "id": "cherry",
+    "label": "Cherry",
+    "labelW": 41,
+    "clientW": 64,
+    "scrollW": 64,
+    "help": false
+   },
+   {
+    "id": "pr",
+    "label": "PR",
+    "labelW": 13.5,
+    "clientW": 62,
+    "scrollW": 62,
+    "help": false
+   },
+   {
+    "id": "dirty",
+    "label": "Dirty",
+    "labelW": 31,
+    "clientW": 64,
+    "scrollW": 64,
+    "help": false
+   },
+   {
+    "id": "life",
+    "label": "Life",
+    "labelW": 20.8,
+    "clientW": 76,
+    "scrollW": 76,
+    "help": false
+   },
+   {
+    "id": "nextread",
+    "label": "Next read",
+    "labelW": 59.3,
+    "clientW": 82,
+    "scrollW": 82,
+    "help": false
+   },
+   {
+    "id": "kind",
+    "label": "Kind",
+    "labelW": 26.7,
+    "clientW": 50,
+    "scrollW": 50,
+    "help": false
+   },
+   {
+    "id": "verdict",
+    "label": "Verdict",
+    "labelW": 44.5,
+    "clientW": 176,
+    "scrollW": 176,
+    "help": false
+   },
+   {
+    "id": "actions",
+    "label": "",
+    "labelW": 0,
+    "clientW": 90,
+    "scrollW": 90,
+    "help": false
+   }
+  ],
+  "helpCount": 1,
+  "colSum": 1522,
+  "badges": [
+   {
+    "text": "ON MAIN",
+    "whole": true,
+    "title": true
+   },
+   {
+    "text": "NO COMMITS",
+    "whole": true,
+    "title": true
+   },
+   {
+    "text": "UNMERGED (1 commit)\u21e5",
+    "whole": true,
+    "title": true
+   }
+  ]
+ },
+ "wide": {
+  "viewport": {
+   "w": 1920,
+   "h": 1080
+  },
+  "section": {
+   "w": 1858
+  },
+  "wrap": {
+   "clientW": 1804,
+   "scrollW": 1804,
+   "scrollLeft": 0,
+   "overflowX": "visible",
+   "scrollClass": false,
+   "barHeight": 0
+  },
+  "table": {
+   "w": 1804,
+   "minW": ""
+  },
+  "headers": [
+   {
+    "id": "name",
+    "label": "Worktree",
+    "labelW": 57.3,
+    "clientW": 463,
+    "scrollW": 463,
+    "help": true
+   },
+   {
+    "id": "reviewedExtra",
+    "label": "Reviewed (extra)",
+    "labelW": 98.8,
+    "clientW": 125,
+    "scrollW": 125,
+    "help": false
+   },
+   {
+    "id": "branch",
+    "label": "Branch",
+    "labelW": 44.4,
+    "clientW": 280,
+    "scrollW": 280,
+    "help": false
+   },
+   {
+    "id": "initiative",
+    "label": "Initiative",
+    "labelW": 55,
+    "clientW": 78,
+    "scrollW": 78,
+    "help": false
+   },
+   {
+    "id": "tip",
+    "label": "Tip",
+    "labelW": 16.4,
+    "clientW": 70,
+    "scrollW": 70,
+    "help": false
+   },
+   {
+    "id": "ahead",
+    "label": "Ahead / Behind",
+    "labelW": 89,
+    "clientW": 112,
+    "scrollW": 112,
+    "help": false
+   },
+   {
+    "id": "cherry",
+    "label": "Cherry",
+    "labelW": 41,
+    "clientW": 64,
+    "scrollW": 64,
+    "help": false
+   },
+   {
+    "id": "pr",
+    "label": "PR",
+    "labelW": 13.5,
+    "clientW": 62,
+    "scrollW": 62,
+    "help": false
+   },
+   {
+    "id": "dirty",
+    "label": "Dirty",
+    "labelW": 31,
+    "clientW": 64,
+    "scrollW": 64,
+    "help": false
+   },
+   {
+    "id": "life",
+    "label": "Life",
+    "labelW": 20.8,
+    "clientW": 88,
+    "scrollW": 88,
+    "help": false
+   },
+   {
+    "id": "nextread",
+    "label": "Next read",
+    "labelW": 59.3,
+    "clientW": 82,
+    "scrollW": 82,
+    "help": false
+   },
+   {
+    "id": "kind",
+    "label": "Kind",
+    "labelW": 26.7,
+    "clientW": 50,
+    "scrollW": 50,
+    "help": false
+   },
+   {
+    "id": "verdict",
+    "label": "Verdict",
+    "labelW": 44.5,
+    "clientW": 176,
+    "scrollW": 176,
+    "help": false
+   },
+   {
+    "id": "actions",
+    "label": "",
+    "labelW": 0,
+    "clientW": 90,
+    "scrollW": 90,
+    "help": false
+   }
+  ],
+  "helpCount": 1,
+  "colSum": 1804,
+  "badges": [
+   {
+    "text": "ON MAIN",
+    "whole": true,
+    "title": true
+   },
+   {
+    "text": "UNMERGED (1 commit)\u21e5",
+    "whole": true,
+    "title": true
+   },
+   {
+    "text": "NO COMMITS",
+    "whole": true,
+    "title": true
+   }
+  ]
+ },
+ "narrow": {
+  "viewport": {
+   "w": 1100,
+   "h": 900
+  },
+  "section": {
+   "w": 1038
+  },
+  "wrap": {
+   "clientW": 984,
+   "scrollW": 1522,
+   "scrollLeft": 0,
+   "overflowX": "auto",
+   "scrollClass": true,
+   "barHeight": 0
+  },
+  "table": {
+   "w": 1522,
+   "minW": "1522px"
+  },
+  "headers": [
+   {
+    "id": "name",
+    "label": "Worktree",
+    "labelW": 57.3,
+    "clientW": 368,
+    "scrollW": 368,
+    "help": true
+   },
+   {
+    "id": "reviewedExtra",
+    "label": "Reviewed (extra)",
+    "labelW": 98.8,
+    "clientW": 120,
+    "scrollW": 120,
+    "help": false
+   },
+   {
+    "id": "branch",
+    "label": "Branch",
+    "labelW": 44.4,
+    "clientW": 110,
+    "scrollW": 110,
+    "help": false
+   },
+   {
+    "id": "initiative",
+    "label": "Initiative",
+    "labelW": 55,
+    "clientW": 78,
+    "scrollW": 78,
+    "help": false
+   },
+   {
+    "id": "tip",
+    "label": "Tip",
+    "labelW": 16.4,
+    "clientW": 70,
+    "scrollW": 70,
+    "help": false
+   },
+   {
+    "id": "ahead",
+    "label": "Ahead / Behind",
+    "labelW": 89,
+    "clientW": 112,
+    "scrollW": 112,
+    "help": false
+   },
+   {
+    "id": "cherry",
+    "label": "Cherry",
+    "labelW": 41,
+    "clientW": 64,
+    "scrollW": 64,
+    "help": false
+   },
+   {
+    "id": "pr",
+    "label": "PR",
+    "labelW": 13.5,
+    "clientW": 62,
+    "scrollW": 62,
+    "help": false
+   },
+   {
+    "id": "dirty",
+    "label": "Dirty",
+    "labelW": 31,
+    "clientW": 64,
+    "scrollW": 64,
+    "help": false
+   },
+   {
+    "id": "life",
+    "label": "Life",
+    "labelW": 20.8,
+    "clientW": 76,
+    "scrollW": 76,
+    "help": false
+   },
+   {
+    "id": "nextread",
+    "label": "Next read",
+    "labelW": 59.3,
+    "clientW": 82,
+    "scrollW": 82,
+    "help": false
+   },
+   {
+    "id": "kind",
+    "label": "Kind",
+    "labelW": 26.7,
+    "clientW": 50,
+    "scrollW": 50,
+    "help": false
+   },
+   {
+    "id": "verdict",
+    "label": "Verdict",
+    "labelW": 44.5,
+    "clientW": 176,
+    "scrollW": 176,
+    "help": false
+   },
+   {
+    "id": "actions",
+    "label": "",
+    "labelW": 0,
+    "clientW": 90,
+    "scrollW": 90,
+    "help": false
+   }
+  ],
+  "helpCount": 1,
+  "colSum": 1522,
+  "badges": [
+   {
+    "text": "ON MAIN",
+    "whole": true,
+    "title": true
+   },
+   {
+    "text": "UNMERGED (1 commit)\u21e5",
+    "whole": true,
+    "title": true
+   },
+   {
+    "text": "NO COMMITS",
+    "whole": true,
+    "title": true
+   }
+  ]
+ },
+ "failures": 0,
+ "result": "BOARD-HEADER-OK"
+}

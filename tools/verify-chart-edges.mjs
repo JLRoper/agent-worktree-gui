@@ -18,11 +18,13 @@
 //   * the header row and the row separators reach both rules: the first and last header cell, and the first and last
 //     cell of a row, start and end on the table's own edges;
 //   * the last control in the action column (the ✕, or the + on a row that carries all three) keeps at least
-//     ACTION_ROOM px of clear space from the right rule, at 1440x900 and at 1280x800. At 1024x800 the board is
-//     narrower than the sum of its columns' floors, so every column is scaled down and only "the control does not
-//     cross the rule" is promised - which is still measured;
-//   * the table still fits its wrapper and its columns still add up to it. A border that shrinks the content box is
-//     exactly the kind of change that leaves a `table-layout: fixed` table one pixel proud of its card.
+//     ACTION_ROOM px of clear space from the right rule, at 1440x900 and at 1280x800;
+//   * ABOVE THE FLOORS the table is the wrapper's width and both rules are flush with it; BELOW THEM (row 980) the
+//     wrapper is the card's own horizontal scroller, the table is the floors' sum, the right rule frames the
+//     scrollport, and the scroll range reaches the last column. Scaling every column below its floor - the old
+//     behaviour - is what clipped the headers, so it is no longer a pass;
+//   * either way the columns add up to the table. A border that shrinks the content box is exactly the kind of change
+//     that leaves a `table-layout: fixed` table one pixel proud of its card.
 //
 // The captures are of the same page the numbers come from: 1440x900 and a narrow window at 1x, then the two edges and
 // the action column clipped at 3x, because a 1px rule is not visible in a 1440px-wide picture.
@@ -128,6 +130,10 @@ const frame = (page) =>
         ...rect(wrap),
         clientW: wrap.clientWidth,
         scrollW: wrap.scrollWidth,
+        scrollLeft: Math.round(wrap.scrollLeft),
+        overflowX: cs.overflowX,
+        scrollClass: wrap.classList.contains("is-scroll"),
+        barHeight: Math.round(wrap.offsetHeight - wrap.clientHeight),
         borderLeftWidth: cs.borderLeftWidth,
         borderLeftColor: cs.borderLeftColor,
         borderLeftStyle: cs.borderLeftStyle,
@@ -146,8 +152,12 @@ const frame = (page) =>
 const near = (a, b, slack = 0.5) => Math.abs(a - b) <= slack;
 
 // The edges, as one list of complaints so a failing width prints every property it broke. `room` is the clear space
-// the last control owes the right rule at THIS width: a board narrower than the sum of its columns' floors scales every
-// column down (columnPlan), so below that width only "nothing crosses the rule" can be promised.
+// the last control owes the right rule at THIS width. Two modes since row 980: while the columns' floors fit the card
+// (1920 on this fixture) the table is exactly the wrapper and both rules are flush with it; below the floors the
+// wrapper is a real horizontal scroller (`is-scroll`, public/board/columns.js `fitTarget`) and the table is the
+// floors' sum, so the right rule is the SCROLLPORT's edge and the table slides under it - the left rule stays flush,
+// the columns still add up to the table, and the scroll range must reach the last column. Scaling the columns instead
+// is exactly what clipped the headers into "AHEA...", so it is no longer a pass.
 const edges = (f, room = ACTION_ROOM) => {
   const out = [];
   if (f.wrap.borderLeftWidth !== "1px") out.push(`left rule ${f.wrap.borderLeftWidth}`);
@@ -163,8 +173,17 @@ const edges = (f, room = ACTION_ROOM) => {
   // rule. What is never allowed is a rule with a gap in the margin (inset < 0) or a table that stops short of it
   // (inset > border + 1) - either way the line would no longer be the chart's boundary.
   if (!(leftInset >= 0 && leftInset <= bwL + 1)) out.push(`left rule ${leftInset}px from the table`);
-  if (!(rightInset >= 0 && rightInset <= bwR + 1)) out.push(`right rule ${rightInset}px from the table`);
-  if (Math.abs(leftInset - rightInset) > 1) out.push(`the pair is not symmetric: ${leftInset} left, ${rightInset} right`);
+  if (f.wrap.scrollClass) {
+    // The scroller: the right rule frames the scrollport, and the table's overrun is what the scrollbar is for.
+    if (f.wrap.overflowX !== "auto") out.push(`the scroller is not overflow-x auto (${f.wrap.overflowX})`);
+    if (!(f.wrap.scrollW > f.wrap.clientW)) out.push(`the scroller has nothing to scroll (${f.wrap.scrollW} of ${f.wrap.clientW})`);
+    if (!(f.wrap.scrollW >= f.table.width - 1)) out.push(`the scrollport reaches ${f.wrap.scrollW}, the table is ${f.table.width}`);
+  } else {
+    if (!(rightInset >= 0 && rightInset <= bwR + 1)) out.push(`right rule ${rightInset}px from the table`);
+    if (Math.abs(leftInset - rightInset) > 1) out.push(`the pair is not symmetric: ${leftInset} left, ${rightInset} right`);
+    if (f.table.width > f.wrap.clientW + 1) out.push(`table ${f.table.width} > wrapper ${f.wrap.clientW}`);
+    if (f.table.right > f.section.right + 1) out.push(`table ends ${f.table.right} past its card ${f.section.right}`);
+  }
   if (!near(f.head.first.left, f.table.left)) out.push(`first header cell starts ${f.head.first.left}, table ${f.table.left}`);
   if (!near(f.head.last.right, f.table.right)) out.push(`last header cell ends ${f.head.last.right}, table ${f.table.right}`);
   if (!near(f.cells.first.left, f.table.left)) out.push(`first row cell starts ${f.cells.first.left}, table ${f.table.left}`);
@@ -176,9 +195,7 @@ const edges = (f, room = ACTION_ROOM) => {
     if (gap < room) out.push(`last control ${last.cls} keeps ${gap}px, wants ${room}`);
     for (const c of f.actions.controls) if (c.right > f.table.right + 0.5) out.push(`${c.cls} crosses the right rule at ${c.right}`);
   }
-  if (f.table.width > f.wrap.clientW + 1) out.push(`table ${f.table.width} > wrapper ${f.wrap.clientW}`);
   if (f.table.thSum !== Math.round(f.table.width)) out.push(`columns ${f.table.thSum} != table ${Math.round(f.table.width)}`);
-  if (f.table.right > f.section.right + 1) out.push(`table ends ${f.table.right} past its card ${f.section.right}`);
   return out;
 };
 
@@ -263,16 +280,40 @@ try {
         // NOT survive Playwright's own page.screenshot (it hands back the CSS-pixel size), which is why this half
         // writes the PNG from the CDP bytes. The clips hang off the WIDEST action row, not the first row: a project's
         // own checkout row draws no action cell at all.
+        //
+        // In the scroller the right edge and the action column are past the scrollport at scrollLeft 0, so the left
+        // clip is taken there and the other two after the wrapper is scrolled to its end, with the geometry read
+        // again from the page - the same thing a reader does to reach them.
         const top = Math.min(f.head.first.top, f.actions.cell.top) - 12;
         const height_ = Math.min(220, f.actions.cell.bottom - top + 14);
         const boxes = {
           "left-edge": { x: f.wrap.left - 12, y: top, width: 96, height: height_ },
-          "right-edge": { x: f.table.right - 96, y: top, width: 112, height: height_ },
-          "action-column": { x: f.actions.cell.left - 10, y: top, width: f.table.right - f.actions.cell.left + 16, height: height_ },
         };
+        let g = f;
+        if (f.wrap.scrollClass) {
+          await page.evaluate(() => {
+            const section = [...document.querySelectorAll("section.project")].find((s) => s.querySelector("tr.row"));
+            const wrap = section.querySelector(":scope > .wt-scroll");
+            wrap.scrollLeft = wrap.scrollWidth - wrap.clientWidth;
+          });
+          await page.waitForTimeout(150);
+          g = await frame(page);
+        }
+        boxes["right-edge"] = { x: g.wrap.right - 96, y: top, width: 112, height: height_ };
+        boxes["action-column"] = { x: g.actions.cell.left - 10, y: top, width: g.table.right - g.actions.cell.left + 16, height: height_ };
         const cdp = await page.context().newCDPSession(page);
         try {
           for (const [name, box] of Object.entries(boxes)) {
+            // The left rule is only at the scrollport's left edge at scrollLeft 0; the right rule and the action
+            // column only there at the end. Put the wrapper where the box is before the clip.
+            if (f.wrap.scrollClass) {
+              await page.evaluate((toEnd) => {
+                const section = [...document.querySelectorAll("section.project")].find((s) => s.querySelector("tr.row"));
+                const wrap = section.querySelector(":scope > .wt-scroll");
+                wrap.scrollLeft = toEnd ? wrap.scrollWidth - wrap.clientWidth : 0;
+              }, name !== "left-edge");
+              await page.waitForTimeout(120);
+            }
             const clip = {
               x: Math.max(0, Math.floor(box.x)),
               y: Math.max(0, Math.floor(box.y)),
@@ -295,7 +336,13 @@ try {
       const [wide] = seen;
       note(`columns at 1440: ${wide.f.head.cols.join(",")}`);
       check(wide.f.head.cols.includes("actions"), "the action column is the last column on the board", wide.f.head.cols[wide.f.head.cols.length - 1]);
-      check(wide.f.wrap.scrollW === wide.f.wrap.clientW, "the wrapper is not a scroller: nothing overflows it", `${wide.f.wrap.scrollW} of ${wide.f.wrap.clientW}`);
+      check(
+        wide.f.wrap.scrollClass
+          ? wide.f.wrap.overflowX === "auto" && wide.f.wrap.scrollW > wide.f.wrap.clientW
+          : wide.f.wrap.overflowX === "visible" && wide.f.wrap.scrollW === wide.f.wrap.clientW,
+        "the wrapper scrolls exactly when the floors overflow it, and is a plain frame when they fit",
+        `is-scroll=${wide.f.wrap.scrollClass} ${wide.f.wrap.overflowX}, ${wide.f.wrap.scrollW} of ${wide.f.wrap.clientW}`,
+      );
 
       for (const e of pageErrors || []) check(false, "no page error along the way", e);
     },

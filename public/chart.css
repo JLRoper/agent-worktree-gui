@@ -127,22 +127,83 @@ td.nextread .next-num.late { color: var(--amber); }
   text-align: left;
 }
 .legend-pop[hidden] { display: none; }
-.legend-pop .legend-group + .legend-group {
+.legend-pop .legend-group + .legend-group,
+.chart-help-pop .legend-group + .legend-group {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid #232b36;
 }
-.legend-pop h4 {
+.legend-pop h4,
+.chart-help-pop h4 {
   margin: 0 0 3px;
   color: var(--dimmer);
   font: 600 10px/1.5 var(--mono);
   letter-spacing: .07em;
   text-transform: uppercase;
 }
-.legend-pop p { margin: 0 0 2px; }
-.legend .legend-pop .sig { margin: 0 4px 0 0; vertical-align: 0; }
-.legend .legend-pop .kind-mark { margin: 0 4px 0 0; vertical-align: 0; }
-.legend-pop .legend-note { color: var(--dimmer); }
+.legend-pop p,
+.chart-help-pop p { margin: 0 0 2px; }
+.legend .legend-pop .sig,
+.chart-help-pop .sig { margin: 0 4px 0 0; vertical-align: 0; }
+.legend .legend-pop .kind-mark,
+.chart-help-pop .kind-mark { margin: 0 4px 0 0; vertical-align: 0; }
+.legend-pop .legend-note,
+.chart-help-pop .legend-note { color: var(--dimmer); }
+
+/* ---- the header's ?: the glossary's second entrance ------------------------------------------------
+   A 14px circle beside the first column's label (public/charts.js `chartHeaderHtml` draws it there). It opens the
+   SAME words as the strip at the foot (one legendGroupsHtml(), public/board/project-order.js), in a panel placed
+   under the button by `placeChartHelp` - fixed, measured from the button and clamped to the window, exactly like
+   the row chips' cards. It is a second entrance, not a replacement: the strip's disclosure and its geometry are
+   untouched (verify:legend pins them), and this panel never enters the page's flow. */
+.chart-help {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  padding: 0;
+  border: 1px solid #3a4553;
+  border-radius: 50%;
+  background: #1b212a;
+  color: var(--dim);
+  font: 600 9px/1 var(--mono);
+  vertical-align: 1px;
+  cursor: pointer;
+}
+.chart-help:hover { color: var(--text); border-color: #55657a; background: #232a35; }
+.chart-help:focus-visible { outline: 2px solid #7fb2e8; outline-offset: 1px; }
+.chart-help[aria-expanded="true"] { color: #9ecbff; border-color: #3d6ea8; background: var(--blue-bg); }
+.chart-help-pop {
+  position: fixed;
+  z-index: 80;
+  overflow: auto;
+  padding: 10px 12px 11px;
+  border: 1px solid #2c3542;
+  border-radius: 8px;
+  background: #151a21;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: normal;
+  text-align: left;
+}
+.chart-help-pop .chart-help-body { min-width: 0; }
+.chart-help-pop .chart-help-x {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  padding: 0 4px;
+  border: 1px solid #2f3b4c;
+  border-radius: 4px;
+  background: #1a212b;
+  color: #a9c0dd;
+  font: 600 10px/15px var(--mono);
+  cursor: pointer;
+}
+.chart-help-pop .chart-help-x:hover { color: #fff; border-color: #4a6076; }
+.chart-help-pop .chart-help-x:focus-visible { outline: 2px solid #7fb3ff; outline-offset: 1px; }
 
 .legend {
   padding: 7px 14px 10px;

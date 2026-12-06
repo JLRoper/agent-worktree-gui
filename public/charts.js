@@ -220,6 +220,23 @@ function toggleShowOld(project) {
 // table is narrower than that, and the spare room goes to the two text columns. A drag on the edge between two
 // headers sets those two by hand (remembered in this browser, shared by every project table); a double-click on any
 // edge hands the board back to the measurement.
+//
+// A FLOOR IS A HEADER'S MINIMUM AS WELL AS ITS CELL'S. The 2.6.3 audit found six headers rendering as
+// "OWN...", "AHEA...", "NEXT RE..." and "KI..." at 1440: the floors below were sized from the widest CELL, and the
+// header label is often wider than the value under it. Every floor is now
+// `max(cell floor, label width + the cell's 20px of padding)`, measured at the board header's own 10px/.07em
+// uppercase in the real page (tools/verify-board-header.mjs prints the pair). Owner 80 (label 60), Ahead / Behind
+// 112 (109), Next read 82 (79), Kind 50 (47), Cherry 64 (61), Initiative 78 (75) and Reviewed (extra) 120 (119)
+// are those numbers; the Verdict floor is 176 because "UNMERGED (1 commit)" measures 147px inside its chip and the
+// cell's insets leave the chip 4px less than the content box, so 176 is the first floor that shows the chip whole; a
+// floor that clipped a state label to "UNMER..." is the finding this row fixes.
+//
+// WHAT HAPPENS WHEN THE FLOORS DO NOT FIT. They add up to 1602px, more than a 1440px window leaves a card, so the
+// chart no longer scales every column below its floor (which is what produced the clipped headers); `.wt-scroll`
+// becomes a real horizontal scroller with the table at exactly its floors (public/board/columns.js `fitTarget` and
+// `columnPlan`, public/settings.js `applyFitMode`). Every header keeps its whole label at every width, and the
+// horizontal scrollbar is how the rest of the row is reached. Hiding a column in Settings takes its floor with it,
+// so a reader who hides the four low-value columns can get the chart under the card again.
 const CHART_COLUMNS = [
   // The worktree column's floor is the NAME's, not its buttons'. It was 170 while the collision counts chip sat in the
   // same line: 170 held the ▶, the lock, the ✎, the marks, the ✓ Reviewed press and the chip, and the name lived off
@@ -240,7 +257,7 @@ const CHART_COLUMNS = [
   {
     id: "reviewedExtra",
     label: "Reviewed (extra)",
-    min: 90,
+    min: 120,
     give: 0.6,
     title:
       "the row's result chip - the delivery's first clause, how long ago it landed and the word reviewed - in its own cell beside the name, so the two review chips no longer crowd the name out. The chip is the press that opens the result card (the whole summary, the report link and the next steps). Off means the header and the cell are not emitted on any row, so nothing is left of it - no empty cell, no gap - while the amber mark and its ✓ Reviewed press in the name line, the review lane, the counts and the card keep working. The amber chip has its own switch, Reviewed, at the end of this same list. Saved in config.json with the columns.",
@@ -249,7 +266,7 @@ const CHART_COLUMNS = [
   {
     id: "assistant",
     label: "Owner",
-    min: 56,
+    min: 80,
     give: 1,
     title:
       "the assistant that controls this worktree, as a compact tag: M1 = Manager 1, M2 = Manager 2, A1 = Assistant #1. The cell's tooltip carries the assistant's own name and the role it runs (\"Assistant #2 — Manager\"), and the same fact is a line in the row's detail: \"Controlled by: Assistant #2 — Manager\". The column hides ITSELF while every row is on Assistant #1 and no second assistant exists, because it would be a column of identical tags; it comes back on its own the moment a tree is reassigned or a second assistant is created. Stored per tree and DISPLAY ONLY: it does not change who wakes, who runs, or who answers. Switch it off in Settings → Display → Chart columns.",
@@ -257,7 +274,7 @@ const CHART_COLUMNS = [
   {
     id: "initiative",
     label: "Initiative",
-    min: 76,
+    min: 78,
     give: 0.6,
     title:
       "the big pieces of work this worktree is behind, as chips. One initiative may span several projects and several assistants, and a tree may be in more than one, so the cell can carry more than one chip. A dash means none: nothing about an initiative is enforced, and the Initiatives tab beside Role counts the board's unfiled trees and filters the table to them in one press. The membership lives in the panel's initiatives store, keyed by tree path, so a rescan cannot lose it; add or remove a tree in the Initiatives tab, where a move asks you first. Switch it off in Settings -> Display -> Chart columns.",
@@ -266,12 +283,12 @@ const CHART_COLUMNS = [
   {
     id: "ahead",
     label: "Ahead / Behind",
-    min: 58,
+    min: 112,
     give: 1,
     title:
       "↑ commits this branch has that its own copy on the remote does not (not pushed yet). ↓ commits that copy has that this tree does not (not pulled). gone: the copy was deleted on the remote. —: never pushed. A dotted count with a ? is as of the last fetch that worked, because the latest one failed. The count against main is in the verdict's tooltip.",
   },
-  { id: "cherry", label: "Cherry", min: 56, give: 1.1 },
+  { id: "cherry", label: "Cherry", min: 64, give: 1.1 },
   { id: "pr", label: "PR", min: 62, give: 1.1 },
   { id: "dirty", label: "Dirty", min: 64, give: 1 },
   {
@@ -285,7 +302,7 @@ const CHART_COLUMNS = [
   {
     id: "nextread",
     label: "Next read",
-    min: 76,
+    min: 82,
     give: 0.5,
     title: "the ring fills up to green as the row becomes due for its next read · the cell beside it is the figure only: \"4s\" while the read is owed, and the lateness in amber once it is past · hover for the sentence, or click the ring to read this worktree now",
   },
@@ -306,12 +323,12 @@ const CHART_COLUMNS = [
   {
     id: "kind",
     label: "Kind",
-    min: 46,
+    min: 50,
     give: 1.2,
     title:
       "the kind a cut recorded for this tree: T for a turnover tree (the feature container - research and implementation trees are cut from it, and an implementation tree's work merges back into it locally), R for a research tree (local only - commits, is copied out and released), I for an implementation tree (local only - always a child of its turnover branch, and merges into it). A push or a landing from R or I is REFUSED by name where the panel is asked: only a turnover tree may be granted one. Press R or I to lift that tree's local-only kind - a tree YOU lifted reads T, because it behaves as a turnover tree, and its tooltip names the kind it was. A tree the panel's SPAWN pre-lifted keeps its own R or I: a panel pre-lift is not the reader's grant, so an implementation child cut by the panel still reads I. An empty cell means no record was written, which is the normal case for a tree cut before the kind rule. The mark lives here rather than in the Verdict cell so the branch status keeps its whole words. Off means the header and the cell are not emitted on any row; the Verdict cell is untouched either way. Switch it off in Settings -> Board -> Chart columns.",
   },
-  { id: "verdict", label: "Verdict", min: 104, give: 0.5 },
+  { id: "verdict", label: "Verdict", min: 176, give: 0.5 },
   {
     id: "actions",
     // 90, not 52: the floor is the same thing it always was - the column's own content - and that content grew. It
@@ -415,12 +432,19 @@ function wtColspan() {
   return shownColumns().length;
 }
 
-function chartHeaderHtml(forceOwner = false) {
-  return shownColumns(forceOwner)
-    .map((i) => {
+function chartHeaderHtml(forceOwner = false, helpFor = "") {
+  const cols = shownColumns(forceOwner);
+  return cols
+    .map((i, p) => {
       const c = CHART_COLUMNS[i];
       const attrs = `data-col-id="${esc(c.id)}"${c.title ? ` title="${esc(c.title)}"` : ""}`;
-      return `<th ${attrs}>${esc(c.label)}</th>`;
+      // THE GLOSSARY FROM THE HEADER. The chart's words live in the legend strip at the foot of the card; this ? on
+      // the first label is the second entrance the 2.6.3 audit asked for, at the top of the chart where a reader
+      // looks for a key. It is drawn only for the board's own tables (`helpFor` is the project name there), never in
+      // the Assistant pane's worktree list, which has no legend to open. public/board/project-order.js owns the
+      // button's words, the panel it opens and the press that toggles it.
+      const help = p === 0 && helpFor && typeof chartHelpButtonHtml === "function" ? chartHelpButtonHtml(helpFor) : "";
+      return `<th ${attrs}>${esc(c.label)}${help}</th>`;
     })
     .join("");
 }

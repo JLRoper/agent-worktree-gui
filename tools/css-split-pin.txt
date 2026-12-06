@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3541, split sheets 19, split rules 3459
+# sheets 21, rules 3551, split sheets 19, split rules 3460
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -423,6 +423,7 @@
 |#approval-list .turn-approval-done|border-radius:0;
 |#approval-list .turn-approval|margin:0 0 0 0;border-radius:0;border:0;border-bottom:1px solid #4a3a17;box-shadow:none;
 |#approval-list|overflow:auto;
+|#projects section.project>.wt-scroll.is-scroll|overflow-x:auto;
 |#projects section.project>.wt-scroll|width:calc(100% - 48px);margin-left:24px;border-left:1px solid #2b3644;border-right:1px solid #2b3644;
 |#projects section.project|border-left:3px solid #33405a;
 |#projects tbody tr.row .child-lane|position:absolute;left:calc(4px+16px * var(--lane-depth));top:0;bottom:-1px;width:1px;background:#465668;pointer-events:none;
@@ -3522,19 +3523,28 @@
 ## chart.css
 @media (hover:none)|.wt-age-toggle|opacity:1;pointer-events:auto;
 |.age-num|color:var(--dimmer);font-family:var(--mono);font-size:11px;display:inline-block;
+|.chart-help-pop .chart-help-body|min-width:0;
+|.chart-help-pop .chart-help-x:focus-visible|outline:2px solid #7fb3ff;outline-offset:1px;
+|.chart-help-pop .chart-help-x:hover|color:#fff;border-color:#4a6076;
+|.chart-help-pop .chart-help-x|position:absolute;top:5px;right:7px;padding:0 4px;border:1px solid #2f3b4c;border-radius:4px;background:#1a212b;color:#a9c0dd;font:600 10px/15px var(--mono);cursor:pointer;
+|.chart-help-pop|position:fixed;z-index:80;overflow:auto;padding:10px 12px 11px;border:1px solid #2c3542;border-radius:8px;background:#151a21;box-shadow:0 18px 48px rgba(0,0,0,.55);color:var(--dim);font-size:11px;line-height:1.5;white-space:normal;text-align:left;
+|.chart-help:focus-visible|outline:2px solid #7fb2e8;outline-offset:1px;
+|.chart-help:hover|color:var(--text);border-color:#55657a;background:#232a35;
+|.chart-help[aria-expanded="true"]|color:#9ecbff;border-color:#3d6ea8;background:var(--blue-bg);
+|.chart-help|display:inline-grid;place-items:center;width:14px;height:14px;margin-left:6px;padding:0;border:1px solid #3a4553;border-radius:50%;background:#1b212a;color:var(--dim);font:600 9px/1 var(--mono);vertical-align:1px;cursor:pointer;
 |.legend .legend-line .age-slot|flex:0 0 auto;
 |.legend .legend-line .kind-mark|flex:0 0 auto;vertical-align:0;
 |.legend .legend-line .sig|flex:0 0 auto;margin-top:0;
-|.legend .legend-pop .kind-mark|margin:0 4px 0 0;vertical-align:0;
-|.legend .legend-pop .sig|margin:0 4px 0 0;vertical-align:0;
+|.legend .legend-pop .kind-mark,.chart-help-pop .kind-mark|margin:0 4px 0 0;vertical-align:0;
+|.legend .legend-pop .sig,.chart-help-pop .sig|margin:0 4px 0 0;vertical-align:0;
 |.legend-fold-glyph|margin-right:1px;color:var(--dimmer);
 |.legend-fold|flex:0 0 auto;margin-left:2px;color:var(--dim);font:10.5px var(--mono);
 |.legend-keys|display:inline-flex;align-items:center;flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
 |.legend-line|display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0;white-space:nowrap;
-|.legend-pop .legend-group+.legend-group|margin-top:8px;padding-top:8px;border-top:1px solid #232b36;
-|.legend-pop .legend-note|color:var(--dimmer);
-|.legend-pop h4|margin:0 0 3px;color:var(--dimmer);font:600 10px/1.5 var(--mono);letter-spacing:.07em;text-transform:uppercase;
-|.legend-pop p|margin:0 0 2px;
+|.legend-pop .legend-group+.legend-group,.chart-help-pop .legend-group+.legend-group|margin-top:8px;padding-top:8px;border-top:1px solid #232b36;
+|.legend-pop .legend-note,.chart-help-pop .legend-note|color:var(--dimmer);
+|.legend-pop h4,.chart-help-pop h4|margin:0 0 3px;color:var(--dimmer);font:600 10px/1.5 var(--mono);letter-spacing:.07em;text-transform:uppercase;
+|.legend-pop p,.chart-help-pop p|margin:0 0 2px;
 |.legend-pop[hidden]|display:none;
 |.legend-pop|position:absolute;left:14px;top:calc(100% - 4px);z-index:60;width:min(860px,calc(100% - 28px));max-height:62vh;overflow:auto;padding:10px 12px 11px;border:1px solid #2c3542;border-radius:8px;background:#151a21;box-shadow:0 12px 30px rgba(0,0,0,.55);color:var(--dim);font-size:11px;line-height:1.5;white-space:normal;text-align:left;
 |.legend-q|display:inline-grid;place-items:center;width:13px;height:13px;border:1px solid currentColor;border-radius:50%;font-size:9.5px;line-height:1;opacity:.85;

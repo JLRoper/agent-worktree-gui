@@ -132,12 +132,25 @@ const frame = (page) =>
 
 const fits = (f) => {
   const out = [];
-  if (f.table.width > f.wrap.clientW + 1) out.push(`table ${f.table.width} > wrapper ${f.wrap.clientW}`);
+  // TWO MODES (row 980). Above the columns' floors the table is exactly the card's width and both edges are inside
+  // it. Below them the wrapper is the card's own horizontal scroller: the table is the floors' sum, its overrun is
+  // what the scrollbar is for, and only the CARD has to stay inside the board (main/rail/edges). Scaling every column
+  // below its floor is what clipped the headers, so it is no longer a pass.
   if (Math.abs(f.thSum - f.table.width) > 1) out.push(`columns ${f.thSum} != table ${f.table.width}`);
-  if (f.table.right > f.section.right + 1) out.push(`table ends ${f.table.right} past its card ${f.section.right}`);
-  if (f.table.right > f.main.right + 1) out.push(`table ends ${f.table.right} past main ${f.main.right}`);
-  if (!f.rail.hidden && f.table.right > f.rail.left + 1) out.push(`table ends ${f.table.right} under the rail ${f.rail.left}`);
-  if (f.lastCellRight > f.section.right + 1) out.push(`last cell ${f.lastCellRight} past its card ${f.section.right}`);
+  if (f.wrap.scrollClass) {
+    if (f.wrap.overflowX !== "auto") out.push(`the scroller is not overflow-x auto (${f.wrap.overflowX})`);
+    if (!(f.wrap.scrollW > f.wrap.clientW)) out.push(`the scroller has nothing to scroll (${f.wrap.scrollW} of ${f.wrap.clientW})`);
+    if (!(f.wrap.scrollW >= f.table.width - 1)) out.push(`the scrollport reaches ${f.wrap.scrollW}, the table is ${f.table.width}`);
+    if (f.table.minWidth !== `${f.wrap.scrollW}px` && Number.parseInt(f.table.minWidth, 10) < f.wrap.scrollW) out.push(`table min-width ${f.table.minWidth} is not the floors' sum`);
+    if (f.section.right > f.main.right + 1) out.push(`card ends ${f.section.right} past main ${f.main.right}`);
+    if (!f.rail.hidden && f.section.right > f.rail.left + 1) out.push(`card ends ${f.section.right} under the rail ${f.rail.left}`);
+  } else {
+    if (f.table.width > f.wrap.clientW + 1) out.push(`table ${f.table.width} > wrapper ${f.wrap.clientW}`);
+    if (f.table.right > f.section.right + 1) out.push(`table ends ${f.table.right} past its card ${f.section.right}`);
+    if (f.table.right > f.main.right + 1) out.push(`table ends ${f.table.right} past main ${f.main.right}`);
+    if (!f.rail.hidden && f.table.right > f.rail.left + 1) out.push(`table ends ${f.table.right} under the rail ${f.rail.left}`);
+    if (f.lastCellRight > f.section.right + 1) out.push(`last cell ${f.lastCellRight} past its card ${f.section.right}`);
+  }
   return out;
 };
 
@@ -171,12 +184,15 @@ try {
         }
       };
       // A known width and a known rail state, booted from scratch: the open flag is remembered in localStorage, so a
-      // reload is what makes "closed" and "open" the panel's own boot path rather than a leftover.
-      const at = async (width, open) => {
+      // reload is what makes "closed" and "open" the panel's own boot path rather than a leftover. `second` waits for
+      // the assistant roster: it is fetched after the first snapshot and took about 5 s on this box, and the owner
+      // column is decided from it - measuring before it arrives would call a pending roster a missing column.
+      const at = async (width, open, { second = false } = {}) => {
         await page.setViewportSize({ width, height: 1080 });
         await page.evaluate((o) => localStorage.setItem("wm.assistantOpen", o ? "1" : "0"), open);
         await page.reload({ waitUntil: "domcontentloaded" });
         await page.waitForSelector("section.project", { timeout: 60000 });
+        if (second) await page.waitForFunction(() => (state.assistant?.assistants?.length || 0) > 1, { timeout: 20000 }).catch(() => {});
         await expand();
         await page.waitForSelector("tr.row", { state: "visible", timeout: 60000 });
         if (open) await page.waitForSelector("#assistant", { state: "visible", timeout: 30000 });
@@ -205,7 +221,7 @@ try {
       const states = [];
       for (const width of [1954, 1280]) {
         for (const open of [false, true]) {
-          const f = await at(width, open);
+          const f = await at(width, open, { second: true });
           states.push({ width, open, f });
           const bad = fits(f);
           const where = `${width}px, rail ${open ? "open" : "closed"}`;
@@ -215,13 +231,30 @@ try {
           check(/^owner\b/.test(String(f.ownerCellClass)), `${where}: the owner cell does not carry the rail's class`, String(f.ownerCellClass));
           check(f.thSum === f.table.width, `${where}: the columns add up to the table exactly`, `${f.thSum} vs ${f.table.width}`);
           check(f.cellsPerRow === f.cols.length, `${where}: every row carries one cell per drawn column`, `${f.cellsPerRow} cells / ${f.cols.length} headers`);
-          check(f.main.overflowX === "auto" && f.main.scrollW === f.main.clientW, `${where}: main is the one horizontal scroll container, and nothing overflows it`, `${f.main.overflowX}, scroll ${f.main.scrollW} of ${f.main.clientW}`);
-          check(f.wrap.overflowX === "visible" && !f.wrap.scrollClass && f.table.minWidth === "", `${where}: the card does not scroll or carry a floor width itself`, `${f.wrap.overflowX}${f.wrap.scrollClass ? " + is-scroll" : ""}${f.table.minWidth ? ` min-width ${f.table.minWidth}` : ""}`);
+          check(f.main.overflowX === "auto" && f.main.scrollW === f.main.clientW, `${where}: main is the page's scroll container, and the card does not overflow it`, `${f.main.overflowX}, scroll ${f.main.scrollW} of ${f.main.clientW}`);
+          check(
+            f.wrap.scrollClass
+              ? f.wrap.overflowX === "auto" && f.wrap.scrollW > f.wrap.clientW && f.table.minWidth !== ""
+              : f.wrap.overflowX === "visible" && f.table.minWidth === "",
+            `${where}: the card scrolls exactly when the floors overflow it`,
+            `${f.wrap.overflowX}${f.wrap.scrollClass ? " + is-scroll" : ""}${f.table.minWidth ? ` min-width ${f.table.minWidth}` : ""}`,
+          );
           await shot(`${width}-rail-${open ? "open" : "closed"}`);
         }
         const [closed, open] = states.slice(-2).map((s) => s.f);
         check(closed.wrap.clientW > open.wrap.clientW + 300, `${width}px: the rail really took the room away`, `${closed.wrap.clientW} → ${open.wrap.clientW}px of chart`);
-        check(JSON.stringify(closed.thWidths) !== JSON.stringify(open.thWidths), `${width}px: opening the rail re-planned the split`, `${closed.thWidths.join(",")} → ${open.thWidths.join(",")}`);
+        // With every column at its floor in both states (the scroller), the widths are the same BY DESIGN; what moves
+        // is the scrollport, or the split when there is spare room to re-plan.
+        const bothScroll = closed.wrap.scrollClass && open.wrap.scrollClass;
+        check(
+          (bothScroll && open.wrap.scrollW === closed.wrap.scrollW && open.wrap.clientW < closed.wrap.clientW) ||
+            JSON.stringify(closed.thWidths) !== JSON.stringify(open.thWidths) ||
+            closed.wrap.scrollClass !== open.wrap.scrollClass,
+          `${width}px: opening the rail re-planned the split or narrowed the scrollport over the same floors`,
+          bothScroll
+            ? `both scroll: ${closed.wrap.clientW} -> ${open.wrap.clientW}px of scrollport over ${open.wrap.scrollW}px of floors`
+            : `${closed.thWidths.join(",")} -> ${open.thWidths.join(",")}; scroll ${closed.wrap.scrollClass} -> ${open.wrap.scrollClass}`,
+        );
       }
 
       // ---- and while the reader drags the rail's own edge, the split follows the live card width ----

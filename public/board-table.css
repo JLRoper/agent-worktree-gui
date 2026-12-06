@@ -231,13 +231,19 @@ button.btn-root-clone:hover { background: #1f4a2a; color: #d6ffe0; border-color:
   border-right: 1px solid #2b3644;
 }
 
-/* ---- the chart no longer scrolls sideways itself --------------------------------------------------------------
-   `fitColumns` (app.js) plans every column to the CARD's width and `columnPlan` normalises the sum to it exactly, so
-   the table always fits and the wrapper is a wrapper: the chart's horizontal scroll - if anything ever escapes it -
-   belongs to `main`, the page's one horizontal scroll container. The old `.wt-scroll.is-scroll` mode (a floor-width
-   table scrolling inside the card, with its spanning rows pinned under a scroller) is gone: with the assistant rail
-   open the card is 480px narrower, that mode kept the pre-rail floor, and the card clipped the overrun at the rail's
-   left edge with no scrollbar to reach it. */
+/* ---- the chart's own sideways scroller, only while the card is narrower than the columns' floors --------
+   `fitColumns` (public/board/columns.js) plans every column to the CARD's width while the floors fit; below that it
+   lays the table out at the sum of the floors and puts the card's wrapper into `is-scroll`. The scrollbar is the
+   page's own (public/base.css: an 11px styled thumb, never a fading overlay), so "the rest of the row" is visibly
+   reachable instead of clipped at the card's edge - which is the difference between a chart that scales its headers
+   into "AHEA..." and one that keeps every word and lets the reader scroll to the last column.
+
+   The scroller lives INSIDE the card: the card itself still fits the board, and `main` stays the page's only
+   sideways scroller between the cards. The wrapper's left and right rules stay put while the table slides under
+   them, so the chart is still framed at both edges. Below the floors the old `.is-scroll` mode kept a pre-rail floor
+   and clipped at the rail's left edge; this one is re-planned on every fit (rail drag, window resize, a column
+   hidden), so its width is always the floors of the columns actually drawn. */
+#projects section.project > .wt-scroll.is-scroll { overflow-x: auto; }
 #projects tbody tr.row td { padding-left: 12px; }
 /* ---- a worktree cut from another one hangs under it ------------------------------------------------
    The panel records the branch every tree was cut from (`row.parent`), so the board draws it: the child steps in
@@ -335,8 +341,9 @@ button.btn-root-clone:hover { background: #1f4a2a; color: #d6ffe0; border-color:
    (the rule above), so closing the rail on one would put the ladder's first L back on exactly the rows that hang. */
 #projects tbody tr.row:not(.is-child):not(:has(~ tr.row)) td:first-child::before { content: "\2514"; /* └ */ }
 /* The row's tree glyph hangs in the wrapper's left inset, which is where the card's rail is. It used to have an
-   `.is-scroll` variant that moved it inside the cell because a sideways scroller clipped it; the chart does not
-   scroll inside the card any more, so the inset is always there to hang it in. */
+   `.is-scroll` variant that moved it inside the cell because a sideways scroller clipped it; the scroller clips the
+   glyph's INSET, not the cell, so the inset is still there to hang it in and the glyph stays inside the scrollport
+   at scrollLeft 0. */
 #projects thead th {
   font-size: 10px; color: #66717f; letter-spacing: .07em; border-bottom-color: #1b222c;
 }

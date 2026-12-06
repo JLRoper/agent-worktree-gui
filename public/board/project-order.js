@@ -358,27 +358,11 @@ function legendId(name) {
 
 let legendOpenFor = null;
 
-function legendHtml(name) {
-  const id = legendId(name);
-  const open = legendOpenFor === name;
-  return `<div class="legend" data-legend="${esc(name)}">
-      <div class="legend-line">
-        <span class="age-slot" data-age-slot="${esc(name)}"></span>
-        <span class="legend-keys">
-          <span class="sig sig-hermes">⧉ hermes</span>
-          <span class="sig sig-claude">⧉ claude</span>
-          <span class="sig sig-board">● board</span>
-          <span class="sig sig-port">:port</span>
-          <span class="sig sig-files">✎ files</span>
-          <span class="kind-mark kind-turnover" role="img" aria-label="turnover tree">T</span>
-          <span class="kind-mark kind-research" role="img" aria-label="research tree">R</span>
-          <span class="kind-mark kind-implementation" role="img" aria-label="implementation tree">I</span>
-          <span class="legend-fold"><span class="legend-fold-glyph" aria-hidden="true">▾</span> fold</span>
-        </span>
-        <button type="button" class="legend-toggle" data-legend-toggle="${esc(name)}" aria-expanded="${open ? "true" : "false"}" aria-controls="${esc(id)}"><span class="legend-q" aria-hidden="true">?</span> what these mean</button>
-      </div>
-      <div class="legend-pop" id="${esc(id)}" data-legend-pop="${esc(name)}" role="group" aria-label="what the chart's marks mean"${open ? "" : " hidden"}>
-        <div class="legend-group">
+// THE WORDS, IN ONE PLACE. The strip's popover and the header's ? panel are two entrances to the same glossary; a
+// second copy of these lines is how two glossaries drift apart. Kept as SHORT LINES under three headings, and the
+// indentation is the markup the legend-disclosure test pins.
+function legendGroupsHtml() {
+  return `<div class="legend-group">
           <h4>liveness evidence</h4>
           <p><span class="sig sig-hermes">⧉ hermes</span> session active</p>
           <p><span class="sig sig-claude">⧉ claude</span> Claude Code session active</p>
@@ -399,7 +383,30 @@ function legendHtml(name) {
           <h4>folding</h4>
           <p>a tree cut from another one hangs under it, one indent in, and the ▾ on its parent folds the group out of sight</p>
           <p>a fold only hides, every chip and open panel stays as it was</p>
-        </div>
+        </div>`;
+}
+
+function legendHtml(name) {
+  const id = legendId(name);
+  const open = legendOpenFor === name;
+  return `<div class="legend" data-legend="${esc(name)}">
+      <div class="legend-line">
+        <span class="age-slot" data-age-slot="${esc(name)}"></span>
+        <span class="legend-keys">
+          <span class="sig sig-hermes">⧉ hermes</span>
+          <span class="sig sig-claude">⧉ claude</span>
+          <span class="sig sig-board">● board</span>
+          <span class="sig sig-port">:port</span>
+          <span class="sig sig-files">✎ files</span>
+          <span class="kind-mark kind-turnover" role="img" aria-label="turnover tree">T</span>
+          <span class="kind-mark kind-research" role="img" aria-label="research tree">R</span>
+          <span class="kind-mark kind-implementation" role="img" aria-label="implementation tree">I</span>
+          <span class="legend-fold"><span class="legend-fold-glyph" aria-hidden="true">▾</span> fold</span>
+        </span>
+        <button type="button" class="legend-toggle" data-legend-toggle="${esc(name)}" aria-expanded="${open ? "true" : "false"}" aria-controls="${esc(id)}"><span class="legend-q" aria-hidden="true">?</span> what these mean</button>
+      </div>
+      <div class="legend-pop" id="${esc(id)}" data-legend-pop="${esc(name)}" role="group" aria-label="what the chart's marks mean"${open ? "" : " hidden"}>
+        ${legendGroupsHtml()}
       </div>
     </div>`;
 }
@@ -449,6 +456,141 @@ document.addEventListener("keydown", (e) => {
 });
 // ---- end the legend -----------------------------------------------------------------------------
 
+// ---- the header's ?: the same glossary, opened where the reader is looking -----------------------
+// The 2.6.3 audit found the only way to the glossary was the strip at the FOOT of the card; on a tall chart that is
+// below the fold. `chartHeaderHtml` (public/charts.js) draws this ? beside the first column's label, and pressing it
+// opens the same words as a body-level panel anchored under the header - measured and clamped the way the row chips'
+// cards are (placeRowChipPop, public/board-scaffold.js), so it slides left at the window's edge and flips above the
+// button when there is no room below. One panel at a time; Escape or a press outside closes it and hands the caret
+// back to the button. The strip's own disclosure is untouched: verify:legend still pins that one, and BOTH read the
+// same legendGroupsHtml() so the two entrances cannot say different things.
+let chartHelpOpenFor = null;
+
+function chartHelpButtonHtml(name) {
+  return `<button type="button" class="chart-help" data-chart-help="${esc(name)}" aria-expanded="false" aria-label="what the chart's marks mean" title="what these columns and marks mean">?</button>`;
+}
+
+function chartHelpHtml(name) {
+  return `<div class="chart-help-pop" data-chart-help-pop="${esc(name)}" role="dialog" aria-label="what the chart's marks mean">
+    <button type="button" class="chart-help-x" data-chart-help-close="${esc(name)}" title="close the panel - Escape">\u2715</button>
+    <div class="chart-help-body">${legendGroupsHtml()}</div>
+  </div>`;
+}
+
+function chartHelpAnchor(name) {
+  return [...document.querySelectorAll("[data-chart-help]")].find((b) => b.dataset.chartHelp === name) || null;
+}
+
+function chartHelpPopEl(name) {
+  return [...document.querySelectorAll("[data-chart-help-pop]")].find((p) => p.dataset.chartHelpPop === name) || null;
+}
+
+function placeChartHelp(pop, anchor) {
+  if (!pop || !anchor || !anchor.isConnected) return;
+  const gutter = 12;
+  const vw = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 0);
+  const vh = Math.max(320, window.innerHeight || 0);
+  const width = Math.max(280, Math.min(560, vw - gutter * 2));
+  pop.style.width = `${width}px`;
+  pop.style.maxHeight = `${Math.round(vh * 0.72)}px`;
+  const rect = anchor.getBoundingClientRect();
+  let left = rect.left - 8;
+  if (left + width > vw - gutter) left = vw - gutter - width;
+  if (left < gutter) left = gutter;
+  const height = Math.min(pop.offsetHeight || 0, Math.round(vh * 0.72));
+  let top = rect.bottom + 6;
+  if (top + height > vh - gutter) top = Math.max(gutter, rect.top - 6 - height);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+function closeChartHelp(name = chartHelpOpenFor, { focus = false } = {}) {
+  if (!name) return;
+  chartHelpPopEl(name)?.remove();
+  const anchor = chartHelpAnchor(name);
+  if (anchor) anchor.setAttribute("aria-expanded", "false");
+  if (chartHelpOpenFor === name) chartHelpOpenFor = null;
+  if (focus && anchor) {
+    try {
+      anchor.focus({ preventScroll: true });
+    } catch {
+      anchor.focus();
+    }
+  }
+}
+
+function openChartHelp(name, { focus = false } = {}) {
+  if (!name) return;
+  for (const other of [...document.querySelectorAll("[data-chart-help-pop]")]) {
+    if (other.dataset.chartHelpPop !== name) closeChartHelp(other.dataset.chartHelpPop);
+  }
+  const anchor = chartHelpAnchor(name);
+  if (!anchor) return;
+  let pop = chartHelpPopEl(name);
+  if (!pop) {
+    const holder = document.createElement("div");
+    holder.innerHTML = chartHelpHtml(name);
+    pop = holder.firstElementChild;
+    if (!pop) return;
+    document.body.appendChild(pop);
+  }
+  anchor.setAttribute("aria-expanded", "true");
+  chartHelpOpenFor = name;
+  placeChartHelp(pop, anchor);
+  if (focus) {
+    const x = pop.querySelector("[data-chart-help-close]");
+    if (x) {
+      try {
+        x.focus({ preventScroll: true });
+      } catch {
+        x.focus();
+      }
+    }
+  }
+}
+
+function toggleChartHelp(name) {
+  if (chartHelpOpenFor === name) closeChartHelp(name, { focus: true });
+  else openChartHelp(name, { focus: true });
+}
+
+// A repaint rebuilds the header and every row. `refreshChips` calls this after a project's rows are placed, so an
+// open panel moves onto the NEW button instead of pointing at a node the repaint took away; with no button left the
+// project is gone and the panel closes.
+function reanchorChartHelp(name) {
+  if (chartHelpOpenFor !== name) return;
+  const anchor = chartHelpAnchor(name);
+  if (!anchor) {
+    closeChartHelp(name);
+    return;
+  }
+  // The rebuilt button is emitted with aria-expanded="false" (chartHeaderHtml); the panel is still the reader's open
+  // one, so the new button must say so too or the next press would close-and-reopen instead of closing.
+  anchor.setAttribute("aria-expanded", "true");
+  const pop = chartHelpPopEl(name);
+  if (pop) placeChartHelp(pop, anchor);
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest?.("[data-chart-help]");
+  if (btn) {
+    toggleChartHelp(btn.dataset.chartHelp);
+    return;
+  }
+  const x = e.target.closest?.("[data-chart-help-close]");
+  if (x) {
+    closeChartHelp(x.dataset.chartHelpClose, { focus: true });
+    return;
+  }
+  if (chartHelpOpenFor && !e.target.closest?.("[data-chart-help-pop]")) closeChartHelp(chartHelpOpenFor);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !chartHelpOpenFor) return;
+  closeChartHelp(chartHelpOpenFor, { focus: true });
+});
+// ---- end the header's ? -------------------------------------------------------------------------
+
 function projectSection(name) {
   const p = state.projects.get(name) || { name };
   // Focus mode force-expands a project that holds a live row (public/app.js projectDrawsOpen), so the class, the
@@ -487,7 +629,7 @@ function projectSection(name) {
     </div>
     ${projectBarsHtml(name)}
     <div class="wt-scroll">
-      <table><thead><tr>${chartHeaderHtml()}</tr></thead><tbody data-tbody="${esc(name)}"></tbody></table>
+      <table><thead><tr>${chartHeaderHtml(false, name)}</tr></thead><tbody data-tbody="${esc(name)}"></tbody></table>
     </div>
     ${legendHtml(name)}
   </section>`;
@@ -504,6 +646,13 @@ function refreshChips(name) {
       el._chipsHtml = html;
     }
   }
+  // THE HEADER FOLLOWS THE COLUMNS THE ROWS ARE DRAWING. The owner column returns on its own when a second assistant
+  // exists, and that fact can arrive after the last full board paint: every row reads `shownColumns()` at its own
+  // rebuild, while the header was built with the section and still holds the older set. `fitColumns` deliberately
+  // skips a table whose header disagrees with the shown set (it expects a replacement), so without this the chart
+  // keeps a 14-cell header over 15-cell rows until something repaints the whole board. The row paint is the place
+  // every such change already lands, and the fit scheduled right after it sizes the rebuilt header.
+  if (typeof syncChartHeader === "function") syncChartHeader(name);
   // The board chip sits in the same second head line, for the same reason: a scan that found a claim appear or go
   // stale moves a count this strip does not hold, and a snapshot is how that reading arrives.
   refreshBoardChip(name);
@@ -525,4 +674,20 @@ function refreshChips(name) {
   refreshCleanupUi(name);
   // The chart's arrow (top-N collapse) depends on the same rows, so it is refreshed from the same place.
   refreshTopToggle(name);
+  // The header's ? panel is body-level, and this is the repaint path: an open panel follows the NEW button of this
+  // project (or closes when the project left the board).
+  if (typeof reanchorChartHelp === "function") reanchorChartHelp(name);
+}
+
+// The header's cells as the SHOWN set, in the page's own order. Called from every row paint (refreshChips): see the
+// comment there for the 14-cell header over 15-cell rows this closes. The tbody comes from `state.tbodyEls` rather
+// than a document query, because refreshChips is on the hot path test/board-lookups.test.js holds to zero lookups.
+function syncChartHeader(name) {
+  const table = state.tbodyEls?.get?.(name)?.closest?.("table");
+  const head = table?.tHead?.rows?.[0];
+  if (!head) return;
+  const want = shownColumns().map((i) => CHART_COLUMNS[i].id).join(",");
+  const have = [...head.cells].map((th) => th.dataset.colId).join(",");
+  if (have === want) return;
+  head.innerHTML = chartHeaderHtml(false, name);
 }

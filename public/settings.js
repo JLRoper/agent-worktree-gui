@@ -312,13 +312,17 @@ function applyColumnWidths(table, widths) {
   });
 }
 
-// Writes the mode onto the page: nothing but the class the CSS uses to say "the chart is a wrapper" — the table's
-// min-width is cleared, because a min-width is how it used to outgrow the card, and the two column-spanning rows are
-// simply as wide as the table now that there is no scroller to pin them inside.
+// Writes the mode onto the page: the class the CSS uses for the card's own horizontal scroller, and the table's
+// min-width, which is the sum of the column floors while the card is narrower than them. Both are cleared when the
+// floors fit again, so a reader who hides a column (or widens the window, or closes the assistant rail) gets the
+// fitting chart back without a reload and without a stale floor keeping a scrollbar under a card that no longer
+// needs one.
 function applyFitMode(table, fit) {
   if (!fit.wrap) return;
-  fit.wrap.classList.remove("is-scroll");
-  if (table.style.minWidth) table.style.minWidth = "";
+  const scroll = fit.scroll === true;
+  fit.wrap.classList.toggle("is-scroll", scroll);
+  if (scroll) table.style.minWidth = `${fit.total}px`;
+  else if (table.style.minWidth) table.style.minWidth = "";
   if (fit.wrap.style.getPropertyValue("--wt-visible")) fit.wrap.style.removeProperty("--wt-visible");
 }
 
