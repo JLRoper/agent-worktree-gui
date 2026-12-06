@@ -266,16 +266,18 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // (rather than on a sub-row) opens.
     const list = Array.isArray(t.threads) && t.threads.length ? t.threads.filter(Boolean) : t.thread ? [t.thread] : [];
     const current = list.length ? list[list.length - 1] : "";
-    // THE HEAD, one piece of markup for both modes: the marker, the id, the state in a word, and the title with the
-    // whole of it in title= (the compact card's own CSS cuts it to one line; nothing here truncates the text, so a
-    // copy takes the title the queue holds). The chips after it are the full card's alone: a lane, a hold and a
-    // question are the three things a row is WAITING ON, and a read-only card leaves every one of them to the queue
-    // that can act on it.
-    const headHtml = (chips) => `<div class="as-task-head">
+    // THE HEAD, one piece of markup for both modes: the marker, the id and the state in a word. The FULL card stops
+    // there - the title has its own line under it and every chip has moved to the meta line (queue row 978, the
+    // 2.6.3 audit's T1.1: the title lost eighty percent of its width to the chips on the head). The COMPACT card
+    // keeps the title on the head, one line, because that card is read inside a fold where a second line is the
+    // height the fold does not have. The whole title is in title= either way; nothing here truncates the text, so a
+    // copy takes the title the queue holds.
+    const titleHtml = `<span class="as-task-title" title="${esc(t.title)}">${esc(t.title)}</span>`;
+    const headHtml = (chips, withTitle = compact) => `<div class="as-task-head">
               <span class="as-task-mark is-${esc(state)}" aria-hidden="true">${mark}</span>
               <b class="mono">#${esc(String(t.id))}</b>
               <span class="as-task-state is-${esc(stateWord)}" title="${esc(queueStateTitle(t, compact))}">${esc(stateWord)}</span>
-              <span class="as-task-title" title="${esc(t.title)}">${esc(t.title)}</span>
+              ${withTitle ? titleHtml : ""}
               ${chips}
             </div>`;
     if (compact) {
@@ -412,8 +414,12 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
         <div class="as-task-main">
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
-            ${headHtml(`${queueReadyChip(t)}${queueBudgetChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}`)}
-            <div class="as-task-facts">${agents}${meta.length && !anyWhere ? `<span class="as-task-meta">${meta.join(" · ")}</span>` : ""}</div>
+            ${headHtml("")}
+            ${titleHtml}
+            <div class="as-task-meta-line">${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
+              meta.length && !anyWhere ? `<span class="as-task-meta" data-as-qtree>${meta.join(" · ")}</span>` : ""
+            }${queueBudgetChip(t)}</div>
+            <div class="as-task-facts">${agents}</div>
             ${pipelineRow}
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
             ${note}

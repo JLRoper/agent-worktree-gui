@@ -441,7 +441,7 @@ test("a row whose thread is parked on a question wears one `question` chip, and 
 // detail are the row's closed disclosure. The assertions read those two containers rather than the whole markup: a
 // path anywhere else on the row (a title, a reason) must not pass for the fact under test.
 const metaOf = (html) => {
-  const m = /<span class="as-task-meta">([\s\S]*?)<\/span>/.exec(html);
+  const m = /<span class="as-task-meta"[^>]*>([\s\S]*?)<\/span>/.exec(html);
   return m ? m[1] : "";
 };
 const foldOf = (html) => {
@@ -509,6 +509,41 @@ test("a long project name never pushes the row around, and the fold keeps the fi
 });
 
 // ---- the head: the state in a word, the row's own hover text, and what it is waiting on -----------
+// T1.1 (queue row 978): the head is IDENTITY only - the mark, the row number and ONE state chip - because the 2.6.3
+// audit measured row 971's title at 120px of 575px with the chips beside it on the head. The title has its own line
+// and everything else the state cannot say (the tree status, the budget, a ready wait, a lane, a hold) is on the
+// meta line under it. This pins the markup; the geometry at a 480px float is measured by tools/verify-queue-title.mjs.
+test("the full card's head is identity only: the title has its own line and the chips a meta line", () => {
+  const { queueTaskHtml } = build();
+  const title = "a title long enough that the second line is doing real work, not decoration";
+  const html = queueTaskHtml(
+    "assistant-1",
+    {
+      id: 7,
+      title,
+      state: "queued",
+      project: "Menu",
+      budget: 1800,
+      files: [],
+      row: { pr: { number: 12, state: "open" } },
+    },
+    new Map(),
+  );
+  const head = /<div class="as-task-head">([\s\S]*?)<\/div>/.exec(html)[1];
+  assert.equal(head.includes("as-task-title"), false, "the title is not on the head line");
+  assert.equal(head.includes("as-task-budget"), false, "the budget is not on the head line");
+  assert.equal((head.match(/as-task-state\b/g) || []).length, 1, "exactly ONE primary state chip");
+  assert.ok(head.includes('<b class="mono">#7</b>'), "the row number stays on the head");
+  // The title is the head's next sibling, in its own block, with the whole title in title=.
+  assert.match(html, /<\/div>\s*<span class="as-task-title" title="a title long enough[^"]*">a title long enough/);
+  const meta = /<div class="as-task-meta-line">([\s\S]*?)<\/div>/.exec(html);
+  assert.ok(meta, "the meta line exists under the title");
+  assert.match(meta[1], /class="as-task-meta" data-as-qtree>project Menu · PR #12 open/, "the tree status is a labelled fact on it");
+  assert.match(meta[1], /data-as-qbudget="1800"[^>]*>budget 1800s/, "the budget is on it");
+  assert.ok(meta[1].indexOf("data-as-qtree") < meta[1].indexOf("data-as-qbudget"), "state, then the tree, then the budget");
+  assert.equal(metaOf(html), "project Menu · PR #12 open", "and the row still says where the work is, once");
+});
+
 test("the head says the state in a word, and a stale row says stale while its data state stays running", () => {
   const { queueTaskHtml } = build();
   const base = { id: 1, title: "carry it", files: [] };

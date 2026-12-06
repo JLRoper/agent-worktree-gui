@@ -516,6 +516,35 @@ const ACCEPTED_EDITS = [
     now: "animation:initcardflash var(--flash-ring,1400ms) ease-out;",
     by: "1.230.0, row 928 - the flash reads the Settings flash time",
   },
+  {
+    // ROW 978 (the 2.6.3 audit's T1.1) moved the queue row's title onto its own line at 13px with a two-line clamp,
+    // took the state word, the tree status and the budget OFF the head and onto a meta line, and tightened the row's
+    // own padding and gap so the acceptance row stays inside 110px. These four rules are that drawing's whole
+    // stylesheet face on rules the split already carried; each `now` is the rule as the landing left it, and the pin
+    // was re-measured with the same row (`node tools/verify-css-split.mjs --pin`).
+    sel: ".as-qpane .as-task",
+    was: "padding:6px 8px 5px 7px;margin:0 0 6px;border-left:2px solid #2c3442;",
+    now: "padding:4px 8px 4px 7px;margin:0 0 6px;border-left:2px solid #2c3442;",
+    by: "2.10.12, row 978 - the queue title on its own line",
+  },
+  {
+    sel: ".as-qpane .as-task-body",
+    was: "gap:2px;",
+    now: "gap:1px;",
+    by: "2.10.12, row 978 - the queue title on its own line",
+  },
+  {
+    sel: ".as-qpane .as-task-title",
+    was: "flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
+    now: "flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;min-width:0;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
+    by: "2.10.12, row 978 - the queue title on its own line",
+  },
+  {
+    sel: ".as-qpane .as-task-wait",
+    was: "flex:none;align-self:center;font-size:9px;line-height:1.6;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
+    now: "flex:none;align-self:center;font-size:9px;line-height:1.3;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
+    by: "2.10.12, row 978 - the queue title on its own line",
+  },
 ];
 
 // REMOVALS that landed AFTER the split and are accepted by name, with the landing that made them. A rule a later
@@ -524,6 +553,15 @@ const ACCEPTED_EDITS = [
 // this list is the origin half's receipt for dropping a rule the one sheet used to carry. An allowance is spent
 // once and an unused one is printed, exactly like the edit allowances above.
 const ACCEPTED_REMOVALS = [
+  {
+    // ROW 978 moved the hold badge from the head line to the meta line: the head is identity only now, so the rule
+    // that kept the badge neutral on the head (and cleared the pill's `margin-left:auto`) moved to
+    // `.as-qpane .as-task-meta-line .as-task-hold`. The pin holds the new selector; this is the origin half's receipt
+    // for the old one going away by name.
+    sel: ".as-qpane .as-task-head .as-task-hold",
+    decls: "align-self:center;margin-left:0;",
+    by: "2.10.12, row 978 - the hold badge rides the meta line",
+  },
   {
     // ROW 930 renamed the gates row to the information line: the same declaration block now sits under
     // `#as-initiatives .wave-info`, because the row carries every chip, not only the two gates. The pin holds the new
