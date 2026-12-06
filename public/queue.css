@@ -125,17 +125,12 @@
 .as-qpane .as-task-agent .as-task-agent-where { flex: 0 1 auto; min-width: 0; font-size: 9.5px; color: var(--dimmer); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-qpane .as-task-agent .pill { font-size: 9px; line-height: 1.5; padding: 0 5px; }
 .as-qpane .as-task-meta { margin: 0; gap: 0 8px; font-size: 10px; color: var(--dim); }
-.as-qpane .as-task-pipeline { margin: 0; display: inline-flex; align-items: center; gap: 4px; }
-/* THE PIPELINE'S OWN LINE. A pipeline is assigned to the whole task and every agent the row cuts runs under it, so
-   the chip is not a fact about the agent beside it: on its own row the agents' lines stay about the agents, and
-   "assistant decides" cannot read as something an agent chose. Same 18 px indent as the facts block it sits under. */
-.as-qpane .as-task-pipeline-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; margin: 1px 0 0 18px; min-width: 0; }
-/* THE INITIATIVE CHIP, on that line and BEFORE the pipeline chip (queue row 928). The initiative is the bigger fact -
-   a press goes to the whole piece of work - so it takes the place the pipeline chip held and the pipeline chip moves
-   right. ONE LINE, NEVER A SECOND ROW: the group gives way first (`flex: 0 1 auto` with `min-width: 0` and its own
-   overflow hidden) and each chip ellipsises at 150 px, so a row carrying two long titles measures the same height as a
-   row carrying the muted chip. The palette is the chart's own initiative chip (a neutral slate, not the pipeline's
-   blue), because the two are different kinds of fact on the same line, and the muted one is the panel's dim tone. */
+.as-qpane .as-task-pipeline { flex: none; margin: 0; display: inline-flex; align-items: center; gap: 4px; }
+/* THE INITIATIVE AND PIPELINE CHIPS ride the meta line now (queue row 1009), after the run budget. They travel as
+   one group so the meta line wraps them together: a row with two long initiative titles can only take the line the
+   chips already had, never a third one. The initiative group gives way first (`flex: 0 1 auto` with `min-width: 0`
+   and its own overflow hidden) and each chip ellipsises at 150 px; the pipeline and its flow press keep their size. */
+.as-qpane .as-task-chips { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
 .as-qpane .as-task-inits { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
 .as-qpane .as-task-init {
   flex: 0 1 auto;
@@ -173,14 +168,13 @@
 .as-qpane .as-task-actions button { min-height: 22px; padding: 1px 5px; font-size: 11px; }
 .as-qpane .as-task-actions .as-qglyph { min-width: 21px; padding: 1px 4px; }
 .as-qpane .as-task-actions [data-as-qact="delete"] { margin-left: 3px; color: var(--dimmer); }
-/* THE FOLD SUMMARY RIDES THE META LINE (queue row 1002). It used to be a line of its own below the body, and that
-   15px was the difference between the audit-shaped row and the 110px cap once the title took two lines and the
-   budget moved to the meta line. As the meta line's last item it costs no line while closed; opened, it takes a
-   line of its own (`flex-basis: 100%`) so its body reads across the row instead of a narrow column. The summary is
-   still the native disclosure's own control, and a press on it is excluded from the console opener in
+/* THE FOLD SUMMARY IS THE CARD'S LAST ROW (queue row 1009). It used to ride the meta line, and the two chip groups
+   now hold that place; history belongs after the facts, so the closed summary sits at the bottom with the same 18 px
+   indent as the note and the agent block. Closed it is one short line; opened, its body reads across the row. The
+   summary is still the native disclosure's own control, and a press on it is excluded from the console opener in
    public/assistant.js, the same exclusion the task row already made for `summary`. */
-.as-qpane .as-task-meta-line .as-task-more { flex: none; margin: 0; }
-.as-qpane .as-task-meta-line .as-task-more[open] { flex: 1 1 100%; margin-top: 1px; }
+.as-qpane .as-task-body > .as-task-more { margin: 1px 0 0 18px; min-width: 0; }
+.as-qpane .as-task-body > .as-task-more[open] { margin-top: 2px; }
 .as-qpane .as-task-more > summary { width: fit-content; cursor: pointer; padding: 0; font-size: 9.5px; line-height: 1.45; color: var(--dimmer); user-select: none; white-space: nowrap; }
 .as-qpane .as-task-more > summary:hover, .as-qpane .as-task-more[open] > summary { color: var(--dim); }
 .as-qpane .as-task-more-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 2px; font-family: var(--mono); font-size: 10px; color: var(--dimmer); overflow-wrap: anywhere; }
