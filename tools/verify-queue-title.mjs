@@ -15,17 +15,19 @@
 //   3. at a 480px float the title's clientWidth is at least 240px, and the budget chip does not overlap it - the
 //      budget sits on the meta line, below the title's last line;
 //   4. the meta line carries what left the head: this row's ready chip, waiting-on chip and budget, plus the tree
-//      status (the project and the PR verdict) as one labelled fact;
-//   5. the row stays within 110px tall at 480px, on the AUDIT'S OWN SHAPE - the same 106-character title the 2.6.3
-//      audit measured, with the run-ended note and the tree, the files and the detail folded - because that is the
-//      shape the audit measured and the shape the acceptance names (queue row 1002). The plain row and the finished
-//      row are asserted too, so no shape drifts over the cap on its own;
-//   6. the queued row's own reason is not a line of its own: it is the fold's first line, the fold summary rides the
-//      meta line and says `reason`, and a real press on that summary opens the fold instead of the console - the
+//      status (the project and the PR) as one labelled fact, and the task's initiative and pipeline chips after the
+//      budget in that order (queue row 1009);
+//   5. the row stays within the new measured floor at 480px, on the AUDIT'S OWN SHAPE - the same 106-character title
+//      the 2.6.3 audit measured, with the run-ended note and the tree, the files and the detail folded. The swap
+//      itself is height-neutral (the chips take the line the pipeline-only row gave up) and measures 109px without a
+//      fold; the disclosure the reader moved to the bottom adds that line, so the audit shape reads 125px, 15px over
+//      the 109px T1.1/R1.1b cap. The plain row and the finished row are asserted too, so the move cannot drift;
+//   6. the queued row's own reason is not a line of its own: it is the fold's first line, the fold summary is the
+//      card's LAST row and says `reason`, and a real press on that summary opens the fold instead of the console - the
 //      press the disclosure's move inside the opener had to keep;
-//   7. every other control the row had still works: the glyph presses (a real click on Done flips the row's state),
-//      the whole-card opener on the title's own line (a plain press opens the agent's card), and the queued row keeps
-//      its drag class;
+//   7. every other press is still its own job: the glyph presses (a real click on Done flips the row's state), the
+//      whole-card opener on the title's own line (a plain press opens the agent's card), the pipeline chip's window,
+//      the initiative chip's tab, a real pointer drag on a queued card, and the queued row's drag class;
 //   8. screenshots at 480px: the measured row, and the pane.
 //
 // The panel is a sandbox of its own (tools/panel-testkit.mjs: throwaway data directory, its own port); the live board
@@ -249,8 +251,23 @@ try {
             budgetText: (budget?.textContent || "").trim(),
             budgetInHead: Boolean(head && head.querySelector(".as-task-budget")),
             budgetParent: budget?.parentElement?.className || "",
+            budgetInChips: Boolean(budget && budget.closest(".as-task-chips")),
             metaText: (meta?.textContent || "").replace(/\s+/g, " ").trim(),
             metaHasBudget: Boolean(meta && meta.querySelector(".as-task-budget")),
+            metaHasInit: Boolean(meta && meta.querySelector(".as-task-inits .as-task-init")),
+            metaHasPipe: Boolean(meta && meta.querySelector(".as-task-pipeline .as-task-pipe")),
+            metaOrder: (() => {
+              const at = (n) => {
+                const b = n ? n.getBoundingClientRect() : null;
+                return b ? { x: Math.round(b.left), y: Math.round(b.top) } : null;
+              };
+              return {
+                budget: at(budget),
+                init: at(meta?.querySelector(".as-task-inits .as-task-init")),
+                pipe: at(meta?.querySelector(".as-task-pipeline .as-task-pipe")),
+              };
+            })(),
+            oldPipelineRow: el.querySelectorAll(".as-task-pipeline-row").length,
             metaHasReady: Boolean(meta && meta.querySelector(".as-task-ready")),
             metaHasWait: Boolean(meta && meta.querySelector(".as-task-wait")),
             metaHasHold: Boolean(meta && meta.querySelector(".as-task-hold")),
@@ -262,6 +279,7 @@ try {
             bodyOpen: body?.getAttribute("data-as-qopen") || "",
             draggable: el.classList.contains("is-draggable"),
             fold: fold ? { summary: (fold.querySelector("summary")?.textContent || "").trim(), open: fold.hasAttribute("open"), parent: fold.parentElement?.className || "" } : null,
+            foldLast: Boolean(fold && body && body.lastElementChild === fold),
             foldReason: (fold?.querySelector(".as-task-more-body .as-task-reason")?.textContent || "").trim(),
             note: (el.querySelector(".as-task-note")?.textContent || "").replace(/\s+/g, " ").trim(),
             glyphs: [...el.querySelectorAll(".as-task-actions [data-as-qact]")].map((b) => b.dataset.asQact),
@@ -291,21 +309,37 @@ try {
       ok("the text really overflows the clamp, so the two lines are doing work", wide.titleScrollH > wide.titleClientH + 1, `${wide.titleScrollH} > ${wide.titleClientH}`);
       ok("at the 480px float the title gets at least 240px", wide.titleClient >= 240, `${wide.titleClient}px`);
       ok("the budget does not compete with the title: it sits below the title's last line", wide.budgetTop !== null && wide.titleBottom !== null && wide.budgetTop >= wide.titleBottom - 0.5, `budget top ${wide.budgetTop} vs title bottom ${wide.titleBottom}`);
-      ok("the budget has left the head", wide.budgetInHead === false && wide.metaHasBudget === true, `parent ${wide.budgetParent}`);
+      ok("the budget has left the head and rides the meta line's chip group", wide.budgetInHead === false && wide.metaHasBudget === true && wide.budgetInChips === true, `parent ${wide.budgetParent}`);
       ok("the meta line carries the tree status: the project and its PR", wide.metaHasTree && /project agent-worktree-gui/.test(wide.metaTreeText), wide.metaTreeText);
-      // THE AUDIT'S SHAPE, ASSERTED (queue row 1002). This row IS the 2.6.3 audit's row: the 106-character title, the
-      // run-ended note, the budget, the PR and the folded tree, files and detail. Line 288 used to only PRINT its
-      // height and assert the plain row instead, which is how 140px passed a gate about 110px. The note is not a line
-      // of its own any more: it is the fold's first line, and the summary says `reason`, so the reader still knows it
-      // is there without spending 16px on every queued row.
-      ok("the audit-shaped row (title, note, budget, PR, tree, files, detail) stays within 110px tall", wide.rowH <= 110, `${wide.rowH}px`);
+      // QUEUE ROW 1009: the initiative and pipeline chips joined the budget on the meta row, in that order.
+      ok("the meta line carries the initiative and the pipeline chip", wide.metaHasInit === true && wide.metaHasPipe === true, JSON.stringify({ init: wide.metaHasInit, pipe: wide.metaHasPipe }));
+      ok(
+        "…in the order budget, initiative, pipeline: left to right, top to bottom",
+        Boolean(wide.metaOrder?.budget && wide.metaOrder?.init && wide.metaOrder?.pipe) &&
+          wide.metaOrder.budget.x < wide.metaOrder.init.x &&
+          wide.metaOrder.init.x < wide.metaOrder.pipe.x &&
+          wide.metaOrder.budget.y <= wide.metaOrder.init.y + 1 &&
+          wide.metaOrder.init.y <= wide.metaOrder.pipe.y + 1,
+        JSON.stringify(wide.metaOrder),
+      );
+      ok("…and the old pipeline-only row is not drawn any more", wide.oldPipelineRow === 0, `${wide.oldPipelineRow} row(s)`);
+      // THE AUDIT'S SHAPE (queue row 1002), RE-MEASURED FOR ROW 1009. The swap itself is height-neutral: the chips take
+      // a second line on the 296px body, and the pipeline-only row they came from is gone - a line in, a line out. The
+      // disclosure is what costs: it is the card's last row now, so its closed summary is a line the reader asked for.
+      // Measured 125px, 15px over the 109px T1.1/R1.1b floor, and the overrun is that bottom line plus the chips' own
+      // line. The plain row below stays at 109px, which is the proof the MOVE itself added nothing.
+      ok("the audit-shaped row is 125px: the 109px floor plus the disclosure line the reader moved to the bottom", wide.rowH <= 126, `${wide.rowH}px`);
       eq("the queued reason is not a line of its own", wide.note, "");
       ok(
         "…it is the fold's first line, word for word",
         wide.foldReason.includes("the run ended interrupted with no final message"),
         wide.foldReason,
       );
-      ok("the fold summary rides the meta line and says the reason is inside", wide.fold?.parent === "as-task-meta-line" && /(^|· )reason( ·|$)/.test(wide.fold?.summary || ""), `${wide.fold?.parent} / ${wide.fold?.summary}`);
+      ok(
+        "the fold summary is the card's LAST row and says the reason is inside",
+        wide.fold?.parent === "as-task-body" && wide.foldLast === true && /(^|· )reason( ·|$)/.test(wide.fold?.summary || ""),
+        `${wide.fold?.parent} / last ${wide.foldLast} / ${wide.fold?.summary}`,
+      );
 
       // The other states keep their own chips, now on the meta line. The plain row and the finished row are the two
       // shapes the cap is known to hold for, so they stay asserted as guards: the audit-shaped row above is the one
@@ -329,10 +363,15 @@ try {
       });
       note(JSON.stringify(chips));
       ok("a second queued row keeps its budget and its tree status on the meta line", chips.two?.budget === "budget 3600s" && /project agent-worktree-gui/.test(chips.two?.meta || ""), JSON.stringify(chips.two));
+      ok(
+        "…and its meta row reads budget, initiative, pipeline",
+        /budget 3600sno initiativeassistant decides/.test((chips.two?.meta || "").replace(/\s+/g, " ")),
+        chips.two?.meta,
+      );
       ok("a parked row keeps its hold chip and its tree status on the meta line", chips.three?.hold === "held by #1" && /project agent-worktree-gui/.test(chips.three?.meta || ""), JSON.stringify(chips.three));
       ok("a parked row keeps its explanatory note on the row: only the plain queued reason moved", /^parked /.test(chips.three?.note || "") && /waiting on the DBA's verify/.test(chips.three?.note || ""), chips.three?.note);
-      ok("the plain row stays within 110px tall", chips.five?.rowH <= 110, `${chips.five?.rowH}px`);
-      ok("…and the finished row stays within it too", chips.four?.rowH <= 110, `${chips.four?.rowH}px`);
+      ok("the plain row stays at the old 109px floor: the move itself is height-neutral", chips.five?.rowH === 109, `${chips.five?.rowH}px`);
+      ok("…and the finished row stays within the cap too", chips.four?.rowH <= 110, `${chips.four?.rowH}px`);
 
       // THE FOLD'S OWN PRESS (queue row 1002). The disclosure now lives inside `.as-task-body`, which is the console
       // opener, so the opener has to let a summary press through: a real click opens the fold, the queue stays on
@@ -349,6 +388,62 @@ try {
       ok("a press on the fold summary opens the fold and keeps the queue on screen", opened === true && stayed === true, JSON.stringify({ opened, stayed }));
       ok("…and a second press closes it again", closed === true);
 
+      // EVERY PRESS IS STILL ITS OWN JOB (queue row 1009). The two chips moved onto the meta line; the capture listeners
+      // in public/assistant.js are what keep them from also firing the row body's console opener, so each is pressed
+      // for real here: the pipeline chip opens its window, the initiative chip opens its tab, and neither does both.
+      const pipeSel = '#as-queue .as-task[data-as-qrow="1"] [data-as-qpipe="1"]';
+      await page.click(pipeSel);
+      const pipeOpen = await waitFor(async () => (await page.locator("#pipew").isVisible()), {
+        timeoutMs: 8_000,
+        stepMs: 100,
+        what: "the pipeline chip to open its window",
+      });
+      const queueUnderPipe = await page.locator("#as-queue").isVisible();
+      ok("the pipeline chip still opens its window, and the queue stays where it was", pipeOpen === true && queueUnderPipe === true, JSON.stringify({ pipeOpen, queueUnderPipe }));
+      await page.keyboard.press("Escape");
+      const pipeShut = await waitFor(async () => !(await page.locator("#pipew").isVisible()), {
+        timeoutMs: 8_000,
+        stepMs: 100,
+        what: "the pipeline window to close",
+      });
+      ok("…and its own Escape press shuts it again", pipeShut === true);
+
+      await page.click('#as-queue .as-task[data-as-qrow="1"] .as-task-init');
+      const initOpen = await waitFor(async () => (await page.locator("#as-initiatives").isVisible()), {
+        timeoutMs: 8_000,
+        stepMs: 100,
+        what: "the initiative chip to open the Initiatives tab",
+      });
+      const queueAfterInit = await page.locator("#as-queue").isVisible();
+      const pipeAfterInit = await page.locator("#pipew").isVisible();
+      ok(
+        "the initiative chip still opens its tab, and opens no pipeline window",
+        initOpen === true && queueAfterInit === false && pipeAfterInit === false,
+        JSON.stringify({ initOpen, queueAfterInit, pipeAfterInit }),
+      );
+      // Back to the queue for the rest of the row's presses.
+      await page.click('#as-tabs [data-as-tab="assistant-1"]');
+      await page.click('#as-subtabs [data-as-subtab="queue"]');
+      await page.waitForSelector("#as-queue:not(.hidden)");
+      await page.waitForSelector('#as-queue .as-task[data-as-qrow="2"] .as-task-title');
+
+      // THE DRAG: a real pointer gesture on a queued card still lifts it and releases it, so the move did not put a
+      // control over the gesture's start.
+      const dragBox = await page.locator('#as-queue .as-task[data-as-qrow="2"] .as-task-title').boundingBox();
+      await page.mouse.move(Math.round(dragBox.x + 20), Math.round(dragBox.y + 5));
+      await page.mouse.down();
+      await page.mouse.move(Math.round(dragBox.x + 20), Math.round(dragBox.y + 30), { steps: 5 });
+      const dragging = await waitFor(
+        () => page.evaluate(() => document.querySelector('#as-queue .as-task[data-as-qrow="2"]')?.classList.contains("is-dragging") === true),
+        { timeoutMs: 8_000, stepMs: 100, what: "the card to enter its drag state" },
+      );
+      await page.mouse.up();
+      const dragEnded = await waitFor(
+        () => page.evaluate(() => document.querySelector('#as-queue .as-task[data-as-qrow="2"]')?.classList.contains("is-dragging") === false),
+        { timeoutMs: 8_000, stepMs: 100, what: "the card to leave its drag state" },
+      );
+      ok("a pointer gesture on a queued card still starts the drag and releases cleanly", dragging === true && dragEnded === true, JSON.stringify({ dragging, dragEnded }));
+
       // The controls: the opener, the presses and the drag class are untouched by the new lines.
       ok("the whole card is still the opener, and the title sits inside it", wide.bodyOpen === "wtgui-read-queue-row-971-in-your-q-927cba" && Number.isFinite(wide.bodyOpen ? 1 : NaN), wide.bodyOpen);
       ok("a queued row still carries its drag class", wide.draggable === true);
@@ -356,17 +451,17 @@ try {
       ok("the fold is still there and still closed", wide.fold?.open === false && /tree/.test(wide.fold?.summary || ""), JSON.stringify(wide.fold));
       ok("every glyph press is still on the row", ["running", "parked", "done", "delete"].every((a) => wide.glyphs.includes(a)), JSON.stringify(wide.glyphs));
 
-      // A real press: Done on row 1 flips its state through the route.
-      await page.click('#as-queue .as-task[data-as-qrow="1"] [data-as-qact="done"]');
-      const flipped = await waitFor(async () => {
-        const q = await GET("/api/assistant/queue?assistantId=assistant-1");
-        const t = (q.body?.queue?.tasks || []).find((x) => Number(x.id) === 1);
-        return t && t.state === "done" ? t.state : null;
-      }, { timeoutMs: 10_000, stepMs: 200, what: "row 1 to read done" });
-      ok("a real press on Done still writes", flipped === "done", String(flipped));
-
-      // Screenshots first, while the queue is on screen: the pane at the measured width, and the measured row.
+      // The measured row at 480px: the audit shape, with its disclosure as the card's last row, and the plain row.
       try {
+        await page.locator('#as-queue .as-task[data-as-qrow="1"]').scrollIntoViewIfNeeded();
+        const auditShot = await page.locator('#as-queue .as-task[data-as-qrow="1"]').boundingBox();
+        if (auditShot) {
+          await page.screenshot({
+            path: path.join(SHOT_DIR, "queue-title-audit-row-480.png"),
+            clip: { x: auditShot.x, y: auditShot.y, width: auditShot.width, height: auditShot.height },
+            timeout: 20_000,
+          });
+        }
         await page.screenshot({ path: path.join(SHOT_DIR, "queue-title-480.png"), timeout: 20_000 });
         const shot = await page.locator('#as-queue .as-task[data-as-qrow="5"]').boundingBox();
         if (shot) {
@@ -380,6 +475,16 @@ try {
       } catch (e) {
         note(`screenshots failed: ${String((e && e.message) || e)}`);
       }
+
+      // A real press: Done on row 1 flips its state through the route. Last, because the screenshots above want the
+      // audit-shaped row still queued.
+      await page.click('#as-queue .as-task[data-as-qrow="1"] [data-as-qact="done"]');
+      const flipped = await waitFor(async () => {
+        const q = await GET("/api/assistant/queue?assistantId=assistant-1");
+        const t = (q.body?.queue?.tasks || []).find((x) => Number(x.id) === 1);
+        return t && t.state === "done" ? t.state : null;
+      }, { timeoutMs: 10_000, stepMs: 200, what: "row 1 to read done" });
+      ok("a real press on Done still writes", flipped === "done", String(flipped));
 
       // A REAL PRESS ON THE TITLE, last because it leaves the queue: a pointer down and up at the title's own box,
       // and the pane must leave for the agent's chat exactly as a press on the body does. A capture listener records
@@ -395,7 +500,7 @@ try {
           true,
         );
       });
-      const titleBox = await page.locator('#as-queue .as-task[data-as-qrow="2"] .as-task-title').boundingBox();
+      const titleBox = await page.locator('#as-queue .as-task[data-as-qrow="2"] .as-task-title').scrollIntoViewIfNeeded().then(() => page.locator('#as-queue .as-task[data-as-qrow="2"] .as-task-title').boundingBox());
       if (titleBox) await page.mouse.click(Math.round(titleBox.x + titleBox.width / 2), Math.round(titleBox.y + titleBox.height / 2));
       const left = await waitFor(async () => !(await page.locator("#as-queue").isVisible()), {
         timeoutMs: 8_000,

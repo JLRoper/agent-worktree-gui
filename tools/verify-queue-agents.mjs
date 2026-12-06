@@ -29,7 +29,7 @@
 //   three threads  the third stacks too: three left-equal boxes, three increasing tops, meta under the third.
 //   one thread     unchanged: one agent box, natural width (not stretched), on the facts block's own top, with
 //                  the meta text still sharing its line.
-//   pipeline       the chip is a block of its own under the facts line, a sibling of it, never inside it.
+//   pipeline       the chip rides the meta line's chip group, above the facts block, never inside it (row 1009).
 //   provenance     each agent line leads with the project of the tree THAT thread ran in and carries that tree's
 //                  landed verdict, read back through the queue's own `threadTrees`/`decorateTasks` path; a thread
 //                  with no recorded tree falls back to the task's project for the label and draws no sentence.
@@ -273,8 +273,8 @@ function measureInPage() {
     // T1.1 (queue row 978): the meta is its own line under the title, not a span on the facts line any more.
     const meta = card.querySelector(".as-task-meta");
     const title = card.querySelector(".as-task-title");
-    // The pipeline chip: is it a block of its own, a SIBLING of the facts line, or still a child of it?
-    const pipeline = card.querySelector(".as-task-pipeline-row");
+    // The pipeline chip: it rides the meta line's chip group now (queue row 1009), above the facts line.
+    const pipeline = card.querySelector(".as-task-pipeline");
     const pipelineInFacts = facts.querySelector(".as-task-pipeline");
     const when = facts.querySelector(".as-task-when");
     const parent = agents[0] ? agents[0].parentElement : null;
@@ -285,7 +285,7 @@ function measureInPage() {
       agents: agents.map(agentBox),
       meta: meta ? rect(meta) : null,
       title: title ? rect(title) : null,
-      pipeline: pipeline ? { ...rect(pipeline), parentIsBody: pipeline.parentElement === card.querySelector(".as-task-body"), afterFacts: pipeline.previousElementSibling === facts, kids: [...pipeline.children].map((ch) => ({ cls: String(ch.className), h: ch.getBoundingClientRect().height, w: ch.getBoundingClientRect().width })) } : null,
+      pipeline: pipeline ? { ...rect(pipeline), parentIsChips: Boolean(pipeline.parentElement?.classList.contains("as-task-chips")), inMeta: Boolean(pipeline.closest(".as-task-meta-line")), aboveFacts: pipeline.getBoundingClientRect().top <= facts.getBoundingClientRect().top + 0.5, kids: [...pipeline.children].map((ch) => ({ cls: String(ch.className), h: ch.getBoundingClientRect().height, w: ch.getBoundingClientRect().width })) } : null,
       pipelineInFacts: Boolean(pipelineInFacts),
       pipelineText: pipeline ? pipeline.textContent.trim() : "",
       when: when ? rect(when) : null,
@@ -408,20 +408,20 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     );
   }
 
-  // ---- the pipeline chip is a task-level row of its own ------------------------------------------------------
+  // ---- the pipeline chip rides the meta line, above the facts ------------------------------------------------
   const pipelineChecks = (name, c) => {
-    check(Boolean(c.pipeline) && c.pipeline.parentIsBody === true && c.pipeline.afterFacts === true, `${name}: the pipeline chip is a row of its own, a sibling of the facts block`, JSON.stringify(c.pipeline));
-    check(c.pipelineInFacts === false, `${name}: the facts block no longer holds the pipeline chip`, `${c.pipelineInFacts}`);
+    check(Boolean(c.pipeline) && c.pipeline.inMeta === true && c.pipeline.parentIsChips === true, `${name}: the pipeline chip rides the meta line's chip group`, JSON.stringify(c.pipeline));
+    check(c.pipelineInFacts === false, `${name}: the facts block does not hold the pipeline chip`, `${c.pipelineInFacts}`);
     check(
-      Boolean(c.pipeline) && c.pipeline.top >= c.facts.bottom - 0.5,
-      `${name}: the pipeline row draws under the meta line and the agents`,
-      c.pipeline ? `pipeline top ${round(c.pipeline.top)}, facts bottom ${round(c.facts.bottom)}` : "no pipeline",
+      Boolean(c.pipeline) && c.pipeline.aboveFacts === true,
+      `${name}: the pipeline chip draws above the agents, on the meta line`,
+      c.pipeline ? `pipeline top ${round(c.pipeline.top)}, facts top ${round(c.facts.top)}` : "no pipeline",
     );
   };
   pipelineChecks("two threads", two);
   pipelineChecks("three threads", three);
-  check(Boolean(one.pipeline) && one.pipeline.top >= one.facts.bottom - 0.5, "one thread: the pipeline row draws under the facts block", one.pipeline ? `pipeline top ${round(one.pipeline.top)}, facts bottom ${round(one.facts.bottom)}` : "no pipeline");
-  check(/assistant decides/.test(two.pipelineText || ""), "the pipeline row carries the task's own answer", JSON.stringify(two.pipelineText || ""));
+  check(Boolean(one.pipeline) && one.pipeline.aboveFacts === true, "one thread: the pipeline chip draws above the facts block", one.pipeline ? `pipeline top ${round(one.pipeline.top)}, facts top ${round(one.facts.top)}` : "no pipeline");
+  check(/assistant decides/.test(two.pipelineText || ""), "the pipeline chip carries the task's own answer", JSON.stringify(two.pipelineText || ""));
 
   // ---- whose project, whose landing: the per-agent line ------------------------------------------------------
   const prov = measured.provenance;
@@ -449,7 +449,7 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     check(Math.abs(a.left - b.left) <= 0.5 && Math.abs(a.left - c.left) <= 0.5, "the provenance lines share one left edge", `${round(a.left)} / ${round(b.left)} / ${round(c.left)}`);
     check(b.top - a.top >= a.height - 0.5 && c.top - b.top >= b.height - 0.5, "and still stack one per line", `tops ${round(a.top)} / ${round(b.top)} / ${round(c.top)}`);
     check(a.whereTop !== null && a.whereTop >= a.top - 0.5 && a.whereTop < a.bottom, "the sentence draws on the agent's own line", a.whereTop === null ? "no sentence" : `${round(a.whereTop)} in ${round(a.top)}-${round(a.bottom)}`);
-    check(Boolean(prov.pipeline) && prov.pipeline.top >= prov.facts.bottom - 0.5, "the pipeline row stays below the facts block", prov.pipeline ? `pipeline top ${round(prov.pipeline.top)}, facts bottom ${round(prov.facts.bottom)}` : "no pipeline");
+    check(Boolean(prov.pipeline) && prov.pipeline.aboveFacts === true, "the pipeline chip stays above the facts block", prov.pipeline ? `pipeline top ${round(prov.pipeline.top)}, facts top ${round(prov.facts.top)}` : "no pipeline");
   }
 
   // ---- #410: the line leads with `<project>:<branch>`, and the run chip trails the session chip -----------------

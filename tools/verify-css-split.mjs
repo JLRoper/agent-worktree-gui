@@ -502,13 +502,13 @@ const ACCEPTED_EDITS = [
     by: "1.210.1 - a worker's question is stored and drawn bounded",
   },
   {
-    // ROW 928 put the turn's initiative chip on the line the pipeline chip already had, moved the pipeline chip to
-    // its right, and made the row's one line nowrap so a chip cannot push the row into a second line. The queue
-    // card's flash also started reading Settings' flash time instead of its own 1400ms.
-    sel: ".as-qpane .as-task-pipeline-row",
-    was: "display:flex;align-items:center;gap:4px;margin:1px 0 0 18px;min-width:0;",
-    now: "display:flex;align-items:center;flex-wrap:nowrap;gap:4px;margin:1px 0 0 18px;min-width:0;",
-    by: "1.230.0, row 928 - the initiative chip joins the turn row",
+    // ROW 1009 moved the initiative and pipeline chips onto the meta line's chip group. The pipeline span is no
+    // longer a shrinkable item of a nowrap row: the group carries the wrapping and the initiative gives way, so the
+    // pipeline span keeps its size (`flex:none`) beside the budget and the initiative.
+    sel: ".as-qpane .as-task-pipeline",
+    was: "margin:0;display:inline-flex;align-items:center;gap:4px;",
+    now: "flex:none;margin:0;display:inline-flex;align-items:center;gap:4px;",
+    by: "2.11.8, row 1009 - the pipeline chip rides the meta line's chip group",
   },
   {
     sel: "#as-initiatives .init-card.is-flash",
@@ -779,6 +779,13 @@ const ACCEPTED_REMOVALS = [
     sel: ".as-qpane .as-task-more",
     decls: "margin:1px 0 0 18px;",
     by: "2.11.1, row 978 - the queue row's meta line holds the fold",
+  },
+  {
+    // ROW 1009 moved the initiative and pipeline chips onto the meta line's chip group. The pipeline-only row went
+    // with the rule that drew it: the chips group carries the wrapping and the pipeline chip keeps its own size.
+    sel: ".as-qpane .as-task-pipeline-row",
+    decls: "display:flex;align-items:center;gap:4px;margin:1px 0 0 18px;min-width:0;",
+    by: "2.11.8, row 1009 - the chips ride the meta line's group",
   },
 ];
 

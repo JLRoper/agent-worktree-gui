@@ -17,8 +17,9 @@
 //      naming the initiative AND its position;
 //   3. THE MUTED ONE: a task in no initiative draws ONE muted button with an empty data-as-qinit and the reason in its
 //      title, never nothing at all;
-//   4. ONE LINE, PIPELINE MOVED RIGHT: on row 1 the initiative group starts before the pipeline chip and every control
-//      on the line shares a top (within 1 px), so the pipeline chip's press is still its own and it sits to the right;
+//   4. ONE META LINE, PIPELINE MOVED RIGHT: on row 1 the chips group rides the meta line after the budget, the
+//      initiative group starts before the pipeline chip, and every control on that line shares a top (within 1 px),
+//      so the pipeline chip's press is still its own and it sits to the right;
 //   5. THE ROW DOES NOT GROW: the line's box is no taller than its tallest control plus the one-pixel gap it has always
 //      carried, and a 120-character title is CLIPPED (scrollWidth past clientWidth) inside a 152 px chip instead of
 //      wrapping onto a second line - which is what would make the row taller;
@@ -97,6 +98,7 @@ try {
       createdBy: "reader",
       createdAt: at,
       worktree: TREE_TWO,
+      budget: 1800,
       files: [],
     },
     {
@@ -257,23 +259,30 @@ try {
     eq("…wearing the card's own title", rowFour[0].text, "SSO migration");
     ok("…not the muted one, so the press opens that card", rowFour[0].muted === false, rowFour[0].muted ? "muted" : "named");
 
-    // THE LINE: the initiative group starts before the pipeline chip, and both sit on one line with the flow glyph.
+    // THE LINE (queue row 1009): the chips group rides the meta line, after the budget, with the initiative group
+    // before the pipeline chip and the flow glyph beside it. All three share one top, so the pipeline's press remains
+    // its own control to the right.
     const box = await page.evaluate((sel) => {
-      const row = document.querySelector(`${sel} .as-task-pipeline-row`);
-      const group = row?.querySelector(".as-task-inits");
-      const pipe = row?.querySelector(".as-task-pipe");
-      const flow = row?.querySelector(".as-qflow");
-      const longChip = row?.querySelector('.as-task-init');
+      const meta = document.querySelector(`${sel} .as-task-meta-line`);
+      const chips = meta?.querySelector(".as-task-chips");
+      const budget = meta?.querySelector(".as-task-budget");
+      const group = meta?.querySelector(".as-task-inits");
+      const pipe = meta?.querySelector(".as-task-pipe");
+      const flow = meta?.querySelector(".as-qflow");
+      const longChip = meta?.querySelector(".as-task-init");
       const r = (el) => (el ? el.getBoundingClientRect() : null);
       return {
-        row: r(row),
+        meta: r(meta),
+        chips: r(chips),
+        budget: r(budget),
         group: r(group),
         pipe: r(pipe),
         flow: r(flow),
         longChip: longChip ? { ...r(longChip), scrollWidth: longChip.scrollWidth, clientWidth: longChip.clientWidth } : null,
-        initMargin: row ? getComputedStyle(row).marginTop : "",
+        budgetBefore: Boolean(budget && group) && budget.getBoundingClientRect().right <= group.getBoundingClientRect().left + 1,
       };
     }, rowSel(1));
+    ok("the budget is on the meta line before the initiative group", Boolean(box.budget && box.group) && box.budgetBefore, `budget right ${box.budget?.right}, group left ${box.group?.left}`);
     ok("the initiative group starts before the pipeline chip", Boolean(box.group && box.pipe) && box.group.right <= box.pipe.left + 1, `group right ${box.group?.right}, pipeline left ${box.pipe?.left}`);
     ok(
       "…on ONE line: group, pipeline chip and flow glyph share a top within 1 px",
@@ -281,9 +290,9 @@ try {
       `${box.group?.top} / ${box.pipe?.top} / ${box.flow?.top}`,
     );
     ok(
-      "the line does not grow: its box is the tallest control plus the 1 px gap it already carried",
-      Boolean(box.row && box.pipe) && box.row.height <= Math.max(box.group.height, box.pipe.height) + 3,
-      `row ${box.row?.height?.toFixed(1)}, tallest control ${Math.max(box.group?.height || 0, box.pipe?.height || 0).toFixed(1)}`,
+      "the chip group does not grow the line: its box is the tallest control plus the 1 px gap it carried",
+      Boolean(box.chips && box.pipe) && box.chips.height <= Math.max(box.group.height, box.pipe.height) + 3,
+      `group ${box.chips?.height?.toFixed(1)}, tallest control ${Math.max(box.group?.height || 0, box.pipe?.height || 0).toFixed(1)}`,
     );
     ok(
       "the chips are the same height as the pipeline chip, so neither adds a row",

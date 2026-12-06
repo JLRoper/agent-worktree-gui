@@ -101,17 +101,21 @@ test("a list with no readable title draws the muted chip rather than a blank chi
   assert.equal(attr(tags[0], "data-as-qinit"), "");
 });
 
-test("the initiative group takes the pipeline chip's place, on the same line, and the pipeline chip moves right", () => {
-  const row = /const pipelineRow = `<div class="as-task-pipeline-row">(.*?)<\/div>`;/.exec(detail);
-  assert.ok(row, "the pipeline row is drawn where this test expects it");
-  const markup = row[1];
+test("the initiative group rides the meta line after the budget, before the pipeline chip", () => {
+  // QUEUE ROW 1009: the group and the pipeline chip left their own row for the meta line, so the slice is the meta
+  // line's own markup and the order is the one the reader asked for: budget, initiative, pipeline.
+  const meta = /<div class="as-task-meta-line">([\s\S]*?)<\/div>/.exec(detail);
+  assert.ok(meta, "the meta line is drawn where this test expects it");
+  const markup = meta[1];
+  const budget = markup.indexOf("queueBudgetChip(t)");
   const inits = markup.indexOf('<span class="as-task-inits">');
   const pipeline = markup.indexOf('<span class="as-task-pipeline">');
-  assert.ok(inits >= 0 && pipeline > inits, `initiative group at ${inits}, pipeline span at ${pipeline}`);
-  // One line: no block element and no break between the two groups.
+  assert.ok(budget >= 0 && inits > budget && pipeline > inits, `budget at ${budget}, initiative group at ${inits}, pipeline span at ${pipeline}`);
+  // One line: the group is spans and buttons, with no block element and no break between the two groups.
   assert.equal((markup.match(/<div|<\/div>/g) || []).length, 0);
   assert.ok(!markup.includes("<br"));
-  assert.match(markup, /^\s*<span class="as-task-inits">\$\{queueInitiativeChips\(t, id\)\}<\/span><span class="as-task-pipeline">\$\{queuePipelineChip\(t, id\)\}\$\{queueFlowButton\(t, id\)\}/);
+  assert.match(markup, /<span class="as-task-inits">\$\{queueInitiativeChips\(t, id\)\}<\/span><span class="as-task-pipeline">\$\{queuePipelineChip\(t, id\)\}\$\{queueFlowButton\(t, id\)\}/);
+  assert.equal(detail.includes("as-task-pipeline-row"), false, "the old pipeline-only row is gone");
 });
 
 // ---- the press, as public/assistant.js wires it ------------------------------------------------
@@ -156,19 +160,23 @@ test("the named press is still the chart chip's opener: that card unfolded, land
 
 // ---- the one-line rule, as the sheet states it -------------------------------------------------
 const css = readStyleSheets();
-const row = /\.as-qpane \.as-task-pipeline-row \{([^}]*)\}/.exec(css);
-const group = /\.as-qpane \.as-task-inits \{([^}]*)\}/.exec(css);
+const group = /\.as-qpane \.as-task-chips \{([^}]*)\}/.exec(css);
+const inits = /\.as-qpane \.as-task-inits \{([^}]*)\}/.exec(css);
+const pipeline = /\.as-qpane \.as-task-pipeline \{([^}]*)\}/.exec(css);
 const chip = /\.as-qpane \.as-task-init \{([^}]*)\}/.exec(css);
 
-test("the row never wraps, the group gives way first, and every chip ellipsises at a cap", () => {
-  assert.ok(row && group && chip, "the sheet carries the three rules this test measures");
-  assert.match(row[1], /display: flex/);
-  assert.match(row[1], /flex-wrap: nowrap/);
-  assert.match(row[1], /min-width: 0/);
+test("the chip group never wraps internally, the initiative gives way first, and every chip ellipsises at a cap", () => {
+  assert.ok(group && inits && pipeline && chip, "the sheet carries the rules this test measures");
   assert.match(group[1], /display: inline-flex/);
   assert.match(group[1], /min-width: 0/);
   assert.match(group[1], /flex: 0 1 auto/);
   assert.match(group[1], /overflow: hidden/);
+  assert.match(inits[1], /display: inline-flex/);
+  assert.match(inits[1], /min-width: 0/);
+  assert.match(inits[1], /flex: 0 1 auto/);
+  assert.match(inits[1], /overflow: hidden/);
+  // The pipeline chip and its flow press keep their size; the initiative group is what gives way on a narrow line.
+  assert.match(pipeline[1], /flex: none/);
   assert.match(chip[1], /white-space: nowrap/);
   assert.match(chip[1], /text-overflow: ellipsis/);
   assert.match(chip[1], /max-width: 150px/);
