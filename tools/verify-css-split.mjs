@@ -525,25 +525,25 @@ const ACCEPTED_EDITS = [
     sel: ".as-qpane .as-task",
     was: "padding:6px 8px 5px 7px;margin:0 0 6px;border-left:2px solid #2c3442;",
     now: "padding:4px 8px 4px 7px;margin:0 0 6px;border-left:2px solid #2c3442;",
-    by: "2.10.12, row 978 - the queue title on its own line",
+    by: "2.11.1, row 978 - the queue title on its own line",
   },
   {
     sel: ".as-qpane .as-task-body",
     was: "gap:2px;",
     now: "gap:1px;",
-    by: "2.10.12, row 978 - the queue title on its own line",
+    by: "2.11.1, row 978 - the queue title on its own line",
   },
   {
     sel: ".as-qpane .as-task-title",
     was: "flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
     now: "flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;min-width:0;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
-    by: "2.10.12, row 978 - the queue title on its own line",
+    by: "2.11.1, row 978 - the queue title on its own line",
   },
   {
     sel: ".as-qpane .as-task-wait",
     was: "flex:none;align-self:center;font-size:9px;line-height:1.6;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
     now: "flex:none;align-self:center;font-size:9px;line-height:1.3;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
-    by: "2.10.12, row 978 - the queue title on its own line",
+    by: "2.11.1, row 978 - the queue title on its own line",
   },
 ];
 
@@ -560,7 +560,7 @@ const ACCEPTED_REMOVALS = [
     // for the old one going away by name.
     sel: ".as-qpane .as-task-head .as-task-hold",
     decls: "align-self:center;margin-left:0;",
-    by: "2.10.12, row 978 - the hold badge rides the meta line",
+    by: "2.11.1, row 978 - the hold badge rides the meta line",
   },
   {
     // ROW 930 renamed the gates row to the information line: the same declaration block now sits under
