@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 992: a row filed under a wave shows its initiative chip</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d9dee7;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5fa; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a2f38;
+       padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 22px 0 6px; color: #c7d2e2; }
+  p, li { max-width: 1060px; }
+  .sub { color: #8d97a6; margin: 0 0 24px; font-size: 13px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { color: #b9e6c1; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33;
+           vertical-align: top; overflow-wrap: anywhere; }
+  th { color: #9fb0c6; font-weight: 600; background: #1a1e24; }
+  tr:hover td { background: #191d23; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; width: 96px; }
+  .ok { color: #7fd18b; font-weight: 600; }
+  .bad { color: #e08a8a; font-weight: 600; }
+  .mute { color: #8d97a6; }
+  .note { border-left: 3px solid #4b7dbd; background: #1a2029; padding: 12px 16px;
+          margin: 16px 0; border-radius: 0 4px 4px 0; }
+  .note.warn { border-left-color: #c98a3a; background: #241f18; }
+  .note.ok { border-left-color: #4f9d62; background: #18221b; }
+  pre { background: #101317; border: 1px solid #262b33; border-radius: 4px;
+        padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #c6d3e2; }
+  .kpi { display: flex; gap: 28px; flex-wrap: wrap; margin: 18px 0 8px; }
+  .kpi div { background: #1a1e24; border: 1px solid #262b33; border-radius: 6px;
+             padding: 12px 18px; min-width: 160px; }
+  .kpi b { display: block; font-size: 22px; color: #f2f5fa; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; color: #8d97a6; }
+  .small { font-size: 12px; color: #8d97a6; }
+  .pill { display: inline-block; border: 1px solid #3a4350; border-radius: 999px;
+          padding: 1px 9px; font-size: 11.5px; color: #b9c6d8; }
+  .pill.hit { border-color: #4f9d62; color: #9ce0a8; }
+</style>
+</head>
+<body>
+
+<h1>Row 992: a row filed under a wave shows its initiative chip</h1>
+<p class="sub">agent-worktree-gui &middot; turnover tree <code>20261205_1847_waveChip</code>, package version 2.10.8,
+on top of main at <code>8df65dba</code> &middot; 2026-12-05 &middot; the "before" read was taken from the running
+panel at 2.10.7, the "after" read from this branch's code against the same state files. Every count below was
+printed by the command beside it, in this tree, on this commit.</p>
+
+<div class="kpi">
+  <div><b>7</b><span>rows that now draw the chip (977, 978-983)</span></div>
+  <div><b>0</b><span>queue writes: the derivation is on read</span></div>
+  <div><b>11 / 11</b><span>tests in the new suite</span></div>
+  <div><b>37 / 37</b><span>verify:queue-init-chip checks, wave-only row added</span></div>
+  <div><b>215</b><span>focused tests across nine related files</span></div>
+  <div><b>101 / 101</b><span>verify:row-chips, the project's recorded gate</span></div>
+</div>
+
+<h2>The defect: a wave member with no chip</h2>
+
+<p>The queue row draws an initiative chip for the initiatives that hold the task's <em>trees</em>
+(<code>lib/initiative-task.js</code>). Row 977 of the UI/UX remediation is a member of Wave 0 under
+<code>init_mxao16pl_0xjctz</code> and its worktree is not attached to that initiative; rows 978-983 are Wave 1
+members that name no worktree yet. All seven carry <code>waveId</code> and no initiative, so the card read
+"no initiative" while the initiative's own wave view listed them. Read from the live panel at 2.10.7:</p>
+
+<pre>GET /api/assistant/queue?assistantId=assistant-3   (2.10.7, before)
+977  wave wave-0-freeze-the-2-6-3-baseline  initiatives []  why "no initiative holds this task's worktree"
+978  wave wave-1-p1-fixes                   initiatives []  why "this task names no worktree yet, ..."
+979  wave wave-1-p1-fixes                   initiatives []  why "this task names no worktree yet, ..."
+980  wave wave-1-p1-fixes                   initiatives []  why "this task names no worktree yet, ..."
+981  wave wave-1-p1-fixes                   initiatives []  why "this task names no worktree yet, ..."
+982  wave wave-1-p1-fixes                   initiatives []  why "this task names no worktree yet, ..."
+983  wave wave-1-p1-fixes                   initiatives []  why "this task names no worktree yet, ..."</pre>
+
+<p>The missing fact was already stored: every wave record carries the initiative it belongs to
+(<code>lib/waves.js:112</code>, <code>WAVE_FIELDS</code> opens with <code>initiativeId</code>), and the live
+<code>waves.json</code> names <code>init_mxao16pl_0xjctz</code> for both waves. The row needed one hop, not one
+more field for the reader to set.</p>
+
+<h2>The rule</h2>
+
+<table>
+  <tr><th>when</th><th>what happens</th><th>where</th></tr>
+  <tr>
+    <td>a card is added with <code>waveId</code>, or edited with <code>wave</code></td>
+    <td>the wave's <code>initiativeId</code> is resolved and stored on the task as <code>initiativeId</code>, in the
+        same queue write; an unknown wave writes null rather than a guess</td>
+    <td><code>lib/assistant/queue-ops.js:1638</code>, <code>lib/wave-initiative.js:22</code></td>
+  </tr>
+  <tr>
+    <td>a card is read and carries only <code>waveId</code></td>
+    <td>the initiative is derived from the wave on the read and merged into the chip list with the tree-based ones,
+        de-duplicated and sorted by the reader's position</td>
+    <td><code>lib/initiative-task.js:78</code>, <code>:102</code></td>
+  </tr>
+  <tr>
+    <td>the wave is cleared (<code>wave: null</code>)</td>
+    <td>the derived <code>initiativeId</code> is cleared in the same write</td>
+    <td><code>lib/assistant/queue-ops.js:1645</code></td>
+  </tr>
+  <tr>
+    <td>the wave store does not hold the wave, or the map does not hold the initiative</td>
+    <td>no chip; the muted chip's title says which absence it is instead of naming a card nobody can open</td>
+    <td><code>lib/initiative-task.js:43</code>, <code>:117</code></td>
+  </tr>
+  <tr>
+    <td>an edit does not name <code>wave</code></td>
+    <td>the stored field is left exactly as it is, like every other field of that door</td>
+    <td><code>lib/assistant/queue-ops.js:1644</code></td>
+  </tr>
+</table>
+
+<p>The schema carries the field the same way it carries <code>waveId</code>: an opaque id, trimmed and capped
+(<code>lib/assistant/queue.js:130</code>, <code>:279</code>, <code>:407</code>), null when absent, and written
+through every later save because <code>writeQueueFile</code> normalises the whole record. No backfill was written:
+the seven live rows still carry no <code>initiativeId</code>, and they draw their chips from the read.</p>
+
+<h2>The read, against the live state files</h2>
+
+<p>The branch's own <code>queueView("assistant-3")</code> over <code>C:/Users/roper/.wag/state</code>, read-only,
+with the running panel's queue, waves and initiatives files. This is the same read the live board makes after a
+restart, with nothing written:</p>
+
+<pre>queue C:/Users/roper/.wag/state/assistants/assistant-3/queue.json found true error null
+977 | wave wave-0-freeze-the-2-6-3-baseline | stored null | chips ["init_mxao16pl_0xjctz:UI/UX remediation from the 2.6.3 audit"]
+978 | wave wave-1-p1-fixes                  | stored null | chips ["init_mxao16pl_0xjctz:UI/UX remediation from the 2.6.3 audit"]
+979 | wave wave-1-p1-fixes                  | stored null | chips ["init_mxao16pl_0xjctz:UI/UX remediation from the 2.6.3 audit"]
+980 | wave wave-1-p1-fixes                  | stored null | chips ["init_mxao16pl_0xjctz:UI/UX remediation from the 2.6.3 audit"]
+981 | wave wave-1-p1-fixes                  | stored null | chips ["init_mxao16pl_0xjctz:UI/UX remediation from the 2.6.3 audit"]
+982 | wave wave-1-p1-fixes                  | stored null | chips ["init_mxao16pl_0xjctz:UI/UX remediation from the 2.6.3 audit"]
+983 | wave wave-1-p1-fixes                  | stored null | chips ["init_mxao16pl_0xjctz:UI/UX remediation from the 2.6.3 audit"]</pre>
+
+<p class="small">Reproduce: <code>node "C:/Users/roper/AppData/Local/Temp/wag/be8ee1bf/probe-live-read.mjs"</code>
+while the temp file exists, or the same read through <code>GET /api/assistant/queue</code> after the panel restarts
+onto 2.10.8.</p>
+
+<h2>What is pinned, and by what</h2>
+
+<table>
+  <tr><th>case</th><th>test</th><th>result</th></tr>
+  <tr><td>an add with a waveId stores the wave's initiative in the same write, and the file carries it</td>
+      <td><code>test/queue-wave-initiative.test.js</code> "add with a waveId ..."</td>
+      <td class="ok">pass</td></tr>
+  <tr><td>an edit with a wave sets it, a title edit leaves it, clearing the wave clears it</td>
+      <td>same file, "edit with a wave sets the initiative ..."</td><td class="ok">pass</td></tr>
+  <tr><td>a row that carries only its waveId derives the chip on read, and the queue file stays byte-identical</td>
+      <td>same file, "a row that carries only its waveId ..."</td><td class="ok">pass</td></tr>
+  <tr><td>a missing wave, an unknown initiative and a throwing wave store all yield no chip</td>
+      <td>same file, the derivation and the reason tests</td><td class="ok">pass</td></tr>
+  <tr><td>a tree-held initiative and a wave-held one resolve together, in position order</td>
+      <td>same file, "a task held by a tree and a wave ..."</td><td class="ok">pass</td></tr>
+  <tr><td>a real browser draws the chip on a wave-only row, not the muted one</td>
+      <td><code>tools/verify-queue-initiative-chip.mjs</code>, row 4</td><td class="ok">37 / 37</td></tr>
+</table>
+
+<h2>Commands run in this tree</h2>
+
+<pre>node --test test/queue-wave-initiative.test.js                    11 pass, 0 fail
+node --test test/initiative-task.test.js test/queue-wave-id.test.js
+  test/queue-initiative-chip.test.js test/assistant-queue.test.js
+  test/cut-attach.test.js test/waves-lane.test.js test/waves-drive.test.js
+  test/initiative-tasks.test.js test/initiatives-route.test.js     215 pass, 0 fail
+npm run verify:queue-init-chip -- --shots &lt;tmp&gt;                    OK 37/37 checks passed
+npm run verify:row-chips                                          101 checks, 0 failed
+npm run absolute-paths                                            clean, none new</pre>
+
+<h2>What this page does not claim</h2>
+
+<ul>
+  <li>The live board is not restarted by this branch: the panel at 127.0.0.1:7331 runs the primary checkout, so the
+      chip appears there when that checkout moves to 2.10.8 and the panel restarts. The read above proves the answer
+      those rows will draw; the restart is the landing's own step.</li>
+  <li>No queue, wave or initiative file was written to make the seven rows pass. The field is derived on the read, and
+      the only writes this change makes are the ones an add or edit already makes.</li>
+  <li>The stops in the gate, all pre-existing on main at 2.10.7 and reproduced from a <code>git archive</code> of
+      it: <code>docs:shapes:check</code> is red with 35 new digit-run hits in older reports;
+      <code>test/reports-route.test.js</code> "the reports list is the union of both sources" orders two fixture rows
+      differently from its expectation; <code>test/assistant-to-replay.test.js</code> "a restart re-reads an old turn"
+      hits an ENOTEMPTY cleanup race on Windows. None of the three names a file this change touches, and each fails the
+      same way on the archived main. The full <code>test:changed</code> set (216 files) was cancelled at its 20 minute
+      ceiling after 1,939 lines of output; its 215-test focused subset and both browser gates were run to the end.</li>
+</ul>
+
+</body>
+</html>
