@@ -456,8 +456,9 @@ async function main() {
     await withBrowser(
       async ({ page, pageErrors }) => {
         // The Unattached agents card ships MINIMIZED (row 416: FIXED_DEFAULT_COLLAPSED in public/app.js), and one of the
-        // two consoles under test lives in it. Open it the way a reader does - a press on the card's own head, which also
-        // records the choice (`wm.fixedChosen`), so the reload later in this gate finds it open again.
+        // two consoles under test lives in it. Open it the way a reader does, a press on the card's own head. That press
+        // is a VISIT, not a stored choice (row 993): the reload in step 8 finds the card folded again, so the gate
+        // reopens it there too.
         await openPage(page, panel.base, { selector: "#agents" });
         await page.waitForFunction(() => typeof state !== "undefined" && state.rows && state.jobs, null, { timeout: 30_000 });
         await page.evaluate(() => {
@@ -683,6 +684,13 @@ async function main() {
           await page.waitForFunction(() => typeof state !== "undefined" && state.rows && state.jobs, null, { timeout: 30_000 });
           await page.waitForFunction(() => [...state.rows.values()].length > 0, null, { timeout: 60_000 });
           await openRows();
+          // The fresh document is folded (row 993): reopen the unattached card with the reader's own press before the
+          // card under test is read below.
+          await page.evaluate(() => {
+            if (document.getElementById("agents")?.classList.contains("fixed-collapsed")) {
+              document.querySelector('[data-toggle-fixed="agents"]')?.click();
+            }
+          });
           // The previous turn is not open in a fresh document (only the thread's latest is), so the console under test
           // comes back with a press on its own head - the same press case 5 makes.
           const cameBack = await page

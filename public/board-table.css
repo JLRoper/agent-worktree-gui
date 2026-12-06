@@ -2036,6 +2036,11 @@ body.no-grey-flash tbody tr.row.flash-idle { animation: none; }
 }
 section.project.collapsed.flash { animation: flashsection var(--flash-project, 1100ms) ease-out; }
 section.project.collapsed.flash .project-head { animation: flashhead var(--flash-project, 1100ms) ease-out; }
+/* A fixed card that opens only on the reader's own click gets the same green pulse when a press that would have
+   opened it points at it instead (row 993). It is folded, so the ring on the box and the wash on the head are the
+   whole of what the reader can see, exactly like a collapsed project. */
+section.project.fixed-collapsed.flash { animation: flashsection var(--flash-project, 1100ms) ease-out; }
+section.project.fixed-collapsed.flash .project-head { animation: flashhead var(--flash-project, 1100ms) ease-out; }
 
 button.btn-row-agent {
   width: 20px;

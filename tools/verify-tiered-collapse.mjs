@@ -165,6 +165,9 @@ try {
     const verdict = await withBrowser(
       async ({ page }) => {
         await openPage(page, base, { selector: "section.project" });
+        // The two fixed cards are `section.project` too, so openPage can resolve before the scanned project is
+        // drawn: wait for the project's own head before reading it (a race the old selector lost).
+        await page.waitForSelector(projectHead, { timeout: 60_000 });
         // The project starts collapsed; open it, then the row, and wait for both cards to be drawn.
         if (await page.evaluate((s) => document.querySelector(s).closest("section.project").classList.contains("collapsed"), projectHead)) {
           await page.click(projectHead);
@@ -179,6 +182,9 @@ try {
         const open = await snapshot(page);
         check("Ctrl+] opens the whole board", open.turnsOpen === 2 && open.cards.length === 0 && open.projects.length === 1, JSON.stringify({ turns: open.turnsOpen, cards: open.cards.length, projects: open.projects }));
         check("…and the page shows it: two open turns, two open cards, an expanded row", open.drawn.turnChevrons.every((c) => c === "▾") && open.drawn.cardsCollapsed === 0 && open.drawn.rowsExpanded === 1, JSON.stringify(open.drawn));
+        // Row 993: the Unattached agents card opens only on the reader's own click, so the gesture that expands
+        // everything else leaves this one card folded and draws it that way.
+        check("…and the Unattached agents card stays folded (row 993)", JSON.stringify(open.fixed) === '["agents"]' && open.drawn.fixedCollapsed === 1, JSON.stringify({ fixed: open.fixed, drawn: open.drawn.fixedCollapsed }));
         check(
           "the button's title no longer advertises Ctrl+[ as collapsing everything",
           /Ctrl\+\[ folds one tier per press/.test(open.title) && !/— Ctrl\+\[/.test(open.title),
@@ -226,7 +232,7 @@ try {
         check("press 4 folds the projects", now.projects.length === 0 && now.drawn.projectsCollapsed === 1, JSON.stringify(now.projects));
         check("press 4 starts that parent's cascade clock", now.timers.includes(`project:${PROJECT}`), JSON.stringify(now.timers));
         check("press 4 leaves the folders open", now.roots.length === 0 && now.drawn.rootsCollapsed === 0, JSON.stringify(now.roots));
-        check("press 4 leaves the fixed cards open", now.fixed.length === 0, JSON.stringify(now.fixed));
+        check("press 4 leaves the fixed cards where they were: the agents card folded, the New agent card open", JSON.stringify(now.fixed) === '["agents"]', JSON.stringify(now.fixed));
         check("press 4 closes no card", JSON.stringify(now.cards) === JSON.stringify(before.cards), JSON.stringify(now.cards));
         await page.screenshot({ path: path.join(shotsDir, "5-projects.png") });
 
@@ -237,10 +243,10 @@ try {
         check("press 5 folds the folder", now.roots.length === 1 && now.drawn.rootsCollapsed === 1, JSON.stringify(now.roots));
         check("press 5 folds both fixed cards", now.fixed.length === 2 && now.drawn.fixedCollapsed === 2, JSON.stringify(now.fixed));
         check(
-          "press 5 starts the folder's and the fixed cards' clocks",
+          "press 5 starts the folder's and the New agent card's clocks (the agents card was already folded, so it arms none)",
           now.timers.some((key) => key.startsWith("root:")) &&
             now.timers.includes("fixed:newagent") &&
-            now.timers.includes("fixed:agents"),
+            !now.timers.includes("fixed:agents"),
           JSON.stringify(now.timers),
         );
         check("press 5 changes no card", JSON.stringify(now.cards) === JSON.stringify(before.cards), JSON.stringify(now.cards));
@@ -258,8 +264,8 @@ try {
         await page.click("#btn-collapse-all"); // Expand all
         now = await snapshot(page);
         check(
-          "the header button expands the whole tree in one press",
-          now.turnsOpen === 2 && now.cards.length === 0 && now.projects.length === 1 && now.roots.length === 0 && now.fixed.length === 0,
+          "the header button expands the whole tree in one press, except the card that opens only by hand",
+          now.turnsOpen === 2 && now.cards.length === 0 && now.projects.length === 1 && now.roots.length === 0 && JSON.stringify(now.fixed) === '["agents"]',
           JSON.stringify({ turns: now.turnsOpen, cards: now.cards.length, projects: now.projects, roots: now.roots, fixed: now.fixed }),
         );
         await page.click("#btn-collapse-all"); // Collapse all

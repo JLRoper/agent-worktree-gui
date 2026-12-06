@@ -1098,6 +1098,16 @@ function saveCollapsedFixed() {
 // New agent card is absent from FIXED_DEFAULT_COLLAPSED on purpose: its default stays expanded.
 const FIXED_DEFAULT_COLLAPSED = ["agents"];
 
+// The cards that open ONLY on the reader's own click on their head (row 993). Nothing else expands them: not a
+// link, not a search hit, not the global Expand all, and not a stored choice. A path that would have opened one
+// keeps it folded, brings the collapsed card into the window and flashes it green, so a page that moved has a
+// visible reason and the card is still the reader's to open. Today that is the Unattached agents card alone.
+const FIXED_CLICK_ONLY = ["agents"];
+
+function fixedOpensOnlyByClick(id) {
+  return FIXED_CLICK_ONLY.includes(id);
+}
+
 function loadFixedChosen() {
   try {
     return new Set(JSON.parse(localStorage.getItem("wm.fixedChosen") || "[]"));
@@ -1116,11 +1126,14 @@ function saveFixedChosen() {
 
 // Pure: the reader's bookkeeping is the whole input, so the same store always starts a card the same way.
 // A stored collapse is honored first - the store only ever records COLLAPSED ids, so a card that is in it has been
-// folded by the reader (or by an older build) and must stay folded. A card the reader has chosen and left out of
-// the set is open. Only a card with nothing recorded takes the shipped default, which is what makes the Unattached
-// agents card start minimized without reopening a card somebody had already folded.
+// folded by the reader (or by an older build) and must stay folded. A click-only card is folded whatever the
+// stores say (row 993): its open is a visit, never a remembered choice, so a fresh load starts folded even after
+// the reader opened it. Otherwise a card the reader has chosen and left out of the set is open, and only a card
+// with nothing recorded takes the shipped default, which is what makes the Unattached agents card start
+// minimized without reopening a card somebody had already folded.
 function fixedCardStartsCollapsed(id, collapsedFixed, fixedChosen) {
   if (collapsedFixed.has(id)) return true;
+  if (fixedOpensOnlyByClick(id)) return true;
   if (fixedChosen.has(id)) return false;
   return FIXED_DEFAULT_COLLAPSED.includes(id);
 }
@@ -1138,6 +1151,11 @@ function defaultFixedCollapse() {
     changed = true;
   }
   if (changed) saveCollapsedFixed();
+  // A chosen open an older build recorded for a click-only card is dropped: this card has no remembered open any
+  // more, and leaving the marker behind would keep a decision alive that nothing honours (row 993).
+  let forgot = false;
+  for (const id of FIXED_CLICK_ONLY) if (state.fixedChosen.delete(id)) forgot = true;
+  if (forgot) saveFixedChosen();
   return changed;
 }
 
@@ -1164,8 +1182,10 @@ function toggleFixed(name) {
   if (!name) return;
   if (state.collapsedFixed.has(name)) state.collapsedFixed.delete(name);
   else state.collapsedFixed.add(name);
-  // A click on the card's own head IS the reader's fold decision, either direction.
-  state.fixedChosen.add(name);
+  // A click on the card's own head IS the reader's fold decision, either direction - except for a click-only card
+  // (row 993): its open lasts for this visit and is never a stored choice, so the fresh load after it is folded.
+  if (fixedOpensOnlyByClick(name)) state.fixedChosen.delete(name);
+  else state.fixedChosen.add(name);
   saveCollapsedFixed();
   saveFixedChosen();
   scheduleCollapseCascade("fixed", name, state.collapsedFixed.has(name));
@@ -1635,7 +1655,9 @@ function setEverythingOpen(open) {
   } else {
     for (const n of names) state.expandedProjects.add(n);
     for (const r of roots) state.collapsedRoots.delete(r);
-    for (const id of FIXED_CARDS) state.collapsedFixed.delete(id);
+    // A click-only card is not the gesture's to open (row 993): its fold is left exactly as the reader left it, so a
+    // folded card stays folded and a card the reader opened by hand is not snapped shut under them.
+    for (const id of FIXED_CARDS) if (!fixedOpensOnlyByClick(id)) state.collapsedFixed.delete(id);
   }
   // Neither direction of this gesture is a fold decision about a fixed card: it goes back to the shipped default on
   // the next load instead of carrying a chosen open (or a fold) into it (row 828).
@@ -1655,6 +1677,9 @@ function setEverythingOpen(open) {
   renderJobs(); // the unattached cards are not part of a project section
   // The fixed cards live in the static markup, so renderAll does not touch them.
   for (const id of FIXED_CARDS) applyFixedCollapse(id);
+  // A folded click-only card is pointed at instead: still folded, in the window, flashed green, so the reader who
+  // pressed Expand all sees which card stayed shut and where it is. A card they opened by hand is left alone.
+  if (open) for (const id of FIXED_CLICK_ONLY) if (state.collapsedFixed.has(id)) pointAtCard(id);
   paintCollapseAll();
 }
 
@@ -5297,7 +5322,55 @@ function openAgentsBlock(key) {
 // The per-worktree "\u25b6": run an agent INSIDE that existing worktree (no new tree at all).
 // Any click that aims one of the fixed cards must also show it: filling in a form the reader cannot
 // see is worse than not aiming it at all.
+//
+// EXCEPT THE CARD THAT OPENS ONLY BY HAND (row 993). The Unattached agents card is never opened by a link, a
+// search hit or a gesture: a press that would have opened it keeps it folded, brings the collapsed card into the
+// window and flashes it green instead, so the reader sees why the page moved. A card the reader opened by hand is
+// left open - that click is the newer decision, and a link must not slam it shut.
+function pointAtCard(id) {
+  const sec = document.getElementById(id);
+  if (!sec) return;
+  if (state.collapsedFixed.has(id)) scrollCardIntoWindow(sec);
+  else scrollCardUnderBar(sec);
+  flashCardGreen(sec);
+}
+
+// Put a collapsed card's head in the window, just under the sticky top bar. A card already in the window is left
+// alone, so a gesture that does not move the page does not move it. The board repaints on its own clock and can
+// shift the page under the scroll, so the aim is repeated after the paint until it holds.
+function scrollCardIntoWindow(sec) {
+  const aim = () => {
+    const bar = document.querySelector(".topbar");
+    const barH = bar ? bar.getBoundingClientRect().height : 0;
+    const r = sec.getBoundingClientRect();
+    const height = globalThis.innerHeight || 0;
+    if (r.top >= barH + 8 && r.bottom <= height) return;
+    programmaticScroll();
+    const top = Math.max(0, globalThis.scrollY + r.top - barH - 12);
+    globalThis.scrollTo({ top, behavior: "auto" });
+  };
+  aim();
+  requestAnimationFrame(aim);
+  setTimeout(aim, 120);
+}
+
+// The green pulse a collapsed card gets. It is the class a collapsed project's own green flash uses, restarted
+// even while an earlier one is still fading, so two presses in a row both say something.
+function flashCardGreen(sec) {
+  if (!sec) return;
+  sec.classList.remove("flash");
+  void sec.offsetWidth;
+  sec.classList.add("flash");
+  clearTimeout(sec._foldFlashT);
+  sec._foldFlashT = setTimeout(() => sec.classList.remove("flash"), flashProjectMs() + 40);
+}
+
 function revealCard(id) {
+  // A click-only card is pointed at, never opened (row 993).
+  if (fixedOpensOnlyByClick(id)) {
+    pointAtCard(id);
+    return;
+  }
   if (!state.collapsedFixed.has(id)) return;
   state.collapsedFixed.delete(id);
   saveCollapsedFixed();

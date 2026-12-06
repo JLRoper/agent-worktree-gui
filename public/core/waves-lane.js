@@ -557,10 +557,21 @@
   }
 
   // ---- the wave's own fold (row 921) -------------------------------------------------------------------------------
-  // WHERE THE CONTROL SITS. A wave's fold lives in the wave's OWN header line, immediately after the station marker, so
-  // the green numbered circle stays exactly where it is drawn today with the chevron beside it. A folded wave keeps its
-  // number, its name, its state, its gate chips and its member count; the fold hides the BODY under the information
-  // line (row 947).
+  // WHERE THE CONTROL IS. The wave's SUMMARY is the control: the `.wave-head` line (its station marker, its title and
+  // its four icon presses) together with the `.wave-info` line under it are one press target, and neither a chevron
+  // button nor a caret glyph is drawn any more. A folded wave keeps its number, its name, its state, its gate chips and
+  // its member count; the fold hides the BODY under the information line (row 947).
+  //
+  // THE HEAD IS THE ONE CONTROL A KEYBOARD AND A SCREEN READER NAME. It carries `role="button"`, `tabindex="0"`,
+  // `aria-expanded` and an `aria-controls` naming the one hidden box (`memberBoxIds`). Enter and Space toggle it, and
+  // the in-place paint moves nothing but attributes and the boxes, so the element the reader is focused on is the same
+  // element afterwards.
+  //
+  // WHAT A PRESS ON THE SUMMARY IS NOT (KEY-741984). The head holds the wave's own pencil, up, down and delete, and the
+  // information line holds the deliverables button, so a press that lands on any interactive child keeps its own job
+  // and never folds (FOLD_CHILD_SELECTOR, `foldPressWanted`). A drag that selects text on the summary is not a press
+  // either: the pointerdown position and the browser's live selection are both consulted before anything folds. The
+  // member body below is not a control at all - a press there belongs to the member row it landed on.
   //
   // WHAT THE BODY IS, and why it is the whole answer to "a minimised wave is two lines". For one lane the body is the
   // member strip the wave has always drawn. For two or more it is one wrapper that carries the lane drawings, the
@@ -605,16 +616,64 @@
     return `class="${esc(className)}"${boxId ? ` id="${esc(boxId)}"` : ""} ${MEMBER_BOX_ATTR}${folded ? " hidden inert" : ""}`;
   }
 
-  /** The chevron beside the station marker: one per wave, drawn in both states, and never on a wave with no id. */
-  function foldButtonHtml(waveId, position, count, folded, ids, esc = defaultEsc) {
-    const id = String(waveId || "");
-    if (!id) return "";
-    const rows = `${count} task row${count === 1 ? "" : "s"}`;
-    const title = folded
-      ? `unfold this wave - its ${rows} come back under it`
-      : `fold this wave - the head keeps the number, the name, both gates and the ${rows} count`;
-    const controls = ids.length ? ` aria-controls="${esc(ids.join(" "))}"` : "";
-    return `<button type="button" class="wave-fold" data-wave-fold="${esc(id)}" aria-expanded="${folded ? "false" : "true"}"${controls} aria-label="${esc(`${folded ? "unfold" : "fold"} wave ${position || "?"}`)}" title="${esc(title)}"><span class="wave-caret" aria-hidden="true">${folded ? "▸" : "▾"}</span></button>`;
+  // WHAT A PRESS ON THE SUMMARY IS NOT: an interactive child of it owns its own press, and a drag is not a press. The
+  // selector is the closed set the wave draws today (the four icon presses are `button`s, and so is the deliverables
+  // chip on the information line) plus the field and link tags a later summary could carry.
+  const FOLD_CHILD_SELECTOR = "button, a, input, select, textarea, label, summary, [contenteditable=\"true\"]";
+  // How far a pointer may travel between its press and its release and still count as a press. Four pixels is under a
+  // text selection's first character and over a hand's tremor.
+  const FOLD_DRAG_SLOP = 4;
+  // Where the pointer went down on a fold control: the control the press began on and the point it began at. Read and
+  // cleared by the click that follows, so one press can never be blocked by an older one.
+  let foldPressFrom = null;
+
+  /** The fold control a target sits in: the head (`data-wave-fold`) or the information line (`data-wave-fold-info`). */
+  function foldControlOf(target) {
+    if (!target || typeof target.closest !== "function") return null;
+    return target.closest("[data-wave-fold], [data-wave-fold-info]");
+  }
+
+  /** Whether the nearest interactive thing under a press belongs to that child rather than to the summary. */
+  function foldChildPressed(target, control) {
+    if (!target || target === control || typeof target.closest !== "function") return false;
+    const own = target.closest(FOLD_CHILD_SELECTOR);
+    return Boolean(own) && own !== control;
+  }
+
+  /** Whether the browser holds a live, non-empty selection inside the control: the end of a drag that selected text. */
+  function selectionInside(control, selection) {
+    if (!control || !selection) return false;
+    if (selection.isCollapsed === true) return false;
+    if (typeof selection.toString !== "function") return false;
+    if (!String(selection.toString()).trim()) return false;
+    const inside = (node) => Boolean(node) && typeof control.contains === "function" && control.contains(node);
+    return inside(selection.anchorNode) || inside(selection.focusNode);
+  }
+
+  /**
+   * Whether a press that landed on `target` inside `control` toggles the wave. It does unless the press belongs to an
+   * interactive child, a drag selected text on the summary, or the pointer travelled further than the slop between its
+   * press and its release. `from` is the pointerdown point (null when there was no pointer, as on a keyboard press),
+   * `at` the release point, and `selection` the browser's live selection.
+   */
+  function foldPressWanted({ target = null, control = null, from = null, at = null, selection = null } = {}) {
+    if (!target || !control) return false;
+    if (foldChildPressed(target, control)) return false;
+    if (selectionInside(control, selection)) return false;
+    if (from && at) {
+      const dx = Math.abs(Number(at.x) - Number(from.x));
+      const dy = Math.abs(Number(at.y) - Number(from.y));
+      if (Number.isFinite(dx) && Number.isFinite(dy) && (dx > FOLD_DRAG_SLOP || dy > FOLD_DRAG_SLOP)) return false;
+    }
+    return true;
+  }
+
+  /** The browser's live selection, from its document or the window. Null where there is no document (a unit test). */
+  function liveSelection() {
+    const doc = laneDoc || root.document;
+    if (doc && typeof doc.getSelection === "function") return doc.getSelection();
+    if (typeof root.getSelection === "function") return root.getSelection();
+    return null;
   }
 
   /**
@@ -648,37 +707,34 @@
 
   /**
    * Draw one wave folded or open IN PLACE. The row keeps its element (and the reader's focus with it) and only what
-   * belongs to the fold moves: the row's own state, the chevron's direction and `aria-expanded`, and every member box.
-   * A repaint after this reads the press back from WAVE_FOLD_PRESS, so the two agree.
+   * belongs to the fold moves: the row's own state, the head's `aria-expanded`, and every member box. A repaint after
+   * this reads the press back from WAVE_FOLD_PRESS, so the two agree.
    */
   function paintWaveFold(row, folded) {
     if (!row || typeof row.setAttribute !== "function") return false;
     const want = Boolean(folded);
     row.setAttribute("data-wave-folded", want ? "true" : "false");
-    const button = typeof row.querySelector === "function" ? row.querySelector("[data-wave-fold]") : null;
-    if (button) {
-      button.setAttribute("aria-expanded", want ? "false" : "true");
-      const caret = typeof button.querySelector === "function" ? button.querySelector(".wave-caret") : null;
-      if (caret) caret.textContent = want ? "▸" : "▾";
-      button.setAttribute("title", want ? "unfold this wave - its task rows come back under it" : "fold this wave - the head keeps the number, the name, both gates and the count");
-      button.setAttribute("aria-label", `wave ${row.getAttribute("data-wave-position") || "?"} ${want ? "unfold" : "fold"}`);
-    }
+    const head = typeof row.querySelector === "function" ? row.querySelector("[data-wave-fold]") : null;
+    if (head && typeof head.setAttribute === "function") head.setAttribute("aria-expanded", want ? "false" : "true");
     const boxes = typeof row.querySelectorAll === "function" ? Array.from(row.querySelectorAll(`[${MEMBER_BOX_ATTR}]`)) : [];
     for (const box of boxes) setBoxFolded(box, want);
     return true;
   }
 
   /**
-   * A press on one wave's chevron: hold the reader's choice for this page, then draw that one row. The press is keyed
+   * A press on one wave's summary: hold the reader's choice for this page, then draw that one row. The press is keyed
    * by the initiative the section names, so a wave id that repeats across two cards folds only the card pressed, and
-   * the sibling rows are not touched - the acceptance says so, and the in-place draw is what keeps it true.
+   * the sibling rows are not touched - the acceptance says so, and the in-place draw is what keeps it true. Either
+   * press surface works: the head (`data-wave-fold`) or the information line (`data-wave-fold-info`); both name the
+   * same row and the same wave.
    */
-  function pressWaveFold(button) {
-    if (!button || typeof button.closest !== "function" || typeof button.getAttribute !== "function") return false;
-    const row = button.closest(".wave-row");
-    if (!row) return false;
-    const waveId = button.getAttribute("data-wave-fold") || "";
-    const section = button.closest("[data-init-waves]");
+  function pressWaveFold(control) {
+    if (!control || typeof control.closest !== "function") return false;
+    const row = control.closest(".wave-row");
+    if (!row || typeof row.getAttribute !== "function") return false;
+    const head = typeof row.querySelector === "function" ? row.querySelector("[data-wave-fold]") : null;
+    const waveId = head && typeof head.getAttribute === "function" ? head.getAttribute("data-wave-fold") || "" : "";
+    const section = control.closest("[data-init-waves]");
     const initiativeId = section && typeof section.getAttribute === "function" ? section.getAttribute("data-init-waves") || "" : "";
     const folded = row.getAttribute("data-wave-folded") === "true";
     const next = !folded;
@@ -733,10 +789,16 @@
       ? `<div class="wave-template as-hint" data-wave-template="${esc(template)}" data-template-resolved="${wave.templateResolved === true ? "true" : wave.templateResolved === false ? "false" : "unchecked"}">template <span class="mono">${esc(template)}</span>${unresolved ? " <b class=\"wave-unresolved\">unresolved - the bundle does not hold this id</b>" : wave.templateResolved === true ? " - members that name none inherit it" : ""}</div>`
       : "";
     const laneCount = Array.isArray(wave && wave.lanes) ? wave.lanes.length : 0;
-    // The fold's own pieces: the ids its `aria-controls` names, the chevron beside the station marker, and the count
-    // chip the folded line keeps. The count is drawn in BOTH states, so folding a wave cannot make its size disappear.
+    // THE SUMMARY'S OWN PIECES: the ids its `aria-controls` names, and the attributes the head carries when the wave
+    // has an id - a wave with no id has nothing to name and draws no control at all. The count chip is drawn in BOTH
+    // states, so folding a wave cannot make its size disappear.
     const foldIds = memberBoxIds(waveId, laneCount);
-    const foldButton = foldButtonHtml(waveId, position, count, folded, foldIds, esc);
+    const headControls = waveId
+      ? ` role="button" tabindex="0" data-wave-fold="${esc(waveId)}" aria-expanded="${folded ? "false" : "true"}"${foldIds.length ? ` aria-controls="${esc(foldIds.join(" "))}"` : ""}`
+      : "";
+    // The information line is the second press surface. It carries no role and no tab stop: the head is the control a
+    // keyboard and a screen reader name, and this line is the same press for a pointer.
+    const infoControls = waveId ? ` data-wave-fold-info="${esc(waveId)}"` : "";
     const countChip = `<span class="chip wave-count" data-wave-count="${count}" title="${esc(`${count} task row${count === 1 ? "" : "s"} name this wave - a folded wave keeps this count and hides only the rows`)}">${count} task${count === 1 ? "" : "s"}</span>`;
     // A JOIN SENTENCE IS OWED ONLY WHEN THE SET CAN ACTUALLY CLOSE. With a refused lane set `lanesHtml` has already
     // drawn "The lanes cannot be isolated, so this wave cannot close", and drawing "closing this wave is ONE commit
@@ -777,14 +839,14 @@
     // that never wraps - the title shrinks and ellipsises rather than pushing the group off it - and every chip that is
     // not the title is drawn on the information line under it. That is the reader's shape: a minimised wave is two
     // lines, the top one the number, the name and the four icon presses, and the second one every chip and the count.
+    // THE HEAD AND THE INFORMATION LINE ARE THE FOLD'S PRESS TARGET (KEY-741984), and the head is its control.
     return `<div class="wave-row" data-wave-id="${esc(wave && wave.id ? wave.id : "")}" data-wave-state="${esc(state)}" data-wave-folded="${folded ? "true" : "false"}" data-wave-position="${esc(position || "")}"${current ? ' data-wave-current="true"' : ""}>
-      <div class="wave-head">
+      <div class="wave-head"${headControls}>
         <span class="wave-pos" title="wave ${esc(position || "?")} of this initiative">${esc(position ? `W${position}` : "W?")}</span>
-        ${foldButton}
         <span class="wave-title">${esc(wave && wave.title ? wave.title : "")}</span>
         ${actions}
       </div>
-      <div class="wave-info">
+      <div class="wave-info"${infoControls}>
         <span class="chip wave-state is-${esc(state)}" data-wave-state-chip="${esc(state)}" title="${esc(why)}">${esc(word)}</span>
         ${countChip}
         ${waveDeliverChipHtml(wave, esc)}
@@ -973,6 +1035,29 @@
     void pressReports(chip);
   }
 
+  // ---- the wave's summary as a press (KEY-741984) -----------------------------------------------------------------
+  /** Where a press began, so a drag that selects text on the summary is not mistaken for a press. */
+  function onFoldPointerDown(event) {
+    const control = foldControlOf(event && event.target);
+    foldPressFrom = control ? { control, x: Number(event.clientX), y: Number(event.clientY) } : null;
+  }
+
+  /**
+   * Enter and Space on the head toggle the wave, as a button does. The head is the summary's one focusable part, and a
+   * key pressed on one of its child buttons is that button's own press (the browser turns its Enter and Space into a
+   * click), never a second fold.
+   */
+  function onFoldKey(event) {
+    if (!event || (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar")) return;
+    const target = event.target;
+    if (!target || typeof target.closest !== "function") return;
+    const head = target.closest("[data-wave-fold]");
+    if (!head || target !== head) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pressWaveFold(head);
+  }
+
   // ---- the bar's two presses (row 291) -----------------------------------------------------------------------------
   // THE OWNER CHIP AND THE BAR ARE TWO PRESSES ON ONE ELEMENT, so the order here is the whole contract: the chip is
   // answered first and STOPS (it opens a chat and types a sentence, and the bar must not also open a queue behind it);
@@ -982,9 +1067,21 @@
   function onLaneClick(event) {
     const target = event.target && event.target.closest ? event.target : null;
     if (!target) return;
-    // THE WAVE's OWN FOLD answers first: its chevron is a control of its own, and it is never inside a member bar.
-    const fold = target.closest("[data-wave-fold]");
+    // THE WAVE'S SUMMARY IS THE FOLD CONTROL (KEY-741984): its head and its information line both toggle the wave, and
+    // neither is ever inside a member bar. A press that belongs to an interactive child, or the end of a drag that
+    // selected text, falls through with nothing prevented so that press does its own job exactly as it always did.
+    const fold = foldControlOf(target);
     if (fold) {
+      const from = foldPressFrom;
+      foldPressFrom = null;
+      const wanted = foldPressWanted({
+        target,
+        control: fold,
+        from: from && from.control === fold ? from : null,
+        at: { x: event.clientX, y: event.clientY },
+        selection: liveSelection(),
+      });
+      if (!wanted) return;
       event.preventDefault();
       event.stopPropagation();
       pressWaveFold(fold);
@@ -1042,6 +1139,9 @@
   }
 
   let reportsBound = false;
+  // The document the listeners were installed on. `liveSelection` reads it, so the fold's selection guard consults the
+  // same document the press came from rather than guessing at the window.
+  let laneDoc = null;
 
   /**
    * Install the report stylesheet and the two listeners, once per document, idempotently. This is the only function here
@@ -1060,8 +1160,11 @@
     }
     if (reportsBound) return true;
     reportsBound = true;
+    laneDoc = doc;
+    doc.addEventListener("pointerdown", onFoldPointerDown, true);
     doc.addEventListener("click", onReportsClick);
     doc.addEventListener("click", onLaneClick);
+    doc.addEventListener("keydown", onFoldKey);
     doc.addEventListener("keydown", onReportsKey);
     return true;
   }
@@ -1118,13 +1221,19 @@
     waveActionsHtml,
     gateFieldHtml,
     waveFormHtml,
-    // The wave's own fold (row 921): the boxes its aria-controls names, the chevron, the default answer for a read, and
-    // the in-place draw a press makes. Exported so a test can prove one press touches one row without a browser.
+    // The wave's own fold (row 921): the boxes its aria-controls names, the press decision its summary makes, the
+    // default answer for a read, and the in-place draw a press makes. Exported so a test can prove one press touches
+    // one row without a browser.
     memberBoxIds,
     laneBoxIds,
     memberBoxOpen,
     laneRefusalHtml,
-    foldButtonHtml,
+    FOLD_CHILD_SELECTOR,
+    FOLD_DRAG_SLOP,
+    foldControlOf,
+    foldChildPressed,
+    selectionInside,
+    foldPressWanted,
     foldedWaveIds,
     paintWaveFold,
     pressWaveFold,

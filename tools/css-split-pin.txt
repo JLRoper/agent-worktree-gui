@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3533, split sheets 19, split rules 3451
+# sheets 21, rules 3532, split sheets 19, split rules 3450
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2863,10 +2863,6 @@
 |#as-initiatives .wave-field input,#as-initiatives .wave-field select|min-width:0;flex:0 0 auto;height:24px;padding:0 6px;border:1px solid var(--tab-line);border-radius:var(--tab-r2);background:var(--tab-surface);color:var(--tab-ink);font-family:var(--tab-font-ui);font-size:var(--tab-fs-meta);line-height:1;
 |#as-initiatives .wave-field input:focus,#as-initiatives .wave-field select:focus|outline:1px solid var(--tab-accent);outline-offset:1px;border-color:var(--tab-line-strong);
 |#as-initiatives .wave-field>span|font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tab-ink-3);
-|#as-initiatives .wave-fold .wave-caret|display:block;
-|#as-initiatives .wave-fold:focus-visible|outline:2px solid var(--tab-accent);outline-offset:1px;
-|#as-initiatives .wave-fold:hover|border-color:var(--tab-line-strong);color:var(--tab-ink);
-|#as-initiatives .wave-fold|display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:1px solid transparent;border-radius:var(--tab-r1);background:transparent;color:var(--tab-ink-3);font-family:var(--tab-font-mono);font-size:10px;line-height:1;cursor:pointer;
 |#as-initiatives .wave-form-error|grid-column:1 / -1;margin:0;
 |#as-initiatives .wave-form|display:grid;grid-template-columns:minmax(150px,2fr) minmax(110px,1fr) minmax(110px,1fr) minmax(130px,1.4fr) auto auto;align-items:end;gap:var(--tab-s2);margin:var(--tab-s2) 0;padding:var(--tab-s2) var(--tab-s3);border:1px dashed var(--tab-line-strong);border-radius:var(--tab-r3);background:var(--tab-sunken);
 |#as-initiatives .wave-gate,#as-initiatives .wave-auto,#as-initiatives .wave-auto-open|display:inline-flex;align-items:center;gap:5px;height:var(--tab-chip-h);padding:0 var(--tab-s2);border-radius:var(--tab-r-pill);font-family:var(--tab-font-ui);font-size:var(--tab-fs-chip);font-weight:500;line-height:1.4;letter-spacing:0;text-transform:none;
@@ -2878,6 +2874,9 @@
 |#as-initiatives .wave-gate[data-gate-state]::before|content:"";width:5px;height:5px;border-radius:50%;background:currentColor;
 |#as-initiatives .wave-head .chip,#as-initiatives .wave-info .chip|height:var(--tab-chip-h);padding:0 var(--tab-s2);border-radius:var(--tab-r-pill);font-family:var(--tab-font-ui);font-size:var(--tab-fs-chip);font-weight:600;line-height:1.4;
 |#as-initiatives .wave-head .chip,#as-initiatives .wave-info .chip|margin-left:0;
+|#as-initiatives .wave-head .wave-act,#as-initiatives .wave-info .wave-deliver|cursor:pointer;
+|#as-initiatives .wave-head[role="button"],#as-initiatives .wave-info[data-wave-fold-info]|cursor:pointer;
+|#as-initiatives .wave-head[role="button"]:focus-visible|outline:2px solid var(--tab-accent);outline-offset:2px;border-radius:var(--tab-r1);
 |#as-initiatives .wave-head|display:flex;flex-wrap:nowrap;align-items:center;gap:var(--tab-s1) var(--tab-s2);min-width:0;
 |#as-initiatives .wave-info|display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:var(--tab-s2);min-width:0;
 |#as-initiatives .wave-join b|display:inline;margin:0;color:var(--tab-ink);font-weight:600;letter-spacing:0.01em;
