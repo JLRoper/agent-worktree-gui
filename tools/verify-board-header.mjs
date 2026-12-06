@@ -48,7 +48,7 @@ const shotDirArg = args.includes("--shots") ? args[args.indexOf("--shots") + 1] 
 const shotsDir = shotDirArg ? path.resolve(shotDirArg) : path.join(ROOT, ".worktrees", ".board-header-shots");
 const version = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 const headCommit = git(ROOT, ["rev-parse", "--short", "HEAD"]);
-const record = { build: { version, commit: headCommit }, measuredAt: new Date().toISOString(), shots: shotsDir, checks: results };
+const record = { build: { version, commit: headCommit }, measuredAt: new Date().toISOString(), shots: path.relative(ROOT, shotsDir).replace(/\/g, "/"), checks: results };
 const paint = args.includes("--paint");
 const jsonArg = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
 
@@ -333,6 +333,11 @@ try {
   await panel.stop();
 }
 
+if (jsonArg) {
+  mkdirSync(path.dirname(path.resolve(jsonArg)), { recursive: true });
+  writeFileSync(path.resolve(jsonArg), `${JSON.stringify({ ...record, failures, result: failures ? "BOARD-HEADER-FAILED" : "BOARD-HEADER-OK" }, null, 1)}\n`, "utf8");
+  note(`record ${path.resolve(jsonArg)}`);
+}
 console.log(`\n${checks - failures}/${checks} checks passed${failures ? ` - ${failures} FAILED` : ""}`);
 console.log(failures ? "BOARD-HEADER-FAILED" : "BOARD-HEADER-OK");
 process.exit(failures ? 1 : 0);

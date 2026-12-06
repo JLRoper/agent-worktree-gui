@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board header minimums and the card's own scroller - T1.2, version 2.11.4</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#7c8797; --green:#7ee787; --red:#ff9c94; --blue:#9ecbff; --amber:#d29922; --mono:ui-monospace,SFMono-Regular,Consolas,monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 34px 22px 70px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size: 13px; margin: 20px 0 6px; color: var(--blue); letter-spacing:.02em; }
+  p, li { color: #cfd6df; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0 16px; }
+  .chip { border:1px solid var(--line); background:var(--panel); border-radius: 999px; padding: 2px 10px; font: 11px/1.8 var(--mono); color: var(--dim); }
+  .chip b { color: var(--text); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 12.5px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 5px 7px; vertical-align: top; }
+  th { color: var(--dimmer); font: 600 10.5px/1.5 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+  td.num { font-family: var(--mono); white-space: nowrap; }
+  td.mono, .mono { font-family: var(--mono); }
+  .dim { color: var(--dimmer); }
+  .good { color: var(--green); }
+  .bad { color: var(--red); }
+  .card { background: var(--panel); border:1px solid var(--line); border-radius: 9px; padding: 12px 14px; margin: 12px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  img { width: 100%; border:1px solid var(--line); border-radius: 8px; display:block; margin: 6px 0 4px; }
+  .cap { color: var(--dimmer); font-size: 11.5px; margin: 0 0 12px; }
+  code { font-family: var(--mono); font-size: 11.5px; color: #c9d4e2; background:#1a2029; border:1px solid #232b36; border-radius: 4px; padding: 0 4px; }
+  ul { padding-left: 20px; }
+  .note { border-left: 3px solid var(--amber); background: #1d1a12; padding: 8px 12px; border-radius: 0 6px 6px 0; color: #e6d6a8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The board header keeps every label, and the card scrolls</h1>
+  <p class="sub">Queue row 980, T1.2 of the 2.6.3 UI/UX audit, Wave 1. Measured on version <b>2.11.4</b> (branch commit <code>241786d6</code>, landed on main 5c4c7fa4).</p>
+  <div class="chips">
+    <span class="chip">finding <b>AHEA... / OWN... / NEXT RE...</b></span>
+    <span class="chip">acceptance <b>headers whole at 1440</b></span>
+    <span class="chip">mode <b>card scroller below the floors</b></span>
+    <span class="chip">glossary <b>? in the header</b></span>
+    <span class="chip">gate <b>21 / 21</b></span>
+  </div>
+
+  <h2>What the audit measured</h2>
+  <p>With all projects expanded and the assistant float closed at 1440, the 2.6.3 audit found the table giving "Ahead / Behind" 58px for a 109px label, "Owner" 56px for 60, "Next read" 77px for 79 and the "UNMERGED (1 commit)" chip 103px for 147. The words that identify a row were the words that disappeared. This page repeats the audit's own method: <code>clientWidth</code> and <code>scrollWidth</code> of every header and of the verdict chip, read from the live page, at 1440x950 with the float closed.</p>
+
+  <h2>Every header, before and after</h2>
+  <p>The floors are now <code>max(cell, label width + the cell's 20px of padding)</code> (<code>public/charts.js:224</code> for the rule, <code>:258</code>/<code>:267</code>/<code>:275</code>/<code>:284</code>/<code>:291</code>/<code>:303</code>/<code>:324</code>/<code>:331</code> for the values). "Before" is version 2.11.1 on the same sandbox at the same viewport; "after" is the run record beside this page (<code>after.json</code>).</p>
+  <table>
+    <thead><tr><th>header</th><th>label px</th><th>2.11.1 client / scroll</th><th>2.11.1</th><th>2.11.4 client / scroll</th><th>2.11.4</th></tr></thead>
+    <tbody><tr>
+    <td>Worktree</td>
+    <td class="num">57.3</td>
+    <td class="num ">363<span class="dim"> / 363</span></td>
+    <td class="good">whole</td>
+    <td class="num">368<span class="dim"> / 368</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Reviewed (extra)</td>
+    <td class="num">98.8</td>
+    <td class="num bad">88<span class="dim"> / 119</span></td>
+    <td class="bad">clipped</td>
+    <td class="num">120<span class="dim"> / 120</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Branch</td>
+    <td class="num">44.4</td>
+    <td class="num ">117<span class="dim"> / 117</span></td>
+    <td class="good">whole</td>
+    <td class="num">110<span class="dim"> / 110</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Initiative</td>
+    <td class="num">55</td>
+    <td class="num bad">73<span class="dim"> / 75</span></td>
+    <td class="bad">clipped</td>
+    <td class="num">78<span class="dim"> / 78</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Tip</td>
+    <td class="num">16.4</td>
+    <td class="num ">68<span class="dim"> / 68</span></td>
+    <td class="good">whole</td>
+    <td class="num">70<span class="dim"> / 70</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Ahead / Behind</td>
+    <td class="num">89</td>
+    <td class="num bad">56<span class="dim"> / 109</span></td>
+    <td class="bad">clipped</td>
+    <td class="num">112<span class="dim"> / 112</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Cherry</td>
+    <td class="num">41</td>
+    <td class="num bad">53<span class="dim"> / 61</span></td>
+    <td class="bad">clipped</td>
+    <td class="num">64<span class="dim"> / 64</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>PR</td>
+    <td class="num">13.5</td>
+    <td class="num ">60<span class="dim"> / 60</span></td>
+    <td class="good">whole</td>
+    <td class="num">62<span class="dim"> / 62</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Dirty</td>
+    <td class="num">31</td>
+    <td class="num ">62<span class="dim"> / 62</span></td>
+    <td class="good">whole</td>
+    <td class="num">64<span class="dim"> / 64</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Life</td>
+    <td class="num">20.8</td>
+    <td class="num ">74<span class="dim"> / 74</span></td>
+    <td class="good">whole</td>
+    <td class="num">76<span class="dim"> / 76</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Next read</td>
+    <td class="num">59.3</td>
+    <td class="num bad">74<span class="dim"> / 79</span></td>
+    <td class="bad">clipped</td>
+    <td class="num">82<span class="dim"> / 82</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Kind</td>
+    <td class="num">26.7</td>
+    <td class="num bad">44<span class="dim"> / 47</span></td>
+    <td class="bad">clipped</td>
+    <td class="num">50<span class="dim"> / 50</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>Verdict</td>
+    <td class="num">44.5</td>
+    <td class="num ">105<span class="dim"> / 105</span></td>
+    <td class="good">whole</td>
+    <td class="num">176<span class="dim"> / 176</span></td>
+    <td class="good">whole</td>
+  </tr><tr>
+    <td>(actions)</td>
+    <td class="num">0</td>
+    <td class="num ">87<span class="dim"> / 87</span></td>
+    <td class="good">whole</td>
+    <td class="num">90<span class="dim"> / 90</span></td>
+    <td class="good">whole</td>
+  </tr></tbody>
+  </table>
+  <p class="cap">Owner is the one column 2.11.1 hid on that sandbox (one assistant, so the column says nothing); the audit measured it at 56px client for a 60px label and the floor is now 80. The after rows are whole at both measurements: every <code>scrollWidth</code> equals its <code>clientWidth</code>, and the floor is at or above the label plus padding for all fourteen.</p>
+
+  <h2>The card's own scroller</h2>
+  <p>At 1440 the fourteen floors add up to <b>1522px</b> and the card leaves the wrapper <b>1324px</b>. Scaling every column below its floor is exactly what produced the clipped labels, so below the floors the wrapper becomes a real horizontal scroller: <code>#projects section.project > .wt-scroll.is-scroll { overflow-x: auto; }</code> (<code>public/board-table.css:246</code>), the table is laid out at the floors' sum (<code>public/board/columns.js:234</code> <code>fitTarget</code>, <code>public/settings.js:320</code> <code>applyFitMode</code>), and the scroller's plan is the floors themselves (<code>public/board/columns.js:288</code>).</p>
+  <table>
+    <thead><tr><th>viewport</th><th>card / wrapper</th><th>table</th><th>mode</th><th>bar</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">1440 x 950</td><td class="num">1324</td><td class="num">1522</td><td>scrolls (<code>overflow-x: auto</code>)</td><td>11px, painted (headful run below)</td></tr>
+      <tr><td class="mono">1920 x 1080</td><td class="num">1804</td><td class="num">1804</td><td>fits (visible)</td><td>none needed</td></tr>
+      <tr><td class="mono">1100 x 900</td><td class="num">984</td><td class="num">1522</td><td>scrolls (auto)</td><td>11px, styled by the page</td></tr>
+    </tbody>
+  </table>
+  <img src="shots/04-header-1920.png" alt="The board at 1920: the floors fit and every header is whole">
+  <p class="cap">1920x1080: the same floors fit the card, the wrapper is a plain frame (overflow visible), and every header still reads whole.</p>
+  <p>Headless Chromium paints no native scrollbar at all (measured: a plain overflowing div reports a zero scrollbar height in both the headless shell and the full build's headless mode), so the bar itself is proved by a headful run with the window moved offscreen: <b>offsetHeight - clientHeight = 11px</b> on the wrapper, and the screenshot below carries it. The page's bar is the one styled in <code>public/base.css:65</code> (11px thumb, no fading overlay).</p>
+  <img src="shots/05-painted-scrollbar.png" alt="The table card with a painted horizontal scrollbar under its rows">
+  <p class="cap">The painted bar under the chart at 1440, between the last row and the legend strip. The same crop shows every header word whole and the Verdict chip at the scrollport's right edge.</p>
+
+  <h2>The UNMERGED state still reads</h2>
+  <table>
+    <thead><tr><th>verdict chip</th><th>state</th></tr></thead>
+    <tbody><tr><td class="mono">ON MAIN</td><td class="good">whole</td></tr><tr><td class="mono">NO COMMITS</td><td class="good">whole</td></tr><tr><td class="mono">UNMERGED (1 commit)⇥</td><td class="good">whole</td></tr></tbody>
+  </table>
+  <p>The 176px Verdict floor is the chip's own 147px plus the cell's insets, so "UNMERGED (1 commit)" renders whole; a longer count (12 commits) still clips, but the chip's title carries the same words and the state word itself is never the part that goes.</p>
+
+  <h2>The glossary behind a ? in the header</h2>
+  <p>A 14px ? beside the first column's label (<code>public/charts.js:435</code> asks <code>chartHelpButtonHtml</code>, <code>public/board/project-order.js:469</code>) opens the same three groups as the strip's popover (<code>legendGroupsHtml</code>, <code>:364</code>) in a fixed panel measured under the button (<code>:488</code> <code>placeChartHelp</code>) and rebuilt from one source of words. Escape closes it and hands the caret back; an outside press closes it; a board repaint re-anchors it onto the rebuilt button (<code>:560</code>). The strip's own disclosure is untouched, and <code>verify:legend</code> still pins its geometry.</p>
+  <div class="two">
+    <div><img src="shots/03-header-help.png" alt="The glossary panel opened from the header ?"><p class="cap">The ? opens liveness evidence, the kind column and folding, clamped into the window.</p></div>
+    <div><img src="shots/02-header-1440-scrolled.png" alt="The card scrolled to its end, Verdict header and UNMERGED chip whole"><p class="cap">Scrolled to the end: the Verdict header and the UNMERGED chip whole. The scrollport reaches both.</p></div>
+  </div>
+  <img src="shots/01-header-1440.png" alt="The board at 1440 with every header whole and the ? on the first label">
+  <p class="cap">1440x950, float closed: every header whole, the ? on the first label, and the table's overrun waiting in the scroller.</p>
+
+  <h2>What the gates answered</h2>
+  <table>
+    <thead><tr><th>gate</th><th>what it drives</th><th>result</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">verify:board-header (new)</td><td>The acceptance: 1440/1920/1100 headers, the scrollport, the ?, the chip; <code>--paint</code> adds the headful bar.</td><td class="good">21 / 21 PASS</td></tr>
+      <tr><td class="mono">verify:board-fit</td><td>The rail open and closed at 1954 and 1280; the owner column's return.</td><td class="good">42 / 42 PASS</td></tr>
+      <tr><td class="mono">verify:chart-edges</td><td>The two rules and the action column, in both fit and scroll modes.</td><td class="good">PASS</td></tr>
+      <tr><td class="mono">verify:row-chips</td><td>This project's recorded verify surface.</td><td class="good">101 / 101 PASS</td></tr>
+      <tr><td class="mono">verify:legend</td><td>The strip's disclosure.</td><td class="bad">1 pre-existing failure: the popover meets a 900px window's bottom. Reproduced on 2.11.1 before this change; the two stale wording clauses it also failed on are corrected here.</td></tr>
+    </tbody>
+  </table>
+  <h3>The run record, check by check</h3>
+  <table>
+    <thead><tr><th></th><th>check</th><th>detail</th></tr></thead>
+    <tbody><tr><td class="good">PASS</td><td>1440px, float closed: every header's scrollWidth is at or under its clientWidth</td><td class="mono dim">14 headers</td></tr><tr><td class="good">PASS</td><td>…and every one has room for its label plus the cell's 20px of padding</td><td class="mono dim">name 368/57.3 · reviewedExtra 120/98.8 · branch 110/44.4 · initiative 78/55 · tip 70/16.4 · ahead 112/89 · cherry 64/41 · pr 62/13.5 · dirty 64/31 · life 76/20.8 · nextread 82/59.3 · kind 50/26.7 · verdict 176/44.5 · actions 90/0</td></tr><tr><td class="good">PASS</td><td>the wrapper is the card's own horizontal scroller</td><td class="mono dim">is-scroll=true overflow-x=auto</td></tr><tr><td class="good">PASS</td><td>…because the floors are wider than the card</td><td class="mono dim">1522 in 1324</td></tr><tr><td class="good">PASS</td><td>the table is laid out at the floors' sum</td><td class="mono dim">min-width 1522px</td></tr><tr><td class="good">PASS</td><td>the columns add up to the table</td><td class="mono dim">1522 vs 1522</td></tr><tr><td class="good">PASS</td><td>the header carries ONE ? on its first label</td><td class="mono dim">1 control(s), first=true</td></tr><tr><td class="good">PASS</td><td>the board draws the UNMERGED (1 commit) row</td><td class="mono dim">ON MAIN · NO COMMITS · UNMERGED (1 commit)⇥</td></tr><tr><td class="good">PASS</td><td>…and its state label is whole or carries the same words in its title</td><td class="mono dim">client whole</td></tr><tr><td class="good">PASS</td><td>scrolling to the end puts the Verdict header whole in the scrollport</td><td class="mono dim">scrollLeft 198, visible true, chip ON MAIN</td></tr><tr><td class="good">PASS</td><td>the ? opens the glossary's three groups</td><td class="mono dim">3 groups: liveness evidence / the kind column / folding</td></tr><tr><td class="good">PASS</td><td>the panel is measured into the window</td><td class="mono dim">true</td></tr><tr><td class="good">PASS</td><td>Escape closes it, marks the ?, and hands the caret back</td><td class="mono dim">{&quot;closed&quot;:true,&quot;expanded&quot;:&quot;false&quot;,&quot;focusBack&quot;:true}</td></tr><tr><td class="good">PASS</td><td>an outside press closes it</td><td class="mono dim">true</td></tr><tr><td class="good">PASS</td><td>a board repaint re-anchors an open panel onto the rebuilt ?</td><td class="mono dim">{&quot;open&quot;:true,&quot;expanded&quot;:&quot;true&quot;,&quot;rebuilt&quot;:true}</td></tr><tr><td class="good">PASS</td><td>1920px: the floors fit, so the card does not scroll</td><td class="mono dim">is-scroll=false overflow-x=visible</td></tr><tr><td class="good">PASS</td><td>1920px: every header is still whole</td><td class="mono dim">14 headers</td></tr><tr><td class="good">PASS</td><td>1920px: the table is the card's width again</td><td class="mono dim">1804 in 1804</td></tr><tr><td class="good">PASS</td><td>1100px: the card scrolls rather than clipping</td><td class="mono dim">1522 in 984</td></tr><tr><td class="good">PASS</td><td>1100px: every header is still whole</td><td class="mono dim">14 headers</td></tr><tr><td class="good">PASS</td><td>the full browser paints a real horizontal scrollbar under the chart</td><td class="mono dim">11px tall, 1522 in 1315</td></tr></tbody>
+  </table>
+
+  <h2>What this does not measure</h2>
+  <ul>
+    <li>The sandbox is a three-worktree fixture, not the reader's 400-row board: the floors are stylesheet properties, so the header widths transfer, but the scrollbar's thumb-to-track ratio is a function of the row content and does not.</li>
+    <li>The card scroller only exists while the floors exceed the card; at 1920 (this fixture) they fit and the wrapper is a plain frame, which the same gate checks.</li>
+    <li>A reader whose stored <code>hiddenColumns</code> hides columns has fewer floors and may not see a scroller at all; the chooser is still the way to bring the chart under a narrow card.</li>
+    <li>The headful bar proof is one run at 1440; headless runs record the scroll range and the sheet's bar rules, and say so.</li>
+  </ul>
+</main>
+</body>
+</html>
