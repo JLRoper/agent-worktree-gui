@@ -211,7 +211,7 @@ test("the history line says an assistant was recorded, not that a worktree moved
   const fold = globalThis.wtInitiativeFold;
   const line = fold.historyLine({ at: new Date(T0).toISOString(), by: "reader", action: "attach", tree: null, assistant: "assistant-3", detail: "the piece of work" });
   assert.equal(line.what, "recorded assistant-3");
-  const tree = fold.historyLine({ at: new Date(T0).toISOString(), by: "assistant-3", action: "attach", tree: "C:/x/.worktrees/the-tree", assistant: "assistant-3", detail: "the piece of work" });
+  const tree = fold.historyLine({ at: new Date(T0).toISOString(), by: "assistant-3", action: "attach", tree: "w/demo/.worktrees/the-tree", assistant: "assistant-3", detail: "the piece of work" });
   assert.equal(tree.what, "attached the-tree", "a tree filing is still drawn as the tree it attached");
   assert.ok(readFileSync(new URL("../public/core/initiative-fold.js", import.meta.url), "utf8").includes("recorded ${String(ev.assistant)}"));
 });
