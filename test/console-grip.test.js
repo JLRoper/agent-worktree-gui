@@ -276,6 +276,10 @@ test("the rebuild paths that would replace the node defer to the release", () =>
   assert.ok(grab(jobsSrc, "renderJobs").includes("globalThis.outGripLive?.()"), "the unattached list's wholesale rebuild");
   assert.ok(grab(jobsSrc, "renderConversation").includes("globalThis.outGripHoldsCard?.(el)"), "and the one card a console lives in");
   assert.ok(grab(projectsSrc, "renderProjectRows").includes("outGripLive()"), "and a project's rows");
+  // A single row's poll placement and the project's re-rank both move cards too: `fillAgentSlots` re-inserts each card
+  // into a fresh slot, and a re-append is a detach, which loses the grip's pointer capture and ends the drag.
+  assert.ok(grab(projectsSrc, "placeRow").includes("outGripHoldsCard(live)"), "and the one row a poll re-places");
+  assert.ok(grab(projectsSrc, "reorder").includes("outGripHoldsCard(tbody)"), "and the rank that re-appends its rows");
   assert.ok(END.includes("if (d.deferred)"), "the release is what draws them");
 });
 
@@ -366,6 +370,12 @@ test("the gesture hands its own pointer the whole way", () => {
   assert.ok(PRESS.includes("grab: (r.bottom - e.clientY) / z"), "and where inside the grip the hand landed, in layout px");
   assert.ok(PRESS.includes("hooks.setHeight(out, r.height / z)"), "the press pins the height it found, in layout px, through the one writer");
   assert.ok(END.includes("d.hadVar"), "which a press that never moved puts back");
+  // A same-task re-parent (a row repaint carrying the turn node into a fresh card) drops the capture even though the
+  // grip is back by the time the event is dispatched: that must not end the gesture, or a poll lands as a dead drag.
+  const lost = gripSrc.slice(gripSrc.indexOf('"lostpointercapture"'), gripSrc.indexOf('window.addEventListener("blur"'));
+  assert.ok(lost.includes("d.grip.isConnected && d.out.isConnected"), "a re-parented grip keeps the gesture");
+  assert.ok(lost.includes("setPointerCapture(d.pointer)"), "and takes its capture back");
+  assert.ok(lost.includes("end(e)"), "while a grip that is really gone still ends it");
 });
 
 // ---- the units: a press on a zoomed page is a press, not a resize ------------------------------------------------

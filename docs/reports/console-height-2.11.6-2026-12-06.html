@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>verify-console-height on 2.11.6: 19 red, two of them inherited, and the three causes</title>
+<style>
+  :root {
+    --bg: #0f1318; --panel: #161c24; --line: #2a3442; --ink: #dfe6f0; --dim: #9aa7ba;
+    --faint: #7d8a9c; --accent: #6fa8ff; --pass: #6fcf97; --fail: #ff7b72; --warn: #e0b341;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 34px 26px 70px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 26px; }
+  .kicker { color: var(--accent); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+  h1 { font-size: 29px; line-height: 1.2; margin: 8px 0 10px; }
+  h2 { font-size: 20px; margin: 34px 0 10px; }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  p { margin: 10px 0; }
+  .meta { color: var(--dim); font-size: 13.5px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .verdict { display: flex; gap: 18px; align-items: flex-start; background: var(--panel); border: 1px solid #2a4a37; border-left: 4px solid var(--pass); border-radius: 8px; padding: 18px 20px; margin: 22px 0 8px; }
+  .verdict .word { font-size: 32px; font-weight: 800; color: var(--pass); letter-spacing: .02em; line-height: 1; white-space: nowrap; }
+  .verdict p { margin: 0; color: var(--ink); }
+  .verdict .sub { color: var(--dim); font-size: 13.5px; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.hi td { background: #211714; }
+  .pass { color: var(--pass); font-weight: 700; }
+  .fail { color: var(--fail); font-weight: 700; }
+  code { font: 12.5px/1.45 Consolas, "Cascadia Mono", monospace; background: #10161d; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe0f5; }
+  pre { background: #10161d; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 12.5px/1.5 Consolas, "Cascadia Mono", monospace; color: #cfe0f5; }
+  .boxed { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .boxed h3 { margin-top: 0; }
+  ol, ul { margin: 10px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .cite { color: var(--faint); font-size: 12.5px; }
+  footer { border-top: 1px solid var(--line); margin-top: 36px; padding-top: 14px; color: var(--faint); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">agent-worktree-gui &middot; queue row 999 &middot; verify-console-height</div>
+  <h1>19 red on a clean 2.11.6 export, 2 of them inherited, and the three causes</h1>
+  <div class="meta">
+    Measured on <b>main 2.11.6</b> (<code>f51e7ba</code>, clean <code>git archive</code> export) and on the base the row
+    inherited from, <b>2.10.11</b> (<code>c074ef2f</code>). Fixed and proved on the same clean export plus the patch,
+    landing as <b>2.11.10</b>. This page is frozen at the 2.11.6 measurement; a later main is a new report.
+  </div>
+</header>
+
+<div class="verdict">
+  <div class="word">54 / 54</div>
+  <div>
+    <p>The gate now reads <b class="pass">PASS (54 checks, 1 not exercised)</b> on the fixed tree, after 20 consecutive clean runs.</p>
+    <p class="sub">Before the fix it read <b class="fail">FAIL (19 of 54 checks, 3 not exercised)</b> on a clean export of 2.11.6.
+    The base read <b>FAIL (2 of 54)</b> with the same two checks, so 2 are inherited and 17 were added by 2.11.x.</p>
+  </div>
+</div>
+
+<h2>1. What the gate reads, and what it is meant to read</h2>
+<p><code>tools/verify-console-height.mjs</code> drags a console's bottom-right corner grip from 320px to 420px and then
+fires every rebuild trigger that used to throw the dragged height away: a status change, a new turn, a fold and an
+unfold, a project collapse and expand, a page reload, and a wholesale list rebuild. A trigger passes when the console
+comes back at 420px, with <code>--out-h: 420px</code> pinned and the 320px sheet cap lifted.</p>
+
+<table>
+  <tr><th>Tree</th><th>Result</th><th>Checks</th><th>Not exercised</th></tr>
+  <tr><td>main 2.11.6, clean export (<code>f51e7ba</code>)</td><td class="fail">FAIL</td><td class="num">19 of 54</td><td class="num">3</td></tr>
+  <tr><td>base 2.10.11 (<code>c074ef2f</code>)</td><td class="fail">FAIL</td><td class="num">2 of 54</td><td class="num">3</td></tr>
+  <tr><td>2.11.6 + this fix (20 consecutive runs)</td><td class="pass">PASS</td><td class="num">54 of 54</td><td class="num">1</td></tr>
+</table>
+
+<p>Reproduce the 2.11.6 reading without touching a worktree: export the base with <code>git archive</code> into a scratch
+directory, then run the gate from that export. The export has no <code>.git</code>, so a gate that resolves the build
+commit from git would die at load; this one does not read it.</p>
+<pre>mkdir scratch/console-height
+git -C &lt;checkout&gt; archive --format=tar f51e7ba | tar -x -C scratch/console-height
+cd scratch/console-height
+node tools/verify-console-height.mjs</pre>
+
+<h2>2. The two inherited checks, named</h2>
+<p>On 2.10.11 these are the <b>only</b> two failures, and they are the two the row inherited:</p>
+<ul>
+  <li><code>fold: folding rebuilt the card, console markup and all</code></li>
+  <li><code>workspace fold: folding rebuilt the card, console markup and all</code></li>
+</ul>
+<p>Both report the same thing: <code>uid p&hellip;52d9 -&gt; p&hellip;52d9</code>, the same console node on both sides of a fold.
+The gate read that as "the trigger did not rebuild anything", so it counted a failure and then declined to judge the
+height it was actually there to judge.</p>
+
+<h3>The cause: a rebuilt card carries its unchanged turns</h3>
+<p>A fold changes the card's own signature (<code>e~o~</code> open becomes <code>e~c~</code> collapsed), so
+<code>renderConversation</code> does rebuild the card: the card node is new, which was verified by stamping it
+(<code>same: false</code> across the press). But before the swap, <code>carryUnchangedTurns</code>
+(<code>public/board/conversation.js:1025</code>) moves every turn whose <code>data-drawn</code> hash is unchanged
+into the fresh card (<code>public/board/conversation.js:1039</code>). The console, its grip and its inline
+<code>--out-h</code> all live inside that turn node, so the fold never replaces them. That is a deliberate
+improvement, and the gate's "new node" assertion was written before it existed.</p>
+<p>The case's subject is the height, not the node. It now asserts that the folded console still owns
+<code>&quot;420px&quot;</code> and that the press which unfolds it draws 420px with the cap lifted
+(<code>tools/verify-console-height.mjs:433-440</code>). A fold that threw the size away still fails, on a carried
+node or on a rebuilt one restored from <code>state.outHeights</code>.</p>
+
+<h2>3. The 17 checks that cascade from a press that never lands</h2>
+<p>Every one of the other 17 reds descends from the first check, the drag itself:</p>
+<pre>DRAG-NOT-TAKEN  the press never landed on the console's corner (aaaa1001)
+FAIL  the drag carries the console to 420px and leaves it there  h 320 -&gt; 320</pre>
+<p>With the drag dead, nothing is stored, so the status change, the unfold, the project collapse, the reload and the
+per-console check all read 320px. The cause is geometric. Row 980 T1.2 moved the board's chart into a real sideways
+scroller when the columns' floors no longer fit the card
+(<code>public/board/columns.js:234-241</code>, <code>fitTarget</code> returning <code>scroll: floors &gt; box</code>).
+At this gate's 1440x1000 window, measured on the failure:</p>
+<table>
+  <tr><th>Reading</th><th>Value</th></tr>
+  <tr><td>sum of column floors (the table's laid-out width)</td><td class="num">1522px</td></tr>
+  <tr><td><code>.wt-scroll</code> (the sideways scroller)</td><td class="num">1326px</td></tr>
+  <tr><td>console's right edge, and its grip's</td><td class="num">1491px</td></tr>
+  <tr><td>window inner width</td><td class="num">1440px</td></tr>
+  <tr><td><code>document.elementFromPoint(1487, 655.8)</code></td><td class="num">null</td></tr>
+</table>
+<p>The corner is 51px past the viewport. <code>show()</code> centred the console vertically but used the default
+<code>inline: &quot;nearest&quot;</code>, and an element wider than its scrollport is already "nearest", so the board
+was never scrolled sideways and the grip could not be hit at all. A reader taking that corner scrolls the board to its
+right edge, so the gate now does the same: <code>scrollIntoView({ block: &quot;center&quot;, inline: &quot;end&quot; })</code>
+(<code>tools/verify-console-height.mjs:239</code>).</p>
+
+<h2>4. The drag that dies half way under a live repaint</h2>
+<p>With the press landing, a second, intermittent failure showed itself: the gesture ended between two moves at 340px
+or 400px of a 420px drag, with the console node still in place. Instrumenting the page named the event and the
+writer:</p>
+<pre>ends:  [{ "t": "lostpointercapture", "pid": 1, "cls": "out-grip", "connected": true }]
+moves: [{ "name": "replaceWith", "cls": "agent-slot", "args": ["job"],
+           "stack": ["at fillAgentSlots (public/app.js:5474)",
+                     "at placeRow (public/board/row-order.js)",
+                     "at flush (public/board/row-order.js)"] }]</pre>
+<p>A board poll re-placed the row and <code>fillAgentSlots</code> re-inserted the card into a fresh slot
+(<code>public/app.js:5474</code>). A move is a remove-then-insert, and a captured element that leaves the document
+loses its pointer capture even when it is put back in the same task. <code>renderProjectRows</code>,
+<code>renderAll</code>, <code>renderJobs</code> and <code>renderConversation</code> all already ask the gesture first;
+the single-row placement and the rank that re-appends rows did not.</p>
+<p>Both now ask, and defer to the release, which is the one repaint that runs after the hand lets go:</p>
+<ul>
+  <li><code>placeRow</code> (<code>public/board/row-order.js:479-490</code>): when the row's own detail holds the
+  console under the hand, the placement is re-queued through <code>outGripDefer</code> instead of moving the card.</li>
+  <li><code>reorder</code> (<code>public/board/row-order.js:295-299</code>): when the table holds it, the re-rank waits
+  for the release.</li>
+</ul>
+<p><code>test/console-grip.test.js:281-282</code> pins both questions beside the four rebuild paths it already
+pinned, so a future row renderer cannot quietly grow a fifth unguarded move.</p>
+
+<h3>The second half: a capture lost to a re-parent is not a gesture that ended</h3>
+<p>The guard list cannot be exhaustive: any future path that moves a card would drop the capture the same way, and a
+drag that dies on the press itself (measured: <code>h 320 -&gt; 320</code>, the press's own pinned height put back,
+so the gesture was treated as a click) is a race the gate cannot pin on a named writer. The browser's rule is what
+matters: a captured element that leaves the document loses its capture <b>whether or not it comes back in the same
+task</b>, and the <code>lostpointercapture</code> event is dispatched after the task, when the grip is on screen
+again. Ending the gesture on that event is what turns a re-parent into a dead drag.</p>
+<p>The module now asks whether the grip is really gone (<code>public/core/console-grip.js</code>, the
+<code>lostpointercapture</code> listener): if the grip and the console are still connected, the gesture keeps its
+pointer - every move and the release arrive through the window listeners whatever the capture says - and takes the
+capture back; only a disconnected grip ends it, because there its <code>pointerup</code> may never arrive. A real
+release is unaffected: <code>pointerup</code> is dispatched before the capture is released, so it ends the gesture
+first. <code>test/console-grip.test.js:373-378</code> pins both branches.</p>
+
+<h2>5. What changed</h2>
+<table>
+  <tr><th>File</th><th>Change</th></tr>
+  <tr><td><code>tools/verify-console-height.mjs</code></td><td><code>show()</code> brings the corner into the window horizontally (<code>inline: &quot;end&quot;</code>); <code>foldCycle()</code> names the two inherited checks and asserts the carried console's height instead of a replaced node; the header describes the grip and this gate's real gesture.</td></tr>
+  <tr><td><code>public/board/row-order.js</code></td><td><code>placeRow()</code> and <code>reorder()</code> ask <code>outGripLive</code> / <code>outGripHoldsCard</code> before moving a card, and defer to the release.</td></tr>
+  <tr><td><code>public/core/console-grip.js</code></td><td>A <code>lostpointercapture</code> on a grip that is still connected keeps the gesture and takes the capture back; only a grip that is gone ends it.</td></tr>
+  <tr><td><code>test/console-grip.test.js</code></td><td>Source-shape assertions for the two hold questions and both <code>lostpointercapture</code> branches.</td></tr>
+  <tr><td><code>package.json</code></td><td>2.11.10, the next free patch above main 2.11.7 (2.11.8 and 2.11.9 were already anchored by other lanes).</td></tr>
+</table>
+
+<h2>6. Proof on the fixed tree</h2>
+<pre>PASS  the drag carries the console to 420px and leaves it there  h 320 -&gt; 420 (band room 652 on the viewport edge, pointer asked 420)
+PASS  fold: folding keeps the height the reader dragged it to  uid p&hellip; -&gt; p&hellip;, inlineH="420px"
+PASS  fold: pressing it again unfolded it at that height, cap lifted  open=true h=420 inlineH="420px" max=none
+PASS  workspace fold: folding keeps the height the reader dragged it to  inlineH="420px"
+PASS  workspace fold: pressing it again unfolded it at that height, cap lifted  open=true h=420 inlineH="420px" max=none
+PASS  each keeps its own 420px through every rebuild above  row=420 home=420
+NOT-EXERCISED  workspace rebuild: the box rebuilt  the same node survived (uid p&hellip;) - nothing was replaced
+RESULT: PASS (54 checks, 1 not exercised)</pre>
+<p>The one not-exercised line is a control, not a failure: the wholesale list rebuild carried the unchanged turn node
+too, so there was no fresh box to inspect. The height it was holding is asserted by the case that follows.</p>
+<p>Run it yourself in the tree this fix was proved in: the worktree that carries the branch, from its own directory.</p>
+<pre>node tools/verify-console-height.mjs
+node --test test/console-grip.test.js</pre>
+
+<footer>
+  Measured 2026-12-06 on main 2.11.6 (<code>f51e7ba</code>) and the base 2.10.11 (<code>c074ef2f</code>); the fix lands
+  as 2.11.10. The two exported trees are throwaway copies under the scratch directory
+  (<code>$TMPDIR/wag/&lt;run&gt;</code>), made with <code>git archive</code>, never a worktree.
+</footer>
+</div>
+</body>
+</html>

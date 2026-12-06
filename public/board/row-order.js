@@ -292,6 +292,13 @@ function rememberAgentOrders() {
 function reorder(name) {
   const tbody = state.tbodyEls.get(name);
   if (!tbody) return;
+  // A live corner gesture on a console in this table owns the cards it is built around. The re-rank below re-appends
+  // every row and detail that moved (`placeInOrder`), and a re-append is a detach: the grip loses its pointer capture
+  // and the drag ends under the reader's hand. Hold the rank until the release, which asks for one full repaint.
+  if (typeof outGripLive === "function" && outGripLive() && typeof outGripHoldsCard === "function" && outGripHoldsCard(tbody)) {
+    if (typeof outGripDefer === "function") outGripDefer();
+    return;
+  }
   // THE ORDER HOLD. While the board is drawing a cached tree list and the scan that replaces it, no row of any project
   // re-ranks: the cached rows were painted in their last-read order and the fresh rows replace them one for one, so a
   // re-rank under the reader would be the same jump the cache exists to remove. Grouping still updates (a child that
@@ -469,6 +476,20 @@ function queueRow(project, row, opts) {
 function placeRow(project, row, { flash = false } = {}) {
   row.project = project;
   const key = keyOf(project, row.path);
+  // A LIVE CORNER GESTURE IN THIS ROW'S DETAIL OWNS ITS CARDS. A row repaint moves each card into a fresh slot
+  // (`fillAgentSlots`, below) and may slide the detail itself; a move is a remove-then-insert, and an element that
+  // leaves the document loses its pointer capture even when it is put back in the same task. So a drag held on a
+  // console in this row would end on the first poll that re-placed the row - measured as DRAG-DIED at 340px of a
+  // 420px drag, the capture lost to `fillAgentSlots`' `slot.replaceWith(card)`. The row waits for the release, which
+  // re-queues it (public/core/console-grip.js end runs the deferred flushes); renderProjectRows and reorder ask the
+  // same two questions for the rebuilds they own.
+  if (typeof outGripLive === "function" && outGripLive() && typeof outGripHoldsCard === "function") {
+    const live = document.querySelector(`tr.detail[data-detail="${CSS.escape(key)}"]`) || state.detailEls.get(key);
+    if (live && outGripHoldsCard(live)) {
+      if (typeof outGripDefer === "function") outGripDefer(() => queueRow(project, row, { flash }));
+      return;
+    }
+  }
   // A real row standing on a branch the chart was drawing as a container placeholder replaces it: the branch is no
   // longer a row of its own, it is this worktree. Done before the row is painted so the two never both exist.
   if (typeof dropTurnoverPlaceholder === "function") dropTurnoverPlaceholder(project, row.branch);
