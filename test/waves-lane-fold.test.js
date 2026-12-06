@@ -262,6 +262,12 @@ const fakeDocument = {
   addEventListener(type, fn) { listeners.set(type, [...(listeners.get(type) || []), fn]); },
   getSelection: () => LIVE.selection,
 };
+// The notice the press announces, captured on the same document the module was installed on.
+const EVENTS = [];
+fakeDocument.dispatchEvent = (event) => {
+  EVENTS.push(event);
+  return true;
+};
 assert.equal(lane.installReports({ document: fakeDocument }), true, "the installer binds the fake document");
 
 const fire = (type, event) => {
@@ -390,6 +396,83 @@ test("Enter and Space on the head toggle it, and the same keys on a child are th
   const onOther = fire("keydown", { target: other.head, key: "a" });
   assert.equal(other.row.getAttribute("data-wave-folded"), "false");
   assert.equal(onOther.count, 0);
+});
+
+// ---- the press sentence (row 1001) ---------------------------------------------------------------------------------
+// The sentence is the one control on the summary that starts work. These cases fire through the same installed click
+// listener the browser uses: a press on the button posts the wave's id, folds nothing, and announces the answer; a
+// press on the plain span (a wave that cannot open) is still the summary's fold.
+const sentenceButton = (waveId, ui) => {
+  const section = { getAttribute: (k) => (k === "data-init-waves" ? "init_a" : null) };
+  const button = {
+    attrs: new Map([["data-wave-start", waveId]]),
+    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+    setAttribute(k, v) { this.attrs.set(k, String(v)); },
+    removeAttribute(k) { this.attrs.delete(k); },
+    closest(sel) {
+      if (sel === "[data-wave-start]") return button;
+      if (sel === "[data-wave-fold], [data-wave-fold-info]") return ui.info;
+      if (sel === ".wave-row") return ui.row;
+      if (sel === "[data-init-waves]") return section;
+      if (sel === lane.FOLD_CHILD_SELECTOR) return button;
+      return null;
+    },
+  };
+  return button;
+};
+
+const withFetch = async (answer, fn) => {
+  const real = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    calls.push({ url, opts, body: JSON.parse(String(opts && opts.body)) });
+    return { ok: answer.ok, status: answer.status, json: async () => answer.body };
+  };
+  try {
+    await fn(calls);
+  } finally {
+    globalThis.fetch = real;
+  }
+};
+
+test("a press on the sentence posts the wave, starts its first queued card and never folds the card", async () => {
+  const ui = fakeUi("wave_next");
+  const button = sentenceButton("wave_next", ui);
+  await withFetch({ ok: true, status: 200, body: { ok: true, opened: true, asked: false, waveId: "wave_next", taskId: 5, job: { id: "job_9", thread: "thread_9" }, why: "W1 done, W2 ready and its press opened it: #5 started now" } }, async (calls) => {
+    const press = fire("click", { target: button, clientX: 12, clientY: 12 });
+    assert.ok(press.count > 0 && press.stopped > 0, "the sentence consumes its own press");
+    assert.equal(ui.row.getAttribute("data-wave-folded"), "false", "and the card does not fold");
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(calls.map((c) => c.url), ["/api/waves/open"]);
+    assert.deepEqual(calls[0].body, { initiativeId: "init_a", id: "wave_next" });
+    assert.equal(button.getAttribute("aria-busy"), null, "the working mark is cleared when the answer lands");
+    const notice = EVENTS[EVENTS.length - 1];
+    assert.equal(notice.type, lane.WAVE_OPEN_EVENT);
+    assert.equal(notice.detail.ok, true);
+    assert.equal(notice.detail.taskId, 5);
+    assert.match(notice.detail.why, /started now/);
+  });
+});
+
+test("a refused press says why on the notice and still does not fold", async () => {
+  const ui = fakeUi("wave_shut");
+  const button = sentenceButton("wave_shut", ui);
+  await withFetch({ ok: false, status: 409, body: { ok: false, refused: true, code: "start-refused", error: "#5's tree is held by a live run - nothing is started in a tree a live run holds" } }, async () => {
+    fire("click", { target: button, clientX: 12, clientY: 12 });
+    assert.equal(ui.row.getAttribute("data-wave-folded"), "false");
+    await new Promise((r) => setTimeout(r, 5));
+    const notice = EVENTS[EVENTS.length - 1];
+    assert.equal(notice.detail.ok, false);
+    assert.match(notice.detail.error, /held by a live run/);
+  });
+});
+
+test("a press that lands on the plain sentence of a wave that cannot open is the summary's fold", () => {
+  const ui = fakeUi("wave_cannot");
+  // The span form: no data-wave-start anywhere above the press, so the fold answers as it always has.
+  const pressed = fire("click", { target: ui.info, clientX: 12, clientY: 12 });
+  assert.equal(ui.row.getAttribute("data-wave-folded"), "true", "the information line is still the fold press");
+  assert.ok(pressed.count > 0);
 });
 
 test("no em dash and no en dash in the files this change touches", () => {

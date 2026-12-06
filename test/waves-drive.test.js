@@ -17,7 +17,7 @@ import path from "node:path";
 import test, { after } from "node:test";
 
 import { Waves, waveLane } from "../lib/waves.js";
-import { createWaveDriver, memberPrompt, planWaveAdvance, settleCard, settleKey } from "../lib/waves-driver.js";
+import { createWaveDriver, memberPrompt, memberStartSpec, planWaveAdvance, planWaveOpen, settleCard, settleKey } from "../lib/waves-driver.js";
 import { pickTask, readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
 
 const dir = mkdtempSync(path.join(tmpdir(), "wag-waves-drive-"));
@@ -167,6 +167,50 @@ test("a held tree, a failed attempt, a pipeline card and no tree are refused wit
   assert.equal(failedRun.action, "refused");
   assert.equal(failedRun.start, null);
   assert.match(failedRun.stamp.why, /nothing is started from a failed settle/);
+});
+
+test("a person's press opens the surfaced wave by starting its first queued card, and refuses what the read does not offer", () => {
+  const waves = storeOf("open-press", [gapeless("wave_01", 1, false), gapeless("wave_02", 2)]);
+  const tasks = [task(1, "wave_01", "done"), task(2, "wave_02", "queued"), task(3, "wave_02", "queued")];
+  const lane = laneOf(waves, tasks);
+  assert.equal(lane.waves[1].autoOpen.surface, "W1 done, W2 ready - press to open", "the read owes the press");
+  const plan = planWaveOpen({ lane, waveId: "wave_02", rows: rowsOf(tasks) });
+  assert.equal(plan.ok, true, plan.why);
+  assert.equal(plan.code, "open");
+  assert.equal(plan.start.task.id, 2, "the FIRST queued card is the one the press starts");
+  assert.match(plan.why, /first queued member/);
+
+  // A WAVE THE READ DOES NOT OFFER is refused by name: the button is only drawn on a surface, and the route is not a
+  // second way to open a wave nobody is owed.
+  const quiet = planWaveOpen({ lane, waveId: "wave_01", rows: rowsOf(tasks) });
+  assert.equal(quiet.ok, false);
+  assert.equal(quiet.code, "no-surface");
+  // NO CARDS and A SHUT GATE keep their own sentences - the same words the sentence on the card carries.
+  const noCards = storeOf("open-empty", [gapeless("wave_01", 1, false), gapeless("wave_02", 2)]);
+  const emptyTasks = [task(1, "wave_01", "done")];
+  assert.match(planWaveOpen({ lane: laneOf(noCards, emptyTasks), waveId: "wave_02", rows: rowsOf(emptyTasks) }).why, /has no members - file its tasks/);
+  // A TREE A LIVE RUN HOLDS starts nothing: the same refusal the settle driver makes.
+  const held = planWaveOpen({ lane, waveId: "wave_02", rows: rowsOf(tasks), liveFor: (tree) => (String(tree).endsWith("t2") ? { id: "job-9", thread: "held-thread" } : null) });
+  assert.equal(held.ok, false);
+  assert.match(held.why, /is held by held-thread/);
+  // A FAILED CARD IS A PERSON'S RETRY when a person presses: the sentence's press may start it, where the settle
+  // driver may not. A pipeline card and a treeless card stay refused for the person too.
+  const retried = [task(1, "wave_01", "done"), task(2, "wave_02", "queued", { attempts: 2 })];
+  const retry = planWaveOpen({ lane: laneOf(waves, retried), waveId: "wave_02", rows: rowsOf(retried) });
+  assert.equal(retry.ok, true, retry.why);
+  const piped = [task(1, "wave_01", "done"), task(2, "wave_02", "queued", { pipelineRun: { pipeline: "poc", stage: "build" } })];
+  const pipeline = planWaveOpen({ lane: laneOf(waves, piped), waveId: "wave_02", rows: rowsOf(piped) });
+  assert.equal(pipeline.ok, false);
+  assert.match(pipeline.why, /the pipeline driver starts it/);
+  // And the spec the press starts is the driver's own, so the two cannot brief one card two ways.
+  const spec = memberStartSpec({ task: plan.start.task, wave: lane.waves[1], initiativeId: "init_a", assistantId: plan.start.assistantId, branch: "wtgui/some-branch" });
+  assert.equal(spec.target, "/work/proj/.worktrees/t2");
+  assert.equal(spec.existing, true);
+  assert.equal(spec.taskId, 2);
+  assert.equal(spec.assistantId, "assistant-1");
+  assert.equal(spec.branch, "wtgui/some-branch");
+  assert.match(spec.prompt, /Queue task #2/);
+  assert.match(spec.prompt, /the panel started this one/);
 });
 
 test("the card a settle names is its run id first, its current thread second, never an older thread", () => {

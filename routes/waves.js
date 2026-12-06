@@ -1,4 +1,4 @@
-// The waves of work: one READ, and the four WRITES that author them.
+// The waves of work: one READ, the four WRITES that author a wave, and the one PRESS that opens one.
 //
 //   GET  /api/waves?initiative=<id>   the waves of one initiative, each folded with its members, its derived state,
 //                                    its gate reads and its LANES
@@ -10,6 +10,18 @@
 //                                    clamped into 1..n
 //   POST /api/waves/remove            delete one record: { initiativeId, id, by? } - answers how many task rows
 //                                    still name it
+//   POST /api/waves/open              OPEN one wave by starting its first queued card: { initiativeId, id, by? }
+//                                    - the one press the read's own sentence offers, and the only write here that
+//                                    starts work
+//
+// THE OPEN IS THE SENTENCE'S OWN ROUTE. A wave that reads `ready` behind a done predecessor draws one sentence
+// (lib/waves.js `autoSurface`): with the switch off, that sentence is the press a person is owed. This route is what
+// that press sends. It asks the read for the sentence again, refuses a wave the read does not offer, names the first
+// queued member and starts it through `Assistant#startSpawn` - the same cut path the settle driver uses, with the
+// same spec (`memberStartSpec`) and the same refusals (`startable`, with a person's own retry allowed). It writes no
+// wave record and starts nothing else: the wave reads `running` on the answer's own fold because its member now does.
+// Nothing here asks the initiative tier: the wave record is not changed, and the card's own permission path answers a
+// start it cannot make.
 //
 // THE READ IS UNCHANGED. Everything the Initiatives tab draws - the spine, the stations, the gate chips, the lanes,
 // the closing note - is folded on each read from two sources: the wave records in `waves.json`, and the task rows in
@@ -44,9 +56,11 @@ import { statSync } from "node:fs";
 
 import { normTreePath } from "../lib/initiatives.js";
 import { initiativeAsks, initiativeTierFrom, initiativeTierInfo } from "../lib/initiative-permissions.js";
+import { liveJobsInTree } from "../lib/jobs.js";
 import { readBundle } from "../lib/pipeline-bundle.js";
 // The read's phase clock (lib/read-profile.js), off unless `?profile=1`.
 import { profileReport, timeAsync, timeSync, withProfile } from "../lib/read-profile.js";
+import { memberStartSpec, planWaveOpen } from "../lib/waves-driver.js";
 import {
   WAVE_GATE_CHOICES,
   WAVE_MEMBERS_MAX,
@@ -64,8 +78,9 @@ export const WAVES_PATH = "/api/waves";
 export const WAVES_UPDATE_PATH = "/api/waves/update";
 export const WAVES_MOVE_PATH = "/api/waves/move";
 export const WAVES_REMOVE_PATH = "/api/waves/remove";
+export const WAVES_OPEN_PATH = "/api/waves/open";
 
-// Every field a POST body may name across the four writes: the record's own seven, the two routes' keys (`id`, `to`,
+// Every field a POST body may name across the five writes: the record's own seven, the two routes' keys (`id`, `to`,
 // `position`) and the actor. Anything else is refused by name before a mutator sees it.
 const WAVE_POST_KEYS = new Set(["initiativeId", "initiative", "id", "title", "entryGate", "exitGate", "template", "auto", "position", "to", "by", "actor"]);
 
@@ -265,7 +280,7 @@ export function createWavesRoutes({
 
   return async function wavesRoutes(req, res, route, url) {
     if (route !== WAVES_PATH && !route.startsWith(`${WAVES_PATH}/`)) return false;
-    const known = route === WAVES_PATH || route === WAVES_UPDATE_PATH || route === WAVES_MOVE_PATH || route === WAVES_REMOVE_PATH;
+    const known = route === WAVES_PATH || route === WAVES_UPDATE_PATH || route === WAVES_MOVE_PATH || route === WAVES_REMOVE_PATH || route === WAVES_OPEN_PATH;
     if (!known) {
       sendJson(res, 404, { error: `no such waves route: ${route}` });
       return true;
@@ -362,6 +377,84 @@ export function createWavesRoutes({
     }
     const tier = tierOf();
     const by = actorOf(payload);
+
+    // ---- open (the press sentence) ---------------------------------------------------------------------------------
+    // THE ONE WRITE HERE THAT STARTS WORK, and it starts exactly one card: the wave's first queued member, through
+    // the same `Assistant#startSpawn` and the same spec the settle driver uses. The wave record is not touched.
+    if (route === WAVES_OPEN_PATH) {
+      const id = String(payload.id || "").trim();
+      if (!id) {
+        sendJson(res, 400, { ok: false, error: "an open needs the wave id - the sentence names the wave it would start" });
+        return true;
+      }
+      const view = await laneView(initiativeId);
+      const queueContext = typeof assistant?.queueContext === "function" ? assistant.queueContext() : null;
+      const rows = queueRows(assistant, queueContext).map((task) => ({ assistantId: String(task?.assistantId || ""), task }));
+      // The same lookup the settle driver refuses the second start on: a tree a live run holds starts nothing.
+      const liveFor = (tree) => {
+        const list = typeof assistant?.jobs?.list === "function" ? assistant.jobs.list() : [];
+        return liveJobsInTree(list, tree)[0] || null;
+      };
+      const plan = planWaveOpen({ lane: { waves: view.waves }, waveId: id, rows, liveFor });
+      if (!plan.ok) {
+        log(`waves: ${id} open refused (${plan.code}) as ${by}: ${plan.why}`);
+        sendJson(res, plan.code === "wave-missing" ? 404 : 409, { ok: false, refused: true, code: plan.code, waveId: plan.waveId, error: plan.why });
+        return true;
+      }
+      const wave = (view.waves || []).find((row) => String(row.id) === id) || null;
+      const task = plan.start.task;
+      const boardRow = rowFor(String(task.project || ""), task.worktree);
+      const spec = memberStartSpec({
+        task,
+        wave,
+        initiativeId,
+        assistantId: plan.start.assistantId,
+        branch: boardRow && boardRow.branch ? boardRow.branch : null,
+      });
+      let job = null;
+      try {
+        job = await assistant.startSpawn(spec, { source: "wave", assistantId: plan.start.assistantId });
+      } catch (err) {
+        const why = `#${plan.taskId} could not be started: ${String((err && err.message) || err)}`;
+        log(`waves: ${id} open failed as ${by}: ${why}`);
+        sendJson(res, 409, { ok: false, refused: true, code: "start-failed", waveId: id, taskId: plan.taskId, error: why });
+        return true;
+      }
+      // THE CUT ASKED: the row is parked on the permission card and the answer starts it. That is not a refusal and
+      // nothing is written twice - the wave says so and repaints from the same read.
+      if (job?.asked) {
+        const card = String(job.turnover?.requestId || "").trim();
+        const why = `#${plan.taskId} is parked on permission ${card || "(no record)"} - the answer cuts the feature's container and starts it`;
+        log(`waves: ${id} asked (${card || "no record"}) as ${by}: ${why}`);
+        sendJson(res, 200, { ok: true, asked: true, opened: false, waveId: id, taskId: plan.taskId, why, ...(await laneView(initiativeId)) });
+        return true;
+      }
+      if (!job || !job.id) {
+        const why = `#${plan.taskId} was not started: the spawner started nothing`;
+        log(`waves: ${id} open failed as ${by}: ${why}`);
+        sendJson(res, 409, { ok: false, refused: true, code: "start-failed", waveId: id, taskId: plan.taskId, error: why });
+        return true;
+      }
+      const why = `${plan.why} (${job.thread || job.id})`;
+      try {
+        if (typeof assistant.journalAdd === "function") assistant.journalAdd("wave", job.thread || null, `${plan.label} ${id} opened by a press from ${by}: started #${plan.taskId} - ${why}`);
+      } catch {
+        /* a journal that cannot be written is not a failed start: the run exists and the lane says so */
+      }
+      log(`waves: ${id} opened by ${by} - started #${plan.taskId} (${job.thread || job.id})`);
+      sendJson(res, 200, {
+        ok: true,
+        asked: false,
+        opened: true,
+        waveId: id,
+        wave: wave ? { id: wave.id, position: wave.position, title: wave.title } : null,
+        taskId: plan.taskId,
+        job: { id: job.id, thread: job.thread || null },
+        why,
+        ...(await laneView(initiativeId)),
+      });
+      return true;
+    }
 
     // ---- create ----------------------------------------------------------------------------------------------------
     if (route === WAVES_PATH) {

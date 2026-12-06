@@ -8228,6 +8228,31 @@
       });
   }
 
+  // THE WAVE'S PRESS SENTENCE (row 1001). public/core/waves-lane.js draws the button and sends the press; the pane
+  // owns the read, so the answer is answered here: the initiatives read is forced (the press changed what the next
+  // read folds) and the lane repaints from the server's own document. The note carries the route's sentence - the
+  // card it started, the permission it parked on, or the reason it did not - so a press is never silent.
+  let waveOpenNoticed = false;
+  function wireWaveOpenNotice() {
+    if (waveOpenNoticed || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+    waveOpenNoticed = true;
+    const name = String(globalThis.wtWavesLane?.WAVE_OPEN_EVENT || "wtgui:wave-opened");
+    document.addEventListener(name, (event) => {
+      const d = event && event.detail && typeof event.detail === "object" ? event.detail : {};
+      const id = String(d.initiativeId || "");
+      if (!id) return;
+      const started = Number(d.taskId) > 0 ? `#${Number(d.taskId)}` : "";
+      const line = d.ok
+        ? d.asked
+          ? String(d.why || `${started || "the card"} is parked on a permission card - answer it to start the card`)
+          : String(d.why || `opened the wave and started ${started || "its first queued card"}`)
+        : String(d.error || "the press could not open the wave");
+      initReadAt = 0;
+      setInitNote(id, line, !d.ok);
+      void loadInitiatives({ force: true }).then(() => renderAssistantInitiatives(true));
+    });
+  }
+
   // One listener set for the life of the page, on the pane's own host: its rows are rebuilt constantly, and a listener
   // per row would be a listener per snapshot.
   function wireLinksPane() {
@@ -11364,6 +11389,8 @@
     // The Initiatives tab's one listener set, wired before the first render for the same reason: a restored frame can
     // open straight onto it, and a card painted before its listener exists is a card whose buttons do nothing.
     wireInitiativesPane();
+    // The press sentence's answer (row 1001): the lane sends it, the pane repaints from the server's read.
+    wireWaveOpenNotice();
     // The Links tab's listener set, on the same rule: the pane can be the restored frame's first paint.
     wireLinksPane();
     if (state.assistantOpen) renderAssistant();
