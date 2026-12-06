@@ -41,7 +41,7 @@
 //   and public/app.js's own $, showBanner, showNote, renderConversation, renderJobs, repaintAgentState,
 //   agentsFor, convLive, turnLive, rootOf, toggleRoot, toggleProject, saveCollapsedRoots,
 //   saveCollapsedJobs, applyRootCollapse, applyPendingFocus, programmaticScroll, refreshAnchorBaseline,
-//   revealCard, scrollCardUnderBar and aimSpawnAtWorktree.
+//   revealCard, pointAtCard, rowKeyForThread, scrollCardUnderBar and aimSpawnAtWorktree.
 //
 // THE LOAD CONTRACT. public/index.html loads CLASSIC scripts, so the page is one global scope: a
 // top-level `function` here is a window property and a top-level `let` here (modelsState) is a
@@ -735,7 +735,17 @@ function jumpToPanelAgent(projectName, { running = false } = {}) {
 
 function jumpToAgent(thread) {
   if (!thread) return;
-  revealCard("agents");
+  // An agent no worktree claims lives in the Unattached agents card, and that card opens only on the reader's own
+  // click (row 993). A jump to one keeps it folded, points at it and stops: there is no card on screen to land on
+  // while the card is shut, and opening it for the reader is exactly what the card refuses to do.
+  const unattached = !rowKeyForThread(thread);
+  if (unattached) {
+    if (state.collapsedFixed.has("agents")) {
+      pointAtCard("agents");
+      return;
+    }
+    revealCard("agents");
+  }
   if (state.collapsedJobs.has(thread)) {
     state.collapsedJobs.delete(thread);
     saveCollapsedJobs();

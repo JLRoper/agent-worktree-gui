@@ -374,6 +374,10 @@ Cards whose agent ran outside any scanned worktree: a directory the board does n
 - **Minimize all** folds every agent card on the board, not only these (it reads **Expand all** when they all are);
   **Clear finished** drops every finished turn the panel holds, keeping anything still running. Neither touches a
   worktree.
+- The section ships **folded** and opens only on your click on its title line. A link into an agent, a search hit, an
+  open-agent landing and the global **Expand all** keep it folded: the page scrolls to the collapsed card and flashes
+  it green instead, so the move has a visible reason and the section never opens under you. Its open is a visit and
+  is not remembered, so a fresh load is folded and a stored choice never reopens it (queue row 993).
 - A homeless card has an **attach** button: if its own directory is a worktree the board knows, it attaches there in
   one click; otherwise a picker asks which row it belongs under.
 
