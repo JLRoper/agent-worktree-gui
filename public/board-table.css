@@ -2159,9 +2159,19 @@ td.branch .branch-base.is-missing { color: #8a7448; }
    one anyway, so the disabled state is the honest one to draw. A dirty row's chip stays a span: pressing it can do
    nothing, and a dead button is worse than a sentence. */
 .badge.merge-start { font-family: inherit; cursor: pointer; }
+/* THE MARKER CANNOT BE THE THING THAT IS CUT (row 1007). As one inline-block line, the cell's ellipsis took whatever
+   did not fit, and from two digits up that was the 9.5px roll-up marker at the end while the words still fit: at 12
+   commits the words measured 126.7px in a 152px chip and the marker was the 6px past the content edge that the
+   ellipsis replaced - a pressable chip that no longer said it was pressable. The chip is a baseline flex row now:
+   the words are the one item that shrinks and ellipsizes (`.badge-words`, min-width 0), and the glyph is `flex 0 0
+   auto`, so the marker paints at every width and a count longer than the floor loses the tail of its words instead.
+   The 6px gap is the glyph's old margin, kept so the chip's look does not move. The floor itself fits every real
+   count whole (CHART_COLUMNS `verdict`, 186px), so the words only ever give way at three digits and up. */
+td.verdict .badge.merge-start { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; }
+.badge.merge-start .badge-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The glyph is the whole affordance, the way the ↻ on NOT-RUNNING is: a status chip that names an action is the
    button, so it says so on its own face instead of growing a second control beside it. */
-.merge-glyph { margin-left: 6px; font-size: 11px; opacity: .75; }
+.merge-glyph { flex: 0 0 auto; margin-left: 0; font-size: 11px; opacity: .75; }
 .badge.merge-start:hover .merge-glyph { opacity: 1; }
 .badge.merge-start:hover { background: #4a1f24; border-color: #8f3b41; color: #ffb4ad; }
 .badge.merge-start:active { transform: translateY(1px); }
