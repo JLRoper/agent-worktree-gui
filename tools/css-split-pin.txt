@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3532, split sheets 19, split rules 3450
+# sheets 21, rules 3537, split sheets 19, split rules 3455
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1097,6 +1097,8 @@
 |section.project.collapsed .project-head.meta-line,section.project.collapsed>.wt-scroll,section.project.collapsed .legend|display:none;
 |section.project.collapsed.flash .project-head|animation:flashhead var(--flash-project,1100ms) ease-out;
 |section.project.collapsed.flash|animation:flashsection var(--flash-project,1100ms) ease-out;
+|section.project.fixed-collapsed.flash .project-head|animation:flashhead var(--flash-project,1100ms) ease-out;
+|section.project.fixed-collapsed.flash|animation:flashsection var(--flash-project,1100ms) ease-out;
 |section.project.fixed-collapsed>*:not(.project-head)|display:none;
 |section.project.fixed-collapsed>.project-head|border-bottom:0;
 |section.project.has-hue>.legend|background:hsl(var(--proj-hue) 22% 11%);border-top-color:hsl(var(--proj-hue) 30% 22%);
@@ -2878,6 +2880,9 @@
 |#as-initiatives .wave-head[role="button"],#as-initiatives .wave-info[data-wave-fold-info]|cursor:pointer;
 |#as-initiatives .wave-head[role="button"]:focus-visible|outline:2px solid var(--tab-accent);outline-offset:2px;border-radius:var(--tab-r1);
 |#as-initiatives .wave-head|display:flex;flex-wrap:nowrap;align-items:center;gap:var(--tab-s1) var(--tab-s2);min-width:0;
+|#as-initiatives .wave-info button.wave-next:hover|border-color:var(--tab-accent);color:var(--tab-accent);
+|#as-initiatives .wave-info button.wave-next[aria-busy="true"]|cursor:progress;opacity:.7;
+|#as-initiatives .wave-info button.wave-next|display:inline-flex;align-items:center;background:transparent;cursor:pointer;
 |#as-initiatives .wave-info|display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:var(--tab-s2);min-width:0;
 |#as-initiatives .wave-join b|display:inline;margin:0;color:var(--tab-ink);font-weight:600;letter-spacing:0.01em;
 |#as-initiatives .wave-join span|color:var(--tab-ink-2);
