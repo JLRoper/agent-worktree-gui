@@ -173,12 +173,20 @@
 .as-qpane .as-task-actions button { min-height: 22px; padding: 1px 5px; font-size: 11px; }
 .as-qpane .as-task-actions .as-qglyph { min-width: 21px; padding: 1px 4px; }
 .as-qpane .as-task-actions [data-as-qact="delete"] { margin-left: 3px; color: var(--dimmer); }
-/* The fold: one 9.5 px word when closed; the tree, the files, the attempts and the task's own detail when open. The
-   summary is outside `.as-task-body`, so pressing it toggles instead of opening the console. */
-.as-qpane .as-task-more { margin: 1px 0 0 18px; }
-.as-qpane .as-task-more > summary { width: fit-content; cursor: pointer; padding: 0; font-size: 9.5px; color: var(--dimmer); user-select: none; }
+/* THE FOLD SUMMARY RIDES THE META LINE (queue row 1002). It used to be a line of its own below the body, and that
+   15px was the difference between the audit-shaped row and the 110px cap once the title took two lines and the
+   budget moved to the meta line. As the meta line's last item it costs no line while closed; opened, it takes a
+   line of its own (`flex-basis: 100%`) so its body reads across the row instead of a narrow column. The summary is
+   still the native disclosure's own control, and a press on it is excluded from the console opener in
+   public/assistant.js, the same exclusion the task row already made for `summary`. */
+.as-qpane .as-task-meta-line .as-task-more { flex: none; margin: 0; }
+.as-qpane .as-task-meta-line .as-task-more[open] { flex: 1 1 100%; margin-top: 1px; }
+.as-qpane .as-task-more > summary { width: fit-content; cursor: pointer; padding: 0; font-size: 9.5px; line-height: 1.45; color: var(--dimmer); user-select: none; white-space: nowrap; }
 .as-qpane .as-task-more > summary:hover, .as-qpane .as-task-more[open] > summary { color: var(--dim); }
 .as-qpane .as-task-more-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 2px; font-family: var(--mono); font-size: 10px; color: var(--dimmer); overflow-wrap: anywhere; }
+/* WHY THIS ROW IS QUEUED AGAIN, the fold's first line: a sentence, so it takes the fold's whole width and the
+   fold's prose face (like `.as-task-detail`), with the facts it precedes wrapping under it. */
+.as-qpane .as-task-more-body .as-task-reason { flex: 1 0 100%; font-family: inherit; color: var(--dim); overflow-wrap: anywhere; }
 .as-qpane .as-task-more-body .as-task-detail { font-family: inherit; color: var(--dim); }
 /* A TREE THE DISK NO LONGER HAS (lib/queue-prune.js): the path stays for the record, and the word beside it says the
    folder is gone - amber, the same family as a stale note, never the dim "here is where it works" colour. */

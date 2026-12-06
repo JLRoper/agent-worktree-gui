@@ -22,13 +22,16 @@
 //     press. A wave a switch opened says which wave opened it, and that the panel's settle driver started its first
 //     queued card. A switch that is on and did not open says why, with the gate's own word: a cannot-tell predecessor
 //     is drawn "cannot tell", never as a wait that looks healthy.
-//   * THE CONTROLS AUTHOR A RECORD AND NOTHING ELSE. With a writer in the panel the lane gains one "Add a wave" on
-//     the section head and Edit / Up / Down / Delete on a station. They post the seven fields a record has (plus the
-//     position a move names), and the answer is the server's own fold, so a control can never paint a state, a lane
-//     or a member list into the store. The lane still opens nothing, closes nothing, joins nothing and starts
-//     nothing: a wave is authored here, and every word about its state is still computed on the read. The controls
-//     are drawn only when the caller says a writer exists (`opts.canWrite`), so the default answer is exactly the
-//     read this module drew before them.
+//   * THE CONTROLS AUTHOR A RECORD AND NOTHING ELSE, WITH ONE PRESS THAT OPENS A WAVE. With a writer in the panel the
+//     lane gains one "Add a wave" on the section head and Edit / Up / Down / Delete on a station. They post the seven
+//     fields a record has (plus the position a move names), and the answer is the server's own fold, so a control can
+//     never paint a state, a lane or a member list into the store. The ONE press that changes work rather than a
+//     record is the sentence a read owes a person (row 1001): a real button that asks the route to start the wave's
+//     first queued card through the settle driver's own cut path. It never folds the card, and it is drawn only when
+//     the wave can actually open. The lane still opens nothing by itself, closes nothing and joins nothing: a wave is
+//     authored here, and every word about its state is still computed on the read. The controls are drawn only when
+//     the caller says a writer exists (`opts.canWrite`), so the default answer is exactly the read this module drew
+//     before them.
 //
 // Published on globalThis as `wtWavesLane`, loaded as a classic script by public/index.html before assistant.js, and
 // imported by test/waves-lane.test.js - the same load contract public/core/initiative-fold.js has. Nothing here
@@ -744,6 +747,100 @@
     return next;
   }
 
+  // ---- the press sentence: the one control that OPENS a wave (row 1001) ---------------------------------------
+  // THE ONE PLACE THIS MODULE STARTS ANYTHING, and the reason is the sentence itself: the read owes a person the
+  // press, so the press has to exist somewhere. The route it posts is the settle driver's own cut path
+  // (routes/waves.js POST /api/waves/open -> Assistant#startSpawn with `memberStartSpec`): the wave's first queued
+  // card is started, the wave record is not written, and the answer's lane is the read the tab repaints from.
+  //
+  // THE CARD IT IS DRAWN IN IS THE FOLD'S PRESS TARGET. That is why the sentence is a `button`: `FOLD_CHILD_SELECTOR`
+  // already lists `button`, so a press on it belongs to the sentence and the fold never sees it. The head stays the
+  // fold's own control, and Enter and Space on the sentence are the browser's click on a button - the two presses do
+  // not fight and no key handler here claims the sentence's keys.
+  //
+  // NOTHING IS CLAIMED WHEN THE WAVE CANNOT OPEN. `waveHtml` draws the plain span for a wave with no members, a gate
+  // that has not opened, a blocked read, or no queued member; this handler is only bound to the button form.
+  const WAVE_OPEN_PATH = "/api/waves/open";
+  const WAVE_OPEN_EVENT = "wtgui:wave-opened";
+
+  /** The press sentence under a press, when it is the button form. */
+  function waveOpenOf(target) {
+    if (!target || typeof target.closest !== "function") return null;
+    return target.closest("[data-wave-start]");
+  }
+
+  /** One POST, through the panel's token wrapper when the page has one. The answer is parsed even when it is a 409. */
+  async function sendWaveOpen(body) {
+    const transport = root.WMApp && root.WMApp.core ? root.WMApp.core.transport : null;
+    const send = transport && typeof transport.apiFetch === "function" ? transport.apiFetch : root.fetch;
+    if (typeof send !== "function") throw new Error("this page cannot reach the panel");
+    const answer = await send(
+      WAVE_OPEN_PATH,
+      { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) },
+      { timeoutMs: 20000 },
+    );
+    const parsed = await answer.json().catch(() => null);
+    return { ok: answer.ok === true, status: answer.status, body: parsed };
+  }
+
+  /**
+   * Hand the answer to the tab, which owns the repaint: `public/assistant.js` listens for this event, forces the
+   * initiatives read and draws the lane the server just folded. A page without a listener (a unit test, a harness)
+   * still gets the answer on the event; the notice never changes the press's result.
+   */
+  function announceWaveOpen(detail) {
+    const doc = laneDoc || root.document;
+    try {
+      if (doc && typeof doc.dispatchEvent === "function" && typeof root.CustomEvent === "function") {
+        doc.dispatchEvent(new root.CustomEvent(WAVE_OPEN_EVENT, { detail }));
+      }
+    } catch {
+      /* the press was sent; a page that cannot take the notice repaints on its own poll */
+    }
+  }
+
+  /**
+   * Press the sentence: open the wave by starting its first queued card, then announce the answer. The button says it
+   * is working while the answer is on its way (`aria-busy`) and ignores a second press in the same window, so one
+   * press cannot start two cards. It is never `disabled`: a disabled button drops its click to the row underneath and
+   * the fold would take it, which is exactly the fight this control exists to end.
+   */
+  async function pressWaveOpen(control) {
+    if (!control || typeof control.getAttribute !== "function") return false;
+    const waveId = String(control.getAttribute("data-wave-start") || "");
+    const section = typeof control.closest === "function" ? control.closest("[data-init-waves]") : null;
+    const initiativeId = section && typeof section.getAttribute === "function" ? String(section.getAttribute("data-init-waves") || "") : "";
+    if (!waveId || !initiativeId) return false;
+    if (control.getAttribute("aria-busy") === "true") return false;
+    control.setAttribute("aria-busy", "true");
+    control.setAttribute("data-wave-opening", "true");
+    let detail = { initiativeId, waveId, ok: false, asked: false, error: "the panel did not answer" };
+    try {
+      const answer = await sendWaveOpen({ initiativeId, id: waveId });
+      const body = answer.body && typeof answer.body === "object" ? answer.body : {};
+      detail = {
+        initiativeId,
+        waveId,
+        ok: answer.ok && body.ok === true,
+        asked: body.asked === true,
+        status: answer.status,
+        opened: body.opened === true,
+        taskId: Number(body.taskId) > 0 ? Number(body.taskId) : null,
+        job: body.job && typeof body.job === "object" ? body.job : null,
+        why: String(body.why || ""),
+        error: String(body.error || (answer.ok ? "" : `the panel answered HTTP ${answer.status}`)),
+      };
+    } catch (err) {
+      detail = { initiativeId, waveId, ok: false, asked: false, error: String((err && err.message) || err) };
+    }
+    if (typeof control.removeAttribute === "function") {
+      control.removeAttribute("aria-busy");
+      control.removeAttribute("data-wave-opening");
+    }
+    announceWaveOpen(detail);
+    return detail.ok;
+  }
+
   /** One wave: position, title, the derived state word, the current mark, both gates, its template and its members. */
   function waveHtml(wave, currentId = null, esc = defaultEsc, opts = {}) {
     const position = Number(wave && wave.position) > 0 ? Number(wave.position) : null;
@@ -778,9 +875,20 @@
     // press to open", or a next wave with no cards named plainly. The fold owns the sentence and the lane only draws
     // it, so the chip and the state beside it cannot disagree. No surface means no chip, and the markup is exactly the
     // one this lane drew before the switch existed.
+    //
+    // THE SENTENCE IS A REAL BUTTON ONLY WHEN THE WAVE CAN OPEN (row 1001). A wave the read owes a press for, that
+    // reads `ready`, with a queued member to start, is a button: its press posts the wave's id and starts that first
+    // queued card (`pressWaveOpen` below), never folds. `FOLD_CHILD_SELECTOR` already lists `button`, so the two
+    // presses cannot fight: the sentence answers for itself and the head stays the fold control. A wave that
+    // cannot open - no members, an entry gate not met, a blocked or unreadable read - keeps the plain span it always
+    // had, because a control that would start nothing must not claim a press.
     const surface = autoOpen && autoOpen.surface ? String(autoOpen.surface) : "";
+    const firstQueued = members.find((m) => String(m && m.state) === "queued") || null;
+    const canOpen = Boolean(surface) && Boolean(waveId) && state === "ready" && Boolean(firstQueued);
     const surfaceChip = surface
-      ? `<span class="chip wave-next is-wait" data-wave-next="${esc(surface)}" title="${esc(String(autoOpen.why || ""))}">${esc(surface)}</span>`
+      ? canOpen
+        ? `<button type="button" class="chip wave-next is-wait" data-wave-next="${esc(surface)}" data-wave-start="${esc(waveId)}" aria-label="${esc(`${surface} - starts #${firstQueued.id}, the first queued card of this wave`)}" title="${esc(`${String(autoOpen.why || "")}${autoOpen.why ? " - " : ""}pressing this starts #${firstQueued.id}, its first queued card; the card stays open`)}">${esc(surface)}</button>`
+        : `<span class="chip wave-next is-wait" data-wave-next="${esc(surface)}" title="${esc(String(autoOpen.why || ""))}">${esc(surface)}</span>`
       : "";
     const current = Boolean(wave && wave.id && currentId && wave.id === currentId);
     const template = wave && wave.template ? String(wave.template) : "";
@@ -1070,6 +1178,17 @@
     // THE WAVE'S SUMMARY IS THE FOLD CONTROL (KEY-741984): its head and its information line both toggle the wave, and
     // neither is ever inside a member bar. A press that belongs to an interactive child, or the end of a drag that
     // selected text, falls through with nothing prevented so that press does its own job exactly as it always did.
+    //
+    // THE PRESS SENTENCE IS ANSWERED FIRST (row 1001). It is a button on the information line, so the fold would leave
+    // it alone anyway; answering first says so in code and keeps the sentence's own press from depending on the fold's
+    // child rule.
+    const opener = waveOpenOf(target);
+    if (opener) {
+      event.preventDefault();
+      event.stopPropagation();
+      void pressWaveOpen(opener);
+      return;
+    }
     const fold = foldControlOf(target);
     if (fold) {
       const from = foldPressFrom;
@@ -1237,6 +1356,11 @@
     foldedWaveIds,
     paintWaveFold,
     pressWaveFold,
+    // The press sentence (row 1001): the button form's press, its route and the notice the tab repaints from.
+    WAVE_OPEN_PATH,
+    WAVE_OPEN_EVENT,
+    waveOpenOf,
+    pressWaveOpen,
     waveHtml,
     laneHtml,
   };

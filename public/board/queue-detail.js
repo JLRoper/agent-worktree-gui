@@ -312,6 +312,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     else if (t.row?.verdict) meta.push(`PR ${esc(t.row.verdict)}`);
     // The second read, folded: the tree (usually a long path), the files, the attempts and the task's own detail.
     const fold = [];
+    // WHY THIS ROW IS QUEUED AGAIN, folded (queue row 1002). A run-ended reason used to print as its own note line
+    // under the pipeline row, and on the audit-shaped row it cost 16px against the 110px cap that the two-line title
+    // and the meta line had already spent. The sentence is not lost: it is the fold's first line, and the summary
+    // says `reason` so a reader knows it is in there. A note that carries a press (STALE and its Requeue) or a
+    // warning (SKIPPED, OVERLAP ALLOWED) is a control or a refusal and keeps its own line; so does a parked row's
+    // `parked -` sentence, because that is the state's own explanation. Only the plain queued reason moves.
+    const queuedReason = !t.stale && !t.conflict && !t.laneAllowed && t.state === "queued" && t.reason ? String(t.reason) : "";
     if (t.worktree) {
       // A TREE THE DISK NO LONGER HAS IS DRAWN AS GONE, never as the path the work is in. `worktreeGone` is the
       // server's own read of the folder (lib/assistant/queue-read.js `decorateTasks treeExists`); this file does not
@@ -344,10 +351,8 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         ? `<div class="as-task-note is-bad" title="${esc(`SKIPPED — ${t.skipped || "files in use by a running task"}`)}">SKIPPED — ${esc(t.skipped || "files in use by a running task")}</div>`
         : t.laneAllowed
           ? `<div class="as-task-note" title="${esc(`OVERLAP ALLOWED by ${t.laneAllowed.allow?.by || "someone"} on ${(t.laneAllowed.files || []).join(", ")} (overlaps #${t.laneAllowed.holder?.id})`)}">OVERLAP ALLOWED by ${esc(t.laneAllowed.allow?.by || "someone")} on ${esc((t.laneAllowed.files || []).join(", "))}</div>`
-          : t.state === "parked" && t.reason
+        : t.state === "parked" && t.reason
           ? `<div class="as-task-note" title="${esc(`parked — ${t.reason}`)}">parked — ${esc(t.reason)}</div>`
-          : t.state === "queued" && t.reason
-            ? `<div class="as-task-note" title="${esc(t.reason)}">${esc(t.reason)}</div>`
             : "";
     // THE AGENT ROWS ARE ONE BLOCK ON THE FACTS LINE, not flex siblings on it. `div.as-task-facts` is a wrapping
     // flex row with an 8 px column gap, so two agents joined straight into it laid out SIDE BY SIDE and that gap
@@ -395,12 +400,22 @@ window.WMApp.queueDetail = function queueDetail(deps) {
             .join("")}</span>
         </span>`
       : "";
-    // The disclosure is OUTSIDE the body on purpose: the body is the console opener, and a summary inside it would
-    // be swallowed by that press. Closed it is one 9.5 px word; opened it is the tree, the files, the attempts and
-    // the task's own detail.
-    const more = fold.length
-      ? `<details class="as-task-more"><summary title="the tree, the files, the attempts and the detail — folded so the row reads as one line">${t.worktree || (Array.isArray(t.files) && t.files.length) ? "tree · files" : "more"}${Number(t.attempts) > 0 ? " · attempts" : ""}${t.detail ? " · detail" : ""}</summary><div class="as-task-more-body">${fold.join(`<span class="as-task-sep">·</span>`)}</div></details>`
+    // THE DISCLOSURE RIDES THE META LINE (queue row 1002). It used to be a line of its own below the body: 15px the
+    // audit-shaped row could not afford once the title took two lines and the meta line took the budget. As the meta
+    // line's last item it costs no line while closed; opened, it takes a line of its own so its body reads across the
+    // row. The summary still says what is inside - and says `reason` when the queued row's own sentence is in there.
+    const foldBits = [];
+    if (queuedReason) foldBits.push("reason");
+    if (t.worktree || (Array.isArray(t.files) && t.files.length)) foldBits.push("tree · files");
+    if (Number(t.attempts) > 0) foldBits.push("attempts");
+    if (t.detail) foldBits.push("detail");
+    const reasonHtml = queuedReason
+      ? `<span class="as-task-reason" title="${esc(`why this row is queued: ${queuedReason}`)}">${esc(queuedReason)}</span>`
       : "";
+    const more =
+      fold.length || queuedReason
+        ? `<details class="as-task-more"><summary title="${queuedReason ? "why this row is queued, the tree, the files, the attempts and the detail - folded so the row reads as one line" : "the tree, the files, the attempts and the detail - folded so the row reads as one line"}">${foldBits.join(" · ") || "more"}</summary><div class="as-task-more-body">${reasonHtml}${fold.join(`<span class="as-task-sep">·</span>`)}</div></details>`
+        : "";
     // THE PIPELINE IS A FACT ABOUT THE TASK, not about an agent: it is assigned to the row, and every agent the row
     // cuts runs under it. It gets a line of its own under the facts block, so an agent's line stays about that agent
     // and a task whose pipeline reads "assistant decides" cannot look like something the agent beside it chose.
@@ -418,7 +433,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
             ${titleHtml}
             <div class="as-task-meta-line">${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
               meta.length && !anyWhere ? `<span class="as-task-meta" data-as-qtree>${meta.join(" · ")}</span>` : ""
-            }${queueBudgetChip(t)}</div>
+            }${queueBudgetChip(t)}${more}</div>
             <div class="as-task-facts">${agents}</div>
             ${pipelineRow}
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
@@ -427,7 +442,6 @@ window.WMApp.queueDetail = function queueDetail(deps) {
           </div>
           <div class="as-task-actions">${acts.join("")}${move}${btn("delete", "✕", "Delete", "delete this task — a removed task leaves no ghost in the digest")}</div>
         </div>
-        ${more}
       </div>`;
   }
 

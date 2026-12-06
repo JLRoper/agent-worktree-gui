@@ -135,9 +135,15 @@ test("a wave a switch opened says which wave opened it, and the sentence rides t
   assert.match(html, /wave-auto is-off/);
 });
 
-test("a next wave that waits for a person draws the fold's one sentence, and nothing else starts", () => {
+test("a next wave that waits for a person draws the fold's one sentence as a real button, and nothing else starts", () => {
   const html = lane.waveHtml(
     wave({
+      state: "ready",
+      stateWord: "ready",
+      members: [
+        { id: 7, title: "the first queued card", project: "agent-worktree-gui", state: "queued", pipeline: null, pipelineFrom: null },
+        { id: 8, title: "a card already closed", project: "agent-worktree-gui", state: "done", pipeline: null, pipelineFrom: null },
+      ],
       autoOpen: {
         open: false,
         by: "hand",
@@ -150,10 +156,44 @@ test("a next wave that waits for a person draws the fold's one sentence, and not
     }),
     null,
   );
-  assert.match(html, /class="chip wave-next is-wait" data-wave-next="W1 done, W2 ready - press to open"/);
+  // THE SENTENCE IS A BUTTON (row 1001): a real control, the wave it opens, and the card its press starts named in
+  // its own words. A `span` here was the reader's report - the sentence promised a press that did not exist.
+  assert.match(html, /<button type="button" class="chip wave-next is-wait" data-wave-next="W1 done, W2 ready - press to open" data-wave-start="wave_01"/);
   assert.match(html, />W1 done, W2 ready - press to open</);
   assert.match(html, /title="wave_01 has auto off/);
+  assert.match(html, /pressing this starts #7, its first queued card/);
   assert.doesNotMatch(html, /data-wave-auto-open/, "nothing opened: the chip is a press, not an open");
+});
+
+test("a wave that cannot open keeps the sentence as text, because a control that would start nothing must not claim a press", () => {
+  const surfaceOf = (surface) => ({
+    open: false,
+    by: "hand",
+    from: "wave_01",
+    switchOn: false,
+    gate: { state: "none", met: false },
+    surface,
+    why: "wave_01 has auto off, so it never opens wave_02 whatever its exit gate reads: a person opens it",
+  });
+  // NO CARDS: the fold already says so, and there is no member to start.
+  const empty = lane.waveHtml(wave({ id: "wave_02", position: 2, state: "empty", stateWord: "empty", members: [], autoOpen: surfaceOf("W1 done, W2 has no members - file its tasks") }), null);
+  assert.match(empty, /<span class="chip wave-next is-wait" data-wave-next="W1 done, W2 has no members - file its tasks"/);
+  assert.doesNotMatch(empty, /data-wave-start/);
+  const queued = { id: 9, title: "the card behind a shut gate", project: "agent-worktree-gui", state: "queued", pipeline: null, pipelineFrom: null };
+  // A GATE NOT MET: the wave reads unentered, so its press would start nothing under a shut gate.
+  const unentered = lane.waveHtml(
+    wave({ id: "wave_02", position: 2, state: "unentered", stateWord: "unentered", members: [queued], autoOpen: surfaceOf("W1 done, W2 waits on its entry gate - the gate reads not met") }),
+    null,
+  );
+  assert.match(unentered, /<span class="chip wave-next is-wait"/);
+  assert.doesNotMatch(unentered, /data-wave-start/);
+  // READY WITH NO QUEUED MEMBER is the same answer: nothing to start, so no button.
+  const noQueued = lane.waveHtml(
+    wave({ id: "wave_02", position: 2, state: "ready", stateWord: "ready", members: [{ ...queued, state: "done" }], autoOpen: surfaceOf("W1 done, W2 ready - press to open") }),
+    null,
+  );
+  assert.match(noQueued, /<span class="chip wave-next is-wait"/);
+  assert.doesNotMatch(noQueued, /data-wave-start/);
 });
 
 test("a next wave with no cards is said plainly, never skipped", () => {

@@ -1028,6 +1028,17 @@
   font-weight: 600;
   line-height: 1.4;
 }
+/* THE PRESS SENTENCE IS A BUTTON (row 1001). It wears the same chip as every other word on the line; the only
+   difference is that it says it can be pressed, and `button.chip`'s base look is the sheet's own. The fold's
+   FOLD_CHILD_SELECTOR already keeps the press: nothing here has to. */
+#as-initiatives .wave-info button.wave-next {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  cursor: pointer;
+}
+#as-initiatives .wave-info button.wave-next:hover { border-color: var(--tab-accent); color: var(--tab-accent); }
+#as-initiatives .wave-info button.wave-next[aria-busy="true"] { cursor: progress; opacity: .7; }
 #as-initiatives .wave-state.is-empty, #as-initiatives .wave-state.is-unentered { color: var(--tab-idle); border-color: var(--tab-idle-line); background: transparent; }
 #as-initiatives .wave-state.is-ready { color: var(--tab-ready); border-color: var(--tab-ready-line); background: var(--tab-ready-bg); }
 #as-initiatives .wave-state.is-running { color: var(--tab-run); border-color: var(--tab-run-line); background: var(--tab-run-bg); }
