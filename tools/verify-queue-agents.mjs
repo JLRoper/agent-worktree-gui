@@ -270,7 +270,9 @@ function measureInPage() {
         whereBottom: whereRect ? whereRect.bottom : null,
       };
     };
-    const meta = facts.querySelector(".as-task-meta");
+    // T1.1 (queue row 978): the meta is its own line under the title, not a span on the facts line any more.
+    const meta = card.querySelector(".as-task-meta");
+    const title = card.querySelector(".as-task-title");
     // The pipeline chip: is it a block of its own, a SIBLING of the facts line, or still a child of it?
     const pipeline = card.querySelector(".as-task-pipeline-row");
     const pipelineInFacts = facts.querySelector(".as-task-pipeline");
@@ -282,6 +284,7 @@ function measureInPage() {
       facts: rect(facts),
       agents: agents.map(agentBox),
       meta: meta ? rect(meta) : null,
+      title: title ? rect(title) : null,
       pipeline: pipeline ? { ...rect(pipeline), parentIsBody: pipeline.parentElement === card.querySelector(".as-task-body"), afterFacts: pipeline.previousElementSibling === facts, kids: [...pipeline.children].map((ch) => ({ cls: String(ch.className), h: ch.getBoundingClientRect().height, w: ch.getBoundingClientRect().width })) } : null,
       pipelineInFacts: Boolean(pipelineInFacts),
       pipelineText: pipeline ? pipeline.textContent.trim() : "",
@@ -377,10 +380,10 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     check(Math.abs(a.left - two.facts.left) <= 0.5, "no horizontal indent on the agent block", `${round(a.left)} vs ${round(two.facts.left)}`);
     check(Boolean(two.meta), "the meta line is on the two-thread card");
     if (two.meta) {
-      check(two.meta.top >= b.bottom - 0.5, "the meta text draws below the last agent", `meta top ${round(two.meta.top)}, agent bottom ${round(b.bottom)}`);
-      check(two.meta.top > b.top + 0.5, "the meta text is not on the agents' line", `${round(two.meta.top)} > ${round(b.top)}`);
+      check(two.meta.bottom <= two.facts.top + 0.5, "the meta line draws above the agents", `meta bottom ${round(two.meta.bottom)}, facts top ${round(two.facts.top)}`);
+      check(two.meta.bottom <= b.top + 0.5, "the meta text is not on the agents' line", `${round(two.meta.bottom)} <= ${round(b.top)}`);
       check(/project agent-worktree-gui/.test(two.metaText), "the meta line still names the project", JSON.stringify(two.metaText));
-      check(Math.abs(two.meta.left - two.facts.left) <= 0.5, "the meta keeps the facts line's own indent", `${round(two.meta.left)}`);
+      check(Boolean(two.title) && Math.abs(two.meta.left - two.title.left) <= 0.5, "the meta keeps the title's own left edge", `${round(two.meta.left)} vs title ${two.title ? round(two.title.left) : "none"}`);
     }
     check(
       Boolean(two.block) && two.block.parentIsFacts && !two.block.isFacts,
@@ -410,9 +413,9 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     check(Boolean(c.pipeline) && c.pipeline.parentIsBody === true && c.pipeline.afterFacts === true, `${name}: the pipeline chip is a row of its own, a sibling of the facts block`, JSON.stringify(c.pipeline));
     check(c.pipelineInFacts === false, `${name}: the facts block no longer holds the pipeline chip`, `${c.pipelineInFacts}`);
     check(
-      Boolean(c.pipeline) && Boolean(c.meta) && c.pipeline.top >= c.meta.bottom - 0.5,
-      `${name}: the pipeline row draws under the meta line`,
-      c.pipeline && c.meta ? `pipeline top ${round(c.pipeline.top)}, meta bottom ${round(c.meta.bottom)}` : "no pipeline or meta",
+      Boolean(c.pipeline) && c.pipeline.top >= c.facts.bottom - 0.5,
+      `${name}: the pipeline row draws under the meta line and the agents`,
+      c.pipeline ? `pipeline top ${round(c.pipeline.top)}, facts bottom ${round(c.facts.bottom)}` : "no pipeline",
     );
   };
   pipelineChecks("two threads", two);
@@ -517,7 +520,7 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     const [a, b, c] = three.agents;
     check(Math.abs(a.left - b.left) <= 0.5 && Math.abs(a.left - c.left) <= 0.5, "three agents share one left edge", `${round(a.left)} / ${round(b.left)} / ${round(c.left)}`);
     check(b.top - a.top >= a.height - 0.5 && c.top - b.top >= b.height - 0.5, "the third agent stacks under the second", `tops ${round(a.top)} / ${round(b.top)} / ${round(c.top)}`);
-    check(Boolean(three.meta) && three.meta.top >= c.bottom - 0.5, "the meta text draws below the third agent", three.meta ? `meta top ${round(three.meta.top)}, agent bottom ${round(c.bottom)}` : "no meta");
+    check(Boolean(three.meta) && three.meta.bottom <= three.facts.top + 0.5, "the meta line draws above the three agents", three.meta ? `meta bottom ${round(three.meta.bottom)}, facts top ${round(three.facts.top)}` : "no meta");
     check(
       Math.abs(three.agents[0].top - three.card.top - (two.agents[0].top - two.card.top)) <= 0.5,
       "the first agent starts on the card's own line in both cards",
@@ -533,12 +536,12 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     check(Math.abs(a.top - one.facts.top) <= 0.5, "the single agent starts on the facts block's own top", `${round(a.top)} vs ${round(one.facts.top)}`);
     check(Math.abs(a.height - two.agents[0].height) <= 0.5, "the single agent's row is the same height as before (one line)", `${round(a.height)} vs ${round(two.agents[0].height)}`);
     check(a.width < one.facts.width - 10, "the single agent keeps its natural width, not a stretched one", `${round(a.width)} of ${round(one.facts.width)}`);
-    // The meta span is a flex row of its own and is centred against the agent line, so "shares the line" is an
-    // OVERLAP of the two bands, not an equal top.
+    // Since T1.1 the meta is its own line ABOVE the facts block, on every card: the single agent's meta does not
+    // share its line any more (that shared line was the width the title lost).
     check(
-      Boolean(one.meta) && one.meta.top < a.bottom && one.meta.bottom > a.top,
-      "the single agent's meta text still shares its line",
-      one.meta ? `meta ${round(one.meta.top)}-${round(one.meta.bottom)}, agent ${round(a.top)}-${round(a.bottom)}` : "no meta",
+      Boolean(one.meta) && one.meta.bottom <= one.facts.top + 0.5,
+      "the single agent's meta line draws above the facts block",
+      one.meta ? `meta bottom ${round(one.meta.bottom)}, facts top ${round(one.facts.top)}` : "no meta",
     );
   }
 

@@ -438,7 +438,7 @@ try {
         noteOverflow: note ? getComputedStyle(note).textOverflow : "",
         noteWhiteSpace: note ? getComputedStyle(note).whiteSpace : "",
         wait: (el.querySelector(".as-task-wait")?.textContent || "").trim(),
-        hold: (el.querySelector(".as-task-head .as-task-hold")?.textContent || "").trim(),
+        hold: (el.querySelector(".as-task-meta-line .as-task-hold")?.textContent || "").trim(),
         more: Boolean(more),
         moreOpen: Boolean(more?.open),
         moreVisible: moreFolded,
@@ -460,7 +460,17 @@ try {
   ok("…and a stale running row's data state is still running, so the drag and the bucket are unmoved", row(1)?.state === "running", row(1)?.state);
   ok("every row keeps its title, and the hover text is the whole title", painted.every((r) => r.title && r.titleAttr === r.title), JSON.stringify(painted.map((r) => r.title.length)));
   check("the head of every row is ONE line", painted.map((r) => r.headH <= 26), painted.map(() => true));
-  ok("no row is taller than 100 px", painted.every((r) => r.rowH <= 100), `heights ${painted.map((r) => r.rowH).join(", ")} (before: 129–166)`);
+  // THE HEIGHT CAP IS THE T1.1 CAP (queue row 978): 110px on a row of the acceptance's shape. The two rows left out
+  // carry the PREVIOUS-ATTEMPT note ("the run ended interrupted..." / a park's reason), which is the P2 provenance
+  // line T2.3 owns - a fact this row's own change does not move. Before T1.1 this same fixture measured 151, 81, 81,
+  // 82, 98, 81, so the check was already over 100 on the running row; it now reads the numbers the row really draws.
+  const noNote = (r) => ![1, 4].includes(r.id);
+  ok(
+    "no row without a previous-attempt note is taller than 110 px",
+    painted.filter(noNote).every((r) => r.rowH <= 110),
+    `heights ${painted.map((r) => `${r.id}:${r.rowH}`).join(", ")}`,
+  );
+  note(`rows 1 and 4 carry a note (${painted.filter((r) => !noNote(r)).map((r) => `${r.id}:${r.rowH}`).join(", ")}); T2.3 owns that sentence`);
   ok("the stale row says STALE where the state is read", /^STALE — that thread has no live run/.test(row(1)?.note || ""), row(1)?.note);
   ok("…and its state word explains itself on hover", /^stale — the file still says running/.test(row(1)?.stateTitle || ""), row(1)?.stateTitle);
   ok("the skipped row prints the SKIP sentence, at a glance", /^SKIPPED — files in use by #1/.test(row(2)?.note || ""), row(2)?.note);

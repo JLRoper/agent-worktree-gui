@@ -289,7 +289,7 @@ window.WMApp.queueRow = function queueRow(deps) {
               : compact
                 ? "queued - not started; its queue is where it is started, parked or put in order"
                 : "queued - not started; drag the card to change its place, and a card held by another row cannot go above it";
-  // What a row is waiting on, in the row's head: the LIVE peer it shares a file with. `waitingOn` and `lane` are
+  // What a row is waiting on, on the row's meta line: the LIVE peer it shares a file with. `waitingOn` and `lane` are
   // DERIVED by the store (lib/assistant/queue.js's laneInfo) - this draws the fact the digest already carries, in three
   // words, with the file the pair collide on in title= so the row stays one line.
   function queueLaneChip(t) {
@@ -301,9 +301,9 @@ window.WMApp.queueRow = function queueRow(deps) {
     return `<span class="as-task-wait" data-as-qwait="${esc(String(at))}" title="${esc(title)}">waiting on #${esc(String(at))}</span>`;
   }
 
-  // THE ROW'S OWN RUN BUDGET (queue row 915), when it names one: the number the cut sends as `run_budget`, and the
-  // number the reap judges this run's age by. Drawn only when the row states a number - a chip reading "1800s" on every
-  // row that names none would be the panel default repeated as if the row had chosen it.
+  // THE ROW'S OWN RUN BUDGET (queue row 915), on the meta line when the row names one: the number the cut sends as
+  // the run's budget, and the number the reap judges this run's age by. Drawn only when the row states a number - a
+  // chip reading "1800s" on every row that names none would be the panel default repeated as if the row had chosen it.
   function queueBudgetChip(t) {
     const n = Number(t?.budget);
     if (!Number.isFinite(n) || n <= 0) return "";
@@ -311,7 +311,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     return `<span class="as-task-budget" data-as-qbudget="${esc(String(n))}" title="${esc(title)}">budget ${esc(String(n))}s</span>`;
   }
 
-  // READY'S TWO NUMBERS, on the row's head: how long the reviewer has held the work and how far behind main its PR sits.
+  // READY'S TWO NUMBERS, on the row's meta line: how long the reviewer has held the work and how far behind main its PR sits.
   // A state word alone cannot tell a row ready for a minute from one ready since Monday, and the whole reason the state
   // exists is that the wait is somebody else's.
   function queueReadyChip(t) {
