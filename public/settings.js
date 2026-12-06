@@ -745,6 +745,9 @@ function applyContrast(pct, { save = true } = {}) {
   const k = p / 100;
   const root = document.documentElement.style;
   for (const [name, target] of Object.entries(CONTRAST_MAX)) root.setProperty(name, contrastColor(target, k));
+  // The head path's ink is part of the same scale: it is lifted only where the raised surface it sits on needs it,
+  // so the path reads at every stop instead of failing above a third of the slider.
+  root.setProperty("--path-ink", contrastPathInk(k));
   const input = $("contrast");
   if (input && Number(input.value) !== p) input.value = String(p);
   const label = $("contrast-pct");

@@ -13,7 +13,7 @@
 |*::-webkit-scrollbar-track|background:transparent;
 |*::-webkit-scrollbar|width:11px;height:11px;background:transparent;
 |*|box-sizing:border-box;
-|:root|--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#8a94a6;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",monospace;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;
+|:root|--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#8a94a6;--path-ink:#8a94a6;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",monospace;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;
 |body|margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--ui);
 |button,select,input,textarea|font-family:var(--ui);
 |html|overflow-anchor:none;
@@ -814,7 +814,7 @@
 |.pr-merged|color:var(--dim);
 |.pr-open|color:#f0c674;
 |.proj-bars|display:block;
-|.project-head .path|color:var(--dimmer);font-size:12.5px;font-family:var(--mono);
+|.project-head .path|color:var(--path-ink);font-size:12.5px;font-family:var(--mono);
 |.project-head .spacer|flex:1;
 |.project-head h2|margin:0;font-size:14px;
 |.project-head.meta-line|padding-top:6px;padding-bottom:6px;flex-wrap:wrap;row-gap:6px;

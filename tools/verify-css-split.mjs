@@ -558,17 +558,18 @@ const ACCEPTED_EDITS = [
     // the footer line at 12.5px, darkened the deliverables badge to #2f7d54 and lifted a themed project's path from
     // 25% 60% to 25% 66% so every hue clears 4.5:1. Five rules the split already carried; each `now` is the rule as
     // the landing left it, the pin was re-measured with the same row, and tools/measure-contrast.mjs reports the
-    // ratios from the rendered page.
+    // ratios from the rendered page. ROW 1010 (2.11.8) then added --path-ink to this block and moved the head path
+    // onto it, so this receipt and the .project-head .path one below carry both landings.
     sel: ":root",
     was: "--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#6b7482;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,\"SF Mono\",Menlo,Consolas,\"Liberation Mono\",\"Segoe UI Emoji\",\"Apple Color Emoji\",\"Noto Color Emoji\",monospace;--ui:system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;",
-    now: "--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#8a94a6;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,\"SF Mono\",Menlo,Consolas,\"Liberation Mono\",\"Segoe UI Emoji\",\"Apple Color Emoji\",\"Noto Color Emoji\",monospace;--ui:system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;",
-    by: "2.11.6, row 982 - the path ink at #8a94a6",
+    now: "--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#8a94a6;--path-ink:#8a94a6;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,\"SF Mono\",Menlo,Consolas,\"Liberation Mono\",\"Segoe UI Emoji\",\"Apple Color Emoji\",\"Noto Color Emoji\",monospace;--ui:system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;",
+    by: "2.11.6, row 982 - the path ink at #8a94a6; 2.11.8, row 1010 - the scale-driven --path-ink token",
   },
   {
     sel: ".project-head .path",
     was: "color:var(--dimmer);font-size:12px;font-family:var(--mono);",
-    now: "color:var(--dimmer);font-size:12.5px;font-family:var(--mono);",
-    by: "2.11.6, row 982 - the path on one size a reader can read",
+    now: "color:var(--path-ink);font-size:12.5px;font-family:var(--mono);",
+    by: "2.11.6, row 982 - the path on one size a reader can read; 2.11.8, row 1010 - the path reads --path-ink",
   },
   {
     sel: "section.project.has-hue>.project-head[data-toggle-project] .path",

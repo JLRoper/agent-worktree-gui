@@ -81,7 +81,7 @@ section.project.has-hue > .legend { background: hsl(var(--proj-hue) 22% 11%); bo
   background: var(--panel-2);
 }
 .project-head h2 { margin: 0; font-size: 14px; }
-.project-head .path { color: var(--dimmer); font-size: 12.5px; font-family: var(--mono); }
+.project-head .path { color: var(--path-ink); font-size: 12.5px; font-family: var(--mono); }
 .project-head .spacer { flex: 1; }
 /* a project starts minimized to its title line; click the line (or its chevron) to open it */
 .project-head[data-toggle-project] { cursor: pointer; user-select: none; }
