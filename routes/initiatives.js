@@ -396,6 +396,29 @@ export function createInitiativesRoutes({
   // THE WRITES, COMPOSED IN. routes/initiatives-write.js holds the tag registry, every write this prefix accepts and
   // the GET the tab draws; it is handed the store, the tier reader, the transport and the read's memo, so the moved
   // code reads the names it read here and the answer to a write is the document the memo would answer.
+  // WHO OWNS A TREE, for the explicit attach (queue row 994). An attach names a worktree, and the card must also record
+  // the assistant whose queue row carries it - the same pair a wave filing writes. The queue files are the only place a
+  // row's owner is known (they are the directories the panel keeps), and `readQueueFile` answers from its stat cache
+  // when nothing moved, so an attach press pays one read per assistant. Several rows on one tree name several owners;
+  // the store records each, because the card's Assistants section is about who worked the work, not about one "owner".
+  const ownersForTree = (treePath) => {
+    const key = normTreePath(treePath);
+    if (!key) return [];
+    const out = [];
+    for (const rec of Array.isArray(assistant?.assistants) ? assistant.assistants : []) {
+      let queue = null;
+      try {
+        const file = typeof assistant?.queuePathOf === "function" ? assistant.queuePathOf(rec) : null;
+        queue = file ? readQueueFile(file) : null;
+      } catch {
+        queue = null; // a queue that cannot be read is no owner fact; its own pane reports the error
+      }
+      const owns = (Array.isArray(queue?.tasks) ? queue.tasks : []).some((task) => normTreePath(task?.worktree) === key);
+      if (owns && !out.includes(rec.id)) out.push(String(rec.id));
+    }
+    return out;
+  };
+
   const writes = createInitiativeWrites({
     INITIATIVES_PATH,
     TAGS_PATH,
@@ -424,6 +447,7 @@ export function createInitiativesRoutes({
     dropView,
     nameOf,
     archiveBlockers,
+    ownersForTree,
   });
 
   const initiativesRoutes = async function initiativesRoutes(req, res, route, url) {

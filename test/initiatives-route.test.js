@@ -618,3 +618,36 @@ test("a note never parks a question, even at the tier where editing the words do
   assert.ok(pending.some((c) => c.kind === "initiative"), "the edit's question is in the dock, unanswered");
   await setTier("none");
 });
+
+// ---- row 994: an explicit attach records the owner assistant, not only the tree -------------------------------
+// The tree half has been the whole of a move; the card's Assistants section was derived from attached trees and their
+// actors. A reader pressing Add a worktree on a tree a queue row already names is a filing of BOTH halves, and the
+// store now records the assistant in the same write - once, however many times the same attach is posted.
+test("an explicit attach records the queue row's owner assistant on the initiative, idempotently", async () => {
+  await setTier("none");
+  const made = await post(base, "/api/initiatives", { body: { title: "Owner recorded on attach" } });
+  assert.equal(made.status, 201, made.text);
+  const id = made.json.initiative.id;
+  // treeA1 is named by the `done` row filed above, so its owner is the panel's first assistant.
+  const moved = await post(base, "/api/initiatives/move", { body: { tree: treeA1, initiative: id, action: "add", by: "reader" } });
+  assert.equal(moved.status, 200, moved.text);
+  assert.equal(moved.json.changed, true);
+  const rec = readStore().initiatives.find((i) => i.id === id);
+  assert.deepEqual((rec.assistants || []).map((a) => a.id), [first.id], "the tree's queue row owner is recorded");
+  assert.equal(rec.assistants[0].by, "reader", "the filing names who made it");
+  assert.ok(rec.assistants[0].at, "and when");
+
+  // THE SAME PRESS AGAIN changes nothing: one membership, one assistant, one attach history entry.
+  const again = await post(base, "/api/initiatives/move", { body: { tree: treeA1, initiative: id, action: "add", by: "reader" } });
+  assert.equal(again.status, 200, again.text);
+  assert.equal(again.json.changed, false);
+  const after = readStore().initiatives.find((i) => i.id === id);
+  assert.equal(after.assistants.length, 1, JSON.stringify(after.assistants));
+  assert.equal((after.history || []).filter((e) => e.action === "attach").length, 1);
+
+  // THE CARD DRAWS THEM: one assistant with their task on this initiative's tree.
+  const card = (await get("/api/initiatives")).json.initiatives.find((i) => i.id === id);
+  assert.equal(card.assistantCount, 1);
+  assert.equal(card.assistants[0].id, first.id);
+  assert.equal(card.treeCount, 1);
+});

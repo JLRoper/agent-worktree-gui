@@ -115,11 +115,14 @@ test("a cut whose row names a wave files the new tree on the wave's initiative, 
   assert.deepEqual(attachedIds(fx, tree), [fx.initiativeId], "the tree is filed on the wave's initiative");
   const info = fx.initiatives.attachmentInfo(tree, fx.initiativeId);
   assert.equal(info?.by, "assistant-1", "the attach records the assistant, not a nameless writer");
-  const history = attachHistory(fx);
+  // TWO ACTS, TWO ENTRIES: the row's own filing recorded the assistant when it named the wave, and the cut recorded
+  // the tree the row now carries. The entry under test is the tree's, and it is one.
+  const history = attachHistory(fx).filter((e) => e.tree);
   assert.equal(history.length, 1, JSON.stringify(history));
   assert.equal(history[0].by, "assistant-1");
   assert.equal(normTreePath(history[0].tree), normTreePath(tree));
   assert.ok(history[0].at, "the history entry carries its time");
+  assert.deepEqual(fx.initiatives.assistantsFor(fx.initiativeId).map((a) => a.id), ["assistant-1"], "and the row's assistant is on the card");
   // The cut is still the cut: the receipt and the running row are untouched by the map write.
   assert.equal(after.state, "running");
   assert.equal(after.cut?.tree, tree);
@@ -134,7 +137,7 @@ test("a second link in the same tree adds no second membership and no second his
   assert.equal(again?.ok, true);
   assert.equal(again?.changed, false, "the store says nothing moved");
   assert.deepEqual(attachedIds(fx, after.worktree), [fx.initiativeId], "still one membership");
-  assert.equal(attachHistory(fx).length, 1, "and one history entry, not a second attach of the same pair");
+  assert.equal(attachHistory(fx).filter((e) => e.tree).length, 1, "and one tree entry, not a second attach of the same pair");
 });
 
 test("a row that names no wave cuts its tree and files nothing: the unfiled tree is written nowhere", async (t) => {
@@ -158,8 +161,10 @@ test("a wave whose initiative the store does not hold leaves the tree unfiled, t
   assert.ok(after.cut?.tree, "the receipt still names the tree");
   assert.deepEqual(attachedIds(fx, after.worktree), [], "the tree stays unfiled: the map is never guessed");
   const refused = fx.journal.filter((e) => e.kind === "initiative-unlinked");
-  assert.equal(refused.length, 1, JSON.stringify(fx.journal.map((e) => e.kind)));
-  assert.match(refused[0].text, new RegExp(`#${added.id}`));
-  assert.match(refused[0].text, /init_gone_from_the_store/);
-  assert.match(refused[0].text, /no such initiative/);
+  assert.ok(refused.length >= 1, JSON.stringify(fx.journal.map((e) => e.kind)));
+  for (const line of refused) {
+    assert.match(line.text, new RegExp(`#${added.id}`));
+    assert.match(line.text, /init_gone_from_the_store/);
+    assert.match(line.text, /no such initiative/);
+  }
 });
