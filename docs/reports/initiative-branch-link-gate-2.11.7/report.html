@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The initiative branch link's gate reads the tab that paints now - row 1008, version 2.11.7</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#7c8797; --green:#7ee787; --red:#ff9c94; --blue:#9ecbff; --amber:#d29922; --mono:ui-monospace,SFMono-Regular,Consolas,monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 34px 22px 70px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size: 13px; margin: 20px 0 6px; color: var(--blue); letter-spacing:.02em; }
+  p, li { color: #cfd6df; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0 16px; }
+  .chip { border:1px solid var(--line); background:var(--panel); border-radius: 999px; padding: 2px 10px; font: 11px/1.8 var(--mono); color: var(--dim); }
+  .chip b { color: var(--text); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 12.5px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 5px 7px; vertical-align: top; }
+  th { color: var(--dimmer); font: 600 10.5px/1.5 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+  td.num { font-family: var(--mono); white-space: nowrap; }
+  td.mono, .mono { font-family: var(--mono); }
+  .dim { color: var(--dimmer); }
+  .good { color: var(--green); }
+  .bad { color: var(--red); }
+  .card { background: var(--panel); border:1px solid var(--line); border-radius: 9px; padding: 12px 14px; margin: 12px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  img { width: 100%; border:1px solid var(--line); border-radius: 8px; display:block; margin: 6px 0 4px; }
+  .cap { color: var(--dimmer); font-size: 11.5px; margin: 0 0 12px; }
+  code { font-family: var(--mono); font-size: 11.5px; color: #c9d4e2; background:#1a2029; border:1px solid #232b36; border-radius: 4px; padding: 0 4px; }
+  pre { font-family: var(--mono); font-size: 11.5px; color: #c9d4e2; background:#10151c; border:1px solid #232b36; border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+  ul { padding-left: 20px; }
+  .note { border-left: 3px solid var(--amber); background: #1d1a12; padding: 8px 12px; border-radius: 0 6px 6px 0; color: #e6d6a8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The initiative branch link's gate reads the tab that paints now</h1>
+  <p class="sub">Queue row 1008. Reproduced on landed main <b>2.11.6</b> (<code>f51e7bab</code>, the clean checkout's HEAD equal to <code>origin/main</code>) and re-run at <b>2.11.7</b> (<code>53cc071b</code>, the gate commit on this landing branch). No sheet, renderer, route or unit test changed.</p>
+  <div class="chips">
+    <span class="chip">gate before <b>27 / 30</b></span>
+    <span class="chip">gate after <b>31 / 31</b></span>
+    <span class="chip">expectations <b>3 stale</b></span>
+    <span class="chip">paint <b>0 changed</b></span>
+    <span class="chip">version <b>2.11.7</b></span>
+  </div>
+
+  <h2>The reproduction</h2>
+  <p><code>npm run verify:initiative-branch-link</code> (live gate: real panel, real git repositories, real bare remote, Playwright at 1440x900) read <b class="bad">27 / 30 checks</b> on 2.11.6. The three failures:</p>
+<pre>FAIL  the link wears the chart's own link colour
+        got  "rgb(121, 184, 255)"
+        want "rgb(127, 178, 232)"
+FAIL  the plain branch is the dim chip
+        got  "rgb(127, 138, 154)"
+        want "rgb(107, 116, 130)"
+FAIL  Tab from the worktree name reaches the branch link
+        got  {"tag":"BUTTON","cls":"init-mini init-detach","href":null}
+        want {"tag":"A","cls":"chip init-branch mono init-branch-link","href":"...proof-linked-aaaaaa"}</pre>
+  <p>None of the three is about the link's behaviour. The href equality with the chart, the <code>target</code>/<code>rel</code>/<code>title</code>, the accessibility role, the no-href plain chip, the press that leaves the card open and the zero page and console errors all passed in the same run.</p>
+
+  <h2>The three judgements</h2>
+  <table>
+    <thead><tr><th>expectation</th><th>the gate said</th><th>the sheet that paints now</th><th>verdict</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>the link colour</td>
+        <td class="mono">rgb(127, 178, 232) = #7fb2e8, the board's literal link ink (<code>public/board-table.css:2110</code>)</td>
+        <td class="mono">rgb(121, 184, 255) = #79b8ff, <code>--tab-link</code> (<code>public/initiatives.css:48</code>), read by <code>a.init-branch-link { color: var(--tab-link) }</code> (<code>:733</code>); 8.48:1 on <code>--tab-surface</code></td>
+        <td class="good">gate stale</td>
+      </tr>
+      <tr>
+        <td>the plain chip</td>
+        <td class="mono">rgb(107, 116, 130) = #6b7482, the retired panel <code>--dimmer</code></td>
+        <td class="mono">rgb(127, 138, 154) = #7f8a9a, <code>--tab-ink-3</code> (<code>public/initiatives.css:47</code>), read by <code>.init-branch { color: var(--tab-ink-3) }</code> (<code>:728</code>), and <code>--dimmer</code> itself remaps to it (<code>:124</code>); 5.04:1 on <code>--tab-surface</code></td>
+        <td class="good">gate stale</td>
+      </tr>
+      <tr>
+        <td>the Tab order</td>
+        <td class="mono">one Tab from the worktree name lands on the branch link</td>
+        <td class="mono">three stops in visual order: the name link, then the Remove control on the same line (<code>public/assistant.js:3878-3880</code>, <code>.init-tree-main</code> is a flex row and <code>.init-mini { margin-left: auto }</code> pushes Remove right), then the branch chip on the line below (<code>:3882</code>)</td>
+        <td class="good">gate stale</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Why the link colour is the gate's stale side</h3>
+  <p>The tab declared its own token layer in <code>01c22b3f</code> ("the tab as The Route, on round B's token layer"), the values the reader chose in round B: <code>docs/reports/initiatives-redesign-research-b-2026-11-22.html</code> lists <code>--link:#79b8ff</code>, and <code>--tab-ring</code> is the same ink (<code>public/initiatives.css:114</code>). The chart keeps the board's <code>#7fb2e8</code> (<code>public/board-table.css:2110</code>). Both clear AA on their grounds (7.6:1 and 8.2:1 on <code>--tab-row</code>), so this is not a contrast defect; painting the tab back would undo a measured, reader-chosen token and split the link ink from its focus ring. The gate's "wears the chart's own link colour" claim was written before the token layer landed, so the expectation is what moved.</p>
+
+  <h3>Why the plain chip is the gate's stale side</h3>
+  <p><code>#6b7482</code> is below AA on every resting ground in the palette: 3.73:1 on the tab's <code>--tab-surface</code>, 3.46:1 on <code>--panel-2</code> by the WCAG formula, and the sheet's own comment records 3.35:1 on <code>--panel-2</code> when it retired the value (<code>public/base.css:29-31</code>, row 982's T1.3 in <code>44249e07</code>). The tab's chip ink is 5.04:1 on <code>--tab-surface</code> and 4.84:1 on the row it sits on. Painting the chip back to <code>#6b7482</code> would reintroduce the contrast failure the tab and the base sheet just removed; the gate's literal is the stale side.</p>
+
+  <h3>Why the Tab order is the gate's stale side</h3>
+  <p>The gate was written on 2026-11-19, before the Remove control joined the row in <code>8c65066b</code>. The DOM and the paint agree on the order: the name and Remove share the first line of <code>.init-tree-main</code>, and the branch chip is the next line (<code>public/assistant.js:3864-3883</code>). The first Tab therefore lands on the visible Remove button, the second on the branch link; making the link the first stop would jump to the lower line and back up to the button. The gate now proves the whole walk, which is one more assertion than before (31 checks instead of 30).</p>
+
+  <h2>What changed</h2>
+  <p>One file, <code>tools/verify-initiative-branch-link.mjs</code>: 19 insertions, 5 deletions. The two colour checks name and read the tab's tokens instead of the retired literals, and the Tab check became the two stops it describes. No sheet, DOM, route, or test was touched, so no paint moved.</p>
+
+  <h2>The proof at 2.11.7</h2>
+  <p>The same command on the same checkout with the gate corrected reads <b class="good">31 / 31 checks</b>:</p>
+<pre>PASS  the link wears the tab's link token --tab-link #79b8ff (8.5:1): "rgb(121, 184, 255)"
+PASS  ...and a pointer cursor: "pointer"
+PASS  the plain branch is the tab's dimmer ink --tab-ink-3 #7f8a9a (5.0:1): "rgb(127, 138, 154)"
+PASS  Tab from the worktree name reaches the Remove control first: {"tag":"BUTTON","cls":"init-mini init-detach","href":null}
+PASS  ...and the next Tab reaches the branch link: {"tag":"A","cls":"chip init-branch mono init-branch-link","href":"https://github.com/JLRoper/proof-repo/tree/wtgui/proof-linked-aaaaaa"}</pre>
+  <p>The remaining checks, including the chart/tab href equality, the plain no-repo chip, the press that leaves the card open and the zero page and console errors, passed in both runs.</p>
+
+  <div class="two">
+    <div>
+      <h3>Before, 2.11.6: the link repainted</h3>
+      <img src="shots/before-2.11.6-link.png" alt="The initiative card on 2.11.6 with the branch link in #79b8ff and focus on the Remove control after one Tab">
+      <p class="cap">2.11.6, <code>f51e7bab</code>: the link ink is the tab's <code>#79b8ff</code>, and one Tab from the name is on the Remove control, not the link the old check expected.</p>
+    </div>
+    <div>
+      <h3>After, 2.11.7: the same paint, the gate's new reading</h3>
+      <img src="shots/after-2.11.7-link.png" alt="The initiative card on 2.11.7 with the branch link in #79b8ff and the focus ring on the link after two Tabs">
+      <p class="cap">2.11.7, <code>53cc071b</code>: the pixels are the same; the gate now names the token it reads and walks name, Remove, link.</p>
+    </div>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Before, 2.11.6: the plain chip</h3>
+      <img src="shots/before-2.11.6-plain.png" alt="The no-remote worktree's plain branch chip on 2.11.6 in #7f8a9a">
+      <p class="cap">2.11.6: the plain branch is a span with no href, in the tab's dimmer ink <code>#7f8a9a</code>.</p>
+    </div>
+    <div>
+      <h3>After, 2.11.7: the same chip, the token named</h3>
+      <img src="shots/after-2.11.7-plain.png" alt="The no-remote worktree's plain branch chip on 2.11.7 in #7f8a9a">
+      <p class="cap">2.11.7: unchanged; the gate's expectation now reads <code>--tab-ink-3</code> instead of the retired <code>#6b7482</code>.</p>
+    </div>
+  </div>
+
+  <h2>Version and landing</h2>
+  <p><b>2.11.7</b> is the next free patch above landed main 2.11.6: <code>package.json</code> was bumped on the branch and the annotated tag claimed (<code>tools/version.mjs apply patch</code>), and the landing is one squash pull request, merged with <code>--admin</code>, then proved on <code>origin/main</code> by tree and by the touched file.</p>
+
+  <p class="sub">Measured at 2.11.6 (clean checkout at <code>f51e7bab</code>) and 2.11.7 (branch at <code>53cc071b</code>), 2026-12-06. The command, the failing and passing lines and the counts are quoted above; the four captures are under <code>shots/</code> and the line numbers are as the sheets stand at 2.11.7.</p>
+</main>
+</body>
+</html>
