@@ -144,7 +144,7 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
           key: rec.key,
           path: rec.path,
           name: String(row?.round?.display || row?.name || nameOf(rec.path)),
-          branch: String(row?.branch || ""),
+          branch: String(row?.branch || rec.branch || ""),
           // The branch's page on the remote, exactly as the board row carries it (decorate -> branchLink). Passed
           // through untouched - the tab draws the SAME link the chart does through public/core/branch-link.js, and a
           // tree whose row has no resolvable page gets null here, so the tab can only draw plain text.
@@ -179,10 +179,30 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
     const trees = foldTrees(init);
     const projects = foldProjects(trees);
     const treeKeys = new Set(trees.map((t) => t.key));
+    // THE ASSISTANTS THE FILING RECORDED (lib/initiatives.js `assistantsFor`, queue row 994): the owners of the queue
+    // rows filed into this initiative, whether or not their rows carry a worktree here. This is the durable half; the
+    // tree-derived list below is the other, kept so a card whose record predates the field still draws the assistants
+    // that worked its trees.
+    const stored = typeof initiatives.assistantsFor === "function" ? initiatives.assistantsFor(init.id) : [];
+    const storedById = new Map(stored.map((a) => [String(a.id), a]));
+    // The waves this initiative owns, so a row filed into one of them counts as this card's work even with no tree.
+    // Read from the wave store the lane already reads, and only ids: the lane's own fold carries the rest.
+    const waveIds = new Set(
+      (waves && typeof waves.wavesFor === "function" ? waves.wavesFor(init.id) : []).map((w) => String(w?.id ?? "")).filter(Boolean),
+    );
+    const rosterById = new Map(assistants.map((rec) => [String(rec.id), rec]));
     const people = [];
     for (const { rec, tasks } of board) {
-      const mine = tasks.filter((t) => t.worktree && treeKeys.has(normTreePath(t.worktree)));
-      if (!mine.length) continue;
+      // A RECORDED ASSISTANT'S ROWS COUNT EVEN WITH NO TREE. The first clause is the link the card has always drawn (a
+      // row on one of its trees); the second is the filing queue row 994 writes: a row that names a wave of this
+      // initiative, whose owner the record lists. A row by an assistant nobody recorded is not in `mine` on the wave
+      // alone - the read shows what a filing wrote, never a guess from the wave lane's membership.
+      const mine = tasks.filter(
+        (t) =>
+          (t.worktree && treeKeys.has(normTreePath(t.worktree))) ||
+          (storedById.has(String(rec.id)) && t.waveId && waveIds.has(String(t.waveId))),
+      );
+      if (!mine.length && !storedById.has(String(rec.id))) continue;
       const counts = { queued: 0, running: 0, ready: 0, done: 0, parked: 0 };
       let lastAt = null;
       for (const task of mine) {
@@ -204,14 +224,35 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
         tasks: mine.length,
         // THE EXACT TASKS, not a count of them. The same `mine` list the counts were taken from, one row each and
         // newest activity first, so the fold that opens under this assistant cannot disagree with the chips beside
-        // it. A task whose worktree is not one of this initiative's trees is not in `mine` at all: the link is the
-        // row's own `worktree`, never a branch name, so a task with no initiative link cannot appear under one.
+        // it. A task whose worktree is not one of this initiative's trees and whose wave is not one of its waves is not
+        // in `mine` at all: the link is the row's own `worktree` or `waveId`, never a branch name, so a task with no
+        // initiative link cannot appear under one.
         // A tree attached to two initiatives puts the SAME row under both - each initiative's document is built from
         // its own tree keys, and a queue row is one entry in each, never two within one.
         taskRows: mine
           .map((task) => taskRowOf(task, now, rowFor))
           .sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")) || Number(y.id) - Number(x.id)),
-        lastAt,
+        // The row's own clock when it has one; a recorded assistant whose only filing is on this card keeps the
+        // filing's time rather than drawing as an assistant with no stamped work at all.
+        lastAt: lastAt || storedById.get(String(rec.id))?.at || null,
+      });
+    }
+    // A RECORDED ASSISTANT WITH NO ROW THIS READ CAN SEE still draws: the queue may be unreadable, the row may have left
+    // the queue for the archive, and the card's Assistants section is a map of the work rather than a mirror of one
+    // directory. Their own time is the filing's stamp, and the row says no stamped work rather than vanishing.
+    const seenPeople = new Set(people.map((p) => String(p.id)));
+    for (const record of stored) {
+      const id = String(record.id);
+      if (seenPeople.has(id)) continue;
+      const roster = rosterById.get(id) || null;
+      people.push({
+        id,
+        name: String(roster?.name || id),
+        thread: String(roster?.threadId || ""),
+        counts: { queued: 0, running: 0, ready: 0, done: 0, parked: 0 },
+        tasks: 0,
+        taskRows: [],
+        lastAt: record.at || null,
       });
     }
     // How recently it worked on THIS initiative: newest first, a row with no clock after the ones that have one.

@@ -273,7 +273,7 @@
         what = `edited ${String(ev.detail || "the words").trim() || "the words"}`;
         break;
       case "attach":
-        what = name ? `attached ${name}` : "attached a worktree";
+        what = name ? `attached ${name}` : ev.assistant ? `recorded ${String(ev.assistant)}` : "attached a worktree";
         break;
       case "detach":
         what = name ? `removed ${name}` : "removed a worktree";

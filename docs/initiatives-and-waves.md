@@ -28,7 +28,7 @@ Attached trees are subject membership. A tree is in the list because its subject
 
 Waves are plans. A wave is an ordered, gated group of TASKS inside one initiative. It never owns a tree, never stores a member list, and never stores its state: the members are exactly the tasks whose own waveId names that wave, from any project, and the state is folded from those members plus one live read of the wave's gates on every read (lib/waves.js). A task with no waveId is in no wave at all; it is never defaulted into the first one. No wave record lists its members, so there is nothing to keep in sync when a card moves.
 
-The two lists meet only in the read. The initiative's assistants strip counts a task when the task's worktree is one of the attached trees (routes/initiatives-read.js). The wave lane counts a task when the task names the wave, whatever its worktree. That is why a wave can show a task from a tree the initiative does not list, and why attaching a tree puts no task in any wave: the writes are independent, and neither route checks the other list.
+The two lists meet only in the read. The initiative's assistants strip counts a task in two cases: the task's worktree is one of the attached trees, or the task names one of this initiative's waves and its owner is an assistant the initiative has recorded (routes/initiatives-read.js). A filing records that owner on the initiative itself, so a task with no worktree of its own still lists under the assistant who owns it. The wave lane counts a task when the task names the wave, whatever its worktree. That is why a wave can show a task from a tree the initiative does not list, and why attaching a tree puts no task in any wave: the writes are independent, and neither route checks the other list.
 
 ## What a wave's state is
 
@@ -52,7 +52,7 @@ A wave member's key is `<task id>@<tree>`, from waveMemberKey in lib/wave-views.
 
 ## Filing a card, and carding a done row after the fact
 
-Filing a card is one edit on the task row: POST /api/assistant/queue {action:"edit", id, wave}. Membership is the task's own waveId, so that edit is the one door a card joins a wave through. An absent wave field leaves the row where it is; null or an empty string takes it out; there is no separate move and no default wave. An id the wave store does not hold is written verbatim, and the card stays in no wave's member list until the record exists; the row still names it.
+Filing a card is one edit on the task row: POST /api/assistant/queue {action:"edit", id, wave}. Membership is the task's own waveId, so that edit is the one door a card joins a wave through. An absent wave field leaves the row where it is; null or an empty string takes it out; there is no separate move and no default wave. An id the wave store does not hold is written verbatim, and the card stays in no wave's member list until the record exists; the row still names it. The same edit files the card on that wave's initiative: the row's worktree joins the card's Projects section, and the row's owner assistant joins its Assistants section even when the row has no worktree. Re-filing the same pair writes nothing a second time.
 
 Worked example, carding a done row after the fact. Assume row 712 in your own queue is done and carries no waveId: the work landed before anyone planned it, and re-running it would be wrong. Membership is a field, not a state, so the row can still join a wave now.
 

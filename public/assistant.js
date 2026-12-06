@@ -5002,7 +5002,7 @@
         <button type="button" class="init-mini init-pin${pinned ? " is-pinned" : ""}" data-init-pin="${esc(init.id)}" aria-pressed="${pinned ? "true" : "false"}"${blocked ? " disabled" : ""} title="${esc(pinned ? "take the pin off - the card returns to the place it held in the list, and its arrows work again" : "pin this initiative - it draws above the other cards, keeps the order the pins were made in, and never reorders")}">${pinned ? "Unpin" : "Pin"}</button>
         <span class="chip" title="${init.projectCount} project${init.projectCount === 1 ? "" : "s"} this initiative spans">${init.projectCount} project${init.projectCount === 1 ? "" : "s"}</span>
         <span class="chip" title="${init.treeCount} worktree${init.treeCount === 1 ? "" : "s"} behind this piece of work">${init.treeCount} worktree${init.treeCount === 1 ? "" : "s"}</span>
-        <span class="chip" title="${init.assistantCount} assistant${init.assistantCount === 1 ? "" : "s"} have worked on this initiative's worktrees">${init.assistantCount} assistant${init.assistantCount === 1 ? "" : "s"}</span>
+        <span class="chip" title="${init.assistantCount} assistant${init.assistantCount === 1 ? "" : "s"} have worked on this initiative">${init.assistantCount} assistant${init.assistantCount === 1 ? "" : "s"}</span>
         ${linkChip ? `<span class="chip init-linkcount${linkChip.zero ? " is-zero" : ""}" data-init-linkcount="${esc(init.id)}" title="${esc(linkChip.title)}">${esc(linkChip.text)}</span>` : ""}
         ${statusHtml}
         ${initTagChipsHtml(init, open)}
@@ -5048,7 +5048,7 @@
           <span class="init-caret" aria-hidden="true">${assistantsOpen ? "▾" : "▸"}</span>
           <span class="init-proj-name">Assistants</span>
           <span class="chip${assistants.length ? "" : " is-zero"}" data-init-assist-count>${assistants.length}</span>
-          <span class="as-hint init-foldmeta">${assistants.length ? "who has worked this initiative's trees" : "no assistant has worked these trees yet"}</span>
+          <span class="as-hint init-foldmeta">${assistants.length ? "who has worked this initiative - recorded when a task is filed on it" : "no assistant has worked this initiative yet"}</span>
         </button>
         ${assistHtml}
       </section>
