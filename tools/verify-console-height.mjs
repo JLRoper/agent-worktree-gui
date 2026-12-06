@@ -5,8 +5,9 @@
 //   node tools/verify-console-height.mjs
 //   node tools/verify-console-height.mjs --keep     # leave the sandbox behind for inspection
 //
-// WHAT THIS GUARDS. `.job-out` is a browser-resized box (`resize: vertical` under a max-height, public/console.css) and the
-// size the reader gave it lives in ONE place: that node's inline style. Measured on 0.48.2
+// WHAT THIS GUARDS. `.job-out` is a console the reader resizes by its bottom-right corner (the `.out-grip` band in
+// public/core/console-grip.js; the sheet's max-height is the cap it sits on until then), and the size the reader gave
+// it lives in ONE place: that node's inline `--out-h`. Measured on 0.48.2
 // (C:/CodeReviews/agent-worktree-gui/resize/rebuild.md): four rebuild triggers carried the node and held the dragged
 // height to the pixel (420 -> 420, 490 -> 490, 400 -> 400), and EIGHT threw it away - a status change (490 -> 320), a new
 // turn (the box gone, then 320 on unfold), a fold (421 -> 121.5, the content height), a project collapse (420 -> 69.8), a
@@ -24,8 +25,8 @@
 //   driven    a throwaway panel of this checkout (tools/panel-testkit.mjs: spare port, own PANEL_CONFIG / HERMES_HOME /
 //             jobs store, assistant off) holding a real project with a real worktree, so one card is drawn in a worktree
 //             row (cap 320 px) and one in the unattached workspace (cap 230 px)
-//   driven    the drag itself: a trusted CDP pointer on the console's own bottom-right corner, so Chromium's native
-//             `resize: vertical` machinery does the work - the same gesture tools/verify-console-resize.mjs gates
+//   driven    the drag itself: a trusted CDP pointer on the console's own bottom-right corner grip, which is the
+//             gesture public/core/console-grip.js owns - the same one tools/verify-console-corner-drag.mjs gates
 //   driven    every trigger the measurement lost the height to, through the page's own functions and controls: a status
 //             change as two updateJob() frames (the call a `job` frame makes), a NEW TURN as a reply posted to the panel
 //             (a stub gateway plays the run, so the turn is the panel's own - not a fabricated one the next snapshot would
@@ -228,7 +229,14 @@ const measure = (page, out) =>
 // roughly a third of the way down the window and the band has the room the drag needs.
 async function show(page, thread, out) {
   await page.evaluate((o) => {
-    document.querySelector(`pre[data-out="${o}"]`)?.scrollIntoView({ block: "center" });
+    // INLINE: "end" IS PART OF THIS. A card drawn in a worktree row lives in the board's own sideways scroller
+    // (`.wt-scroll`, public/board/columns.js fitTarget): when the columns' floors are wider than the card - 1522px of
+    // floors in a 1326px scroller at this gate's 1440px window - the console's right edge is drawn past the viewport
+    // and its corner grip cannot be hit at all (`elementFromPoint` answers null there, and the press landed on
+    // nothing). Centring the block alone leaves the corner clipped, so the console is brought to the scroller's END
+    // edge, which is where a reader who means to take its corner scrolls the board. A page with no sideways scroller
+    // ignores the inline half.
+    document.querySelector(`pre[data-out="${o}"]`)?.scrollIntoView({ block: "center", inline: "end" });
   }, out);
   // The board corrects the reader's position for a few frames after a scroll (its anchor repick, then the observer's
   // answer to it). A press taken inside that window presses a card the correction is about to move, which is
@@ -402,8 +410,19 @@ function report(label, before, after, { want = ARM } = {}) {
     `inlineMax=${JSON.stringify(after.inlineMax)} max=${after.max}`);
 }
 
-// A fold press rebuilds the card, but a collapsed card still carries its console markup (hidden by the sheet), so the fold
-// is proved by the page's own state and by a NEW node, and the height is read after the press that unfolds it again.
+// A fold press rebuilds the CARD, and the rebuilt card CARRIES the unchanged turn node (board/conversation.js
+// carryUnchangedTurns: equal `data-drawn` hashes, one move in one task), so the console - its grip and its inline
+// height with it - is not replaced by a fold. The two checks below used to require a REPLACED console and failed on
+// every tree that has the carry:
+//
+//   fold: folding rebuilt the card, console markup and all
+//   workspace fold: folding rebuilt the card, console markup and all
+//
+// The case's subject is the height, not the node: a fold that threw the dragged size away is the regression (the box
+// coming back on its 320px cap, or at its content height), and it is caught just the same whether the console was
+// carried or rebuilt and restored from `state.outHeights`. The folded console is hidden by the sheet, so its drawn
+// height reads 0 while folded and the promise is read off the inline height it still owns; the press that unfolds it
+// is where the drawn height, the lifted cap and the 420px are asserted.
 async function foldCycle(page, label, thread, out) {
   const before = await armed(page, thread, out);
   if (!before) return check(false, `${label}: the console was on the page to fold`);
@@ -411,12 +430,14 @@ async function foldCycle(page, label, thread, out) {
   const folded = await page.evaluate((t) => state.collapsedJobs.has(t), thread);
   check(folded, `${label}: the press on the card's head folded it`);
   const hidden = await measure(page, out);
-  check(Boolean(hidden) && hidden.uid !== before.uid, `${label}: folding rebuilt the card, console markup and all`,
-    `uid ${before.uid} -> ${hidden ? hidden.uid || "(fresh)" : "(gone)"}`);
+  check(Boolean(hidden) && hidden.inlineH === `${ARM}px`, `${label}: folding keeps the height the reader dragged it to`,
+    `uid ${before.uid} -> ${hidden ? hidden.uid || "(fresh)" : "(gone)"}, inlineH=${JSON.stringify(hidden ? hidden.inlineH : "")}`);
   await pressCardHead(page, thread);
+  const opened = await measure(page, out);
   const open = await page.evaluate((t) => !state.collapsedJobs.has(t), thread);
-  check(open, `${label}: pressing it again unfolded it`);
-  report(label, before, await measure(page, out));
+  check(open && Boolean(opened) && near(opened.h, ARM) && opened.inlineH === `${ARM}px` && opened.max === "none",
+    `${label}: pressing it again unfolded it at that height, cap lifted`,
+    `open=${open} h=${opened ? opened.h : "?"} inlineH=${JSON.stringify(opened ? opened.inlineH : "")} max=${opened ? opened.max : "?"}`);
 }
 
 async function main() {

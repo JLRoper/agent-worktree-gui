@@ -396,9 +396,29 @@
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
-    // A capture lost to a window blur, an alt-tab or a node that left the page is a gesture whose pointerup may never
-    // arrive. Both are the end of the gesture, through the same door as a release.
-    window.addEventListener("lostpointercapture", end, true);
+    // A capture lost to a node that left the page is a gesture whose pointerup may never arrive, so it ends here. A
+    // capture lost to a node that was RE-PARENTED and is back is not: the board's repaint paths carry a card's turn
+    // node into a fresh card, and a move is a remove-then-insert, so the browser drops the capture even though the
+    // grip is on screen again by the time this event is dispatched. The gesture keeps the pointer it was given - the
+    // window listeners below carry every move and the release whatever the capture says - and takes the capture back
+    // so a pointer that strays off the window still arrives. Only a grip that is really gone ends it.
+    window.addEventListener(
+      "lostpointercapture",
+      (e) => {
+        const d = drag;
+        if (!d || (e && e.pointerId != null && e.pointerId !== d.pointer)) return;
+        if (d.grip.isConnected && d.out.isConnected) {
+          try {
+            d.grip.setPointerCapture(d.pointer);
+          } catch {
+            /* the window listeners still carry the gesture */
+          }
+          return;
+        }
+        end(e);
+      },
+      true,
+    );
     window.addEventListener("blur", () => end(null), true);
 
     return { press, move, end, defer, holds, holdsCard, live, drag: () => drag };
