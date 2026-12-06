@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.11.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.11.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-987 releases from v0.1.0 (2026-10-20) to v2.11.3 (2026-12-05), 3441 commits between the tags. Every release is anchored by an
+988 releases from v0.1.0 (2026-10-20) to v2.11.4 (2026-12-05), 3443 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.11.4 — 2026-12-05 · 2 commits
+
+[`c0deeb9`](https://github.com/JLRoper/agent-worktree-gui/commit/c0deeb9f3614ee897d967f03b75c52101f1076b6) · [compare v2.11.3...v2.11.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.11.3...v2.11.4)
+
+### Docs & tests
+
+- docs: render the changelog - 987 releases ([`ae2cc78`](https://github.com/JLRoper/agent-worktree-gui/commit/ae2cc78b9f1cd4b77198df2512976230b8228b11))
+
+### Other
+
+- Row 980 T1.2: every board header keeps its label, and the card scrolls (#1161) ([`c0deeb9`](https://github.com/JLRoper/agent-worktree-gui/commit/c0deeb9f3614ee897d967f03b75c52101f1076b6))
 
 ## v2.11.3 — 2026-12-05 · 2 commits
 
