@@ -25,7 +25,10 @@
   --line: #262c37;
   --text: #e6e9ef;
   --dim: #9aa4b2;
-  --dimmer: #6b7482;
+  /* The path and helper ink. 8a94a6 clears 4.5:1 against every resting surface in this palette (its worst pair is
+     5.09:1 on the footer's code background), which is the floor the 2.6.3 audit's T1.3 set for paths and helper
+     lines; the old 6b7482 read 3.35:1 on --panel-2. */
+  --dimmer: #8a94a6;
   --green: #2ea043;
   --green-bg: #12261a;
   --red: #e5534b;

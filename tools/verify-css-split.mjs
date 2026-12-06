@@ -545,6 +545,49 @@ const ACCEPTED_EDITS = [
     now: "flex:none;align-self:center;font-size:9px;line-height:1.3;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
     by: "2.11.1, row 978 - the queue title on its own line",
   },
+  {
+    // ROW 978 also gave the fold's own summary a line height and a no-wrap, so the fold reads on the meta line at
+    // 9.5px instead of wrapping inside it. Landed at 2.11.1 without an allowance on this half; this is its receipt.
+    sel: ".as-qpane .as-task-more>summary",
+    was: "width:fit-content;cursor:pointer;padding:0;font-size:9.5px;color:var(--dimmer);user-select:none;",
+    now: "width:fit-content;cursor:pointer;padding:0;font-size:9.5px;line-height:1.45;color:var(--dimmer);user-select:none;white-space:nowrap;",
+    by: "2.11.1, row 978 - the queue row's meta line holds the fold",
+  },
+  {
+    // ROW 982 (the 2.6.3 audit's T1.3) moved the path and the helper ink from #6b7482 to #8a94a6, put the path and
+    // the footer line at 12.5px, darkened the deliverables badge to #2f7d54 and lifted a themed project's path from
+    // 25% 60% to 25% 66% so every hue clears 4.5:1. Five rules the split already carried; each `now` is the rule as
+    // the landing left it, the pin was re-measured with the same row, and tools/measure-contrast.mjs reports the
+    // ratios from the rendered page.
+    sel: ":root",
+    was: "--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#6b7482;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,\"SF Mono\",Menlo,Consolas,\"Liberation Mono\",\"Segoe UI Emoji\",\"Apple Color Emoji\",\"Noto Color Emoji\",monospace;--ui:system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;",
+    now: "--bg:#0f1115;--panel:#161a21;--panel-2:#1b2029;--surface:#12161d;--card:#151a22;--console:#0c0f14;--hover:#1a2029;--band:#171d27;--line:#262c37;--text:#e6e9ef;--dim:#9aa4b2;--dimmer:#8a94a6;--green:#2ea043;--green-bg:#12261a;--red:#e5534b;--red-bg:#2a1618;--amber:#d29922;--amber-bg:#2a2312;--blue:#4a90d9;--blue-bg:#141f2c;--violet:#a371f7;--violet-bg:#1e1730;--mono:ui-monospace,SFMono-Regular,\"SF Mono\",Menlo,Consolas,\"Liberation Mono\",\"Segoe UI Emoji\",\"Apple Color Emoji\",\"Noto Color Emoji\",monospace;--ui:system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;--term:var(--mono);--term-size:11.5px;--term-weight:400;",
+    by: "2.11.6, row 982 - the path ink at #8a94a6",
+  },
+  {
+    sel: ".project-head .path",
+    was: "color:var(--dimmer);font-size:12px;font-family:var(--mono);",
+    now: "color:var(--dimmer);font-size:12.5px;font-family:var(--mono);",
+    by: "2.11.6, row 982 - the path on one size a reader can read",
+  },
+  {
+    sel: "section.project.has-hue>.project-head[data-toggle-project] .path",
+    was: "color:hsl(var(--proj-hue) 25% 60%);",
+    now: "color:hsl(var(--proj-hue) 25% 66%);",
+    by: "2.11.6, row 982 - the themed path clears 4.5:1 for every hue",
+  },
+  {
+    sel: ".foot",
+    was: "display:flex;flex-direction:column;gap:4px;padding:12px 16px 26px;color:var(--dimmer);font-size:11.5px;border-top:1px solid var(--line);",
+    now: "display:flex;flex-direction:column;gap:4px;padding:12px 16px 26px;color:var(--dimmer);font-size:12.5px;border-top:1px solid var(--line);",
+    by: "2.11.6, row 982 - the helper line at 12.5px",
+  },
+  {
+    sel: "#deliver-badge",
+    was: "display:inline-block;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#3f9d6b;color:#fff;cursor:pointer;font:700 10.5px/17px var(--ui);text-align:center;box-shadow:0 0 0 1px #3f9d6b55;",
+    now: "display:inline-block;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#2f7d54;color:#fff;cursor:pointer;font:700 10.5px/17px var(--ui);text-align:center;box-shadow:0 0 0 1px #2f7d5455;",
+    by: "2.11.6, row 982 - the badge fill at 5.02:1",
+  },
 ];
 
 // REMOVALS that landed AFTER the split and are accepted by name, with the landing that made them. A rule a later
@@ -726,6 +769,16 @@ const ACCEPTED_REMOVALS = [
     sel: ".queue-text",
     decls: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;",
     by: "2.6.1, row 966 - the queue list's three dead rules are removed",
+  },
+  {
+    // ROW 978 moved the fold onto the meta line: the old `.as-qpane .as-task-more` rule placed a fold directly under
+    // the head, and the meta-line drawing carries the same element as `.as-qpane .as-task-meta-line .as-task-more`
+    // instead (public/queue.css:182). The old selector left the sheet with no writer naming it, so this is the origin
+    // half's receipt for the rule 2.11.1 dropped: the gate was already reading it as lost on landed main when this row
+    // ran, and a lost rule is the word the gate also uses for an accident.
+    sel: ".as-qpane .as-task-more",
+    decls: "margin:1px 0 0 18px;",
+    by: "2.11.1, row 978 - the queue row's meta line holds the fold",
   },
 ];
 
