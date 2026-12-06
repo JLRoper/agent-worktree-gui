@@ -36,8 +36,10 @@
 //   the row cut                 the read cache and the one line a refused drop leaves, the sequence and in-flight
 //                               records, the job map, the open-picker record, the window's constants and helpers, the
 //                               head's own pieces (queueMark, queueStateName, queueStateTitle, queueLaneChip,
-//                               queueHoldBadge, queueQuestionChip, queueAgentHtml) and queueProjectName - all read
+//                               queueHoldBadge, queueQuestionChip, queueAgentHtml) - all read
 //                               back from public/board/queue-row.js under the spellings they had in the one closure.
+//                               (queueProjectName stays in that cut: the agent line is its caller since queue row 1016
+//                               took the project word off the meta row.)
 //   the drag cut, one question  `dragLive()`: is a gesture live? A repaint while one is would take the card out from
 //                               under the pointer. It is asked through `deps.later` because the drag cut is built
 //                               after this one, and it is the only line of moved code whose text changed.
@@ -63,7 +65,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   const {
     queueCache, queueSeq, queueInflight, qmoveOpen, queueJobs, queueDropNotes, QUEUE_FIRST, QUEUE_MORE,
     queueSorted, queueWindowRows, queueWindowOf, queueStampOf, queueMark, queueStateName, queueStateTitle,
-    queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip, queueProjectName, queueAgentHtml,
+    queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip, queueAgentHtml,
   } = row;
 
   // ---- the queue sub-tab ------------------------------------------------------------------------
@@ -303,13 +305,17 @@ window.WMApp.queueDetail = function queueDetail(deps) {
       </div>`;
     }
     // ---- the full card: the queue pane's own row --------------------------------------------------
-    // The one line that answers WHERE: the project and the PR. FIRST, because the one word that says where the work
-    // is must never wrap off the bottom of a card.
+    // THE META ROW IS THE LANDING AND THE CHIPS, NOT THE PROJECT (queue row 1016). `project <name>` used to lead this
+    // line, and at a 480px float that one word pushed the budget, the initiative and the pipeline chips onto a second
+    // meta line: the audit-shaped row measured 125px against the 110px cap T1.1 and R1.1b settled at 109. The project
+    // is already named twice on the card, so the word was the one fact the row could give up - the fold's tree
+    // sub-row carries it in the worktree path, and an agent line leads with `project:branch` (queueProjectName still
+    // derives it for that line). What stays here is what the state word cannot say: the tree's landing (its PR) and
+    // the three chips, which now share one line.
     const meta = [];
-    const project = queueProjectName(t);
-    if (project) meta.push(`project ${esc(project)}`);
-    if (t.row?.pr?.number) meta.push(`PR #${esc(String(t.row.pr.number))} ${esc(t.row.pr.state || "")}`.trim());
-    else if (t.row?.verdict) meta.push(`PR ${esc(t.row.verdict)}`);
+    if (t.row?.pr?.number) meta.push(`PR #${String(t.row.pr.number)} ${String(t.row.pr.state || "")}`.trim());
+    else if (t.row?.verdict) meta.push(`PR ${String(t.row.verdict)}`);
+    const metaText = meta.join(" · ");
     // The second read, folded: the tree (usually a long path), the files, the attempts and the task's own detail.
     const fold = [];
     // WHY THIS ROW IS QUEUED AGAIN, folded (queue row 1002). A run-ended reason used to print as its own note line
@@ -417,11 +423,12 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         ? `<details class="as-task-more"><summary title="${queuedReason ? "why this row is queued, the tree, the files, the attempts and the detail - folded so the row reads as one line" : "the tree, the files, the attempts and the detail - folded so the row reads as one line"}">${foldBits.join(" · ") || "more"}</summary><div class="as-task-more-body">${reasonHtml}${fold.join(`<span class="as-task-sep">·</span>`)}</div></details>`
         : "";
     // THE META LINE carries every fact the state word cannot say: the ready wait and its distance behind main, the row
-    // it waits on, a hold, a question, the tree's own status (the project and its PR), the run budget, the task's
-    // initiative and its pipeline. The disclosure that folds the reason, tree, files, attempts and detail is the
-    // card's LAST row instead: a control that opens history reads best after the facts, not between them.
+    // it waits on, a hold, a question, the tree's own landing (its PR), the run budget, the task's initiative and its
+    // pipeline. The project word left it for the tree sub-row and the agent line (queue row 1016), so the three chips
+    // now share the one line. The disclosure that folds the reason, tree, files, attempts and detail is the card's
+    // LAST row instead: a control that opens history reads best after the facts, not between them.
     const metaLine = `<div class="as-task-meta-line">${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
-      meta.length && !anyWhere ? `<span class="as-task-meta" data-as-qtree>${meta.join(" · ")}</span>` : ""
+      metaText && !anyWhere ? `<span class="as-task-meta" data-as-qtree title="${esc(metaText)}">${esc(metaText)}</span>` : ""
     }<span class="as-task-chips">${queueBudgetChip(t)}<span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></span></div>`;
     // Somebody else filed this row (null for the ordinary case), drawn on its own small line below.
     const filedBy = queueFiledBy(t, id);

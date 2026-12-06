@@ -271,7 +271,10 @@ function measureInPage() {
       };
     };
     // T1.1 (queue row 978): the meta is its own line under the title, not a span on the facts line any more.
+    // QUEUE ROW 1016: the `.as-task-meta` SPAN is the tree's landing (a PR) only - the project word left it - so the
+    // LINE is measured separately: a card whose threads carry no PR draws the chips and no span at all.
     const meta = card.querySelector(".as-task-meta");
+    const metaLine = card.querySelector(".as-task-meta-line");
     const title = card.querySelector(".as-task-title");
     // The pipeline chip: it rides the meta line's chip group now (queue row 1009), above the facts line.
     const pipeline = card.querySelector(".as-task-pipeline");
@@ -284,6 +287,7 @@ function measureInPage() {
       facts: rect(facts),
       agents: agents.map(agentBox),
       meta: meta ? rect(meta) : null,
+      metaLine: metaLine ? rect(metaLine) : null,
       title: title ? rect(title) : null,
       pipeline: pipeline ? { ...rect(pipeline), parentIsChips: Boolean(pipeline.parentElement?.classList.contains("as-task-chips")), inMeta: Boolean(pipeline.closest(".as-task-meta-line")), aboveFacts: pipeline.getBoundingClientRect().top <= facts.getBoundingClientRect().top + 0.5, kids: [...pipeline.children].map((ch) => ({ cls: String(ch.className), h: ch.getBoundingClientRect().height, w: ch.getBoundingClientRect().width })) } : null,
       pipelineInFacts: Boolean(pipelineInFacts),
@@ -378,12 +382,23 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
       `${round(a.width)} / ${round(b.width)} vs facts ${round(two.facts.width)}`,
     );
     check(Math.abs(a.left - two.facts.left) <= 0.5, "no horizontal indent on the agent block", `${round(a.left)} vs ${round(two.facts.left)}`);
-    check(Boolean(two.meta), "the meta line is on the two-thread card");
-    if (two.meta) {
-      check(two.meta.bottom <= two.facts.top + 0.5, "the meta line draws above the agents", `meta bottom ${round(two.meta.bottom)}, facts top ${round(two.facts.top)}`);
-      check(two.meta.bottom <= b.top + 0.5, "the meta text is not on the agents' line", `${round(two.meta.bottom)} <= ${round(b.top)}`);
-      check(/project agent-worktree-gui/.test(two.metaText), "the meta line still names the project", JSON.stringify(two.metaText));
-      check(Boolean(two.title) && Math.abs(two.meta.left - two.title.left) <= 0.5, "the meta keeps the title's own left edge", `${round(two.meta.left)} vs title ${two.title ? round(two.title.left) : "none"}`);
+    // QUEUE ROW 1016: the meta SPAN carries only the tree's landing, never the project word. This card's row records
+    // a verdict, so the span draws `PR UNMERGED (2 commits)`; the project leads each agent line as `project:branch`.
+    // The LINE is measured for the placement claims, because it still draws the chips on every card.
+    check(
+      two.meta !== null && /^PR\b/.test(two.metaText) && !/\bproject\s/i.test(two.metaText),
+      "the meta span carries the landing and no project word on the two-thread card",
+      two.meta ? JSON.stringify(two.metaText) : "absent",
+    );
+    check(
+      two.agents.length === 2 && two.agents.every((a) => /^agent-worktree-gui:/.test(a.thread || "")),
+      "…and the project is named on each agent line instead",
+      JSON.stringify(two.agents.map((a) => a.thread)),
+    );
+    if (two.metaLine) {
+      check(two.metaLine.bottom <= two.facts.top + 0.5, "the meta line draws above the agents", `meta bottom ${round(two.metaLine.bottom)}, facts top ${round(two.facts.top)}`);
+      check(two.metaLine.bottom <= b.top + 0.5, "the meta line is not on the agents' line", `${round(two.metaLine.bottom)} <= ${round(b.top)}`);
+      check(Boolean(two.title) && Math.abs(two.metaLine.left - two.title.left) <= 0.5, "the meta keeps the title's own left edge", `${round(two.metaLine.left)} vs title ${two.title ? round(two.title.left) : "none"}`);
     }
     check(
       Boolean(two.block) && two.block.parentIsFacts && !two.block.isFacts,
@@ -520,7 +535,7 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     const [a, b, c] = three.agents;
     check(Math.abs(a.left - b.left) <= 0.5 && Math.abs(a.left - c.left) <= 0.5, "three agents share one left edge", `${round(a.left)} / ${round(b.left)} / ${round(c.left)}`);
     check(b.top - a.top >= a.height - 0.5 && c.top - b.top >= b.height - 0.5, "the third agent stacks under the second", `tops ${round(a.top)} / ${round(b.top)} / ${round(c.top)}`);
-    check(Boolean(three.meta) && three.meta.bottom <= three.facts.top + 0.5, "the meta line draws above the three agents", three.meta ? `meta bottom ${round(three.meta.bottom)}, facts top ${round(three.facts.top)}` : "no meta");
+    check(Boolean(three.metaLine) && three.metaLine.bottom <= three.facts.top + 0.5, "the meta line draws above the three agents", three.metaLine ? `meta bottom ${round(three.metaLine.bottom)}, facts top ${round(three.facts.top)}` : "no meta line");
     check(
       Math.abs(three.agents[0].top - three.card.top - (two.agents[0].top - two.card.top)) <= 0.5,
       "the first agent starts on the card's own line in both cards",
@@ -537,11 +552,12 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     check(Math.abs(a.height - two.agents[0].height) <= 0.5, "the single agent's row is the same height as before (one line)", `${round(a.height)} vs ${round(two.agents[0].height)}`);
     check(a.width < one.facts.width - 10, "the single agent keeps its natural width, not a stretched one", `${round(a.width)} of ${round(one.facts.width)}`);
     // Since T1.1 the meta is its own line ABOVE the facts block, on every card: the single agent's meta does not
-    // share its line any more (that shared line was the width the title lost).
+    // share its line any more (that shared line was the width the title lost). Measured on the LINE, not the span:
+    // since queue row 1016 the span is only the landing and this card's threads record no PR.
     check(
-      Boolean(one.meta) && one.meta.bottom <= one.facts.top + 0.5,
+      Boolean(one.metaLine) && one.metaLine.bottom <= one.facts.top + 0.5,
       "the single agent's meta line draws above the facts block",
-      one.meta ? `meta bottom ${round(one.meta.bottom)}, facts top ${round(one.facts.top)}` : "no meta",
+      one.metaLine ? `meta bottom ${round(one.metaLine.bottom)}, facts top ${round(one.facts.top)}` : "no meta line",
     );
   }
 

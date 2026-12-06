@@ -14,14 +14,16 @@
 //      with the text overflowing it (a short title that happens to fit is not the claim);
 //   3. at a 480px float the title's clientWidth is at least 240px, and the budget chip does not overlap it - the
 //      budget sits on the meta line, below the title's last line;
-//   4. the meta line carries what left the head: this row's ready chip, waiting-on chip and budget, plus the tree
-//      status (the project and the PR) as one labelled fact, and the task's initiative and pipeline chips after the
-//      budget in that order (queue row 1009);
+//   4. the meta line carries what left the head: this row's ready chip, waiting-on chip and budget, plus the tree's
+//      landing (its PR) as one labelled fact, and the task's initiative and pipeline chips after the budget in that
+//      order (queue row 1009). The PROJECT WORD is NOT on it any more (queue row 1016): the fold's tree sub-row names
+//      the project, and budget, initiative and pipeline share ONE line;
 //   5. the row stays within the new measured floor at 480px, on the AUDIT'S OWN SHAPE - the same 106-character title
-//      the 2.6.3 audit measured, with the run-ended note and the tree, the files and the detail folded. The swap
-//      itself is height-neutral (the chips take the line the pipeline-only row gave up) and measures 109px without a
-//      fold; the disclosure the reader moved to the bottom adds that line, so the audit shape reads 125px, 15px over
-//      the 109px T1.1/R1.1b cap. The plain row and the finished row are asserted too, so the move cannot drift;
+//      the 2.6.3 audit measured, with the run-ended note and the tree, the files and the detail folded. The project
+//      word was the whole second meta line, so the audit shape lands at 106px (19px below the 125px it read at 2.11.8)
+//      and the plain row at 90px: the audit shape is the plain row plus the disclosure's one line. The three chips are
+//      the same 14px pill, on one 14px line. The plain row and the finished row are asserted too, so the move cannot
+//      drift;
 //   6. the queued row's own reason is not a line of its own: it is the fold's first line, the fold summary is the
 //      card's LAST row and says `reason`, and a real press on that summary opens the fold instead of the console - the
 //      press the disclosure's move inside the opener had to keep;
@@ -253,13 +255,15 @@ try {
             budgetParent: budget?.parentElement?.className || "",
             budgetInChips: Boolean(budget && budget.closest(".as-task-chips")),
             metaText: (meta?.textContent || "").replace(/\s+/g, " ").trim(),
+            metaH: meta ? Math.round(meta.getBoundingClientRect().height) : null,
+            metaHasProject: /(^|\s)project\s/i.test((meta?.textContent || "").replace(/\s+/g, " ")),
             metaHasBudget: Boolean(meta && meta.querySelector(".as-task-budget")),
             metaHasInit: Boolean(meta && meta.querySelector(".as-task-inits .as-task-init")),
             metaHasPipe: Boolean(meta && meta.querySelector(".as-task-pipeline .as-task-pipe")),
             metaOrder: (() => {
               const at = (n) => {
                 const b = n ? n.getBoundingClientRect() : null;
-                return b ? { x: Math.round(b.left), y: Math.round(b.top) } : null;
+                return b ? { x: Math.round(b.left), y: Math.round(b.top), h: Math.round(b.height) } : null;
               };
               return {
                 budget: at(budget),
@@ -280,6 +284,7 @@ try {
             draggable: el.classList.contains("is-draggable"),
             fold: fold ? { summary: (fold.querySelector("summary")?.textContent || "").trim(), open: fold.hasAttribute("open"), parent: fold.parentElement?.className || "" } : null,
             foldLast: Boolean(fold && body && body.lastElementChild === fold),
+            foldTree: (fold?.querySelector(".as-task-more-body")?.textContent || "").replace(/\s+/g, " ").trim(),
             foldReason: (fold?.querySelector(".as-task-more-body .as-task-reason")?.textContent || "").trim(),
             note: (el.querySelector(".as-task-note")?.textContent || "").replace(/\s+/g, " ").trim(),
             glyphs: [...el.querySelectorAll(".as-task-actions [data-as-qact]")].map((b) => b.dataset.asQact),
@@ -310,7 +315,10 @@ try {
       ok("at the 480px float the title gets at least 240px", wide.titleClient >= 240, `${wide.titleClient}px`);
       ok("the budget does not compete with the title: it sits below the title's last line", wide.budgetTop !== null && wide.titleBottom !== null && wide.budgetTop >= wide.titleBottom - 0.5, `budget top ${wide.budgetTop} vs title bottom ${wide.titleBottom}`);
       ok("the budget has left the head and rides the meta line's chip group", wide.budgetInHead === false && wide.metaHasBudget === true && wide.budgetInChips === true, `parent ${wide.budgetParent}`);
-      ok("the meta line carries the tree status: the project and its PR", wide.metaHasTree && /project agent-worktree-gui/.test(wide.metaTreeText), wide.metaTreeText);
+      // QUEUE ROW 1016: the project word is off the meta row. The tree sub-row in the fold names the project, and the
+      // span keeps only the landing, so the three chips share one line instead of being pushed onto a second one.
+      ok("the meta line no longer says `project <name>`", wide.metaHasProject === false, wide.metaText);
+      ok("the fold's tree sub-row still names the project", /tree .*agent-worktree-gui/.test(wide.foldTree), wide.foldTree);
       // QUEUE ROW 1009: the initiative and pipeline chips joined the budget on the meta row, in that order.
       ok("the meta line carries the initiative and the pipeline chip", wide.metaHasInit === true && wide.metaHasPipe === true, JSON.stringify({ init: wide.metaHasInit, pipe: wide.metaHasPipe }));
       ok(
@@ -322,13 +330,27 @@ try {
           wide.metaOrder.init.y <= wide.metaOrder.pipe.y + 1,
         JSON.stringify(wide.metaOrder),
       );
+      ok(
+        "…all THREE on ONE line: budget, initiative and pipeline share a top edge",
+        Boolean(wide.metaOrder?.budget && wide.metaOrder?.init && wide.metaOrder?.pipe) &&
+          Math.max(wide.metaOrder.budget.y, wide.metaOrder.init.y, wide.metaOrder.pipe.y) -
+            Math.min(wide.metaOrder.budget.y, wide.metaOrder.init.y, wide.metaOrder.pipe.y) <= 1,
+        JSON.stringify(wide.metaOrder),
+      );
+      ok(
+        "…and each of the three is the same 14px pill, so the line is one 14px line",
+        Boolean(wide.metaOrder?.budget && wide.metaOrder?.init && wide.metaOrder?.pipe) &&
+          [wide.metaOrder.budget.h, wide.metaOrder.init.h, wide.metaOrder.pipe.h].every((h) => h === 14),
+        JSON.stringify([wide.metaOrder?.budget?.h, wide.metaOrder?.init?.h, wide.metaOrder?.pipe?.h]),
+      );
+      ok("…and the meta row itself is that one 14px line", wide.metaH === 14, `${wide.metaH}px`);
       ok("…and the old pipeline-only row is not drawn any more", wide.oldPipelineRow === 0, `${wide.oldPipelineRow} row(s)`);
-      // THE AUDIT'S SHAPE (queue row 1002), RE-MEASURED FOR ROW 1009. The swap itself is height-neutral: the chips take
-      // a second line on the 296px body, and the pipeline-only row they came from is gone - a line in, a line out. The
-      // disclosure is what costs: it is the card's last row now, so its closed summary is a line the reader asked for.
-      // Measured 125px, 15px over the 109px T1.1/R1.1b floor, and the overrun is that bottom line plus the chips' own
-      // line. The plain row below stays at 109px, which is the proof the MOVE itself added nothing.
-      ok("the audit-shaped row is 125px: the 109px floor plus the disclosure line the reader moved to the bottom", wide.rowH <= 126, `${wide.rowH}px`);
+      // THE AUDIT'S SHAPE (queue rows 1002 and 1016), RE-MEASURED. The project word used to take the meta line's second
+      // row on its own; with it gone the three chips hold one 14px line, so the audit shape lands well under the
+      // 110px cap: 106px, 19px below the 125px it read at 2.11.8. The plain row below reads 90px - the same row
+      // without the disclosure's line - and the difference between the two is the fold's own line, which is what the
+      // shape is made of.
+      ok("the audit-shaped row is 106px, at or under the 110px cap", wide.rowH === 106 && wide.rowH <= 110, `${wide.rowH}px`);
       eq("the queued reason is not a line of its own", wide.note, "");
       ok(
         "…it is the fold's first line, word for word",
@@ -362,15 +384,15 @@ try {
         return { two: read(of(2)), three: read(of(3)), four: read(of(4)), five: read(of(5)) };
       });
       note(JSON.stringify(chips));
-      ok("a second queued row keeps its budget and its tree status on the meta line", chips.two?.budget === "budget 3600s" && /project agent-worktree-gui/.test(chips.two?.meta || ""), JSON.stringify(chips.two));
+      ok("a second queued row keeps its budget on the meta line and says no project word", chips.two?.budget === "budget 3600s" && !/\bproject\s/i.test(chips.two?.meta || ""), JSON.stringify(chips.two));
       ok(
         "…and its meta row reads budget, initiative, pipeline",
         /budget 3600sno initiativeassistant decides/.test((chips.two?.meta || "").replace(/\s+/g, " ")),
         chips.two?.meta,
       );
-      ok("a parked row keeps its hold chip and its tree status on the meta line", chips.three?.hold === "held by #1" && /project agent-worktree-gui/.test(chips.three?.meta || ""), JSON.stringify(chips.three));
+      ok("a parked row keeps its hold chip on the meta line", chips.three?.hold === "held by #1" && !/\bproject\s/i.test(chips.three?.meta || ""), JSON.stringify(chips.three));
       ok("a parked row keeps its explanatory note on the row: only the plain queued reason moved", /^parked /.test(chips.three?.note || "") && /waiting on the DBA's verify/.test(chips.three?.note || ""), chips.three?.note);
-      ok("the plain row stays at the old 109px floor: the move itself is height-neutral", chips.five?.rowH === 109, `${chips.five?.rowH}px`);
+      ok("the plain row reads 90px: the project word's line is gone, so it is the audit shape without the disclosure's line", chips.five?.rowH === 90, `${chips.five?.rowH}px`);
       ok("…and the finished row stays within the cap too", chips.four?.rowH <= 110, `${chips.four?.rowH}px`);
 
       // THE FOLD'S OWN PRESS (queue row 1002). The disclosure now lives inside `.as-task-body`, which is the console
@@ -500,8 +522,18 @@ try {
           true,
         );
       });
-      const titleBox = await page.locator('#as-queue .as-task[data-as-qrow="2"] .as-task-title').scrollIntoViewIfNeeded().then(() => page.locator('#as-queue .as-task[data-as-qrow="2"] .as-task-title').boundingBox());
-      if (titleBox) await page.mouse.click(Math.round(titleBox.x + titleBox.width / 2), Math.round(titleBox.y + titleBox.height / 2));
+      // The pane repainted when Done wrote, so the box is read from a FRESH query on every attempt: a locator handle
+      // taken before the repaint is detached and Playwright refuses to scroll it into view.
+      const titlePoint = () =>
+        page.evaluate(() => {
+          const el = document.querySelector('#as-queue .as-task[data-as-qrow="2"] .as-task-title');
+          if (!el) return null;
+          el.scrollIntoView({ block: "center" });
+          const b = el.getBoundingClientRect();
+          return b.width > 0 && b.height > 0 ? { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) } : null;
+        });
+      const titleBox = await waitFor(titlePoint, { timeoutMs: 10_000, stepMs: 150, what: "row 2's title to paint after the repaint" });
+      if (titleBox) await page.mouse.click(titleBox.x, titleBox.y);
       const left = await waitFor(async () => !(await page.locator("#as-queue").isVisible()), {
         timeoutMs: 8_000,
         stepMs: 150,

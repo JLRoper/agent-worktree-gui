@@ -470,20 +470,26 @@ try {
     ]);
     ok("…each agent wearing a pill with a word and the card's own class", wide.rows.every((r) => r.agents.length && r.agents.every((a) => a.pill && /\bpill\b/.test(a.pillClass))), JSON.stringify(wide.rows.map((r) => r.agents.map((a) => [a.pill, a.pillClass]))));
     ok("no row fell back to the no-agent placeholder", wide.rows.every((r) => !r.placeholder));
-    // THE META LINE NAMES WHERE THE WORK IS NOW, and the tree and the files moved into the card's own closed fold
-    // (`48f484e4`). #1 is the only seeded row that names a worktree, so its meta line is `project agent-worktree-gui`
-    // exactly; the other four name no project and draw no meta line at all. The fold is read for the facts that left
-    // the meta line, so nothing this gate used to prove has been dropped - it is asserted one element lower.
+    // THE META LINE NO LONGER NAMES THE PROJECT (queue row 1016): `project <name>` was the word that pushed the three
+    // chips onto a second meta line at a 480px float. The project now rides the fold's tree sub-row, which is where
+    // this gate reads it, and the tree and the files still live in the card's own closed fold (`48f484e4`). #1 is the
+    // only seeded row that names a worktree, so only it can be read that way; the other four name no project and draw
+    // no meta line. Nothing this gate used to prove has been dropped - it is asserted one element lower.
     const foldBody = wide.rows[0]?.fold?.body || "";
     const filesWant = `${TASKS[0].files.slice(0, 4).join(", ")}…`;
     ok(
-      "the meta line names the project, and the tree and the files live in the fold",
-      wide.rows[0]?.meta === "project agent-worktree-gui" &&
-        wide.rows.every((r) => !/\btree\b|\bfiles\b/.test(r.meta)) &&
+      "the meta line carries no project word, and the tree and the files live in the fold",
+      wide.rows[0]?.meta === "" &&
+        wide.rows.every((r) => !/\bproject\s/i.test(r.meta)) &&
         wide.rows[0]?.fold?.summary === "tree · files · attempts · detail" &&
         foldBody.includes(`tree ${TASKS[0].worktree}`) &&
         foldBody.includes(`files ${filesWant}`),
       JSON.stringify({ meta: wide.rows[0]?.meta, summary: wide.rows[0]?.fold?.summary, body: foldBody.slice(0, 170) }),
+    );
+    ok(
+      "…and the fold's tree line is where the project is named",
+      /tree .*agent-worktree-gui\//.test(foldBody),
+      foldBody.slice(0, 120),
     );
     ok(
       "…and truncates a long file list rather than growing the card",

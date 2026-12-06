@@ -436,10 +436,13 @@ test("a row whose thread is parked on a question wears one `question` chip, and 
   );
 });
 
-// ---- the facts line: WHERE on one line, the second read folded -------------------------------------
-// The card's facts line is the row's own string (`project Menu · PR #12 open`), and the tree, files, attempts and
-// detail are the row's closed disclosure. The assertions read those two containers rather than the whole markup: a
-// path anywhere else on the row (a title, a reason) must not pass for the fact under test.
+// ---- the meta line: the landing and the chips, and NO project word ---------------------------------
+// The card's meta line is the tree's landing (`PR #12 open`) plus the budget, the initiative and the pipeline
+// (queue rows 978 and 1009). The PROJECT WORD left it in queue row 1016: it was what pushed the three chips onto a
+// second meta line at a 480px float, and the project is already named on the card, by the fold's tree sub-row (its
+// worktree path) and by an agent line's `project:branch`. The tree, files, attempts and detail are the row's closed
+// disclosure. The assertions read those containers rather than the whole markup: a path anywhere else on the row (a
+// title, a reason) must not pass for the fact under test.
 const metaOf = (html) => {
   const m = /<span class="as-task-meta"[^>]*>([\s\S]*?)<\/span>/.exec(html);
   return m ? m[1] : "";
@@ -449,30 +452,32 @@ const foldOf = (html) => {
   return m ? m[1] : "";
 };
 
-test("the facts line is the project and the PR, and the files are one press away", () => {
+test("the meta line carries no project word, and the files are one press away", () => {
   const { queueTaskHtml } = build();
   const html = queueTaskHtml(
     "assistant-1",
     { id: 1, title: "carry it", state: "queued", project: "Menu", files: ["lib/assistant/queue.js", "public/assistant.js"] },
     new Map(),
   );
-  assert.equal(metaOf(html), "project Menu", "the project is the whole facts line when there is no PR");
+  assert.equal(metaOf(html), "", "a row with no PR says nothing on the meta line");
+  assert.equal(/\bproject\s/i.test(metaOf(html)), false, "the project word is not on it");
   assert.match(foldOf(html), /files lib\/assistant\/queue\.js, public\/assistant\.js/, "…and the files are in the fold");
-  assert.equal(metaOf(html).includes("files"), false, "the files are not printed on the facts line");
+  assert.equal(metaOf(html).includes("files"), false, "the files are not printed on the meta line");
 });
 
-test("an old row with no project derives one from its worktree, as a NAME, and the path is folded", () => {
+test("an old row with no project still derives one from its worktree, as the agent line's `<name>:<branch>`", () => {
   const { queueTaskHtml } = build();
   const html = queueTaskHtml(
     "assistant-1",
-    { id: 2, title: "old row", state: "running", worktree: "C:/ProjectDevelopment/Menu/.worktrees/put-a-thing-1234", files: [] },
+    { id: 2, title: "old row", state: "running", worktree: "C:/ProjectDevelopment/Menu/.worktrees/put-a-thing-1234", thread: "T-old", files: [] },
     new Map(),
   );
-  assert.equal(metaOf(html), "project Menu", "the segment before /.worktrees/, reduced to its directory name");
+  assert.equal(metaOf(html), "", "the derived name is not printed on the meta line any more");
+  assert.match(html, /<code class="as-task-agent-thread"[^>]*>Menu:T-old<\/code>/, "the segment before /.worktrees/, reduced to its directory name, leads the agent line");
   assert.match(foldOf(html), /tree C:\/ProjectDevelopment\/Menu\/\.worktrees\/put-a-thing-1234/, "the tree word keeps the path, in the fold");
 });
 
-test("a tree outside .worktrees/ falls back to the row's own project, and the PR stays on the facts line", () => {
+test("a tree outside .worktrees/ keeps its landing on the meta line, and no project word with it", () => {
   const { queueTaskHtml } = build();
   const html = queueTaskHtml(
     "assistant-1",
@@ -486,17 +491,17 @@ test("a tree outside .worktrees/ falls back to the row's own project, and the PR
     },
     new Map(),
   );
-  assert.equal(metaOf(html), "project Menu · PR ON MAIN");
+  assert.equal(metaOf(html), "PR ON MAIN");
 });
 
-test("nothing to derive draws NO project word, and the files are still on the row", () => {
+test("nothing to say draws NO span, and the files are still on the row", () => {
   const { queueTaskHtml } = build();
   const html = queueTaskHtml("assistant-1", { id: 4, title: "loose work", state: "queued", worktree: "C:/scratch/a-loose-tree", files: ["lib/x.js"] }, new Map());
   assert.equal(metaOf(html), "", "a row that cannot say where it is says nothing");
   assert.match(foldOf(html), /files lib\/x\.js/, "…and the files are in the fold");
 });
 
-test("a long project name never pushes the row around, and the fold keeps the first four files", () => {
+test("a long project name never touches the meta line, and the fold keeps the first four files", () => {
   const { queueTaskHtml } = build();
   const files = ["lib/a.js", "lib/b.js", "public/c.js", "test/d.test.js", "tools/e.mjs"];
   const html = queueTaskHtml(
@@ -504,7 +509,7 @@ test("a long project name never pushes the row around, and the fold keeps the fi
     { id: 5, title: "many files", state: "queued", project: "C:/ProjectDevelopment/a-very-long-project-directory-name-that-would-wrap", files },
     new Map(),
   );
-  assert.equal(metaOf(html), "project a-very-long-project-directory-name-that-would-wrap", "the name is the directory, however long");
+  assert.equal(metaOf(html), "", "the name has no line to push around");
   assert.match(foldOf(html), /files lib\/a\.js, lib\/b\.js, public\/c\.js, test\/d\.test\.js…/, "the first four files and the ellipsis");
 });
 
@@ -538,7 +543,8 @@ test("the full card's head is identity only: the title has its own line and the 
   assert.match(html, /<\/div>\s*<span class="as-task-title" title="a title long enough[^"]*">a title long enough/);
   const meta = /<div class="as-task-meta-line">([\s\S]*?)<\/div>/.exec(html);
   assert.ok(meta, "the meta line exists under the title");
-  assert.match(meta[1], /class="as-task-meta" data-as-qtree>project Menu · PR #12 open/, "the tree status is a labelled fact on it");
+  assert.match(meta[1], /class="as-task-meta" data-as-qtree title="PR #12 open">PR #12 open/, "the tree's landing is the labelled fact on it");
+  assert.equal(/\bproject\s/i.test(meta[1]), false, "the project word is not on it (queue row 1016)");
   assert.match(meta[1], /data-as-qbudget="1800"[^>]*>budget 1800s/, "the budget is on it");
   assert.ok(meta[1].indexOf("data-as-qtree") < meta[1].indexOf("data-as-qbudget"), "state, then the tree, then the budget");
   // QUEUE ROW 1009: the two chips that used to have a line of their own ride the meta line now, in the order the
@@ -547,7 +553,7 @@ test("the full card's head is identity only: the title has its own line and the 
   assert.ok(order.every((at) => at >= 0), `all three sit on the meta line: ${JSON.stringify(order)}`);
   assert.ok(order[0] < order[1] && order[1] < order[2], `the meta row reads budget, initiative, pipeline: ${JSON.stringify(order)}`);
   assert.equal(meta[1].includes("as-task-more"), false, "the disclosure has left the meta line");
-  assert.equal(metaOf(html), "project Menu · PR #12 open", "and the row still says where the work is, once");
+  assert.equal(metaOf(html), "PR #12 open", "and the row says where the work LANDS, once, without the project word");
 });
 
 test("the head says the state in a word, and a stale row says stale while its data state stays running", () => {
