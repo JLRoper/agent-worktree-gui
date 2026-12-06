@@ -89,12 +89,14 @@ body.focus-mode .topbar {
 #btn-deliver[aria-expanded="true"] { border-color: #3b5680; background: #1b2534; color: #cfe6ff; }
 #btn-deliver[aria-expanded="true"]:hover { background: #223047; }
 /* The pill exists only while something is unseen: public/app.js creates it with a real count and REMOVES it when the
-   count is zero, so the button's text is never "Deliverables0" and there is no dead 0x0 span inside the control. */
+   count is zero, so the button's text is never "Deliverables0" and there is no dead 0x0 span inside the control.
+   Its fill is #2f7d54 rather than the old #3f9d6b: white on the old green read 3.36:1, and this pair reads 5.02:1,
+   which is the floor the 2.6.3 audit's T1.3 set for the badge. */
 #deliver-badge {
   display: inline-block; min-width: 17px; height: 17px; padding: 0 4px;
-  border-radius: 9px; background: #3f9d6b; color: #fff; cursor: pointer;
+  border-radius: 9px; background: #2f7d54; color: #fff; cursor: pointer;
   font: 700 10.5px/17px var(--ui); text-align: center;
-  box-shadow: 0 0 0 1px #3f9d6b55;
+  box-shadow: 0 0 0 1px #2f7d5455;
 }
 
 /* The whole card flashes amber when a header control lands on it, and fades back to the panel it always
@@ -259,7 +261,9 @@ thead th,
   gap: 4px;
   padding: 12px 16px 26px;
   color: var(--dimmer);
-  font-size: 11.5px;
+  /* The helper line the audit measured at 11.5px, 3.91:1 on --bg. T1.3 puts it at 12.5px, and the ink is now
+     #8a94a6, which reads 6.04:1 on the same surface. */
+  font-size: 12.5px;
   border-top: 1px solid var(--line);
 }
 .foot code { background: #20242c; padding: 1px 5px; border-radius: 4px; color: var(--dim); }

@@ -55,7 +55,10 @@ section.project.has-hue > .project-head[data-toggle-project] {
 }
 section.project.has-hue > .project-head[data-toggle-project] h2 { color: hsl(var(--proj-hue) 75% 80%); }
 section.project.has-hue > .project-head[data-toggle-project] .chev { color: hsl(var(--proj-hue) 55% 62%); }
-section.project.has-hue > .project-head[data-toggle-project] .path { color: hsl(var(--proj-hue) 25% 60%); }
+/* The themed path keeps the project's hue but not its old lightness: at 25% 60% the blue band of the circle read
+   4.39:1 on this gradient, under the 4.5:1 floor T1.3 set. 66% is the first step that clears it for every hue
+   (worst case 5.55:1 at hue 242), and the tint still names the project. */
+section.project.has-hue > .project-head[data-toggle-project] .path { color: hsl(var(--proj-hue) 25% 66%); }
 section.project.has-hue > .project-head.meta-line {
   background: hsl(var(--proj-hue) 26% 12%);
   border-bottom-color: hsl(var(--proj-hue) 32% 24%);
@@ -78,7 +81,7 @@ section.project.has-hue > .legend { background: hsl(var(--proj-hue) 22% 11%); bo
   background: var(--panel-2);
 }
 .project-head h2 { margin: 0; font-size: 14px; }
-.project-head .path { color: var(--dimmer); font-size: 12px; font-family: var(--mono); }
+.project-head .path { color: var(--dimmer); font-size: 12.5px; font-family: var(--mono); }
 .project-head .spacer { flex: 1; }
 /* a project starts minimized to its title line; click the line (or its chevron) to open it */
 .project-head[data-toggle-project] { cursor: pointer; user-select: none; }

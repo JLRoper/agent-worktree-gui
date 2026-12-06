@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Paths and helper lines at #8a94a6, the badge at 5.02 to 1 - v2.11.6</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #0f1115; color: #d7dce5; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a3240; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: #c9d1de; }
+  p { margin: 8px 0; }
+  .meta { color: #8b95a7; font-size: 13px; margin-bottom: 22px; }
+  .meta code { color: #b9c3d3; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; color: #cfe0ff; }
+  pre { background: #0b0d11; border: 1px solid #2a3240; border-radius: 6px; padding: 14px 16px; overflow-x: auto; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; color: #cfe0ff; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid #232b38; }
+  th { color: #97a3b6; font-weight: 600; }
+  td.num { font-family: Consolas, "Cascadia Mono", monospace; white-space: nowrap; }
+  .ok { color: #7bd88f; font-family: Consolas, monospace; }
+  .bad { color: #ff8b8b; font-family: Consolas, monospace; }
+  .lede { border-left: 3px solid #4f8cff; padding: 2px 0 2px 14px; color: #b9c3d3; }
+  .note { background: #151b24; border: 1px solid #2a3240; border-radius: 6px; padding: 12px 16px; font-size: 13.5px; color: #b9c3d3; }
+  ul { margin: 6px 0 12px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Paths and helper lines at #8a94a6, the badge at 5.02 to 1</h1>
+<p class="meta">Row 982 | T1.3 of the 2.6.3 UI/UX audit | frozen at version <code>2.11.6</code> | project <code>agent-worktree-gui</code> | branch <code>20261206_0012_contrastPaths</code> | measured 2026-12-06 | this page is the record of the tree that becomes 2.11.6 and is committed with it</p>
+
+<p class="lede">The audit's T1.3 named three pairs that could not reach the 4.5:1 floor: the project path (3.35:1 at
+12px), the Live-over-SSE helper line in the footer (3.91:1 at 11.5px) and the deliverables count badge (3.36:1 at
+10.5px). All three now clear it, measured from the rendered page, not from a hand calculation: the path reads
+<b>5.17:1</b> on its own surface and 6.09:1 on the panel's darkest background, the helper line <b>6.04:1</b>, and the
+badge <b>5.02:1</b> on its own fill, which is opaque and so independent of the panel behind it. The path and the helper
+line are also at 12.5px, and a themed project's path keeps its hue at a lightness that clears the floor for every hue
+in the circle.</p>
+
+<h2>The three pairs, before and after</h2>
+<p>Frozen at v2.6.3 by <code>docs/reports/uiux-baseline/measurements.json</code> (the audit's own file), measured at
+2.11.6 by <code>npm run measure:contrast</code>. "Darkest" and "lightest" are the extremes of the panel's own
+background tokens as the page paints them, read from <code>:root</code> in the same run
+(<code>--console</code> and <code>--panel-2</code> at the default panel contrast).</p>
+<table>
+<tr><th>pair</th><th>v2.6.3</th><th>2.11.6</th><th>on the darkest background</th><th>on the lightest background</th></tr>
+<tr>
+  <td>project path</td>
+  <td class="num bad">12px, #6b7482 on #1d232b, 3.35:1</td>
+  <td class="num ok">12.5px, #8a94a6 on #1d232b, 5.17:1</td>
+  <td class="num ok">#8a94a6 on #0f1319, 6.09:1</td>
+  <td class="num ok">#8a94a6 on #1d232b, 5.17:1</td>
+</tr>
+<tr>
+  <td>helper line (footer)</td>
+  <td class="num bad">11.5px, #6b7482 on #10141a, 3.91:1</td>
+  <td class="num ok">12.5px, #8a94a6 on #10141a, 6.04:1</td>
+  <td class="num ok">#8a94a6 on #0f1319, 6.09:1</td>
+  <td class="num ok">#8a94a6 on #1d232b, 5.17:1</td>
+</tr>
+<tr>
+  <td>deliverables badge</td>
+  <td class="num bad">10.5px, #ffffff on #3f9d6b, 3.36:1</td>
+  <td class="num ok">10.5px, #ffffff on #2f7d54, 5.02:1</td>
+  <td class="num ok">#ffffff on #2f7d54, 5.02:1</td>
+  <td class="num ok">#ffffff on #2f7d54, 5.02:1</td>
+</tr>
+<tr>
+  <td>project path, themed (hue 242, the worst hue)</td>
+  <td class="num bad">12px, hsl(242 25% 60%), 4.39:1 on the head gradient</td>
+  <td class="num ok">12.5px, hsl(242 25% 66%), 5.55:1 on the head gradient</td>
+  <td class="num ok">#9493be on #0f1319, 6.36:1</td>
+  <td class="num ok">#9493be on #1d232b, 5.41:1</td>
+</tr>
+</table>
+<p>The badge row reports the same pair three times on purpose: the pill paints its own opaque fill, so the panel
+behind it cannot show through, and a different number in the other two columns would be a measurement of something
+the reader never sees. The audit allowed either route, the darker green or dark ink on the existing green; this row
+took the darker green, which keeps the badge in the same family as the amber Active-agents pill without borrowing its
+dark-ink treatment.</p>
+
+<h2>What changed</h2>
+<table>
+<tr><th>file</th><th>change</th></tr>
+<tr><td><code>public/base.css:31</code></td><td><code>--dimmer</code> moves from <code>#6b7482</code> to <code>#8a94a6</code>. This one token is the ink of every path and helper line in every sheet (236 reads), so the colour half of T1.3 lands in one place; the token's worst resting pair is 5.09:1 on the footer's code background.</td></tr>
+<tr><td><code>public/board-table.css:84</code></td><td><code>.project-head .path</code> goes from 12px to 12.5px. The colour is still <code>var(--dimmer)</code>, so a later change to the token cannot leave the path behind.</td></tr>
+<tr><td><code>public/board-table.css:61</code></td><td>A themed project's path (<code>section.project.has-hue ... .path</code>) goes from <code>hsl(h 25% 60%)</code> to <code>hsl(h 25% 66%)</code>. At 60% the blue band of the circle read 4.39:1 on the head's own gradient, so the path was the one case a themed project could still fail; 66% is the first step that clears every hue (worst case 5.55:1 at 242) and the tint still names the project.</td></tr>
+<tr><td><code>public/chrome.css:258</code> and <code>:266</code></td><td><code>.foot</code>, the Live-over-SSE helper line, goes from 11.5px to 12.5px. Its colour is the same <code>var(--dimmer)</code>.</td></tr>
+<tr><td><code>public/chrome.css:95</code> and <code>:97</code></td><td><code>#deliver-badge</code>'s fill goes from <code>#3f9d6b</code> to <code>#2f7d54</code>, and its 1px ring follows (<code>#2f7d5455</code>). White on the new fill reads 5.02:1.</td></tr>
+<tr><td><code>tools/measure-contrast.mjs</code></td><td>The computed-colour script: a scratch panel, a throwaway project and one unseen delivery, then Chromium's computed colour and font size for each element and the palette read from <code>:root</code>. It prints the table above and exits 1 when a row is under the floor.</td></tr>
+<tr><td><code>test/measure-contrast.test.js</code></td><td>The source-level gate: the audit's own 3.35, 3.36 and 3.91 reproduce from the imported formula, then the token, the two sizes, the badge fill and every hue of the themed path are held to 4.5:1. It fails on the line a later edit would change, without a browser.</td></tr>
+<tr><td><code>tools/css-split-pin.txt</code></td><td>Re-measured with <code>node tools/verify-css-split.mjs --pin</code>, because five rules the split already carried changed. The pin diff is those five rules and nothing else.</td></tr>
+<tr><td><code>tools/verify-css-split.mjs</code></td><td>The origin half's receipts: five ACCEPTED_EDITS for this row, and three that were already owed by 2.11.1 (row 978 dropped <code>.as-qpane .as-task-more</code> and edited its summary without recording either). The gate was reading 1 lost and 1 unrecorded edit on landed main before this row touched it.</td></tr>
+</table>
+
+<h2>The script that measures it</h2>
+<p><code>npm run measure:contrast</code> (<code>tools/measure-contrast.mjs</code>). It boots the real panel on a free
+port with a sandbox of its own, never the live board at 7331, opens it in headless Chromium at 1440x950, waits for the
+project, the path and the badge, and reads:</p>
+<ul>
+  <li>each target's <b>computed</b> <code>color</code> and <code>font-size</code> (the values Chromium resolved, not the
+  text of a rule);</li>
+  <li>the surface it paints on, walking its own ancestors to the first opaque colour or gradient, with a gradient's
+  lightest stop taken as the worst case;</li>
+  <li>the panel's background scale from <code>:root</code>'s computed style (<code>--bg</code>, <code>--console</code>,
+  <code>--surface</code>, <code>--card</code>, <code>--panel</code>, <code>--panel-2</code>, <code>--band</code>,
+  <code>--hover</code>), sorted by WCAG relative luminance. The darkest and the lightest of those are the two panel
+  backgrounds every row is judged against.</li>
+</ul>
+<p>It measures the three audit pairs and a fourth row for a themed project's path, produced by writing the worst hue
+(<code>242</code>) into <code>wm.projectHues</code> and reloading, so the tinted path is a measured case rather than the
+one nobody looked at. Exit codes: 0 every row clears the floor, 1 a row does not, 2 the browser half could not run.
+<code>--root &lt;dir&gt;</code> measures a <code>git archive</code> of another tree, which is how the before numbers in
+this page were taken without a second worktree.</p>
+<p>Its output on this tree (the first line names the commit the branch was cut from, <code>7eee2422</code>; the
+measured tree is the working tree this report is committed in):</p>
+<pre>measure-contrast  20261206_0012_contrastPaths  7eee2422  scratch panel http://127.0.0.1:59023
+
+palette  --console #0f1319, --bg #10141a, --surface #13181f, --panel #171c24, --card #181d26, --band #191e26, --hover #1a2028, --panel-2 #1d232b
+darkest  --console #0f1319    lightest  --panel-2 #1d232b    floor  4.5:1
+
+target                         size     ink       surface                            ratio  darkest   ratio  lightest  ratio  verdict
+project path                   12.5px   #8a94a6   div.project-head                   5.17   #0f1319   6.09   #1d232b   5.17   PASS
+helper line (footer)           12.5px   #8a94a6   body.addbar-top                    6.04   #0f1319   6.09   #1d232b   5.17   PASS
+deliverables badge             10.5px   #ffffff   span#deliver-badge.deliver-badge   5.02   #2f7d54   5.02   #2f7d54   5.02   PASS
+project path, themed           12.5px   #9493be   gradient stop of div.project-head  5.55   #0f1319   6.36   #1d232b   5.41   PASS
+* deliverables badge: the element paints its own opaque fill, so the panel behind it cannot change the pair; its own ink on its own fill is reported in every column.
+
+4 of 4 rows clear 4.5:1 at or above their size floor.</pre>
+
+<h2>What else ran</h2>
+<table>
+<tr><th>command</th><th>answer</th></tr>
+<tr><td><code>npm run measure:contrast</code></td><td class="ok">4 of 4 rows clear 4.5:1 at or above their size floor, exit 0</td></tr>
+<tr><td><code>node --test test/measure-contrast.test.js</code></td><td class="ok">5 of 5 tests pass (the audit's three ratios, the token on every resting surface, both sizes, the badge fill, every hue of the themed path)</td></tr>
+<tr><td><code>node --test test/measure-contrast.test.js test/css-split-pin.test.js test/row-chips.test.js test/header-buttons-toggle.test.js test/hot-mark.test.js test/parent-line.test.js test/project-gate.test.js</code></td><td class="ok">65 of 65 tests pass (the row's own gate, the CSS split's pin, and the five test files that name base.css, board-table.css or chrome.css)</td></tr>
+<tr><td><code>npm run verify:css-split</code></td><td class="ok">every check passed (half A 0 lost, 0 edited outside the receipts; half B 3551 rules in 21 sheets, two boots agree, both canaries named)</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">101 checks, 0 failed (the project's recorded verify gate)</td></tr>
+</table>
+
+<h2>Notes and boundaries</h2>
+<div class="note">
+<p><b>The panel contrast slider's top end is not this row.</b> The script measures the page as a fresh browser opens
+it, which is the condition the audit measured. A reader who drags Settings &gt; Panel contrast to 100% raises
+<code>--panel-2</code> to <code>#5c6a7c</code>, where a dim ink cannot reach 4.5:1 and neither can the palette's own
+muted meta ink (<code>--dim</code> reads 2.19:1 there; body text reads 4.53:1). That is a property of the whole scale,
+not of the path token, and changing it would mean repainting the board, so it is named here rather than silently
+included or silently skipped.</p>
+<p><b>The size floor is a floor, not a new scale.</b> 12.5px is the smaller of the two sizes T1.3 allowed, chosen so the
+board's dense rows keep their height; the type-scale item T2.8 in the same remediation plan is where body copy and the
+wider scale are decided.</p>
+<p><b>The badge keeps its 10.5px.</b> It is a count pill, not body copy, and the audit's type scale keeps chips at
+11px or below; only its fill changed.</p>
+<p><b>The origin half was red before this row.</b> <code>npm run verify:css-split</code> read
+<code>1 lost</code> and one unrecorded edit for rules 2.11.1 changed, on the landed main this branch was cut from. The
+three receipts in <code>tools/verify-css-split.mjs</code> that are not this row's are that repair, recorded by name
+with the landing that made the change, so the gate now reads the tree it has rather than an accident it never had.</p>
+</div>
+</main>
+</body>
+</html>
