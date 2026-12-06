@@ -416,14 +416,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
       fold.length || queuedReason
         ? `<details class="as-task-more"><summary title="${queuedReason ? "why this row is queued, the tree, the files, the attempts and the detail - folded so the row reads as one line" : "the tree, the files, the attempts and the detail - folded so the row reads as one line"}">${foldBits.join(" · ") || "more"}</summary><div class="as-task-more-body">${reasonHtml}${fold.join(`<span class="as-task-sep">·</span>`)}</div></details>`
         : "";
-    // THE PIPELINE IS A FACT ABOUT THE TASK, not about an agent: it is assigned to the row, and every agent the row
-    // cuts runs under it. It gets a line of its own under the facts block, so an agent's line stays about that agent
-    // and a task whose pipeline reads "assistant decides" cannot look like something the agent beside it chose.
-    //
-    // THE INITIATIVE CHIP SHARES THAT LINE AND TAKES ITS PLACE (queue row 928): the initiative group is drawn FIRST
-    // and the pipeline chip moves to its right, on one line that never wraps. The group is what gives way on a narrow
-    // pane (it shrinks and each chip ellipsises), so a row with two initiatives is the same height as one with none.
-    const pipelineRow = `<div class="as-task-pipeline-row"><span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></div>`;
+    // THE META LINE carries every fact the state word cannot say: the ready wait and its distance behind main, the row
+    // it waits on, a hold, a question, the tree's own status (the project and its PR), the run budget, the task's
+    // initiative and its pipeline. The disclosure that folds the reason, tree, files, attempts and detail is the
+    // card's LAST row instead: a control that opens history reads best after the facts, not between them.
+    const metaLine = `<div class="as-task-meta-line">${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
+      meta.length && !anyWhere ? `<span class="as-task-meta" data-as-qtree>${meta.join(" · ")}</span>` : ""
+    }<span class="as-task-chips">${queueBudgetChip(t)}<span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></span></div>`;
     // Somebody else filed this row (null for the ordinary case), drawn on its own small line below.
     const filedBy = queueFiledBy(t, id);
     return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
@@ -431,14 +430,12 @@ window.WMApp.queueDetail = function queueDetail(deps) {
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
             ${headHtml("")}
             ${titleHtml}
-            <div class="as-task-meta-line">${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
-              meta.length && !anyWhere ? `<span class="as-task-meta" data-as-qtree>${meta.join(" · ")}</span>` : ""
-            }${queueBudgetChip(t)}${more}</div>
+            ${metaLine}
             <div class="as-task-facts">${agents}</div>
-            ${pipelineRow}
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
             ${note}
             ${queueReattachNoteHtml(id, t.id)}
+            ${more}
           </div>
           <div class="as-task-actions">${acts.join("")}${move}${btn("delete", "✕", "Delete", "delete this task — a removed task leaves no ghost in the digest")}</div>
         </div>

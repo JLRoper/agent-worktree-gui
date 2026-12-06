@@ -541,6 +541,12 @@ test("the full card's head is identity only: the title has its own line and the 
   assert.match(meta[1], /class="as-task-meta" data-as-qtree>project Menu · PR #12 open/, "the tree status is a labelled fact on it");
   assert.match(meta[1], /data-as-qbudget="1800"[^>]*>budget 1800s/, "the budget is on it");
   assert.ok(meta[1].indexOf("data-as-qtree") < meta[1].indexOf("data-as-qbudget"), "state, then the tree, then the budget");
+  // QUEUE ROW 1009: the two chips that used to have a line of their own ride the meta line now, in the order the
+  // reader asked for - the budget, then the initiative, then the pipeline - and the disclosure is not on it.
+  const order = ["data-as-qbudget", "as-task-inits", "as-task-pipeline"].map((needle) => meta[1].indexOf(needle));
+  assert.ok(order.every((at) => at >= 0), `all three sit on the meta line: ${JSON.stringify(order)}`);
+  assert.ok(order[0] < order[1] && order[1] < order[2], `the meta row reads budget, initiative, pipeline: ${JSON.stringify(order)}`);
+  assert.equal(meta[1].includes("as-task-more"), false, "the disclosure has left the meta line");
   assert.equal(metaOf(html), "project Menu · PR #12 open", "and the row still says where the work is, once");
 });
 
@@ -585,6 +591,30 @@ test("the row's description, tree, files and attempts sit behind one closed disc
   assert.match(fold, /the paragraph a reader only needs after the first question/, "the detail is folded");
   assert.ok(!metaOf(html).includes("tree "), "none of it is printed on the facts line");
   assert.match(html, /<summary title="the tree, the files, the attempts and the detail/, "the summary explains the fold on hover");
+});
+
+test("the disclosure is the card's LAST row, after the agent line and the filed-by and note lines", () => {
+  const { queueTaskHtml } = build();
+  const html = queueTaskHtml(
+    "assistant-1",
+    {
+      id: 71,
+      title: "fold it last",
+      state: "queued",
+      worktree: "/repo/.worktrees/fold-last",
+      files: ["lib/a.js"],
+      detail: "the paragraph behind the last row",
+      project: "Menu",
+      reason: "the run ended interrupted",
+    },
+    new Map(),
+  );
+  const foldAt = html.indexOf('<details class="as-task-more">');
+  const factsAt = html.indexOf('class="as-task-facts"');
+  assert.ok(foldAt > factsAt && factsAt >= 0, `the fold starts after the facts line: fold ${foldAt}, facts ${factsAt}`);
+  // The fold is the body's LAST child: the only thing between its closing tag and the actions column is whitespace.
+  assert.match(html, /<\/details>\s*<\/div>\s*<div class="as-task-actions">/, "the disclosure closes the body, immediately before the actions column");
+  assert.ok(!/<\/details>[\s\S]*<div class="as-task-(facts|note|filed)/.test(html.slice(foldAt)), "nothing follows the disclosure inside the body");
 });
 
 test("the waiting-on chip names the row it waits on and the file the two collide on, in its hover text", () => {
