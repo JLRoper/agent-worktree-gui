@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3532, split sheets 19, split rules 3450
+# sheets 21, rules 3536, split sheets 19, split rules 3454
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1097,6 +1097,8 @@
 |section.project.collapsed .project-head.meta-line,section.project.collapsed>.wt-scroll,section.project.collapsed .legend|display:none;
 |section.project.collapsed.flash .project-head|animation:flashhead var(--flash-project,1100ms) ease-out;
 |section.project.collapsed.flash|animation:flashsection var(--flash-project,1100ms) ease-out;
+|section.project.fixed-collapsed.flash .project-head|animation:flashhead var(--flash-project,1100ms) ease-out;
+|section.project.fixed-collapsed.flash|animation:flashsection var(--flash-project,1100ms) ease-out;
 |section.project.fixed-collapsed>*:not(.project-head)|display:none;
 |section.project.fixed-collapsed>.project-head|border-bottom:0;
 |section.project.has-hue>.legend|background:hsl(var(--proj-hue) 22% 11%);border-top-color:hsl(var(--proj-hue) 30% 22%);
@@ -3214,10 +3216,9 @@
 |.as-qpane .as-task-agent-stack|display:flex;flex-direction:column;gap:2px;min-width:0;margin:0;
 |.as-qpane .as-task-agents|display:flex;flex-direction:row;flex-wrap:wrap;gap:2px 6px;margin:0;min-width:0;
 |.as-qpane .as-task-agent|gap:4px;padding:0 3px 0 2px;
-|.as-qpane .as-task-body|gap:2px;
-|.as-qpane .as-task-budget|flex:none;align-self:center;font-size:9px;line-height:1.6;color:#c9c29a;background:#22201a;border:1px solid #4a4430;border-radius:999px;padding:0 6px;white-space:nowrap;
+|.as-qpane .as-task-body|gap:1px;
+|.as-qpane .as-task-budget|flex:none;align-self:center;font-size:9px;line-height:1.3;color:#c9c29a;background:#22201a;border:1px solid #4a4430;border-radius:999px;padding:0 6px;white-space:nowrap;
 |.as-qpane .as-task-facts|display:flex;align-items:center;gap:2px 8px;flex-wrap:wrap;margin:1px 0 0 18px;min-width:0;
-|.as-qpane .as-task-head .as-task-hold|align-self:center;margin-left:0;
 |.as-qpane .as-task-head b|flex:none;font-size:11px;color:var(--dim);
 |.as-qpane .as-task-head|align-items:baseline;gap:6px;min-width:0;
 |.as-qpane .as-task-init.is-none:hover|color:var(--dim);border-color:#4d6a8a;
@@ -3229,6 +3230,9 @@
 |.as-qpane .as-task-init|flex:0 1 auto;min-width:0;max-width:150px;padding:0 6px;border:1px solid #33465c;border-radius:999px;background:#16202b;color:#b9c6d8;font:inherit;font-size:9px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;
 |.as-qpane .as-task-main|display:flex;align-items:flex-start;gap:6px;
 |.as-qpane .as-task-mark|align-self:baseline;font-size:12px;font-variant-emoji:text;
+|.as-qpane .as-task-meta-line .as-task-hold|align-self:center;margin-left:0;
+|.as-qpane .as-task-meta-line .as-task-meta|margin:0;font-size:10px;color:var(--dim);
+|.as-qpane .as-task-meta-line|display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;margin:0;min-width:0;
 |.as-qpane .as-task-meta|margin:0;gap:0 8px;font-size:10px;color:var(--dim);
 |.as-qpane .as-task-more-body .as-task-detail|font-family:inherit;color:var(--dim);
 |.as-qpane .as-task-more-body .as-task-tree-gone .as-gone-chip|margin-left:4px;padding:0 4px;font:600 9px/1.5 var(--mono);letter-spacing:0.02em;text-transform:uppercase;color:#ffca7a;border:1px solid #5a4a1c;border-radius:3px;background:#221a0c;
@@ -3245,17 +3249,17 @@
 |.as-qpane .as-task-pipe|font-size:9px;line-height:1.6;padding:0 6px;
 |.as-qpane .as-task-question:hover|color:#ffe9c9;border-color:#6a5228;
 |.as-qpane .as-task-question|cursor:pointer;color:#ffd7a8;background:#2a2014;border-color:#4a3a1f;
-|.as-qpane .as-task-ready|flex:none;align-self:center;font-size:9px;line-height:1.6;color:#8fd0c8;background:#122422;border:1px solid #244a44;border-radius:999px;padding:0 6px;white-space:nowrap;
+|.as-qpane .as-task-ready|flex:none;align-self:center;font-size:9px;line-height:1.3;color:#8fd0c8;background:#122422;border:1px solid #244a44;border-radius:999px;padding:0 6px;white-space:nowrap;
 |.as-qpane .as-task-sep|color:#39424f;
 |.as-qpane .as-task-state.is-done|color:#6fcf97;background:#12261a;border-color:#244a35;
 |.as-qpane .as-task-state.is-parked|color:#e0b341;background:#2a2418;border-color:#4a3d1f;
 |.as-qpane .as-task-state.is-ready|color:#8fd0c8;background:#122422;border-color:#244a44;
 |.as-qpane .as-task-state|flex:none;font-size:9px;line-height:1.5;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);border:1px solid #2a3341;border-radius:4px;padding:0 4px;
-|.as-qpane .as-task-title|flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-|.as-qpane .as-task-wait|flex:none;align-self:center;font-size:9px;line-height:1.6;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;
+|.as-qpane .as-task-title|flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;min-width:0;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;
+|.as-qpane .as-task-wait|flex:none;align-self:center;font-size:9px;line-height:1.3;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;
 |.as-qpane .as-task.is-done .as-task-title|font-weight:400;color:var(--dim);
 |.as-qpane .as-task.is-done|opacity:.78;background:var(--card);
-|.as-qpane .as-task|padding:6px 8px 5px 7px;margin:0 0 6px;border-left:2px solid #2c3442;
+|.as-qpane .as-task|padding:4px 8px 4px 7px;margin:0 0 6px;border-left:2px solid #2c3442;
 |.as-qrepair:focus-visible|outline:2px solid #ffb454;outline-offset:1px;
 |.as-qrepair|flex:0 0 auto;font:600 9.5px/1.5 var(--mono);padding:0 5px;border:1px solid #5a4a1c;border-radius:3px;background:#221a0c;color:#ffca7a;cursor:pointer;
 |.as-rule-thresholds .as-help|margin-bottom:4px;

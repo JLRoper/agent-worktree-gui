@@ -234,8 +234,11 @@ test("the queue and the Initiatives tab call ONE function, and the pane keeps no
 });
 
 test("one row, one head: the compact card is the queue's card with the controls left out", () => {
-  // No lane, no hold and no question on this row, so the two heads must be the SAME string: that is what makes the
-  // compact card recognisable rather than merely similar.
+  // No lane, no hold and no question on this row, so the two heads draw the SAME identity: that is what makes the
+  // compact card recognisable rather than merely similar. Since T1.1 (queue row 978) the full card's head is identity
+  // only and the title sits on its own line under it; the compact card keeps the title on the head, because a fold
+  // has no height for a second line. So the identity (mark, id, state) is compared, and each mode's title is pinned
+  // where its own layout puts it.
   const row = {
     id: 474,
     title: "Initiatives: draw the assistant's tasks with the queue's own card, and this title is long enough to be cut",
@@ -248,11 +251,19 @@ test("one row, one head: the compact card is the queue's card with the controls 
   };
   const full = card.taskCardHtml(row, "full", { own: "assistant-1" });
   const compact = card.taskCardHtml(row, "compact", { own: "assistant-1" });
-  // The head is ONE piece of markup. Its one intended divergence is the queued state's hover, which promises a drag
-  // on the queue's card and must not on a read-only one, so the identity comparison masks title= and the two sentences
+  // The identity is one piece of markup. Its one intended divergence is the queued state's hover, which promises a
+  // drag on the queue's card and must not on a read-only one, so the comparison masks title= and the two sentences
   // are held to their own test just below.
-  const withoutTitles = (html) => headOf(html).replace(/title="[^"]*"/g, 'title=""');
-  assert.equal(withoutTitles(compact), withoutTitles(full), "the head is one piece of markup, drawn by both modes");
+  const identityOf = (html) =>
+    headOf(html)
+      .replace(/<span class="as-task-title"[\s\S]*?<\/span>/, "")
+      .replace(/title="[^"]*"/g, 'title=""')
+      .replace(/\s+/g, " ")
+      .trim();
+  assert.equal(identityOf(compact), identityOf(full), "the head's identity is one piece of markup, drawn by both modes");
+  assert.ok(headOf(compact).includes('class="as-task-title"'), "the compact card keeps the title on its head, one line");
+  assert.equal(headOf(full).includes("as-task-title"), false, "the full card's title is not on the head");
+  assert.ok(full.includes(`<span class="as-task-title" title="${row.title}">`), "…it is on its own line under it, whole");
   assert.match(headOf(compact), /class="as-task-state is-queued" title="queued - not started; its queue is where it is started/, "the compact hover points at the queue, not a drag it does not have");
   assert.match(headOf(full), /class="as-task-state is-queued" title="queued . not started; drag the card to change its place/, "the queue's own card keeps the drag promise");
   assert.ok(headOf(compact).includes("as-task-mark is-queued"), "the marker is the queue card's own");
