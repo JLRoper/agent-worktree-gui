@@ -117,3 +117,24 @@ test("the folded line's member count is counted in one place", () => {
   assert.equal(fold.memberCount(wave("wave_1", 1, [])), 0);
   assert.equal(fold.memberCount({}), 0, "a wave the read carried no members for counts none");
 });
+
+test("the press map is READ, never written, and it is the only state the fold carries", () => {
+  const waves = [wave("wave_1", 1, [member(1, "done")]), wave("wave_2", 2, [member(2, "done")])];
+  const presses = new Map([[fold.foldKey("init_a", "wave_2"), true]]);
+  assert.deepEqual([...fold.foldedIdsFor(waves, null, presses, "init_a")], ["wave_1", "wave_2"]);
+  assert.equal(presses.size, 1, "the rule writes nothing back into the caller's map");
+  assert.deepEqual([...fold.foldedIdsFor(waves, null, presses, "init_a")], ["wave_1", "wave_2"], "and the same map answers the same way twice");
+  // A press for a wave the read no longer carries folds nothing: the map cannot resurrect a removed wave, and it is not
+  // a store of the card's shape.
+  const stale = new Map([[fold.foldKey("init_a", "wave_gone"), true]]);
+  assert.deepEqual([...fold.foldedIdsFor(waves, null, stale, "init_a")], ["wave_1"], "a stale press is ignored, the default still wins");
+});
+
+test("a press and its opposite on one wave are the only two answers the map holds", () => {
+  const waves = [wave("wave_1", 1, [member(1, "done")]), wave("wave_2", 2, [member(2, "done")])];
+  const presses = new Map([[fold.foldKey("init_a", "wave_1"), false], [fold.foldKey("init_a", "wave_2"), true]]);
+  assert.deepEqual([...fold.foldedIdsFor(waves, null, presses, "init_a")], ["wave_2"], "one unfolded by a press, one folded by a press");
+  // Deleting the press returns that wave to the read's answer, because the map is the whole of the memory.
+  presses.delete(fold.foldKey("init_a", "wave_2"));
+  assert.deepEqual([...fold.foldedIdsFor(waves, null, presses, "init_a")], [], "wave_2 is back to the read, which opens the latest, and wave_1 keeps its press");
+});

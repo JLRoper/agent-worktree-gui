@@ -995,10 +995,10 @@
   background-color: var(--tab-surface);
   background-image: linear-gradient(var(--tab-run-bg), var(--tab-run-bg));
 }
-/* THE HEAD IS ONE LINE (row 930): the numbered circle, the chevron, the title and the four icon presses, and it never
-   wraps. The title is the one part allowed to give: it shrinks and ellipsises, so the presses keep their place at the
-   top right in both states instead of being pushed onto a line of their own. Every chip that is not the title is drawn
-   on the information line under the head (`.wave-info`), which may wrap only when the card cannot hold it. */
+/* THE HEAD IS ONE LINE (row 930): the numbered circle, the title and the four icon presses, and it never wraps. The
+   title is the one part allowed to give: it shrinks and ellipsises, so the presses keep their place at the top right in
+   both states instead of being pushed onto a line of their own. Every chip that is not the title is drawn on the
+   information line under the head (`.wave-info`), which may wrap only when the card cannot hold it. */
 #as-initiatives .wave-head { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--tab-s1) var(--tab-s2); min-width: 0; }
 #as-initiatives .wave-title {
   flex: 0 1 auto;
@@ -1035,30 +1035,19 @@
 #as-initiatives .wave-state.is-unknown { color: var(--tab-warn); border-color: var(--tab-warn-line); background: var(--tab-warn-bg); }
 #as-initiatives .wave-state.is-done { color: var(--tab-accent); border-color: var(--tab-run-line); background: transparent; }
 #as-initiatives .wave-state.is-abandoned { color: var(--tab-bad); border-color: var(--tab-bad-line); background: var(--tab-bad-bg); }
-/* THE WAVE'S OWN FOLD (row 921). The chevron sits beside the station marker, so the green numbered circle keeps the
-   exact place it has always had, and it is drawn at one size in both states: a control that changed size when pressed
-   would move the title the reader is aiming at. A folded wave is exactly TWO lines (row 930): its head (number, name,
-   the four icon presses) and its information line (state, count, its gate pills and whatever the switch answered), and
-   the fold hides only the member rows. */
-#as-initiatives .wave-fold {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--tab-r1);
-  background: transparent;
-  color: var(--tab-ink-3);
-  font-family: var(--tab-font-mono);
-  font-size: 10px;
-  line-height: 1;
-  cursor: pointer;
-}
-#as-initiatives .wave-fold:hover { border-color: var(--tab-line-strong); color: var(--tab-ink); }
-#as-initiatives .wave-fold:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: 1px; }
-#as-initiatives .wave-fold .wave-caret { display: block; }
+/* THE WAVE'S SUMMARY IS THE FOLD CONTROL (KEY-741984). The head line and the information line under it are one press
+   target, so a wave folds from its title text or from any chip, and no chevron button and no caret glyph is drawn. The
+   head is the control a keyboard names: it carries role=button and a tab stop, so it keeps a visible focus ring, and
+   the two lines are drawn at the same size in both states so the press never moves the text the reader aimed at. A
+   folded wave is exactly TWO lines (row 930): its head (number, name, the four icon presses) and its information line
+   (state, count, its gate pills and whatever the switch answered), and the fold hides only the member rows. */
+#as-initiatives .wave-head[role="button"],
+#as-initiatives .wave-info[data-wave-fold-info] { cursor: pointer; }
+#as-initiatives .wave-head[role="button"]:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: 2px; border-radius: var(--tab-r1); }
+/* The head's own four presses keep the pointer they have always had, and the information line's chunks are chips, not
+   targets of their own: only the summary lines fold. */
+#as-initiatives .wave-head .wave-act,
+#as-initiatives .wave-info .wave-deliver { cursor: pointer; }
 #as-initiatives .wave-count { color: var(--tab-ink-2); }
 #as-initiatives .wave-current { color: #d8c7ff; border-color: #5b4a86; background: rgba(163, 113, 247, 0.14); }
 /* GATE PILLS ARE ANSWERS: a 5px dot in the answer's colour, the check's name, the answer in words. "no check" keeps a
