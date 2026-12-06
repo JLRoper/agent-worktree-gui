@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.11.12 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.11.13 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-994 releases from v0.1.0 (2026-10-20) to v2.11.12 (2026-12-06), 3455 commits between the tags. Every release is anchored by an
+995 releases from v0.1.0 (2026-10-20) to v2.11.13 (2026-12-06), 3457 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.11.13 — 2026-12-06 · 2 commits
+
+[`d515cb5`](https://github.com/JLRoper/agent-worktree-gui/commit/d515cb5e5d6e67391197758efd43a797293328ee) · [compare v2.11.12...v2.11.13](https://github.com/JLRoper/agent-worktree-gui/compare/v2.11.12...v2.11.13)
+
+### Docs & tests
+
+- docs: render the changelog - 994 releases ([`c68dd54`](https://github.com/JLRoper/agent-worktree-gui/commit/c68dd545c7e4e3b5694c1067a604ecd9f8eed6d0))
+
+### Other
+
+- Row 1010: the head path ink climbs with the panel contrast scale (2.11.13) (#1167) ([`d515cb5`](https://github.com/JLRoper/agent-worktree-gui/commit/d515cb5e5d6e67391197758efd43a797293328ee))
 
 ## v2.11.12 — 2026-12-06 · 2 commits
 
