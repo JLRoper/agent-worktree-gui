@@ -16,11 +16,17 @@
 //      budget sits on the meta line, below the title's last line;
 //   4. the meta line carries what left the head: this row's ready chip, waiting-on chip and budget, plus the tree
 //      status (the project and the PR verdict) as one labelled fact;
-//   5. the row stays within 110px tall at 480px, on the same 106-character title the 2.6.3 audit measured;
-//   6. every control the row had still works: the fold, the glyph presses (a real click on Done flips the row's
-//      state), the whole-card opener on the title's own line (a plain press opens the agent's card), and the queued
-//      row keeps its drag class;
-//   7. screenshots at 480px: the measured row, and the pane.
+//   5. the row stays within 110px tall at 480px, on the AUDIT'S OWN SHAPE - the same 106-character title the 2.6.3
+//      audit measured, with the run-ended note and the tree, the files and the detail folded - because that is the
+//      shape the audit measured and the shape the acceptance names (queue row 1002). The plain row and the finished
+//      row are asserted too, so no shape drifts over the cap on its own;
+//   6. the queued row's own reason is not a line of its own: it is the fold's first line, the fold summary rides the
+//      meta line and says `reason`, and a real press on that summary opens the fold instead of the console - the
+//      press the disclosure's move inside the opener had to keep;
+//   7. every other control the row had still works: the glyph presses (a real click on Done flips the row's state),
+//      the whole-card opener on the title's own line (a plain press opens the agent's card), and the queued row keeps
+//      its drag class;
+//   8. screenshots at 480px: the measured row, and the pane.
 //
 // The panel is a sandbox of its own (tools/panel-testkit.mjs: throwaway data directory, its own port); the live board
 // on 7331 is never opened, restarted or written to.
@@ -255,7 +261,9 @@ try {
             holdText: (hold?.textContent || "").trim(),
             bodyOpen: body?.getAttribute("data-as-qopen") || "",
             draggable: el.classList.contains("is-draggable"),
-            fold: fold ? { summary: (fold.querySelector("summary")?.textContent || "").trim(), open: fold.hasAttribute("open") } : null,
+            fold: fold ? { summary: (fold.querySelector("summary")?.textContent || "").trim(), open: fold.hasAttribute("open"), parent: fold.parentElement?.className || "" } : null,
+            foldReason: (fold?.querySelector(".as-task-more-body .as-task-reason")?.textContent || "").trim(),
+            note: (el.querySelector(".as-task-note")?.textContent || "").replace(/\s+/g, " ").trim(),
             glyphs: [...el.querySelectorAll(".as-task-actions [data-as-qact]")].map((b) => b.dataset.asQact),
             owner: el.getAttribute("data-as-qown") || "",
             agents: [...el.querySelectorAll(".as-task-agent[data-as-qopen]")].map((a) => a.getAttribute("data-as-qopen")),
@@ -285,10 +293,23 @@ try {
       ok("the budget does not compete with the title: it sits below the title's last line", wide.budgetTop !== null && wide.titleBottom !== null && wide.budgetTop >= wide.titleBottom - 0.5, `budget top ${wide.budgetTop} vs title bottom ${wide.titleBottom}`);
       ok("the budget has left the head", wide.budgetInHead === false && wide.metaHasBudget === true, `parent ${wide.budgetParent}`);
       ok("the meta line carries the tree status: the project and its PR", wide.metaHasTree && /project agent-worktree-gui/.test(wide.metaTreeText), wide.metaTreeText);
-      note(`the audit-shaped row (title, budget, tree, agent, pipeline, note, fold) is ${wide.rowH}px tall`);
+      // THE AUDIT'S SHAPE, ASSERTED (queue row 1002). This row IS the 2.6.3 audit's row: the 106-character title, the
+      // run-ended note, the budget, the PR and the folded tree, files and detail. Line 288 used to only PRINT its
+      // height and assert the plain row instead, which is how 140px passed a gate about 110px. The note is not a line
+      // of its own any more: it is the fold's first line, and the summary says `reason`, so the reader still knows it
+      // is there without spending 16px on every queued row.
+      ok("the audit-shaped row (title, note, budget, PR, tree, files, detail) stays within 110px tall", wide.rowH <= 110, `${wide.rowH}px`);
+      eq("the queued reason is not a line of its own", wide.note, "");
+      ok(
+        "…it is the fold's first line, word for word",
+        wide.foldReason.includes("the run ended interrupted with no final message"),
+        wide.foldReason,
+      );
+      ok("the fold summary rides the meta line and says the reason is inside", wide.fold?.parent === "as-task-meta-line" && /(^|· )reason( ·|$)/.test(wide.fold?.summary || ""), `${wide.fold?.parent} / ${wide.fold?.summary}`);
 
-      // The other states keep their own chips, now on the meta line, and the row the acceptance measures is the
-      // plain one: a title, a budget, an agent and the pipeline line, with nothing folded and no note.
+      // The other states keep their own chips, now on the meta line. The plain row and the finished row are the two
+      // shapes the cap is known to hold for, so they stay asserted as guards: the audit-shaped row above is the one
+      // the acceptance is about, and a plain row drifting over 110 would be a second, quieter regression.
       const chips = await page.evaluate(() => {
         const of = (id) => document.querySelector(`#as-queue .as-task[data-as-qrow="${id}"]`);
         const read = (el) =>
@@ -301,6 +322,7 @@ try {
                 wait: (el.querySelector(".as-task-wait")?.textContent || "").trim(),
                 hold: (el.querySelector(".as-task-hold")?.textContent || "").trim(),
                 state: (el.querySelector(".as-task-state")?.textContent || "").trim(),
+                note: (el.querySelector(".as-task-note")?.textContent || "").replace(/\s+/g, " ").trim(),
               }
             : null;
         return { two: read(of(2)), three: read(of(3)), four: read(of(4)), five: read(of(5)) };
@@ -308,9 +330,24 @@ try {
       note(JSON.stringify(chips));
       ok("a second queued row keeps its budget and its tree status on the meta line", chips.two?.budget === "budget 3600s" && /project agent-worktree-gui/.test(chips.two?.meta || ""), JSON.stringify(chips.two));
       ok("a parked row keeps its hold chip and its tree status on the meta line", chips.three?.hold === "held by #1" && /project agent-worktree-gui/.test(chips.three?.meta || ""), JSON.stringify(chips.three));
-      ok("the plain row the acceptance measures stays within 110px tall", chips.five?.rowH <= 110, `${chips.five?.rowH}px`);
+      ok("a parked row keeps its explanatory note on the row: only the plain queued reason moved", /^parked /.test(chips.three?.note || "") && /waiting on the DBA's verify/.test(chips.three?.note || ""), chips.three?.note);
+      ok("the plain row stays within 110px tall", chips.five?.rowH <= 110, `${chips.five?.rowH}px`);
       ok("…and the finished row stays within it too", chips.four?.rowH <= 110, `${chips.four?.rowH}px`);
-      note(`the parked row (waiting-on, hold, tree and a note) is ${chips.three?.rowH}px tall`);
+
+      // THE FOLD'S OWN PRESS (queue row 1002). The disclosure now lives inside `.as-task-body`, which is the console
+      // opener, so the opener has to let a summary press through: a real click opens the fold, the queue stays on
+      // screen, and a second click closes it again. Without the exclusion in public/assistant.js this press would
+      // leave the queue for the agent's chat and the fold would never open.
+      const summary = '#as-queue .as-task[data-as-qrow="1"] details.as-task-more > summary';
+      const foldOpen = () =>
+        page.evaluate(() => document.querySelector('#as-queue .as-task[data-as-qrow="1"] details.as-task-more')?.hasAttribute("open") === true);
+      await page.click(summary);
+      const opened = await waitFor(foldOpen, { timeoutMs: 8_000, stepMs: 100, what: "the fold to open on a summary press" });
+      const stayed = await page.locator("#as-queue").isVisible();
+      await page.click(summary);
+      const closed = await waitFor(async () => (await foldOpen()) === false, { timeoutMs: 8_000, stepMs: 100, what: "the fold to close again" });
+      ok("a press on the fold summary opens the fold and keeps the queue on screen", opened === true && stayed === true, JSON.stringify({ opened, stayed }));
+      ok("…and a second press closes it again", closed === true);
 
       // The controls: the opener, the presses and the drag class are untouched by the new lines.
       ok("the whole card is still the opener, and the title sits inside it", wide.bodyOpen === "wtgui-read-queue-row-971-in-your-q-927cba" && Number.isFinite(wide.bodyOpen ? 1 : NaN), wide.bodyOpen);

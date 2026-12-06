@@ -9996,7 +9996,10 @@
     // on the task's body opens the agent carrying it now. Controls keep their own presses: the check excludes every
     // button, the picker's own menu, the add form's fields and the labels around them.
     const opener = e.target.closest("[data-as-qopen]");
-    if (opener) {
+    // ...and the row's fold keeps its own press (queue row 1002): the disclosure now rides the meta line, which is
+    // INSIDE the body this opener answers for, so a summary press must toggle the fold rather than open the console.
+    // The task-row branch below already excludes `summary, .as-task-more` for the same reason.
+    if (opener && !e.target.closest("summary, .as-task-more")) {
       e.preventDefault();
       openAgentTurn(opener.dataset.asQopen);
       return;
