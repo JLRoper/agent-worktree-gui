@@ -12,7 +12,8 @@
 //      hrefs compared - the brief's one-implementation rule, measured end to end.
 //   2. THE LINK IS A LINK. The initiative's branch is an `<a href>` with `target="_blank"`, `rel="noopener"` and the
 //      chart's title, resolved through the accessibility tree as a link named after the branch (getByRole), so a
-//      screen reader announces it as one; and Tab from the worktree's own name moves focus onto it.
+//      screen reader announces it as one; and Tab from the worktree's own name walks the row in visual order - the
+//      Remove control on the name's own line, then the branch link on the line below.
 //   3. THE PLAIN BRANCH. The project with no remote renders a chip-shaped span with NO href and the server's reason
 //      ("no remote configured") as its title: no dead link, and nothing that looks clickable.
 //   4. THE LINK DOES NOT FIGHT THE CARD. Pressing the link opens its page (a popup, which is what target=_blank
@@ -277,21 +278,34 @@ try {
             plainCursor: plain ? getComputedStyle(plain).cursor : null,
           };
         });
-        check("the link wears the chart's own link colour", paint.link, "rgb(127, 178, 232)");
+        // The tab carries its own token layer (public/initiatives.css:43-48): the link ink is --tab-link #79b8ff
+        // (8.5:1 on --tab-surface) and the plain chip is --tab-ink-3 #7f8a9a (5.0:1). The chart's literal #7fb2e8
+        // is the board's ink (public/board-table.css:2110) and the retired #6b7482 read 3.35:1; the tab stopped
+        // sharing either when round B's tokens landed, so this gate reads the tab's tokens and not the old literals.
+        check("the link wears the tab's link token --tab-link #79b8ff (8.5:1)", paint.link, "rgb(121, 184, 255)");
         check("...and a pointer cursor", paint.linkCursor, "pointer");
-        check("the plain branch is the dim chip", paint.plain, "rgb(107, 116, 130)");
+        check("the plain branch is the tab's dimmer ink --tab-ink-3 #7f8a9a (5.0:1)", paint.plain, "rgb(127, 138, 154)");
         ok("...and does not invite a press", paint.plainCursor !== "pointer", paint.plainCursor);
         const ariaLink = page.locator('[data-init-card="init_proof"]').getByRole("link", { name: LINKED_BRANCH, exact: true });
         check("the accessibility tree resolves it as a link named after the branch", await ariaLink.count(), 1);
 
-        // Keyboard: from the worktree's own name, one Tab lands on the branch link.
+        // Keyboard: the row's visual order is the name and the Remove control on the first line, the branch chip on
+        // the second (public/assistant.js initTreeRowHtml; .init-tree-main is a flex row and .init-tree-branch is
+        // its sibling), so the keyboard walks name -> Remove -> branch link. Remove joined the row after this gate
+        // was written, and the gate now proves the whole walk instead of only its last stop.
         await linked.locator(".init-tree-name").focus();
+        await page.keyboard.press("Tab");
+        const firstStop = await page.evaluate(() => {
+          const el = document.activeElement;
+          return el ? { tag: el.tagName, cls: el.className, href: el.getAttribute("href") } : null;
+        });
+        check("Tab from the worktree name reaches the Remove control first", firstStop, { tag: "BUTTON", cls: "init-mini init-detach", href: null });
         await page.keyboard.press("Tab");
         const focused = await page.evaluate(() => {
           const el = document.activeElement;
           return el ? { tag: el.tagName, cls: el.className, href: el.getAttribute("href") } : null;
         });
-        check("Tab from the worktree name reaches the branch link", focused, { tag: "A", cls: "chip init-branch mono init-branch-link", href: LINKED_PAGE });
+        check("...and the next Tab reaches the branch link", focused, { tag: "A", cls: "chip init-branch mono init-branch-link", href: LINKED_PAGE });
         // Shot 1 carries the focus ring: the link the reader can reach with the keyboard, beside the chart's own cell.
         await shot("initiative-branch-is-a-link");
 
