@@ -627,11 +627,25 @@ function repaintThoughts(turn) {
   if (document.querySelector(`pre.job-out[data-out="${CSS.escape(turn.id)}@pin"]`)) paintStreamConsole(turn, "@pin");
 }
 
-async function loadThinking(turn) {
+// A turn whose terminal line has been drawn: its thoughts are the store's, whatever a read that began BEFORE the
+// settle still believes. A live poll in flight at the settle would otherwise come back as a live read and put the
+// wire's preview rows back under the answer the settle had just cleared (see settleThoughts).
+function thoughtsSettled(id) {
+  return Boolean(state.thinkSettled && state.thinkSettled.has(String(id)));
+}
+function markThoughtsSettled(id) {
+  if (!state.thinkSettled) state.thinkSettled = new Set();
+  state.thinkSettled.add(String(id));
+}
+
+async function loadThinking(turn, { settled = false } = {}) {
   if (state.thinkLoading.has(turn.id)) return;
   state.thinkLoading.add(turn.id);
   const prev = state.thinkCache.get(turn.id)?.blocks || [];
-  const live = turnLive(turn);
+  // A SETTLED read is a settled read even while the page still believes the turn runs: the terminal line is the
+  // turn's own statement that it is over, and the job frame that says `done` can land a moment later. Read from the
+  // live flag alone, that read kept the wire's preview rows and their arrival order (see settleThoughts).
+  const live = turnLive(turn) && !settled && !thoughtsSettled(turn.id);
   // The console keeps what it has unless a read it can TRUST says otherwise: a failed read, or an empty answer
   // while the turn still runs, must not blank rows and refill them on the next poll.
   let blocks = prev;
@@ -662,6 +676,36 @@ async function loadThinking(turn) {
     repaintThoughts(turn);
   }
 }
+
+// The turn is over: its thoughts are the STORE's now, not the wire's.
+//
+// WHY THIS EXISTS. A run's last reasoning can reach the page AFTER its own answer. lib/jobs.js closes a thought when
+// the reply's words arrive, and a delta relayed late (or a second thought the provider sends behind the text) opens a
+// NEW preview row; syncThoughtRows appends that row where the wire put it, at the console's tail, BELOW the answer the
+// reply had already drawn. The reader then sits at the bottom of a transcript whose last thing is thinking, and the
+// answer reads as if it never landed (row #1021: a turn whose console showed the draft thought and no answer).
+//
+// The order a reload shows is the true one, and it is core/stream-merge.js's: a block belongs in front of the words
+// its own reply produced, whatever the store's completion stamp says. So the settle is where the two roads are made
+// ONE road again - the wire's preview rows come out, the store's blocks are merged by that rule, and the console is
+// repainted from the record. The answer ends up last, where the reader is looking.
+//
+// `settled` is asked of the read rather than read off the turn: the terminal line says the turn is over, and the job
+// frame that says `done` may land a moment later.
+async function settleThoughts(turn) {
+  if (!turn || !turn.id) return;
+  markThoughtsSettled(turn.id);
+  endLiveThought(turn, 0);
+  // Only a turn that still holds the wire's preview rows needs the pre-read repaint: without them the record is
+  // already drawn from the merge, and a repaint would be a full console redraw for nothing.
+  const buf = state.jobLines.get(turn.id) || [];
+  if (buf.some((l) => l && l.preview && l.kind === "think")) {
+    dropThoughtPreviews(turn);
+    repaintThoughts(turn);
+  }
+  await loadThinking(turn, { settled: true });
+}
+// ---- end settle thoughts -----------------------------------------------------------------------------
 
 
 function stickSubConsole(box) {
