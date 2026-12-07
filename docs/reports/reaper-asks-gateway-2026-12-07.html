@@ -31,8 +31,8 @@
 <div class="meta">Row 1022 &middot; measured on 2026-12-07 against <code>origin/main 37f84020</code>, version <code>2.11.18</code>
 &middot; the failing turn is job <code>58753b23</code>, run <code>run_8f1ba03e92e546a081a882626ff24c75</code>,
 thread <code>wtgui-read-row-1021-first-its-deta-38fa92</code>, tree
-<code>C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261207_1333_KEY-741984_answerReachability</code>.
-Times in the panel log's own clock (UTC-5). This page is frozen at 2.11.18; the repair is carried by 2.11.19.</div>
+<code>.worktrees/20261207_1333_KEY-741984_answerReachability</code> of this repo.
+Times in the panel log's own clock (UTC-5). This page is frozen at 2.11.18, the base it measured; the repair is carried by 2.12.1, above the 2.12.0 the base moved to.</div>
 
 <h2>The report</h2>
 <p><strong>No.</strong> A re-attached job does not lose its stream subscription: <code>reattachRestored()</code> puts the
@@ -85,8 +85,8 @@ process that admitted the run at 18:33:57 was still executing it at 19:41:32; on
 </div>
 
 <h2>Why the status said running while the events said 404</h2>
-<p>The two routes read two different tables, and only one of them is swept (gateway source
-<code>C:/Users/roper/AppData/Local/hermes/hermes-agent/gateway/platforms/</code>, build 0.23.6):</p>
+<p>The two routes read two different tables, and only one of them is swept (the gateway's own
+<code>gateway/platforms/</code> module, hermes-agent build 0.23.6 on this host):</p>
 <table>
   <tr><th style="width:32%">Where</th><th>What it does</th></tr>
   <tr><td><code>api_server.py:3810</code></td>
@@ -140,7 +140,7 @@ status route (which is why the card stayed live) and <code>404</code> from the e
       transcript. That is the "empty from the first second" reading in the row.</td></tr>
 </table>
 
-<h2>The repair (carried by 2.11.19)</h2>
+<h2>The repair (carried by 2.12.1)</h2>
 <h3>1. The gateway is asked before the reaper acts</h3>
 <p><code>lib/jobs.js</code> <code>gatewayMovedBy()</code> reads <code>GET /v1/runs/&lt;id&gt;</code> in the pass that was
 about to reap and compares the run's <code>updated_at</code> with <code>sawRunAt()</code>, the panel's last sighting of
