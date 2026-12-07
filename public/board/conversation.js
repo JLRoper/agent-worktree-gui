@@ -66,11 +66,18 @@ function stuckChipHtml(turn) {
     return `<span class="stuck-chip is-stranded" data-stuck="stranded" title="${esc(title)}">stranded${tree ? ` · ${esc(tree)}` : ""}${quiet ? ` · ${esc(quiet)}` : ""}</span>`;
   }
   if (s.state === "quiet") {
-    const over = s.overBudget
-      ? ` It is past its ${s.budgetSeconds}s budget, so the reaper stops it through the panel's cancel path on its next pass.`
-      : ` It has not passed its ${s.budgetSeconds}s budget yet, so it is watched, not stopped.`;
+    // A hold is the reaper already standing down, so the chip must not promise a stop that will not come: the
+    // gateway says this run is still running and has moved since the panel last heard it (queue row 1022).
+    const held = s.held
+      ? ` The reaper stood down on its last pass: ${s.held.reason || "the gateway still says this run is running"}`
+      : "";
+    const over = s.held
+      ? held
+      : s.overBudget
+        ? ` It is past its ${s.budgetSeconds}s budget, so the reaper stops it through the panel's cancel path on its next pass.`
+        : ` It has not passed its ${s.budgetSeconds}s budget yet, so it is watched, not stopped.`;
     const title = `nothing on this run's stream for ${quiet || "a while"} (the ${mins(s.windowSeconds) || "quiet window"} window).${over}`;
-    return `<span class="stuck-chip is-quiet" data-stuck="quiet" title="${esc(title)}">quiet${quiet ? ` ${esc(quiet)}` : ""}</span>`;
+    return `<span class="stuck-chip is-quiet" data-stuck="quiet" title="${esc(title)}">quiet${quiet ? ` ${esc(quiet)}` : ""}${s.held ? " · held" : ""}</span>`;
   }
   return "";
 }
@@ -887,7 +894,7 @@ function updateJob(j, { scroll = false, batch = false } = {}) {
 // rebuilding is what used to throw the reader back to the top of a chat mid-read.
 function conversationSignature(conv) {
   const turns = conv.turns
-    .map((t) => `${t.id}:${t.status}:${t.exitCode ?? ""}:${t.error ? 1 : 0}:${(t.artifacts || []).length}:${t.stuck?.state || ""}`)
+    .map((t) => `${t.id}:${t.status}:${t.exitCode ?? ""}:${t.error ? 1 : 0}:${(t.artifacts || []).length}:${t.stuck?.state || ""}:${t.stuck?.held ? t.stuck.held.at || 1 : 0}`)
     .join(",");
   // A run's approval lives on the TURN (Runs API), not in state.approvals. Without it here, a prompt
   // arriving mid-turn changes nothing in the signature, so the card is not repainted and the approval

@@ -32,6 +32,7 @@
     "verify:pipeline-import": "node tools/verify-pipeline-import.mjs",
     "verify:version-tags": "node tools/verify-version-tags.mjs",
     "verify:review-lane": "node tools/verify-review-lane.mjs",
+    "verify:reaper-gateway": "node tools/verify-reaper-asks-gateway.mjs",
     "verify:reviewed-chip": "node tools/verify-reviewed-chip.mjs",
     "verify:reviewed-extra": "node tools/verify-reviewed-extra.mjs",
     "verify:row-chips": "node tools/verify-row-chips.mjs",

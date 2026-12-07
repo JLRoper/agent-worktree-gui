@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A re-attached card kept a stream it did not have, and the reaper stopped a live run (row 1022)</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#8b949e; --accent:#7ee787; --bad:#ff7b72; --violet:#d2a8ff; --amber:#e3b341; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:36px 24px 80px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:16px; margin:22px 0 8px; color:var(--violet); }
+  p, li { color:#c9d1d9; }
+  .meta { color:var(--dim); font-size:13px; margin-bottom:22px; }
+  .meta code { color:#c9d1d9; }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:13px; }
+  code { background:#1f242c; padding:1px 5px; border-radius:4px; color:#e6edf3; }
+  pre { background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 4px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:8px 10px; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .verdict { display:inline-block; border-radius:999px; padding:1px 9px; font-size:12px; font-weight:600; }
+  .out { background:#2d1618; color:var(--bad); }
+  .in { background:#12261a; color:var(--accent); }
+  .hold { background:#2a2410; color:var(--amber); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:12px 0; }
+  .note { border-left:3px solid var(--violet); padding:2px 0 2px 12px; color:#c9d1d9; margin:12px 0; }
+  ul { padding-left:20px; }
+  .num { font-variant-numeric:tabular-nums; }
+</style></head>
+<body><main>
+<h1>A re-attached card kept a stream it did not have, and the reaper stopped a live run</h1>
+<div class="meta">Row 1022 &middot; measured on 2026-12-07 against <code>origin/main 37f84020</code>, version <code>2.11.18</code>
+&middot; the failing turn is job <code>58753b23</code>, run <code>run_8f1ba03e92e546a081a882626ff24c75</code>,
+thread <code>wtgui-read-row-1021-first-its-deta-38fa92</code>, tree
+<code>C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261207_1333_KEY-741984_answerReachability</code>.
+Times in the panel log's own clock (UTC-5). This page is frozen at 2.11.18; the repair is carried by 2.11.19.</div>
+
+<h2>The report</h2>
+<p><strong>No.</strong> A re-attached job does not lose its stream subscription: <code>reattachRestored()</code> puts the
+card back on <code>follow()</code>, and the log shows the panel asking the run's own events route after every restart.
+The subscription is lost one layer down, and the panel then drew the opposite of what it had:</p>
+<ul>
+  <li>The gateway frees a run's event transport five minutes after admission whenever no subscriber is attached
+      (<code>_RUN_STREAM_TTL = 300</code>), and nothing re-creates it for a run already admitted. A panel that was down
+      across one sweep tick can never hear that run again: <code>/v1/runs/&lt;id&gt;/events</code> answers
+      <code>404</code> for the rest of its life while <code>GET /v1/runs/&lt;id&gt;</code> keeps answering
+      <code>running</code> from the run's durable status record.</li>
+  <li><code>follow()</code> retried that 404 forever and left <code>streamOpen</code> true, so
+      <code>summary().live.stream</code> read <strong>open</strong> on a card that held no stream at all.</li>
+  <li>Nothing asked the gateway before the reap. The reaper measured the <em>panel's</em> silence (615 s from the
+      re-attach line the panel itself had written) and stopped a run whose gateway status said <code>running</code>
+      with an <code>updated_at</code> moving every time the agent published an event.</li>
+</ul>
+
+<h2>The measured chain</h2>
+<table>
+  <tr><th style="width:110px">Time</th><th style="width:24%">Event</th><th>Evidence</th></tr>
+  <tr><td class="num">18:33:57</td><td>Run admitted, panel streaming</td>
+      <td><code>run 58753b23: session ... cwd ...answerReachability</code>; the store later carries
+      <code>lastSeq: 18064</code> - the panel had taken 18,064 events off this run.</td></tr>
+  <tr><td class="num">18:42:00</td><td>An approval is raised and expires 604 s later unanswered</td>
+      <td><code>run 58753b23: approval expired after 604s (no answer)</code>. Not the reap's cause; the run kept working.</td></tr>
+  <tr><td class="num">19:21:05</td><td>Panel restart 1</td>
+      <td><code>panel-restart: launched ... as pid 57376</code>. The outgoing panel is stopped 2 s later.</td></tr>
+  <tr><td class="num">19:21:08</td><td>Card re-attached</td>
+      <td><code>run 58753b23: the gateway still has this run ... re-attached instead of writing it off</code></td></tr>
+  <tr><td class="num">19:24:54</td><td>Panel restart 2, card re-attached again</td>
+      <td><code>reconciled 2 turn(s) a restart cut off: d5e88e31, 58753b23</code></td></tr>
+  <tr><td class="num">19:24:56</td><td>First 404 on the run's events</td>
+      <td><code>run 58753b23: event stream ended (events HTTP 404)</code></td></tr>
+  <tr><td class="num">19:31:14</td><td>Panel restart 3, card re-attached</td>
+      <td>the same two lines; the repeat runs every 16 s from here to 19:41:29 - 34 lines in one file</td></tr>
+  <tr><td class="num">19:31:15</td><td>The panel writes the re-attach notice - its own last "line"</td>
+      <td>The reap's 615 s of quiet are measured from this line, not from any event.</td></tr>
+  <tr><td class="num">19:41:32</td><td>Six files salvaged, then the run is reaped</td>
+      <td><code>salvaged 6 files ... as 8bfad0db7e</code><br>
+          <code>reaped: nothing on the run's stream for 10m 15s (the 10m 00s quiet window) and the run is 68m 12s old,
+          past its 3000s budget</code></td></tr>
+</table>
+
+<div class="card">
+<strong>The gateway never restarted during the incident, so the run was never lost.</strong> The job record carries
+<code>gatewayPid: 30108, gatewayStart: 1796588260.07</code> = <code>2026-12-06T20:17:40Z</code>, which is the newest entry in
+<code>~/AppData/Local/hermes/gateway-starts.log</code> (<code>1796588270.93</code> = <code>20:17:50Z</code>). The same
+process that admitted the run at 18:33:57 was still executing it at 19:41:32; only its event transport was gone.
+</div>
+
+<h2>Why the status said running while the events said 404</h2>
+<p>The two routes read two different tables, and only one of them is swept (gateway source
+<code>C:/Users/roper/AppData/Local/hermes/hermes-agent/gateway/platforms/</code>, build 0.23.6):</p>
+<table>
+  <tr><th style="width:32%">Where</th><th>What it does</th></tr>
+  <tr><td><code>api_server.py:3810</code></td>
+      <td><code>_RUN_STREAM_TTL = 300</code> - the run's SSE buffer is a five-minute, subscriber-protected thing.</td></tr>
+  <tr><td><code>api_server_runs.py:929</code></td>
+      <td><code>q = self._run_streams[run_id] = _RunStream()</code> - created once, at admission.</td></tr>
+  <tr><td><code>api_server_runs.py:1744-1758</code></td>
+      <td><code>_sweep_orphaned_runs_once()</code> runs every 60 s: <code>now - created_at &gt; TTL</code> and
+      <code>not stream.subscribers</code> is enough to <code>_drop_run_transport()</code>. The comment says it plainly:
+      "Transport TTL bounds buffering; live control state survives until the task returns."</td></tr>
+  <tr><td><code>api_server_runs.py:1441-1451</code></td>
+      <td><code>_handle_run_events</code> waits one second for <code>run_id in self._run_streams</code> and answers
+      <code>404 run_not_found</code> when it is not. There is no re-create path.</td></tr>
+  <tr><td><code>api_server_runs.py:1404-1429, 493-527</code></td>
+      <td><code>GET /v1/runs/&lt;id&gt;</code> does not touch <code>_run_streams</code>: <code>_durable_run_status()</code>
+      answers from the in-memory status table (or the idempotency store), which the sweep never expires while the run is
+      live. So <code>running</code> and <code>404</code> are both true at once.</td></tr>
+  <tr><td><code>api_server_runs.py:399-405</code></td>
+      <td><code>_make_run_event_callback._push()</code> calls <code>_set_run_status(run_id, status, last_event=...)</code>
+      for <em>every</em> event the agent publishes, and <code>_set_run_status</code> stamps
+      <code>updated_at = time.time()</code> (<code>:338-352</code>). That is what makes a newer <code>updated_at</code>
+      proof the run is still talking.</td></tr>
+</table>
+<p>So a panel that was down for even a few seconds at the wrong sweep tick loses the run's stream permanently, while
+the status route keeps telling it the run is fine. That is exactly the shape in the log: <code>running</code> from the
+status route (which is why the card stayed live) and <code>404</code> from the events route, 34 times, for 16.5 minutes.</p>
+
+<h2>What the panel did with it</h2>
+<table>
+  <tr><th style="width:34%">Panel code (2.11.18)</th><th>Behaviour measured</th></tr>
+  <tr><td><code>lib/jobs.js:5558 reattachRestored()</code>, <code>:5590</code></td>
+      <td>Sets the card <code>running</code>, arms the 15 s backstop poller and calls <code>void this.follow(j)</code>.
+      <span class="verdict in">SUBSCRIBES</span> The re-attach is not the defect.</td></tr>
+  <tr><td><code>lib/jobs.js:4766 follow()</code>, <code>:4776</code>, <code>:4806</code></td>
+      <td>Sets <code>j.streamOpen = true</code> before the first connection and clears it only when the loop exits. A
+      loop that never exits (404 every 16 s) means the card draws <strong>open</strong> for the whole run.</td></tr>
+  <tr><td><code>lib/jobs.js:4821-4822 streamOnce()</code></td>
+      <td><code>events HTTP 404</code> is thrown as an ordinary error, retried with backoff, and never named as a
+      condition the run's own status contradicts.</td></tr>
+  <tr><td><code>lib/jobs.js:6283 quietSince()</code></td>
+      <td>Falls back to the newest console line when no event has been heard. After a restart
+      <code>lastEventAt</code> was not persisted (<code>lib/jobs/persist.js:116</code> persisted only
+      <code>lastSeq</code>), so the 615 s were measured from the re-attach notice the panel wrote at 19:31:15 -
+      the panel's own sentence, counted as the run's silence.</td></tr>
+  <tr><td><code>lib/jobs.js:6445-6451 sweepStalledRuns()</code></td>
+      <td>Judged both halves on that clock alone and reaped. No status read, no <code>updated_at</code>, no question to
+      the gateway at all.</td></tr>
+  <tr><td><code>lib/jobs.js:1640 liveOf()</code></td>
+      <td><code>events: j.eventCount || 0</code> and <code>lastEventAt: j.lastEventAt || null</code> - both runtime only,
+      so after every restart the card read <code>events 0, lastEvent null</code> while its console held the 18,064-event
+      transcript. That is the "empty from the first second" reading in the row.</td></tr>
+</table>
+
+<h2>The repair (carried by 2.11.19)</h2>
+<h3>1. The gateway is asked before the reaper acts</h3>
+<p><code>lib/jobs.js</code> <code>gatewayMovedBy()</code> reads <code>GET /v1/runs/&lt;id&gt;</code> in the pass that was
+about to reap and compares the run's <code>updated_at</code> with <code>sawRunAt()</code>, the panel's last sighting of
+the run (<code>lastEventAt</code>, else <code>startedAt</code>). A run whose status is <code>running</code> with an
+<code>updated_at</code> newer than that sighting is alive and unheard, and the reap stands down:
+<code>reapStalledRun()</code> writes <code>reapHeld</code>, pushes one line, journals it, and returns null.
+<code>sweepStalledRuns()</code> no longer counts a held card as reaped. The hold is not a verdict: it compares against a
+sighting that only moves on an event, so the card becomes reapable again the moment the gateway's own clock stops
+moving. A status the panel could not read holds nothing, and the wall-clock cap still bounds a runaway.</p>
+<h3>2. A 404 on the run's events is a lost stream, said once and polled</h3>
+<p><code>streamOnce()</code> now returns the route's answer; <code>follow()</code> reads a <code>404</code> as "the
+gateway has no transport for this run any more", calls <code>noteStreamGone()</code> - <code>streamMode: "poll"</code>,
+one dim line naming the 404 and the 2 s poll, the poller re-armed at <code>POLL_ONLY_MS</code> - and exits the retry
+loop. The card stops drawing a stream it does not hold, the route stops being hammered every 16 s, and the status poll
+is what settles the turn when the run really ends.</p>
+<h3>3. The panel's own readings survive a restart</h3>
+<p><code>lib/jobs/persist.js</code> now persists <code>eventCount</code>, <code>lastEventAt</code> and
+<code>reapHeld</code>, so a re-attached card reads the events it actually heard, the reaper's clock starts from the
+run's last event rather than from boot, and a hold is still on the card after a restart.</p>
+
+<h2>The proof</h2>
+<p><code>tools/verify-reaper-asks-gateway.mjs</code> drives the shipped store against a stub Runs API with this exact
+shape (no event transport, status <code>running</code>, <code>updated_at</code> under the harness's control) and prints
+ten readings. Run against the base tree (<code>git archive origin/main</code>, 2.11.18) and against this tree:</p>
+<pre>PANEL_ROOT=&lt;archive of origin/main&gt; node tools/verify-reaper-asks-gateway.mjs
+FAIL stream mode after a 404 on the run's events: not read
+FAIL live.stream, the read the card's pulse draws: open
+FAIL events requests made (a 404 is not retried): 3
+FAIL the card says the gateway has no stream, once: 0
+FAIL runs reaped while the gateway says running and wrote after the panel last heard it: 1
+FAIL the card stays live: interrupted
+FAIL the hold, carried on the card: none
+FAIL the hold, carried to /api/jobs: false
+ok   runs reaped once the gateway's own clock has stopped moving: 1
+FAIL the record says what the gateway's last word was: none
+1/10 readings hold
+
+node tools/verify-reaper-asks-gateway.mjs
+ok   stream mode after a 404 on the run's events: poll
+ok   live.stream, the read the card's pulse draws: off
+ok   events requests made (a 404 is not retried): 1
+ok   the card says the gateway has no stream, once: 1
+ok   runs reaped while the gateway says running and wrote after the panel last heard it: 0
+ok   the card stays live: running
+ok   the hold, carried on the card: updated_at 2026-12-07T20:39:55.190Z &gt; last heard 2026-12-07T20:09:55.190Z
+ok   the hold, carried to /api/jobs: true
+ok   runs reaped once the gateway's own clock has stopped moving: 1
+ok   the record says what the gateway's last word was: running
+10/10 readings hold</pre>
+<p>The two test files that pin the same contract, driven over real HTTP and through the shipped
+<code>load()</code> / <code>reconcileRestored()</code> / <code>reattachRestored()</code> / <code>follow()</code>:</p>
+<ul>
+  <li><code>test/reattached-stream-lost.test.js</code> (2 cases): a re-attached card DOES subscribe again; a run whose
+      transport was freed is read as a lost stream, said once, polled at 2 s, <code>live.stream</code> reads
+      <code>off</code>, <code>live.events</code> keeps the 18,064 it had, and the same card is then held by the reaper
+      instead of stopped.</li>
+  <li><code>test/reaper-gateway-alive.test.js</code> (5 cases): the hold, the hold's expiry once the gateway's clock
+      stops, the record of the gateway's last word on a reap, an unreachable gateway holding nothing, and a new event
+      clearing the hold at once.</li>
+</ul>
+
+<h2>What the evidence does not settle</h2>
+<p>The first re-attach (19:21:08) logged nothing at all for 3 m 46 s - no <code>event stream ended</code> line, for
+either re-attached card - and that process was replaced at 19:24:38. So it is not possible to say from these logs
+whether its subscribe hung on a socket that never answered, or attached and then heard nothing. Both shapes end in the
+same place, and the repair covers both: the 404 is now named and polled instead of retried, and a reap needs the
+gateway's own clock to have stopped before it can proceed. The 404s from 19:24:56 on are not in doubt: 34 lines, one
+every 16 s, all answered by a status route that said <code>running</code>.</p>
+
+<h2>What landed</h2>
+<table>
+  <tr><th style="width:38%">File</th><th>Change</th></tr>
+  <tr><td><code>lib/jobs.js</code></td><td><code>sawRunAt()</code>, <code>gatewayMovedBy()</code>, the hold in
+      <code>reapStalledRun()</code>/<code>sweepStalledRuns()</code>, <code>reaped.gateway</code>,
+      <code>stuck.held</code>, <code>noteStreamGone()</code> and the 404 branch in <code>follow()</code>.</td></tr>
+  <tr><td><code>lib/jobs/persist.js</code></td><td><code>eventCount</code>, <code>lastEventAt</code>,
+      <code>reapHeld</code> survive a restart.</td></tr>
+  <tr><td><code>public/board/conversation.js</code></td><td>the quiet chip says <code>held</code> and names the reason
+      instead of promising a stop; the repaint signature carries the hold.</td></tr>
+  <tr><td><code>test/reattached-stream-lost.test.js</code>, <code>test/reaper-gateway-alive.test.js</code></td>
+      <td>7 cases over a real stub gateway.</td></tr>
+  <tr><td><code>tools/verify-reaper-asks-gateway.mjs</code></td><td>the ten readings above, red on 2.11.18 and green
+      here.</td></tr>
+</table>
+</main></body></html>
