@@ -8823,6 +8823,9 @@
     // to itself) and minus the assistants this one already names.
     const escList = ((a.escalateTo || {})[id] || []).filter((x) => x !== id);
     const escOthers = assistantIds().filter((x) => x !== id && !escList.includes(x));
+    // The standing wake the sentry reads (`wakeEveryMinutes`), and the cadence group below writes it. 0 is "no
+    // cadence", which is what an assistant that was never given a number carries.
+    const wake = Number(rec?.wakeEveryMinutes) || 0;
     // THE ROLE THIS ASSISTANT RUNS. The list is the server's own library (`state.assistant.roles`) and the current
     // value is the RECORD's `roleId` — not a page copy, so two tabs cannot disagree about the job. This is the one
     // control that changes a role; the Role tab's picker only chooses which role's charter it shows, read-only. A
@@ -8913,6 +8916,20 @@
         its model. The panel runs ONE sentry today and it is Assistant #1's, so it is #1's copies that are read every
         pass; a second assistant's are stored here and become live when a sentry of its own exists.</div>
         <div class="as-help">A long build is silent too, which is why “no new output” only journals by default.</div>
+      </div>
+      <div class="as-group">
+        <h4>Its cadence</h4>
+        <div class="as-help">The interval the panel's sentry reads for THIS assistant: it wakes the assistant for its
+        own look every N minutes whether or not a queue holds anything. The number is saved in this assistant's
+        settings file beside its charter, and <b>0</b> means no standing wake - a row that needs a person still wakes
+        it on the queue's own clock. The Role tab can describe an interval, but this control is the one that sets it.</div>
+        <div class="as-line">
+          <label title="minutes between the sentry's own looks at this assistant - 0 is no standing wake, and the queue's own look still fires when a row needs a person">wake every
+            <input type="number" min="0" max="1440" step="1" id="as-cad-${esc(n)}" data-as-cadfor="${esc(id)}" value="${wake}" title="a whole number of minutes, 0 to 1440"></label>
+          <button type="button" class="primary" data-as-cadsave="${esc(id)}" title="save this interval on ${esc(rec?.name || "this assistant")}'s settings file - the sentry reads it on its next pass">Save cadence</button>
+          <span class="as-hint" data-as-cadstatus="${esc(id)}">${wake > 0 ? `it wakes every ${wake} minutes` : "no standing wake - it still reads its queue when a row needs a person"}</span>
+        </div>
+        <div class="as-err" id="as-cad-err-${esc(n)}"></div>
       </div>
       <div class="as-group">
         <h4>Escalate to — the assistants this one would hand a subject to</h4>
@@ -10259,6 +10276,31 @@
         renderAssistantPad(true, who);
       } catch (err) {
         setErr(padId("as-pad-err", who), err.message);
+      } finally {
+        t.disabled = false;
+      }
+      return;
+    }
+
+    // THE CADENCE. One number on the assistant's own settings file, saved through the profile route the escalation
+    // list uses: 0 is no standing wake, and the sentry reads the stored value on its next pass. The box is refused
+    // by name rather than silently clamped, and the server's `pickWakeEvery` is the second gate.
+    if (t.dataset.asCadsave) {
+      const own = t.dataset.asCadsave;
+      const n = String(own).replace(/^assistant-/, "");
+      const box = as$(`as-cad-${n}`);
+      const raw = String(box?.value ?? "").trim();
+      const minutes = raw === "" ? 0 : Number(raw);
+      if (!Number.isFinite(minutes) || minutes < 0 || minutes > 1440 || Math.round(minutes) !== minutes) {
+        setErr(`as-cad-err-${n}`, "the cadence is a whole number of minutes, 0 to 1440");
+        return;
+      }
+      t.disabled = true;
+      try {
+        await asPost("/api/assistant/profile", { assistantId: own, wakeEveryMinutes: minutes });
+        renderAssistantSettings(own, true);
+      } catch (err) {
+        setErr(`as-cad-err-${n}`, err.message);
       } finally {
         t.disabled = false;
       }
