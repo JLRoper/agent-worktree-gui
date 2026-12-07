@@ -627,6 +627,56 @@ function repaintThoughts(turn) {
   if (document.querySelector(`pre.job-out[data-out="${CSS.escape(turn.id)}@pin"]`)) paintStreamConsole(turn, "@pin");
 }
 
+// While a turn runs, its preview rows sit in the console in ARRIVAL order, and arrival order is right for everything
+// except the last thought: a reasoning delta relayed behind the reply's own words opens a NEW preview row, which
+// syncThoughtRows appends at the record's tail - below the answer already drawn (row #1021's shape, one settle early).
+// The reader watching a live turn then reads the answer above a thought that arrived after it, exactly as they did
+// before 2.11.18, and has to wait for the turn's terminal line to see it put right (row #1023).
+//
+// The store poll is the moment that can be fixed without waiting for the settle: the record already holds every row,
+// so the SAME core/stream-merge.js rule the settled console uses is asked where each preview belongs - a block goes
+// in front of the words its own reply produced - and the record is put in that order before it is repainted. The
+// thought moves above the answer and the answer is the last row the console draws while the turn still runs.
+//
+// Rows are MOVED, never rewritten: a preview keeps its own object, words, `at` and live mark, and only its place in
+// the record changes. A record the merge would leave exactly as it stands is not touched, so the caller repaints only
+// when something moved. A preview with no words yet is not placeable and keeps the tail it already has.
+function orderThoughtPreviews(turn) {
+  const W = globalThis.wtStream;
+  if (!turn || !turn.id || !W || typeof W.merge !== "function") return false;
+  const buf = state.jobLines.get(turn.id);
+  if (!Array.isArray(buf) || !buf.length) return false;
+  const previews = buf.filter((l) => l && l.preview && l.kind === "think");
+  if (!previews.length) return false;
+  const others = buf.filter((l) => !(l && l.preview && l.kind === "think"));
+  const byLid = new Map(previews.map((l) => [String(l.lid), l]));
+  const merged = W.merge(
+    others,
+    previews.map((l) => ({ at: Number(l.at) || 0, text: String(l.text ?? "") })),
+  );
+  const out = [];
+  for (const row of merged) {
+    if (!row) continue;
+    if (row.kind === "think") {
+      // Only a row the record already holds is moved into place. A block the record does not hold is not invented
+      // here: the preview it would duplicate keeps the place it already had (below).
+      const own = row.lid != null ? byLid.get(String(row.lid)) : null;
+      if (own) {
+        out.push(own);
+        byLid.delete(String(row.lid));
+      }
+      continue;
+    }
+    out.push(row);
+  }
+  // A row the merge could not place (no words yet) keeps the place it already had, at the record's end.
+  for (const left of byLid.values()) out.push(left);
+  const same = out.length === buf.length && out.every((l, i) => l === buf[i]);
+  if (same) return false;
+  state.jobLines.set(turn.id, out);
+  return true;
+}
+
 // A turn whose terminal line has been drawn: its thoughts are the store's, whatever a read that began BEFORE the
 // settle still believes. A live poll in flight at the settle would otherwise come back as a live read and put the
 // wire's preview rows back under the answer the settle had just cleared (see settleThoughts).
@@ -673,6 +723,9 @@ async function loadThinking(turn, { settled = false } = {}) {
   if (adopted) {
     if (!live) dropThoughtPreviews(turn);
     else syncThoughtRows(turn, blocks.filter((b) => b && b.preview));
+    // While the turn runs, the store poll is what puts a late-relayed thought back in front of the words its own
+    // reply produced (row #1023): the record is reordered before the repaint, so the answer stays the last row.
+    if (live) orderThoughtPreviews(turn);
     repaintThoughts(turn);
   }
 }

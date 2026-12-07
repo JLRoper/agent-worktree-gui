@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A running turn ends on its answer: the live window keeps draw order (row 1023)</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#8b949e; --accent:#7ee787; --bad:#ff7b72; --violet:#d2a8ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:36px 24px 80px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:16px; margin:22px 0 8px; color:var(--violet); }
+  p, li { color:#c9d1d9; }
+  .meta { color:var(--dim); font-size:13px; margin-bottom:22px; }
+  .meta code { color:#c9d1d9; }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:13px; }
+  code { background:#1f242c; padding:1px 5px; border-radius:4px; color:#e6edf3; }
+  pre { background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 4px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:8px 10px; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .verdict { display:inline-block; border-radius:999px; padding:1px 9px; font-size:12px; font-weight:600; }
+  .out { background:#2d1618; color:var(--bad); }
+  .in { background:#12261a; color:var(--accent); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:12px 0; }
+  .shot { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:14px 0; }
+  .shot figure { margin:0; }
+  .shot img { width:100%; display:block; border:1px solid var(--line); border-radius:8px; }
+  .shot figcaption { color:var(--dim); font-size:12.5px; margin-top:6px; }
+  .tag-before { color:var(--bad); font-weight:600; }
+  .tag-after { color:var(--accent); font-weight:600; }
+  ul { padding-left:20px; }
+  .note { border-left:3px solid var(--violet); padding:2px 0 2px 12px; color:#c9d1d9; margin:12px 0; }
+</style></head>
+<body><main>
+<h1>A running turn ends on its answer</h1>
+<div class="meta">Row 1023, the live half of row 1021 &middot; measured on 2026-12-07 against <code>origin/main f062daf3</code> (version <code>2.12.1</code>)
+&middot; the fix lands in this tree as version <code>2.12.2</code> &middot; the turn in the captures is card <code>panel-assistant-3</code>,
+job <code>turn-51</code>, with the answer stamped <code>18:17:51.818</code> and its reasoning block stamped 4.1 s later.</div>
+
+<h2>The report</h2>
+<p>2.11.18 fixed the <em>settled</em> turn: the terminal line takes the wire's preview rows out of the console record, the
+store's reasoning blocks are merged by <code>core/stream-merge.js</code>'s rule, and the answer ends the console. The
+<em>live</em> window was left as it was. While a turn runs, the console record is the order the wire delivered, so a
+reasoning delta relayed behind the reply's own words opens a new preview row at the record's tail, below the answer
+already drawn. For the last seconds of the turn the reader sees the answer above a thought that arrived after it,
+exactly the shape 2.11.18 removed at the settle, and has to wait for the terminal line to see it put right.</p>
+
+<p>The panel already had every fact it needed before the settle. The record holds the answer and the preview row;
+the store poll runs every 500 ms while the turn is live (<code>public/app.js:3983-3998</code>, <code>sweepThinking</code>);
+and the merge that decides draw order is pure and shipped. The live poll simply never asked it where the rows belonged.</p>
+
+<h2>What changed</h2>
+<table>
+  <tr><th style="width:30%">Where</th><th>What</th></tr>
+  <tr>
+    <td><code>public/board/console-rows.js:644</code></td>
+    <td><code>orderThoughtPreviews(turn)</code>: takes the preview rows out of the record in place, asks
+    <code>wtStream.merge</code> (<code>public/core/stream-merge.js:60</code>) where each one belongs relative to the
+    lines that stayed, and puts them back. Rows are moved, never rewritten, so a preview keeps its own object, words,
+    <code>at</code> and still-thinking mark. A record the merge would leave as it stands is not touched. A preview
+    with no words yet is not placeable and keeps its tail.</td>
+  </tr>
+  <tr>
+    <td><code>public/board/console-rows.js:728</code></td>
+    <td>The live branch of <code>loadThinking</code> calls it after <code>syncThoughtRows</code> and before
+    <code>repaintThoughts</code>, so the next store poll after the late delta redraws the console with the thought in
+    front of the answer. The settled branch is unchanged: it still drops the previews.</td>
+  </tr>
+</table>
+
+<p>Why the merge puts it there, with the numbers from the captured turn: the block's own <code>at</code> is 4.1 s
+AFTER the answer line's, but <code>stream-merge.js</code> does not place a block by its stamp alone. It goes after the
+last tool result that was back when the reply was written and in front of the first words or call that followed it
+(<code>public/core/stream-merge.js:73-98</code>), and the answer is that first piece of words. The thought lands
+between the last result and the answer, which is also the order a reload draws.</p>
+
+<h2>The proof</h2>
+<div class="card">
+<h3>1. The verifier: a RUNNING turn's console ends on the answer</h3>
+<p><code>tools/verify-live-window-order.mjs</code> boots a fixture page over this checkout's own <code>public/board</code> and
+<code>public/core</code>, with a card whose turn is <code>status: running</code>. Stage 1 draws the record the wire left: a tool call, its result, the answer text line and
+the preview row for the thought whose deltas came 2.2 s behind it. Stage 2 calls the SHIPPED
+<code>loadThinking</code> with the page's own <code>apiFetch</code> answering the store's block, and measures the tail
+of the console. No settle is called and none may run; the checks assert <code>state.thinkSettled.size === 0</code> and
+that the turn is still live on both sides of the poll.</p>
+<pre>PASS  the live record ends on the wire's preview row before the poll
+PASS  the store poll ends the RUNNING console on the answer, not the thought
+PASS  the record itself now ends on the answer
+PASS  the thought sits above the answer in draw order
+PASS  the moved thinking row kept its still-thinking mark
+PASS  all checks   (11 checks, 0 failed)</pre>
+<p class="note">Red on 2.12.1: the same harness run with <code>PANEL_ROOT</code> pointed at a <code>git archive</code>
+of tag <code>v2.12.1</code> fails 3 of the 11 checks. The console ends on <code>think: "Row #1020 filed, queued. Now
+answer the reader..."</code> and the record ends on <code>think</code>, because that build's live poll syncs the row
+and never reorders it.</p>
+</div>
+
+<div class="card">
+<h3>2. The test that fails on 2.11.18</h3>
+<p><code>test/live-window-order.test.js</code> drives the shipped reorder and the shipped merge against a record whose
+tail is a late preview. It holds the row object identity, the live mark, an already-ordered record (not touched), an
+earlier thought that led to its call (stays), and the live branch of <code>loadThinking</code> (reorder after sync,
+before repaint; the settled branch still drops previews). 7 of 7 pass in this tree. The same file copied into a
+<code>git archive</code> of tag <code>v2.11.18</code> fails 7 of 7: the function is not there and the live read has no
+reorder.</p>
+</div>
+
+<h2>The frames</h2>
+<div class="shot">
+  <figure>
+    <img src="../assets/live-window-order/live-before.png" alt="the live record before the store poll: answer then thought">
+    <figcaption><span class="tag-before">Before the poll</span> &middot; the record as the wire left it: tool call,
+    result, answer, then the preview row for the thought relayed behind it. The console's last row is the thought.</figcaption>
+  </figure>
+  <figure>
+    <img src="../assets/live-window-order/base-2.12.1-after.png" alt="2.12.1 after its store poll: the console still ends on the thought">
+    <figcaption><span class="tag-before">2.12.1, after its store poll</span> &middot; the same page and the same turn
+    still running: the poll synced the row and left it at the tail, so the console still ends on the thought.</figcaption>
+  </figure>
+</div>
+<div class="shot">
+  <figure style="grid-column:1 / -1; max-width:640px">
+    <img src="../assets/live-window-order/live-after.png" alt="this tree after the same store poll: the answer ends the console">
+    <figcaption><span class="tag-after">This tree, after the same poll</span> &middot; the thought moved in front of the
+    answer and the answer's last line ("... the cadence and the parked rows.") ends the console while the turn still
+    runs. The thought keeps its still-thinking mark.</figcaption>
+  </figure>
+</div>
+
+<h2>Scope and gates</h2>
+<ul>
+  <li>Two shipped files change behaviour: <code>public/board/console-rows.js</code> (the reorder, and the live read's
+  one call to it). One test and one harness are new. <code>package.json</code> carries the version and the script.</li>
+  <li>No change to <code>lib/jobs.js</code>, <code>lib/thinking.js</code>, <code>public/core/stream-merge.js</code> or
+  the gateway: the wire's order, the store's blocks and the merge rule were each already right. The live read was not
+  asking the rule.</li>
+  <li>Gates: <code>npm run test:changed</code> and <code>npm run verify:row-chips</code>, run on this tree and reported
+  in the landing commit. Version <code>2.12.2</code>, patch, above main <code>2.12.1</code>.</li>
+</ul>
+
+<h2>How to re-run</h2>
+<pre>node tools/verify-live-window-order.mjs
+node --test test/live-window-order.test.js
+# the red proofs, from a git archive of the base, never a worktree:
+#   git archive v2.12.1 | tar -x -C &lt;scratch&gt;
+#   PANEL_ROOT=&lt;scratch&gt; node tools/verify-live-window-order.mjs
+#   git archive v2.11.18 | tar -x -C &lt;scratch2&gt;   # copy the test into &lt;scratch2&gt;/test/ and run it there</pre>
+</main></body></html>
