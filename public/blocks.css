@@ -96,6 +96,7 @@ button.btn-retry:disabled,
 
 .chip.bad,
 .stuck-chip.is-reaped,
+.stuck-chip.is-stranded,
 .pill.failed,
 .pill.yolo,
 .pv-status.is-failed,

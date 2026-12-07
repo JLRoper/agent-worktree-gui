@@ -98,7 +98,7 @@ import { PermissionsHistory } from "./lib/permissions-history.js";
 // The run's half of the permission history: an approval a RUN is parked on never reaches the CLI transport, so this
 // is what writes it to the store the header's popup reads, and what routes the popup's press back to the run
 // (lib/run-permissions.js).
-import { createRunApprovalBridge, placementLookups, placeOfJob } from "./lib/run-permissions.js";
+import { createRunApprovalBridge, dismissRunApproval, placementLookups, placeOfJob } from "./lib/run-permissions.js";
 import { RemoteWrites, POLICIES, DEFAULT_POLICY, policyFrom, policyForProject, policyLabel, allowPushWithoutAskingFor } from "./lib/remote-writes.js";
 import {
   PUSH_CHOICES,
@@ -1805,6 +1805,37 @@ const approvals = new Approvals({
   },
 });
 
+// THE APPROVAL TRANSPORT'S OWN COPY OF A REBUILT REQUEST (lib/approvals.js). A run's approval normally lives on the
+// job's card and in the permission history; a run that REPORTS `waiting_for_approval` has its box rebuilt from the
+// run's own `pending_controls` (`jobs.adoptParkedApproval`), and before this the transport never heard of it: its
+// plugin went on polling `GET /api/approvals/<prompt id>` and was told the request was unknown, so the request was
+// drawn as an ORPHAN with one Dismiss and the answer never reached the run. Registering it LIVE with its poll stamp
+// makes the asker's re-ask answer `pending` and the real choices answer through `jobs.approve`; `retire` hands that
+// copy the decision the run took, so the poll ends with a verdict either way.
+jobs.registerApproval = (job, approval) => {
+  const a = approval || {};
+  const id = String(a.requestId || "").trim();
+  if (!id) return null;
+  return approvals.present(
+    {
+      request_id: id,
+      command: String(a.command || ""),
+      allowed_choices: Array.isArray(a.choices) && a.choices.length ? a.choices.map(String) : ["once", "deny"],
+      timeout_seconds: Number(a.timeoutSeconds) || undefined,
+      thread: String(job?.thread || ""),
+      surface: "gateway run",
+      ...approvalWhere(job?.thread || ""),
+    },
+    {
+      asker: "run",
+      pulledAt: Date.now(),
+      receivedAt: Date.parse(String(a.at || "")) || Date.now(),
+      deadline: Number(a.deadline) || 0,
+    },
+  );
+};
+jobs.retireApproval = (job, id, opts = {}) => approvals.retire(id, { choice: opts.choice || "deny", by: opts.by || "run" });
+
 // ---- who may put a branch on a remote ------------------------------------------------------------
 // The reader's rule: a worktree the panel cuts is LOCAL ONLY unless the work is going to land. The setting
 // (`remoteBranchPolicy`) is the standing answer, the permission box is how an exception is granted, and the
@@ -3228,6 +3259,15 @@ setInterval(() => {
       log(
         `stall reaper: ${reaped.length} run(s) went quiet past their budget and were stopped (${reaped
           .map((j) => `${j.id}: ${j.reaped?.quietSeconds || "?"}s quiet`)
+          .join(", ")})`,
+      );
+    })
+    .then(() => jobs.sweepStrandedRuns())
+    .then((stranded) => {
+      if (!stranded.length) return;
+      log(
+        `stranded: ${stranded.length} run(s) waiting on something the gateway no longer holds (${stranded
+          .map((j) => `${j.id}${j.stranded?.treeName ? ` in ${j.stranded.treeName}` : ""}`)
           .join(", ")})`,
       );
     })
@@ -7497,6 +7537,16 @@ const server = createServer(async (req, res) => {
       const id = String(body?.id || "").trim();
       if (!id) return sendJson(res, 400, { error: "a dismiss needs the request id" });
       const why = "the asker was gone; the reader dismissed it";
+      // A RUN'S OWN APPROVAL COMES FIRST. Its asker is the gateway run, and the run is still parked on a control
+      // nobody will collect: dismissing the record alone would leave the run waiting for ever (the exact shape that
+      // killed three runs on 2026-12-07). `dismissRunApproval` ENDS the run through the board's stop endpoint - the
+      // card is settled, its files saved, its tree released - and only then takes the record away. `null` means the
+      // id is not a run approval, and the transport's own dismiss below owns it.
+      const runDismiss = await dismissRunApproval({ jobs, approvals, permissions: permissionsHistory, id, by: body.by || "reader", why });
+      if (runDismiss) {
+        if (!runDismiss.ok) return sendJson(res, runDismiss.end?.code === "unknown_job" ? 404 : 400, runDismiss.end || runDismiss);
+        return sendJson(res, 200, runDismiss);
+      }
       const card = remoteWrites.holds(id);
       const out = card ? remoteWrites.dismiss(id, { by: body.by || "reader" }) : approvals.dismiss(id, body.by || "reader");
       if (!out?.ok) return sendJson(res, 409, out || { error: "unknown or already-resolved request" });
