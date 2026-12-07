@@ -576,7 +576,12 @@ function appendJobLine(evt) {
   if (line.kind === "result") state.typeHold?.drain(evt.id);
   recordJobLine(evt);
   drawJobLine(evt);
-  if (line.kind === "result") flushTypeStream(evt.id);
+  if (line.kind === "result") {
+    flushTypeStream(evt.id);
+    // ...and then the record is put back in the order a reload draws it: a thought the wire relayed behind the
+    // answer's own words leaves the console's tail reading as thinking with the reply above it (see settleThoughts).
+    void settleThoughts(state.jobs.get(evt.id)).catch(() => {});
+  }
 }
 
 // The console's own record of the turn — the lines a rebuild draws from. A held line is not in here yet, so a
