@@ -230,6 +230,14 @@ thead th,
 .update-chip .uc-text { color: var(--dim); }
 .update-chip button:hover { border-color: #3b4757; }
 .update-chip button:disabled { color: var(--dimmer); cursor: default; }
+/* The way through the hold. The force control is drawn ONLY while the reload is held, so its [hidden]
+   is stated here rather than left to the UA sheet; its ink is the amber the chip itself wears, because
+   it is the press on this chip that costs something. */
+.update-chip button[hidden] { display: none; }
+/* One line each, always: the sentence beside them wraps, and a control that wrapped its own face ("Force
+   reload" split over two lines) reads as a broken button. flex: none keeps the chip from squeezing it. */
+.update-chip button { flex: none; white-space: nowrap; }
+.update-chip .uc-force { color: var(--amber); border-color: #6b4d16; }
 /* The expanded chip: hovering it (or focusing its button, for a keyboard reader) opens the build a
    reload would pick up and one line per release between this tab's build and that one. It opens
    upward because the chip lives at the bottom edge, and the list scrolls so a tab left open across

@@ -9,8 +9,14 @@
 //
 // TWO HARD GUARDS, whatever the mode: a reload is never taken while the reader has text that the
 // server does not have (a reply, a question answer, the spawn prompt, a queued reply) and never
-// while a turn is still writing into a console. Either one HOLDS the chip — it appears, says why,
+// while a turn is still writing into a console. Either one HOLDS the chip - it appears, says why,
 // and acts when the page goes idle.
+//
+// THE WAY THROUGH THE HOLD. The hold is a default, not a wall: while it is on, the chip draws ONE
+// extra control, Force reload, which reloads anyway after a confirm that names exactly what the press
+// costs - the unsent draft text is lost, and a streaming turn keeps running in the gateway (its card
+// attaches again on the new page, so the run is not killed). It is a second act on the chip and never
+// a fourth mode: when nothing is held it is not on the chip at all.
 //
 // THE CHIP'S SECOND HALF. Hovering it (or focusing its Reload button) opens the build a reload would
 // put into service - the release number and the short hash, like "1.76.25 · d25f985c" - and one line
@@ -48,6 +54,32 @@
   }
 
   const NO_LINE = "no changelog line found";
+  const FORCE_LABEL = "Force reload";
+
+  // What the chip DRAWS for a decision: the Reload button's state, and whether the Force reload control
+  // is on the chip at all. Pure, so test/update-check.test.js can prove the control appears ONLY while
+  // the hold is on without a document; the page half below only applies these facts to the elements.
+  function chipControls(decision) {
+    const hold = Boolean(decision && decision.hold);
+    return {
+      reloadDisabled: hold,
+      forceDrawn: hold,
+      forceLabel: FORCE_LABEL,
+      forceTitle: hold ? "reload this tab now, after a confirm that names what it costs" : "",
+    };
+  }
+
+  // What the force costs, in the words the reader answers. Built from the guards that are up at PRESS
+  // time, not from the decision's reason: a page can hold a turn AND a draft, and the reason names only
+  // the first guard. Nothing here changes the hold, and nothing here is a mode.
+  function forceConfirm({ drafting = false, streaming = false } = {}) {
+    const RUN =
+      "The streaming turn keeps running in the gateway, and its card attaches again on the new page, so the run is not killed.";
+    if (drafting && streaming) return `Force reload and lose the unsent draft? The unsent draft text is lost. ${RUN}`;
+    if (drafting) return "Force reload and lose the unsent draft? The unsent draft text in this page is lost.";
+    if (streaming) return `Force reload while a turn streams? ${RUN}`;
+    return "Force reload? Nothing is held now, so the page reloads and nothing is lost.";
+  }
 
   // What the expanded chip says, as data. `head` is the build a reload would put into service - the
   // release number and the short hash - and `rows` is one line per release between this tab's build
@@ -72,7 +104,7 @@
     return { head: semver ? `${semver} · ${hash}` : hash, rows, note };
   }
 
-  root.wtUpdateCheck = { MODES, DEFAULT_MODE, normaliseMode, reloadDecision, buildRows, NO_LINE };
+  root.wtUpdateCheck = { MODES, DEFAULT_MODE, normaliseMode, reloadDecision, buildRows, NO_LINE, chipControls, forceConfirm, FORCE_LABEL };
 
   if (typeof document === "undefined") return; // node:test imports the function only
 
@@ -208,15 +240,20 @@
     el.className = "update-chip hidden";
     // The live region is the chip's SENTENCE, not the chip: the panel is hover-only content and a
     // reader on a screen reader should not be read a release list they did not ask for.
+    // The chip carries TWO acts: Reload, and the Force reload the decision draws only while the hold is
+    // on. The markup carries both elements; paint() decides the force control's visibility, face and
+    // tooltip, so there is one source for what a held decision looks like.
     el.innerHTML =
       '<span class="uc-text" role="status" aria-live="polite"></span>' +
       '<button type="button" class="uc-reload">Reload</button>' +
+      '<button type="button" class="uc-force" hidden></button>' +
       '<div class="uc-panel">' +
       '<div class="uc-restart"></div>' +
       '<ul class="uc-releases"></ul>' +
       '<div class="uc-empty"></div>' +
       "</div>";
     el.querySelector(".uc-reload").addEventListener("click", () => reloadOnto());
+    el.querySelector(".uc-force").addEventListener("click", () => forceReloadOnto());
     document.body.appendChild(el);
     return el;
   }
@@ -260,9 +297,19 @@
     el.querySelector(".uc-text").textContent = decision.hold
       ? `a newer panel build is ready (${short(loaded)} → ${short(served && served.version)}) — reload held: ${why}`
       : `a newer panel build is ready (${short(loaded)} → ${short(served && served.version)})`;
+    const controls = chipControls(decision);
     const btn = el.querySelector(".uc-reload");
-    btn.disabled = Boolean(decision.hold);
+    btn.disabled = controls.reloadDisabled;
     btn.title = decision.hold ? `reload this tab once ${why} is gone` : "reload this tab onto the new build";
+    // The force control is ON THE CHIP for exactly the held decisions, and nowhere else. It is hidden
+    // rather than removed, so a repaint that lets the hold go puts it away without rebuilding the chip
+    // under a reader's pointer (the same reason the release list is repainted only when it moves).
+    const force = el.querySelector(".uc-force");
+    if (force) {
+      force.hidden = !controls.forceDrawn;
+      force.textContent = controls.forceLabel;
+      force.title = controls.forceTitle;
+    }
     paintPanel();
     el.classList.remove("hidden");
   }
@@ -322,6 +369,20 @@
       return;
     }
     if (decision.action === "none") return hideChip();
+    location.reload();
+  }
+
+  // The force: the reader's own way past a hold, and the only place it is taken. It asks at PRESS time,
+  // not at paint time, because a draft can be sent and a turn can end between the two - so the confirm
+  // names exactly what THIS press costs, from the guards that are up now. A dismissed confirm reaches
+  // nothing, and a page whose confirm cannot be raised does nothing at all: work is never thrown away
+  // on the strength of a question the reader was not shown.
+  function forceReloadOnto() {
+    const draft = drafting();
+    const stream = streaming();
+    if (!draft && !stream) return reloadOnto(); // the hold is gone: the ordinary act, which asks again too
+    const ask = typeof root.confirm === "function" ? root.confirm.bind(root) : null;
+    if (!ask || !ask(forceConfirm({ drafting: draft, streaming: stream }))) return;
     location.reload();
   }
 
