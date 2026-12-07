@@ -6249,12 +6249,12 @@ const server = createServer(async (req, res) => {
         });
       }
     }
-    // One assistant's own profile: the default role prompt it runs on and the escalation list it would hand a
-    // subject to (stored; nothing acts on it yet). One route for both fields because they are one file beside that
-    // assistant's charter — a save of either writes that file whole, and a field left out of the body keeps what the
-    // file already holds. `assistantId` defaults to #1, whose file carries only these keys (its knobs stay in
-    // assistant.json). The two whitelists this route used to carry are gone: the SPAWN switch is the only gate, and
-    // a tree's owner is the assistant whose turn wrote the SPAWN.
+    // One assistant's own profile: the default role prompt it runs on, the escalation list it would hand a subject
+    // to (stored; nothing acts on it yet) and the standing wake its sentry reads. One route for all three fields
+    // because they are one file beside that assistant's charter - a save of any writes that file whole, and a field
+    // left out of the body keeps what the file already holds. `assistantId` defaults to #1, whose file carries only
+    // these keys (its knobs stay in assistant.json). The two whitelists this route used to carry are gone: the
+    // SPAWN switch is the only gate, and a tree's owner is the assistant whose turn wrote the SPAWN.
     if (route === "/api/assistant/profile" && req.method === "POST") {
       if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
       const body = await readBody(req);
@@ -6264,6 +6264,10 @@ const server = createServer(async (req, res) => {
           // The ordered escalation list. Stored and inert: the route carries it because it is one field of the same
           // per-assistant file, and nothing in the wake path reads it yet.
           escalateTo: body.escalateTo,
+          // The cadence control's write: minutes between the sentry's standing looks at this assistant, 0 for none.
+          // `saveProfile` normalises it with `pickWakeEvery`, so a stale page cannot store a negative or absurd
+          // number, and a body without the key leaves the stored interval alone.
+          wakeEveryMinutes: body.wakeEveryMinutes,
           // `dock` is deliberately NOT carried. The pane's frame is the panel's one `dockMode`, saved through
           // /api/settings/general; a stale page that still posts a per-assistant value is ignored rather than
           // written back into a file this build no longer reads it from.
