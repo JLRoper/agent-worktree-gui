@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.11.15 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.11.16 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-997 releases from v0.1.0 (2026-10-20) to v2.11.15 (2026-12-06), 3461 commits between the tags. Every release is anchored by an
+998 releases from v0.1.0 (2026-10-20) to v2.11.16 (2026-12-06), 3463 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.11.16 — 2026-12-06 · 2 commits
+
+[`82695db`](https://github.com/JLRoper/agent-worktree-gui/commit/82695db2bb614ab0131683e19c13c0b45c005af6) · [compare v2.11.15...v2.11.16](https://github.com/JLRoper/agent-worktree-gui/compare/v2.11.15...v2.11.16)
+
+### Docs & tests
+
+- docs: render the changelog - 997 releases ([`188ecce`](https://github.com/JLRoper/agent-worktree-gui/commit/188ecce41b08576eabce0c127542dc7aca042c95))
+
+### Other
+
+- Queue row 1018: a RESTART line is carried once, not on every boot (2.11.16) (#1171) ([`82695db`](https://github.com/JLRoper/agent-worktree-gui/commit/82695db2bb614ab0131683e19c13c0b45c005af6))
 
 ## v2.11.15 — 2026-12-06 · 2 commits
 
