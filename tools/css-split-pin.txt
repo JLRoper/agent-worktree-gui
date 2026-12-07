@@ -1637,7 +1637,7 @@
 |.board-form .board-body,#as-initiatives .wave-field|display:flex;flex-direction:column;gap:3px;min-width:0;
 |.brand,.reply-row|display:flex;align-items:center;gap:10px;
 |.btn-revive:disabled,button.btn-retry:disabled,.btn-fix-first:disabled|color:var(--dimmer);border-color:var(--line);cursor:default;
-|.chip.bad,.stuck-chip.is-reaped,.pill.failed,.pill.yolo,.pv-status.is-failed,.pill.pill-notrunning.is-failed,button.btn-clear-thread:hover,button.btn-clear-thread.armed,.ghost-head .ghost-cancel:hover,.ghost-head .ghost-cancel:focus-visible|color:#ff9c94;border-color:#57262a;background:var(--red-bg);
+|.chip.bad,.stuck-chip.is-reaped,.stuck-chip.is-stranded,.pill.failed,.pill.yolo,.pv-status.is-failed,.pill.pill-notrunning.is-failed,button.btn-clear-thread:hover,button.btn-clear-thread.armed,.ghost-head .ghost-cancel:hover,.ghost-head .ghost-cancel:focus-visible|color:#ff9c94;border-color:#57262a;background:var(--red-bg);
 |.chip.good,.sig-port,.live-pulse.is-stream,.pill.done,.pv-status.is-run,.pill.pill-running|color:#7ee787;border-color:#1f4a2a;background:var(--green-bg);
 |.chip.info,button.btn-host.is-mapped,button.btn-rules.is-open,button.btn-turnover.is-open,button.btn-gate.is-open,button.btn-landing.is-open,button.btn-board.is-open,.sig-files,.legend-toggle[aria-expanded="true"]|color:#9ecbff;border-color:#1c3a56;background:var(--blue-bg);
 |.chip.warn,.sig-board,.live-pulse.is-nosignal,.stuck-chip.is-quiet,.stuck-chip.is-landing,.pv-status.is-interrupted,.pill.running,.pill.starting,.pill.pill-notrunning|color:#f0c674;border-color:#4d3d12;background:var(--amber-bg);
