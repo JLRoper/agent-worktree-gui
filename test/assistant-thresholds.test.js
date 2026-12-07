@@ -391,3 +391,28 @@ test("a second assistant's pane draws ITS values, never Assistant #1's", () => {
   const first = render();
   assert.doesNotMatch(first.own, /data-as-for=/, "#1's controls carry no assistantId");
 });
+
+// ROW 1020: the pane drew "It wakes every N minutes" from the record and nothing could write it. The cadence is now
+// a control on the assistant's own Settings pane, beside the file it is saved to, and its save posts the profile
+// route (`data-as-cadsave`, not a `data-as-set` knob: `wakeEveryMinutes` is a profile field, and the knob partition
+// above must keep drawing each settings key exactly once).
+test("the session pane draws the cadence control with the assistant's own interval and its profile save", () => {
+  const records = [
+    { id: "assistant-1", name: "Assistant #1", threadId: "panel-assistant", rules: [], wakeEveryMinutes: 0 },
+    { id: "assistant-2", name: "Assistant #2", threadId: "panel-assistant-2", rules: [], wakeEveryMinutes: 45, profile: { path: "assistants/assistant-2/settings.json" } },
+  ];
+  const { own } = render({ second: true, assistants: records }, "assistant-2");
+  const cadence = group(own, "Its cadence");
+  assert.match(cadence, /data-as-cadsave="assistant-2"/, "the save names the assistant it writes");
+  assert.match(cadence, /<input[^>]*data-as-cadfor="assistant-2"[^>]*value="45"/, "the box opens on the stored interval");
+  assert.match(cadence, /it wakes every 45 minutes/, "and the hint states the same number");
+  assert.match(cadence, /0<\/b> means no standing wake/, "the off switch is explained, not implied");
+  assert.match(cadence, /queue's own clock/, "and a cleared cadence says what still wakes it");
+  assert.doesNotMatch(cadence, /data-as-set=/, "no knob is drawn twice: this is a profile field, not a settings key");
+
+  // Assistant #1, which was never given a number: 0 in the box and the sentence that says a cleared cadence is safe.
+  const first = render({ assistants: records });
+  const firstCadence = group(first.own, "Its cadence");
+  assert.match(firstCadence, /<input[^>]*data-as-cadfor="assistant-1"[^>]*value="0"/);
+  assert.match(firstCadence, /no standing wake - it still reads its queue when a row needs a person/);
+});

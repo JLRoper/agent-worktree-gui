@@ -863,10 +863,15 @@ shorter than the panel starts at its foot instead of leaving empty panel under i
   what can be started or say plainly that the queue is clean — because an unconstrained "mind the queue" wake
   becomes a vibe. One settle is one sweep, keyed on the settle's job id, and it rides the settle's own turn rather
   than opening a second run on a live thread. Its second trigger is the failsafe: every run of an assistant quiet
-  for `queueIdleMinutes` (default 30, **0** disables the timer) while its queue still holds an open row. An
+  for `queueIdleMinutes` (default 30, **0** disables the timer) while its queue still holds an open row. An open
+  row is any row that is not `done` except a park whose hold is `manual`: a park that names no hold at all counts
+  as needing a person, because nothing will ever release it, while only an explicit `manual` hold is the reader's
+  own decision and stays out of the count. An
   assistant with **no** standing wake (`wakeEveryMinutes` 0 in its profile) gets the same look on that window even
   with the failsafe off, so a queue holding a queued row and nothing of its own running can never end up with no
-  clock at all: a sweep used to be armed only by a settle, and a settle only fires when a run ENDS. It is an
+  clock at all: a sweep used to be armed only by a settle, and a settle only fires when a run ENDS. That interval
+  is written by the cadence control on that assistant's own **Settings** pane (`POST /api/assistant/profile`), so a
+  role can hand an assistant its first number and the reader can still change or clear it afterwards. It is an
   event, so the hourly wake budget cannot drop it, and its clock is the rule's own disclosure under **Settings →
   Per-rule escalation**, beside the other watchdog bars), plus `exited` (a worker's run ended
   `failed` — the card's **EXITED** chip — and no newer run on its thread has taken the failure over. It is the

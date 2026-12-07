@@ -284,6 +284,39 @@ test("no interval and an empty queue means no cadence; the profile is the standi
   assert.equal(assistant.timer, null, "checkCadence never creates a timer of its own");
 });
 
+// ROW 1020: the interval is a stored field with no writer. The role hands an assistant its first number, and after
+// that nothing could change it: the profile route carried the prompt and the escalation list only, and `pickSettings`
+// has no `wakeEveryMinutes`. This is the write the pane's cadence control posts, through the same `saveProfile`.
+test("the cadence is writable after creation: saved, kept by other saves, and 0 clears it", async (t) => {
+  const { assistant, profileFile } = await panel(t);
+  assert.equal(assistant.profileOf(PRIMARY_ASSISTANT).wakeEveryMinutes, 0, "an assistant nobody gave a number has none");
+  assert.equal(assistant.timer, null);
+
+  const saved = assistant.saveProfile(PRIMARY_ASSISTANT, { wakeEveryMinutes: 25 });
+  assert.equal(saved.profile.wakeEveryMinutes, 25, "the route's own answer carries the new interval");
+  assert.equal(assistant.profileOf(PRIMARY_ASSISTANT).wakeEveryMinutes, 25);
+  assert.equal(assistant.assistantList().find((a) => a.id === PRIMARY_ASSISTANT).wakeEveryMinutes, 25, "the pane reads it");
+  assert.equal(JSON.parse(await readFile(profileFile(PRIMARY_ASSISTANT), "utf8")).wakeEveryMinutes, 25, "it is in the assistant's own file");
+  assert.ok(
+    assistant.journal.some((j) => j.kind === "profile" && /cadence saved - the sentry wakes it every 25 minutes/.test(j.text)),
+    "and the journal says what was set",
+  );
+
+  // A save of another field writes the whole profile: the interval must survive it.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { prompt: "read every queue before the board" });
+  assert.equal(assistant.profileOf(PRIMARY_ASSISTANT).wakeEveryMinutes, 25, "another save keeps the clock");
+
+  // 0 is the off switch, and it is the ABSENCE of the key rather than a stored zero.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { wakeEveryMinutes: 0 });
+  assert.equal(assistant.profileOf(PRIMARY_ASSISTANT).wakeEveryMinutes, 0);
+  assert.equal("wakeEveryMinutes" in JSON.parse(await readFile(profileFile(PRIMARY_ASSISTANT), "utf8")), false, "a cleared cadence leaves no key");
+
+  // A number out of range is normalised, not stored as sent; the sentry stays a pass, never a timer of its own.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { wakeEveryMinutes: 99999 });
+  assert.equal(assistant.profileOf(PRIMARY_ASSISTANT).wakeEveryMinutes, 1440, "the ceiling is the profile's own");
+  assert.equal(assistant.timer, null, "the write creates no timer");
+});
+
 // ---- 2b. the queue is its own cadence ----------------------------------------------------------------
 
 // THE DEADLOCK this pair exists for: an assistant that holds a queued row and has nothing of its own running.
@@ -312,6 +345,41 @@ test("a queued row with no prior run is its own cadence: the queue gets its look
   assert.equal(said[0].assistantId, PRIMARY_ASSISTANT, "on the queue owner's thread");
   assert.match(said[0].text, /the queue's own look/);
   assert.match(said[0].text, /#1 queued/, "the row itself is named");
+  assert.match(said[0].text, /Sweep your queue now/, "and the four checks ride with it");
+  assert.equal(assistant.checkCadence(start + (QUEUE_MINUTES + 2) * MINUTE), null, "the clock restarted when the wake went out");
+});
+
+// ROW 1020's second half: a park that names NO hold is neither released nor read. `openQueueRows` dropped it (only a
+// testable hold counted), so an assistant whose whole queue was unnamed parks folded to empty, and with no standing
+// interval and nothing running it was never woken at all - Assistant #1 had 23 such rows and no clock. The park now
+// counts as needing a person, and this is the wake that proves it. The reader's own `manual` park is the one park
+// that stays out: it IS a decision, and counting it was what made the failsafe spend a turn saying the queue is clean.
+test("a queue of only no-hold parks is its own cadence: the parks get a look", async (t) => {
+  const { assistant, said } = await panel(t, { settings: { queueIdleMinutes: 0 } });
+  assert.equal(assistant.settings.queueIdleMinutes, 0, "the idle failsafe is off, so only the queue's clock is left");
+  assert.equal(assistant.profileOf(PRIMARY_ASSISTANT).wakeEveryMinutes, 0, "and there is no standing interval");
+  assert.deepEqual(assistant.jobs.list(), [], "no run has ever happened");
+
+  const rec = assistant.assistantRecord(PRIMARY_ASSISTANT);
+  const tasks = [
+    { id: 3, title: "the park with an empty hold", state: "parked", hold: {}, reason: "blocked on a decision" },
+    { id: 4, title: "the park with no hold at all", state: "parked", reason: "later" },
+    { id: 5, title: "the reader's own park", state: "parked", hold: { kind: "manual", value: "" }, reason: "not before the release" },
+  ];
+  writeQueueFile(assistant.queuePathOf(rec), tasks, 5);
+  assert.equal(assistant.openQueueRows(PRIMARY_ASSISTANT).length, 2, "the two parks that name nothing need a person; the manual one does not");
+
+  const start = assistant.bootedAt;
+  assert.equal(assistant.checkCadence(start + (QUEUE_MINUTES - 1) * MINUTE), null, "one minute short is not due");
+  assert.equal(said.length, 0, "and nothing was said");
+  const due = assistant.checkCadence(start + (QUEUE_MINUTES + 1) * MINUTE);
+  assert.deepEqual(due, { assistantId: PRIMARY_ASSISTANT, minutes: QUEUE_MINUTES, queue: 2 });
+  await wait(300);
+  assert.equal(said.length, 1, "the queue's own look started one turn");
+  assert.equal(said[0].assistantId, PRIMARY_ASSISTANT, "on the queue owner's thread");
+  assert.match(said[0].text, /the queue's own look/);
+  assert.match(said[0].text, /2 rows open \(#3 parked, #4 parked\)/, "the unnamed parks are named");
+  assert.doesNotMatch(said[0].text, /#5 parked/, "the manual park is not open work and is not named");
   assert.match(said[0].text, /Sweep your queue now/, "and the four checks ride with it");
   assert.equal(assistant.checkCadence(start + (QUEUE_MINUTES + 2) * MINUTE), null, "the clock restarted when the wake went out");
 });
@@ -511,4 +579,20 @@ test("a running panel lists the role, creates the assistant from it, and serves 
   const rec = state.assistants.find((a) => a.id === id);
   assert.equal(rec.wakeEveryMinutes, 20);
   assert.equal(state.assistantSettings[id].spawn, "off", "it cannot start a worker");
+
+  // ROW 1020: the cadence control's route. An interval can be written after creation - the role hands the first
+  // number, and the reader's own control can change it - and every read answers the same value. 0 turns the
+  // standing wake off. This is the end-to-end half of the pane control; the pane's own markup is driven by
+  // test/assistant-thresholds.test.js from the page's function.
+  const cadence = await post(panel.base, "/api/assistant/profile", { body: { assistantId: id, wakeEveryMinutes: 35 } });
+  assert.equal(cadence.status, 200, cadence.text.slice(0, 300));
+  assert.equal(cadence.json.profile.wakeEveryMinutes, 35, "the save's own answer carries the interval");
+  const raised = await (await fetch(`${panel.base}/api/assistant`)).json();
+  assert.equal(raised.assistants.find((a) => a.id === id).wakeEveryMinutes, 35, "the pane reads the new number");
+  const roleRaised = await (await fetch(`${panel.base}/api/assistant/role?assistantId=${id}`)).json();
+  assert.equal(roleRaised.wakeEveryMinutes, 35, "and so does the Role tab, from the same file");
+  const cleared = await post(panel.base, "/api/assistant/profile", { body: { assistantId: id, wakeEveryMinutes: 0 } });
+  assert.equal(cleared.status, 200, cleared.text.slice(0, 300));
+  const offAgain = await (await fetch(`${panel.base}/api/assistant`)).json();
+  assert.equal(offAgain.assistants.find((a) => a.id === id).wakeEveryMinutes, 0, "0 is no standing wake");
 });
