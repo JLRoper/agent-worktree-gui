@@ -82,3 +82,21 @@ test("test-changed runs the packed set and prints one summary and one exit code"
   assert.equal((source.match(/process\.exit\(exit\)/g) || []).length, 1, "one exit for the whole set");
   assert.doesNotMatch(source, /\.\.\.files\]/, "the whole set is never handed to one spawn");
 });
+
+// THE FOUR LEVERS, EACH WIRED TO THE MODULE THAT OWNS IT. The numbers are that module's business (and its own test's);
+// what this pins is that this command cannot quietly go back to a literal concurrency, a run with no force-exit, a
+// start on a host another killed run loaded, or a child that outlives a kill.
+test("test-changed takes its concurrency, its force-exit split, its reap and its watcher from the shared modules", () => {
+  const source = readFileSync(path.join(ROOT, "tools", "test-changed.mjs"), "utf8");
+  assert.match(source, /from "\.\/test-concurrency\.mjs"/, "one concurrency rule");
+  assert.match(source, /`--test-concurrency=\$\{concurrency\}`/, "the flag carries the computed number");
+  assert.doesNotMatch(source, /"--test-concurrency=4"/, "the inherited literal is gone from the argv");
+  assert.match(source, /from "\.\/test-force-exit\.mjs"/, "one force-exit rule");
+  assert.match(source, /splitForceExit\(runs\[i\]\)/, "every batch is split by it");
+  assert.match(source, /"--test-force-exit"/, "the forced half runs with the flag");
+  assert.match(source, /from "\.\/test-processes\.mjs"/, "one process rule");
+  assert.match(source, /reapOrphans\(\{ root/, "a killed run's leftovers are reaped before the set is chosen");
+  assert.match(source, /"test-sentinel\.mjs"/, "a watcher is started beside each run");
+  assert.match(source, /detached: true/, "the watcher has to be detached to survive the kill it guards against");
+  assert.match(source, /windowsHide: true/, "no console window for the watcher or the runner");
+});

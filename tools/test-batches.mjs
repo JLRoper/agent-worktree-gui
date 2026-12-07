@@ -35,6 +35,13 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { testConcurrency } from "./test-concurrency.mjs";
+import { NO_FORCE_EXIT } from "./test-force-exit.mjs";
+
+// The three files that cannot take the flag, and the rule that decides which files take it, live in
+// tools/test-force-exit.mjs: `test:changed` asks the same question of the same files, and a second copy of the
+// answer would drift. Re-exported here because this module's own test and its callers read it from here.
+export { NO_FORCE_EXIT };
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const BATCH_COUNT = 4;
@@ -45,9 +52,11 @@ export const BOUNDARIES = [
   "test/pipeline-import.test.js",
   "test/task-pipeline-pins.test.js",
 ];
-// Files are separate processes and most of them wait on a child (a panel boot, a git push, a timer); eight at a
-// time keeps a batch's own wall time inside its bound on a 16-core machine without turning it into a queue.
-export const DEFAULT_CONCURRENCY = 8;
+// Files are separate processes and most of them wait on a child (a panel boot, a git push, a timer); the machine's
+// own parallelism, capped at eight, keeps a batch's wall time inside its bound on a 16-core machine without turning
+// it into a queue. The number lives in tools/test-concurrency.mjs so this gate, `test:changed` and `test:module`
+// cannot disagree about it.
+export const DEFAULT_CONCURRENCY = testConcurrency();
 
 export const slash = (p) => String(p).replace(/\\/g, "/");
 
@@ -78,8 +87,7 @@ export function planBatches(root = ROOT, { files = null, boundaries = BOUNDARIES
 // --test-force-exit on Node 26/Windows races the async close of the three files that close a raw HTTP server or the
 // panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests all passed is reported failed
 // (2026-11-30). Those files close their own handles and exit normally, so they run in the same batch WITHOUT the
-// flag; every other file keeps it for the teardown-leak half.
-export const NO_FORCE_EXIT = new Set(["test/prompt-budget.test.js", "test/skills.test.js", "test/todo-tail.test.js"]);
+// flag; every other file keeps it for the teardown-leak half. The set itself is in tools/test-force-exit.mjs.
 
 export function forceFiles(batch, plan = null, root = ROOT) {
   const batches = plan || planBatches(root);

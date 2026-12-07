@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1000 - why the changed set took 18 to 20 minutes, and the four levers that bound it</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+  .bar{ height:7px; border-radius:3px; background:linear-gradient(90deg,#c8a6ff,#7ee2a8); display:block; min-width:1px; }
+  .barwrap{ width:180px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1000 - why the changed set took 18 to 20 minutes, and the four levers that bound it</h1>
+<p class="sub">agent-worktree-gui <b>2.11.15</b>, measured 2026-12-06 19:00 to 20:00 EST in the tree at
+<code>.worktrees/20261206_1704_changedSuiteTiming</code>, base <code>origin/main</code> <span class="sha">3d31a950</span> (2.11.14),
+Node v26.3.0 on Windows 11 with 16 logical cores. Every number on this page is from a command run in that tree; the command is
+named beside it.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">368 s</b><span>one clean <code>npm run test:changed</code>: 39 files, 332 tests, exit 0</span></div>
+  <div class="card"><b>1410.8 s</b><span>the same 39 files' own wall time, summed</span></div>
+  <div class="card"><b>3.77</b><span>average files in flight, of the 8 slots the run allows</span></div>
+  <div class="card"><b class="warn">369.9 s</b><span><code>test/land-pr.test.js</code> alone: the set's critical path</span></div>
+  <div class="card"><b class="ok">1.8 s</b><span>a killed run's 9 workers were all gone this long after its wrapper died</span></div>
+  <div class="card"><b>1 to 0</b><span>orphans planted, then reaped at the next run's first line</span></div>
+</div>
+
+<h2>The symptom the row recorded</h2>
+<p>Row 1000's evidence, measured by the #993 landing run on 2026-12-06: the first changed-set batch reached
+<b>1511 pass and 7 fail at 18.5 minutes</b> and was stopped at the 20-minute bound. All seven reds were temp-dir and
+process-spawn tests that pass 33 of 33 alone once <b>39 orphaned test processes</b> from an earlier killed run were killed, so
+they were load flakes, not the change. The same kill that ended that run left its own children behind.</p>
+<p>Three numbers explain both halves: how much file time the batch carried, how many slots it had to carry it in, and what else
+was running on the machine.</p>
+
+<h2>The mechanism, in one formula</h2>
+<pre>wall  =  max( slowest file ,  sum of file times / slots )  +  linger  +  load from orphans</pre>
+<p>Measured in this tree, the 39-file set that this diff selects costs <b>1410.8 s</b> of file time (the sum of each file's own
+process, start to exit) and its slowest file is <b>369.9 s</b>. At 8 slots the sum term is 176.4 s, so the formula predicts the
+slowest file, 369.9 s; two runs measured 374.6 s and 365.6 s. <b>This set is critical-path bound, not slot bound</b>: seven of the
+eight slots idle for the last two minutes, and the same set at 4 slots would be
+<code>max(369.9, 352.7) = 369.9 s</code>, the same six minutes.</p>
+<p>The 18.5-minute batch was the other shape. At 4 slots, a batch that ran 1110 s carried about <b>4440 s</b> of file time for its
+1518 tests, which is <b>2.9 s of file time per test</b>. This tree's set runs at 4.25 s per test (1410.8 / 332), so the two
+densities are the same order and the reconstruction is consistent with the row's own count: at 4 slots the wall is a quarter of
+the file time, and a quarter of 4440 s is 1110 s, which is the 18.5 minutes that was measured. At 8 slots that same file time is
+about <b>9.3 minutes</b>, before the linger and the orphan load are taken out. That is the lever: it is a lever on <i>wide</i>
+sets, and a 39-file set is not one.</p>
+<div class="note warnbox">
+<p><b>What is measured and what is reconstructed.</b> This page measured the 39-file set end to end, twice, and each lever
+against a real process. The 18.5-minute batch itself is not re-measured: its tree is gone from this checkout, so its numbers are
+the row's, and the arithmetic above is the bridge between them and the per-file table below. No claim on this page rests on a
+number that was not either measured here or quoted as the row's.</p>
+</div>
+
+<h2>The four levers</h2>
+
+<h3>1. Concurrency: 8 on a 16-core host, in one place</h3>
+<p><code>tools/test-concurrency.mjs:18-28</code> answers <code>min(8, cores)</code>; <code>tools/test-concurrency.mjs:21</code> is
+the rule and <code>MAX_TEST_CONCURRENCY</code> is the cap. <code>tools/test-changed.mjs:83</code> takes it, so does
+<code>tools/test-batches.mjs:59</code> (the landing gate) and <code>tools/test-module.mjs:72</code>; the literal
+<code>--test-concurrency=4</code> that both runners carried is gone, and <code>test/test-changed.test.js:93</code> fails if it
+comes back. The run's own line: <code>test:changed - 8 file(s) at a time on 16 core(s)</code>.</p>
+<p>Its effect here is in the arithmetic above: none on this set (critical-path bound), a halving of the slot-bound part on the
+row's wide batch. A four-core laptop still gets four, and a one-core host one, because the same code cannot oversubscribe a
+machine it did not measure.</p>
+
+<h3>2. A file's process cannot outlive its tests: <code>--test-force-exit</code></h3>
+<p><code>tools/test-force-exit.mjs:21-26</code> names the four files that may not take the flag on Node 26 on Windows, and
+<code>tools/test-force-exit.mjs:30</code> splits every batch into the forced half and the safe half;
+<code>tools/test-changed.mjs:236</code> runs the forced half first and the safe half after it, one summary and one exit code for
+both. The reason for the flag is row 787's measurement: a file whose five tests had all passed held its slot for
+<b>99,975 ms</b> (<code>docs/reports/row-787-spawn-test-linger-2026-11-29.html</code>).</p>
+<p>Two checks were re-run for this page rather than quoted:</p>
+<pre>node --test --test-force-exit test/interactive-traffic.test.js
+  tests 5, pass 5, fail 0, and then a file-level entry:  ✖ test\interactive-traffic.test.js (936.6ms)  'test failed'
+node --test test/interactive-traffic.test.js
+  tests 5, pass 5, fail 0, duration_ms 665.4, exit 0</pre>
+<p>That is the fourth exception, measured: with the flag the file is reported failed while every one of its tests is green, so it
+runs in the safe half. And no file in today's set lingers: four files that hold handles (an HTTP server, the panel harness, a
+restart, a static-page root) were each run alone <i>without</i> the flag and each exited with its tests, at 0.97 s, 0.95 s, 1.43 s
+and 0.32 s. The flag costs nothing when a file closes its own handles, and it removes the shape that cost 100 s when one does not.</p>
+
+<h3>3. A run reaps what an earlier killed run left</h3>
+<p><code>tools/test-processes.mjs:60-73</code> is the rule: a node process whose command line names this tree <i>and</i> a test
+runner, whose parent pid is gone. A live parent is never a candidate, so a run in another tree, or a second run in this one, is
+never touched. <code>tools/test-processes.mjs:162</code> is the pass, called at <code>tools/test-changed.mjs:106</code> before
+anything is selected, and a probe that cannot answer kills nothing. End to end on this host:</p>
+<pre>A. baseline        node tools/test-processes.mjs --dry-run
+   test-reap - no orphaned test process for ...20261206_1704_changedSuiteTiming (4 node process(es) seen)
+B. planted         one --test process whose wrapper was killed, so its parent is gone
+   with one planted orphan: 1 orphan(s)
+C. reaped          node tools/test-changed.mjs --list
+   test:changed - reaped 1 orphaned test process(es) from an earlier killed run
+   after the reap: 0 orphan(s)      (--list answered in 2.1s)</pre>
+<p>That is the 39 orphans of the #993 run: the next run takes them out before it spends twenty minutes on a host they are already
+loading, and says so on its first line.</p>
+
+<h3>4. A killed run takes its children with it</h3>
+<p>Windows has no process group, so <code>taskkill /PID &lt;runner&gt; /T</code> is the only thing that takes a test tree down, and
+only something outside the tree can still be alive to issue it. <code>tools/test-sentinel.mjs</code> is that something: a detached
+watcher per <code>node --test</code> child, given the runner's pid (<code>--parent</code>) and the shell above it
+(<code>--up</code>), started at <code>tools/test-changed.mjs:180</code>. The verdict rule is
+<code>tools/test-sentinel.mjs:35</code>: the target gone is done; parent and shell alive is keep; either gone and the target
+proved a test runner of this tree is reap; either gone and unproved is done, because a pid is not an identity.</p>
+<pre>A real run, watched from outside:
+  sentinel pid 42356  ppid 27644 (the runner)
+    ... test-sentinel.mjs --parent 27644 --up 35128 --target 43804 --root ...20261206_1704_changedSuiteTiming
+  test workers before the kill: 9  (43804,20916,18292,42172,3596,10428,40656,39912,20336)
+  taskkill /PID 35128 /F          (the wrapper only, no /T: the shape a terminal timeout leaves)
+  every test worker is gone 1.8s after the wrapper was killed
+  the runner itself: gone
+  sentinels now: 0</pre>
+<p>Before: nine processes, and a runner holding them. After 1.8 s: none, with the watcher gone too. That is the shape the row's
+kill left 39 of, and <code>tools/test-changed.mjs:222</code> is the cheaper half of the same rule: before each later batch the
+run reads whether the shell that started it is still alive, and stops instead of starting a run nobody is left to read.</p>
+
+<h2>Per-file time, all 39 files</h2>
+<p>The set the selector picked for this diff (10 changed files, 39 tests that name or import them), each file run as its own
+<code>node --test &lt;file&gt;</code> at the same concurrency and with the same force-exit split the shipped run uses, on a quiet
+host. 332 tests, 332 pass, 0 fail; 1410.8 s of file time; 374.6 s wall.</p>
+<table>
+<thead><tr><th>file</th><th class="n">seconds</th><th>share of the wall</th><th class="n">tests</th><th>flag</th></tr></thead>
+<tbody>
+<tr><td><code>test/land-pr.test.js</code></td><td class="n">369.9</td><td class="barwrap"><span class="bar" style="width:180px"></span></td><td class="n">23</td><td>force-exit</td></tr>
+<tr><td><code>test/land.test.js</code></td><td class="n">119.3</td><td class="barwrap"><span class="bar" style="width:58px"></span></td><td class="n">15</td><td>force-exit</td></tr>
+<tr><td><code>test/version-tags.test.js</code></td><td class="n">119.1</td><td class="barwrap"><span class="bar" style="width:58px"></span></td><td class="n">15</td><td>force-exit</td></tr>
+<tr><td><code>test/version-claim.test.js</code></td><td class="n">109.3</td><td class="barwrap"><span class="bar" style="width:53px"></span></td><td class="n">4</td><td>force-exit</td></tr>
+<tr><td><code>test/land-one.test.js</code></td><td class="n">108.4</td><td class="barwrap"><span class="bar" style="width:53px"></span></td><td class="n">11</td><td>force-exit</td></tr>
+<tr><td><code>test/push-guard.test.js</code></td><td class="n">79.1</td><td class="barwrap"><span class="bar" style="width:38px"></span></td><td class="n">7</td><td>force-exit</td></tr>
+<tr><td><code>test/changelog-links.test.js</code></td><td class="n">70.8</td><td class="barwrap"><span class="bar" style="width:34px"></span></td><td class="n">8</td><td>force-exit</td></tr>
+<tr><td><code>test/version-bump-taken.test.js</code></td><td class="n">70.6</td><td class="barwrap"><span class="bar" style="width:34px"></span></td><td class="n">4</td><td>force-exit</td></tr>
+<tr><td><code>test/changelog-incremental.test.js</code></td><td class="n">56.7</td><td class="barwrap"><span class="bar" style="width:28px"></span></td><td class="n">6</td><td>force-exit</td></tr>
+<tr><td><code>test/absolute-paths.test.js</code></td><td class="n">46.7</td><td class="barwrap"><span class="bar" style="width:23px"></span></td><td class="n">17</td><td>force-exit</td></tr>
+<tr><td><code>test/changelog-scope.test.js</code></td><td class="n">41.7</td><td class="barwrap"><span class="bar" style="width:20px"></span></td><td class="n">8</td><td>force-exit</td></tr>
+<tr><td><code>test/merge-prompt.test.js</code></td><td class="n">37.2</td><td class="barwrap"><span class="bar" style="width:18px"></span></td><td class="n">9</td><td>force-exit</td></tr>
+<tr><td><code>test/junctioned-node-modules.test.js</code></td><td class="n">35.9</td><td class="barwrap"><span class="bar" style="width:17px"></span></td><td class="n">6</td><td>force-exit</td></tr>
+<tr><td><code>test/version-check.test.js</code></td><td class="n">28.3</td><td class="barwrap"><span class="bar" style="width:14px"></span></td><td class="n">2</td><td>force-exit</td></tr>
+<tr><td><code>test/changelog-off-main.test.js</code></td><td class="n">24.1</td><td class="barwrap"><span class="bar" style="width:12px"></span></td><td class="n">3</td><td>force-exit</td></tr>
+<tr><td><code>test/project-gate.test.js</code></td><td class="n">20.0</td><td class="barwrap"><span class="bar" style="width:10px"></span></td><td class="n">14</td><td>force-exit</td></tr>
+<tr><td><code>test/land-subject-dashes.test.js</code></td><td class="n">15.8</td><td class="barwrap"><span class="bar" style="width:8px"></span></td><td class="n">2</td><td>force-exit</td></tr>
+<tr><td><code>test/test-processes.test.js</code></td><td class="n">13.6</td><td class="barwrap"><span class="bar" style="width:7px"></span></td><td class="n">9</td><td>force-exit</td></tr>
+<tr><td><code>test/testing-brief.test.js</code></td><td class="n">12.4</td><td class="barwrap"><span class="bar" style="width:6px"></span></td><td class="n">4</td><td>force-exit</td></tr>
+<tr><td><code>test/version-subject-dashes.test.js</code></td><td class="n">6.0</td><td class="barwrap"><span class="bar" style="width:3px"></span></td><td class="n">2</td><td>force-exit</td></tr>
+<tr><td><code>test/landing-policy.test.js</code></td><td class="n">5.2</td><td class="barwrap"><span class="bar" style="width:3px"></span></td><td class="n">11</td><td>force-exit</td></tr>
+<tr><td><code>test/collision-version.test.js</code></td><td class="n">4.3</td><td class="barwrap"><span class="bar" style="width:2px"></span></td><td class="n">8</td><td>force-exit</td></tr>
+<tr><td><code>test/test-module.test.js</code></td><td class="n">4.1</td><td class="barwrap"><span class="bar" style="width:2px"></span></td><td class="n">6</td><td>force-exit</td></tr>
+<tr><td><code>test/restart.test.js</code></td><td class="n">2.1</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">7</td><td>force-exit</td></tr>
+<tr><td><code>test/harness.test.js</code></td><td class="n">1.6</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">5</td><td>force-exit</td></tr>
+<tr><td><code>test/build-http.test.js</code></td><td class="n">1.3</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">4</td><td>force-exit</td></tr>
+<tr><td><code>test/test-guard.test.js</code></td><td class="n">1.2</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">6</td><td>force-exit</td></tr>
+<tr><td><code>test/test-select.test.js</code></td><td class="n">0.9</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">10</td><td>force-exit</td></tr>
+<tr><td><code>test/release-tags.test.js</code></td><td class="n">0.8</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">18</td><td>force-exit</td></tr>
+<tr><td><code>test/console-command-card-look.test.js</code></td><td class="n">0.6</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">10</td><td>force-exit</td></tr>
+<tr><td><code>test/test-batches.test.js</code></td><td class="n">0.5</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">6</td><td>force-exit</td></tr>
+<tr><td><code>test/dogfood-chat.test.js</code></td><td class="n">0.5</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">3</td><td>force-exit</td></tr>
+<tr><td><code>test/static-page-roots.test.js</code></td><td class="n">0.5</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">7</td><td>force-exit</td></tr>
+<tr><td><code>test/test-changed.test.js</code></td><td class="n">0.5</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">7</td><td>force-exit</td></tr>
+<tr><td><code>test/assistant-restart-force.test.js</code></td><td class="n">0.5</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">4</td><td>force-exit</td></tr>
+<tr><td><code>test/engines.test.js</code></td><td class="n">0.4</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">4</td><td>force-exit</td></tr>
+<tr><td><code>test/console-output-box.test.js</code></td><td class="n">0.4</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">22</td><td>force-exit</td></tr>
+<tr><td><code>test/header-without-human.test.js</code></td><td class="n">0.4</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">5</td><td>force-exit</td></tr>
+<tr><td><code>test/assistant-command-card.test.js</code></td><td class="n">0.4</td><td class="barwrap"><span class="bar" style="width:1px"></span></td><td class="n">20</td><td>force-exit</td></tr>
+</tbody>
+</table>
+<p><b>Read the top row twice.</b> <code>test/land-pr.test.js</code> is 369.9 s of the 374.6 s wall: 23 tests at about 16 s each, and
+each one drives the landing tool against a fixture repository with its own pushes. The set cannot finish faster than that file, no
+matter how many slots the run has. The six files under it are the same shape: <code>land</code>, <code>version-tags</code>,
+<code>version-claim</code>, <code>land-one</code>, <code>push-guard</code> and <code>version-bump-taken</code> each build a repo and
+push to it. This is why the selector's cost is dominated by a handful of git-fixture files and why the concurrency setting cannot
+fix them: the lever there is inside the file, not in the runner.</p>
+
+<h2>The acceptance run</h2>
+<p>The recorded gate command, run once on a quiet host with the change in the tree, no timeout:</p>
+<pre>$ npm run test:changed
+test:changed - 10 changed files against origin/main:
+  package.json, test/test-changed.test.js, test/test-processes.test.js, tools/test-batches.mjs,
+  tools/test-changed.mjs, tools/test-concurrency.mjs, tools/test-force-exit.mjs,
+  tools/test-module.mjs, tools/test-processes.mjs, tools/test-sentinel.mjs
+test:changed - 39 test files name or import the diff (39 by name, 0 by import):
+test:changed - the set is 4411 argv chars; 1 run within 30000: 39 files
+test:changed - 8 file(s) at a time on 16 core(s); --test-force-exit on every file that can take it
+<i>... one file per line, as the runner printed them ...</i>
+  tests 332
+  pass 332
+  fail 0
+test:changed - 39 file(s), 1 batch, 365.6s, exit 0
+---- exit 0 after 368s ----</pre>
+<p><b>368 s, one summary, exit 0</b>, against a 20-minute bound: 6 minutes 8 seconds, one third of the bound, and the 20-minute
+cap was never reached. One summary line and one exit code for the whole set, which
+<code>test/test-changed.test.js:81</code> also pins.</p>
+<p>Orphan count around the run, by <code>node tools/test-processes.mjs --dry-run</code>: <b>0 before</b> (4 node processes on the
+host, none a test runner for this tree) and <b>0 after</b> (3 node processes, none a test runner for this tree). The run reaped
+nothing because there was nothing to reap, and left nothing behind because every child it started was waited on.</p>
+
+<h2>What this row did not change, and why</h2>
+<ul>
+<li><b><code>npm run test:full</code> still names <code>--test-concurrency=4</code>.</b> The full suite is 591 files and is
+slot-bound, so it is the next place this lever pays; but this row did not measure a full run at 8, and changing a bound that was
+measured at 4 without measuring the new one would be the same defect in the other direction. It needs its own run and its own
+number.</li>
+<li><b>The four refused files.</b> <code>test/prompt-budget.test.js</code>, <code>test/skills.test.js</code>,
+<code>test/todo-tail.test.js</code> and <code>test/interactive-traffic.test.js</code> stay in the safe half. One of them was
+re-measured for this page (above); the four are a property of the files and this Node/Windows pair, not of one command, which is
+why the list lives in one module both runners read.</li>
+<li><b>A version bump still selects 30 tests that name <code>package.json</code>.</b> That is the selector doing its job: those
+tests do assert the version. It is why a bump is never a cheap diff, and it is not this row's to change.</li>
+</ul>
+
+<h2>Where the code is</h2>
+<table>
+<thead><tr><th>file</th><th>what it owns</th></tr></thead>
+<tbody>
+<tr><td><code>tools/test-concurrency.mjs:18-28</code></td><td>the one answer to how many files run at once, capped at 8, injectable for its test</td></tr>
+<tr><td><code>tools/test-force-exit.mjs:21-40</code></td><td>the four files that may not take the flag, and the split every batch goes through</td></tr>
+<tr><td><code>tools/test-processes.mjs:60-73, 89-151, 162-171</code></td><td>the orphan rule, the process table, the tree kill and the reap pass</td></tr>
+<tr><td><code>tools/test-sentinel.mjs:35-85</code></td><td>the detached watcher: the verdict rule, the pid re-proof, the three-hour ceiling</td></tr>
+<tr><td><code>tools/test-changed.mjs:83, 106, 170-215, 222</code></td><td>the wiring: concurrency, the reap, one run per half with its watcher, the shell-is-gone check</td></tr>
+<tr><td><code>tools/test-batches.mjs:59, 92-103</code></td><td>the landing gate reads the same concurrency and the same exception list</td></tr>
+<tr><td><code>test/test-processes.test.js:49-210</code></td><td>nine tests: the rules on a fixture table, and two witnesses killed for real</td></tr>
+</tbody>
+</table>
+
+<footer>
+<p>Report for row 1000, version 2.11.15, in the tree <code>.worktrees/20261206_1704_changedSuiteTiming</code> of this repository,
+base <code>origin/main</code> <span class="sha">3d31a950</span>. Measurements: the per-file pass (39 files, 1410.8 s, 374.6 s wall),
+the acceptance run (<code>npm run test:changed</code>, 365.6 s, exit 0), the reaper proof (planted orphan, reaped at the next
+run's first line) and the sentinel proof (nine workers, wrapper killed, all gone in 1.8 s). The 18.5-minute batch is the row's own
+measurement, quoted above; its tree is gone, so it is reconstructed, never re-measured.</p>
+</footer>
+
+</main>
+</body>
+</html>
