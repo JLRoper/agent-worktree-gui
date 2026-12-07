@@ -2,9 +2,9 @@
 // `npm run test:changed` - the bounded validation an agent should run before a push.
 //
 // WHY THIS EXISTS. The most expensive thing a turn does on this machine is spawn a process: every test file is one
-// `node` process, and the full suite is 226 of them. Measured on the panel's own logs, tool calls that ran a
+// `node` process, and the full suite is 591 of them. Measured on the panel's own logs, tool calls that ran a
 // repo-wide command sat at the 300s terminal timeout and were retried - the five slowest terminal errors were 403s,
-// 309s, 307s, 306s and 305s. A landing turn does not need 226 processes to answer "did I break what I touched"; it
+// 309s, 307s, 306s and 305s. A landing turn does not need 591 processes to answer "did I break what I touched"; it
 // needs the files that NAME or IMPORT what changed.
 //
 // HOW THE SET IS CHOSEN. These tests are file-readers: a test slices the file it is about by its relative path
@@ -31,14 +31,36 @@
 // `node --test`; the exit code and the summary are the whole set's, never the first run's. A red in any run is
 // still a red after the later runs have answered, and a run that cannot start is reported by name.
 //
+// WHAT MAKES A CLEAN RUN SLOW, and the four levers here (measured on this host in
+// docs/reports/changed-suite-time-2.11.15.html):
+//
+//   1. FILE CONCURRENCY. The literal `--test-concurrency=4` was a leftover, not a measurement: this host is 16
+//      logical cores and twelve of them idled for the whole run. The number comes from tools/test-concurrency.mjs
+//      now - 8, the same bound the landing gate's four batches were measured at - and `--concurrency` overrides it.
+//   2. A FILE THAT LINGERS. `node --test` waits for a file's process, not for its last test, so one file that
+//      leaves a handle open holds its slot until the harness gives up: row 787 measured one at 99,975 ms after
+//      five green tests. Every file that can take it now runs with `--test-force-exit` (tools/test-force-exit.mjs
+//      holds the three that cannot on Node 26/Windows).
+//   3. ORPHANS FROM A KILLED RUN. Windows has no process group, so the kill that ends a run leaves its descendants
+//      alive; row 993 measured 39 of them, and the next seven tests failed as load flakes that pass alone. The run
+//      now reaps them before it selects anything (tools/test-processes.mjs).
+//   4. A KILLED RUN'S OWN CHILDREN. The same lack of a process group means nothing inside the run can clean up
+//      after the run's death, so a detached watcher is started beside each `node --test` and kills its tree when
+//      this process goes (tools/test-sentinel.mjs). A killed run takes its children with it.
+//
 //   node tools/test-changed.mjs                 # vs origin/main, run what names the diff
 //   node tools/test-changed.mjs --list          # print the set and the runs it would take, run nothing
 //   node tools/test-changed.mjs --base HEAD~3   # a different base
 //   node tools/test-changed.mjs --argv-limit 3000   # pack at a smaller command-line budget (proof and tuning)
+//   node tools/test-changed.mjs --concurrency 4     # a different file concurrency (proof and tuning)
 //   node tools/test-changed.mjs --all           # the full suite (the same command as npm run test:full)
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { testConcurrency } from "./test-concurrency.mjs";
+import { splitForceExit } from "./test-force-exit.mjs";
+import { isAlive, killTree, reapOrphans } from "./test-processes.mjs";
 import { selectTests } from "./test-select.mjs";
 import { ARGV_LIMIT, argvChars, planRuns } from "./test-runs.mjs";
 
@@ -56,7 +78,20 @@ const all = has("--all") === true;
 const base = has("--base") || "origin/main";
 const limitArg = has("--argv-limit");
 const argvLimit = typeof limitArg === "string" && Number(limitArg) > 0 ? Number(limitArg) : ARGV_LIMIT;
+const concurrencyArg = has("--concurrency");
+const cores = Number(typeof os.availableParallelism === "function" ? os.availableParallelism() : os.cpus().length) || 1;
+const concurrency = typeof concurrencyArg === "string" && Number(concurrencyArg) > 0 ? Number(concurrencyArg) : testConcurrency(cores);
 const root = path.resolve(new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+const SENTINEL = path.join(root, "tools", "test-sentinel.mjs");
+
+// The pid of the `node --test` child in flight, so a signal that reaches this process takes the tree down now rather
+// than waiting for the watcher's next tick. A SIGKILL never reaches a handler, which is what the watcher is for.
+let activeChild = null;
+const stopNow = () => {
+  if (activeChild) killTree(activeChild);
+  process.exit(1);
+};
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, stopNow);
 
 const git = (...rest) => {
   try {
@@ -66,9 +101,16 @@ const git = (...rest) => {
   }
 };
 
+// The pass a killed run's leftovers get before this one starts: thirty-nine of them made seven tests look red on a
+// loaded host, and none of them are this run's business. A probe that cannot answer kills nothing.
+const reaped = reapOrphans({ root, log: (line) => console.log(line) });
+if (reaped.killed.length) {
+  console.log(`test:changed - reaped ${reaped.killed.length} orphaned test process(es) from an earlier killed run`);
+}
+
 if (all) {
   const tests = readdirSync(path.join(root, "test")).filter((f) => f.endsWith(".test.js")).sort();
-  run(tests.map((f) => path.join(root, "test", f)));
+  await run(tests.map((f) => path.join(root, "test", f)));
 }
 
 // The diff a push would carry: committed since the merge base, plus whatever is staged or dirty in the tree. The
@@ -117,32 +159,90 @@ console.log(
   `test:changed - the set is ${argvChars(files)} argv chars; ${runs.length} run${runs.length === 1 ? "" : "s"} ` +
     `within ${argvLimit}: ${runs.map((r) => r.length).join(" + ")} file${picked.length === 1 ? "" : "s"}`,
 );
+console.log(`test:changed - ${concurrency} file(s) at a time on ${cores} core(s); --test-force-exit on every file that can take it`);
 
 if (listOnly) process.exit(0);
-run(files);
+await run(files);
 
-function run(files) {
+// One `node --test` run, waited on by promise so the watcher can be released when it ends. The watcher is the piece
+// that survives this process: it is detached on purpose, because a watcher inside the tree is killed by the same
+// kill that removed the runner, and then nothing is left to take the tree down.
+function runOne(batch, forceExit) {
+  return new Promise((resolve) => {
+    const argv = ["--test", `--test-concurrency=${concurrency}`, "--test-timeout=600000", ...(forceExit ? ["--test-force-exit"] : []), ...batch];
+    const child = spawn(process.execPath, argv, { cwd: root, stdio: "inherit", windowsHide: true });
+    if (!child.pid) {
+      console.log(`test:changed - a run of ${batch.length} file(s) did not start`);
+      resolve(1);
+      return;
+    }
+    activeChild = child.pid;
+    const guard = spawn(
+      process.execPath,
+      [SENTINEL, "--parent", String(process.pid), "--up", String(process.ppid), "--target", String(child.pid), "--root", root],
+      {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+      },
+    );
+    guard.unref();
+    // A watcher that cannot start must not take the run down with it: the run is the reader's, the watcher is a
+    // safety net, and its failure is the run's noise, not its red.
+    guard.on("error", () => {});
+    const release = () => {
+      activeChild = null;
+      try {
+        process.kill(guard.pid);
+      } catch {
+        /* the watcher saw the target go and left on its own */
+      }
+    };
+    child.on("error", (e) => {
+      release();
+      console.log(`test:changed - a run of ${batch.length} file(s) did not start: ${e.code || e.message}`);
+      resolve(1);
+    });
+    child.on("exit", (code, signal) => {
+      release();
+      resolve(signal ? 1 : (code ?? 1));
+    });
+  });
+}
+
+async function run(files) {
   const started = Date.now();
   const runs = planRuns(files, { limit: argvLimit });
   let failed = 0;
   let exit = 0;
   for (let i = 0; i < runs.length; i += 1) {
+    // The shell that started this run is the reader's hand on it. When it is gone - a terminal call timed out, a turn
+    // ended - nobody is left to read this output or act on the exit code, and the watcher is already taking the batch
+    // down; stopping here is what makes the whole tree go with one kill instead of a run of doomed batches.
+    if (!isAlive(process.ppid)) {
+      console.log(`test:changed - the shell that started this run is gone; stopping after ${i} batch${i === 1 ? "" : "es"}.`);
+      process.exit(exit || 1);
+    }
     if (runs.length > 1) {
       console.log(`test:changed - batch ${i + 1}/${runs.length}: ${runs[i].length} file(s), ${argvChars(runs[i])} argv chars`);
     }
-    const res = spawnSync(process.execPath, ["--test", "--test-concurrency=4", "--test-timeout=600000", ...runs[i]], {
-      cwd: root,
-      stdio: "inherit",
-    });
-    if (res.error) {
-      failed += 1;
-      console.log(`test:changed - batch ${i + 1}/${runs.length} did not start: ${res.error.code || res.error.message}`);
-      if (!exit) exit = 1;
-      continue;
-    }
-    if (res.status !== 0) {
-      failed += 1;
-      if (!exit) exit = res.status ?? 1;
+    // The forced half first: it is the bulk of every batch, and the three files that cannot take the flag are
+    // leaves whose own cost is small. Two runs, one exit code and one summary - the summary is the set's.
+    const { forced, safe } = splitForceExit(runs[i]);
+    const parts = [
+      { batch: forced, forceExit: true },
+      { batch: safe, forceExit: false },
+    ];
+    for (const part of parts) {
+      if (!part.batch.length) continue;
+      if (!part.forceExit) {
+        console.log(`test:changed - ${part.batch.length} file(s) in this batch run without --test-force-exit (they close their own handles)`);
+      }
+      const code = await runOne(part.batch, part.forceExit);
+      if (code !== 0) {
+        failed += 1;
+        if (!exit) exit = code;
+      }
     }
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);

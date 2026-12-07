@@ -21,6 +21,7 @@
 // for a set that is empty.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { testConcurrency } from "./test-concurrency.mjs";
 import { resolveTarget, selectTests } from "./test-select.mjs";
 
 const args = process.argv.slice(2);
@@ -68,7 +69,7 @@ if (!set.length) {
 if (listOnly) process.exit(0);
 
 const started = Date.now();
-const res = spawnSync(process.execPath, ["--test", "--test-concurrency=4", ...set.map((s) => path.join(root, s.file))], {
+const res = spawnSync(process.execPath, ["--test", `--test-concurrency=${testConcurrency()}`, ...set.map((s) => path.join(root, s.file))], {
   cwd: root,
   stdio: "inherit",
 });
