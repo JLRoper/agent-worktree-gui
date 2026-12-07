@@ -33,7 +33,10 @@
 // carries. Nothing here measures the clock a second time: the state word is the server's, and the age in it is the
 // quiet the server computed.
 //
-// Four states, four different facts:
+// Five states, five different facts:
+//   stranded   a live run whose card waits on a person while the gateway holds nothing it could be waiting for: the
+//              silence is not a build, it is a dead end, and the chip NAMES THE TREE so the row can be found from it.
+//              Red: the way out is a stop.
 //   quiet      a live run whose stream has said nothing past the quiet window. Amber: it is watched, not stopped,
 //              until its age passes its own budget.
 //   reaped     the reaper stopped it through the panel's own cancel path. Red-grey: this row is over, and the
@@ -55,6 +58,12 @@ function stuckChipHtml(turn) {
   if (s.state === "compacting") {
     const title = `${s.reason || "the gateway is compacting this run's context"} — a compacting run is silent by design, so this is not a stall`;
     return `<span class="stuck-chip is-compacting" data-stuck="compacting" title="${esc(title)}">compacting${quiet ? ` · ${esc(quiet)}` : ""}</span>`;
+  }
+  if (s.state === "stranded") {
+    const tree = String(s.treeName || "").trim();
+    const why = String(s.reason || "").trim();
+    const title = `${why ? `${why[0].toUpperCase()}${why.slice(1)}.` : "The gateway holds nothing this card is waiting for."} Nothing on this run's stream for ${quiet || "a while"} (the ${mins(s.windowSeconds) || "stranded"} window), and the run says ${s.runStatus || "it is waiting"}. The way out is a stop: POST /api/jobs/stop with this card's id releases ${tree || "its tree"}.`;
+    return `<span class="stuck-chip is-stranded" data-stuck="stranded" title="${esc(title)}">stranded${tree ? ` · ${esc(tree)}` : ""}${quiet ? ` · ${esc(quiet)}` : ""}</span>`;
   }
   if (s.state === "quiet") {
     const over = s.overBudget

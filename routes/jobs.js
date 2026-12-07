@@ -7,7 +7,10 @@
 // same status codes and the same body sentences.
 //
 //   GET  /api/jobs                  every card, the transport probe and the default cwd. READ-ONLY, not token-gated.
-//   POST /api/jobs/cancel           {id} - stop a run.
+//   POST /api/jobs/cancel           {id} - stop a run (a request to the gateway; a bare boolean back).
+//   POST /api/jobs/stop             {id} - END a run: the gateway is asked, the card is settled here either way,
+//                                   its files are saved, its park is withdrawn and its tree is released. 404 for an
+//                                   unknown id, 409 for one that has already settled - the answers `cancel` never gave.
 //   POST /api/jobs/steer            {id, text, attachments?} - inject text at the run's next tool boundary.
 //   POST /api/jobs/reattach         {id} - ask the gateway about ONE interrupted card and settle it.
 //   POST /api/jobs/ask-complete     {id} - queue one ask for the board assistant.
@@ -77,6 +80,23 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
       }
       const body = await readBody(req);
       sendJson(res, 200, { ok: jobs.cancel(String(body.id || "")) });
+      return true;
+    }
+
+    // THE READER'S STOP. `cancel` above is a request to the gateway and a boolean back: it cannot say an id is
+    // unknown, it cannot say a card has already settled, and a run the gateway has forgotten keeps its row running
+    // after its stop answers 404. This verb ends the card HERE - the gateway is asked, the run's files are saved, its
+    // park is withdrawn and its tree stops being held - and every answer is one fact: 404 unknown id, 409 already
+    // settled, 400 a body this route cannot act on, 200 the settled card with the gateway's own answer beside it.
+    if (route === "/api/jobs/stop" && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req).catch(() => ({}));
+      const r = await jobs.endRun(String(body?.id ?? ""), { by: body?.by || "reader", why: body?.why || "" });
+      const status = r.ok ? 200 : r.code === "unknown_job" ? 404 : r.code === "already_settled" ? 409 : 400;
+      sendJson(res, status, r);
       return true;
     }
 
