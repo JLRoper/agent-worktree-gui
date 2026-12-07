@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 await import("../public/core/update-check.js");
-const { MODES, DEFAULT_MODE, normaliseMode, reloadDecision, buildRows, NO_LINE } = globalThis.wtUpdateCheck;
+const { MODES, DEFAULT_MODE, normaliseMode, reloadDecision, buildRows, NO_LINE, chipControls, forceConfirm, FORCE_LABEL } = globalThis.wtUpdateCheck;
 
 test("the setting is off / prompt / auto, and prompt is the default", () => {
   assert.deepEqual(MODES, ["off", "prompt", "auto"]);
@@ -158,4 +158,86 @@ test("a served answer with no releases key paints nothing rather than throwing",
   assert.deepEqual(rows.rows, []);
   assert.equal(rows.head, "1.76.25 · aaaa1111");
   assert.deepEqual(buildRows(), { head: "unknown", rows: [], note: "this tab did not name the version it is running" });
+});
+
+// ---- the Force reload control -------------------------------------------------------------------
+// The chip's second act: the one way past a hold, drawn ONLY while the hold is on, and never a mode of
+// its own. Both halves are data - `chipControls` says what the chip draws, `forceConfirm` says what the
+// question costs - so a node test decides them without a document; the painted chip is driven in a real
+// browser by tools/verify-update-chip-force.mjs.
+
+test("a held decision renders Force reload, and an unheld one does not", () => {
+  const held = [
+    reloadDecision({ versionChanged: true, drafting: true, streaming: false, mode: "prompt" }),
+    reloadDecision({ versionChanged: true, drafting: false, streaming: true, mode: "prompt" }),
+    reloadDecision({ versionChanged: true, drafting: true, streaming: false, mode: "auto" }),
+    reloadDecision({ versionChanged: true, drafting: false, streaming: true, mode: "auto" }),
+  ];
+  for (const decision of held) {
+    const controls = chipControls(decision);
+    assert.equal(decision.hold, true, `the fixture is held for ${decision.reason}`);
+    assert.equal(controls.forceDrawn, true, `a held reload draws the way through it (${decision.reason})`);
+    assert.equal(controls.forceLabel, "Force reload");
+    assert.equal(controls.reloadDisabled, true, "Reload itself stays disabled: the force control is a second act, not an enabled Reload");
+    assert.match(controls.forceTitle, /confirm/);
+  }
+  const unheld = [
+    reloadDecision({ versionChanged: true, drafting: false, streaming: false, mode: "prompt" }),
+    reloadDecision({ versionChanged: true, drafting: false, streaming: false, mode: "auto" }),
+    reloadDecision({ versionChanged: false, drafting: true, streaming: true, mode: "prompt" }),
+    reloadDecision({ versionChanged: true, drafting: false, streaming: false, mode: "off" }),
+  ];
+  for (const decision of unheld) {
+    const controls = chipControls(decision);
+    assert.equal(decision.hold, false, `the fixture is not held (${decision.reason})`);
+    assert.equal(controls.forceDrawn, false, `nothing is held, so there is no force control (${decision.reason})`);
+    assert.equal(controls.reloadDisabled, false);
+  }
+  assert.equal(FORCE_LABEL, "Force reload");
+});
+
+test("the force control is a second act on the chip, not a fourth mode", () => {
+  assert.deepEqual(MODES, ["off", "prompt", "auto"], "the three modes are untouched");
+  // Every decision the chip can be handed draws the control from the hold and from nothing else, and
+  // the decision itself is unchanged: an idle page in prompt mode is still one Reload press away.
+  for (const mode of MODES) {
+    for (const drafting of [false, true]) {
+      for (const streaming of [false, true]) {
+        for (const versionChanged of [false, true]) {
+          const decision = reloadDecision({ versionChanged, drafting, streaming, mode });
+          const controls = chipControls(decision);
+          assert.equal(controls.forceDrawn, decision.hold);
+          assert.equal(controls.reloadDisabled, decision.hold);
+          if (!decision.hold) assert.equal(controls.forceTitle, "", "an undrawn control carries no tooltip to stumble into");
+        }
+      }
+    }
+  }
+  // A prompt on an idle page is not a hold: the reader gets the ordinary Reload and no way past it.
+  assert.deepEqual(reloadDecision({ versionChanged: true, mode: "prompt" }), { action: "prompt", hold: false, reason: "prompt" });
+});
+
+test("the confirm names exactly what the force costs: the draft, the streaming turn, or both", () => {
+  const draft = forceConfirm({ drafting: true, streaming: false });
+  assert.match(draft, /unsent draft text/);
+  assert.match(draft, /lost/);
+  assert.doesNotMatch(draft, /gateway/, "nothing streams, so no run is named");
+
+  const stream = forceConfirm({ drafting: false, streaming: true });
+  assert.match(stream, /keeps running in the gateway/, "the run survives the reload");
+  assert.match(stream, /attaches again on the new page/, "and the card comes back on the new page");
+  assert.match(stream, /not killed/, "the reader is told the run is not killed");
+  assert.doesNotMatch(stream, /draft/, "nothing is unsent, so no draft is named");
+
+  const both = forceConfirm({ drafting: true, streaming: true });
+  assert.match(both, /unsent draft text/);
+  assert.match(both, /lost/);
+  assert.match(both, /keeps running in the gateway/);
+  assert.match(both, /not killed/);
+
+  for (const message of [draft, stream, both]) {
+    assert.ok(message.startsWith("Force reload"), message);
+    assert.doesNotMatch(message, /[\u2013\u2014]/, "no dash of any kind in the reader's own words");
+  }
+  assert.match(forceConfirm(), /Nothing is held now/, "the press that lands after the hold let go costs nothing");
 });

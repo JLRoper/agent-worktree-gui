@@ -36,6 +36,7 @@
     "verify:reviewed-chip": "node tools/verify-reviewed-chip.mjs",
     "verify:reviewed-extra": "node tools/verify-reviewed-extra.mjs",
     "verify:row-chips": "node tools/verify-row-chips.mjs",
+    "verify:update-chip-force": "node tools/verify-update-chip-force.mjs",
     "verify:fixture-clock": "node tools/verify-fixture-clock.mjs",
     "verify:wave-open-press": "node tools/verify-wave-open-press.mjs",
     "verify:deliver-scopes": "node tools/verify-deliver-scopes.mjs",
