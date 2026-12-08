@@ -1100,7 +1100,11 @@ tree answers whether the brief already landed (`skipLandedReplays`, `lib/assista
 cherry-picked has landed while still counting as one ahead, and a branch that never committed is zero ahead and has
 not. A tree that is gone, a tree whose work is on main, or a branch whose PR reads MERGED all settle the debt as
 `landed` — journalled `replay skipped: already landed` with the branch and the evidence — so nothing is started and
-the next boot does not re-owe the line.
+the next boot does not re-owe the line. A debt's tree is written as soon as the cut RESOLVES it, not only when a job
+exists: a `SPAWN FROM … KIND turnover` line whose feature branch has to be asked about records the container tree on
+the question itself (`spawnIntents[].tree`), so the pass cannot read a cut in flight as a treeless landing; a
+`SPAWN FROM` debt that still names no tree is HELD by that pass, never settled `landed`. Answering such a question
+with **Allow** cuts the container and starts the worker on it, whether the line named a queue row or none.
 
 The assistant acts by writing plain lines in a reply, and every such line in it is read — wherever it sits among the paragraphs, not only the one the reply ends on:
 

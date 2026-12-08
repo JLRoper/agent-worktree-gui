@@ -85,6 +85,12 @@ nothing left to ask. A cut on a project with no recorded turnover policy is free
 `main` - that is what makes the kind, the chart and the worker's landing paragraph work. `FROM <sha>` is refused: a
 sha has no branch name, so it has no parent record and no kind.
 
+A `KIND turnover` cut that has to ask first (`ask` / `one-per-feature`) names the container tree on the question, and
+the line's debt records that tree while the question waits: `spawnIntents[].tree`, so a boot cannot read a line whose
+cut is still in flight as a treeless landing. The allowed answer cuts the container and starts the worker on it - with
+the row the line named when it named one, on the container itself when it named none. A `SPAWN FROM` debt that names
+no tree stays owed on the boot replay; it is never settled `landed` for naming none.
+
 ## The refusals, worded once
 
 The sentences live in `lib/branch-kind.js` (`kindMissingRefusal`, `kindUnknownRefusal`,

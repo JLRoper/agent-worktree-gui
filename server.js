@@ -1618,7 +1618,7 @@ jobs.campaignOwnerFor = (name, key = "") =>
 // is what the restart is asked with - so the answered card rebuilds the same cut rather than a lookalike.
 // A DENY and an EXPIRY need nothing here: the record stops being pending, the row's `permission` hold reads false and
 // the queue settle returns it to `queued` with the record's reason (lib/assistant/queue.js).
-jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why = "", prompt = "", row = null, rowOnly = false, assistantId = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
+jobs.requestTurnoverBranch = ({ project, key = "", branch = "", tree = null, policy = "", why = "", prompt = "", row = null, rowOnly = false, assistantId = null, todos = [], kind = null, from = null, phrase = null } = {}) => {
   const found = (registry.projects || []).find((p) => p && p.name === project) || null;
   const rowId = Number(row) > 0 ? Number(row) : null;
   return remoteWrites.request({
@@ -1646,6 +1646,7 @@ jobs.requestTurnoverBranch = ({ project, key = "", branch = "", policy = "", why
         assistantId,
         prompt,
         todos: Array.isArray(todos) ? todos : [],
+        tree: String(tree || "").trim() || null,
         extra: { kind: kind || undefined, from: from || undefined, phrase: phrase || undefined, rowOnly: rowOnly === true ? true : undefined },
         remember: (made, madeKey) => rememberTurnoverBranch(project, made, madeKey),
       }),
