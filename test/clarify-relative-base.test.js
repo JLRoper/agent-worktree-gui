@@ -6,17 +6,23 @@
 // cwd, and POST /api/open-file tried the open projects' checkouts in turn. The run that asked the question was in a
 // worktree of one of them: the file was there, the panel looked in the checkout, and the reader got a 404 banner.
 //
-// THE RULE THIS PINS, in three halves:
+// THE RULE THIS PINS, in four parts:
 //   - a relative target resolves against the base the QUESTION carries (the asking turn's own tree), and the anchor
 //     that carries it says so in data-open-file-base, so the POST names the base instead of the panel guessing;
 //   - a relative target the card has no base for is NOT an anchor: it stays plain text and the card says the path is
 //     relative, because a link that answers "no such file" is worse than a path the reader can see is a path;
-//   - an absolute path and a URL behave exactly as they did before this change.
+//   - an absolute path outside every project OPENS. The route's project-and-scratch roots gate is gone, on the
+//     reader's own instruction: he owns this machine and wants any local file a question names, wherever it was
+//     written. The test at the bottom of this file used to assert the 403 that boundary produced; it now asserts the
+//     200, and a second case pins the escape that used to be caught (a base pointing outside every project);
+//   - a URL behaves exactly as it did before this change.
 //
 // The page's own functions run here - linkifyCardParts / fileAnchor / questionLinks / questionPrompt are sliced out
 // of public/core/dom-format.js and public/app.js - and the route is the panel's real /api/open-file in a sandbox.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { linksOf } from "../lib/clarify-links.js";
 import { CLARIFY_LINKS_BRIEF } from "../lib/jobs.js";
@@ -26,6 +32,8 @@ import { post, startPanel, sliceBetween } from "../tools/panel-testkit.mjs";
 // The drive letter is built at runtime: written out, it names a folder on the machine that wrote this file, which
 // tools/absolute-paths.mjs refuses a commit for naming.
 const DRIVE = `${"C"}:`;
+const WINDOWS = DRIVE + "/Windows";
+const TOKEN = "sandbox-token";
 const BASE = `${DRIVE}${"/work/demo/.worktrees/report-one"}`;
 const REPORT = "docs/reports/rebuild-phase_status.html";
 const ABS = `${BASE}/${REPORT}`;
@@ -155,11 +163,77 @@ test("the route resolves a relative path against the base it was given, and says
   assert.ok(String(missing.json?.error || "").includes(BASE), "and the sentence names that base");
 });
 
-test("a base cannot walk a file out of the projects", async (t) => {
-  const panel = await startPanel();
+// The opener ladder's last rung, stood in for. The route's success path ends in a real spawn, and a sandbox left to
+// find the reader's browser would open a window on the machine running the suite. So this fixture stands on the
+// sandbox's PATH: one harmless executable named like that rung, a copy of cmd.exe, which treats its single file:///
+// argument as a command, writes to pipes nobody reads and exits. reg.exe is absent from that PATH on purpose, so the
+// ladder's browser rung cannot resolve either, and the only thing that can start is the stand-in.
+async function openerStandIn(t) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wag-opener-"));
+  const system = process.env.SystemRoot || WINDOWS;
+  await copyFile(path.join(system, "System32", "cmd.exe"), path.join(dir, "explorer.exe"));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  return dir;
+}
+
+function lanAddress() {
+  return (
+    Object.values(os.networkInterfaces())
+      .flat()
+      .find((n) => n && n.family === "IPv4" && !n.internal)?.address || null
+  );
+}
+
+test("a file outside every project opens now: the reader's own report, and the old escape", async (t) => {
+  // THE NEW ANSWER, and the reason for it. The reader asked a worker for a report under his own .wag/reports, the
+  // card drew the anchor, and the click answered 403 "outside every project and every scratch root". He owns this
+  // machine and wants any local file a question names to open, so the roots gate is gone. The sandbox boots with the
+  // stand-in launcher; the report is outside every root the gate used to walk (the projects list is empty and the
+  // file sits beside, not under, the sandbox's hermes home).
+  const panel = await startPanel({ env: { PATH: await openerStandIn(t) } });
   t.after(() => panel.stop());
-  // `win.ini` exists on every Windows machine, so the refusal is the boundary and not a missing file.
-  const escaped = await post(panel.base, "/api/open-file", { body: { path: "win.ini", base: `${DRIVE}${"/Windows"}` } });
-  assert.equal(escaped.status, 403, `HTTP ${escaped.status}: ${escaped.json?.error || ""}`);
-  assert.match(escaped.json?.error || "", /outside every project/i, "the boundary is what refused it");
+  const report = path.join(panel.dir, "home", ".wag", "reports", "oauth2-multi", "okta-app-comparison.html");
+  await mkdir(path.dirname(report), { recursive: true });
+  await writeFile(report, "<html>the report</html>", "utf8");
+  const target = report.split(path.sep).join("/");
+
+  const opened = await post(panel.base, "/api/open-file", { body: { path: target } });
+  assert.equal(opened.status, 200, `HTTP ${opened.status}: ${opened.json?.error || ""}`);
+  assert.equal(opened.json?.opened, true, "the answer says a launcher started");
+  assert.equal(opened.json?.reused, false, "and this click was not a reuse");
+  assert.equal(opened.json?.path, path.resolve(report), "it names the file it opened");
+  assert.ok(String(opened.json?.url || "").startsWith("file:///"), "the launcher is handed a file:/// URL");
+  assert.equal(opened.json?.opener, "explorer.exe", "the last rung of the ladder is what this sandbox can start");
+
+  // The five minute reuse window is untouched: the same click again starts nothing and says so.
+  const again = await post(panel.base, "/api/open-file", { body: { path: target } });
+  assert.equal(again.status, 200, `HTTP ${again.status}: ${again.json?.error || ""}`);
+  assert.equal(again.json?.reused, true, "the second click is a reuse");
+  assert.equal(again.json?.opened, false, "and claims no window");
+
+  // The escape the old test pinned: a base pointing at the Windows folder. It was a 403 at the boundary; it is 200 now.
+  const escaped = await post(panel.base, "/api/open-file", { body: { path: "win.ini", base: WINDOWS } });
+  assert.equal(escaped.status, 200, `HTTP ${escaped.status}: ${escaped.json?.error || ""}`);
+  assert.equal(escaped.json?.path, path.resolve(WINDOWS, "win.ini"), "the file outside every project is the one opened");
+  assert.doesNotMatch(String(escaped.json?.error || ""), /outside every project/i, "the boundary sentence is gone");
+
+  // A target that is not a file is still a 404 that names it: the roots list is the only thing that was deleted.
+  const directory = await post(panel.base, "/api/open-file", { body: { path: panel.dir.split(path.sep).join("/") } });
+  assert.equal(directory.status, 404, `HTTP ${directory.status}: ${directory.json?.error || ""}`);
+  assert.ok(String(directory.json?.error || "").includes(path.basename(panel.dir)), "the refusal names the path");
+});
+
+test("the token guard still refuses a caller from off this machine", async (t) => {
+  // authorised() exempts loopback, so the 403 has to arrive over a socket that is not loopback: the sandbox binds
+  // 0.0.0.0 and the request goes to this host's own LAN address, which is what a remote caller looks like from
+  // inside the process. A machine with no non-internal IPv4 skips rather than passing blank.
+  const lan = lanAddress();
+  if (!lan) return t.skip("no non-loopback IPv4 address on this machine to call the panel from");
+  const panel = await startPanel({ token: TOKEN, config: { host: "0.0.0.0" }, env: { PATH: await openerStandIn(t) } });
+  t.after(() => panel.stop());
+  const outside = path.join(panel.dir, "outside.html").split(path.sep).join("/");
+  const anon = await post(`http://${lan}:${panel.port}`, "/api/open-file", { body: { path: outside } });
+  assert.equal(anon.status, 403, `HTTP ${anon.status}: ${anon.json?.error || anon.text.slice(0, 120)}`);
+  assert.equal(anon.json?.error, "bad or missing x-panel-token", "the panel's one refusal sentence");
+  assert.ok(!anon.json?.path, "and nothing was opened");
 });
