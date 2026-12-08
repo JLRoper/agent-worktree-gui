@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A search box on the Clarify popup: the board's one matcher over a question's own words</title>
+<style>
+  :root {
+    --bg: #12151b;
+    --panel: #191d26;
+    --line: #2b3140;
+    --ink: #e6e9ef;
+    --dim: #9aa3b2;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --warn: #ffd479;
+    --violet: #b79bff;
+    --link: #9ec7ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; }
+  code { font-family: Consolas, "SFMono-Regular", monospace; font-size: 13px; background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .card.summary { border-left: 4px solid var(--good); }
+  .card.note { border-left: 4px solid var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 13px; }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--dim); font-size: 13px; margin-top: 6px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A search box on the Clarify popup: the board's one matcher, over a question's own words</h1>
+  <p class="meta">
+    Frozen at <code>agent-worktree-gui</code> version <strong>2.17.0</strong>, branch
+    <code>20261208_1615_KEY-741984_clarifySearch</code>, cut from <code>f71e1966</code> (2.15.4) and landed above
+    <code>origin/main</code> at <code>6be45dc3</code> (2.16.0), 2026-12-08. Row 1044.
+    The page measures the box itself: what it searches, what a query means, what the count says, and that the value and
+    the caret survive the repaint the five-second poll runs.
+  </p>
+
+  <div class="card summary">
+    <p><strong>The rule.</strong> The Clarify popup has a search box with the Links box's own shape - an input, an x and
+    a count - and it does not own a matcher. The query goes to <code>globalThis.wtLinkSearch.parseQuery</code>
+    (<code>public/core/link-search.js</code>), the parser the Links and Initiatives popups use: every term is a
+    case-insensitive <em>substring</em>, a <em>space means AND</em>, a <em>double quoted phrase</em> stays one term, an
+    empty query narrows nothing. The Clarify list only names the fields: the question, the thread and turn it came from,
+    the three names the row prints, every label it offered, and the answer the reader chose (or the reply that stood in
+    for one).</p>
+  </div>
+
+  <h2>1. What the reader sees</h2>
+  <p>The box sits under the head and the four-direction line, above the list, and it is part of the popup's shell - the
+    node is built once with the popup, so a repaint writes the rows under it and never the box itself. In this capture the
+    reader has typed <code>skip cached</code>: two words, AND, and one row holds both.</p>
+  <figure>
+    <img src="../assets/clarify-search/02d-search-narrowed-1440.png" alt="The Clarify popup narrowed by the search box: skip cached, 1 of 60 questions, one row, showing all 1">
+    <figcaption><code>02d-search-narrowed-1440.png</code>, from <code>npm run verify:clarify-history</code>. The head keeps
+      the store's total (<em>60 questions</em>); the count beside the box says <em>1 of 60 questions</em>; the footer says
+      <em>showing all 1</em>. All three numbers describe different things and none of them is invented.</figcaption>
+  </figure>
+
+  <h2>2. The fields a Clarify record is searched by</h2>
+  <p>One function builds the record the matcher sees (<code>public/core/clarify-history.js:140</code>
+    <code>searchRecordOf</code>), and one list names its fields
+    (<code>public/core/clarify-history.js:137</code> <code>SEARCH_FIELDS</code>). Each is a plain string; a field that
+    holds several values joins them with a newline, so a quoted phrase cannot leap from one label to the next.</p>
+  <table>
+    <tr><th>Field</th><th>What it reads</th><th>Why</th></tr>
+    <tr><td><code>question</code></td><td>the row's question, whitespace collapsed</td><td>the loudest line of every row</td></tr>
+    <tr><td><code>source</code></td><td><code>thread</code>, <code>jobId</code>, <code>requestId</code></td><td>the thread and the turn the question came from - "job-7" finds the row that asked in turn 7</td></tr>
+    <tr><td><code>names</code></td><td>agent, tree, assistant name</td><td>the three names the row prints under the question</td></tr>
+    <tr><td><code>labels</code></td><td>every choice the card offered, in order</td><td>an offered label is a word in the row even when it was not chosen</td></tr>
+    <tr><td><code>answer</code></td><td>the chosen answer, or the reply when a reply stood in for one</td><td>the reader scans for what was decided</td></tr>
+  </table>
+  <p>A number the row never draws - a sequence, a timestamp, the clock - is deliberately NOT a field: the unit test pins
+    that (<code>test/clarify-search.test.js:138</code>).</p>
+
+  <h2>3. What a query means</h2>
+  <p>Nothing here is re-implemented. <code>filterEntries</code> (<code>public/core/clarify-history.js:157</code>) calls
+    <code>parseQuery</code> once and then the shared <code>rowMatches</code> per record, so the semantics are the ones
+    already proved for the Links tab:</p>
+  <table>
+    <tr><th>Query</th><th>Means</th><th>Proved by</th></tr>
+    <tr><td><code>skip cached</code></td><td>both words somewhere in the row, in any fields, in any order</td><td>unit test "a space means AND"; the browser gate types it with real keys</td></tr>
+    <tr><td><code>"cached build"</code></td><td>the two words adjacent, as a phrase</td><td>gate: two rows hold it</td></tr>
+    <tr><td><code>"build cached"</code></td><td>the same two words the other way round: no phrase, no rows</td><td>gate: zero rows, and the block names the query</td></tr>
+    <tr><td><code>OKTA</code></td><td>the same rows as <code>okta</code></td><td>unit test</td></tr>
+    <tr><td><code>seeded</code></td><td>every row that holds it - 54 of the fixture's 60</td><td>gate</td></tr>
+    <tr><td><code>"   "</code>, <code>""</code>, nothing</td><td>no terms, no narrowing: every row</td><td>unit test</td></tr>
+  </table>
+  <p>Regular-expression characters stay characters: <code>[wave]</code>, <code>wave.</code> and <code>wave?</code> find
+    nothing rather than throwing (<code>test/clarify-search.test.js:113</code>).</p>
+
+  <h2>4. The count is the matched records, not the drawn page</h2>
+  <p>The popup draws at most fifty rows (<code>RENDER_CAP</code>) and says so in the footer. The number BESIDE THE BOX is
+    the matched count, computed over every record the route sent, before the cap
+    (<code>public/clarify-history.js:487</code> <code>chSearchCountText</code>). Measured in the gate on a query of
+    <code>seeded</code>: <strong>54 of 60 questions</strong> beside the box, <strong>50</strong> rows drawn,
+    <strong>showing 50 of 54</strong> in the footer, <strong>show all 54</strong> on the button. Three different
+    numbers for three different facts, and the head keeps the store's own <strong>60 questions</strong> so a narrowed list
+    can never pass itself off as all that exists.</p>
+  <p>When a query hides everything, the list is not drawn as an empty store: the block names the query and offers to
+    clear it (<code>public/clarify-history.js:448</code>), and the footer says <code>no match for "..."</code> rather than
+    the empty store's <em>no questions yet</em>.</p>
+
+  <h2>5. The value and the caret across a repaint</h2>
+  <p>Two mechanisms, and the gate proves both from markers rather than from a claim:</p>
+  <ul>
+    <li><strong>The box is not rebuilt.</strong> It is part of the shell <code>clarifyHistoryPopEl()</code> builds once;
+      the paint writes <code>#ch-list</code> under it (<code>public/clarify-history.js:435</code> onward). The gate marks
+      the row node and the box node before a <code>paintClarifyHistory()</code>, and after it the row's marker is gone
+      (the list was rebuilt) while the box's marker survives (the node was not) - with the value and the caret still
+      <code>skip</code> at position 2, and the caret still in the box.</li>
+    <li><strong>The model restores it if the node ever goes.</strong> <code>chPaintSearch</code>
+      (<code>public/clarify-history.js:500</code>) writes <code>clarifyHist.search</code> into the box ONLY when the two
+      differ - after a clear, or after a rebuild - and puts the caret back from its old position, clamped to the new
+      length. Writing the same value on every paint would re-seat the caret in browsers that do that; this never does it
+      on a keystroke.</li>
+  </ul>
+  <p>Keyboard: while the caret is in the box, Space and Enter are characters, not the popup's row keys
+    (<code>public/clarify-history.js:792</code>). Escape clears the query and keeps the popup open with the caret in the
+    box; a second Escape, on an empty box, is the popup's own and closes it. The x and Escape both go through
+    <code>clarifyHistorySearchClear</code> (<code>public/clarify-history.js:520</code>).</p>
+
+  <h2>6. The evidence</h2>
+  <table>
+    <tr><th>Gate</th><th>Command</th><th>Answer</th></tr>
+    <tr><td>the matcher unit test</td><td><code>node --test test/clarify-search.test.js</code></td><td><span class="pass">12 of 12 pass</span> - substring, case, AND, phrase and its reverse, the fields, the non-fields, the empty query, the matched-vs-drawn count</td></tr>
+    <tr><td>the browser gate</td><td><code>node tools/verify-clarify-history.mjs</code></td><td><span class="pass">93 of 93 checks</span> on a real panel and a real store; 11 of them are this box's section <code>2d</code></td></tr>
+    <tr><td>the focused set for this diff</td><td><code>npm run test:changed</code></td><td><span class="pass">13 files, 141 tests, 0 fail</span></td></tr>
+    <tr><td>the CSS cut</td><td><code>node tools/verify-css-split.mjs --stream</code></td><td><span class="pass">pass</span> after <code>--pin</code>: 3564 rules in 21 sheets (the eight new <code>.ch-search*</code> rules are in the pin)</td></tr>
+  </table>
+  <p class="small">The gate's own numbers come from its fixture: 60 items over 61 asks, one outstanding, the 50-row cap.
+    The unit test's count case uses 60 matching records so the cap and the matched count cannot be confused.</p>
+
+  <h2>7. What this does not do</h2>
+  <ul>
+    <li>It does not add a second matcher, a second parser, or a server route: the filtering is in the page, over the
+      records the popup already holds.</li>
+    <li>It does not change the store, the row states, the answer route or the re-ask.</li>
+    <li>The query is kept for the life of the page, not in localStorage: reopening the panel after a reload starts with
+      an empty box and every row, which is the Links box's behaviour.</li>
+    <li>It does not search the attempts' own lines, the age, or the closing reason; the fields are exactly the five in
+      the table above.</li>
+  </ul>
+
+  <h2>8. Where this lands</h2>
+  <p>Version <strong>2.17.0</strong> (a minor above main's 2.16.0: the popup gains a control it did not have), one pull
+    request to <code>main</code>, landed with <code>npm run land:pr</code>. The touched files: <code>public/core/clarify-history.js</code>,
+    <code>public/clarify-history.js</code>, <code>public/feedback.css</code>, <code>tools/css-split-pin.txt</code>,
+    <code>test/clarify-search.test.js</code>, <code>tools/verify-clarify-history.mjs</code>, this page and the capture above.</p>
+
+  <footer>
+    Frozen at the version it measured; a later <code>main</code> is a new report, never an edit to this one.
+    Report written 2026-12-08 for row 1044 on <code>agent-worktree-gui</code>.
+  </footer>
+</main>
+</body>
+</html>

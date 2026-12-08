@@ -1,4 +1,5 @@
-// The Clarify history's pure half: what a row IS, the order it takes, and the honest count over the cap.
+// The Clarify history's pure half: what a row IS, the order it takes, the search that narrows it, and the honest count
+// over the cap.
 //
 // The popup (public/clarify-history.js) owns the DOM, the fetch and the geometry. Everything a test wants to pin down
 // without a browser lives here, in the same shape as the other core modules: one global object, no DOM and no clock
@@ -122,6 +123,47 @@
   }
 
   /**
+   * THE SEARCH IS THE BOARD'S ONE MATCHER, over the fields a Clarify row is made of.
+   *
+   * `globalThis.wtLinkSearch` (public/core/link-search.js) is the rule the Links and Initiatives popups already use -
+   * a space means AND, every term a case-insensitive substring, a double quoted phrase stays one term - and this file
+   * only names WHAT a Clarify record is searched by. No second matcher lives here: `filterEntries` hands the query to
+   * `parseQuery` and the row to `rowMatches`, so a word cannot mean one thing in one box and another somewhere else.
+   *
+   * The fields are the row the reader is looking at: its question, the thread and turn it came from, the three names
+   * the row prints beside it, every label it offered, and the answer the reader chose (or the reply that stood in
+   * for one when the card was answered on its turn). An EMPTY query narrows nothing.
+   */
+  const SEARCH_FIELDS = ["question", "source", "names", "labels", "answer"];
+
+  /** One record as the matcher sees it: the fields above, each a plain string, multi-values joined by a newline. */
+  function searchRecordOf(entry) {
+    const names = namesOf(entry);
+    const choices = (Array.isArray(entry?.choices) ? entry.choices : []).map((c) => String(c ?? "").trim()).filter(Boolean);
+    const source = [entry?.thread, entry?.jobId, entry?.requestId].map((v) => String(v ?? "").trim()).filter(Boolean);
+    return {
+      question: questionLine(entry),
+      source: source.join("\n"),
+      names: [names.agent, names.tree, names.assistant].join("\n"),
+      labels: choices.join("\n"),
+      answer: answerText(entry) || replyText(entry),
+    };
+  }
+
+  /**
+   * The rows a query keeps, in the order the caller handed them in. `query` is the reader's own text, parsed by the
+   * one parser; a query of only spaces keeps everything.
+   */
+  function filterEntries(entries, query) {
+    const list = Array.isArray(entries) ? entries : [];
+    const S = root.wtLinkSearch;
+    if (!S || typeof S.parseQuery !== "function" || typeof S.rowMatches !== "function") return list.slice();
+    const parsed = S.parseQuery(String(query ?? ""));
+    if (!parsed.terms.length) return list.slice();
+    return list.filter((entry) => S.rowMatches(searchRecordOf(entry), parsed, SEARCH_FIELDS));
+  }
+
+  /**
    * The page of rows the popup draws, with the honest total. `limit` is a render cap, never a filter: `total` is what
    * the caller handed in, `shown` is what will be drawn, and `more` says whether anything is held back.
    */
@@ -170,6 +212,9 @@
     attemptLine,
     questionLine,
     namesOf,
+    SEARCH_FIELDS,
+    searchRecordOf,
+    filterEntries,
     capOf,
     footText,
     fourDirectionsText,

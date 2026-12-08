@@ -99,6 +99,43 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ch-pop .ch-shapes[hidden] { display: none; }
+/* THE SEARCH ROW: the same control the Links and Initiatives boxes are - an input, an x, a count - in this panel's
+   palette. It is part of the shell, never part of the list, so a poll that rebuilds the rows cannot take the caret out
+   of it. The count is the records that MATCHED, and it is quiet until a query is on. */
+.ch-pop .ch-searchrow {
+  flex: none;
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 9px;
+  border-bottom: 1px solid #2a2340;
+  background: #12101c;
+}
+.ch-pop .ch-search {
+  flex: 1 1 auto; min-width: 0;
+  height: 24px; padding: 0 8px;
+  font: 11.5px/1.4 var(--mono);
+  color: var(--text);
+  background: #0b0e14;
+  border: 1px solid #2a3444;
+  border-radius: 5px;
+}
+.ch-pop .ch-search:focus { outline: none; border-color: var(--violet); }
+.ch-pop .ch-search::placeholder { color: var(--dimmer); }
+.ch-pop .ch-searchclear {
+  flex: 0 0 auto;
+  width: 24px; height: 24px; padding: 0;
+  line-height: 1; font-size: 12px;
+  color: var(--dim);
+  background: none; border: 1px solid #2a3444; border-radius: 4px; cursor: pointer;
+}
+.ch-pop .ch-searchclear:hover:not(:disabled) { color: var(--text); border-color: var(--violet); }
+.ch-pop .ch-searchclear[disabled] { opacity: .35; cursor: default; }
+.ch-pop .ch-searchcount {
+  flex: 0 0 auto;
+  font: 9.5px/1.5 var(--mono);
+  color: #a78ad6;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .ch-pop .ch-count {
   flex: 0 1 auto; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

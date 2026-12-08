@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3556, split sheets 19, split rules 3465
+# sheets 21, rules 3564, split sheets 19, split rules 3473
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -2186,6 +2186,14 @@
 |.ch-pop .ch-row:focus-visible,.ch-pop .ch-row.is-active|outline:none;border-color:var(--violet);background:#1c1630;
 |.ch-pop .ch-row:hover|background:#182030;border-color:#2f3a4a;
 |.ch-pop .ch-row|display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;box-sizing:border-box;text-align:left;padding:7px 9px;border:1px solid #232a36;border-left:3px solid transparent;border-radius:7px;background:#131820;color:var(--text);font:12px/1.45 var(--ui);cursor:pointer;
+|.ch-pop .ch-search::placeholder|color:var(--dimmer);
+|.ch-pop .ch-search:focus|outline:none;border-color:var(--violet);
+|.ch-pop .ch-searchclear:hover:not(:disabled)|color:var(--text);border-color:var(--violet);
+|.ch-pop .ch-searchclear[disabled]|opacity:.35;cursor:default;
+|.ch-pop .ch-searchclear|flex:0 0 auto;width:24px;height:24px;padding:0;line-height:1;font-size:12px;color:var(--dim);background:none;border:1px solid #2a3444;border-radius:4px;cursor:pointer;
+|.ch-pop .ch-searchcount|flex:0 0 auto;font:9.5px/1.5 var(--mono);color:#a78ad6;white-space:nowrap;font-variant-numeric:tabular-nums;
+|.ch-pop .ch-searchrow|flex:none;display:flex;align-items:center;gap:6px;padding:5px 9px;border-bottom:1px solid #2a2340;background:#12101c;
+|.ch-pop .ch-search|flex:1 1 auto;min-width:0;height:24px;padding:0 8px;font:11.5px/1.4 var(--mono);color:var(--text);background:#0b0e14;border:1px solid #2a3444;border-radius:5px;
 |.ch-pop .ch-sending|grid-column:1 / -1;font:9.5px/1.5 var(--mono);color:var(--dimmer);
 |.ch-pop .ch-shapes[hidden]|display:none;
 |.ch-pop .ch-shapes|flex:none;padding:4px 11px 5px;border-bottom:1px solid #2a2340;background:#120f1d;font:9.5px/1.5 var(--mono);color:#a78ad6;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
