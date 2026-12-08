@@ -1,0 +1,191 @@
+// tools/verify-command-audit.mjs - the command audit store, proved two ways.
+//
+//   node tools/verify-command-audit.mjs
+//
+// HALF 1 is the per-verb proof the row asks for: one case per verb where the route answers ok and drops the
+// change, asserted as MISSING with the field that disagreed named. The cases drive `reconcileEntry` directly,
+// which is the same function the harvest and the sentry call.
+//
+// HALF 2 is the live gate: a sandbox panel boots with one pending audit entry and a queue row that dropped a
+// field. The boot reconcile turns it into a MISSING entry, the board alert and the preamble warning, and a real
+// browser opens the Alerts pane and takes a screenshot of the warning line and the board alert. The live panel
+// on :7331 and the live gateway are never touched.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadPlaywright, withBrowser, openPage } from "./browser.mjs";
+import { freePort, startPanel, waitFor } from "./panel-testkit.mjs";
+import { reconcileEntry, writeCommandAudit } from "../lib/assistant/command-audit.js";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const argv = process.argv.slice(2);
+const opt = (name, dflt = null) => {
+  const i = argv.indexOf(name);
+  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
+};
+const SHOT_DIR = path.resolve(opt("--shots", path.join(HERE, "..", "docs", "reports")));
+mkdirSync(SHOT_DIR, { recursive: true });
+
+let checks = 0;
+let failures = 0;
+const ok = (name, cond, extra = "") => {
+  checks += 1;
+  if (cond) console.log(`PASS  ${name}${extra ? `: ${extra}` : ""}`);
+  else {
+    failures += 1;
+    console.log(`FAIL  ${name}${extra ? ` - ${extra}` : ""}`);
+  }
+};
+const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+
+const base = (over = {}) => ({
+  id: "seed",
+  assistantId: "assistant-1",
+  thread: "panel-assistant",
+  runId: "run-seed",
+  turn: "turn-seed-1",
+  verb: "queue",
+  raw: "QUEUE assistant-1 | re-land the docs",
+  parsed: {},
+  at: new Date(Date.now() - 5 * 60_000).toISOString(),
+  lineIndex: 0,
+  occurrence: 0,
+  baseline: {},
+  state: "pending",
+  ...over,
+});
+
+// ---- half 1: every verb, a route that answers ok and writes nothing --------------------------------------------
+console.log("\n1. every verb is MISSING when its store holds no change, with the disagreeing field named");
+const cases = [
+  { verb: "spawn", parsed: { target: "demo", existing: false, phrase: "auditDemo", prompt: "write it" }, read: { jobs: () => [], alerts: () => [] }, field: "job.cwd" },
+  { verb: "spawnIn", parsed: { target: "C:/trees/existing", existing: true, prompt: "tidy it" }, read: { jobs: () => [], alerts: () => [] }, field: "job.cwd" },
+  { verb: "queue", parsed: { action: "edit", assistantId: "assistant-2", id: 7, fields: { thread: "wtgui/wanted" } }, read: { tasks: () => [{ id: 7, title: "row", thread: "wtgui/kept" }], journal: () => [] }, field: "thread" },
+  { verb: "queue", parsed: { action: "state", assistantId: "assistant-2", id: 7, fields: { state: "done" } }, read: { tasks: () => [{ id: 7, title: "row", state: "queued" }], journal: () => [] }, field: "state" },
+  { verb: "note", parsed: { text: "keep this" }, read: { journal: () => [] }, field: "journal.id" },
+  { verb: "watch", parsed: { thread: "wtgui-worker", title: "the gate" }, read: { watches: () => [] }, field: "watch.thread" },
+  { verb: "todo", parsed: { op: "add", text: "run the gate", target: "C:/trees/one" }, read: { todos: () => ({ key: "demo::C:/trees/one", items: [] }) }, field: "item.text" },
+  { verb: "rule", parsed: { text: "a red gate is re-run once" }, read: { rules: () => [] }, field: "rule.id" },
+  { verb: "answer", parsed: { card: "job-card-1", text: "the first option" }, read: { card: () => ({ id: "job-card-1", question: { ownerAsk: { state: "asked" } } }) }, field: "ownerAsk.state" },
+  { verb: "restart", parsed: { target: "panel", reason: "the build moved" }, read: { restart: () => ({ queued: [], consumed: [] }) }, field: "restart.id" },
+  { verb: "charter", parsed: { text: "the long answer" }, read: { charter: () => "unchanged text" }, field: "charter.sha", baseline: { charterSha: createHash("sha256").update("unchanged text").digest("hex") } },
+  { verb: "to", parsed: { thread: "wtgui-worker", text: "keep going" }, read: { jobs: () => [], alerts: () => [] }, field: "job.thread" },
+  { verb: "message", parsed: { assistantId: "assistant-2", thread: "panel-assistant-2", text: "read the queue" }, read: { jobs: () => [] }, field: "job.thread" },
+];
+for (const one of cases) {
+  const entry = base({ verb: one.verb, parsed: one.parsed, baseline: one.baseline || {}, raw: `${one.verb.toUpperCase()} the line` });
+  const out = reconcileEntry(entry, one.read);
+  eq(`${one.verb} is MISSING`, out.state, "MISSING");
+  eq(`${one.verb} names ${one.field}`, out.field, one.field);
+}
+
+// ---- half 2: a live panel and a real browser -------------------------------------------------------------------
+const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-command-audit-"));
+const repos = path.join(dir, "repos");
+const repo = path.join(repos, "audit-repo");
+mkdirSync(repo, { recursive: true });
+const git = (args, cwd = repo) =>
+  execFileSync("git", args, {
+    cwd,
+    stdio: "pipe",
+    windowsHide: true,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_AUTHOR_NAME: "gate", GIT_AUTHOR_EMAIL: "gate@local", GIT_COMMITTER_NAME: "gate", GIT_COMMITTER_EMAIL: "gate@local" },
+  });
+git(["init", "-q", "-b", "main"]);
+writeFileSync(path.join(repo, "README.md"), "# command audit fixture\n");
+git(["add", "-A"]);
+git(["commit", "-qm", "fixture"]);
+
+const logs = path.join(dir, "logs");
+mkdirSync(path.join(logs, "assistants", "assistant-1"), { recursive: true });
+// The row the line asked for, with the thread the store kept instead of the one the line asked for.
+writeFileSync(
+  path.join(logs, "assistants", "assistant-1", "queue.json"),
+  `${JSON.stringify({ version: 1, nextId: 9, tasks: [{ id: 7, title: "re-land the docs", detail: "", state: "queued", createdBy: "assistant-1", createdAt: new Date().toISOString(), thread: "wtgui/kept" }] }, null, 1)}\n`,
+);
+const seed = base({
+  id: "seed-queue-thread",
+  parsed: { assistantId: "assistant-1", title: "re-land the docs", detail: "", thread: "wtgui/wanted", carriedKey: "turn-seed-1|queue|0" },
+});
+writeCommandAudit(path.join(logs, "command-audit.json"), [seed]);
+
+let panel = null;
+let shot = null;
+try {
+  const port = await freePort();
+  const url = `http://127.0.0.1:${port}`;
+  panel = await startPanel({
+    dir,
+    port,
+    config: {
+      refreshSeconds: 3600,
+      worktreeSeconds: 3600,
+      midSeconds: 3600,
+      dormantSeconds: 3600,
+      slowSeconds: 3600,
+      fetchSeconds: 3600,
+      scanMode: "all",
+      threads: 1,
+      assistant: { enabled: true, seconds: 60, autonomy: "draft" },
+    },
+  });
+  console.log("\n2. the boot reconcile reads the stores back and raises the board alert");
+  const state = await waitFor(
+    async () => {
+      const r = await fetch(`${url}/api/state`);
+      const body = await r.json();
+      const alert = (body.assistant?.alerts || []).find((a) => a.rule === "command-missing");
+      return alert && body.assistant?.digest ? body : null;
+    },
+    { what: "the command-missing alert and the digest", timeoutMs: 45_000 },
+  );
+  ok("the sandbox answers", Boolean(state), panel?.port ? `port ${panel.port}` : "no panel");
+  const alert = (state?.assistant?.alerts || []).find((a) => a.rule === "command-missing");
+  eq("one board alert names the missing line", Boolean(alert), true);
+  ok("the alert is bad severity", alert?.severity === "bad", String(alert?.severity));
+  ok("the alert names the turn", String(alert?.title || "").includes("turn-seed-1"), String(alert?.title || ""));
+  ok("the warning line quotes the store", /thread reads "wtgui\/kept"/.test(String(alert?.warning || "")), String(alert?.warning || ""));
+  ok("the preamble carries the warning", /your turn wrote QUEUE .*thread reads "wtgui\/kept".* - re-issue it or correct it/.test(String(state?.assistant?.digest || "")), "digest");
+
+  console.log("\n3. a real browser opens the Alerts pane and screenshots the warning and the alert");
+  const playwright = loadPlaywright({ root: path.join(HERE, "..") });
+  if (!playwright) {
+    console.log("BROWSER-HALF-NOT-RUN  no Playwright install found - set PANEL_PLAYWRIGHT_ROOT to a directory holding node_modules/playwright");
+  } else {
+    try {
+      await withBrowser(
+        async ({ page, pageErrors, consoleErrors }) => {
+          await openPage(page, url, { selector: "#btn-assistant" });
+          await page.waitForFunction(() => Boolean(document.getElementById("btn-assistant")), { timeout: 20_000 });
+          await page.click("#btn-assistant");
+          await page.waitForSelector("#assistant:not([hidden])", { timeout: 20_000 });
+          await page.click('#as-subtabs [data-as-subtab="alerts"]');
+          await page.waitForSelector("#as-alerts [data-alert]", { timeout: 20_000 });
+          const shown = await page.evaluate(() => {
+            const pane = document.getElementById("as-alerts");
+            return { text: pane?.innerText || "", alerts: pane?.querySelectorAll("[data-alert]").length || 0 };
+          });
+          ok("the Alerts pane drew the board alert", shown.alerts >= 1, `${shown.alerts} alert(s)`);
+          ok("the pane shows the warning line", /your turn wrote QUEUE/.test(shown.text) && /re-issue it or correct it/.test(shown.text), shown.text.slice(0, 160).replace(/\s+/g, " "));
+          shot = path.join(SHOT_DIR, "command-audit-warning.png");
+          await page.screenshot({ path: shot, fullPage: false });
+          ok("a screenshot of the warning and the alert was written", true, shot);
+          eq("no page errors", pageErrors, []);
+          eq("no console errors", consoleErrors, []);
+        },
+        { viewport: { width: 1440, height: 900 } },
+      );
+    } catch (err) {
+      console.log(`      panel log:\n${String(panel?.log?.() || "").slice(-4000)}`);
+      throw err;
+    }
+  }
+} finally {
+  if (panel?.stop) await panel.stop();
+}
+
+console.log(`\n${checks - failures}/${checks} checks passed${shot ? `; screenshot ${shot}` : ""}`);
+if (failures) process.exit(1);
