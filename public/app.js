@@ -88,7 +88,7 @@ window.WMApp.deliverables = {
 window.WMApp.turns = {
   conversations, turnOrder, turnSeqOf,
   turnKey, turnIsOpen, toggleTurn,
-  originHtml, turnSource, watchdogPromptText, messagePromptText, sessionReplacedHtml,
+  originHtml, turnSource, watchdogPromptText, messagePromptText, sessionReplacedHtml, gatewayProfileChipHtml,
   turnHead, inlinePrompt, displayPrompt, turnAttachmentsHtml, turnPeekLine, firstSentence, compactHtml, peekHtml,
   refreshTurnPeek,
   THINK_KEY, thinkDefault, thinkingOn, setThinking,

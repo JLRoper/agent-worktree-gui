@@ -2793,6 +2793,11 @@ jobs.assistantIdForThread = (thread) => assistant.assistantIdForThread(thread);
 // assistant that owns the run's thread or the tree it stands in, so a TO-started run with no stamp of its own is
 // never written unscoped.
 jobs.assistantIdForJob = (j) => assistant.assistantIdForJob(j);
+// WHICH GATEWAY PROFILE SERVES A RUN (queue row 1027). Read at every cut, from the owning assistant's own
+// settings.json - the field the reader assigns in the assistant card - so a save takes effect on the very next run
+// without a restart, and a run can never be posted to a profile the settings file no longer names. A bare "" (no
+// profile assigned) resolves to the default profile, which is what every run before this field used.
+jobs.gatewayProfileFor = (assistantId) => String(assistant.profileOf(assistantId || undefined).gatewayProfile || "");
 // WHO A CLARIFY CARD IS HANDED TO. Written onto the card at the raise, so the `Ask owner` control is on the first
 // paint; the routing answer is the Assistant's (the run's assistant, or the director for an assistant's own card).
 jobs.clarifyOwnerFor = (j) => assistant.clarifyOwnerFor(j);
