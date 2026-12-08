@@ -2413,6 +2413,11 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   project.turnoverPolicy = chosenPolicy;
   project.baseRefKind = kind;
   store.patchProject(name, { turnoverBranch: branch, turnoverBranches: branches, turnoverPolicy: chosenPolicy, baseRefKind: entry.baseRefKind || null });
+  // THE CHIP IS DRAWN FROM THE SNAPSHOT, so this save drops the board's text the way every other drawn settings save
+  // does (routes/settings.js). Without it /api/state answers the pre-save text until the refresh floor's next tick -
+  // three seconds idle, TEN while a full scan is walking - so the header chip shows the branch the reader just
+  // replaced, which is the lie this test pins (the save is supposed to reach the snapshot, not wait for discovery).
+  dropBoardText();
   log(`project turnover: ${name} -> ${branches.length ? branches.map((b) => b.branch).join(", ") : "(none)"} [${chosenPolicy}] (by ${by})`);
   const note = kind === LOCAL_TURNOVER_KIND
     ? `${name}: ${BASE_REF_KIND_LABELS[LOCAL_TURNOVER_KIND]}`
