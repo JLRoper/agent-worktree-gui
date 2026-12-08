@@ -166,7 +166,7 @@ test("both published entry shapes name the same roster, and junk is not offered"
   const { home } = await homeWith(t, {
     state: {
       platforms: { api_server: { listener_base: "http://127.0.0.1:8642" } },
-      served_profiles: ["default", { profile_id: "alpha", home: "C:/hermes/profiles/alpha" }, { profile: "beta" }, "Bad Name", "", "default"],
+      served_profiles: ["default", { profile_id: "alpha", home: "hermes/profiles/alpha" }, { profile: "beta" }, "Bad Name", "", "default"],
     },
   });
   assert.deepEqual(servedProfiles({ home }), ["default", "alpha", "beta"], "a dict entry is reduced to its name; a non-id is not a name");
@@ -193,7 +193,9 @@ test("the field is one normalised name, and a hand-edited typo still reaches the
 });
 
 test("keyRefFor refuses a name no served profile can answer, before any path is joined", () => {
-  assert.throws(() => keyRefFor("../outside", "C:/hermes"), (err) => err.status === 404 && err.code === "profile_unknown");
-  assert.equal(keyRefFor("default", "C:/hermes").file, path.join("C:/hermes", ".env"));
-  assert.equal(keyRefFor("alpha", "C:/hermes").file, path.join("C:/hermes", "profiles", "alpha", ".env"));
+  // A home built here, never a drive path in the file: the reference is one join away from whatever home it is given.
+  const home = path.join(os.tmpdir(), "wtgui-hermes-home");
+  assert.throws(() => keyRefFor("../outside", home), (err) => err.status === 404 && err.code === "profile_unknown");
+  assert.equal(keyRefFor("default", home).file, path.join(home, ".env"));
+  assert.equal(keyRefFor("alpha", home).file, path.join(home, "profiles", "alpha", ".env"));
 });
