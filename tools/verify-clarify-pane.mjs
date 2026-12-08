@@ -505,25 +505,18 @@ const main = async () => {
     check("...with the choices still clickable", folded.card && Boolean(folded.boxes[0]) && (folded.boxes[0].choices.length ? folded.boxes[0].choices.every((c) => c.clickable) : folded.boxes[0].ticks.every((c) => !c.disabled)), folded.card ? JSON.stringify((folded.boxes[0]?.choices || []).map((c) => c.clickable)) : "no card");
     await page.screenshot({ path: path.join(OUT, "2-folded.png") }).catch(() => {});
 
-    // the frozen form is the other way a reader closes a turn
-    await page.evaluate(
-      (t) => {
-        const job = document.querySelector(`.job[data-thread="${CSS.escape(t)}"]`);
-        job?.querySelector(".turn-head")?.click();
-      },
-      thread,
-    );
-    await sleep(300);
+    // The other way a reader closes a turn: the previous-turn rule a send applies. It closes the turn to the peek -
+    // there is no second closed form any more (row 1039), so what used to be "the frozen form" is this same shape.
     await page.evaluate((t) => {
       const conv = conversations().find((c) => c.thread === t);
       if (!conv) return;
-      wtTurnFold.freeze(state, conv.latest, "");
-      wtTurnFold.setOpen(state, conv.latest, false);
+      const plan = previousTurnPlan("minimize", [{ id: conv.latest.id, open: true }]);
+      applyPreviousTurnPlan(plan);
       renderConversation(t);
     }, thread);
     // The fold book is NOT part of the card's signature, so a state-only change to it does not repaint the card: the
     // next job event is what draws the new shape. Clearing the cached signature makes this repaint the one that event
-    // would have caused, so what is measured below is the shipped renderer drawing a frozen turn - not the class the
+    // would have caused, so what is measured below is the shipped renderer drawing a closed turn - not the class the
     // card was already wearing.
     const repaintCard = async () => {
       await page.evaluate((t) => {
@@ -534,16 +527,15 @@ const main = async () => {
       await sleep(350);
     };
     await repaintCard();
-    const frozen = await readCard(page, thread);
-    out.phases.frozen = frozen;
-    check("a frozen turn really is drawn as the snippet form", frozen.card && frozen.turns.some((c) => /compact/.test(c)), frozen.card ? frozen.turns.join(" | ") : "no card");
-    check("a turn frozen to a snippet still carries the whole question", frozen.card && frozen.boxes.length === 1 && (frozen.boxes[0].choices.length || frozen.boxes[0].ticks.length) === CHOICES.length, frozen.card ? `${frozen.boxes.length} block(s)` : "no card");
+    const sendClosed = await readCard(page, thread);
+    out.phases.sendClosed = sendClosed;
+    check("the send rule closes the turn to its one-line peek", sendClosed.card && sendClosed.turns.some((c) => /folded/.test(c) && !/compact/.test(c)), sendClosed.card ? sendClosed.turns.join(" | ") : "no card");
+    check("...and a turn closed that way still carries the whole question", sendClosed.card && sendClosed.boxes.length === 1 && (sendClosed.boxes[0].choices.length || sendClosed.boxes[0].ticks.length) === CHOICES.length, sendClosed.card ? `${sendClosed.boxes.length} block(s)` : "no card");
 
     // ---- (4) one press, one answer ---------------------------------------------------------------------------
     await page.evaluate((t) => {
       const conv = conversations().find((c) => c.thread === t);
       if (!conv) return;
-      wtTurnFold.unfreeze(state, conv.latest, "");
       wtTurnFold.setOpen(state, conv.latest, true);
       renderConversation(t);
     }, thread);
@@ -622,7 +614,6 @@ const main = async () => {
           const conv = conversations().find((c) => c.thread === t);
           const turn = conv?.turns.find((x) => x.id === id);
           if (!turn) return false;
-          wtTurnFold.unfreeze(state, turn, "");
           wtTurnFold.setOpen(state, turn, o);
           renderConversation(t);
           return true;
@@ -672,24 +663,25 @@ const main = async () => {
     check("...with the command and every choice still drawn", Boolean(folded3.approvals?.[0]) && folded3.approvals[0].command === APPROVAL_COMMAND && folded3.approvals[0].choices.length === APPROVAL_CHOICES.length, folded3.approvals?.[0] ? `${folded3.approvals[0].choices.length} choice(s)` : "no box");
     await page.screenshot({ path: path.join(OUT, "5-approval-folded.png") }).catch(() => {});
 
-    // the frozen form is the other way a reader closes a turn
+    // The other way a reader closes a turn: the previous-turn rule a send applies. One closed shape only, so this
+    // is the same peek the click drew - and the approval box has to ride it exactly as it rode the fold.
     await page.evaluate(
       ({ t, id }) => {
         const conv = conversations().find((c) => c.thread === t);
         const turn = conv?.turns.find((x) => x.id === id);
         if (!turn) return;
-        wtTurnFold.freeze(state, turn, "");
-        wtTurnFold.setOpen(state, turn, false);
+        const plan = previousTurnPlan("minimize", [{ id, open: true }]);
+        applyPreviousTurnPlan(plan);
         renderConversation(t);
       },
       { t: thread, id: aid },
     );
     await repaintCard();
-    const frozen3 = await readCard(page, thread);
-    out.phases.approvalFrozen = frozen3;
-    check("a frozen turn really is drawn as the snippet form", frozen3.card && frozen3.turns.some((c) => /compact/.test(c)), frozen3.card ? frozen3.turns.join(" | ") : "no card");
-    check("a turn frozen to a snippet still carries the whole approval box", frozen3.card && frozen3.approvals.length === 1 && frozen3.approvals[0].choices.length === APPROVAL_CHOICES.length, frozen3.card ? `${frozen3.approvals.length} box(es)` : "no card");
-    await page.screenshot({ path: path.join(OUT, "6-approval-frozen.png") }).catch(() => {});
+    const sendClosed3 = await readCard(page, thread);
+    out.phases.approvalSendClosed = sendClosed3;
+    check("the send rule closes the turn to its one-line peek", sendClosed3.card && sendClosed3.turns.some((c) => /folded/.test(c) && !/compact/.test(c)), sendClosed3.card ? sendClosed3.turns.join(" | ") : "no card");
+    check("a turn closed that way still carries the whole approval box", sendClosed3.card && sendClosed3.approvals.length === 1 && sendClosed3.approvals[0].choices.length === APPROVAL_CHOICES.length, sendClosed3.card ? `${sendClosed3.approvals.length} box(es)` : "no card");
+    await page.screenshot({ path: path.join(OUT, "6-approval-send-closed.png") }).catch(() => {});
 
     // The block's guard is turnLive, and turnLive counts an open approval: a status that leaves the running set must
     // not empty the block. Read in the same frame as the repaint, before the next poll puts the status back.
@@ -851,14 +843,16 @@ const main = async () => {
     // ---- the shipped renderer says what the gate claims --------------------------------------------------------
     // The page half is the one that loses a card, so its rule is read from the source too: the question block is part of
     // the TURN BLOCK in every shape the turn takes (not of the open turn's body), and a pinned copy is not a second
-    // answer surface for a question its own turn is already drawing.
-    const jobsSrc = readFileSync(path.join(TREE, "public", "render-jobs.js"), "utf8");
-    const blockSrc = sliceBetween(jobsSrc, "function turnBlock(", "function conversationHtml(");
-    const bodySrc = sliceBetween(jobsSrc, "function turnBody(", "function conversationTaskLink(");
+    // answer surface for a question its own turn is already drawing. The block is drawn in TWO shapes now - open and
+    // the one closed form (the peek); the frozen compact shape it used to be counted in is gone (row 1039).
+    const bodySrcFile = readFileSync(path.join(TREE, "public", "board", "stream-body.js"), "utf8");
+    const convSrcFile = readFileSync(path.join(TREE, "public", "board", "conversation.js"), "utf8");
+    const blockSrc = sliceBetween(bodySrcFile, "function turnBlock(");
+    const bodySrc = sliceBetween(bodySrcFile, "function turnBody(", "function conversationTaskLink(");
     const shapes = occurrences(blockSrc, "${ask}");
-    check("turnBlock draws the question block in every shape of a turn (open, folded, frozen)", shapes === 3, `${shapes} of 3 shapes carry it`);
+    check("turnBlock draws the question block in every shape of a turn (open, closed)", shapes === 2, `${shapes} of 2 shapes carry it`);
     check("...and the open turn's body no longer draws a second copy", !/questionPrompt\(/.test(bodySrc), "");
-    const convSrc = sliceBetween(jobsSrc, "function conversationHtml(", "function jobHtml(");
+    const convSrc = sliceBetween(convSrcFile, "function conversationHtml(", "function jobHtml(");
     check(
       "one block per question: the pinned and off-page copies take it only where the turn is not drawn",
       /const away = turns\.filter\(\(t\) => t\.question && !t\.questionDone && !pageIds\.has\(t\.id\) && !pinnedIds\.has\(t\.id\)\)/.test(convSrc) &&
@@ -868,7 +862,7 @@ const main = async () => {
     // The approval's half of the same rule (row #286): the box rides every shape of the turn, the open body no longer
     // draws one, and conversationHtml is where its one place is decided.
     const parks = occurrences(blockSrc, "${park}");
-    check("turnBlock draws the approval box in every shape of a turn (open, folded, frozen)", parks === 3, `${parks} of 3 shapes carry it`);
+    check("turnBlock draws the approval box in every shape of a turn (open, closed)", parks === 2, `${parks} of 2 shapes carry it`);
     check("...and the open turn's body no longer draws a second copy", !/approvalPrompt\(/.test(bodySrc) && !/approvalDecided\(/.test(bodySrc), "");
     check(
       "one block per approval: the pinned and off-page copies take it only where the turn is not drawn",

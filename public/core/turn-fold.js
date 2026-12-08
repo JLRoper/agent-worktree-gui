@@ -8,11 +8,14 @@
 // wrote only the fold: a reader who had paged back landed on the card with the turn's console missing. Every rule
 // below already existed in one of those files. This module writes each one once and both callers go through it.
 //
-// The three books it owns, all on `state`:
+// The two books it owns, all on `state`:
 //
 //   turnOpen     "<turn id>" -> open/closed for the turn in its page; "pin:<turn id>" -> the starred copy above it
-//   turnCompact  the same keys -> that copy is frozen to a snippet rather than merely folded
 //   turnPage     thread -> how many pages back from the newest that card is showing (absent = the newest page)
+//
+// There used to be a third, `turnCompact`, marking a closed turn as a frozen snippet that the renderer drew as a
+// multi-line block. A closed turn is the ONE-line peek now, whatever closed it, so the book is gone: two shapes for
+// one state was the defect it existed to make.
 //
 // What it decides, and why:
 //
@@ -71,25 +74,12 @@
     state.turnOpen.set(key(idOfTurn(turn), copy), Boolean(open));
   }
 
-  // The other way round, and reading a turn in full un-freezes it (a snippet is a folded form, and opening one has to
-  // give the whole turn rather than the one line it was frozen to).
+  // The other way round. A turn closed from the head is a closed turn like any other: it keeps no residue of the
+  // form it had while it was open.
   function toggle(state, turn, latestId, copy = "") {
     const open = !isOpen(state, turn, latestId, copy);
     setOpen(state, turn, open, copy);
-    unfreeze(state, turn, copy);
     return open;
-  }
-
-  // A turn that is open carries no snippet: the frozen form is a shorter way to say a closed turn, and a stale mark
-  // left behind would resurface the next time the turn is folded.
-  function unfreeze(state, turn, copy = "") {
-    state.turnCompact.delete(key(idOfTurn(turn), copy));
-  }
-
-  // The frozen form of a folded turn: a readable snippet instead of one request line. It is still a CLOSED turn, so
-  // this never opens one — "freeze a snippet" is a way to close what the reader was reading, not a third state.
-  function freeze(state, turn, copy = "") {
-    state.turnCompact.add(key(idOfTurn(turn), copy));
   }
 
   // ---- the pager ------------------------------------------------------------------------------------------------
@@ -174,18 +164,16 @@
     }
   }
 
-  // Put one turn in front of the reader: unfolded, un-frozen, on its own page. Returns what it had to change, so a
-  // caller that already owns a repaint can skip it when nothing moved.
+  // Put one turn in front of the reader: unfolded, on its own page. Returns what it had to change, so a caller that
+  // already owns a repaint can skip it when nothing moved.
   function reveal(state, thread, turns, turnId) {
     const list = Array.isArray(turns) ? turns : [];
     const index = list.findIndex((t) => t.id === turnId);
     if (index < 0) return { found: false, changed: false, page: null };
     const latestId = list.length ? list[list.length - 1].id : null;
     const page = pageForIndex(list.length, index);
-    const changed =
-      !isOpen(state, turnId, latestId) || offset(state, thread, list.length) !== page || state.turnCompact.has(key(turnId));
+    const changed = !isOpen(state, turnId, latestId) || offset(state, thread, list.length) !== page;
     setOpen(state, turnId, true);
-    state.turnCompact.delete(key(turnId));
     setOffset(state, thread, page);
     return { found: true, changed, page };
   }
@@ -200,7 +188,6 @@
     for (const k of [...state.turnOpen.keys()]) {
       if (live.has(idOf(k))) continue;
       state.turnOpen.delete(k);
-      state.turnCompact.delete(k);
       forgotten += 1;
     }
     for (const thread of [...state.turnPage.keys()]) if (!liveThreads.has(thread)) state.turnPage.delete(thread);
@@ -216,8 +203,6 @@
     isOpen,
     setOpen,
     toggle,
-    unfreeze,
-    freeze,
     pages,
     offset,
     range,

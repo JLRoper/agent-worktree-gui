@@ -57,9 +57,9 @@ test("a repaint, a preset press or a held replay cannot pass the predicate", () 
 });
 
 // ---- 2. the page action ----------------------------------------------------------------------------------------
-// A card's books: the three the fold module owns, plus the pinned set the action reads.
+// A card's books: the two the fold module owns, plus the pinned set the action reads.
 function card(turns, { at = 0, pinned = [] } = {}) {
-  const state = { turnOpen: new Map(), turnCompact: new Set(), turnPage: new Map(), pinnedTurns: new Set(pinned) };
+  const state = { turnOpen: new Map(), turnPage: new Map(), pinnedTurns: new Set(pinned) };
   if (at) state.turnPage.set("t", at);
   return { state, turns, pinned: new Set(pinned) };
 }
@@ -79,22 +79,19 @@ test("the page action folds every turn and opens the one just sent, from every p
   }
 });
 
-test("the turn he sent is the one open, un-frozen, and pinned copies follow the same gesture", () => {
+test("the turn he sent is the one open, and pinned copies follow the same gesture", () => {
   const turns = twelve.concat([{ id: "turn-13" }]);
   const { state, pinned } = card(turns, { at: 2, pinned: ["turn-4"] });
-  // The reader had opened two turns by hand and frozen one of them to a snippet.
+  // The reader had opened two turns by hand.
   fold.setOpen(state, "turn-4", true);
   fold.setOpen(state, "turn-4", true, fold.PIN);
   fold.setOpen(state, "turn-7", true);
-  fold.freeze(state, "turn-7");
   const result = own.focus(state, "t", turns, "turn-13", pinned);
   assert.equal(result.found, true);
   assert.equal(result.closed, 3, "two turns in the page and the pinned copy were open, and every one was closed");
   assert.deepEqual(drawn(state, turns), ["turn-13"], "the only open turn is the one he typed");
   assert.equal(fold.isOpen(state, "turn-4", "turn-13", fold.PIN), false, "the pinned copy is folded too");
   assert.equal(fold.isOpen(state, "turn-13", "turn-13"), true);
-  assert.equal(state.turnCompact.has("turn-13"), false, "a turn he just sent is never a snippet");
-  assert.equal(state.turnCompact.has("turn-7"), true, "the snippet he had is his, and it is left alone");
 });
 
 test("a turn already on the last page with everything folded reports nothing moved but still opens his turn", () => {

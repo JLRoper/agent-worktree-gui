@@ -260,26 +260,19 @@ function turnRowHtml(turn, cls, inner) {
 
 function turnBlock(conv, turn, index, copy = "", taskLink = null, ask = "", park = "") {
   const open = turnIsOpen(conv, turn, copy);
-  const tkey = turnKey(turn, copy);
   // The rail down the turns' left edge is violet while a turn is executing, slate otherwise, so `is-running`
   // is the only state the CSS needs from here.
   const running = turnLive(turn);
-  const compact = !open && state.turnCompact.has(tkey);
   // The Hot Agent search's ring, from STATE so a repaint keeps it: the card was rebuilt when the row opened, and a
   // class added to the element that stood here before would have gone with it. `until` closes the window on its own,
   // so a repaint after it can never ring the turn again.
   const rang = state.haHit && state.haHit.thread === conv.thread && state.haHit.id === turn.id && Date.now() < state.haHit.until ? " ha-hit" : "";
-  const cls = `turn${open ? "" : " folded"}${compact ? " compact" : ""}${running ? " is-running" : ""}${rang}`;
-  if (compact) {
-    return turnRowHtml(
-      turn,
-      cls,
-      `${turnHead(turn, index, false, copy, true)}${turnAttachmentsHtml(turn)}${compactHtml(turn, copy)}${park}${ask}${subagentsCompactHtml(turn, copy)}`,
-    );
-  }
+  const cls = `turn${open ? "" : " folded"}${running ? " is-running" : ""}${rang}`;
   if (!open) {
-    // Two rows: the head carries the request, the peek carries what the turn is doing or concluded - and a turn that
-    // delegated something keeps saying so as it ages up the list, rather than handing its children to the newest turn.
+    // Two rows, and they are the ONLY shape a closed turn takes: the head carries the request, the peek carries
+    // what the turn is doing or concluded - and a turn that delegated something keeps saying so as it ages up the
+    // list, rather than handing its children to the newest turn. A closed turn has no second form, so a reader who
+    // opened this one and closed it again reads exactly what the turn above it reads.
     return turnRowHtml(
       turn,
       cls,

@@ -75,8 +75,8 @@ window.WMApp.deliverables = {
 //
 // The turn surface was cut out of this file into public/turns.js: the list a card pages through (conversations,
 // turnOrder, turnSeqOf), the fold book's three names (turnKey, turnIsOpen, toggleTurn), the origin chips and the
-// session-replaced chip, the head and the two ways a turn is drawn shut (turnHead, inlinePrompt, displayPrompt,
-// turnAttachmentsHtml, turnPeekLine, compactHtml, peekHtml, refreshTurnPeek), and the display switch
+// session-replaced chip, the head and the ONE way a turn is drawn shut (turnHead, inlinePrompt, displayPrompt,
+// turnAttachmentsHtml, turnPeekLine, peekHtml, refreshTurnPeek), and the display switch
 // (thinkingOn, setThinking and its default). That is step 4 of
 // docs/reports/module-map-2026-11-07.html's order of work, and it was a move, not a rewrite: nothing was renamed
 // and no call site changed. public/turns.js is a classic script the shell loads after charts.js and before this
@@ -89,7 +89,7 @@ window.WMApp.turns = {
   conversations, turnOrder, turnSeqOf,
   turnKey, turnIsOpen, toggleTurn,
   originHtml, turnSource, watchdogPromptText, messagePromptText, sessionReplacedHtml, gatewayProfileChipHtml,
-  turnHead, inlinePrompt, displayPrompt, turnAttachmentsHtml, turnPeekLine, firstSentence, compactHtml, peekHtml,
+  turnHead, inlinePrompt, displayPrompt, turnAttachmentsHtml, turnPeekLine, firstSentence, peekHtml,
   refreshTurnPeek,
   THINK_KEY, thinkDefault, thinkingOn, setThinking,
 };
@@ -818,14 +818,10 @@ const state = {
   scanRootsDetail: new Map(),
   pollGap: new Map(), // key -> observed seconds between that row's scans, smoothed
   lastScanAt: new Map(), // key -> ms of the previous scan we rendered
-  // The transcript renderer's own books: which turn copies are open, which are frozen to a snippet, and which page of
-  // turns a card shows. Written ONLY through public/core/turn-fold.js — the module owns the keys, the defaults, the
-  // pager arithmetic and the fold-on-page gesture; these fields are read by the renderer and by the card's signature.
+  // The transcript renderer's own books: which turn copies are open, and which page of turns a card shows. Written
+  // ONLY through public/core/turn-fold.js — the module owns the keys, the defaults, the pager arithmetic and the
+  // fold-on-page gesture; these fields are read by the renderer and by the card's signature.
   turnOpen: new Map(), // key -> whether that copy of the turn is open (default: the newest turn of a card)
-  // Turns that were showing their body when the reader sent the next one: they keep their answer and last tool
-  // line, and lose the thinking block and the tool chatter. Not folded all the way to a one-line peek - that
-  // shrink is what used to drag the reply box out from under the reader's hands.
-  turnCompact: new Set(),
   turnPage: new Map(), // thread -> how many pages of turns back from the newest (absent = the newest page)
   gitOpen: new Set(), // row key -> the git/commit/diff accordion is unfolded
   // row key + "::modified" / "::untracked" -> that one file-list strip inside merge state is unfolded. A Set of its
@@ -4719,18 +4715,21 @@ function rememberAddAgentCaret(input) {
 
 // ---- previous turn on send ---------------------------------------------------------------------------
 // Sending a reply puts a new turn on the page, and what becomes of the turn the reader was reading is a
-// choice rather than one fixed rule: a small frozen piece of it, the whole thing left as it was, or folded
-// down to its one-line peek before the new turn's output is drawn. Settings > Agent cards; saved in this
-// browser. The last is the oldest behaviour, and the middle one is why the setting exists at all: the fold
-// was removing a console the reader still wanted above the new turn.
+// choice rather than one fixed rule: the whole thing left as it was, or folded down to its one-line peek
+// before the new turn's output is drawn. Settings > Agent cards; saved in this browser. A third answer
+// ("freeze a snippet", a six-line block of the answer) is gone with the block itself: a closed turn is the
+// peek, so a snippet was a second shape for the state the peek already draws.
 const PREV_TURN_KEY = "wtgui.prevTurn";
-const PREV_TURN_MODES = ["snippet", "keep", "minimize"];
+const PREV_TURN_MODES = ["keep", "minimize"];
+// The answer a reader who chose the old snippet gets: it closed the turn, and a closed turn is the peek now.
+const PREV_TURN_OLD_SNIPPET = "snippet";
 function prevTurnMode() {
   try {
     const raw = localStorage.getItem(PREV_TURN_KEY);
-    return PREV_TURN_MODES.includes(raw) ? raw : "snippet";
+    if (raw === PREV_TURN_OLD_SNIPPET) return "minimize";
+    return PREV_TURN_MODES.includes(raw) ? raw : "minimize";
   } catch {
-    return "snippet";
+    return "minimize";
   }
 }
 
@@ -4738,27 +4737,24 @@ function prevTurnMode() {
 // "leave as is" is one of the answers, so a mode must be able to say nothing about a turn at all; writing
 // a flag for it would re-open a turn the reader had folded by hand.
 function previousTurnPlan(mode, turns) {
-  const how = PREV_TURN_MODES.includes(mode) ? mode : "snippet";
+  const how = PREV_TURN_MODES.includes(mode) ? mode : "minimize";
   return turns.map((t) => {
-    if (how === "keep") return { id: t.id, open: t.open ? true : undefined, compact: t.open ? false : undefined };
-    if (how === "minimize") return { id: t.id, open: false, compact: false };
-    // freeze a snippet: a turn that was showing keeps a readable piece of itself; one that was already
-    // folded stays folded, because it was not taking up room.
-    return { id: t.id, open: false, compact: t.open ? true : undefined };
+    if (how === "keep") return { id: t.id, open: t.open ? true : undefined };
+    // minimize: every earlier turn falls to its one-line peek before the new turn's output is drawn.
+    return { id: t.id, open: false };
   });
 }
 
 // ---- end previous turn on send ------------------------------------------------------------------------
 
 // Make the new turn the one that is open in its conversation: a reply lands with the turns before it drawn
-// the way "Previous turn on send" says to draw them (snippet / keep / minimize). The turn the reader is
+// the way "Previous turn on send" says to draw them (keep / minimize). The turn the reader is
 // sending into is pinned open either way, so the new turn's output is what is in front of them.
 //
 // `foldAll` is the reader's own send asking for one thing more than this landing used to do: every turn of the
 // thread folded, not only the ones the setting names, and the card on its last page. The setting still chooses the
-// FORM of a turn it was showing (a snippet), so its compact answer rides along, and its open answer is dropped when
-// the fold-all rule is the one speaking. The clarify re-ask landing is the other caller and keeps the setting's
-// answer whole.
+// FORM of a turn it was showing (open or a one-line peek), and its open flag is dropped when the fold-all rule is
+// the one speaking. The clarify re-ask landing is the other caller and keeps the setting's answer whole.
 function focusNewTurn(thread, turnId, { foldAll = false, keepDocument = false } = {}) {
   // The reply box is where the reader's hands are. Folding a turn shortens the card above it, and the box
   // used to travel up by exactly that much; measure it first, put it back after.
@@ -4786,7 +4782,6 @@ function focusNewTurn(thread, turnId, { foldAll = false, keepDocument = false } 
   } else {
     // No conversation to page in yet (the store has not grouped the new turn): the fold is the only part sayable.
     wtTurnFold.setOpen(state, turnId, true);
-    wtTurnFold.unfreeze(state, turnId);
   }
   applyPreviousTurnPlan(plan);
   renderConversation(thread);

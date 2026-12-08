@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>A closed turn is the peek - row 1039, version 2.14.1</title>
+<style>
+  :root { --bg: #0d1117; --panel: #151b24; --line: #26303d; --ink: #e6edf3; --dim: #9aa7b4; --dimmer: #6b7684;
+          --green: #3fb950; --red: #f85149; --amber: #d29922; --violet: #a371f7; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 22px 60px; background: var(--bg); color: var(--ink);
+         font: 14px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 25px; letter-spacing: -.01em; }
+  h2 { margin: 34px 0 10px; font-size: 17px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { margin: 18px 0 6px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+  p, li { color: #cfd8e3; }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  code { background: #1c222c; padding: 1px 5px; border-radius: 4px; color: #c9d6e4; }
+  pre { background: #11161d; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow: auto;
+        font-family: var(--mono); font-size: 12px; color: #c9d6e4; }
+  .sub { color: var(--dim); font-size: 13px; }
+  .verdict { margin: 16px 0 6px; padding: 14px 16px; background: var(--panel);
+             border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 8px; }
+  .verdict b { color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+  .warn { color: var(--amber); }
+  .note { background: #161d27; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
+  .note h4 { margin: 0 0 4px; font-size: 13px; color: #fff; }
+  figure { margin: 14px 0 8px; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--dimmer); font-size: 12px; margin-top: 5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .two { grid-template-columns: 1fr; } }
+  ul.tight { margin: 6px 0; padding-left: 20px; }
+  ul.tight li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A closed turn is the peek, and only the peek</h1>
+<p class="sub">Row 1039. Version 2.14.1. Tree
+<code>C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1138_KEY-741984_turnFoldPeek</code>, branch
+<code>20261208_1138_KEY-741984_turnFoldPeek</code>, cut from <code>11b7b496</code>. The before half was measured on
+that base in a <code>git archive</code> export; the after half on this tree. Every number below comes from the two
+runs in section 5; nothing here is an estimate.</p>
+
+<div class="verdict">
+<b>What changed.</b> The board drew two shapes for one state. A closed turn the reader had never opened drew its head
+and one clamped answer line (<code>.turn-peek</code>); a turn that had been showing when the next one was sent drew a
+six-line compact block instead (<code>.turn-compact</code>: the last tool line, the answer clamped to six lines at
+12.5px, and a "N tool lines folded - open for the whole turn" footer). The compact block and its footer are gone, and
+so is the <code>turnCompact</code> book that marked a turn for it. A closed turn is now the peek whoever closed it:
+under a click on the head, under the pager's fold, or under the "Previous turn on send" rule a send applies. The
+running turn's tool peek and every open console are untouched.
+</div>
+
+<h2>1. The defect, in the renderer's own words</h2>
+
+<p><code>public/board/stream-body.js</code>'s <code>turnBlock</code> had three branches: open, folded, and
+<em>folded and frozen</em>. The third one existed only because the fold book carried a mark
+(<code>state.turnCompact</code>) that the previous-turn-on-send rule wrote, and it drew a different block:</p>
+
+<pre>if (compact) {
+  return turnRowHtml(turn, cls,
+    `${turnHead(...)}${turnAttachmentsHtml(turn)}${compactHtml(turn, copy)}${park}${ask}${subagentsCompactHtml(turn, copy)}`);
+}</pre>
+
+<p>So the same closed turn read as a sentence or as a block depending on how it got there. Two shapes for one state is
+the defect; deleting the branch and the block is the fix, and the acceptance test is the equality the reader named:
+<em>open then collapse gives the same DOM as never-opened</em>, one <code>.turn-peek</code> and no
+<code>.turn-compact</code>.</p>
+
+<h2>2. Before and after, on the same fixture</h2>
+
+<p>Both screenshots are the same fixture (four turns in one thread: three settled, each a tool call and the answer it
+ended on, plus a live fourth), the same width (the assistant rail at 1600x1000), and the same step: turn 3 was opened
+with a click on its head and then closed by the page's own previous-turn rule - what a send does to the turn the
+reader was showing.</p>
+
+<div class="two">
+  <figure>
+    <img src="turn-peek-before-2026-12-08.png" alt="Before: the collapsed turn draws the compact block" />
+    <figcaption><b class="bad">Before.</b> Turn 3 collapsed: a tool line, the answer in interface type across five
+    lines, and "2 tool lines folded - open for the whole turn". The turn above it, never opened, is one thin line -
+    two shapes for one state, side by side.</figcaption>
+  </figure>
+  <figure>
+    <img src="turn-peek-after-2026-12-08.png" alt="After: the collapsed turn draws the peek" />
+    <figcaption><b class="ok">After.</b> The same turn, closed the same way: head plus one clamped mono line with an
+    ellipsis. It reads exactly like turn 1 and turn 2 above it.</figcaption>
+  </figure>
+</div>
+
+<figure>
+  <img src="turn-peek-running-2026-12-08.png" alt="A live turn closed shows the tool call it is on" />
+  <figcaption><b>Kept.</b> A live turn, closed: its peek is still the tool call it is on ("terminal · npm run
+  verify:row-chips"), in the quieter italic ink of <code>.turn-peek.is-tool</code>. This is the running peek the row
+  said not to touch, and it is asserted in both runs.</figcaption>
+</figure>
+
+<h2>3. The equality, measured</h2>
+
+<p><code>tools/verify-turn-peek.mjs</code> (new, <code>npm run verify:turn-peek</code>) drives a throwaway panel with a
+dead gateway and no assistant rules, paints the card through the page's own <code>conversationHtml</code>, and reads
+<code>outerHTML</code> off the drawn turn. It captures turn 3's markup <em>before any click</em> (never opened), opens
+it with a real click, closes it with the page's own <code>previousTurnPlan</code> + <code>applyPreviousTurnPlan</code>
+driven from the page's own stored answer, and compares:</p>
+
+<table>
+  <tr><th>Run</th><th>Turn 3, never opened vs opened then closed</th><th class="num">Checks</th></tr>
+  <tr><td>Base (<code>11b7b496</code>)</td>
+      <td class="bad">DIFFERENT - <code>class="turn folded"</code> vs <code>class="turn folded compact"</code>, first difference at byte 23; the collapsed turn holds 0 peeks and 1 compact block</td>
+      <td class="num bad">6/38 FAILED</td></tr>
+  <tr><td>This tree (2.14.1)</td>
+      <td class="ok">IDENTICAL - 858 bytes, byte for byte, on two turns and through both ways of closing one (a second click, and the send rule)</td>
+      <td class="num ok">38/38 PASS</td></tr>
+</table>
+
+<pre>node tools/verify-turn-peek.mjs --root &lt;archive of 11b7b496&gt;   # RESULT: 6/38 FAILED
+node tools/verify-turn-peek.mjs                                # RESULT: ALL PASS (38 checks)</pre>
+
+<p>The same equality is pinned without a browser in <code>test/turn-closed-form.test.js</code>: the renderer's own
+string for a turn closed with no fold entry at all, and for the same turn closed with a <code>false</code> entry, must
+be identical; and the source gates refuse a compact builder, a <code>.turn-compact</code> rule, a
+<code>turnCompact</code> book or a "freeze a snippet" answer coming back.</p>
+
+<h2>4. What was removed, and what was kept</h2>
+
+<table>
+  <tr><th>File</th><th>Change</th></tr>
+  <tr><td><code>public/board/stream-body.js</code></td><td><code>turnBlock</code> loses the compact branch, the
+      <code>compact</code> class and the <code>tkey</code> lookup; one closed branch remains, and it draws
+      <code>peekHtml</code>.</td></tr>
+  <tr><td><code>public/turns.js</code></td><td><code>compactHtml</code> and <code>commandCardsHtml</code> (which only
+      it used) are deleted; the peek, <code>turnPeekLine</code> and <code>firstSentence</code> are unchanged.</td></tr>
+  <tr><td><code>public/core/turn-fold.js</code></td><td>the <code>turnCompact</code> book, <code>freeze</code> and
+      <code>unfreeze</code> go; <code>toggle</code>, <code>reveal</code> and <code>prune</code> lose their unfreeze
+      writes. Two books remain: <code>turnOpen</code>, <code>turnPage</code>.</td></tr>
+  <tr><td><code>public/app.js</code>, <code>public/settings.js</code></td><td><code>state.turnCompact</code> and the
+      <code>compact</code> flags of the previous-turn plan go. The setting keeps two answers, "minimize it" (the
+      default, the peek) and "leave as is"; a stored <code>snippet</code> from an older build reads as
+      <code>minimize</code>, which is what it did (it closed the turn).</td></tr>
+  <tr><td><code>public/index.html</code></td><td>the "freeze a snippet" option and its tooltip paragraph are gone; the
+      tooltip's em dashes are hyphens.</td></tr>
+  <tr><td><code>public/console-turns.css</code>, <code>public/console.css</code></td><td>six rules removed:
+      <code>.turn.compact</code>, <code>.turn-compact</code> and its <code>.tc-tool</code>, <code>.tc-answer</code>,
+      <code>.tc-more</code>, <code>.tc-line</code>. <code>tools/verify-css-split.mjs</code> accepts each as a removal by
+      name (six "row 1039" receipts) and the pin is re-measured: 3,437 to 3,431 entries, and the page parses 3,550
+      rules (<code>verify:css-split</code> passes).</td></tr>
+  <tr><td><code>docs/turn-fold.md</code></td><td>the two books, and a new section "The closed turn, and its one
+      shape".</td></tr>
+</table>
+
+<p><b>Kept, and asserted:</b> the running turn's tool peek (<code>.turn-peek.is-tool</code>), every open console
+(<code>.job-out</code> and its grip), the pager's fold, the pinned copy's own fold, and the approval and clarify
+blocks that ride every shape of a turn (their gate now counts two shapes instead of three).</p>
+
+<h2>5. The gate, and the suite</h2>
+
+<table>
+  <tr><th>Command</th><th>Result</th></tr>
+  <tr><td><code>node tools/verify-turn-peek.mjs</code></td><td class="ok">ALL PASS (38 checks)</td></tr>
+  <tr><td><code>node tools/verify-turn-peek.mjs --root &lt;base&gt;</code></td><td class="bad">6/38 FAILED (the equality)</td></tr>
+  <tr><td><code>node --test test/turn-closed-form.test.js</code></td><td class="ok">4/4 pass</td></tr>
+  <tr><td><code>npm run test:changed</code> / <code>npm run test:full</code></td><td>see the PR body for the run's own
+      counts; the files this row touched pass in isolation.</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">101 checks, 0 failed</td></tr>
+</table>
+
+<h2>6. How to reproduce</h2>
+
+<pre>
+# the failing-first proof, on a bare export of the base
+mkdir -p "$SCRATCH/base" &amp;&amp; git archive 11b7b496 | tar -x -C "$SCRATCH/base"
+git -C "$SCRATCH/base" init -q -b main &amp;&amp; git -C "$SCRATCH/base" add -A
+git -C "$SCRATCH/base" -c user.email=a@b -c user.name=probe commit -qm export
+node tools/verify-turn-peek.mjs --root "$SCRATCH/base" --shots "$SCRATCH/before"
+
+# this tree
+node tools/verify-turn-peek.mjs --shots "$SCRATCH/after"
+node --test test/turn-closed-form.test.js test/turn-fold.test.js test/turn-own-send.test.js test/prev-turn-mode.test.js
+</pre>
+
+<p class="sub">Screenshots in this folder: <code>turn-peek-before-2026-12-08.png</code>,
+<code>turn-peek-after-2026-12-08.png</code>, <code>turn-peek-running-2026-12-08.png</code>. Measured 2026-12-08 against
+version 2.14.0 (the base) and 2.14.1 (this tree); a later main is a new report, never an edit to this one.</p>
+
+</main>
+</body>
+</html>

@@ -60,8 +60,8 @@
   }
 
   // THE PAGE ACTION, the book half. Fold every turn of the thread (both copies of a pinned one), open the turn the
-  // reader just sent and un-freeze it, and put the card on the last page. Returns what it changed, so a caller that
-  // already owns a repaint can say why it repainted and a reader can be told when nothing moved.
+  // reader just sent, and put the card on the last page. Returns what it changed, so a caller that already owns a
+  // repaint can say why it repainted and a reader can be told when nothing moved.
   function focus(state, thread, turns, turnId, pinnedIds = null) {
     const fold = root.wtTurnFold;
     const list = Array.isArray(turns) ? turns : [];
@@ -76,10 +76,7 @@
     const pageBefore = fold.offset(state, thread, list.length);
     fold.foldAll(state, list, pinned, false);
     const found = list.some((turn) => turn.id === turnId);
-    if (found) {
-      fold.setOpen(state, turnId, true);
-      fold.unfreeze(state, turnId);
-    }
+    if (found) fold.setOpen(state, turnId, true);
     // The last page is the absence of an offset (the newest five turns), which is the same page the pager's newer
     // arrow is disabled on. Written even when the turn is not in the list yet, because "the card is on its last page"
     // is true the moment he sent, whether or not the store has grouped the turn.

@@ -198,13 +198,11 @@ function applyPreviousTurnPlan(plan) {
     // able to say nothing about a turn rather than writing a flag that would re-open one the reader folded.
     if (op.open === true) wtTurnFold.setOpen(state, op.id, true);
     else if (op.open === false) wtTurnFold.setOpen(state, op.id, false);
-    if (op.compact === true) wtTurnFold.freeze(state, op.id);
-    else if (op.compact === false) wtTurnFold.unfreeze(state, op.id);
   }
 }
 
 function applyPrevTurnMode(mode) {
-  const value = PREV_TURN_MODES.includes(mode) ? mode : "snippet";
+  const value = PREV_TURN_MODES.includes(mode) ? mode : "minimize";
   const sel = $("prev-turn-mode");
   if (sel) sel.value = value;
   try {

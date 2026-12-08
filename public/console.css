@@ -909,8 +909,6 @@ textarea.drop-target, .chipbox.drop-target { outline: 2px dashed var(--violet); 
    that is the card's place beside the console's text, not this tail's own gap. */
 .turn-peek.is-command { font-style: normal; }
 .turn-peek.is-command .code-box { margin: 2px var(--cmd-side, 0px) 0; }
-/* The compacted answer draws its cards line by line; a line that is not a command keeps the answer's own font. */
-.turn-compact .tc-line { font: inherit; }
 /* The transcript's entry, with cards in it: the container stops pre-wrapping (each line is its own block) and the
    lines that are not commands keep the transcript's ink and wrapping. */
 .as-msg-text.is-cards { white-space: normal; }
