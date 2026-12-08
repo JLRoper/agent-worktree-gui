@@ -92,6 +92,10 @@
 .as-intro ul { margin: 0; padding-left: 18px; font-size: 12px; color: var(--dim); }
 .as-intro li { margin-bottom: 3px; }
 .as-hint { font-size: 10.5px; color: var(--dimmer); }
+/* A Test's answer is a STATUS, so it carries the colour of the verdict: green when both checks answered 200, red
+   when anything refused. The sentence is always printed beside it - the colour never replaces the words. */
+.as-group .as-hint.is-ok { color: var(--green); }
+.as-group .as-hint.is-bad { color: var(--red); }
 .as-first { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .as-first textarea, .as-note-box, .as-draft {
   width: 100%; background: var(--console); color: var(--text);

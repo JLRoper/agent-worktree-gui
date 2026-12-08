@@ -8793,6 +8793,140 @@
   }
   // ---- end delete one assistant -------------------------------------------------------------------
 
+  // ---- the gateway profile this assistant's runs are served by -----------------------------------
+  //
+  // THE NAMES COME FROM THE SERVER, AND THE SERVER READS THEM AT USE TIME. `GET /api/assistant/gateway-profiles`
+  // answers the live gateway's `served_profiles` (lib/gateway-profile.js) and the panel keeps no roster of its own:
+  // a profile directory that merely exists on disk is not a name, and a profile the gateway stopped serving is not
+  // one either. The read is asked for when the control is drawn and again on the field's own press, which is
+  // "at use time" for a picker; the short memo below is what keeps a pane that repaints on every board frame from
+  // asking once per frame. `fresh` bypasses the memo, and the field's own press is what passes it.
+  const GATEWAY_MEMO_MS = 3_000;
+  const gatewayServed = { at: 0, served: null, keyed: {}, listener: "", error: "", inFlight: null };
+  // WHAT THE READER HAS DONE IN THIS GROUP, kept across a repaint. The pane is rebuilt on every board frame, so a
+  // Test's answer and an unsaved choice would otherwise vanish within a second of being made. An entry is
+  // `{ pick, note, ok }`: `pick` is the name in the field when it differs from the saved one, `note`/`ok` are the
+  // last Test's sentence and verdict. It lives as long as the page does - a reload starts with nothing to remember -
+  // and it is keyed by assistant, so #2's answer is never drawn under #1's field. Same lifetime and same reason as
+  // the `host.dataset` notes beside it.
+  const gatewayField = new Map();
+
+  async function loadGatewayServed({ fresh = false } = {}) {
+    if (!fresh && gatewayServed.served !== null && Date.now() - gatewayServed.at < GATEWAY_MEMO_MS) return gatewayServed;
+    if (gatewayServed.inFlight) return gatewayServed.inFlight;
+    gatewayServed.inFlight = (async () => {
+      try {
+        const r = await apiFetch("/api/assistant/gateway-profiles", {}, { timeoutMs: 6000 });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+        gatewayServed.served = Array.isArray(d.served) ? d.served.map((n) => String(n)) : [];
+        gatewayServed.keyed = d.keyed && typeof d.keyed === "object" ? d.keyed : {};
+        gatewayServed.listener = String(d.listener || "");
+        gatewayServed.error = "";
+      } catch (err) {
+        // A read that failed is not an empty served set: the select keeps whatever it drew and the line under it
+        // says the read failed, rather than a picker that silently offers only `default`.
+        gatewayServed.error = String((err && err.message) || err);
+      } finally {
+        gatewayServed.at = Date.now();
+        gatewayServed.inFlight = null;
+      }
+      return gatewayServed;
+    })();
+    return gatewayServed.inFlight;
+  }
+
+  // The stored field, with ONE spelling of the listener's own profile: "" is what the resolver reads as default, and
+  // a file that holds "default" (a hand edit, or the served list's own entry picked) is the same door. An unsaved
+  // choice the reader made in this pane wins over the stored value, so a repaint does not move the field back and a
+  // Test keeps describing the profile whose name it is under.
+  function gatewayProfileValue(id) {
+    const held = gatewayField.get(id);
+    const raw = held && held.pick !== undefined ? String(held.pick) : String(((state.assistant || {}).gatewayProfile || {})[id] || "");
+    return raw === "default" ? "" : raw;
+  }
+
+  function gatewayOptionsHtml(id) {
+    const stored = gatewayProfileValue(id);
+    const served = Array.isArray(gatewayServed.served) ? gatewayServed.served : [];
+    // `default` is the listener's own profile: Hermes serves it at the base with no `/p/` prefix and needs no entry
+    // in the served list, so it is offered by rule. Every other name is offered ONLY because the list named it.
+    const rows = [{ value: "", label: "default - the listener's own profile (no /p/ prefix)" }];
+    for (const name of served) {
+      if (name === "default") continue;
+      const noKey = gatewayServed.keyed && gatewayServed.keyed[name] === false;
+      rows.push({ value: name, label: noKey ? `${name} - no API_SERVER_KEY in its .env` : name });
+    }
+    // A STORED NAME THAT IS NOT SERVED IS SHOWN, NOT SWAPPED FOR default. The resolver refuses it by name, and a
+    // picker that quietly drew the default would hide the one fact the reader has to see: this choice cannot run.
+    if (stored && !rows.some((r) => r.value === stored)) rows.push({ value: stored, label: `${stored} - not served by the gateway now` });
+    return rows.map((r) => `<option value="${esc(r.value)}"${r.value === stored ? " selected" : ""}>${esc(r.label)}</option>`).join("");
+  }
+
+  // The line under the control: which names were served when the read last answered, or why it did not.
+  function gatewayServedLine() {
+    if (gatewayServed.error) return `the served set could not be read: ${gatewayServed.error}`;
+    if (gatewayServed.served === null) return "reading the live served set ...";
+    const names = gatewayServed.served.slice();
+    return `served now: ${names.length ? names.join(", ") : "(the gateway publishes none)"}${gatewayServed.listener ? ` at ${gatewayServed.listener}` : ""}`;
+  }
+
+  // The pane's group. Drawn with whatever the last read answered, then repainted by `paintGatewayRoster` - so the
+  // first paint after a page load says "reading" for the moment the fetch takes rather than guessing.
+  function gatewayProfileGroupHtml(id) {
+    const n = String(id).replace(/^assistant-/, "");
+    const who = sessionById(id)?.name || `Assistant #${n}`;
+    // The last Test's answer, drawn from the field's own memory so a repaint does not wipe it. The class is the
+    // verdict; the sentence is always the server's.
+    const held = gatewayField.get(id) || {};
+    const note = String(held.note || "");
+    const noteClass = held.ok === true ? "as-hint is-ok" : held.ok === false ? "as-hint is-bad" : "as-hint";
+    return `
+      <div class="as-group" data-as-gwgroup="${esc(id)}">
+        <h4>Its gateway profile</h4>
+        <div class="as-help">The Hermes gateway profile THIS assistant's runs are served by. The names are the ones the
+        live gateway publishes in <code>gateway_state.json</code> <code>served_profiles</code>, read when this pane is
+        drawn and again when the field is pressed - the panel keeps no roster of its own, and a profile the gateway
+        does not serve is never offered. <b>default</b> is the listener's own profile at the base; every other name is
+        served at <code>/p/&lt;name&gt;</code>. <b>Test</b> asks the profile in the field for its <code>/health</code>
+        and <code>/v1/capabilities</code> and prints the status each one actually gave; a <b>401</b> from a profile
+        whose <code>.env</code> carries no key is that profile's correct answer and is shown as a refusal, not as a
+        tick. This control writes one name on ${esc(who)}'s own settings file. It never writes a profile's
+        <code>.env</code> and never shows its key.</div>
+        <div class="as-line">
+          <label title="the profile this assistant's runs are posted to - stored on its own settings file and resolved against the live served set at the next run">profile
+            <select id="as-gw-${esc(n)}" data-as-gwpick="${esc(id)}" title="the names are the live gateway's served_profiles; default is the listener's own profile">${gatewayOptionsHtml(id)}</select></label>
+          <button type="button" class="primary" data-as-gwsave="${esc(id)}" title="save this choice on ${esc(who)}'s settings file - the next run resolves it against the served set, and a name the gateway stopped serving is refused by name">Save profile</button>
+          <button type="button" data-as-gwtest="${esc(id)}" title="ask the profile in this field for /health and /v1/capabilities and print what came back - a 401 from a profile with no key is reported as the refusal it is">Test</button>
+          <span class="as-hint" id="as-gwstate-${esc(n)}" data-as-gwstate="${esc(id)}">${esc(gatewayServedLine())}</span>
+        </div>
+        <div class="as-line"><span class="${noteClass}" id="as-gwstatus-${esc(n)}" data-as-gwstatus="${esc(id)}">${esc(note)}</span></div>
+        <div class="as-err" id="as-gw-err-${esc(n)}"></div>
+      </div>`;
+  }
+
+  // Fill the select from the live set without touching the rest of the pane (a full repaint while the reader is
+  // looking at the field would take the box out from under them). The choice on screen is kept when the new list
+  // still carries it, and `gatewayOptionsHtml` re-adds it when it does not.
+  //
+  // THE OPTIONS ARE NOT REPLACED WHILE THE FIELD HAS FOCUS: a native select's popup is open at that moment, and
+  // rewriting its <option> list under it closes the list the reader is reading. The line below is still updated, and
+  // the next paint - the pane repaints on every board frame - draws the fresh names.
+  async function paintGatewayRoster(id) {
+    const n = String(id).replace(/^assistant-/, "");
+    await loadGatewayServed();
+    const sel = as$(`as-gw-${n}`);
+    if (sel && document.activeElement !== sel) {
+      const keep = String(sel.value ?? "");
+      sel.innerHTML = gatewayOptionsHtml(id);
+      if (keep) sel.value = keep;
+    }
+    const line = as$(`as-gwstate-${n}`);
+    if (line) line.textContent = gatewayServedLine();
+  }
+
+  // ---- end the gateway profile ----------------------------------------------------------------
+
   // ONE ASSISTANT'S OWN SETTINGS.
   //
   // Every control drawn here is read through `settingsFor(id)` in lib/assistant.js out of that assistant's own
@@ -8931,6 +9065,7 @@
         </div>
         <div class="as-err" id="as-cad-err-${esc(n)}"></div>
       </div>
+      ${gatewayProfileGroupHtml(id)}
       <div class="as-group">
         <h4>Escalate to — the assistants this one would hand a subject to</h4>
         <div class="as-help">An ordered list of this panel's assistants, saved in this assistant's own settings file
@@ -8964,6 +9099,10 @@
     // behind, and painted from the server's state here (a hidden pane's copy is never what the reader sees).
     host.insertBefore(aggressiveBlock(), host.firstElementChild || null);
     paintAggressive();
+    // The profile picker's names are read from the live gateway, not from anything in this file: the first paint
+    // says "reading" and this call fills the select when the answer lands. It replaces only the options, so a repaint
+    // of the group while the reader is in it does not take the box out from under them.
+    void paintGatewayRoster(id);
     // The model field is the shared picker (core/model-menu.js), not a native select: a select can only print
     // text, so it can never show a row's price, coding rating or context window — and a popup opened inside this
     // float would be clipped by its overflow instead of painting over it. The select stays in the DOM as the
@@ -9899,6 +10038,30 @@
     e.preventDefault();
     void openTaskRef(link.dataset.asTaskOwn, link.dataset.asTask);
   });
+  // The profile picker is read AT USE TIME. A gateway restart can change `served_profiles` while the pane is up, so
+  // the field's own press asks again past the short memo the repaints share. It refreshes the MEMO only - the popup is
+  // opening at this instant, and rewriting a select's <option> list under an open popup closes it - so the names the
+  // reader sees on this press are the ones the pane drew, and the next paint (there is one on nearly every board
+  // frame) draws the fresh set.
+  as$("assistant")?.addEventListener("mousedown", (e) => {
+    if (!e.target?.closest?.("[data-as-gwpick]")) return;
+    void loadGatewayServed({ fresh: true });
+  });
+  // A choice the reader has made but not saved is the FIELD's own until Save profile is pressed: the pane is rebuilt
+  // on nearly every board frame, and without this the box would snap back to the saved name while the reader was
+  // deciding. Changing the field also drops the previous Test's sentence - it described a different name.
+  as$("assistant")?.addEventListener("change", (e) => {
+    const pick = e.target?.closest?.("[data-as-gwpick]");
+    if (!pick) return;
+    const own = pick.dataset.asGwpick;
+    const value = String(pick.value ?? "");
+    gatewayField.set(own, { pick: value === "default" ? "" : value, note: "", ok: undefined });
+    const line = as$(`as-gwstatus-${String(own).replace(/^assistant-/, "")}`);
+    if (line) {
+      line.className = "as-hint";
+      line.textContent = "";
+    }
+  });
   // The task index landed (public/queue-cards.js dispatches this when an answer placed something new). The anchors are
   // built at render time, so the cards already on screen are asked to draw again; nothing is rewritten in place.
   document.addEventListener("wtgui:task-index", () => {
@@ -10301,6 +10464,65 @@
         renderAssistantSettings(own, true);
       } catch (err) {
         setErr(`as-cad-err-${n}`, err.message);
+      } finally {
+        t.disabled = false;
+      }
+      return;
+    }
+
+    // THE GATEWAY PROFILE. One name on this assistant's own settings file, saved through the same profile route the
+    // cadence and the escalation list use. `default` is stored as "" - the listener's own profile - so the file and
+    // the resolver spell it one way. A name the field still carries but the gateway stopped serving is saved as it
+    // stands: the resolver refuses it by name at the next run, which is the rule, and silently writing `default`
+    // would be the fallback the rule forbids.
+    if (t.dataset.asGwsave) {
+      const own = t.dataset.asGwsave;
+      const n = String(own).replace(/^assistant-/, "");
+      const pick = as$(`as-gw-${n}`);
+      const raw = String(pick?.value ?? "");
+      const name = raw === "default" ? "" : raw;
+      t.disabled = true;
+      try {
+        await asPost("/api/assistant/profile", { assistantId: own, gatewayProfile: name });
+        // The saved value IS the field now, and the last Test's sentence described the door the field held a moment
+        // ago - it is dropped rather than left under a name it was not about.
+        gatewayField.delete(own);
+        renderAssistantSettings(own, true);
+      } catch (err) {
+        setErr(`as-gw-err-${n}`, err.message);
+      } finally {
+        t.disabled = false;
+      }
+      return;
+    }
+
+    // THE TEST. It asks about the name IN THE FIELD, not the saved one: a reader deciding between two profiles must
+    // be able to find out what one answers before writing it. The sentence is the server's own (`summary`), built
+    // from the statuses the gateway actually gave, so a 401 reaches the pane as the refusal it is and never as a
+    // tick. Nothing is saved by a Test and no run is started by it.
+    if (t.dataset.asGwtest) {
+      const own = t.dataset.asGwtest;
+      const n = String(own).replace(/^assistant-/, "");
+      const pick = as$(`as-gw-${n}`);
+      const line = as$(`as-gwstatus-${n}`);
+      const name = String(pick?.value ?? "");
+      t.disabled = true;
+      if (line) {
+        line.className = "as-hint";
+        line.textContent = `testing ${name || "default"} ...`;
+      }
+      try {
+        const d = await asPost("/api/assistant/gateway-test", { assistantId: own, profile: name });
+        const ok = Boolean(d.ok);
+        const said = String(d.summary || (ok ? "the profile answered" : "the profile did not answer"));
+        gatewayField.set(own, { ...(gatewayField.get(own) || {}), pick: name, note: said, ok });
+        if (line) {
+          line.className = ok ? "as-hint is-ok" : "as-hint is-bad";
+          line.textContent = said;
+        }
+      } catch (err) {
+        setErr(`as-gw-err-${n}`, err.message);
+        if (line) line.textContent = "";
       } finally {
         t.disabled = false;
       }
