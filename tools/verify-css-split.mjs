@@ -809,32 +809,32 @@ const ACCEPTED_REMOVALS = [
     // line and its footer rule all left the sheets with the markup that drew them. The peek's own rules stay.
     sel: ".turn.compact",
     decls: "padding-bottom:3px;",
-    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+    by: "2.15.2, row 1039 - a closed turn is the peek, so the compact block is removed",
   },
   {
     sel: ".turn-compact",
     decls: "margin:2px 0 4px 27px;",
-    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+    by: "2.15.2, row 1039 - a closed turn is the peek, so the compact block is removed",
   },
   {
     sel: ".turn-compact .tc-tool",
     decls: "font-size:11px;line-height:1.5;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
-    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+    by: "2.15.2, row 1039 - a closed turn is the peek, so the compact block is removed",
   },
   {
     sel: ".turn-compact .tc-answer",
     decls: "margin-top:2px;font:12.5px/1.5 var(--ui);color:var(--text);white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;",
-    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+    by: "2.15.2, row 1039 - a closed turn is the peek, so the compact block is removed",
   },
   {
     sel: ".turn-compact .tc-more",
     decls: "margin-top:3px;font-size:10.5px;color:var(--dimmer);",
-    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+    by: "2.15.2, row 1039 - a closed turn is the peek, so the compact block is removed",
   },
   {
     sel: ".turn-compact .tc-line",
     decls: "font:inherit;",
-    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+    by: "2.15.2, row 1039 - a closed turn is the peek, so the compact block is removed",
   },
 ];
 
