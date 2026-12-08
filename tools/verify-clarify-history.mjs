@@ -19,6 +19,12 @@
 //      the question sits muted behind it. The cancelled row says "cancelled after 16m" and is NOT greyed as answered.
 //   3. THE HONEST CAP. Sixty rows in the store: fifty are drawn and the footer says "showing 50 of 60" (the unit test
 //      covers 137, the store keeps 400).
+//   3c. THE SEARCH BOX. The box under the head is the Links box - an input, an x and a count - and it narrows the list
+//      through the board's ONE matcher (public/core/link-search.js): typed with real keys, a space means AND and is
+//      still a character, a quoted phrase keeps its space, two words the other way round match nothing. The count beside
+//      it is the MATCHED records (fifty-four of sixty while the cap draws fifty), the head keeps the store's total, the
+//      caret and the value survive the repaint that rebuilds the rows, Escape clears before it closes, and the popup is
+//      screenshotted narrowed.
 //   3b. THE POPUP ANSWERS A CARD. The seeded open row's choices are real buttons (the two offered, then no-preference),
 //      a press sends the card's own turn, answer and prompt id to POST /api/jobs/answer, the row becomes its receipt
 //      in place (answered, the label, the time), and the waiting count and the store both read settled. Nothing is
@@ -633,6 +639,148 @@ try {
     const missed = r0.rows.find((x) => x.question === "Did the runner report the cached build?") || {};
     is("a genuinely missed item still reads closed unanswered", [missed.state, missed.mark], ["closed", "✕ closed unanswered after 10m"]);
     await page.screenshot({ path: shot("02c-replied-and-missed-1440.png") });
+
+    section("2d. the search box: the board's one matcher, the matched count, and the caret across a repaint");
+    // THE BOX IS THE LINKS BOX - an input, an x and a count, over a Clarify record's own fields, through the same
+    // public/core/link-search.js. It is typed with REAL KEYS, so the popup's own keydown has to leave Space and Enter to
+    // the box: Space is the AND separator here, and a press that opened a row instead would close the popup.
+    const boxSel = "#clarify-pop [data-ch-search]";
+    const searchState = () =>
+      page.evaluate(() => {
+        const pop = document.getElementById("clarify-pop");
+        const input = pop.querySelector("[data-ch-search]");
+        const text = (sel) => {
+          const el = pop.querySelector(sel);
+          return el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+        };
+        return {
+          present: Boolean(input),
+          value: input ? input.value : null,
+          focused: document.activeElement === input,
+          count: text("[data-ch-searchcount]"),
+          head: document.getElementById("ch-count").textContent.trim(),
+          foot: document.getElementById("ch-foot-text").textContent.trim(),
+          more: document.getElementById("ch-more").hidden ? null : document.getElementById("ch-more").textContent.trim(),
+          rows: [...document.querySelectorAll("#ch-list .ch-row")].map((r) => ({
+            seq: Number(r.dataset.seq),
+            question: (r.querySelector(".ch-q")?.textContent || "").replace(/\s+/g, " ").trim(),
+          })),
+          empty: text("#ch-list .ch-none"),
+          open: !pop.hidden,
+        };
+      });
+    // Replace the query through the box itself: the caret goes in, Select all, and the new words are typed.
+    const typeQuery = async (text) => {
+      await page.click(boxSel);
+      await page.keyboard.press("Control+a");
+      await page.keyboard.type(text);
+    };
+
+    const s0 = await searchState();
+    ok(
+      "the popup carries the search box, empty, with the store's total beside it",
+      s0.present && s0.value === "" && s0.count === "60 questions",
+      JSON.stringify({ present: s0.present, value: s0.value, count: s0.count }),
+    );
+
+    await typeQuery("skip cached");
+    const s1 = await searchState();
+    is(
+      "a space is a character in the box, and two words mean AND: one row holds both",
+      [s1.rows.length, s1.rows[0]?.seq, s1.count, s1.foot],
+      [1, 55, "1 of 60 questions", "showing all 1"],
+    );
+    ok("the head still names the store's own total, so a narrowed list is never passed off as all that exists", s1.head === "60 questions", s1.head);
+    is("the box keeps what was typed, and the space opened no row", [s1.value, s1.open, s1.focused], ["skip cached", true, true]);
+    await page.screenshot({ path: shot("02d-search-narrowed-1440.png") });
+
+    await typeQuery('"cached build"');
+    const s2 = await searchState();
+    is("a quoted phrase keeps its space and finds only the rows that hold it adjacently", [s2.rows.length, s2.count], [2, "2 of 60 questions"]);
+
+    await typeQuery('"build cached"');
+    const s3 = await searchState();
+    ok(
+      "the same two words the other way round are not a phrase, and the block names the query that hid everything",
+      // The sentence echoes the query VERBATIM, quotes included - the reader typed them, and a block that silently
+      // dropped them would be quoting something the reader did not write.
+      s3.rows.length === 0 && s3.count === "0 of 60 questions" && /no clarify question matches ""build cached""/.test(s3.empty),
+      JSON.stringify({ rows: s3.rows.length, count: s3.count, empty: s3.empty }),
+    );
+
+    // THE COUNT IS THE MATCHED RECORDS, NOT THE DRAWN PAGE: fifty-four rows hold "seeded", the cap draws fifty of them,
+    // and the number beside the box says fifty-four.
+    await typeQuery("seeded");
+    const broad = await page.evaluate(() => ({
+      matched: wtClarifyHistory.filterEntries(clarifyHist.entries, "seeded").length,
+      count: document.querySelector("#clarify-pop [data-ch-searchcount]").textContent.trim(),
+      drawn: document.querySelectorAll("#ch-list .ch-row").length,
+      foot: document.getElementById("ch-foot-text").textContent.trim(),
+      more: document.getElementById("ch-more").hidden ? null : document.getElementById("ch-more").textContent.trim(),
+    }));
+    ok(
+      "the count beside the box is the matched records, never the rows the cap drew",
+      broad.matched > 50 &&
+        broad.count === `${broad.matched} of 60 questions` &&
+        broad.drawn === 50 &&
+        broad.foot === `showing 50 of ${broad.matched}` &&
+        broad.more === `show all ${broad.matched}`,
+      JSON.stringify(broad),
+    );
+
+    // THE CARET ACROSS A REPAINT. A marker on the ROW node is gone after the paint (the list was rebuilt) while the
+    // marker on the BOX survives (the node was not), and the box still holds the word and the caret it had. This is the
+    // same repaint the five-second poll runs.
+    await typeQuery("skip");
+    await page.evaluate(() => {
+      const input = document.querySelector("#clarify-pop [data-ch-search]");
+      input.setSelectionRange(2, 2);
+      const row = document.querySelector("#ch-list .ch-row");
+      if (row) row.dataset.paintedBefore = "yes";
+      input.dataset.paintedBefore = "yes";
+    });
+    const repaint = await page.evaluate(() => {
+      paintClarifyHistory();
+      const input = document.querySelector("#clarify-pop [data-ch-search]");
+      return {
+        value: input.value,
+        caret: input.selectionStart,
+        focused: document.activeElement === input,
+        boxSurvived: input.dataset.paintedBefore === "yes",
+        rowsRebuilt: !document.querySelector("#ch-list .ch-row")?.dataset.paintedBefore,
+        rows: document.querySelectorAll("#ch-list .ch-row").length,
+      };
+    });
+    ok(
+      "a repaint rebuilds the rows but keeps the box's own node, its value and its caret",
+      repaint.value === "skip" && repaint.caret === 2 && repaint.focused && repaint.boxSurvived && repaint.rowsRebuilt && repaint.rows === 1,
+      JSON.stringify(repaint),
+    );
+
+    // ENTER IS A CHARACTER IN THE BOX, NOT A ROW PRESS: the popup must stay open on the same query.
+    await page.keyboard.press("Enter");
+    const boxAfterEnter = await searchState();
+    ok(
+      "Enter in the box does not land on a row",
+      boxAfterEnter.open && boxAfterEnter.value === "skip" && boxAfterEnter.rows.length === 1,
+      JSON.stringify({ open: boxAfterEnter.open, value: boxAfterEnter.value, rows: boxAfterEnter.rows.length }),
+    );
+
+    // ESCAPE CLEARS, AND ONLY WHILE THERE IS SOMETHING TO CLEAR. The first press takes the query and keeps the popup
+    // with the caret in the box; the second, on an empty box, is the popup's own and closes it.
+    await page.keyboard.press("Escape");
+    const afterEsc = await searchState();
+    ok(
+      "Escape in the box clears the query and keeps the popup open with the caret in the box",
+      afterEsc.open && afterEsc.value === "" && afterEsc.rows.length === 50 && afterEsc.focused,
+      JSON.stringify({ open: afterEsc.open, value: afterEsc.value, rows: afterEsc.rows.length, focused: afterEsc.focused }),
+    );
+    await page.keyboard.press("Escape");
+    const afterEsc2 = await page.evaluate(() => ({ open: !document.getElementById("clarify-pop").hidden, focus: document.activeElement?.id || "" }));
+    is("a second Escape, with the box empty, closes the popup and hands the caret back", [afterEsc2.open, afterEsc2.focus], [false, "btn-clarify"]);
+    // Back to the shape the next section expects: open, and not narrowed.
+    await page.click("#btn-clarify");
+    await page.waitForSelector("#clarify-pop:not([hidden]) .ch-row", { timeout: 10_000 });
 
     // The route's own numbers, read from the store rather than from the page's paint: 61 asks are 60 items, and only
     // the one open item is outstanding.

@@ -45,6 +45,15 @@
 // THE CAP IS HONEST. 50 rows are drawn, and the footer says "showing 50 of 137" with the store's own total; Show all
 // draws the rest. Nothing is ever truncated without the number beside it.
 //
+// THE SEARCH IS THE BOARD'S ONE RULE, NOT A SECOND MATCHER. A box under the head narrows the list through
+// public/core/link-search.js (`wtLinkSearch.parseQuery`, the parser the Links and Initiatives popups use): every term
+// is a case-insensitive substring, a space means AND, a double quoted phrase stays one term, and an empty query shows
+// everything. It reads what the row draws - its question, the thread and turn it came from, its three names, every
+// label it offered and the answer chosen (or the reply standing in for one) - and the count beside it is the records
+// that MATCHED, never the rows the cap drew. The box is part of the shell that is built once, so the value and the
+// caret survive every repaint; only the list under it is rebuilt, and the restore is what a rebuilt popup comes back
+// with.
+//
 // WHAT IT REACHES OUT FOR (by name, at call time): state, conversations, renderConversation, renderJobs,
 // assistantSessionFor, hotRowFor, hotOpenPath, keyOf, flashRowMs, esc, apiFetch, showBanner, programmaticScroll and
 // wtTurnFold. public/app.js wires the button and calls the functions below; the markup is built here, once.
@@ -57,6 +66,10 @@ const clarifyHist = {
   total: 0,
   kept: 0,
   limit: 0,          // 0 means the render cap; Show all sets it to the total
+  // THE SEARCH BOX'S WORD. Kept here rather than only in the input so a repaint (a poll, an answer landing, a resize)
+  // draws the box back exactly as the reader left it, and so `paintClarifyHistory` can restore the CARET when the node
+  // is replaced. The rule itself is public/core/link-search.js: this only holds the text.
+  search: "",
   active: 0,         // index into the rows currently drawn
   tick: null,
   seq: 0,            // guards a slow answer landing after a newer one
@@ -125,6 +138,11 @@ function clarifyHistoryPopEl() {
       <button id="ch-close" class="ch-close" type="button" title="close (Esc)" aria-label="close the clarify history">✕</button>
     </div>
     <div class="ch-shapes mono" id="ch-shapes" hidden></div>
+    <div class="ch-searchrow" id="ch-searchrow">
+      <input type="search" class="ch-search" id="ch-search" data-ch-search value="" spellcheck="false" autocomplete="off" placeholder="search question, thread or row, the choices or the answer" aria-label="search the clarify history - every word has to be there, and double quotes keep a phrase together" title="a case-insensitive search over each row's question, the thread or turn it came from, its choices and the answer chosen: a space means every word has to be there, and double quotes keep a phrase together">
+      <button type="button" class="ch-searchclear" data-ch-searchclear disabled title="clear the search - Escape in the box does the same" aria-label="clear the clarify search">✕</button>
+      <span class="ch-searchcount mono" data-ch-searchcount></span>
+    </div>
     <div class="ch-list" id="ch-list" role="listbox" aria-label="clarify questions, newest first"></div>
     <div class="ch-foot" id="ch-foot">
       <span class="ch-foot-text mono" id="ch-foot-text"></span>
@@ -149,6 +167,12 @@ function clarifyHistoryPopEl() {
     const t = e.target;
     if (t.closest?.("#ch-close")) return clarifyHistoryClose({ focus: true });
     if (t.closest?.("#ch-more")) return clarifyHistoryShowAll();
+    // CLEARING THE SEARCH IS A PRESS OF ITS OWN. The x lives in the search row, never inside a row, but it is answered
+    // here before the row branch so a press on it can never also open the row under it.
+    if (t.closest?.("[data-ch-searchclear]")) {
+      e.preventDefault();
+      return clarifyHistorySearchClear();
+    }
     // A CHOICE IS AN ANSWER. It comes before the row's press: the button sits INSIDE the row, and a press on it must
     // answer the card, not merely open the turn the row is about.
     const pick = t.closest?.(".ch-choice[data-chanswer]");
@@ -184,6 +208,18 @@ function clarifyHistoryPopEl() {
     }
     const row = t.closest?.(".ch-row");
     if (row) return clarifyHistoryOpenItem(Number(row.dataset.seq));
+  });
+
+  // THE SEARCH FILTERS AS THE READER TYPES, and the box is NOT rebuilt: it is part of this shell, which is built once,
+  // and the paint writes the list under it. So the node holding the caret survives every poll, and the value is written
+  // back from `clarifyHist.search` only when the MODEL moved (a clear, or a popup rebuilt from scratch) - never on a
+  // keystroke, where the box is already what the reader sees.
+  pop.addEventListener("input", (e) => {
+    const box = e.target?.closest?.("[data-ch-search]");
+    if (!box) return;
+    clarifyHist.search = String(box.value ?? "");
+    clarifyHist.limit = 0; // a new query starts at the render cap, never at a previous Show all
+    paintClarifyHistory();
   });
 
   pop.addEventListener("keydown", clarifyHistoryKeydown);
@@ -388,24 +424,46 @@ function paintClarifyHistory() {
   const more = pop.querySelector("#ch-more");
   const count = pop.querySelector("#ch-count");
   if (!C) return;
-  const cap = C.capOf(clarifyHist.entries, clarifyHist.limit || C.RENDER_CAP);
-  const held = clarifyHist.total || cap.total;
+  // THE QUERY NARROWS THE SET BEFORE THE CAP. `rows` is every item the route sent, `matching` is what the reader's
+  // words keep, and the cap applies to THAT: the footer's "showing N of M" counts the narrowed list, and the number
+  // beside the box counts the records that matched rather than the rows the cap chose to draw. The store's own total
+  // stays on the head's count, so a query can never pass off the narrowed list as all that exists.
+  const rows = clarifyHist.entries;
+  const store = clarifyHist.total || rows.length;
+  const query = String(clarifyHist.search ?? "");
+  const narrowed = Boolean(query.trim());
+  const matching = C.filterEntries(rows, query);
+  const cap = C.capOf(matching, clarifyHist.limit || C.RENDER_CAP);
+  const held = narrowed ? matching.length : store;
   if (clarifyHist.active >= cap.rows.length) clarifyHist.active = Math.max(0, cap.rows.length - 1);
   const focused = document.activeElement?.closest?.(".ch-row");
   const keep = focused ? Number(focused.dataset.seq) : Number(cap.rows[clarifyHist.active]?.seq || 0);
-  if (clarifyHist.error && !cap.total) {
+  if (clarifyHist.error && !store) {
     list.innerHTML = `<div class="ch-none is-error">${chEsc(clarifyHist.error)} <button type="button" class="ch-retry" id="ch-retry">try again</button></div>`;
-  } else if (!cap.total) {
+  } else if (!store) {
     list.innerHTML = `<div class="ch-none">No clarify question has been asked on this panel yet.</div>`;
+  } else if (!matching.length) {
+    // A NARROWED EMPTY LIST IS NOT AN EMPTY STORE. The questions exist and one query is hiding them, so the sentence
+    // names the query and the way back is a press on the block rather than a hint somewhere else.
+    list.innerHTML = `<div class="ch-none">no clarify question matches "${chEsc(query.trim())}" <button type="button" class="ch-retry" data-ch-searchclear>Clear the search</button></div>`;
   } else {
     list.innerHTML = cap.rows.map((e, i) => clarifyHistoryRowHtml(e, i)).join("");
   }
-  // The total is the STORE's, so a page cap can never make the count smaller than what exists.
-  const shown = clarifyHist.error && !cap.total ? 0 : cap.shown;
-  foot.textContent = clarifyHist.error && !cap.total ? "" : C.footText(shown, held);
-  more.hidden = !(held > shown && !(clarifyHist.error && !cap.total));
+  // The total is the STORE's (or the narrowed match count), so a page cap can never make the count smaller than what
+  // exists.
+  const shown = clarifyHist.error && !store ? 0 : cap.shown;
+  // "no questions yet" over a store that holds sixty is the lie a narrowed-empty list must not print, so the footer
+  // says what actually happened instead of borrowing the empty store's sentence.
+  foot.textContent =
+    clarifyHist.error && !store
+      ? ""
+      : narrowed && !held
+        ? `no match for "${clipText(query, 40)}"`
+        : C.footText(shown, held);
+  more.hidden = !(held > shown && !(clarifyHist.error && !store));
   if (!more.hidden) more.textContent = `show all ${held}`;
-  count.textContent = clarifyHist.loading ? "reading…" : held ? `${held} question${held === 1 ? "" : "s"}` : "";
+  count.textContent = clarifyHist.loading ? "reading…" : store ? `${store} question${store === 1 ? "" : "s"}` : "";
+  chPaintSearch(pop, matching.length, store);
   // The four-direction count: the denominator the rule needs. It is drawn from the ROUTE's summary (counted over every
   // kept item, not the page this popup chose to draw), and it hides rather than printing a number it does not have.
   const shapes = pop.querySelector("#ch-shapes");
@@ -422,6 +480,48 @@ function paintClarifyHistory() {
     if (again && focused) again.focus({ preventScroll: true });
   }
   list.querySelector("#ch-retry")?.addEventListener("click", () => void clarifyHistoryFetch());
+}
+
+// THE COUNT BESIDE THE BOX: the records that MATCHED, never the rows the cap drew. "12 of 137 questions" while the
+// query is on, the store's plain total when it is not - the same sentence shape the Initiatives tab's box uses.
+function chSearchCountText(matched, total, query) {
+  const n = Math.max(0, Number(matched) || 0);
+  const all = Math.max(0, Number(total) || 0);
+  const noun = `question${all === 1 ? "" : "s"}`;
+  if (!String(query || "").trim()) return all ? `${all} ${noun}` : "";
+  return `${n} of ${all} ${noun}`;
+}
+
+// THE BOX IS RESTORED, NEVER REBUILT. It is part of the popup's shell (built once), so the node holding the caret
+// survives every poll; this writes the MODEL back into it only when they differ - after a clear, or after the popup
+// itself was rebuilt - and puts the caret back where it was, clamped to the new length. Writing the same value on
+// every paint would be a no-op for the caret in Chromium and a caret jump in browsers that re-seat it, so it does not
+// happen: a keystroke is never re-entered.
+function chPaintSearch(pop, matched, total) {
+  const box = pop.querySelector("[data-ch-search]");
+  const clear = pop.querySelector("[data-ch-searchclear]");
+  const count = pop.querySelector("[data-ch-searchcount]");
+  const query = String(clarifyHist.search ?? "");
+  if (box && box.value !== query) {
+    const at = Number.isFinite(box.selectionStart) ? Math.min(Number(box.selectionStart), query.length) : query.length;
+    box.value = query;
+    try {
+      box.setSelectionRange(at, at);
+    } catch {
+      /* a browser that refuses the range leaves the caret where it is */
+    }
+  }
+  if (clear) clear.disabled = !query.trim();
+  if (count) count.textContent = chSearchCountText(matched, total, query);
+}
+
+// Clearing is one move from two presses - the x, and Escape in the box - so both go through here. The caret stays in
+// the box: the reader clears a query to type the next one, not to leave the search.
+function clarifyHistorySearchClear({ focus = true } = {}) {
+  clarifyHist.search = "";
+  clarifyHist.limit = 0;
+  paintClarifyHistory();
+  if (focus) clarifyHistoryPopEl().querySelector("[data-ch-search]")?.focus({ preventScroll: true });
 }
 
 // ---- the read ---------------------------------------------------------------------------------------------------
@@ -689,6 +789,18 @@ function clarifyHistoryShowAll() {
 function clarifyHistoryKeydown(e) {
   const pop = clarifyHist.el;
   if (!pop) return;
+  // TYPING BELONGS TO THE SEARCH BOX. Space and Enter are characters there, and Up/Down move the caret rather than the
+  // row selection, so those keys are not the popup's while the box has it. Escape is answered by clearing the query -
+  // and stopped here so the panel's own document handler does not close the popup under a reader who only meant to
+  // clear a search; with the box already empty the press is the popup's own and closes it.
+  if (e.target?.closest?.("[data-ch-search]")) {
+    if (e.key === "Escape" && String(clarifyHist.search ?? "").trim()) {
+      e.preventDefault();
+      e.stopPropagation();
+      clarifyHistorySearchClear();
+    }
+    return;
+  }
   const rows = [...pop.querySelectorAll(".ch-row")];
   if (e.key === "Escape") {
     e.preventDefault();
