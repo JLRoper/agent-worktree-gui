@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3550, split sheets 19, split rules 3459
+# sheets 21, rules 3556, split sheets 19, split rules 3465
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1845,6 +1845,8 @@
 |.turn-head:hover|color:var(--text);
 |.turn-head|display:flex;align-items:baseline;gap:0;
 |.turn-head|margin:8px 0 2px 18px;padding-top:6px;border-top:1px solid #1d222b;font-size:11px;letter-spacing:.04em;cursor:pointer;user-select:none;
+|.turn-origin.gateway-chip|color:#8fb8d8;background:#16222c;border-color:#24404f;
+|.turn-origin.is-refused|color:#f0a3a3;background:#2b1a1a;border-color:#5a2a2a;
 |.turn-origin.is-watchdog|background:#14171b;border-color:#333a44;color:#b6bec9;
 |.turn-origin|flex:none;white-space:nowrap;color:#c8a6ff;border:1px solid #3d3350;background:#241d33;border-radius:4px;padding:0 5px;font-size:10.5px;
 |.turn-pager .pager-n|font-size:10.5px;color:var(--dimmer);white-space:nowrap;
@@ -2383,6 +2385,8 @@
 |.as-form input[type="number"]|width:68px;
 |.as-form|display:flex;flex-direction:column;gap:6px;padding:9px;border:1px dashed var(--line);border-radius:7px;margin-top:4px;
 |.as-group .as-help|font-size:10.5px;color:var(--dimmer);line-height:1.4;
+|.as-group .as-hint.is-bad|color:var(--red);
+|.as-group .as-hint.is-ok|color:var(--green);
 |.as-group .as-line [hidden]|display:none;
 |.as-group .as-line label.as-role-field input|width:100%;
 |.as-group .as-line label.as-role-field select|width:100%;
@@ -3213,6 +3217,8 @@
 |.as-qpane .as-task-agent .as-task-agent-label|font-size:10px;
 |.as-qpane .as-task-agent .as-task-agent-thread|max-width:320px;font-size:10px;
 |.as-qpane .as-task-agent .as-task-agent-where|flex:0 1 auto;min-width:0;font-size:9.5px;color:var(--dimmer);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+|.as-qpane .as-task-agent .as-task-profile.is-refused|color:#f0a3a3;background:#2b1a1a;border-color:#5a2a2a;
+|.as-qpane .as-task-agent .as-task-profile|flex:0 0 auto;font-family:var(--mono);font-size:9.5px;color:#8fb8d8;background:#16222c;border:1px solid #24404f;border-radius:999px;padding:0 5px;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;
 |.as-qpane .as-task-agent .pill|font-size:9px;line-height:1.5;padding:0 5px;
 |.as-qpane .as-task-agent-stack .as-task-agent .pill|margin-left:0;
 |.as-qpane .as-task-agent-stack:has(>.as-task-agent+.as-task-agent)|flex:1 0 100%;
