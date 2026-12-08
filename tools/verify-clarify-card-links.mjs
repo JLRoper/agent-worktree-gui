@@ -56,9 +56,6 @@ const REQUEST_ID = "links-req-1";
 // to allow. Its path is RELATIVE on purpose: that is what a worker writes, and the route resolves it against the
 // open projects.
 const REPORT_REL = "docs/reports/clarify-card-links-2026-11-11.html";
-// A file outside every project, for the refusal check. Built at runtime so this file names no folder on the machine
-// that wrote it (tools/absolute-paths.mjs).
-const OUTSIDE = `${"C"}:${"/Windows/win.ini"}`;
 // One path in the TEXT (the old-style call, no `links` field at all would look like this) and two entries in the FIELD.
 const QUESTION = `The links report at ${REPORT_REL} is ready - should the card ship it as the decided fix?`;
 const URL_ONE = "https://example.test/run/7";
@@ -173,6 +170,12 @@ async function main() {
   mkdirSync(path.join(dir, "logs"), { recursive: true });
   mkdirSync(empty, { recursive: true });
   mkdirSync(path.join(repo, "docs", "reports"), { recursive: true });
+  // A report OUTSIDE every project, for the check that the roots gate is gone: the reader asked for a file under his
+  // own .wag/reports, and the route now opens it wherever it was written.
+  const outsideDir = path.join(dir, "reader", ".wag", "reports");
+  mkdirSync(outsideDir, { recursive: true });
+  writeFileSync(path.join(outsideDir, "okta-app-comparison.html"), "<!doctype html><title>A report outside every project</title>\n");
+  const outsidePath = path.join(outsideDir, "okta-app-comparison.html").replace(/\\/g, "/");
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", windowsHide: true });
   git("init", "-q", "-b", "main");
   git("config", "user.name", "links gate");
@@ -346,9 +349,14 @@ async function main() {
         ok("the answer names the launcher that started", Boolean(answer.via), `${answer.via} (${answer.progId || "no progId"})`);
         ok("the file:/// URL went to that launcher", Boolean(answer.url) && answer.url.startsWith("file:///"), String(answer.url));
 
-        section("a refusal the reader could see");
-        const outside = await POST("/api/open-file", { path: OUTSIDE });
-        ok("a file outside every project is refused", outside.status === 403, `HTTP ${outside.status}: ${outside.body.error || ""}`);
+        section("a file outside every project opens, at the reader's request");
+        const outside = await POST("/api/open-file", { path: outsidePath });
+        ok("the roots gate is gone, so the file opens", outside.status === 200, `HTTP ${outside.status}: ${outside.body.error || ""}`);
+        ok(
+          "and the answer names that file",
+          String(outside.body.path || "").replace(/\\/g, "/") === outsidePath,
+          String(outside.body.path || "(none)"),
+        );
         const missing = await POST("/api/open-file", { path: "docs/reports/not-here.html", base: repoPath });
         ok("a path that does not exist is a 404 with a sentence", missing.status === 404 && /no such file/.test(missing.body.error || ""), String(missing.body.error || ""));
 
