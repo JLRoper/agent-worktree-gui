@@ -166,9 +166,11 @@ test("1. an ask PARKS the row on the permission record and leaves no failed job"
   assert.match(row.reason, new RegExp(card), "the reason names the record id");
   assert.match(row.reason, /new turnover branch/, "and names the card");
   // PR #1029 (row 796) fixed the shape: a panel row's OWN key carries the phrase alone (`YYYYMMDD_HHMM_<phrase>`);
-  // only a real ticket keeps its id in front of the phrase. Row 1's title is "fix the push gate", so the phrase is
-  // `fixPushGate`, and the TASK-1 half the old pin expected is gone on purpose - not a loosening of this case.
-  assert.match(row.reason, /2026\d{4}_\d{4}_fixPushGate\b/, "and the phrase-only branch the answer will make");
+  // only a real ticket keeps its id in front of the phrase. A row whose key NAMES its assistant - every SPAWN cut does
+  // now (`task assistant-1#1`, so two assistants' row 1 are two campaigns) - keeps that one segment and nothing else:
+  // the TASK-1 half the old pin expected is gone on purpose, and the assistant is the part that tells the rows apart.
+  // Row 1's title is "fix the push gate", so the phrase is `fixPushGate`.
+  assert.match(row.reason, /2026\d{4}_\d{4}_ASSISTANT-1_fixPushGate\b/, "and the branch the answer will make, named for whose row it is");
   assert.doesNotMatch(row.reason, /2026\d{4}_\d{4}_TASK-1_/, "with no TASK- half: a row's own branch is named for what it does");
 
   assert.equal(jobsNow(p.jobs).length, 0, "NO job exists at all - not a failed one, none");
@@ -296,7 +298,7 @@ test("5. one-per-feature with a branch for the key, and a project at free, both 
   assert.equal(q.remoteWrites.list().length, 0);
   assert.equal(rowNow(q.assistant).state, "running");
   const freeRun = q.jobs.get(free.id);
-  assert.match(String(freeRun.branch), /^2026\d{4}_\d{4}_fixPushGate$/, "the container is the phrase-named branch the cut made itself");
+  assert.match(String(freeRun.branch), /^2026\d{4}_\d{4}_ASSISTANT-1_fixPushGate$/, "the container is the branch the cut made itself, named for the assistant whose row asked");
   const book = JSON.parse(readFileSync(path.join(q.dir, "logs", "branch-parents.json"), "utf8"));
   const rec = Object.values(book).find((x) => x.branch === freeRun.branch);
   assert.equal(rec.kind, "turnover", "the lone turnover is the container");

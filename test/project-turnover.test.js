@@ -37,6 +37,8 @@ import {
   turnoverNameFor,
   turnoverPolicyFrom,
   turnoverPolicyOf,
+  turnoverRowKey,
+  turnoverRowKeyParts,
   turnoverSlugFrom,
   turnoverTicketFrom,
   validateTurnoverBranch,
@@ -260,6 +262,58 @@ test("a cut's feature container is reused, cut or asked for by the project's pol
   assert.equal(one.policy, "one-per-feature");
   // A DIFFERENT key under one-per-feature does not steal another feature's branch: it asks for its own.
   assert.equal(planTurnoverCut({ project: filed, key: "task 8", name: "another", at }).action, "ask");
+});
+
+test("a row key carries the assistant whose queue holds it, and a bare key filed before it still answers", () => {
+  const at = new Date(2026, 10, 26, 18, 0);
+  // THE KEY. A row id is a number in ONE assistant's queue, so the key names whose queue holds it - and a caller that
+  // knows no assistant keeps the old spelling.
+  assert.equal(turnoverRowKey(12), "task 12", "no assistant named keeps the old spelling");
+  assert.equal(turnoverRowKey(12, "assistant-2"), "task assistant-2#12");
+  assert.equal(turnoverRowKey(0, "assistant-2"), "", "no row, no key");
+  assert.deepEqual(turnoverRowKeyParts("task assistant-2#12"), { assistantId: "assistant-2", row: 12 });
+  assert.deepEqual(turnoverRowKeyParts("task 12"), { assistantId: "", row: 12 });
+  assert.equal(turnoverRowKeyParts("initiative init_abc"), null, "an initiative key is not a row key");
+
+  // THE NAME. The assistant is the id segment of a qualified row's name; a bare row's name is exactly what it was.
+  const bare = turnoverNameFor({ key: "task 12", name: "Fix the seam", at });
+  const two = turnoverNameFor({ key: "task assistant-2#12", name: "Fix the seam", at });
+  const three = turnoverNameFor({ key: "task assistant-3#12", name: "Fix the seam", at });
+  assert.equal(bare, "20261126_1800_fixSeam", "the bare row keeps the shape row 796 asked for");
+  assert.equal(turnoverTicketFrom("task 12"), "TASK-12");
+  assert.equal(turnoverTicketFrom("task assistant-2#12"), "ASSISTANT-2");
+  assert.equal(two, "20261126_1800_ASSISTANT-2_fixSeam");
+  assert.equal(three, "20261126_1800_ASSISTANT-3_fixSeam");
+  assert.notEqual(two, three, "one minute and one phrase do not put two assistants on one branch");
+  assert.equal(isTurnoverBranchName(two), true, "the name is one the turnover predicate recognises");
+  assert.equal(isTurnoverBranchName(bare), true, "and so is the shape it made before this change");
+
+  // THE FEATURE. Two assistants' row 12 are two features; the bare spelling is the same feature as its own row's
+  // qualified key, which is what keeps a record written before the segment readable.
+  assert.equal(sameTurnoverKey("task assistant-2#12", "task assistant-3#12"), false, "the segment is what tells them apart");
+  assert.equal(sameTurnoverKey("task assistant-2#12", "task 12"), true, "an old bare key still answers the same row");
+  assert.equal(sameTurnoverKey("task 12", "task 12"), true);
+  assert.equal(sameTurnoverKey("task 12", "task 13"), false, "a different row is a different feature");
+
+  // THE CUT. Assistant 2 files a container under its key. Assistant 3's cut for the same row number is NOT handed that
+  // container - it asks for its own - which is the swallow this segment ends.
+  const filed = {
+    turnoverBranches: [{ branch: "20261126_1800_ASSISTANT-2_fixSeam", key: "task assistant-2#12" }],
+    turnoverPolicy: "one-per-feature",
+  };
+  const mine = planTurnoverCut({ project: filed, key: "task assistant-2#12", name: "Fix the seam", at });
+  assert.equal(mine.action, "reuse");
+  assert.equal(mine.branch, "20261126_1800_ASSISTANT-2_fixSeam");
+  const theirs = planTurnoverCut({ project: filed, key: "task assistant-3#12", name: "Fix the seam", at });
+  assert.equal(theirs.action, "ask", "another assistant's row 12 is not handed the first one's container");
+  assert.equal(theirs.branch, "20261126_1800_ASSISTANT-3_fixSeam");
+  assert.equal(turnoverBranchForKey(filed, "task assistant-3#12"), "", "and its own key resolves nothing");
+
+  // THE RECORD WRITTEN THE OLD WAY (a bare key) is still answered by its row's qualified key, so the first cut after
+  // this change reuses the container that exists instead of filing a second one beside it.
+  const legacy = { turnoverBranches: [{ branch: "20261101_0900_TASK-12_fixSeam", key: "task 12" }] };
+  assert.equal(turnoverBranchForKey(legacy, "task assistant-2#12"), "20261101_0900_TASK-12_fixSeam");
+  assert.equal(turnoverBranchForKey(legacy, "task 12"), "20261101_0900_TASK-12_fixSeam");
 });
 
 test("the config row writes the list beside the old single key, and a policy-only save leaves the branch alone", () => {
