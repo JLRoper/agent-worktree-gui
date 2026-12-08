@@ -79,7 +79,10 @@ async function board(t, { rows = [], tasks = [ROW], settings = {} } = {}) {
   t.after(async () => {
     if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
     if (assistant.timer) clearInterval(assistant.timer);
-    await rm(dir, { recursive: true, force: true });
+    if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
+    if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
+    // The directory comes last, and with retries: a pending persist would recreate a file mid-removal (ENOTEMPTY).
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   return { assistant, said, rows, dir };
 }

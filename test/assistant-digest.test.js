@@ -76,7 +76,6 @@ const run = (over = {}) => ({
 
 async function panel(t, { jobs = [run()] } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-tail-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const store = {
     list: () => jobs,
     get: (id) => jobs.find((j) => j.id === id) || null,
@@ -90,9 +89,11 @@ async function panel(t, { jobs = [run()] } = {}) {
     getProjects: () => [],
     onLog: () => {},
   });
-  t.after(() => {
-    if (assistant.timer) clearInterval(assistant.timer);
-    if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
+  t.after(async () => {
+    for (const timer of [assistant.timer, assistant.persistTimer, assistant.wakeTimer, assistant.settleTimer]) clearTimeout(timer);
+    // THE DIRECTORY COMES LAST: a pending 400 ms persist recreates assistant.json mid-removal and Windows answers
+    // ENOTEMPTY (measured 2026-12-08 in one gate run).
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   const file = path.join(dir, "assistants", PRIMARY_ASSISTANT, "digest.jsonl");
   return { assistant, jobs, file, dir };

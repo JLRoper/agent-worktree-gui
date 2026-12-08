@@ -24,7 +24,6 @@ const WORKER = "wtgui-worker-2";
 
 async function panel(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-rule-owner-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(
     assistantFile,
@@ -74,6 +73,12 @@ async function panel(t) {
     },
     getProjects: () => [],
     onLog: () => {},
+  });
+  // THE TIMERS BEFORE THE DIRECTORY: a pending 400 ms persist recreates assistant.json mid-removal and Windows answers
+  // ENOTEMPTY (measured 2026-12-08 in one gate run).
+  t.after(async () => {
+    for (const timer of [assistant.persistTimer, assistant.wakeTimer, assistant.timer, assistant.settleTimer]) clearTimeout(timer);
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   return { assistant, dir, assistantFile, rows };
 }
