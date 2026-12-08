@@ -345,6 +345,14 @@ it has no job, no row and no card on the board, so it is shown where you cannot 
 > as the tree's parent, so the chart hangs the tree under that branch and the worker's landing paragraph rolls the
 > work back into it. A ref that resolves to nothing refuses the line and cuts nothing; `SPAWN IN` starts in a tree
 > that already stands, so it never names a parent.
+>
+> **When that cut has to ask first.** On a project whose turnover policy is `ask` (or `one-per-feature`) a
+> `SPAWN FROM … KIND turnover` line parks on the permission card before anything is cut, and the question names the
+> container tree it will make. That tree is written on the line's own record (`spawnIntents[].tree`) while the
+> question is still waiting, so a restart mid-question cannot read the line as "landed, no tree"; and answering
+> **Allow** cuts the container and starts the worker on it even when the line named no queue row. Before
+> 2026-12-08 the no-row answer cut the tree and started nothing, leaving the tree standing and the line parked
+> with no run behind it.
 
 Two minutes is a watched deadline, not just a colour: a card still open raises **“spawn card unclicked for 2m”**
 (naming the turn that proposed it and the first 60 characters of its prompt) so the assistant sees it in its own

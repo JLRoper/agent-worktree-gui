@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>SPAWN FROM that asks: the tree, the debt and the run that never started - 2026-12-08</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; table-layout:fixed; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; overflow-wrap:anywhere; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; overflow-wrap:normal; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  @media print{ body{ background:#fff; color:#111; } main{ max-width:none; } .card,table,pre{ border-color:#bbb; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A SPAWN FROM cut that asks: the tree was made, the debt stayed nameless, and the run never started</h1>
+<p class="sub">agent-worktree-gui, measured on the live panel at 2.14.0 (<code>11b7b496</code>) on 2026-12-08, fixed in the turnover tree <code>20261208_1140_KEY-741984_spawnFromTreeFix</code> (2.15.3, rebased onto main at <code>8cfc56fb</code>). Two <code>SPAWN FROM origin/main KIND turnover n8n-kubernetes</code> lines, turns <code>cc96b781</code> (15:46) and <code>9e4d2ef5</code> (16:32), in Assistant #2's thread <code>panel-assistant-2-r3</code>.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>lines measured, both parked with no tree and no job</span></div>
+  <div class="card"><b>2</b><span>container trees cut after the answer (they exist)</span></div>
+  <div class="card"><b>0</b><span>jobs those two lines ever started</span></div>
+  <div class="card"><b>3 of 4</b><span>new tests red on the pre-fix code</span></div>
+  <div class="card"><b>101</b><span>row-chip checks, 0 failed</span></div>
+</div>
+
+<h2>1. What the reader saw, from the panel's own records</h2>
+<p>Both lines wrote their SPAWN debt before the cut was carried out, as designed. The project's turnover policy is <code>ask</code>, so the cut parked on the permission card. Then three things happened in this order, and the third is the defect:</p>
+<pre>15:46:15.826  spawn-lines       turn cc96b781: 1 SPAWN line read - 1 parsed, 0 unparsed
+15:46:18.518  replay-skipped    replay skipped: already landed - SPAWN n8n-kubernetes was owed
+                                for turn cc96b781, and it names no tree at all, so nothing was started
+15:46:27.389  spawn-parked      SPAWN FROM origin/main n8n-kubernetes: waiting on permission
+                                rw_mxevger1_0str7i (n8n-kubernetes: new turnover branch
+                                20261208_1046_KEY-741984_n8nK8sSandboxPort) - no queue row named,
+                                so nothing was parked
+16:32:18.485  replay-skipped    replay skipped: already landed - SPAWN n8n-kubernetes was owed
+                                for turn 9e4d2ef5, and it names no tree at all, so nothing was started
+16:32:19.786  spawn-parked      SPAWN FROM origin/main n8n-kubernetes: waiting on permission
+                                rw_mxex3eik_sgooxw (n8n-kubernetes: new turnover branch
+                                20261208_1132_KEY-741984_n8nSandboxCerts)</pre>
+<p>The two debts as the live panel's own store holds them today (<code>.wag/state/assistant.json</code> beside the user's home):</p>
+<table>
+  <colgroup><col style="width:12%"><col style="width:20%"><col style="width:14%"><col style="width:10%"><col style="width:22%"><col style="width:22%"></colgroup>
+  <thead><tr><th>debt</th><th>turn</th><th>form</th><th>outcome</th><th>tree</th><th>landedWhy</th></tr></thead>
+  <tbody>
+    <tr><td><code>8a0b6d22</code></td><td><code>cc96b781</code></td><td><code>SPAWN FROM origin/main</code></td><td class="bad">parked</td><td class="bad">absent</td><td><code>it names no tree at all</code></td></tr>
+    <tr><td><code>a4761ceb</code></td><td><code>9e4d2ef5</code></td><td><code>SPAWN FROM origin/main</code></td><td class="bad">parked</td><td class="bad">absent</td><td><code>it names no tree at all</code></td></tr>
+  </tbody>
+</table>
+<p>And the two trees the answer cut are on disk, with no run on either: <code>n8n-kubernetes/.worktrees/20261208_1046_KEY-741984_n8nK8sSandboxPort</code> and <code>.../20261208_1132_KEY-741984_n8nSandboxCerts</code>. The reader's own note at 16:37 says the same in one line: <em>SPAWN FROM &lt;ref&gt; cuts the worktree but the intent lands parked with "it names no tree at all"</em>.</p>
+
+<h2>2. Why each half happened</h2>
+<ul>
+  <li><b>A debt's tree was only ever copied from a job.</b> <code>settleSpawnIntent</code> read <code>job.cwd</code> and <code>job.branch</code>; a cut that had only asked had no job, so the parked debt carried no tree (<code>lib/assistant.js:5758</code> before this change).</li>
+  <li><b>A treeless debt was judged "gone", and gone is a landing.</b> <code>skipLandedReplays</code> computed <code>tree = it.tree || (it.existing ? it.target : "")</code>, so a plain SPAWN FROM reached <code>judgeLanded({tree: ""})</code>; <code>ownTree("")</code> answers <code>gone: true, why: "it names no tree at all"</code> (<code>lib/own-tree.js:70</code>), and <code>gone</code> settles the debt <code>landed</code> (<code>lib/assistant.js</code> <code>skipLandedReplays</code>). The harvest writes the debt BEFORE it carries the line out, so a sentry pass during the ask's own await read exactly that state. Three seconds later the park landed on the same record.</li>
+  <li><b>The answer had nothing to restart.</b> <code>resumeRowAfterAsk</code> refuses by design when the line named no row: "the cut named no queue row, so there is nothing to restart" (<code>lib/turnover-ask.js:165</code>). So <code>allowTurnoverAsk</code> cut the container, then returned that refusal as the answer. The tree stood, the card read as answered, and no job existed.</li>
+</ul>
+<div class="note warnbox">
+  <p>The two failures compound: the replay had already settled the line <code>landed</code> before the park was written, and the park overwrote the outcome to <code>parked</code> while leaving <code>landedAt</code> and <code>landedWhy</code> behind. That mixed record is why the row looked "parked" and dead at the same time.</p>
+</div>
+
+<h2>3. The reproduction, before the fix</h2>
+<p><code>test/spawn-from-ask-tree.test.js</code> drives the real parser, the real harvest, the real spawner, <code>Jobs.create</code>/<code>makeWorktree</code>/<code>cutTurnoverTreeFor</code>, the real permission box and the real <code>allowTurnoverAsk</code> over a throwaway repository. Only the registry row, the gateway probe and the run POST are stubs.</p>
+<table>
+  <colgroup><col style="width:34%"><col style="width:33%"><col style="width:33%"></colgroup>
+  <thead><tr><th>case</th><th>pre-fix answer</th><th>post-fix answer</th></tr></thead>
+  <tbody>
+    <tr><td>the park names the tree the cut will stand in (<code>test/spawn-from-ask-tree.test.js:149</code>)</td><td class="bad">red: debt.tree undefined</td><td class="ok">green: the container path</td></tr>
+    <tr><td>the allowed answer starts the worker when no row was named (<code>:169</code>)</td><td class="bad">red: "the cut named no queue row, so there is nothing to restart"</td><td class="ok">green: a run in the container</td></tr>
+    <tr><td>a FROM debt naming no tree is held by the replay (<code>:197</code>)</td><td class="bad">red: settled <code>landed</code></td><td class="ok">green: stays owed, journalled once</td></tr>
+    <tr><td>a FROM debt naming its tree is judged against it (<code>:215</code>)</td><td class="ok">green: the tree is read</td><td class="ok">green</td></tr>
+  </tbody>
+</table>
+<p>Red proof was run by stashing the source change and running the same four cases: <b>3 failed, 1 passed</b>, with the three messages above. Restored, the file is <b>4/4 green</b>.</p>
+
+<h2>4. The fix</h2>
+<table>
+  <colgroup><col style="width:26%"><col style="width:74%"></colgroup>
+  <thead><tr><th>file</th><th>the one rule it now holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>lib/project-turnover.js:58</code></td><td><code>turnoverTreePath(projectPath, branch)</code> is the ONE spelling of a container's directory (forward slashes, branch slashes folded to dashes). The cut, the question and the debt all call it, so they cannot name different paths.</td></tr>
+    <tr><td><code>lib/jobs.js:3179</code>, <code>:3212</code></td><td>The turnover question carries <code>tree</code> on both the request and <code>err.asked</code>, so <code>jobs.create</code>'s <code>{asked: true, turnover}</code> hands the directory back to the line.</td></tr>
+    <tr><td><code>lib/assistant/apply.js:934</code></td><td>The harvest settles the debt <code>parked</code> WITH that tree and branch, and flushes it to disk at once. A parked debt is no longer treeless.</td></tr>
+    <tr><td><code>lib/assistant.js:5758</code></td><td><code>settleSpawnIntent</code> takes an explicit <code>tree</code>/<code>branch</code> as well as a job, so a resolved cut can be recorded before a job exists.</td></tr>
+    <tr><td><code>lib/assistant.js:5785</code></td><td><code>settleSpawnIntentForTree(tree, job)</code>: the answer that starts a run on a named tree settles the parked debt that names it. A successful cut cannot leave a debt parked beside a live worker.</td></tr>
+    <tr><td><code>lib/assistant.js:5952</code></td><td><code>skipLandedReplays</code> HOLDS a <code>SPAWN FROM</code> debt that names no tree instead of calling it landed, and journals the reason once (<code>replay-unresolved</code>). A cut in flight can no longer be settled landed under itself.</td></tr>
+    <tr><td><code>lib/turnover-ask.js:231</code>, <code>:314</code></td><td><code>allowTurnoverAsk</code> starts the worker ON the container it just cut when the line named no row, using the same <code>startSpawn</code> every other start goes through. The row path is unchanged; a named row still restarts the same cut.</td></tr>
+  </tbody>
+</table>
+<p><code>SPAWN IN</code> is untouched: the grammar, the resolver and its two refusals are the same code paths. The answer's start is an internal continuation of the question (an existing tree, its own recorded kind), not a new form of SPAWN IN.</p>
+
+<h2>5. Gates and the record</h2>
+<ul>
+  <li><b>New file</b>: <code>node --test test/spawn-from-ask-tree.test.js</code> - 4/4 green; 3/4 red on the pre-fix source.</li>
+  <li><b>Neighbours</b>: <code>spawn-from</code>, <code>turnover-ask-holds-row</code>, <code>turnover-container-rows</code>, <code>project-turnover</code>, <code>spawn-cards</code> - 41/41 green; <code>restart-idempotence</code> - 33/33 green.</li>
+  <li><b>Project verify</b>: <code>npm run verify:row-chips</code> - 101 checks, 0 failed.</li>
+  <li><b>Project fast gate</b>: <code>npm run test:changed</code> - the diff reaches <code>lib/jobs.js</code>, <code>lib/assistant.js</code> and <code>server.js</code>, so the set is the wide one; the result is recorded in the landing's PR.</li>
+</ul>
+
+<h2>6. What this does not change</h2>
+<ul>
+  <li>A line that named a row keeps the row path exactly as it was: the answer restarts the same cut and the same row.</li>
+  <li>Two lines that ask for the SAME feature branch still share one permission record (the request's dedupe key). One answer starts one worker; the second debt stays parked, now WITH its tree named, so it is visible rather than lost.</li>
+  <li>A pending question is a permission record in the panel's memory: a panel restart loses the resume closure, the record reads as an expiry, and a no-row line is left parked with its tree named. Writing a new SPAWN line is still the way to carry it out.</li>
+</ul>
+
+<footer>
+  Measured against agent-worktree-gui <code>11b7b496</code> (2.14.0) for the defect, and the fixed tree <code>20261208_1140_KEY-741984_spawnFromTreeFix</code> at 2.15.3 (rebased onto <code>8cfc56fb</code>) for the reproduction. Journal and debt records read from the live panel's store on 2026-12-08. Line numbers name the fixed tree; the symbols are the stable anchor.
+</footer>
+
+</main>
+</body>
+</html>
