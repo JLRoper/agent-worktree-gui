@@ -262,6 +262,7 @@ test("a QUEUE line carried through the real harvest is MISSING when the queue an
   const card = assistant.alerts.find((a) => a.rule === "command-missing" && a.auditId === queue.id);
   assert.ok(card, "one board alert names the missing line");
   assert.match(card.warning, /^your turn wrote QUEUE /);
+  assert.doesNotMatch(card.warning, /QUEUE QUEUE/, "the line's own verb is written once");
   assert.match(card.warning, /no row in assistant-1's queue carries/);
   assert.match(assistant.digest("assistant-2"), /Command lines the panel did NOT carry out/);
 });
