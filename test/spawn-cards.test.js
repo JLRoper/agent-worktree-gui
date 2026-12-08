@@ -237,7 +237,7 @@ test("a SPAWN line that produced nothing is journaled as lost and alerted", asyn
   // The debt is closed, so a second pass is not a second alert, and the digest repeats it rather than losing it.
   assistant.checkSpawns(state.board);
   assert.equal(assistant.state().alerts.filter((a) => a.rule === "spawnlost").length, 1);
-  assert.match(assistant.state().digest, /SPAWN LINES THAT PRODUCED NOTHING/);
+  assert.match(assistant.state().digest, /Spawn attempts that FAILED|SPAWN LINES THAT PRODUCED NOTHING/);
 });
 
 test("a lost line is still inside the window one minute after its turn ended", async (t) => {

@@ -94,9 +94,12 @@ test("a well-formed SPAWN that started no run is reported as unactioned", async 
   assert.match(raised[0].text, /SPAWN (?:KIND \w+ )?wtgui/, "and the line itself");
 
   // The digest is what the assistant reads on every turn: a line it wrote that never happened has to be in it,
-  // or it re-reads its own prose and believes it acted.
-  assert.match(assistant.digest(), /Command lines the panel did NOT carry out/);
-  assert.equal(assistant.state().alerts.filter((a) => a.turnId === "turn-spawn-1").length, 1);
+  // or it re-reads its own prose and believes it acted. A failed SPAWN rides the spawn block; every other verb
+  // rides the command block. Both are the same store now.
+  assert.match(assistant.digest(), /Spawn attempts that FAILED|Command lines the panel did NOT carry out/);
+  const turnAlerts = assistant.state().alerts.filter((a) => a.turnId === "turn-spawn-1");
+  assert.equal(turnAlerts.filter((a) => a.rule === "unactioned").length, 1, "the per-turn ledger's card is still there");
+  assert.equal(turnAlerts.filter((a) => a.rule === "command-missing").length, 1, "and the store's own card names the same line");
 });
 
 test("a TO refused for a busy thread counts as accounted for", async (t) => {
@@ -234,7 +237,7 @@ test("a turn killed on assistant 2's thread has its QUEUE line replayed on the n
   assert.equal(kinds(assistant, "command-replay").length, 1);
 });
 
-test("commandAudit off is the default and stays silent", async (t) => {
+test("the per-turn ledger is off by default, but the command audit store is always on", async (t) => {
   const { assistant } = await board(t, { spawner: async () => null });
   assert.equal(assistant.settings.commandAudit, "off", "off by default");
   assert.deepEqual(assistant.state().commandAuditModes, ["off", "report", "enforce"]);
@@ -242,10 +245,16 @@ test("commandAudit off is the default and stays silent", async (t) => {
   assistant.setSettings({ spawn: "auto" });
   await assistant.harvest(turn("turn-off-1", "SPAWN KIND research wtgui | write the docs\n\nTO nobody without a colon"));
 
-  assert.equal(assistant.alerts.length, 0, "no card");
-  assert.equal(assistant.commandAudits.length, 0, "and no ledger at all");
-  assert.equal(assistant.journal.filter((j) => String(j.kind).startsWith("command-")).length, 0, "no journal line");
-  assert.doesNotMatch(assistant.digest(), /Command lines the panel did NOT carry out/);
+  assert.equal(assistant.commandAudits.length, 0, "the per-turn ledger reads nothing at the default mode");
+  assert.equal(assistant.journal.filter((j) => String(j.kind).startsWith("command-unactioned")).length, 0, "and it raises no per-turn card");
+  // The store is NOT gated on that setting: the row exists a failed SPAWN went missing from the board, and the
+  // whole point is that the panel on its shipped defaults says so.
+  const rows = assistant.commandAudit.forTurn("turn-off-1");
+  assert.equal(rows.length, 2, "the SPAWN and the unread TO are both journalled");
+  assert.equal(rows.find((r) => r.verb === "spawn").state, "MISSING", "the SPAWN produced no job");
+  assert.equal(rows.find((r) => r.verb === "to").state, "refused", "the near-miss TO is a refusal, not a missing action");
+  assert.equal(assistant.alerts.filter((a) => a.rule === "command-missing").length, 1, "one board alert for the missing SPAWN");
+  assert.match(assistant.digest(), /Spawn attempts that FAILED/);
 
   // A value outside the three is not a setting: it is dropped rather than stored as-is.
   assistant.setSettings({ commandAudit: "yell" });
