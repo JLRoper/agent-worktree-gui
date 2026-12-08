@@ -6313,6 +6313,11 @@ const server = createServer(async (req, res) => {
           // `saveProfile` normalises it with `pickWakeEvery`, so a stale page cannot store a negative or absurd
           // number, and a body without the key leaves the stored interval alone.
           wakeEveryMinutes: body.wakeEveryMinutes,
+          // The gateway profile this assistant's turns run on. The pane offers only the names the live gateway
+          // publishes (lib/gateway-profile.js `servedProfiles`) and this route stores the choice; whether it is
+          // served is decided at use time, so an unserved name is stored and refused later by name, never swapped
+          // for the default. An empty string clears the field back to the listener's own profile.
+          gatewayProfile: body.gatewayProfile,
           // `dock` is deliberately NOT carried. The pane's frame is the panel's one `dockMode`, saved through
           // /api/settings/general; a stale page that still posts a per-assistant value is ignored rather than
           // written back into a file this build no longer reads it from.
