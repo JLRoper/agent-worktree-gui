@@ -25,7 +25,7 @@ import { Jobs } from "../lib/jobs.js";
 import { Assistant } from "../lib/assistant.js";
 import { createSpawn } from "../lib/features/spawn.js";
 import { ParentBook } from "../lib/parents.js";
-import { turnoverBranchForKey } from "../lib/project-turnover.js";
+import { turnoverBranchForKey, planTurnoverCut } from "../lib/project-turnover.js";
 import { addTask, readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
 import { resumeRowAfterAsk } from "../lib/turnover-ask.js";
 
@@ -302,4 +302,54 @@ test("a campaign key filed on another assistant's container is refused, naming b
   );
   assert.deepEqual(p.trees(), [container], "no second container was cut");
   assert.equal(p.rowOf("assistant-2", 490).state, "queued", "the container's own row is untouched");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 7. two assistants' row 12 on one project are two campaigns, each with its own container
+// ---------------------------------------------------------------------------------------------
+// THE FAILURE THIS CLOSES (measured 2026-12-07, two SPAWN cuts swallowed). A row id is a number in ONE assistant's
+// queue, and the key a cut derived was `task <id>` for BOTH queues: the first cut filed a container under it, and the
+// second cut was answered `reuse` - so it ran inside the first assistant's container and its own work was swallowed.
+// The key now carries the assistant (`task assistant-2#12`), and the derived name keeps the segment (`ASSISTANT-2`),
+// so the two cuts file two keys, cut two containers, and neither is handed the other's branch.
+
+test("two assistants' row 12 cut two containers, and neither cut reuses the other's", async (t) => {
+  const p = await panel(t, { turnoverBranches: [] });
+  p.project.turnoverPolicy = "free";
+  // The two writers server.js injects, over this harness's project record: a cut asks `turnoverCutFor` for `reuse`,
+  // and files the container it cut back with `rememberTurnoverFor` before the next cut can ask.
+  p.jobs.turnoverCutFor = (name, key = "", opts = {}) => planTurnoverCut({ project: p.project, key, name: opts.name || "", at: new Date(), landing: false });
+  p.jobs.rememberTurnoverFor = async (name, branch = "", key = "") => {
+    p.project.turnoverBranches = [...(p.project.turnoverBranches || []), { branch, key }];
+  };
+  p.fileRow("assistant-2", 12, { title: "campaign key carries the assistant" });
+  p.fileRow("assistant-3", 12, { title: "campaign key carries the assistant" });
+
+  const phrase = "campaignKeyCarriesAssistant";
+  const two = await p.assistant.startSpawn(
+    { taskId: 12, project: "demo", kind: "turnover", phrase, prompt: "cut this feature's container" },
+    { source: "assistant", assistantId: "assistant-2" },
+  );
+  const three = await p.assistant.startSpawn(
+    { taskId: 12, project: "demo", kind: "turnover", phrase, prompt: "cut this feature's container" },
+    { source: "assistant", assistantId: "assistant-3" },
+  );
+
+  const twoBranch = two.container?.branch || two.branch;
+  const threeBranch = three.container?.branch || three.branch;
+  assert.ok(twoBranch && threeBranch, `both cuts made a container: ${twoBranch} / ${threeBranch}`);
+  assert.notEqual(twoBranch, threeBranch, "the second assistant's container is its own, not the first one's");
+  assert.equal(p.trees().length, 2, "the project holds two containers, one per campaign");
+  assert.deepEqual(
+    (p.project.turnoverBranches || []).map((e) => e.key).sort(),
+    ["task assistant-2#12", "task assistant-3#12"],
+    "each container is filed under its own assistant's key",
+  );
+  assert.deepEqual(
+    (p.project.turnoverBranches || []).map((e) => e.branch).sort(),
+    [twoBranch, threeBranch].sort(),
+    "and each key names the branch its own cut made",
+  );
+  assert.match(twoBranch, /_ASSISTANT-2_/, `the name says whose row it is: ${twoBranch}`);
+  assert.match(threeBranch, /_ASSISTANT-3_/, `the name says whose row it is: ${threeBranch}`);
 });

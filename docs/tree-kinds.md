@@ -60,15 +60,17 @@ an id its own queue does not hold is refused by name, and the refusal prints the
 does hold it, so a reader can see which tree the line would have taken. An id that cannot be scoped (an assistant the
 panel does not have, or none named at all) never chooses a tree. The same rule follows the id past the line: the
 permission card a turnover or fresh-base cut parks on restarts the asking assistant's row, a replayed SPAWN reads its
-debt's row from the queue that wrote it, and the project-wide campaign key `task <id>` is refused when the container
-it names is recorded by another assistant's row rather than cutting into that tree.
+debt's row from the queue that wrote it, and the campaign key a row's cut files under carries the assistant itself
+(`task assistant-2#12`) - so two assistants' row 12 are two campaigns with two containers, and a project entry filed
+the old way (`task 12`) is still answered by its own row's qualified key, with the container's recorded row deciding
+whether that entry is the asking assistant's.
 
 **`ROW <id>` links the row without making the id the campaign key (queue row 891).** A leading task id is two things
-at once: the row the panel writes at the cut, and the campaign key `task <id>` the cut files under. When that key is
-already a campaign another project files, a line cannot carry the id, so its cut was keyless and the row it answered
-stayed `queued` - no thread, no tree - while the run was live (measured 2026-12-03 on rows 880, 886 and 887, each
-linked by hand afterwards). `ROW <id>` is the link on its own: the cut is keyless exactly as a line with no id is
-(no `task <id>` branch, no campaign owner looked up), and the row is written with the same linking write an
+at once: the row the panel writes at the cut, and the campaign key `task <assistant>#<id>` the cut files under. When
+that key is already a campaign another project files, a line cannot carry the id, so its cut was keyless and the row it
+answered stayed `queued` - no thread, no tree - while the run was live (measured 2026-12-03 on rows 880, 886 and 887,
+each linked by hand afterwards). `ROW <id>` is the link on its own: the cut is keyless exactly as a line with no id is
+(no `task` branch, no campaign owner looked up), and the row is written with the same linking write an
 id-carrying SPAWN performs - thread, run id, worktree, `running`, started_at and the cut receipt, in one record - at
 the same moment, so the row and the card cannot disagree. The id is read against the asking assistant's queue only,
 and it refuses by name when the row is done, parked, in another assistant's queue, or already carried by a live run;
