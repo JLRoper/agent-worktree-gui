@@ -19,7 +19,7 @@
 //      assistant's own spawn switch and by nothing else; and every project is offered to every assistant.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -153,6 +153,48 @@ test("the default role prompt is saved by the Role tab's route and read back aft
   assert.ok(!assistant.preamble(id).includes("Be brief."), "and #2 does not");
 });
 
+test("the gateway profile is a field of that assistant's own file, and no key rides with it", async (t) => {
+  const { assistant, profileFile, dir } = await panel(t);
+  const id = assistant.createAssistant({ roleId: "assistant-agent-manager" }).created.id;
+
+  // The profile route's field: stored normalised (the profile id on disk is lowercase) and read back from disk.
+  const saved = assistant.saveProfile(id, { gatewayProfile: "  Intelligent-Automation  " });
+  assert.equal(saved.profile.exists, true);
+  assert.equal(JSON.parse(await readFile(profileFile(id), "utf8")).gatewayProfile, "intelligent-automation");
+  assert.equal(assistant.rolePayload(id).gatewayProfile, "intelligent-automation", "the pane opens showing it");
+  assert.equal(assistant.state().gatewayProfile[id], "intelligent-automation", "and the board's read carries it");
+  // A name nobody can serve is stored, not silently dropped: the resolver refuses it by name at use time.
+  assistant.saveProfile(id, { gatewayProfile: "ghost" });
+  assert.equal(assistant.profileOf(id).gatewayProfile, "ghost");
+
+  // Other saves of the same file carry it whole. This is the defect a field added to one writer would have: a
+  // prompt save or a settings save would erase the assignment and quietly move the assistant to the default base.
+  assistant.saveProfile(id, { prompt: "stay on your profile" });
+  assert.equal(JSON.parse(await readFile(profileFile(id), "utf8")).gatewayProfile, "ghost", "a prompt save keeps it");
+  assistant.setSettingsFor(id, { autonomy: "auto" });
+  assert.equal(JSON.parse(await readFile(profileFile(id), "utf8")).gatewayProfile, "ghost", "a settings save keeps it");
+
+  // Clearing it takes the key out of the file: absence is "the listener's own profile", not a stored empty string.
+  assistant.saveProfile(id, { gatewayProfile: "" });
+  assert.ok(!("gatewayProfile" in JSON.parse(await readFile(profileFile(id), "utf8"))), "cleared means absent");
+  assert.equal(assistant.rolePayload(id).gatewayProfile, "");
+
+  // Assistant #1 may carry one too, in its own file, and #2 does not move with it.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { gatewayProfile: "alpha" });
+  const own = JSON.parse(await readFile(profileFile(PRIMARY_ASSISTANT), "utf8"));
+  assert.equal(own.gatewayProfile, "alpha");
+  assert.ok(!("settings" in own), "#1 still carries no knobs in this file");
+  assert.equal(assistant.rolePayload(id).gatewayProfile, "", "#2 is not handed #1's profile");
+  // The field is a NAME and nothing else: no key, no base and no resolution is stored on disk.
+  const text = await readFile(profileFile(PRIMARY_ASSISTANT), "utf8");
+  assert.deepEqual(Object.keys(own).filter((k) => /key|base|secret/i.test(k)), [], "no key or base field exists on the file");
+  assert.ok(!text.includes("API_SERVER_KEY"), "and no key material is written beside the name");
+  // Nothing in the state directory grew a .env: the panel never writes a profile's key file.
+  const ownFiles = await readdir(path.join(dir, "assistants", id));
+  assert.ok(ownFiles.includes("settings.json"), "its settings file is the one this field lives in");
+  assert.ok(!ownFiles.includes(".env"), "the panel wrote no profile .env");
+});
+
 test("clearing the prompt clears it in the file and in the next turn", async (t) => {
   const { assistant, profileFile } = await panel(t);
   const id = assistant.createAssistant({ roleId: "assistant-agent-manager" }).created.id;
@@ -170,7 +212,7 @@ test("the whitelists are gone from the profile, the payloads, the page and the r
   for (const key of ["whitelistMatches", "parseWhitelist", "whitelistText", "describeList", "WHITELIST_ALL", "WHITELIST_MAX"]) {
     assert.ok(!(key in profile), `${key} is not exported any more`);
   }
-  assert.deepEqual(EMPTY_PROFILE, { settings: {}, rules: {}, prompt: "", escalateTo: [], wakeEveryMinutes: 0 });
+  assert.deepEqual(EMPTY_PROFILE, { settings: {}, rules: {}, prompt: "", escalateTo: [], wakeEveryMinutes: 0, gatewayProfile: "" });
   // A profile file written by the older build still reads: the retired key is dropped, not carried.
   assert.deepEqual(pickProfile({ prompt: "hello", whitelists: { projects: ["alpha"], worktrees: ["*"] } }), {
     settings: {},
@@ -178,6 +220,7 @@ test("the whitelists are gone from the profile, the payloads, the page and the r
     prompt: "hello",
     escalateTo: [],
     wakeEveryMinutes: 0,
+    gatewayProfile: "",
   });
   // The route's body no longer carries them: a caller that posts them anyway writes no such key.
   assistant.saveProfile(id, { prompt: "kept", projects: ["alpha"], worktrees: ["wtgui-x-1a2b3c"] });
