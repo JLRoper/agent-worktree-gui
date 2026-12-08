@@ -4,16 +4,36 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.13.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.14.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1005 releases from v0.1.0 (2026-10-20) to v2.13.1 (2026-12-07), 3485 commits between the tags. Every release is anchored by an
+1006 releases from v0.1.0 (2026-10-20) to v2.14.0 (2026-12-08), 3489 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.14.0 — 2026-12-08 · 4 commits
+
+[`08d2db2`](https://github.com/JLRoper/agent-worktree-gui/commit/08d2db2b8b091ccf697c7c1a743b756953bb5ec6) · [compare v2.13.1...v2.14.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.13.1...v2.14.0)
+
+### Added
+
+- feat(gateway): one gatewayProfile field and one resolver from a name to base and key ([`3cd8d2c`](https://github.com/JLRoper/agent-worktree-gui/commit/3cd8d2cd28bee485976cbe6bad6b90d62aa81085))
+
+### Fixed
+
+- fix(turnover): a turnover save drops the board text so the chip reads the branch just written ([`8f11388`](https://github.com/JLRoper/agent-worktree-gui/commit/8f1138863966d6523c02f23618d9eac510effa5b))
+
+### Docs & tests
+
+- docs: render the changelog - 1005 releases ([`03c48a7`](https://github.com/JLRoper/agent-worktree-gui/commit/03c48a7f3099d51e97a7c5ae2f8a57ad391ce238))
+
+### Other
+
+- chore: 2.14.0 - the version this landing carries ([`08d2db2`](https://github.com/JLRoper/agent-worktree-gui/commit/08d2db2b8b091ccf697c7c1a743b756953bb5ec6))
 
 ## v2.13.1 — 2026-12-07 · 3 commits
 
