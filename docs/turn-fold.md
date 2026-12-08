@@ -16,13 +16,15 @@ how you close a thread behind you, and it is the only gesture that does it.
   "the page I left". It is also the one copy the reader opened on purpose — and a pinned copy starts folded, exactly
   as it always has, because a pin is a reference to a turn and one that arrived expanded would push the page it is
   pinned above down. Its own copy *in* the page folds with the page like any other.
-- **Nothing else moves.** Folding a page is one write per turn in the fold book: it does not change the frozen
-  (snippet) form, the page offset, the scroll position or the card's other strips.
+- **Nothing else moves.** Folding a page is one write per turn in the fold book: it does not change the page
+  offset, the scroll position or the card's other strips.
 
 ## The fold book lives in one place
 
-The three books — which copies are open (`turnOpen`), which are frozen to a snippet (`turnCompact`), and which page a
-card shows (`turnPage`) — are written by **`public/core/turn-fold.js`** and nowhere else.
+The two books — which copies are open (`turnOpen`) and which page a card shows (`turnPage`) — are written by
+**`public/core/turn-fold.js`** and nowhere else. (There used to be a third, `turnCompact`, marking a closed turn as
+a frozen snippet with its own six-line block. A closed turn is the one-line peek now, whoever closed it, so that
+book and its block are gone; see "The closed turn, and its one shape" below.)
 
 That is the point of the module. The rules were previously answered in two files: `public/app.js`'s renderer decided
 "open" from the book and spelled the pager arithmetic three times (the page's slice, the count beside the arrows, and
@@ -40,13 +42,43 @@ What the module owns, one answer each:
 | Is this copy open (newest-of-a-card default; a pin folded) | `isOpen`, `setOpen`, `toggle` | `app.js` decided it, `assistant.js` wrote the map |
 | Page count, the page's slice, the offset, the arrow press | `pages`, `range`, `offset`, `stepPage`, `pageForIndex`, `gotoPageForIndex` | three copies of the same sums in `app.js` |
 | The gesture (the page just left), every turn, both copies | `foldPage`, `foldAll` | the page's fold did not exist; `foldAll` was a loop in two places |
-| Put one turn in front of the reader (open, un-frozen, paged in) | `reveal` | three separate writes in two jump paths, a fourth in the assistant — one of them without the page |
+| Put one turn in front of the reader (open, paged in) | `reveal` | three separate writes in two jump paths, a fourth in the assistant — one of them without the page |
 
 `app.js` keeps its two render-side names (`turnKey`, `turnIsOpen`) as one-line delegations, so every call site in the
 renderer reads as it did. `assistant.js` has no access to the books at all: its queue row's "open this turn" is
-`wtTurnFold.reveal`. `test/turn-fold.test.js` asserts both: no `state.turnOpen` / `turnCompact` / `turnPage` write
-outside the module, no read of them in `assistant.js`, no second spelling of the page size in `app.js`, and the module
-loaded before `app.js` in `public/index.html`.
+`wtTurnFold.reveal`. `test/turn-fold.test.js` asserts both: no `state.turnOpen` / `turnPage` write outside the module,
+no read of them in `assistant.js`, no second spelling of the page size in `app.js`, and the module loaded before
+`app.js` in `public/index.html`.
+
+## The closed turn, and its one shape
+
+A closed turn is **the head and one clamped line of its answer**. That is the whole of it, whether the reader never
+opened the turn or opened it and closed it again, and whether it closed under a click, the pager's fold or the
+"Previous turn on send" rule a new send applies.
+
+There used to be a second closed shape: a `.turn-compact` block - the last tool line, the answer clamped to six
+lines at a different type size, and a "N tool lines folded · open for the whole turn" footer - drawn for a turn that
+had been showing when the next one was sent. The same state read as a sentence or as a block depending on how it
+got there. The block, the footer, the `turnCompact` book that marked it and the "freeze a snippet" answer in
+Settings > Agent cards are all gone; the two answers left there are "minimize it" (the default: the turn folds to
+its peek) and "leave as is".
+
+The running turn's peek is untouched: while a turn is live its one line is the tool call it is on (`is-tool`, in the
+quieter ink), because "what it is doing" is the only thing a closed running turn can honestly say.
+
+Two proofs, and the second is the row's acceptance test:
+
+```
+node tools/verify-turn-peek.mjs --shots <dir>                    # this checkout: RESULT: ALL PASS
+node tools/verify-turn-peek.mjs --root <archive of origin/main>  # the base: the equality FAILS there
+```
+
+`tools/verify-turn-peek.mjs` drives a real panel with a dead gateway and four turns in one thread, captures a
+never-opened turn's markup, opens it and closes it again two ways (a second click on the head, and the page's own
+previous-turn rule), and asserts the markup is **byte for byte** what the never-opened turn drew - plus one
+`.turn-peek`, no `.turn-compact`, one line tall, clamped with an ellipsis, and the running turn's tool peek intact.
+`test/turn-closed-form.test.js` is the fast half: the same equality on the renderer's own string, and source gates
+that no compact builder, rule, book or setting answer is left to draw a second shape.
 
 ## The proof
 

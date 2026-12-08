@@ -20,9 +20,9 @@
 //                             sessionReplacedHtml says a turn had to move to a new gateway session, and
 //                             gatewayProfileChipHtml names the profile that served it (or the one that refused it).
 //   the head and its          turnHead, the inline prompt it carries (inlinePrompt, displayPrompt and the
-//   shut forms                attachment paragraph it strips), turnAttachmentsHtml, and the two ways a turn is
-//                             drawn shut: the peek (turnPeekLine, firstSentence, peekHtml, refreshTurnPeek) and
-//                             the compact card (compactHtml).
+//   shut form                 attachment paragraph it strips), turnAttachmentsHtml, and the ONE way a turn is
+//                             drawn shut: the peek (turnPeekLine, firstSentence, peekHtml, refreshTurnPeek) -
+//                             head plus one clamped line, whether or not the turn was ever opened.
 //   the display               the thinking switch (THINK_KEY, thinkDefault, thinkingOn, setThinking): a per-session
 //   switch                    answer over a global default, read while a card renders, and it does nothing but
 //                             write localStorage and ask the one thread it changed to repaint.
@@ -30,14 +30,12 @@
 // WHAT IT REACHES OUT FOR (by name, at call time, exactly as before the move)
 //
 //   state                     conversations and turnSeqOf read state.jobs; turnKey, turnIsOpen and toggleTurn hand
-//                             it to the fold book; turnHead reads state.pinnedTurns; turnPeekLine and compactHtml
-//                             read state.jobLines.
+//                             it to the fold book; turnHead reads state.pinnedTurns; turnPeekLine reads
+//                             state.jobLines.
 //   esc                       every chip and every head this file builds.
 //   CSS.escape                toggleTurn's console lookup and refreshTurnPeek's peek lookup.
 //   setScroll                 toggleTurn puts a turn it just opened at its newest line.
 //   turnLive, turnStateText   whether the head says running, and whether the peek shows the call in flight.
-//   jobLines, isBookkeeping   the lines a folded turn is summarised from.
-//   linkifyText               the compact card's last tool line and answer.
 //   wtTurnFold                the fold book (public/core/turn-fold.js).
 //   renderConversation        the two switches repaint the one card they changed, and the press hands it that card.
 //
@@ -346,13 +344,9 @@ function commandCardHtml(line, key, open = state.codeBoxOpen) {
   return mod.cardHtml(line, { key, open });
 }
 
-// A block of text (a compacted answer) with every titled command line drawn as a card; "" when it holds none, so
-// the caller keeps its own rendering untouched.
-function commandCardsHtml(text, scope, open = state.codeBoxOpen) {
-  const mod = globalThis.wtAssistantCommand;
-  if (!mod || typeof mod.cardsHtml !== "function") return "";
-  return mod.cardsHtml(text, { scope, open, renderText: (line) => `<div class="tc-line">${linkifyText(line)}</div>` });
-}
+// A block of text with every command line drawn as a card, in ITS own text: the Messages pane's renderer
+// (public/assistant.js) is the one surface that still draws a whole reply this way. A closed turn does not - it is
+// the peek, one line, and never a block.
 // ---- end the assistant's command lines -------------------------------------------------------
 
 // The answer a turn ended on: the first sentence of what the agent said AFTER its last tool call. Not the
@@ -406,40 +400,11 @@ function turnPeekLine(turn) {
   return null;
 }
 
-// A compacted turn: what it concluded, and the last tool it used. Thinking blocks and the run of tool calls -
-// usually several hundred pixels of scrollback the reader has already read - are dropped, not merely folded.
-// A reply's command lines are drawn as cards here (see `commandCardHtml`): the tail of a folded turn is where a
-// reader meets "QUEUE assistant-3 | Playwright test" long after the turn has ended, and one line of prose is the
-// worst place to find it.
-function compactHtml(turn, copy = "") {
-  const lines = jobLines(turn.id).filter((l) => !isBookkeeping(l));
-  let lastTool = -1;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const k = lines[i] && lines[i].kind;
-    if (k === "tool" || k === "tool-out") {
-      lastTool = i;
-      break;
-    }
-  }
-  const texts = (from) =>
-    lines
-      .slice(from)
-      .filter((l) => l && l.kind === "text" && String(l.text || "").trim())
-      .map((l) => String(l.text).trim());
-  // The answer is what it said after its last tool call; a turn that ended on a tool still has words somewhere.
-  const said = texts(lastTool + 1);
-  const answer = (said.length ? said : texts(0)).join("\n\n");
-  const tool = lastTool >= 0 ? lines[lastTool] : null;
-  const hidden = lines.filter((l) => l.kind === "tool" || l.kind === "tool-out" || l.kind === "dim").length;
-  // The command cards the answer holds, line by line; "" when it holds none, which leaves the drawn answer exactly
-  // as it was.
-  const cards = commandCardsHtml(answer, `compact|${turn.id}${copy}`);
-  return `<div class="turn-compact" data-compact-turn="${esc(turn.id)}${esc(copy)}">${
-    tool ? `<div class="tc-tool mono" title="${esc(String(tool.text || ""))}">${linkifyText(String(tool.text || ""))}</div>` : ""
-  }${answer ? `<div class="tc-answer">${cards || linkifyText(answer)}</div>` : ""}<div class="tc-more dimmer mono">${
-    hidden ? `${hidden} tool line${hidden === 1 ? "" : "s"} folded` : "thinking folded"
-  } · open for the whole turn</div></div>`;
-}
+// A closed turn is ONE line, drawn by `peekHtml` below - whether it was never opened or opened and closed again.
+// It used to have a second form (a six-line `.turn-compact` block with its folded-tool footer) for a turn that had
+// been showing when the reader sent the next one, and two shapes for one state is what that form was: the same
+// closed turn read as a sentence or as a block depending on how it got there. The block, its footer and the fold
+// book's `turnCompact` mark are gone; nothing here may grow a second closed shape again.
 
 function peekHtml(turn) {
   const peek = turnPeekLine(turn);

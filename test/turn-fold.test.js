@@ -12,11 +12,13 @@
 //      the arrows end a thread with every turn closed;
 //   4. the pinned copy is never folded by that gesture — it sits above the page on EVERY page, so it is not "the page
 //      I left" — and the reader's own click still closes it;
-//   5. `reveal` unfolds, un-freezes and pages in one turn: the assistant's "open this turn" and the panel's three jump
+//   5. `reveal` unfolds and pages in one turn: the assistant's "open this turn" and the panel's three jump
 //      paths all mean that, and none of them may leave the pager on a page the turn is not on;
 //   6. Collapse all / Expand all and the Ctrl+[ turns tier move both copies, because that gesture asks for every turn;
-//   7. nothing outside public/core/turn-fold.js writes the three books, every file that draws the card goes through it,
-//      the module is loaded before app.js, and the page arithmetic is not spelled a second time in app.js.
+//   7. nothing outside public/core/turn-fold.js writes the two books, every file that draws the card goes through it,
+//      the module is loaded before app.js, and the page arithmetic is not spelled a second time in app.js. The
+//      third book (`turnCompact`, which marked a closed turn as a frozen snippet) is gone with the block it drew:
+//      a closed turn is the peek, so there is no second closed form to mark.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -35,9 +37,9 @@ const jobs = [body, card, parent].join("\n");
 const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 
-// A page-shaped state: exactly the three books the module owns, plus the two sets the card reads beside them.
+// A page-shaped state: exactly the two books the module owns, plus the set the card reads beside them.
 function page(turns = [], { pinned = [], page: at = 0 } = {}) {
-  const state = { turnOpen: new Map(), turnCompact: new Set(), turnPage: new Map(), pinnedTurns: new Set(pinned) };
+  const state = { turnOpen: new Map(), turnPage: new Map(), pinnedTurns: new Set(pinned) };
   if (at) state.turnPage.set("t", at);
   return { state, turns };
 }
@@ -72,12 +74,17 @@ test("a turn's two copies have two keys, and the pinned one is folded until the 
   assert.deepEqual(idsOf(state), ["pin:turn-7:open", "turn-7:closed"], "one click closes one copy");
 });
 
-test("opening a turn clears its snippet — an open turn cannot also be frozen", () => {
+test("a turn has one closed form, so there is no freeze mark to write", () => {
   const { state } = page(turns);
-  fold.freeze(state, turns[0]);
-  assert.equal(state.turnCompact.has("turn-1"), true);
-  assert.equal(fold.toggle(state, turns[0], turns[6].id), true, "the click opens it (it was not the newest)");
-  assert.equal(state.turnCompact.has("turn-1"), false, "and the frozen form is gone with the fold it described");
+  // The closed turn used to have a second form (a compact block) behind a `turnCompact` book. It is gone: the book,
+  // its two writers and the block they fed left together, and a module that can no longer mark a turn as frozen is
+  // what keeps a second shape from growing back.
+  assert.equal(fold.freeze, undefined, "no freeze writer");
+  assert.equal(fold.unfreeze, undefined, "and no un-freeze writer");
+  assert.equal(state.turnCompact, undefined, "the page has no third book");
+  assert.equal(fold.toggle(state, turns[0], turns[6].id), true, "a click opens a closed turn, and that is all it does");
+  assert.equal(fold.toggle(state, turns[0], turns[6].id), false, "a second click closes it");
+  assert.deepEqual(idsOf(state), ["turn-1:closed"], "one entry per turn, and no other state to carry");
 });
 
 // ---- 2. the arithmetic ----------------------------------------------------------------------------------------
@@ -182,7 +189,7 @@ test("the pinned copy survives the gesture; only the reader's click closes it", 
 });
 
 // ---- 5. reveal ------------------------------------------------------------------------------------------------
-test("reveal puts one turn in front of the reader: open, un-frozen, on its own page", () => {
+test("reveal puts one turn in front of the reader: open, on its own page", () => {
   const { state } = page(turns, { page: 1 }); // the reader has walked back to turns 1–2
   assert.equal(fold.offset(state, "t", 7), 1);
 
@@ -196,11 +203,9 @@ test("reveal puts one turn in front of the reader: open, un-frozen, on its own p
   assert.equal(fold.reveal(state, "t", turns, "gone").changed, false);
   assert.equal(state.turnPage.has("t"), false, "…and the page it was already on is untouched");
 
-  // A frozen turn is revealed as a whole turn, not as a snippet.
+  // A closed turn is revealed as itself: `reveal` writes the fold and nothing else, because there is nothing else.
   fold.setOpen(state, "turn-3", false);
-  fold.freeze(state, "turn-3");
   assert.deepEqual(fold.reveal(state, "t", turns, "turn-3"), { found: true, changed: true, page: 0 }, "turn 3 is on the newest page");
-  assert.equal(state.turnCompact.has("turn-3"), false);
   assert.equal(fold.isOpen(state, turns[2], turns[6].id), true);
 });
 
@@ -222,13 +227,11 @@ test("a cleared job takes its fold entries, and a cleared thread its page", () =
   const { state } = page(turns, { pinned: ["turn-1"] });
   fold.setOpen(state, "turn-1", true);
   fold.setOpen(state, "turn-1", true, fold.PIN);
-  fold.freeze(state, "turn-1");
   fold.setOpen(state, "turn-2", false);
 
   const forgotten = fold.prune(state, { turnIds: new Set(["turn-2"]), threads: new Set() });
   assert.equal(forgotten, 2, "the turn and its pinned copy both go — the pin is pruned on the turn it belongs to");
   assert.deepEqual(idsOf(state), ["turn-2:closed"], "the live turn keeps the entry the reader made");
-  assert.equal(state.turnCompact.has("turn-1"), false, "a forgotten turn takes its snippet with it");
   assert.equal(state.turnPage.has("t"), false, "a thread the board no longer draws keeps no page");
 
   fold.setOffset(state, "kept", 2);
@@ -238,14 +241,14 @@ test("a cleared job takes its fold entries, and a cleared thread its page", () =
 
 // ---- 7. one owner ---------------------------------------------------------------------------------------------
 test("the books are written only in the module, and both card renderers go through it", () => {
-  // No file outside the module writes `turnOpen` / `turnCompact` / `turnPage`: every gesture above has an API here.
+  // No file outside the module writes `turnOpen` / `turnPage`: every gesture above has an API here.
   // public/render-jobs.js is header only since the cut and declares nothing, so there is nothing there to check.
   for (const [name, src] of [
     ["public/app.js", app],
     ["public/board/conversation.js", card],
     ["public/assistant.js", assistant],
   ]) {
-    for (const book of ["turnOpen", "turnCompact", "turnPage"]) {
+    for (const book of ["turnOpen", "turnPage"]) {
       assert.doesNotMatch(
         src,
         new RegExp(`state\\.${book}\\.(?:set|delete|add|clear)\\(`),
@@ -257,7 +260,7 @@ test("the books are written only in the module, and both card renderers go throu
 
   // The assistant used to read the fold book itself (a second owner, and one that could not page). It no longer reads
   // it at all: its one path into a turn is `reveal`.
-  assert.doesNotMatch(assistant, /state\.turn(?:Open|Page|Compact)\.(?:get|set|has|delete|add|clear)\(/);
+  assert.doesNotMatch(assistant, /state\.turn(?:Open|Page)\.(?:get|set|has|delete|add|clear)\(/);
   assert.match(assistant, /wtTurnFold\.reveal\(/, "the queue row's 'open this turn' is the module's reveal");
 
   // The page arithmetic has one spelling too: the module slices, counts and steps. renderJobs draws the page and

@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3556, split sheets 19, split rules 3465
+# sheets 21, rules 3550, split sheets 19, split rules 3459
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1548,7 +1548,6 @@
 |.turn-attach:hover|border-color:#2f5a7a;color:#b9d9f5;background:#141b24;
 |.turn-attachments|display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px 18px;
 |.turn-attach|padding:1px 7px;border:1px solid #2c3644;border-radius:5px;background:var(--console);color:#8fb8dd;font-size:11px;line-height:1.5;cursor:pointer;
-|.turn-compact .tc-line|font:inherit;
 |.turn-peek.is-command .code-box|margin:2px var(--cmd-side,0px) 0;
 |.turn-peek.is-command|font-style:normal;
 |.warnline|color:#ff9c94;font:11.5px/1.4 var(--mono);min-height:14px;
@@ -1839,10 +1838,6 @@
 |.turn-approval.is-expired|border-color:#4a4030;background:linear-gradient(180deg,rgba(44,40,28,.5),rgba(30,28,22,.5));
 |.turn-approval.jump|animation:jumpflash var(--flash-ring,1700ms) ease-out;
 |.turn-approval|margin:8px 2px 6px;border:1px solid #6b4d16;border-radius:8px;background:linear-gradient(180deg,rgba(58,51,32,.55),rgba(38,34,24,.55));box-shadow:0 6px 18px rgba(0,0,0,.35);padding:10px 12px;
-|.turn-compact .tc-answer|margin-top:2px;font:12.5px/1.5 var(--ui);color:var(--text);white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;
-|.turn-compact .tc-more|margin-top:3px;font-size:10.5px;color:var(--dimmer);
-|.turn-compact .tc-tool|font-size:11px;line-height:1.5;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-|.turn-compact|margin:2px 0 4px 27px;
 |.turn-head .chev|color:var(--dimmer);font-size:18px;line-height:1;display:inline-block;width:16px;vertical-align:-3px;
 |.turn-head .turn-text|flex:none;
 |.turn-head:hover .chev|color:var(--text);
@@ -1867,7 +1862,6 @@
 |.turn-question-unplaced|margin:0 0 4px;
 |.turn-question.jump|animation:jumpflash var(--flash-ring,1700ms) ease-out;
 |.turn-question|max-width:none;margin:8px 0 6px 18px;border:1px solid var(--q-line);border-radius:8px;background:linear-gradient(180deg,var(--q-bg-a),var(--q-bg-b));box-shadow:0 6px 18px rgba(0,0,0,.35);padding:10px 12px;
-|.turn.compact|padding-bottom:3px;
 |.turn.folded .turn-head|margin-bottom:0;
 |.turn|margin:0;
 |:root.q-compact .tq-choices|gap:3px;

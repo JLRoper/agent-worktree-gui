@@ -384,10 +384,10 @@ test("the four lines still execute and still parse into the rows they did before
   assert.notEqual(M.cardHtml(PLAIN_QUEUE, { key: "k" }), "");
 });
 
-test("the compact snippet of a folded turn draws the same cards, in its own text", () => {
-  // `compactHtml` is public/turns.js's frozen form of a closed turn, and the reader meets the command line there
-  // long after the turn ended. The file is a classic script over globals, so it is loaded as one, into a context
-  // that answers the four names it reaches for - the same four the page gives it.
+test("a folded turn's peek draws the same cards, in its own one line", () => {
+  // `peekHtml` is public/turns.js's ONE closed form, and the reader meets the command line there long after the
+  // turn ended. The file is a classic script over globals, so it is loaded as one, into a context that answers the
+  // four names it reaches for - the same four the page gives it.
   const src = read("../public/turns.js");
   const sandbox = {
     state: { jobLines: new Map(), jobs: new Map(), codeBoxOpen: new Set(), pinnedTurns: new Set() },
@@ -405,37 +405,39 @@ test("the compact snippet of a folded turn draws the same cards, in its own text
   };
   const ctx = vm.createContext(sandbox);
   vm.runInContext(src, ctx);
-  assert.equal(typeof sandbox.compactHtml, "function", "turns.js did not load as the classic script it is");
-  const turn = { id: "t-compact", lines: [{ kind: "text", text: QUEUE }] };
+  assert.equal(typeof sandbox.peekHtml, "function", "turns.js did not load as the classic script it is");
+  assert.equal(sandbox.compactHtml, undefined, "the closed turn has no second form to draw");
+  const turn = { id: "t-peek", lines: [{ kind: "text", text: QUEUE }] };
   sandbox.state.jobLines.set(turn.id, turn.lines);
-  const snippet = sandbox.compactHtml(turn);
-  assert.match(snippet, /data-compact-turn="t-compact"/);
-  assert.match(snippet, /<div class="tc-answer"><div class="code-box is-cmd is-clamped"/);
-  assert.ok(snippet.includes(head(`${EM.QUEUE} assistant-3 | Playwright test`)));
+  const peek = sandbox.peekHtml(turn);
+  assert.match(peek, /data-peek-turn="t-peek"/);
+  assert.match(peek, /<div class="turn-peek is-command"/);
+  assert.match(peek, /class="code-box is-cmd is-clamped"/);
+  assert.ok(peek.includes(head(`${EM.QUEUE} assistant-3 | Playwright test`)));
   // The three that carry no title are still cards - the line the reader meets is a command either way - and each
   // one is drawn with its emoji, its recipient and its own payload.
   for (const text of [UNCLOSED, TOO_LONG, PLAIN_QUEUE]) {
     sandbox.state.jobLines.set(turn.id, [{ kind: "text", text }]);
-    const card = sandbox.compactHtml(turn);
-    assert.match(card, /code-box is-cmd/, `a compact card was not drawn for: ${text.slice(0, 40)}`);
-    assert.ok(card.includes(head(`${EM.QUEUE} assistant-3`)), "the compact card's head is the kind and the recipient");
+    const card = sandbox.peekHtml(turn);
+    assert.match(card, /code-box is-cmd/, `a peek card was not drawn for: ${text.slice(0, 40)}`);
+    assert.ok(card.includes(head(`${EM.QUEUE} assistant-3`)), "the card's head is the kind and the recipient");
     assert.ok(card.includes(text.replace(/&/g, "&amp;")), "the card carries the line itself");
   }
-  // The one line that is nothing but its own command keeps the snippet's plain text.
+  // A line that is not a command keeps the peek's plain text.
   sandbox.state.jobLines.set(turn.id, [{ kind: "text", text: "TODO DONE 3" }]);
-  const plain = sandbox.compactHtml(turn);
+  const plain = sandbox.peekHtml(turn);
   assert.doesNotMatch(plain, /code-box/);
-  assert.match(plain, /<div class="tc-answer">/);
+  assert.match(plain, /class="turn-peek"/);
   assert.ok(plain.includes("TODO DONE 3"));
 });
 
 test("every pane calls the one module, and the page loads it after the frame it draws with", () => {
   assert.match(turns, /wtAssistantCommand/);
   assert.match(assistant, /wtAssistantCommand/);
-  // The board's tail: the peek a folded turn draws, and the compact card it freezes to.
+  // The board's tail: the peek a closed turn draws, and the one card a command line is drawn with.
   assert.match(turns, /function commandCardHtml/);
   assert.match(turns, /commandCardHtml\(peek\.text/);
-  assert.match(turns, /commandCardsHtml\(answer/);
+  assert.doesNotMatch(turns, /commandCardsHtml\(answer/, "the compact block that drew a whole answer as cards is gone");
   // The transcript: the entry's own body.
   assert.match(assistant, /msgCommandCards\(/);
   // No second card: neither surface writes the frame's markup itself, and `box` is the only place it lives.

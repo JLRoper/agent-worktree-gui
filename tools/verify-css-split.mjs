@@ -803,6 +803,39 @@ const ACCEPTED_REMOVALS = [
     decls: "display:flex;align-items:center;gap:4px;margin:1px 0 0 18px;min-width:0;",
     by: "2.11.8, row 1009 - the chips ride the meta line's group",
   },
+  {
+    // ROW 1039 removed the closed turn's second shape: the six-line compact block and its footer. A closed turn is
+    // the one-line peek, whether or not it was ever opened, so the block's two boxes, its answer clamp, its tool
+    // line and its footer rule all left the sheets with the markup that drew them. The peek's own rules stay.
+    sel: ".turn.compact",
+    decls: "padding-bottom:3px;",
+    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+  },
+  {
+    sel: ".turn-compact",
+    decls: "margin:2px 0 4px 27px;",
+    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+  },
+  {
+    sel: ".turn-compact .tc-tool",
+    decls: "font-size:11px;line-height:1.5;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+  },
+  {
+    sel: ".turn-compact .tc-answer",
+    decls: "margin-top:2px;font:12.5px/1.5 var(--ui);color:var(--text);white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;",
+    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+  },
+  {
+    sel: ".turn-compact .tc-more",
+    decls: "margin-top:3px;font-size:10.5px;color:var(--dimmer);",
+    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+  },
+  {
+    sel: ".turn-compact .tc-line",
+    decls: "font:inherit;",
+    by: "2.14.1, row 1039 - a closed turn is the peek, so the compact block is removed",
+  },
 ];
 
 function halfStream() {
