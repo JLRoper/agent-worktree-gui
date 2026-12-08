@@ -280,7 +280,7 @@ import { gatewayRefusalText } from "./lib/gateway-refusal.js";
 // The panel's own directories, and every state path derived from them. Nothing below builds one of those
 // paths itself any more: `resolveDirs` answers where, `statePaths` answers which file.
 import {
-  cleanScratch, ensureDirs, humanBytes, insideDir, measureSize, migrateState, openFileRoots, readMigrationJournal,
+  cleanScratch, ensureDirs, humanBytes, insideDir, measureSize, migrateState, readMigrationJournal,
   resolveConfigPath, resolveDirs, SCRATCH_MARKER, sizeOf, statePaths,
 } from "./lib/paths.js";
 // HTTP framing lives in lib/http/: respond.js writes the answer and reads the body, transport.js
@@ -8489,23 +8489,14 @@ const server = createServer(async (req, res) => {
         const where = path.isAbsolute(raw) ? "" : ` - ${raw} is relative, so it was resolved against ${base}`;
         return sendJson(res, 404, { error: `no such file: ${target}${where}` });
       }
-      // The boundary: a file a QUESTION points at is a file an agent put in a tree, so the panel opens one only inside
-      // a project (or its own checkout), exactly as a deliverable is only opened inside the tree that delivered it.
-      // This is also the door a report comes through, and a report is written where the prompt told the worker to put
-      // it - the panel's scratch root (lib/paths.js `scratchLine`), or the agent host's own `<hermes>/cache/scratch`.
-      // Both are roots below, and both are the directory itself rather than the home above it. Without the projects
-      // half, any page that can reach this route could open any file on the machine.
-      const roots = openFileRoots({
-        projects: scheduler.getProjects().map((p) => p.path),
-        panelDir: HERE,
-        scratchDir: config.scratchDir,
-        hermesDir: hermesHome(),
-      });
-      if (!roots.some((root) => insideRepo(target, root))) {
-        return sendJson(res, 403, {
-          error: `outside every project and every scratch root: ${target} — a question's link is a file inside a project tree, and this one is not`,
-        });
-      }
+      // NO ROOTS GATE, by the reader's own instruction. This route used to open a file only inside an open project,
+      // the panel's own checkout or one of the two scratch roots, and the reader hit that refusal on a report he had
+      // asked for: his file under .wag/reports was drawn as an anchor, the click came back 403 "outside every project
+      // and every scratch root". He owns this machine and wants any local file a question names to open, wherever it
+      // was written, so the boundary is gone and this request path walks no roots. Every guard that is about the
+      // REQUEST rather than the file's home stays exactly as it was: the token above, the base rule for a relative
+      // path, and the 404 below. The five minute reuse book mark below that is untouched too, so a second click on a
+      // file already on screen still answers "reused" instead of dressing a remembered launcher up as a new one.
       const opened = await openFileWith(target, { spawn, log });
       if (!opened.ok) {
         return sendJson(res, 500, { error: `could not open ${path.basename(target)}: ${opened.error || "no launcher started"}` });

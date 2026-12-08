@@ -20,7 +20,9 @@
 //   - the click reaches lib/open-url.js's ladder with the file IN the worktree, and the answer says which
 //     launcher started it - the reader's own browser, named;
 //   - a relative target with no base is refused with a sentence, and a relative target under the wrong base
-//     names the path it looked for - never another project's root.
+//     names the path it looked for - never another project's root;
+//   - a target outside every project OPENS: the reader owns this machine and asked for the roots gate to go, so a
+//     report under his own .wag/reports is handed to the launcher like any other file.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { createServer } from "node:http";
@@ -193,9 +195,15 @@ async function main() {
   mkdirSync(path.join(wt, "docs", "reports"), { recursive: true });
   writeFileSync(path.join(wt, REL), "<!doctype html><title>The rebuild status report</title><h1>phase 0: 1 of 4</h1>\n");
   if (!existsSync(path.join(wt, REL))) throw new Error("fixture report was not written");
+  // A report OUTSIDE every project, for the check that the roots gate is gone: the reader asked for a file under
+  // his own .wag/reports, and the route now opens it wherever it was written.
+  const outsideDir = path.join(dir, "reader", ".wag", "reports");
+  mkdirSync(outsideDir, { recursive: true });
+  writeFileSync(path.join(outsideDir, "okta-app-comparison.html"), "<!doctype html><title>A report outside every project</title>\n");
 
   const repoPath = repo.replace(/\\/g, "/");
   const wtPath = wt.replace(/\\/g, "/");
+  const outsidePath = outsideDir.replace(/\\/g, "/");
   const now = Date.now();
   const iso = (ms) => new Date(ms).toISOString();
   const seed = {
@@ -382,8 +390,14 @@ async function main() {
           wrongBase.status === 404 && String(wrongBase.body.error || "").replace(/\\/g, "/").includes(`${repoPath}/${REL}`),
           `HTTP ${wrongBase.status}: ${wrongBase.body.error || ""}`,
         );
-        const outside = await POST("/api/open-file", { path: "win.ini", base: `${"C"}:${"/Windows"}` });
-        ok("a base outside every project cannot smuggle a file out", outside.status === 403, `HTTP ${outside.status}: ${outside.body.error || ""}`);
+        section("a base outside every project opens the file, at the reader's request");
+        const outside = await POST("/api/open-file", { path: "okta-app-comparison.html", base: outsidePath });
+        ok("the roots gate is gone, so the resolved file opens", outside.status === 200, `HTTP ${outside.status}: ${outside.body.error || ""}`);
+        ok(
+          "and the answer names the file outside every project",
+          String(outside.body.path || "").replace(/\\/g, "/") === `${outsidePath}/okta-app-comparison.html`,
+          String(outside.body.path || "(none)"),
+        );
 
         section("the old-style call is unchanged where it was already resolvable");
         const abs = await POST("/api/open-file", { path: `${wtPath}/${REL}` });
