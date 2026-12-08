@@ -59,6 +59,11 @@
    origin chip above (size, radius, padding); near-black on grey, so it cannot be read as one of the assistant's own
    purple chips. */
 .turn-origin.is-watchdog { background: #14171b; border-color: #333a44; color: #b6bec9; }
+/* THE PROFILE THAT SERVED THIS TURN (queue row 1027). It rides the same box as the origin chip, in the cool blue the
+   row's own run id uses, so a named gateway profile cannot be read as a watchdog's or a subagent's attribution. A
+   REFUSED profile is the one red state on a head: the run never started, and it was not sent to the default base. */
+.turn-origin.gateway-chip { color: #8fb8d8; background: #16222c; border-color: #24404f; }
+.turn-origin.is-refused { color: #f0a3a3; background: #2b1a1a; border-color: #5a2a2a; }
 .turn-head:hover { color: var(--text); }
 .turn-head:hover .chev { color: var(--text); }
 .job-body > .turn:first-child > .turn-head { margin-top: 4px; border-top: none; }

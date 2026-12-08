@@ -96,6 +96,10 @@
    FUTURE cut on a queued row, not a live condition. */
 .as-qpane .as-task-budget { flex: none; align-self: center; font-size: 9px; line-height: 1.3; color: #c9c29a; background: #22201a; border: 1px solid #4a4430; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
 .as-qpane .as-task-meta-line .as-task-hold { align-self: center; margin-left: 0; }
+/* WHICH GATEWAY PROFILE SERVED THE AGENT'S RUN (queue row 1027): the cool blue of the run id beside it, and the one
+   red state for a profile that was REFUSED - the run never started, and the row must not read as a default run. */
+.as-qpane .as-task-agent .as-task-profile { flex: 0 0 auto; font-family: var(--mono); font-size: 9.5px; color: #8fb8d8; background: #16222c; border: 1px solid #24404f; border-radius: 999px; padding: 0 5px; white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.as-qpane .as-task-agent .as-task-profile.is-refused { color: #f0a3a3; background: #2b1a1a; border-color: #5a2a2a; }
 .as-qpane .as-task-question { cursor: pointer; color: #ffd7a8; background: #2a2014; border-color: #4a3a1f; }
 .as-qpane .as-task-question:hover { color: #ffe9c9; border-color: #6a5228; }
 .as-qpane .as-task-facts { display: flex; align-items: center; gap: 2px 8px; flex-wrap: wrap; margin: 1px 0 0 18px; min-width: 0; }

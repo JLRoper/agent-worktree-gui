@@ -435,6 +435,7 @@ function conversationHtml(conv) {
       ${livePulseHtml(latest)}
       ${stuckChipHtml(latest)}
       ${landingBoxChipHtml(latest)}
+      ${gatewayProfileChipHtml(latest)}
       ${whenHtml}
       ${waitingApproval ? `<button class="sig sig-approval" data-approval-jump="${esc(waitingApproval.id)}" title="this agent is blocked on an approval — click to answer it">waiting on you →</button>` : ""}
       ${runApproval && !waitingApproval ? `<span class="sig sig-approval" title="this run is parked on a flagged command — answer it in the card below">waiting on approval</span>` : ""}

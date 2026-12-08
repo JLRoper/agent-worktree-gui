@@ -17,7 +17,8 @@
 //                             turn cannot be open in one file's answer and shut in the other's.
 //   the head's chips          turnSource, the one derivation every chip on a head comes from, and originHtml the
 //                             head draws it with; watchdogPromptText and messagePromptText drop an opener, and
-//                             sessionReplacedHtml says a turn had to move to a new gateway session.
+//                             sessionReplacedHtml says a turn had to move to a new gateway session, and
+//                             gatewayProfileChipHtml names the profile that served it (or the one that refused it).
 //   the head and its          turnHead, the inline prompt it carries (inlinePrompt, displayPrompt and the
 //   shut forms                attachment paragraph it strips), turnAttachmentsHtml, and the two ways a turn is
 //                             drawn shut: the peek (turnPeekLine, firstSentence, peekHtml, refreshTurnPeek) and
@@ -263,6 +264,33 @@ function sessionReplacedHtml(turn) {
 }
 // ---- end session replaced --------------------------------------------------------------------
 
+// ---- the gateway profile ----------------------------------------------------------------------
+// WHICH PROFILE SERVED THIS TURN (queue row 1027). A run on a second Hermes profile is otherwise indistinguishable
+// from a default one: same card, same status, same tree, and its config, skills, memory and sessions are somebody
+// else's. The chip names the profile and the base it was posted to, and it is drawn ONLY when there is something to
+// say - a named profile, or a refusal. A chip reading "profile default" on every card would be the panel's default
+// repeated as if the reader had chosen it, which is the noise the row's own budget chip refuses.
+//
+// A REFUSED RUN READS REFUSED BY NAME. The record carries the profile it was refused FOR, the gateway's own code and
+// sentence, and the card says so in words: the run was not started, and it was NOT quietly sent to the default base.
+function gatewayProfileChipHtml(turn) {
+  const name = String((turn && turn.gatewayProfile) || "").trim();
+  // `default` is the resolver's own name for the listener's profile (lib/gateway-profile.js), and it is what every
+  // run records when the reader assigned none. It draws nothing: that is the absence the chip exists to contrast with.
+  if (!name || name === "default") return "";
+  const refused = turn && turn.gatewayRefused && typeof turn.gatewayRefused === "object" ? turn.gatewayRefused : null;
+  if (refused) {
+    const code = String(refused.code || "refused");
+    const status = Number(refused.status) > 0 ? `HTTP ${Number(refused.status)} · ` : "";
+    const why = String(refused.message || "").trim();
+    const title = `gateway profile "${name}" was refused (${status}${code}${why ? `: ${why}` : ""}) - this run was not started, and it was NOT sent to the default profile`;
+    return ` <span class="turn-origin gateway-chip is-refused mono" data-gateway-profile="${esc(name)}" data-gateway-refused="${esc(code)}" title="${esc(title)}">refused ${esc(name)}</span>`;
+  }
+  const base = String((turn && turn.gatewayBase) || "").trim();
+  const title = `this turn is served by the Hermes gateway profile "${name}"${base ? ` at ${base}` : ""} - that profile has its own config, skills, memory and sessions`;
+  return ` <span class="turn-origin gateway-chip mono" data-gateway-profile="${esc(name)}"${base ? ` data-gateway-base="${esc(base)}"` : ""} title="${esc(title)}">profile ${esc(name)}</span>`;
+}
+
 function turnHead(turn, index, open, copy = "", inline = false) {
   // The number the reader counts down the thread. Not `turn.turn`: that counter is trimmed with the store and can
   // repeat (a restarted board showed two "turn 6" and two "turn 7" in one card), while `index` is the turn's place in
@@ -270,7 +298,7 @@ function turnHead(turn, index, open, copy = "", inline = false) {
   const label = `turn ${index + 1}`;
   const pinned = state.pinnedTurns.has(turn.id);
   const state_ = turnStateText(turn);
-  return `<div class="turn-head mono dimmer" data-turn-head="${esc(turn.id)}" data-toggle-turn="${esc(turnKey(turn, copy))}" title="${open ? "collapse" : "expand"} this turn"><button type="button" class="btn-star${pinned ? " on" : ""}" data-star-turn="${esc(turn.id)}" title="${pinned ? "unpin this turn" : "pin this turn above the paged turns"}">${pinned ? "\u2605" : "\u2606"}</button><span class="chev">${open ? "\u25be" : "\u25b8"}</span> <span class="turn-text">${esc(label)} · ${esc(state_)}</span>${originHtml(turn)}${sessionReplacedHtml(turn)}${inlinePrompt(turn, inline)}</div>`;
+  return `<div class="turn-head mono dimmer" data-turn-head="${esc(turn.id)}" data-toggle-turn="${esc(turnKey(turn, copy))}" title="${open ? "collapse" : "expand"} this turn"><button type="button" class="btn-star${pinned ? " on" : ""}" data-star-turn="${esc(turn.id)}" title="${pinned ? "unpin this turn" : "pin this turn above the paged turns"}">${pinned ? "\u2605" : "\u2606"}</button><span class="chev">${open ? "\u25be" : "\u25b8"}</span> <span class="turn-text">${esc(label)} · ${esc(state_)}</span>${originHtml(turn)}${sessionReplacedHtml(turn)}${gatewayProfileChipHtml(turn)}${inlinePrompt(turn, inline)}</div>`;
 }
 
 function inlinePrompt(turn, inline) {

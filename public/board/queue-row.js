@@ -529,6 +529,31 @@ window.WMApp.queueRow = function queueRow(deps) {
     return leaf(t?.row?.project);
   }
 
+  // WHICH GATEWAY PROFILE SERVED THIS AGENT'S RUN (queue row 1027), on the agent line it belongs to: the profile is a
+  // property of the RUN, not of the row - a thread's newest turn can have run on another profile than the one the
+  // assistant is assigned today. Drawn only for a NAMED profile or a refusal, with the same words the turn head uses
+  // (public/turns.js `gatewayProfileChipHtml`), so the row and the card cannot describe one run two ways.
+  //
+  // A REFUSED RUN READS REFUSED BY NAME: the profile it was refused for, the gateway's own code and sentence, and no
+  // pretend status - the run never started, and it was never quietly moved to the default base.
+  function queueGatewayChip(job) {
+    const name = String(job?.gatewayProfile || "").trim();
+    // `default` is the resolver's own name for the listener's profile (lib/gateway-profile.js) and what every run
+    // records when the reader assigned none. It draws nothing - the chip marks a SECOND profile, never the ordinary one.
+    if (!name || name === "default") return "";
+    const refused = job?.gatewayRefused && typeof job.gatewayRefused === "object" ? job.gatewayRefused : null;
+    if (refused) {
+      const code = String(refused.code || "refused");
+      const status = Number(refused.status) > 0 ? `HTTP ${Number(refused.status)} · ` : "";
+      const why = String(refused.message || "").trim();
+      const title = `gateway profile "${name}" was refused (${status}${code}${why ? `: ${why}` : ""}) - this run was not started, and it was NOT sent to the default profile`;
+      return `<span class="as-task-profile is-refused" data-as-qprofile="${esc(name)}" data-as-qrefused="${esc(code)}" title="${esc(title)}">refused ${esc(name)}</span>`;
+    }
+    const base = String(job?.gatewayBase || "").trim();
+    const title = `this agent's run is served by the Hermes gateway profile "${name}"${base ? ` at ${base}` : ""} - read from /api/jobs, not from the task record`;
+    return `<span class="as-task-profile" data-as-qprofile="${esc(name)}"${base ? ` data-as-qprofile-base="${esc(base)}"` : ""} title="${esc(title)}">profile ${esc(name)}</span>`;
+  }
+
   function queueAgentHtml(id, t, thread, jobs, where = null) {
     const threads = Array.isArray(t?.threads) && t.threads.length ? t.threads.filter(Boolean) : t?.thread ? [t.thread] : [];
     const current = threads.length ? threads[threads.length - 1] : "";
@@ -620,6 +645,7 @@ window.WMApp.queueRow = function queueRow(deps) {
             <code class="as-task-agent-thread" title="${esc(threadText)}">${esc(threadText)}</code>
             ${named ? `<span class="as-task-agent-label">${esc(label)}</span>` : ""}
             ${queueAgentWhere(where)}
+            ${queueGatewayChip(own)}
             ${pill}
             ${runChip}
           </div>`;
@@ -639,7 +665,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     queueWindowRows, queueStampOf,
     // the head's own pieces, called by taskCardHtml in public/board/queue-detail.js
     queueMark, queueStateName, queueStateTitle, queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip,
-    queueProjectName, queueAgentHtml,
+    queueProjectName, queueAgentHtml, queueGatewayChip,
     // the reader's order, and the rule a drop is judged by
     queueSorted, queueDropBlocked, queueCardsIn, queueIdsIn,
   };

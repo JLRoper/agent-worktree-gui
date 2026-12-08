@@ -855,6 +855,7 @@ next thing to touch it would delete through it.
 | Pill | `running` (hover for its clock, `· 12s`). While the agent is stopped the pill is a **button**: `not-running`, or `exited` in red after a failure, with a `↻` on its right — clicking anywhere on it sends `Continue if you can, exit if you are done` and starts the next turn. The `↻` turns while the nudge is out, and the label does not become `starting…`, because the panel cannot see that yet. A turn that ended while the subagents it started are still working still reads `running`. |
 | `just now` / `2m` | How long since the thread was last used. |
 | `waiting on you →` | The run is parked on a permission request — click to jump to the box. `waiting on your answer →` is the agent's own question. |
+| `profile <name>` | Which Hermes **gateway profile** served this run (see below). Drawn only when the run is not on the default profile; hover for the base it was posted to. A run whose profile the gateway refused reads `refused <name>` in red: the run never started, and it was **not** sent to the default profile. |
 | Title | The Hermes session's name, with the worktree, run id and turn count beside it in dim text. |
 | `📄 N` / `🔗 N` | Deliverables: files and links, as two separate buttons. |
 | Turn pager | `▲`/`▼` and `6–10 / 23` when a thread has more turns than fit on a page. The arrows are the collapse gesture: every turn on the page you leave folds. |
@@ -873,6 +874,23 @@ On a **minimized** card that line is the row's identity line, and it reads left 
 session's name, then the card's own buttons (`📌 🧠 🌊 ✎ ⤢ ✕`). The name is the only thing that gives up width — it
 truncates with an ellipsis (the whole name is in its tooltip) and never runs under the buttons, while the path keeps
 a floor of its own. A card with no cwd line has nowhere to put them, so it keeps the name and the buttons in its head.
+
+### The gateway profile on a card
+
+An assistant can be assigned a Hermes **gateway profile** (its own settings, read at every cut). Every run records the
+profile that served it and the base it was posted to, and this panel shows that on the two surfaces a run is read on:
+the card's head (the newest turn's profile) and each turn's own head, plus the queue row's agent line, which names the
+profile of the run that thread is on.
+
+* The chip is drawn only for a **named** profile, or for a refusal. A run on the default profile draws nothing, so the
+  absence of a chip means "the listener's own profile" rather than a default repeated on every card.
+* A refused profile reads `refused <name>`, in red, with the gateway's own code in its tooltip. The run was **not**
+  started and it was **not** moved to the default base: the profile it was refused for is the one the chip names. The
+  two refusals this build can reach are a name the live gateway does not serve (`profile_unknown`, HTTP 404) and a
+  served profile whose own `.env` carries no `API_SERVER_KEY` (HTTP 401).
+
+The profile is a property of the **run**, not of the assistant: reassigning an assistant does not rewrite the cards of
+runs it has already served, so an old turn keeps naming the profile that actually answered it.
 
 A `yolo` pill appears only if a run was started with that flag elsewhere; the panel never sends it.
 

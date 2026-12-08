@@ -241,6 +241,7 @@
     "test:batches": "node tools/test-batches.mjs all",
     "test:e2e:task-window": "node --test --test-reporter=spec test/e2e/task-window.spec.mjs",
     "test:e2e:minimized-composer": "node --test --test-reporter=spec test/e2e/minimized-composer.spec.mjs",
+    "test:e2e:gateway-profile-chip": "node --test --test-reporter=spec test/e2e/gateway-profile-chip.spec.mjs",
     "test:e2e:deliverables-window": "node --test --test-reporter=spec test/e2e/deliverables-window.spec.mjs",
     "test:e2e:assistant-rail-width": "node --test --test-reporter=spec test/e2e/assistant-rail-width.spec.mjs",
     "test:e2e:cleanup-chip": "node --test --test-reporter=spec test/e2e/cleanup-chip.spec.mjs",
