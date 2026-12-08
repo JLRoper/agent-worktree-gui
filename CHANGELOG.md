@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.14.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.15.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1006 releases from v0.1.0 (2026-10-20) to v2.14.0 (2026-12-08), 3489 commits between the tags. Every release is anchored by an
+1007 releases from v0.1.0 (2026-10-20) to v2.15.0 (2026-12-08), 3493 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.15.0 — 2026-12-08 · 4 commits
+
+[`2247a5a`](https://github.com/JLRoper/agent-worktree-gui/commit/2247a5aa3b847d4dea78e0e9193d4e1f4f8ad728) · [compare v2.14.0...v2.15.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.14.0...v2.15.0)
+
+### Added
+
+- feat(jobs): every run records the gateway profile and base that served it, and both chips name it ([`6100cf4`](https://github.com/JLRoper/agent-worktree-gui/commit/6100cf45fee3a51485f0e04af7fc66e390a4ca8d))
+
+### Docs & tests
+
+- test(gateway): build the key reference from a temporary home, not a drive path ([`5fc77bd`](https://github.com/JLRoper/agent-worktree-gui/commit/5fc77bd48f6c2cd95f87f67f8c5e38ac1ab1d376))
+- docs: render the changelog - 1006 releases ([`11b7b49`](https://github.com/JLRoper/agent-worktree-gui/commit/11b7b496fc8af9de5598122bd3aa042f2cec8567))
+
+### Other
+
+- chore: 2.15.0 - the version this landing carries ([`2247a5a`](https://github.com/JLRoper/agent-worktree-gui/commit/2247a5aa3b847d4dea78e0e9193d4e1f4f8ad728))
 
 ## v2.14.0 — 2026-12-08 · 4 commits
 
