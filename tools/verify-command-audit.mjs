@@ -148,6 +148,9 @@ try {
   ok("the alert is bad severity", alert?.severity === "bad", String(alert?.severity));
   ok("the alert names the turn", String(alert?.title || "").includes("turn-seed-1"), String(alert?.title || ""));
   ok("the warning line quotes the store", /thread reads "wtgui\/kept"/.test(String(alert?.warning || "")), String(alert?.warning || ""));
+  // The line's own verb is written ONCE: `QUEUE QUEUE assistant-1` is the defect this pins, because the alert
+  // used to prefix the verb to a raw line that already carried it.
+  ok("the warning names the verb once", !/wrote QUEUE QUEUE/.test(String(alert?.warning || "")) && /^your turn wrote QUEUE [^Q]/.test(String(alert?.warning || "")), String(alert?.warning || "").slice(0, 80));
   ok("the preamble carries the warning", /your turn wrote QUEUE .*thread reads "wtgui\/kept".* - re-issue it or correct it/.test(String(state?.assistant?.digest || "")), "digest");
 
   console.log("\n3. a real browser opens the Alerts pane and screenshots the warning and the alert");
