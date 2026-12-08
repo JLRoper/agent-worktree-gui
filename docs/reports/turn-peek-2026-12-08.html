@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>A closed turn is the peek - row 1039, version 2.14.1</title>
+<title>A closed turn is the peek - row 1039, version 2.15.2</title>
 <style>
   :root { --bg: #0d1117; --panel: #151b24; --line: #26303d; --ink: #e6edf3; --dim: #9aa7b4; --dimmer: #6b7684;
           --green: #3fb950; --red: #f85149; --amber: #d29922; --violet: #a371f7; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
@@ -45,11 +45,11 @@
 <main>
 
 <h1>A closed turn is the peek, and only the peek</h1>
-<p class="sub">Row 1039. Version 2.14.1. Tree
-<code>C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1138_KEY-741984_turnFoldPeek</code>, branch
-<code>20261208_1138_KEY-741984_turnFoldPeek</code>, cut from <code>11b7b496</code>. The before half was measured on
-that base in a <code>git archive</code> export; the after half on this tree. Every number below comes from the two
-runs in section 5; nothing here is an estimate.</p>
+<p class="sub">Row 1039. Version 2.15.2. Branch
+<code>20261208_1138_KEY-741984_turnFoldPeek</code> in the project's own worktree folder, cut at
+<code>11b7b496</code> (version 2.14.0) and rebased onto <code>e63b156b</code> (2.15.0) before landing. The before half
+was measured on that base in a <code>git archive</code> export; the after half on this tree. Every number below comes
+from the two runs in section 5; nothing here is an estimate.</p>
 
 <div class="verdict">
 <b>What changed.</b> The board drew two shapes for one state. A closed turn the reader had never opened drew its head
@@ -118,7 +118,7 @@ driven from the page's own stored answer, and compares:</p>
   <tr><td>Base (<code>11b7b496</code>)</td>
       <td class="bad">DIFFERENT - <code>class="turn folded"</code> vs <code>class="turn folded compact"</code>, first difference at byte 23; the collapsed turn holds 0 peeks and 1 compact block</td>
       <td class="num bad">6/38 FAILED</td></tr>
-  <tr><td>This tree (2.14.1)</td>
+  <tr><td>This tree (2.15.2)</td>
       <td class="ok">IDENTICAL - 858 bytes, byte for byte, on two turns and through both ways of closing one (a second click, and the send rule)</td>
       <td class="num ok">38/38 PASS</td></tr>
 </table>
@@ -190,7 +190,7 @@ node --test test/turn-closed-form.test.js test/turn-fold.test.js test/turn-own-s
 
 <p class="sub">Screenshots in this folder: <code>turn-peek-before-2026-12-08.png</code>,
 <code>turn-peek-after-2026-12-08.png</code>, <code>turn-peek-running-2026-12-08.png</code>. Measured 2026-12-08 against
-version 2.14.0 (the base) and 2.14.1 (this tree); a later main is a new report, never an edit to this one.</p>
+version 2.14.0 (the base) and 2.15.2 (this tree); a later main is a new report, never an edit to this one.</p>
 
 </main>
 </body>
