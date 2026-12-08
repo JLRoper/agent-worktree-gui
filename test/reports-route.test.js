@@ -114,7 +114,11 @@ writeFileSync(
   "utf8",
 );
 
-const panel = await boot({ dir: sandbox, config: { deliverablesFile } });
+// THE FIXTURE CLOCK IS OFF FOR THIS BOOT. This file sets its own mtimes (the newest-first order is the assertion at
+// line 204), and the kit's pre-boot stamp re-times every seed entry older than its first stamp - so all three files
+// would arrive at the panel with one mtime and the order would be the sort's tie-break, not this fixture's. Measured
+// 2026-12-08: at origin/main the three rows read the same mtimeMs and the list came back fresh before untracked.
+const panel = await boot({ dir: sandbox, config: { deliverablesFile }, freeze: false });
 after(() => panel.stop());
 const base = panel.base;
 const get = async (p) => {

@@ -67,7 +67,6 @@ function repo(t) {
   const liveSha = git("rev-parse", "feature/live");
   git("checkout", "-q", "main");
   mkdirSync(path.join(dir, ".worktrees"), { recursive: true });
-  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
   return { dir, git, mainSha, liveSha };
 }
 
@@ -108,6 +107,9 @@ function panel(t) {
   assistant.settings.autonomy = "auto";
   t.after(() => {
     for (const timer of ["persistTimer", "wakeTimer", "settleTimer", "timer"]) if (assistant[timer]) clearTimeout(assistant[timer]);
+    // THE DIRECTORY COMES LAST: a pending persist would recreate assistant.json mid-removal and Windows answers
+    // ENOTEMPTY.
+    rmSync(r.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   const remember = (branch, key) => {
     if (!project.turnoverBranches.some((entry) => String(entry.branch || entry).toLowerCase() === String(branch).toLowerCase())) {

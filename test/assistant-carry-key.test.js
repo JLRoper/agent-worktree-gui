@@ -39,7 +39,6 @@ const REPLY = [
 
 async function panel(t, { dir: given = null } = {}) {
   const dir = given || (await mkdtemp(path.join(os.tmpdir(), "wtgui-carry-key-")));
-  if (!given) t.after(() => rm(dir, { recursive: true, force: true }));
   const assistantFile = path.join(dir, "assistant.json");
   if (!given) {
     await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
@@ -58,8 +57,11 @@ async function panel(t, { dir: given = null } = {}) {
     return { id: `said-${said.length}` };
   };
   assistant.createAssistant({ roleId: ASSISTANT_DIRECTOR_ID });
-  t.after(() => {
+  t.after(async () => {
     for (const timer of [assistant.persistTimer, assistant.wakeTimer, assistant.timer, assistant.settleTimer]) clearTimeout(timer);
+    // THE DIRECTORY COMES LAST: a pending 400 ms persist would recreate assistant.json mid-removal and Windows answers
+    // ENOTEMPTY (measured 2026-12-08).
+    if (!given) await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   return { assistant, dir, said, assistantFile };
 }

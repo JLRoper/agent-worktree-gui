@@ -47,7 +47,6 @@ const DIRECTOR_SEED = new URL("../data/roles/assistant-director.md", import.meta
 
 async function panel(t, { dir: given = null, settings = {} } = {}) {
   const dir = given || (await mkdtemp(path.join(os.tmpdir(), "wtgui-director-")));
-  if (!given) t.after(() => rm(dir, { recursive: true, force: true }));
   const assistantFile = path.join(dir, "assistant.json");
   if (!given) {
     await writeFile(assistantFile, JSON.stringify({ version: 2, settings: { ...settings }, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
@@ -77,11 +76,14 @@ async function panel(t, { dir: given = null, settings = {} } = {}) {
     said.push({ text: String(text), assistantId: opts.assistantId || null, origin: opts.origin || null });
     return { id: `said-${said.length}` };
   };
-  t.after(() => {
+  t.after(async () => {
     if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
     if (assistant.timer) clearInterval(assistant.timer);
     if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
     if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
+    // THE DIRECTORY COMES LAST, after the timers are stopped: a pending 400 ms persist would recreate
+    // assistant.json mid-removal and Windows answers ENOTEMPTY (measured 2026-12-08, four tests in one gate run).
+    if (!given) await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   return {
     assistant,

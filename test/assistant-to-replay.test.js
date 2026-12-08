@@ -85,7 +85,6 @@ function store() {
 async function panel(t, { dir: given = null, seedRows = null } = {}) {
   const dir = given || (await mkdtemp(path.join(os.tmpdir(), "wtgui-to-replay-")));
   if (!given) {
-    t.after(() => rm(dir, { recursive: true, force: true }));
     // A real git tree: `answerThread` resolves the thread's tree through own-tree.js, which asks git, so an empty
     // folder would be refused as "not a tree of its own" and the TO would never reach the store.
     await run("git", ["init", "-q", dir]);
@@ -108,8 +107,11 @@ async function panel(t, { dir: given = null, seedRows = null } = {}) {
   });
   // `auto` is the autonomy that SENDS: at `draft` a TO only raises a card, and a card is not the run this file counts.
   assistant.setSettings({ autonomy: "auto" });
-  t.after(() => {
+  t.after(async () => {
     for (const timer of [assistant.persistTimer, assistant.wakeTimer, assistant.timer, assistant.settleTimer]) clearTimeout(timer);
+    // THE DIRECTORY COMES LAST: a pending 400 ms persist would recreate assistant.json mid-removal and Windows answers
+    // ENOTEMPTY (measured 2026-12-08).
+    if (!given) await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   return { assistant, dir, jobs };
 }
