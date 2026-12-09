@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.20.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.20.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1026 releases from v0.1.0 (2026-10-20) to v2.20.3 (2026-12-09), 3559 commits between the tags. Every release is anchored by an
+1027 releases from v0.1.0 (2026-10-20) to v2.20.4 (2026-12-09), 3563 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.20.4 — 2026-12-09 · 4 commits
+
+[`b77cba7`](https://github.com/JLRoper/agent-worktree-gui/commit/b77cba7e7bed8874eea0bae5e77aa38ad531e17a) · [compare v2.20.3...v2.20.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.3...v2.20.4)
+
+### Added
+
+- feat(clarify): fold a wall, lift a numbered list, label the free-text box, and bounce a bad shape once ([`3122391`](https://github.com/JLRoper/agent-worktree-gui/commit/31223912741ccc603b9917a12dc8e14dc5831e1b))
+
+### Docs & tests
+
+- docs: render the changelog - 1026 releases ([`b1dfd87`](https://github.com/JLRoper/agent-worktree-gui/commit/b1dfd87772205ce34f6c1ed076a43d973a7d88c4))
+- docs(reports): the clarify card at 2.20.3 - the fold, the lift, the free-text box and the shape bounce ([`90369f0`](https://github.com/JLRoper/agent-worktree-gui/commit/90369f033ab95324220d2c5df35c0d64bbdd1a98))
+
+### Other
+
+- chore: 2.20.4 - the version this landing carries ([`b77cba7`](https://github.com/JLRoper/agent-worktree-gui/commit/b77cba7e7bed8874eea0bae5e77aa38ad531e17a))
 
 ## v2.20.3 — 2026-12-09 · 2 commits
 
