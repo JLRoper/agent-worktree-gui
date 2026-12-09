@@ -4,16 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.21.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.21.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1032 releases from v0.1.0 (2026-10-20) to v2.21.2 (2026-12-09), 3579 commits between the tags. Every release is anchored by an
+1033 releases from v0.1.0 (2026-10-20) to v2.21.3 (2026-12-09), 3584 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.21.3 — 2026-12-09 · 5 commits
+
+[`116e524`](https://github.com/JLRoper/agent-worktree-gui/commit/116e524154c37566908f54979538eab9fcd06e72) · [compare v2.21.2...v2.21.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.2...v2.21.3)
+
+### Docs & tests
+
+- docs(reports): the per-profile surfaces at 2.21.2 ([`5f2b06f`](https://github.com/JLRoper/agent-worktree-gui/commit/5f2b06f77f514b7288ed19d0682f6abf553b3a4b))
+- docs: render the changelog - 1032 releases ([`107f872`](https://github.com/JLRoper/agent-worktree-gui/commit/107f87266f57cd0f0af663f682a3373a948e100f))
+- docs(reports): the shape scan's 47 new digit runs, grouped by its scrubber ([`5fe89d0`](https://github.com/JLRoper/agent-worktree-gui/commit/5fe89d04db76d4abb88b3d6cbb85bccaee2871bf))
+
+### Other
+
+- chore(version-tags): the four anchor defects and the stale pin ([`d6ca20c`](https://github.com/JLRoper/agent-worktree-gui/commit/d6ca20cbb1c1a22e04fb18e21082e473d012df38))
+- chore: 2.21.3 - the version this landing carries ([`116e524`](https://github.com/JLRoper/agent-worktree-gui/commit/116e524154c37566908f54979538eab9fcd06e72))
 
 ## v2.21.2 — 2026-12-09 · 2 commits
 
