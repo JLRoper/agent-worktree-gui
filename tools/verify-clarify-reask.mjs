@@ -216,6 +216,11 @@ writeFileSync(path.join(dir, "logs", "clarify-history.json"), JSON.stringify(his
 function makeStub() {
   const seen = { submitted: [], attached: [], questions: [] };
   const timers = new Set();
+  // The busy run's open event streams, so the gate can COMPLETE that run: the queued re-ask can only be judged on
+  // the turn it starts when the run in front of it ends. `busyDone` is what the status endpoint answers from then on,
+  // and the panel's own orphan sweep settles the card on it even if no stream was attached.
+  const busyStreams = new Set();
+  let busyDone = false;
   let runs = 0;
   const json = (res, code, body) => {
     res.writeHead(code, { "content-type": "application/json" });
@@ -235,6 +240,22 @@ function makeStub() {
     });
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
+    // The gate's own control: complete the busy run. The event goes to every stream the panel holds for it, and the
+    // status endpoint says completed from then on - two paths to one fact, so the gate never depends on which one the
+    // panel happens to be using.
+    if (url.pathname === "/__finish-busy" && req.method === "POST") {
+      busyDone = true;
+      for (const stream of busyStreams) {
+        try {
+          stream.write(
+            `event: run.completed\ndata: ${JSON.stringify({ event: "run.completed", run_id: "run-busy", status: "completed", exit_code: 0, timestamp: Date.now() / 1000 })}\n\n`,
+          );
+        } catch {
+          /* the panel closed that stream first */
+        }
+      }
+      return json(res, 200, { ok: true, streams: busyStreams.size });
+    }
     if (url.pathname === "/v1/capabilities") {
       return json(res, 200, {
         version: "clarify-reask-stub",
@@ -255,6 +276,17 @@ function makeStub() {
         seen.attached.push(id);
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
         res.write(": attached\n\n");
+        // The busy run's stream is HELD (nothing ends it) unless the gate completed it; when it has, the frame goes out
+        // here so a card that attached after the control still settles on the run's own terminal event.
+        if (id === "run-busy") {
+          busyStreams.add(res);
+          req.on("close", () => busyStreams.delete(res));
+          if (busyDone) {
+            res.write(
+              `event: run.completed\ndata: ${JSON.stringify({ event: "run.completed", run_id: "run-busy", status: "completed", exit_code: 0, timestamp: Date.now() / 1000 })}\n\n`,
+            );
+          }
+        }
         // The re-asked card: the run's own clarify.request, the ONE way a question reaches the board. The hold after
         // it keeps the run live so nothing settles the card under the assertion.
         if (/^run-reask-/.test(id)) {
@@ -302,8 +334,11 @@ function makeStub() {
         await readBody(req);
         return json(res, 200, { ok: true, run_id: id });
       }
-      // One PARKED run the boot reconcile must leave live; every other id is answered as a finished run.
-      if (id === "run-busy") return json(res, 200, { run_id: id, status: "running", pending_controls: [] });
+      // One PARKED run the boot reconcile must leave live; every other id is answered as a finished run. The busy run
+      // is the one whose END the gate controls.
+      if (id === "run-busy") {
+        return json(res, 200, { run_id: id, status: busyDone ? "completed" : "running", exit_code: busyDone ? 0 : null, pending_controls: [] });
+      }
       return json(res, 200, { run_id: id, status: "done", pending_controls: [] });
     }
     json(res, 404, { error: { message: "not found", code: "not_found" } });
@@ -356,6 +391,11 @@ const panel = await startPanel({
 
 const POST = async (route, body) => {
   const r = await fetch(`${panel.base}${route}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+// The stub gateway's own control (it is not the panel): the gate uses it to COMPLETE the busy run.
+const STUB = async (route) => {
+  const r = await fetch(`${stubUrl}${route}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
 const JOBS = async () => (await (await fetch(`${panel.base}/api/jobs`)).json()).jobs || [];
@@ -552,6 +592,40 @@ try {
     is_str("…as already queued", queuedAgain.body?.code, "already_queued");
     is_count("…and still starts nothing", stub.seen.submitted.length - beforeSecond, 0);
 
+    // ---- 8. the queued re-ask drains when the run ends, and is NOT an answer to the question -----------------
+    section("8. the run ends: one turn, and the question stays a miss");
+    const runsBeforeDrain = stub.seen.submitted.length;
+    const ended = await STUB("/__finish-busy");
+    is_count("the stub completed the busy run", ended.status, 200);
+    const drained = await waitFor(() => stub.seen.submitted.length > runsBeforeDrain, {
+      timeoutMs: 60_000,
+      stepMs: 250,
+      what: "the queued re-ask's POST /v1/runs",
+    });
+    ok("the queued re-ask goes out when the run ends", Boolean(drained), `${stub.seen.submitted.length - runsBeforeDrain} run(s)`);
+    is_count("exactly one turn was started", stub.seen.submitted.length - runsBeforeDrain, 1);
+    const drainedSend = stub.seen.submitted[stub.seen.submitted.length - 1] || {};
+    ok("…into the SAME thread", String(drainedSend.session_id || "") === "th-busy", String(drainedSend.session_id || ""));
+    ok("…carrying the stored question", String(drainedSend.input || "").includes("Should the runner keep waiting on the reader?"));
+    // The turn the held record started says it is a RE-ASK, so the popup's own read never counts it as the reader
+    // answering the question it asked again.
+    const drainedJob = await waitFor(async () => {
+      const all = await JOBS();
+      return all.find((j) => String(j.prompt || "").includes("Should the runner keep waiting on the reader?") && j.origin) || false;
+    }, { timeoutMs: 20_000, stepMs: 250, what: "the drained turn's job record" });
+    is_str("the turn's origin is the clarify re-ask", drainedJob?.origin?.kind, "clarify-reask");
+    is_str("…naming the record it quotes", drainedJob?.origin?.clarifyKey, "clarify:t-busy:seed-37");
+    const stillMissed = await waitFor(async () => {
+      const item = (await HISTORY()).items.find((i) => i.seq === 37);
+      return item && item.state !== "replied" ? item : false;
+    }, { timeoutMs: 20_000, stepMs: 250, what: "the question still reading missed" });
+    is_str("the question is still a MISS, not 'answered in a reply'", stillMissed?.state, "closed");
+    const drainedRecord = await waitFor(async () => {
+      const item = (await HISTORY()).items.find((i) => i.seq === 37);
+      return item?.reask && item.reask.queued === false ? item.reask : false;
+    }, { timeoutMs: 20_000, stepMs: 250, what: "the queued record marked sent" });
+    ok("the record stops reading as queued once the turn exists", Boolean(drainedRecord?.sentAt), JSON.stringify(drainedRecord || null));
+
     await page.evaluate(() => document.querySelector("#banner")?.classList.add("hidden"));
     await page.waitForSelector('#clarify-pop .ch-row[data-seq="38"] button.ch-reask', { timeout: 20_000 });
     await page.click('#clarify-pop .ch-row[data-seq="38"] button.ch-reask');
@@ -561,7 +635,11 @@ try {
       what: "the dead-session refusal",
     });
     ok("a session the board no longer holds is refused plainly", Boolean(goneSaid) && /th-gone/.test(goneSaid), goneSaid || "(no banner)");
-    is_count("…and nothing was sent into it", stub.seen.submitted.length - beforeSecond, 0);
+    is_count(
+      "…and nothing was sent into it",
+      stub.seen.submitted.filter((s) => String(s.session_id || "") === "th-gone").length,
+      0,
+    );
 
     ok("no page error was raised by any of it", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
   });

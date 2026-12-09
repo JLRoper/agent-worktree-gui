@@ -23,6 +23,9 @@
 //   5. THE POPUP HOLDS THE TEXT AND SAYS SO. The shipped re-ask handler, driven against a stub page, pushes the
 //      route's text into the reply queue through `queueReply(thread, text, files)`, says queued, and names the
 //      running turn; the shipped row draws "queued" with that turn named.
+//   6. THE QUEUED TURN IS STILL A RE-ASK, NOT AN ANSWER. The entry carries the clarify record's origin, so the turn
+//      the drain starts is skipped by `readerReplies` and the question stays honestly missed - and the queue tells
+//      the store it went out (`sent`), or releases the record when the session is gone (`abandon`).
 //
 // Everything is the SHIPPED code: routes/clarify-history.js against the store in lib/clarify-history.js, the queue
 // functions sliced out of public/board/replies.js, and the popup's own `clarifyHistoryReask` and `chReaskHtml`
@@ -33,7 +36,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { ClarifyHistory, reaskText } from "../lib/clarify-history.js";
+import { ClarifyHistory, clarifyItems, readerReplies, reaskText } from "../lib/clarify-history.js";
 import { createClarifyHistoryRoutes } from "../routes/clarify-history.js";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -203,12 +206,24 @@ function grab(src, name) {
   return src.slice(start, end + 3);
 }
 const replies = ["public/app.js", "public/board/replies.js"].map(page).join("\n");
-const QUEUE_NAMES = ["queueReply", "postHeldReply", "heldIdFor", "replyQueued", "takeQueuedReply", "heldReplyBlocked", "markReplySent", "drainReplyQueue"];
+const QUEUE_NAMES = [
+  "queueReply",
+  "postHeldReply",
+  "heldIdFor",
+  "replyQueued",
+  "takeQueuedReply",
+  "heldReplyBlocked",
+  "markReplySent",
+  "drainReplyQueue",
+  // The clarify store's write-back when a QUEUED clarify re-ask leaves the queue (sent) or is taken back (abandon).
+  "clarifyReaskRecord",
+];
 const queueSource = QUEUE_NAMES.map((n) => grab(replies, n)).join("\n");
 
 function queueHarness({ busy = true } = {}) {
   const renders = [];
   const sent = [];
+  const clar = [];
   const ctx = {
     document: { querySelector: () => null },
     CSS: { escape: (s) => String(s) },
@@ -224,7 +239,10 @@ function queueHarness({ busy = true } = {}) {
     Promise,
     setTimeout,
     esc: (s) => String(s ?? ""),
-    apiFetch: async () => ({ ok: true, json: async () => ({ ok: true, reply: { id: "held-1" } }) }),
+    apiFetch: async (url, opts) => {
+      if (String(url).includes("/api/clarify/reask")) clar.push(JSON.parse(opts.body));
+      return { ok: true, json: async () => ({ ok: true, reply: { id: "held-1" } }) };
+    },
     renderConversation: (thread) => renders.push(thread),
     paintQueueWait: () => {},
     attachmentsFor: () => [],
@@ -235,23 +253,24 @@ function queueHarness({ busy = true } = {}) {
     threadBusy: () => ctx.__busy,
     childrenOut: () => false,
     queuedEditFor: () => null,
-    sendReply: async (thread, text) => {
-      sent.push({ thread, text });
-      return true;
+    sendReply: async (thread, text, files, opts = {}) => {
+      sent.push({ thread, text, origin: opts.origin || null, heldId: opts.heldId || null });
+      return ctx.__sendAnswer || true;
     },
     __busy: busy,
   };
   vm.createContext(ctx);
   vm.runInContext(queueSource, ctx);
-  return { ctx, sent, renders };
+  return { ctx, sent, renders, clar };
 }
 
 test("the queued text drains when the live run ends and starts exactly ONE turn", async () => {
   const h = queueHarness({ busy: true });
   const text = reaskText({ question: QUESTION, choices: CHOICES });
+  const origin = { kind: "clarify-reask", by: "reader", clarifyKey: KEY, seq: 1 };
 
-  // What the popup does with the route's answer: the same queueReply a typed next input uses.
-  h.ctx.queueReply(THREAD, text, []);
+  // What the popup does with the route's answer: the same queueReply a typed next input uses, carrying the record.
+  h.ctx.queueReply(THREAD, text, [], { origin });
   assert.deepEqual(Array.from(h.ctx.replyQueued(THREAD), (e) => e.text), [text], "one queued entry");
 
   // The live run is still turning: the drain takes nothing.
@@ -262,12 +281,93 @@ test("the queued text drains when the live run ends and starts exactly ONE turn"
   // The run ends. The drain starts the held entry, and the queue is empty afterwards.
   h.ctx.__busy = false;
   await h.ctx.drainReplyQueue(THREAD);
-  assert.deepEqual(h.sent, [{ thread: THREAD, text }], "exactly one turn starts, carrying the re-ask");
+  assert.deepEqual(h.sent, [{ thread: THREAD, text, origin, heldId: "held-1" }], "exactly one turn starts, carrying the re-ask and its record");
   assert.equal(h.ctx.replyQueued(THREAD).length, 0, "the entry left the queue when its turn existed");
+  // The clarify record stops reading as queued: the drain told the store the message went out.
+  assert.deepEqual(h.clar, [{ action: "sent", key: KEY, seq: 1 }], "one `sent` write-back, naming the record");
 
   // A second drain (one per job event) cannot start it again.
   await h.ctx.drainReplyQueue(THREAD);
   assert.equal(h.sent.length, 1, "still exactly one turn");
+});
+
+test("a queued entry whose session is gone releases its clarify record instead of sending", async () => {
+  const h = queueHarness({ busy: true });
+  const origin = { kind: "clarify-reask", by: "reader", clarifyKey: KEY, seq: 1 };
+  h.ctx.queueReply(THREAD, "the body", [], { origin });
+  h.ctx.__busy = false;
+  h.ctx.__sendAnswer = "gone";
+  await h.ctx.drainReplyQueue(THREAD);
+  assert.equal(h.ctx.replyQueued(THREAD).length, 0, "the entry comes off, because no session will ever take it");
+  assert.deepEqual(h.clar, [{ action: "abandon", key: KEY, seq: 1 }], "and the clarify record is released with it");
+});
+
+test("a clarify-reask turn is never counted as the reader answering the question", () => {
+  // The defect the queued path reintroduced: a plain reply turn (origin held-reply) on the asking thread softens the
+  // missed row into "answered in a reply", pointing at the very turn that asked the question again. The queued press
+  // names itself `clarify-reask`, and readerReplies skips exactly that kind.
+  const at = Date.UTC(2026, 11, 9, 10);
+  const store = new ClarifyHistory({ file: null });
+  store.ask({
+    key: KEY,
+    jobId: "j1",
+    thread: THREAD,
+    agent: "an agent",
+    question: QUESTION,
+    choices: CHOICES,
+    askedAt: new Date(at).toISOString(),
+  });
+  store.closed(KEY, { why: "timed out", at: new Date(at + 60_000).toISOString() });
+  const text = reaskText(store.find(KEY));
+  const plain = { id: "j2", thread: THREAD, reply: true, startedAt: new Date(at + 120_000).toISOString(), origin: { kind: "held-reply", by: "reader" }, prompt: text };
+  const reask = { ...plain, origin: { kind: "clarify-reask", by: "reader", clarifyKey: KEY, seq: 1 } };
+  const softened = clarifyItems(store.list().entries, { replies: readerReplies([plain]) });
+  assert.equal(softened[0].state, "replied", "a plain held reply WOULD flip the row (the defect this pins)");
+  const kept = clarifyItems(store.list().entries, { replies: readerReplies([reask]) });
+  assert.equal(kept[0].state, "closed", "the re-ask's own turn leaves the question honestly missed");
+  assert.equal(kept[0].reply, undefined, "and points at no answer turn");
+});
+
+test("the queue's two write-backs: `sent` ends the queued record, `abandon` releases it and the press is fresh", async () => {
+  // The drain started the turn: the record stops reading queued, and a second press is the ordinary already-re-asked.
+  const sentHarness = harness({ busy: () => LIVE });
+  try {
+    assert.equal((await sentHarness.call()).status, 202);
+    const sent = await sentHarness.call({ seq: 1, action: "sent" });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.equal(sent.body.ok, true);
+    assert.equal(sent.body.sent, true);
+    const rec = sentHarness.store.find(KEY).reask;
+    assert.equal(rec.queued, false, "the record no longer claims a queue");
+    assert.ok(rec.sentAt, "and carries the moment the queue drained it");
+    const again = await sentHarness.call();
+    assert.equal(again.status, 409);
+    assert.equal(again.body.code, "already_reasked", "a sent re-ask is not still queued");
+    assert.equal(sentHarness.sent.length, 0, "the write-back starts nothing");
+  } finally {
+    sentHarness.done();
+  }
+
+  // The reader took the entry back: the record is released, and the next press (thread free) sends normally.
+  let busy = true;
+  const abandoned = harness({ busy: () => (busy ? LIVE : { held: false }) });
+  try {
+    assert.equal((await abandoned.call()).status, 202);
+    const out = await abandoned.call({ seq: 1, action: "abandon" });
+    assert.equal(out.status, 200, JSON.stringify(out.body));
+    assert.equal(out.body.released, true);
+    assert.equal(abandoned.store.find(KEY).reask, undefined, "the queued record is gone");
+    const idle = await abandoned.call({ seq: 1, action: "abandon" });
+    assert.equal(idle.status, 200, "the write-back is idempotent");
+    assert.equal(idle.body.released, false);
+    busy = false;
+    const fresh = await abandoned.call();
+    assert.equal(fresh.status, 202, JSON.stringify(fresh.body));
+    assert.equal(fresh.body.queued, undefined, "a free thread sends at once - the queued branch is for a live one");
+    assert.equal(abandoned.sent.length, 1, "and the released button sent normally");
+  } finally {
+    abandoned.done();
+  }
 });
 
 // ---- 5, the popup's press --------------------------------------------------------------------------------------
@@ -294,7 +394,7 @@ test("the popup's press queues the route's text through queueReply and says queu
       status: 202,
       json: async () => ({ ok: true, queued: true, thread: THREAD, text: "RE-ASK BODY", running: [{ id: "job-live", status: "running" }] }),
     }),
-    window: { WMApp: { replies: { queueReply: (thread, text, files) => queued.push({ thread, text, files }) } } },
+    window: { WMApp: { replies: { queueReply: (thread, text, files, opts) => queued.push({ thread, text, files, origin: opts?.origin || null }) } } },
     showNote: (line) => notes.push(line),
     showBanner: (line) => banners.push(line),
     clarifyHistoryFetch: () => fetches.push(1),
@@ -318,8 +418,8 @@ test("the popup's press queues the route's text through queueReply and says queu
   assert.equal(ok, true, "the press reports the re-ask is held");
   assert.deepEqual(
     JSON.parse(JSON.stringify(queued)),
-    [{ thread: THREAD, text: "RE-ASK BODY", files: [] }],
-    "the route's text went into the thread's queue through queueReply",
+    [{ thread: THREAD, text: "RE-ASK BODY", files: [], origin: { kind: "clarify-reask", by: "reader", clarifyKey: KEY, seq: 1 } }],
+    "the route's text went into the thread's queue through queueReply, carrying the record it quotes",
   );
   assert.equal(banners.length, 0, "a queued press is not a refusal");
   assert.equal(notes.length, 1);
