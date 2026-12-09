@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Row 1078 - the clarify card's shape - 2026-12-09</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1100px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  figure{ margin:18px 0; }
+  figure img{ max-width:100%; border:1px solid var(--rule); border-radius:8px; display:block; }
+  figcaption{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1078 - a clarify card the reader can get through, and always something to press</h1>
+<p class="sub">agent-worktree-gui, measured at <code>b3323779</code> (package.json 2.20.2) on 2026-12-09 and landed as 2.20.3, in the turnover tree <code>20261209_0151_KEY-741984_clarifyCardShape</code>. The page is frozen at the version it measured; a later main is a new page.</p>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>question body in the reader's screenshot, repeated dozens of times</span></div>
+  <div class="card"><b>0</b><span>clickable choices on that card</span></div>
+  <div class="card"><b>8000</b><span>characters the panel stores of one question (lib/clarify-body.js)</span></div>
+  <div class="card"><b>800</b><span>characters before the card bounds the body (public/app.js)</span></div>
+  <div class="card"><b>4</b><span>directions the shape check counts, and never enforces</span></div>
+</div>
+
+<h2>1. Research: how a clarify reaches the panel, and what it draws</h2>
+
+<h3>1.1 The arrival</h3>
+<p>The gateway's <code>clarify</code> tool parks the run and publishes a <code>clarify.request</code> on the run's SSE stream. The panel's single seam is <code>lib/jobs.js:5354</code>: it reads the window (<code>timeout_s</code> or the panel's resolution of the gateway config), bounds the body to 8000 characters with <code>boundQuestion</code> (<code>lib/jobs.js:5394</code>, <code>lib/clarify-body.js:24</code>), stores the run's <code>choices</code> verbatim (<code>lib/jobs.js:5408</code>), and annotates the four-direction verdict with <code>checkChoices</code> (<code>lib/jobs.js:5415</code>). The answer goes back on <code>POST /v1/runs/{id}/clarify</code> through <code>Jobs.answerQuestion</code> (<code>lib/jobs/control.js:247</code>). The tool takes <code>choices</code>; a run that passes none is asking for free text, and the gateway has no idea the card has nothing to press.</p>
+
+<h3>1.2 What the live card draws today</h3>
+<p><code>public/app.js:2548</code> <code>questionPrompt</code> draws the card. With no choices it still draws the textarea (<code>public/app.js:2609</code>) but its placeholder reads "or type your own answer" and the note reads "type your answer - Enter sends, Shift+Enter adds a line" (<code>public/app.js:2606</code>). There is no label saying the box IS the answer, so a card with no buttons looks like a card that failed to load its buttons. A body over 800 characters is drawn in a 260px scroll box with a character count and a "Show the rest" control (<code>public/app.js:2645</code> to <code>:2657</code>, CSS <code>public/console-turns.css:247</code>). Nothing collapses repeated text: 30 copies of one sentence are 30 copies in the box and 30 copies behind the control. The stored text is not altered, but the view is the same wall the run raised.</p>
+
+<h3>1.3 What the popup draws today</h3>
+<p><code>public/clarify-history.js:238</code> draws one row per question. Each row's question goes through <code>C.questionLine(entry)</code> (<code>public/core/clarify-history.js:113</code>), which folds it to one line of at most 400 characters, so the popup's row is already a summary; its choices are chips from <code>chChoicesHtml</code> (<code>public/clarify-history.js:296</code>), and a card with no choices is drawn as one grey chip reading "a written answer" (<code>public/clarify-history.js:303</code>). The popup is answerable when the same prompt is open on a live job, and the turn's card stays the surface that carries the box.</p>
+
+<h3>1.4 lib/clarify-body.js and lib/clarify-shape.js</h3>
+<p><code>lib/clarify-body.js</code> owns one number, <code>QUESTION_TEXT_CAP = ASK_TEXT_CAP = 8000</code>, and two counts: what the run raised and what the bound dropped (<code>questionChars</code>, <code>questionCut</code>). It never edits the run's own text, and every surface can name the cut with <code>questionCutLine</code>. <code>lib/clarify-shape.js</code> is a pure classifier: four kinds (<code>Finish</code>, <code>Deeper</code>, <code>Route</code>, <code>Ask</code>), duplicates, missing kinds, and whether the recommended choice is first. Its header says the hard rule out loud: it "never blocks, refuses or delays a card" because "a card that cannot be raised strands the run that is parked on it" (<code>lib/clarify-shape.js:9</code> to <code>:12</code>).</p>
+
+<h3>1.5 The half-built lift</h3>
+<p><code>lib/clarify-numbered-choices.js</code> is untracked in the primary checkout (4251 bytes, written 2026-12-08 22:07) and is a pure read: a prompt that ENDS in a numbered run starting at 1, counting up, at most 10 options, each under 240 characters, becomes <code>{head, options}</code>. Its header names the defect it exists for: a choice-less wait is free text, so the room's next message - often one meant for Hermes - is filed as the answer. The primary checkout's stash also holds the wiring it was written against (<code>lib/jobs.js</code> <code>waitsOf</code>, one hunk in <code>test/element-assist.test.js</code>): the list is lifted only when the question carries no choices, the prompt becomes <code>lifted.head</code>, and each option is lettered with <code>WAIT_LETTERS</code> so the room's "B" sends that option's own words. Neither the module nor the wiring is on main, and the card has never read the lift.</p>
+
+<h3>1.6 The enforcement gap the reader added while this run was live</h3>
+<p>Nothing on the panel refuses a bad clarify shape today. A 4000-word question with no choices is stored, drawn and answered exactly like a four-direction card; the shape test asserts that behaviour on purpose (<code>test/clarify-shape.test.js:4</code> to <code>:7</code>). The reader's amendment reverses that for the asking agent: a body over 500 words or fewer than four clickable choices is bounced back once with the exact fix ("keep it under 500 words and pass four options"), and the second bad attempt must still raise, with a visible warning, so a parked run is never stranded.</p>
+
+<h2>2. What changed</h2>
+<p>Four parts, each with its own tests. The stored question is never edited by any of them: the panel still keeps the run's text (bounded at 8000 characters by <code>lib/clarify-body.js</code>) and every view is a read of it.</p>
+
+<h3>(a) A folded body with an explicit expand</h3>
+<p><code>public/core/clarify-body-view.js</code> is new and is a view only: it splits the body into lines, folds a run of identical consecutive lines to one plus a count, folds a repeated sentence inside one line the same way, and plans the first three blocks with the rest behind the card's control. <code>questionPrompt</code> (<code>public/app.js:2680</code>) draws the squeezed half and the stored half in the same DOM, one hidden, and the control swaps <code>hidden</code> rather than re-rendering: opening it shows the text byte for byte, 30 copies and all. The bar names both numbers ("13,379 characters · 29 repeats collapsed"). A body with no repeat and under 800 characters draws exactly as it did before: no bar, no class, no change (<code>test/clarify-question-bound.test.js</code> still passes every one of its markup assertions).</p>
+
+<h3>(b) A numbered list becomes the options</h3>
+<p><code>lib/clarify-numbered-choices.js</code> is now tracked, with the same pure read it was written with: a prompt that ends in a numbered run starting at 1, counting up, at most 10 options, each under 240 characters, becomes <code>{head, options}</code>. The seam (<code>lib/jobs.js:5430</code>) runs it once for a clarify that carries no choices and stores <code>lifted</code> with the room's <code>WAIT_LETTERS</code>; the card draws one lettered button per option (<code>public/app.js</code>, <code>.tq-choice.is-lifted</code> plus <code>.tq-letter</code>), and <code>waitsOf</code> (<code>lib/jobs.js:781</code>) letters the same options for the room. A card that passed its own choices is never second-guessed, and a multi-select question keeps its free-text shape.</p>
+
+<h3>(c) Free text that says so</h3>
+<p>A card with no choices and no liftable list opens with a visible label above the box ("no choices were offered on this card: type your answer below, then press Send answer"), a 3-row box whose placeholder is "type your answer", and an <code>aria-label</code> that says the same. The label is a div, not a placeholder: a placeholder disappears the moment the reader types, and the reader's complaint was that the box looked like the alternative to buttons that never arrived.</p>
+
+<h3>(d) The shape gate (the reader's amendment)</h3>
+<p><code>lib/clarify-shape.js</code> gains <code>checkAsk</code>: over 500 words, or fewer than four clickable choices (real choices, else the lifted options), is a bad ask. At the seam, a bad FIRST ask is bounced back to the asking agent through the same endpoint an answer takes (<code>Jobs.bounceClarify</code>, <code>lib/jobs/control.js</code>) with one line naming the fix: "clarify refused: ... Keep it under 500 words and pass 4 options as choices, then ask again." No card and no history row are written. The marker <code>j.clarifyShapeBounce</code> is written before the POST, so a replayed event cannot spend a second bounce. A second bad ask is raised anyway and carries <code>shape.warning</code>, which the card draws on its own red row, and the history keeps it. A bounce that cannot be delivered raises the card with the warning instead: a parked run is never stranded. The gate is a panel policy (<code>server.js</code> sets <code>clarifyShape: true</code>); a bare <code>Jobs</code> in a test keeps the old behaviour.</p>
+<p>The preamble (<code>lib/assistant/briefing.js</code>) gains the asking-agent rule in three sentences: four sentences at most, pass the options as <code>choices</code> (four directions, recommended first), never paste the gateway note into the question body, and a bad ask is bounced once.</p>
+
+<h2>3. The browser gate</h2>
+<p><code>npm run verify:clarify-cards</code> (<code>tools/verify-clarify-cards.mjs</code>) seeds the three records the reader named, in one project and one thread, against a stub gateway that answers the run read so the cards stay live. 26 checks, 0 failed:</p>
+<ul>
+  <li><b>the wall</b> - one copy of the sentence in the folded half, 30 copies in the stored half and hidden, the badge <code>x 30</code>, the bar reading "13,379 characters · 29 repeats collapsed", "Show the rest" present, and the card fitting its pane with no horizontal overflow. Opening it shows 30 copies, "Show less", and folds back.</li>
+  <li><b>the numbered list</b> - the head is the question, the list is not also a paragraph, three lifted buttons with the letters A, B, C, all enabled, the no-preference answer last, and no free-text label. A press on B sends "Add the ignore rule" to the gateway verbatim.</li>
+  <li><b>the real choices</b> - four buttons, no lift marker, no free-text label, no fold control; a press sends "Deeper: build the seam check" verbatim.</li>
+</ul>
+<figure><img src="assets/clarify-card-shape/card-wall.png" alt="The wall card folded to one copy with an x 30 badge"><figcaption>The wall: one copy, the count, the labelled free-text box, and the control for the stored text.</figcaption></figure>
+<figure><img src="assets/clarify-card-shape/card-wall-open.png" alt="The wall card expanded to the stored text"><figcaption>Expanded: the stored text, every copy, byte for byte and selectable.</figcaption></figure>
+<figure><img src="assets/clarify-card-shape/card-lifted.png" alt="The numbered list lifted to lettered buttons"><figcaption>The numbered list lifted to A, B, C, with the head as the question.</figcaption></figure>
+<figure><img src="assets/clarify-card-shape/card-choices.png" alt="A short card with four real choices"><figcaption>A card with real choices: untouched, no fold, no lift, no free-text label.</figcaption></figure>
+<p>The shape gate is proved in <code>test/clarify-shape-gate.test.js</code> (7 tests): an over-500-word ask bounces once with the error text and no card; a two-choice ask bounces; the second bad attempt raises with the warning and sends no second bounce; a good ask passes untouched; a bounce that cannot be delivered still raises; with the gate off a two-choice card is raised as before. The panel's own card tests (<code>test/clarify-body-view.test.js</code>, 10 tests) prove the fold, the expand halves, the lift markup and the free-text label; <code>test/clarify-numbered-choices.test.js</code> (7 tests) proves the read and the room's letters.</p>
+<p>What was run: the clarify set <code>node --test test/clarify-*.test.js test/assistant-preamble.test.js</code> (314 tests, 314 pass), the briefing set (15 pass), <code>npm run verify:row-chips</code> (101 checks, 0 failed), and the older <code>verify:clarify-shape</code> gate (39/39, its two-choice card now bounced once and re-raised with the warning, which is the amendment working on a real run).</p>
+
+<h2>4. The landing</h2>
+<p class="muted">Filled in after the pull request merges.</p>
+
+<footer>Report for queue row 1078, agent-worktree-gui. The question text in every capture is fixture text written for this gate; no gateway note is copied into it.</footer>
+</main>
+</body>
+</html>
