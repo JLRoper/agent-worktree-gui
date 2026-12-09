@@ -316,14 +316,39 @@ test("a SPAWN FROM main records main as the cut parent, and origin/main is recor
   assert.match(p.gw.posts.at(-1)?.input || "", /merge it into `feature\/roll-up` LOCALLY/);
 });
 
-// ---- 4b: a sha names no branch, so a SPAWN may not pin one ----
-test("a SPAWN FROM a commit sha is refused by name with its two remedies, and nothing is cut", async (t) => {
+// ---- 4b: a sha a branch carries is a cut point; a sha no branch carries is refused ----
+test("a SPAWN FROM a commit sha cuts at that commit and records the branch that carries it", async (t) => {
   const p = await panel(t);
+  const job = await p.assistant.startSpawn(
+    { target: "demo", project: "demo", from: p.repo.rollUpSha, kind: "research", prompt: "cut from a commit on the roll-up" },
+    { source: "assistant" },
+  );
+  assert.ok(job?.id, "the cut started a run");
+  assert.equal(p.repo.inDir(job.cwd, "rev-parse", "HEAD"), p.repo.rollUpSha, "the tree stands at the commit the line named");
+  const stored = p.recordOf(job);
+  assert.equal(stored.parent, "feature/roll-up", "the branch git says carries the commit is the parent the chart hangs it under");
+  assert.equal(stored.parentSha, p.repo.rollUpSha, "the pin is the parent's commit");
+  assert.equal(job.origin?.fromRef, p.repo.rollUpSha, "the origin still names what the line asked for");
+});
+
+test("a SPAWN FROM a commit NO branch carries is refused by name with its two remedies, and nothing is cut", async (t) => {
+  const p = await panel(t);
+  // A commit made on a detached HEAD: it exists in the object database and no branch contains it, which is the one
+  // shape a pin cannot be given a parent record for.
+  p.repo.git("checkout", "-q", "--detach", p.repo.mainSha);
+  writeFileSync(path.join(p.repo.tree, "loose.md"), "a commit on no branch\n");
+  p.repo.git("add", "-A");
+  p.repo.git("commit", "-q", "-m", "loose work");
+  const loose = p.repo.git("rev-parse", "HEAD");
+  p.repo.git("checkout", "-q", "main");
+  assert.notEqual(loose, p.repo.mainSha, "the fixture makes a commit main does not carry");
   const before = p.trees();
+  const jobsBefore = p.jobs.jobs.size;
   await assert.rejects(
-    () => p.assistant.startSpawn({ target: "demo", project: "demo", from: p.repo.rollUpSha, kind: "research", prompt: "cut from a commit" }, { source: "assistant" }),
+    () => p.assistant.startSpawn({ target: "demo", project: "demo", from: loose, kind: "research", prompt: "cut from a commit on no branch" }, { source: "assistant" }),
     (e) => {
-      assert.match(e.message, /names a commit, not a branch/, "the refusal says what a sha is not");
+      assert.equal(e.code, "from-commit");
+      assert.match(e.message, /names a commit no branch carries/, "the refusal says what the sha lacks");
       assert.match(e.message, /Name the BRANCH/, "and offers the branch");
       assert.match(e.message, /REMOTE that carries it/, "and the remote");
       assert.doesNotMatch(e.message, /is not a ref/, "the sha resolved; the refusal is about the shape");
@@ -332,6 +357,7 @@ test("a SPAWN FROM a commit sha is refused by name with its two remedies, and no
   );
   assert.equal(p.gw.posts.length, 0, "the gateway was never asked");
   assert.deepEqual(p.trees(), before, "nothing was cut");
+  assert.equal(p.jobs.jobs.size, jobsBefore, "and no job record was left behind");
 });
 
 // ---- 5: a ref that names nothing ----------------------------------------------------------------------------------
@@ -350,13 +376,20 @@ test("a FROM that resolves to nothing refuses the line, cuts nothing and posts n
   assert.deepEqual(p.trees(), before, "nothing was cut");
 
   // Through the harvest the refusal is written down, which is the only way the assistant finds out its line did not
-  // run: the debt is settled failed and the reason names the line and the ref.
+  // run: a policy refusal is a CARD with the cut's own sentence and remedy (lib/assistant.js `raiseSpawnRefusalCard`),
+  // never the generic failed-spawn bucket - the reader's card says "nothing was cut: no tree, no job and no thread
+  // exist for this line", and a line the spawner refused before making a job is exactly that.
   await p.assistant.harvest(turn("turn-bad-from", "SPAWN KIND research FROM no/such-branch demo | cut from a branch nobody has"));
-  const failed = p.assistant.journal.filter((e) => e.kind === "spawn-failed");
-  assert.equal(failed.length, 1, `one refusal, one journal line: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
-  assert.match(failed[0].text, /SPAWN FROM no\/such-branch demo/);
-  assert.doesNotMatch(failed[0].text, /states no KIND/, "the line was read; its ref was the problem");
-  assert.match(failed[0].text, /is not a ref in/);
+  const refused = p.assistant.journal.filter((e) => e.kind === "spawn-refused");
+  assert.ok(refused.length >= 1, `the refusal is journalled by name: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
+  assert.match(refused.at(-1).text, /SPAWN FROM no\/such-branch demo/);
+  assert.match(refused.at(-1).text, /is not a ref in/);
+  assert.doesNotMatch(refused.at(-1).text, /states no KIND/, "the line was read; its ref was the problem");
+  const card = p.assistant.alerts.find((a) => a.rule === "spawn-refused" && a.status === "open");
+  assert.ok(card, "the author has a card naming the refusal and its fix");
+  assert.match(card.detail, /is not a ref in/, "the card carries the cut's own sentence");
+  assert.match(card.detail, /write instead: SPAWN/, "and a rewritten line to write");
+  assert.equal(p.assistant.journal.filter((e) => e.kind === "spawn-failed").length, 0, "a named refusal is not the generic failed bucket");
   assert.equal(p.spawns().length, 0, "the line produced no run");
   assert.deepEqual(p.trees(), before, "and no tree");
   assert.equal(p.assistant.spawnIntents.find((x) => x.turnId === "turn-bad-from")?.outcome, "failed", "the debt is settled, not left owed");
