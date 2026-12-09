@@ -170,7 +170,7 @@ export function createSettingsRoutes({
         await readSkillsIndexCached({
           home: hermesHome(),
           projects: registry.projects.map((p) => ({ name: p.name, path: p.path })),
-          gateway: { url: jobs.api.url, key: jobs.api.key },
+          gateway: jobs.panelDoor(),
         }),
       );
       return true;
@@ -192,7 +192,7 @@ export function createSettingsRoutes({
           // which is the checkout's file and is what a PANEL_CONFIG sandbox used to have reported back to it.
           panelConfigPath: CONFIG_PATH,
           modulePath: path.join(HERE, "lib", "remote-writes.js"),
-          gateway: { url: jobs.api.url, key: jobs.api.key },
+          gateway: jobs.panelDoor(),
         }),
       );
       return true;
@@ -234,7 +234,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/approvals" && req.method === "GET") {
-      sendJson(res, 200, approvalState({ gatewayUrl: jobs.api.url }));
+      sendJson(res, 200, approvalState({ gatewayUrl: jobs.panelDoor().url }));
       return true;
     }
 
@@ -244,7 +244,7 @@ export function createSettingsRoutes({
         return true;
       }
       const body = await readBody(req);
-      const state = approvalState({ gatewayUrl: jobs.api.url });
+      const state = approvalState({ gatewayUrl: jobs.panelDoor().url });
       if (!state.editable) {
         sendJson(res, 409, { ...state, error: state.reason || "not editable" });
         return true;
@@ -265,7 +265,7 @@ export function createSettingsRoutes({
       }
       log(`approvals.timeout = ${seconds}s written to ${state.configPath}`);
       sendJson(res, 200, {
-        ...approvalState({ gatewayUrl: jobs.api.url }),
+        ...approvalState({ gatewayUrl: jobs.panelDoor().url }),
         written: true,
         // Hermes re-reads config.yaml when the file signature changes and reads this per request,
         // so the next prompt uses the new window without restarting the gateway.
