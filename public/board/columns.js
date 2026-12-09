@@ -17,6 +17,9 @@
 //   the grips               colDrag and installColumnGrips: the grip on each header edge. The drag
 //                           itself (beginColumnDrag, dragColumn, endColumnDrag) stays in app.js; it
 //                           reads the same `colDrag` binding, which is page-wide either way.
+//   the header's pin         stickPortOf, applyStickOffset and the top bar cache: the distance the
+//                           table header sticks at, measured from the scrollport it scrolls in rather
+//                           than written as a constant in board-table.css (see applyStickOffset).
 //
 // WHAT IT REACHES OUT FOR (by name, at call time, exactly as before the move)
 //
@@ -263,6 +266,107 @@ function columnSignature(tbody) {
   return `${rows}:${text}:${chips}`;
 }
 
+// ---- where the table header pins ---------------------------------------------------------------
+// The header is `position: sticky` (public/board-table.css), and its offset used to be the constant
+// 57px - the top bar's height when the top bar was the only thing above the chart. It is not: the
+// card's head sits between the two (the title line and its chips, the shas, the host / rules /
+// turnover / gate / landing / board / cleanup line), it wraps at the reader's width, and bars open
+// under it. A constant that lands inside that head does not pin the header under anything: it pushes
+// it DOWN into the chart, over the first worktree row, which is the row the reader is about to press.
+//
+// So the offset is measured, and it is measured against the scrollport the header actually sticks
+// in, which is not always the page:
+//
+//   the card's own sideways scroller   While the card is narrower than the columns' floors the
+//                                      wrapper (`.wt-scroll.is-scroll`) is a scroll container, and
+//                                      it is the one the header sticks in. Its top IS the head's
+//                                      bottom, so the header's offset there is 0 - and the head
+//                                      itself must not pin, or it would cover the chart's own
+//                                      scroller with no column labels under it.
+//   the page                           Otherwise `main` is not a scroll container at all
+//                                      (public/board-table.css: a scroller there made every
+//                                      `sticky` inside it inert, the header included) and the
+//                                      viewport is the scrollport. The card's head pins under the
+//                                      top bar, so the header pins at the top bar plus the head's
+//                                      real height: 0 + head with no top bar, bar + head otherwise.
+//
+// That is why the head's height is written to the card as `--head1-h` / `--proj-head-h` and the top
+// bar's to the page as `--board-top`: board-table.css reads those for the pinned head, and
+// `--thead-stick-top` for the header. A wrapped chip strip, a collapsed card, a hidden column that
+// changes the floors and an opened bar all move the height, so all three follow it with no second
+// number to keep. `min()` against the table's own distance from the scrollport's top is a floor, not
+// a number: it keeps a header from ever being pushed BELOW its own place in the layout.
+//
+// THE ELEMENT MEASURED IS THE TABLE, NOT THE HEADER CELLS. A `th` can already be shifted by its own
+// stick when this runs, so measuring it would measure the offset we are here to correct; the table
+// is never sticky and its rect is always the layout's own.
+let stickBarCache = null;
+const stickTables = new Set();
+
+function stickPortOf(table) {
+  // The nearest ancestor that is a scroll container, which is exactly the one the browser picks for
+  // `sticky`: overflow on either axis makes both axes a scrollport.
+  for (let n = table.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (cs.overflowX !== "visible" || cs.overflowY !== "visible") return n;
+  }
+  return null;
+}
+
+function applyStickOffset(table) {
+  if (!table || !table.isConnected) return;
+  const sec = table.closest("section.project");
+  const heads = sec ? [...sec.querySelectorAll(":scope > .project-head")] : [];
+  const headH = heads.reduce((sum, h) => sum + h.getBoundingClientRect().height, 0);
+  if (!stickBarCache || !stickBarCache.isConnected) stickBarCache = document.querySelector(".topbar");
+  const barH = stickBarCache ? stickBarCache.getBoundingClientRect().height : 0;
+  const port = stickPortOf(table);
+  const inWrap = port === table.parentElement;
+  let top = 0;
+  if (!inWrap) {
+    // Page coordinates on both sides: the page's own scroll moves the two rects together in the
+    // viewport, and a difference taken there would follow the reader instead of the layout.
+    const portTop = port ? port.getBoundingClientRect().top + window.scrollY + (parseFloat(getComputedStyle(port).borderTopWidth) || 0) : 0;
+    const natural = table.getBoundingClientRect().top + window.scrollY - portTop;
+    top = Math.max(0, Math.round(Math.min(barH + headH, natural)));
+  }
+  const want = `${top}px`;
+  if (table.style.getPropertyValue("--thead-stick-top") !== want) table.style.setProperty("--thead-stick-top", want);
+  const boardTop = `${Math.round(barH)}px`;
+  const root = document.documentElement;
+  if (root.style.getPropertyValue("--board-top") !== boardTop) root.style.setProperty("--board-top", boardTop);
+  if (sec) {
+    const h1 = `${heads.length ? heads[0].getBoundingClientRect().height.toFixed(1) : 0}px`;
+    const hAll = `${headH.toFixed(1)}px`;
+    if (sec.style.getPropertyValue("--head1-h") !== h1) sec.style.setProperty("--head1-h", h1);
+    if (sec.style.getPropertyValue("--proj-head-h") !== hAll) sec.style.setProperty("--proj-head-h", hAll);
+    // The head, and the bars under it, decide every number above. They change when a chip strip wraps or a bar
+    // opens, which is not a row repaint, so they are watched rather than waited for.
+    const obs = stickObserver();
+    if (obs) {
+      for (const el of heads) obs.observe(el);
+      const bars = sec.querySelector(":scope > .proj-bars");
+      if (bars) obs.observe(bars);
+    }
+  }
+  stickTables.add(table);
+}
+
+// One observer for the page, not one per card: a head that changes size is a head whose height the
+// header's offset has to follow, and this is the only path that hears about it. Built on first use,
+// not at load: the page's module harnesses load this file in a vm with no ResizeObserver in it.
+let stickObs = null;
+
+function stickObserver() {
+  if (!stickObs && typeof ResizeObserver !== "undefined") {
+    stickObs = new ResizeObserver(() => {
+      for (const t of stickTables) if (t.isConnected) applyStickOffset(t);
+      for (const t of [...stickTables]) if (!t.isConnected) stickTables.delete(t);
+    });
+  }
+  return stickObs;
+}
+
 function fitColumns(table) {
   // A scan landing mid-drag must not fight the pointer for the pair being sized.
   if (colDrag) return;
@@ -279,6 +383,10 @@ function fitColumns(table) {
   // Applied BEFORE the "nothing changed" return below: whether the chart scrolls is not a fact about the rows, and
   // a phone rotating changes the answer with every cell staying exactly as it was.
   applyFitMode(table, fit);
+  // After the mode, because `is-scroll` is what decides which element the header sticks in, and before the
+  // "nothing changed" return, because a width-only change (a rail drag, a window resize) moves the head's height
+  // with every cell exactly as it was.
+  applyStickOffset(table);
   const sig = columnSignature(tbody);
   if (columnSigs.get(table) === sig && ths[0].style.width) return;
   columnSigs.set(table, sig);

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The chart's header pins under the card's head, measured, not 57px</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1115; --panel:#161b22; --line:#2b3644; --text:#e6edf3; --dim:#9aa6b2; --dimmer:#66717f; --green:#7ee787; --amber:#ffd479; --blue:#79b8ff; --red:#ff9b9b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:32px 24px 64px; }
+  h1 { font-size:26px; line-height:1.2; margin:0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font-size:13px; margin:22px 0 8px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  p { margin:8px 0; }
+  .sub { color:var(--dim); font-size:13px; margin:0 0 18px; }
+  .kicker { color:var(--amber); font:11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; }
+  .tl { border:1px solid var(--line); border-left:3px solid var(--green); background:var(--panel); border-radius:8px; padding:14px 16px; margin:18px 0 6px; }
+  .tl p { margin:5px 0; }
+  code, .mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.5px; }
+  code { color:#c9d1d9; background:#1d242e; border:1px solid #2b3644; border-radius:4px; padding:1px 5px; }
+  pre { background:#12171f; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; margin:10px 0; }
+  pre code { background:none; border:0; padding:0; color:#d7e2ee; }
+  .add { color:var(--green); } .del { color:var(--red); } .mut { color:var(--dimmer); }
+  table { width:100%; border-collapse:collapse; margin:10px 0 6px; font-size:13px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid #232b36; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+  td.num, th.num { text-align:right; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  .bad { color:var(--red); font-weight:600; }
+  .good { color:var(--green); font-weight:600; }
+  .note { color:var(--dim); font-size:12.5px; }
+  figure { margin:16px 0 22px; }
+  figure img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; background:#0f1115; }
+  figcaption { color:var(--dim); font-size:12px; margin-top:7px; }
+  ul { margin:8px 0; padding-left:20px; }
+  li { margin:4px 0; }
+  footer { margin-top:38px; padding-top:14px; border-top:1px solid var(--line); color:var(--dimmer); font-size:11.5px; }
+  a { color:var(--blue); }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">agent-worktree-gui &middot; row 1059 &middot; measured 2026-12-09 on 2.17.4 (ad61c8c4)</div>
+  <h1>The chart's header pins under the card's head, measured, not 57px</h1>
+  <p class="sub">Base measured: 2.17.4 at <span class="mono">ad61c8c4</span>, at 1440 and at the reader's width (1005 CSS px, the attachment's 2010 px at 2x). This page lands above 2.17.4 as <span class="mono">2.17.5</span>.</p>
+
+  <div class="tl">
+    <p><strong>The header was not 30px too high, it was 57px inside the chart.</strong> At the reader's width the card is narrower than the columns' floors, so the chart scrolls inside its own wrapper (<span class="mono">.wt-scroll.is-scroll</span>). That wrapper is then the scrollport the header's <span class="mono">top</span> is measured from, and its top is already the card head's bottom. <span class="mono">top: 57px</span> therefore pinned the header 57px into the table: the first row was clipped by 9.5px at every scroll position, including page top.</p>
+    <p><strong>On the wide board the same 57px did nothing at all.</strong> <span class="mono">main</span> carried <span class="mono">overflow-x: auto</span>, which makes it a scrollport that never scrolls, and <span class="mono">sticky</span> inside one is inert: measured at 1440, the header simply scrolled away (its top fell 1:1 with the page, from 189.2 to -499.8).</p>
+    <p><strong>The offset is now measured, per card, per scrollport.</strong> <span class="mono">public/board/columns.js</span> writes <span class="mono">--thead-stick-top</span> on every fit: 0 inside the card's own scroller, and top bar + the card head's real height when the page scrolls. The card also carries its head heights as <span class="mono">--head1-h</span> / <span class="mono">--proj-head-h</span> and the top bar's as <span class="mono">--board-top</span>, so a wrapped chip strip, an opened bar or a narrower window moves every offset with it.</p>
+    <p><strong>No row is clipped in any measured state, and the 18px rhythm is untouched.</strong> Card-to-card gaps still measure 18 / 18 / 18 / 18 at both widths; <span class="mono">.project</span>'s margin and <span class="mono">.root-body</span>'s inset were not edited.</p>
+  </div>
+
+  <h2>1. What the live board measured</h2>
+  <p>Every number below is a <span class="mono">getBoundingClientRect()</span> read in the reader's own Chromium against the live panel state, once on the base tree (served from <span class="mono">git archive HEAD</span>) and once on this tree, with the same live data. The panel is <span class="mono">agent-worktree-gui</span>'s own card; the head is its two <span class="mono">.project-head</span> rows (title + chips, then the meta line). "Header top" is the <span class="mono">thead th</span>'s border-box top; "row 1" is the first worktree row's top; "hidden" is the vertical overlap of row 1 and the header.</p>
+
+  <h3>At the reader's width (1005 CSS px), where the chart scrolls inside its own card</h3>
+  <table>
+    <thead><tr><th>scroll position</th><th class="num">top bar</th><th class="num">card head</th><th class="num">scrollport</th><th class="num">header offset</th><th class="num">header top</th><th class="num">row 1 top</th><th class="num">row 1 hidden</th></tr></thead>
+    <tbody>
+      <tr><td>page top, before</td><td class="num">124.75</td><td class="num">164.92</td><td class="num">wrapper</td><td class="num">57px</td><td class="num">867.2</td><td class="num">839.2</td><td class="num bad">9.5px</td></tr>
+      <tr><td>page top, after</td><td class="num">124.75</td><td class="num">164.92</td><td class="num">wrapper</td><td class="num good">0px</td><td class="num good">810.2</td><td class="num">839.2</td><td class="num good">0px</td></tr>
+      <tr><td>card head at the top, before</td><td class="num">124.75</td><td class="num">164.92</td><td class="num">wrapper</td><td class="num">57px</td><td class="num">223.2</td><td class="num">195.2</td><td class="num bad">9.5px</td></tr>
+      <tr><td>card head at the top, after</td><td class="num">124.75</td><td class="num">164.92</td><td class="num">wrapper</td><td class="num good">0px</td><td class="num good">166.2</td><td class="num">195.2</td><td class="num good">0px</td></tr>
+      <tr><td>scrolled into the table, before</td><td class="num">124.75</td><td class="num">164.92</td><td class="num">wrapper</td><td class="num">57px</td><td class="num">217.2</td><td class="num">189.2</td><td class="num bad">9.5px</td></tr>
+      <tr><td>scrolled into the table, after</td><td class="num">124.75</td><td class="num">164.92</td><td class="num">wrapper</td><td class="num good">0px</td><td class="num good">160.2</td><td class="num">189.2</td><td class="num good">0px</td></tr>
+    </tbody>
+  </table>
+  <p class="note">The table's own natural top at page top is 810.2, and the base header sat at 867.2: exactly +57. The card head was 164.92 tall in this pass; at the same width earlier the same head measured 216.25 (its meta line wrapped to a third row with the live chip strip's content), and 57 was wrong in both. That is the whole argument for measuring it.</p>
+
+  <h3>At 1440, where the page is the scrollport</h3>
+  <table>
+    <thead><tr><th>scroll position</th><th class="num">top bar</th><th class="num">card head</th><th class="num">head pinned at</th><th class="num">header offset</th><th class="num">header top</th><th class="num">row 1 top</th><th class="num">row 1 hidden</th></tr></thead>
+    <tbody>
+      <tr><td>page top, before</td><td class="num">87.75</td><td class="num">141.53</td><td class="num">static</td><td class="num">57px (inert)</td><td class="num">684.2</td><td class="num">713.2</td><td class="num good">0px</td></tr>
+      <tr><td>page top, after</td><td class="num">87.75</td><td class="num">141.53</td><td class="num">static</td><td class="num good">229px</td><td class="num">684.2</td><td class="num">713.2</td><td class="num good">0px</td></tr>
+      <tr><td>card head at the top, before</td><td class="num">87.75</td><td class="num">141.53</td><td class="num">static</td><td class="num">57px (inert)</td><td class="num">142.2</td><td class="num">171.2</td><td class="num good">0px</td></tr>
+      <tr><td>card head at the top, after</td><td class="num">87.75</td><td class="num">141.53</td><td class="num good">88</td><td class="num good">229px</td><td class="num good">229</td><td class="num">171.2 (under the head)</td><td class="num good">0px</td></tr>
+      <tr><td>scrolled into the table, before</td><td class="num">87.75</td><td class="num">141.53</td><td class="num">static</td><td class="num">57px (inert)</td><td class="num">160.2</td><td class="num">189.2</td><td class="num good">0px</td></tr>
+      <tr><td>scrolled into the table, after</td><td class="num">87.75</td><td class="num">141.53</td><td class="num good">88</td><td class="num good">229px</td><td class="num good">229</td><td class="num">189.2</td><td class="num good">0px</td></tr>
+      <tr><td>500px deep, before</td><td class="num">87.75</td><td class="num">141.53</td><td class="num">static</td><td class="num">57px (inert)</td><td class="num bad">-499.8</td><td class="num">-470.8</td><td class="num good">0px</td></tr>
+      <tr><td>500px deep, after</td><td class="num">87.75</td><td class="num">141.53</td><td class="num good">88</td><td class="num good">229px</td><td class="num good">229</td><td class="num">-470.8</td><td class="num good">0px</td></tr>
+    </tbody>
+  </table>
+  <p class="note">At 1440 the base header did not pin at all: with <span class="mono">main</span> a scroll container, its top tracked the page 1:1 (189.2 at the card head, -499.8 five hundred pixels further down). After the change the card head pins at 88 (the top bar) and the header at 229.5 (top bar + head), and both stay there while the rows pass under them, which is what a sticky header is for. The "row 1 hidden" column is 0 in every state: no row is left stranded between the head and the header.</p>
+
+  <h2>2. Why the offset was 57 in the wrong place</h2>
+  <p>A sticky <span class="mono">top</span> is a distance from the top of the scrollport the element scrolls in, and the element picks the nearest ancestor that is a scroll container, not necessarily the page. Two of those exist above the chart:</p>
+  <ul>
+    <li><span class="mono">.wt-scroll.is-scroll</span> (<span class="mono">public/board-table.css:265</span>), the card's own sideways scroller, present exactly while the card is narrower than the columns' floors (<span class="mono">public/board/columns.js fitTarget</span>). Its top is the card head's bottom, so the correct header offset there is 0.</li>
+    <li><span class="mono">main</span>, which carried <span class="mono">overflow-x: auto</span> (<span class="mono">public/board-table.css:30</span>). One axis of <span class="mono">auto</span> makes both axes a scrollport, and this one has <span class="mono">scrollHeight === clientHeight</span>, so it never scrolls and nothing inside it can pin. That is why the header never stuck on the wide board.</li>
+  </ul>
+  <p>The 57px was the top bar's height when the top bar was the only thing above the chart. The card head sits between them now and is 141.5 to 216.3px tall (measured at 1440 and 1005), so a constant can only ever land somewhere inside it.</p>
+
+  <h2>3. The fix</h2>
+  <pre><code><span class="mut">public/board/columns.js:278-359 (new: the measurement)</span>
+function applyStickOffset(table) {
+  const sec = table.closest("section.project");
+  const heads = sec ? [...sec.querySelectorAll(":scope > .project-head")] : [];
+  const headH = heads.reduce((sum, h) => sum + h.getBoundingClientRect().height, 0);
+  const barH = stickBarCache ? stickBarCache.getBoundingClientRect().height : 0;
+  const port = stickPortOf(table);            <span class="mut">// nearest scroll container, as the browser picks it</span>
+  const inWrap = port === table.parentElement;
+  let top = 0;                                 <span class="mut">// the wrapper's top IS the head's bottom</span>
+  if (!inWrap) {
+    const natural = table.getBoundingClientRect().top + window.scrollY - portTop;
+    top = Math.max(0, Math.round(Math.min(barH + headH, natural)));
+  }
+  table.style.setProperty("--thead-stick-top", `${top}px`);
+  document.documentElement.style.setProperty("--board-top", `${Math.round(barH)}px`);
+  sec.style.setProperty("--head1-h", ...); sec.style.setProperty("--proj-head-h", ...);
+}
+
+<span class="mut">public/board-table.css:1980-2004</span>
+thead th {
+  position: sticky;
+<span class="del">-  top: 57px;</span>
+<span class="add">+  top: var(--thead-stick-top, 0px);</span>
+}
+
+<span class="mut">public/board-table.css:88-102 (the head the header follows)</span>
+<span class="add">+ #projects section.project > .project-head { position: sticky; z-index: 4; }</span>
+<span class="add">+ #projects section.project > .project-head:first-child { top: var(--board-top, 0px); }</span>
+<span class="add">+ #projects section.project > .project-head.meta-line { top: calc(var(--board-top, 0px) + var(--head1-h, 0px)); }</span>
+<span class="add">+ #projects section.project:has(> .wt-scroll.is-scroll) > .project-head { position: static; }</span>
+
+<span class="mut">public/board-table.css:25-30</span>
+<span class="del">- main { padding: 14px 16px 40px; overflow-x: auto; }</span>
+<span class="add">+ main { padding: 14px 16px 40px; }</span></code></pre>
+  <p>Three decisions, each measured rather than guessed:</p>
+  <ul>
+    <li><strong>The card head pins under the top bar</strong> (<span class="mono">--board-top</span> is the topbar's measured height: 87.75 at 1440 and 2010, 124.75 at 1005, 146 at 500). The meta line rides under the title line by the title line's own measured height (<span class="mono">--head1-h</span>), so a chip strip that wraps to a second row pushes everything below it.</li>
+    <li><strong>The header pins under the head</strong>, at top bar + head height (<span class="mono">229px</span> = 88 + 141.5 at 1440). The <span class="mono">min()</span> is a floor, not a number: it refuses any offset below the header's own place in the layout, so a measurement taken mid-repaint can never push it down over a row.</li>
+    <li><strong>Inside the card's own scroller nothing pins</strong>: the head is <span class="mono">static</span> there (it would cover the chart's scroller with no labels under it) and the header's offset is 0, because the wrapper's top already is the head's bottom.</li>
+  </ul>
+  <p><span class="mono">main</span> stopped being a scroll container for the same reason: a scrollport that never scrolls makes every <span class="mono">sticky</span> inside it inert. Horizontal overflow is the card's own job now and was already: <span class="mono">fitColumns</span> puts the wrapper into <span class="mono">is-scroll</span> exactly while the floors do not fit. Measured with <span class="mono">main</span> not scrolling, the document never overflows sideways at 1440, 1005, 900, 758, 600 or 500px.</p>
+
+  <h2>4. Before and after, at both widths</h2>
+  <p>Same live data, same scroll positions, same browser. Each pair is the base (<span class="mono">git archive HEAD</span> served on its own port) against this tree (served on another), both reading the live panel's state, so the two frames differ only by this change.</p>
+
+  <h3>1440 px, page top</h3>
+  <figure><img src="assets/sticky-head/before-1440-top.png" alt="Before, 1440 px, page top: the head and the header sit in the flow, nothing pinned" /><figcaption>Before: header top 684.2 at the card head's bottom (684.2), first row 713.2. Nothing clipped; nothing pinned either.</figcaption></figure>
+  <figure><img src="assets/sticky-head/after-1440-top.png" alt="After, 1440 px, page top: the same layout, the header carries a measured offset" /><figcaption>After: identical at page top (header 684.2, row 713.2). The measured offset is 229px and does not move the header until the page scrolls.</figcaption></figure>
+
+  <h3>1440 px, scrolled into the table</h3>
+  <figure><img src="assets/sticky-head/before-1440-table.png" alt="Before, 1440 px, scrolled into the table: no column labels, the header has scrolled away" /><figcaption>Before: header top 160.2 and falling with the page; 57px was inert under <span class="mono">main</span>, so the labels are on their way out.</figcaption></figure>
+  <figure><img src="assets/sticky-head/after-1440-table.png" alt="After, 1440 px, scrolled into the table: the head pinned at 88 and the header at 229" /><figcaption>After: head pinned at 88, header at 229, rows passing under the pair with no row stranded between them.</figcaption></figure>
+
+  <h3>1005 px (the reader's width), page top</h3>
+  <figure><img src="assets/sticky-head/before-1005-top.png" alt="Before, 1005 px, page top: the header sits 57px inside the table and clips the first row" /><figcaption>Before: header top 867.2, first row 839.2, 9.5px of it behind the header. The row under the labels is cut through its middle.</figcaption></figure>
+  <figure><img src="assets/sticky-head/after-1005-top.png" alt="After, 1005 px, page top: the header sits exactly on the chart's top and no row is clipped" /><figcaption>After: header top 810.2, which is the card head's bottom (810.2), first row 839.2. Nothing is clipped.</figcaption></figure>
+
+  <h3>1005 px, scrolled into the table</h3>
+  <figure><img src="assets/sticky-head/before-1005-table.png" alt="Before, 1005 px, scrolled into the table: the first row is still 9.5px behind the header" /><figcaption>Before: the 57px offset travels with the card's scroller, so the same 9.5px clip follows every scroll position: header 217.2, row 1 189.2.</figcaption></figure>
+  <figure><img src="assets/sticky-head/after-1005-table.png" alt="After, 1005 px, scrolled into the table: header at the chart's top, every row whole" /><figcaption>After: header 160.2, which is the card head's bottom (160.2), row 1 189.2. Every row whole.</figcaption></figure>
+
+  <h3>1440 px, the pinned pair (the state the old constant could never reach)</h3>
+  <figure><img src="assets/sticky-head/before-1440-head.png" alt="Before, 1440 px: the head scrolls away and the header goes with it" /><figcaption>Before: the head is not pinned and the header never sticks, so both slide away as the page moves (header 142.2 here, -499.8 five hundred pixels further down).</figcaption></figure>
+  <figure><img src="assets/sticky-head/after-1440-head.png" alt="After, 1440 px: the card head is pinned at 88 and the header at 229, directly under it" /><figcaption>After: head pinned at 88, header at 229.5, rows passing under the pair with no row stranded between them.</figcaption></figure>
+  <figure><img src="assets/sticky-head/after-1440-deep.png" alt="After, 1440 px, 500px into the table: the head and the column labels are still on screen" /><figcaption>After, 500px deep: head at 88, header at 229, both still on screen. Before, the header's top at this position was -499.8: gone.</figcaption></figure>
+
+  <h2>5. The landed 18px rhythm still reads as it did</h2>
+  <p>Measured as the gap between consecutive project cards inside the same folder body, at both widths after the change: <span class="mono">18, 18, 18, 18</span>. <span class="mono">.project</span>'s <span class="mono">margin-bottom</span> and <span class="mono">.root-body</span>'s <span class="mono">padding-top</span> are both still <span class="mono">18px</span>, and <span class="mono">test/board-folder-gap.test.js</span> (which pins them and the fact that the folder head carries no sticky top) passes unchanged. No padding, margin, border or radius was edited anywhere in this change.</p>
+
+  <h2>6. What was run</h2>
+  <table>
+    <thead><tr><th>gate</th><th>result</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">npm run test:changed</span></td><td class="good">9 files, 0 failed (77 tests), including the new <span class="mono">test/board-stick-offset.test.js</span></td></tr>
+      <tr><td><span class="mono">node test/board-stick-offset.test.js</span></td><td class="good">6 of 6: the CSS reads the variable and has no 57px; the two scrollports get 0 and bar+head; the min() cap; the card carries its measured heights; no observer at load</td></tr>
+      <tr><td><span class="mono">npm run verify:row-chips</span> (the project's recorded verify)</td><td class="good">101 checks, 0 failed</td></tr>
+      <tr><td><span class="mono">node tools/verify-board-header.mjs</span></td><td class="good">23 of 23 at 1920 and 1100</td></tr>
+      <tr><td><span class="mono">node tools/verify-board-table-sheet.mjs</span></td><td class="note">fails on the clean 2.17.4 main checkout too (3637 elements differ there, 3632 here): the gate is pre-existing broken, not caused by this change. Its exported artifacts were reverted.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>7. What this does not do</h2>
+  <p>At the reader's width the chart still scrolls sideways inside its card, and that wrapper is a scrollport, so the column labels cannot stay on screen while the page scrolls through a long table there: they pin at the wrapper's top, which is the card head's bottom, and travel with the page. Making them stay would mean giving the wrapper a card-sized vertical viewport of its own (the chart scrolls vertically inside the card, under its own header). That is a different change to the page's scroll model, and it was not taken here.</p>
+
+  <footer>agent-worktree-gui 2.17.4 &rarr; 2.17.5 &middot; row 1059 &middot; measured with the panel's own Chromium against live state at 1440x900 and 1005x900 &middot; screenshots in <span class="mono">docs/reports/assets/sticky-head/</span></footer>
+</main>
+</body>
+</html>
