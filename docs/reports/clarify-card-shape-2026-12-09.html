@@ -38,7 +38,7 @@
 <main>
 
 <h1>Row 1078 - a clarify card the reader can get through, and always something to press</h1>
-<p class="sub">agent-worktree-gui, measured at <code>b3323779</code> (package.json 2.20.2) on 2026-12-09 and landed as 2.20.3, in the turnover tree <code>20261209_0151_KEY-741984_clarifyCardShape</code>. The page is frozen at the version it measured; a later main is a new page.</p>
+<p class="sub">agent-worktree-gui, measured at <code>b3323779</code> (package.json 2.20.2) on 2026-12-09 and landed as 2.20.4 in PR #1204 (merge <code>3354e6c</code>), in the turnover tree <code>20261209_0151_KEY-741984_clarifyCardShape</code>. The page is frozen at the version it measured; a later main is a new page.</p>
 
 <div class="cards">
   <div class="card"><b>1</b><span>question body in the reader's screenshot, repeated dozens of times</span></div>
@@ -96,10 +96,11 @@
 <figure><img src="assets/clarify-card-shape/card-lifted.png" alt="The numbered list lifted to lettered buttons"><figcaption>The numbered list lifted to A, B, C, with the head as the question.</figcaption></figure>
 <figure><img src="assets/clarify-card-shape/card-choices.png" alt="A short card with four real choices"><figcaption>A card with real choices: untouched, no fold, no lift, no free-text label.</figcaption></figure>
 <p>The shape gate is proved in <code>test/clarify-shape-gate.test.js</code> (7 tests): an over-500-word ask bounces once with the error text and no card; a two-choice ask bounces; the second bad attempt raises with the warning and sends no second bounce; a good ask passes untouched; a bounce that cannot be delivered still raises; with the gate off a two-choice card is raised as before. The panel's own card tests (<code>test/clarify-body-view.test.js</code>, 10 tests) prove the fold, the expand halves, the lift markup and the free-text label; <code>test/clarify-numbered-choices.test.js</code> (7 tests) proves the read and the room's letters.</p>
-<p>What was run: the clarify set <code>node --test test/clarify-*.test.js test/assistant-preamble.test.js</code> (314 tests, 314 pass), the briefing set (15 pass), <code>npm run verify:row-chips</code> (101 checks, 0 failed), and the older <code>verify:clarify-shape</code> gate (39/39, its two-choice card now bounced once and re-raised with the warning, which is the amendment working on a real run).</p>
+<p>What was run: the clarify set <code>node --test test/clarify-*.test.js test/assistant-preamble.test.js</code> (317 tests, 317 pass at the merged tip), the briefing set (15 pass), <code>npm run verify:row-chips</code> (101 checks, 0 failed), and the older <code>verify:clarify-shape</code> gate (39/39, its two-choice card now bounced once and re-raised with the warning, which is the amendment working on a real run).</p>
 
 <h2>4. The landing</h2>
-<p class="muted">Filled in after the pull request merges.</p>
+<p>PR #1204, merged at <code>3354e6c</code> with the forced admin merge; the merged tree <code>0b59a9e</code> is byte-identical to the branch tip <code>feb86e3</code>. Version 2.20.4 (patch; main had already taken 2.20.3 while this run worked), tag <code>v2.20.4</code> at <code>b77cba7e</code>, the commit that first declared it. The changelog render wrote <code>70de129</code> on main and reads current at 1027 releases. Every file this report names is on origin/main at that tip, read back one by one, and the primary checkout's <code>git status</code> is clean apart from untracked artifacts other lanes left.</p>
+<p class="muted">A note for a later reader: the primary checkout carried an uncommitted copy of the pre-landing lift wiring (<code>lib/jobs.js</code> plus fixture lines), the work this PR supersedes. Its diff was saved to a scratch patch before the checkout was restored, and the untracked module copies were saved too; the primary was then clean enough for the landing's own fast-forward and render. Nothing of that work was thrown away.</p>
 
 <footer>Report for queue row 1078, agent-worktree-gui. The question text in every capture is fixture text written for this gate; no gateway note is copied into it.</footer>
 </main>
