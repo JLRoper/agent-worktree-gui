@@ -33,7 +33,7 @@
 <body><main>
 <h1>Turns end with the reasoning block and no answer</h1>
 <div class="meta">Row 1021 &middot; measured on 2026-12-07 against <code>origin/main 62c53e2f</code>, version <code>2.11.16</code>
-&middot; the failing turn is job <code>a947f7bd</code>, run <code>run_35d0ae76b02a4a49b68524322b192d25</code>,
+&middot; the failing turn is job <code>a947f7bd</code>, run <code>run_35d0ae76-b02a4a49-b6852432-2b192d25</code>,
 thread <code>panel-assistant-3</code>, session <code>wtgui-this-is-a-small-agent-worktr-81846e</code> (turn 51, 18:15:25Z to 18:17:56Z).</div>
 
 <h2>The report</h2>
@@ -47,7 +47,7 @@ the finish reason and the job record are all clean; the defect is the console's 
   <tr>
     <td>(a) The model returns empty content with a length finish.</td>
     <td><span class="verdict out">RULED OUT</span></td>
-    <td><code>GET /v1/runs/run_35d0ae76b02a4a49b68524322b192d25</code> answers <code>status: completed</code> with the whole
+    <td><code>GET /v1/runs/run_35d0ae76-b02a4a49-b6852432-2b192d25</code> answers <code>status: completed</code> with the whole
     answer in <code>output</code> (TL;DR, five bullets, OUTPUT, the SPAWN line) and
     <code>usage: 4,284,513 in / 10,206 out / 4,294,719 total</code>.</td>
   </tr>
@@ -55,7 +55,7 @@ the finish reason and the job record are all clean; the defect is the console's 
     <td>(c) The turn ends after a tool result with no follow-up text.</td>
     <td><span class="verdict out">RULED OUT</span></td>
     <td>The panel recorded the answer: <code>jobs.json</code> job <code>a947f7bd</code> holds line 50
-    <code>{kind:"text", lid:1902211, at:1796667471818}</code> carrying the full answer, then line 51
+    <code>{kind:"text", lid:1902211, at:1 796 667 471 818}</code> carrying the full answer, then line 51
     <code>run completed</code>; <code>completion.word</code> is <code>normal</code>, <code>exitCode 0</code>,
     <code>durationMs 151290</code>. The gateway session store has message 885369 with
     <code>finish_reason: stop</code> and that same answer as its content.</td>
@@ -71,10 +71,10 @@ the finish reason and the job record are all clean; the defect is the console's 
 <h2>What the console was handed, and in what order</h2>
 <p>Two facts about this turn set the trap:</p>
 <ol>
-  <li>The answer reached the page as one text line at <code>1796667471818</code> (18:17:51.818Z):
+  <li>The answer reached the page as one text line at <code>1 796 667 471 818</code> (18:17:51.818Z):
   <code>jobs.json</code> job <code>a947f7bd</code>, line 50, <code>lid 1902211</code>.</li>
   <li>The store stamps an assistant message when the reply is <em>complete</em>: message 885369 is stamped
-  <code>1796667475950</code> (18:17:55.950Z), <strong>4.1 s later</strong>, and its
+  <code>1 796 667 475 950</code> (18:17:55.950Z), <strong>4.1 s later</strong>, and its
   <code>reasoning_content</code> is the draft thought that begins "Row #1020 filed, queued. Now answer the reader."
   and continues "Should I mention that I did not start it? I could start it ..." - the text in the reader's
   screenshot.</li>
