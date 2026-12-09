@@ -16,6 +16,7 @@
 # A new landing does not belong here. Take the path out of the line, or describe the file instead of naming
 # where it sat. `node tools/absolute-paths.mjs --draft` prints the lines for anything it found.
 
+CHANGELOG.md | 1 | record: the changelog is rendered from commit subjects, and one subject names the made-up C:/trees fixture root the command-audit tests build; the line records that commit and is never a path a reader can open
 README.md | 4 | example: the panel's own folders, in the notes that say how it finds them
 SETUP.md | 1 | example: a placeholder a reader replaces with their own path
 config.json | 6 | config: this project's own folders — the file the panel is meant to read
