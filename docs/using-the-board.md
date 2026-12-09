@@ -900,6 +900,12 @@ profile of the run that thread is on.
 The profile is a property of the **run**, not of the assistant: reassigning an assistant does not rewrite the cards of
 runs it has already served, so an old turn keeps naming the profile that actually answered it.
 
+Every request the panel makes *for that run* is addressed to the same base and keyed with that profile's own key: its
+status poll and event stream, the stop and the steer, an approval answer, a clarify answer, a forced compaction and the
+ephemeral session delete. A panel-wide read that is not about one run - the model catalogue, the skills tab, the restart
+proof - goes to the listener's own base. The session and worktree chips are read from every profile the gateway serves,
+so a turn served at `/p/<name>` is placed on its worktree instead of going missing.
+
 A `yolo` pill appears only if a run was started with that flag elsewhere; the panel never sends it.
 
 ### The pulse on a live card

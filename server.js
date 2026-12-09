@@ -3223,7 +3223,7 @@ restart = new RestartController({
   version: VERSION,
   packageVersion,
   hermesBin: config.hermesBin || null,
-  credentials: () => jobs.api,
+  credentials: () => jobs.panelDoor(),
   log,
   onState: (state) => broadcast({ type: "restart", restart: state }),
   // A panel restart exits through the same path a signal uses, so the replacement can bind the port.
@@ -5727,7 +5727,7 @@ function warmModelPrices(cfg, catalogue) {
   modelPricingWarm = refreshModelCatalogue({
     home: hermesHome(),
     pricingFile: cfg.modelPricingFile,
-    api: jobs.api,
+    door: jobs.panelDoor(),
     log,
   })
     .catch((e) => log(`model prices: the background warm failed — ${String((e && e.message) || e)}`))
@@ -6128,7 +6128,7 @@ const server = createServer(async (req, res) => {
         const result = await refreshModelCatalogue({
           home: hermesHome(),
           pricingFile: config.modelPricingFile,
-          api: jobs.api,
+          door: jobs.panelDoor(),
           log,
         });
         return sendJson(res, 200, result);
@@ -8371,7 +8371,7 @@ const server = createServer(async (req, res) => {
       if (!session) return sendJson(res, 404, { error: `no open session ${sessionId} in ${target}` });
       if (jobs.firstOfThread(sessionId)) return sendJson(res, 409, { error: "that session already has a card on the board" });
       // The last exchange, so the revived card reads as the conversation it brings back.
-      const tail = await hermesSessionTail(sessionId, 2).catch(() => []);
+      const tail = await hermesSessionTail(sessionId, 2, { profile: session.profile || null }).catch(() => []);
       const owner = registry.projects
         .filter((p) => {
           const b = normPathKey(p.path);
@@ -8985,7 +8985,7 @@ const server = createServer(async (req, res) => {
       const startMerge = async () => {
         const transport = await jobs.probe();
         if (!transport.reachable || !transport.capabilities?.runs) {
-          return { status: 503, body: { error: gatewayRefusalText(transport, jobs.api.url), ...preview, prompt: undefined } };
+          return { status: 503, body: { error: gatewayRefusalText(transport, transport.url), ...preview, prompt: undefined } };
         }
         const top = await gitIn(worktree, ["rev-parse", "--show-toplevel"], 15000);
         const ownerPath = top.ok && top.out ? top.out : worktree;
@@ -9121,7 +9121,7 @@ const server = createServer(async (req, res) => {
       if (body.dryRun) return sendJson(res, 200, { dryRun: true, ...preview });
       const transport = await jobs.probe();
       if (!transport.reachable || !transport.capabilities?.runs) {
-        return sendJson(res, 503, { error: gatewayRefusalText(transport, jobs.api.url), ...preview, prompt: undefined });
+        return sendJson(res, 503, { error: gatewayRefusalText(transport, transport.url), ...preview, prompt: undefined });
       }
       const top = await gitIn(worktree, ["rev-parse", "--show-toplevel"], 15000);
       const ownerPath = top.ok && top.out ? top.out : worktree;
@@ -9572,12 +9572,12 @@ server.listen(config.port, config.host, () => {
       : "WARNING reachable off this machine with NO PANEL_TOKEN in the environment — writes from other hosts are refused until one is set");
   }
   log(`projects: ${config.projects.map((p) => p.name).join(", ") || "(none)"} | threads: ${config.threads} | fast ${config.worktreeSeconds}s / full ${config.slowSeconds}s`);
-  log(`agent transport: ${jobs.api.url} (key ${jobs.api.key ? "loaded" : "MISSING"}) | default cwd ${config.defaultCwd}`);
+  log(`agent transport: ${jobs.panelDoor().url} (key ${jobs.panelDoor().key ? "loaded" : "MISSING"}) | default cwd ${config.defaultCwd}`);
   void jobs.probe({ fresh: true }).then(async (t) => {
     if (!t.reachable) {
       // The sentence says which failure this was: a probe that timed out is not a gateway that refused, and
       // "until the gateway is back" was a wrong sentence for a slow answer.
-      log(`agent transport ${t.timedOut ? "SLOW" : "UNREACHABLE"}: ${gatewayRefusalText(t, jobs.api.url)} - spawns will be refused until it answers`);
+      log(`agent transport ${t.timedOut ? "SLOW" : "UNREACHABLE"}: ${gatewayRefusalText(t, t.url)} - spawns will be refused until it answers`);
       // A held reply still gets its repair and its attempt: the reconcile settles a claim the last process died on,
       // and the attempt is refused with the gateway's own words, which is the reason the card shows while it waits.
       void replayHeldReplies().catch((e) => log(`held replies at boot: ${String((e && e.message) || e)}`));
