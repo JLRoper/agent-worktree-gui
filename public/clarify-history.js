@@ -325,11 +325,18 @@ function chAnswerNote(entry) {
 }
 
 // THE RE-ASK CONTROL, on a missed row and on a LATE one. A record of the reader's own re-ask replaces the button, so
-// the one-send rule is drawn rather than merely enforced by the route.
+// the one-send rule is drawn rather than merely enforced by the route. A QUEUED record (the press was taken while the
+// thread was turning) says so and names the run it is waiting behind, because that is the whole question the reader
+// has: what is it waiting for, and what will happen when that ends.
 function chReaskHtml(entry) {
   const C = chCore();
   const reask = entry.reask && typeof entry.reask === "object" ? entry.reask : null;
   const busy = clarifyHist.reasking.has(Number(entry.seq) || 0);
+  if (reask && reask.queued === true) {
+    const running = (Array.isArray(reask.running) ? reask.running : []).map((r) => `${r?.id || ""}${r?.status ? ` ${r.status}` : ""}`).filter(Boolean).join(", ");
+    const subject = running ? (reask.where === "tree" ? `the worktree's run ${running}` : `turn ${running}`) : "the running turn";
+    return `<span class="ch-reask-note mono" title="the re-ask is held in the thread's reply queue: it is sent as the next turn the moment the running one ends, and a second press queues nothing">↻ queued - sends when ${chEsc(subject)} ends</span>`;
+  }
   return reask
     ? `<span class="ch-reask-note mono" title="the panel sent one re-ask of this question into the thread that asked it; a second press sends nothing">↻ re-asked${reask.at ? ` ${chEsc(C.ageText({ askedAt: reask.at }))}` : ""}${reask.jobId ? ` · turn ${chEsc(reask.jobId)}` : ""}</span>`
     : `<button type="button" class="ch-reask" data-seq="${Number(entry.seq) || 0}"${busy ? " disabled" : ""} title="ask this question again, in the thread that asked it - one press sends the full question and its choices, no second confirm">${busy ? "sending…" : "↻ Re-ask this question"}</button>`;
@@ -1145,13 +1152,33 @@ async function clarifyHistoryAnswer(seq, value) {
 
 // ---- the re-ask: one press, one message, and the reader lands where the answer will appear -------------------------
 /**
+ * THE QUEUED RE-ASK GOES OUT THE WAY A TYPED NEXT INPUT DOES. The route has already recorded the press as queued, so
+ * this only has to put its text where the reply queue lives: `queueReply(thread, text, [])` is the SAME function the
+ * reply box uses (public/board/replies.js), so the hold is written through to the panel and the existing drain starts
+ * the turn when the running one ends. Resolved at press time because public/board/replies.js is a later script than
+ * this one; app.js re-exports it as window.WMApp.replies.queueReply.
+ */
+function chQueueReask(thread, text) {
+  const replies = typeof window !== "undefined" && window.WMApp ? window.WMApp.replies : null;
+  const queue = replies && typeof replies.queueReply === "function" ? replies.queueReply : typeof queueReply === "function" ? queueReply : null;
+  if (!queue) return false;
+  queue(String(thread || ""), String(text || ""), []);
+  return true;
+}
+
+/**
  * The press on a CLOSED row's Re-ask button, and on the closed card a turn that ended leaves behind.
  *
  * ONE press, no second confirm: the message is posted as it is, and the server's own thread-send path starts the turn.
  * The body is the reader's line plus the question quoted from the STORED record (the server builds it from
  * `entry.question` and `entry.choices`), never from this popup's 400-character line - the trap this feature is judged
- * on. Three refusals come back as sentences rather than silence: an item already re-asked, a thread that holds a live
- * run, and a session that is gone.
+ * on. Refusals come back as sentences rather than silence: an item already re-asked or already queued, a session that
+ * is gone, and a body the store could not quote.
+ *
+ * A thread with a LIVE run is not a refusal any more: the route answers a QUEUE receipt carrying the text and the
+ * thread, this page pushes that text into the thread's reply queue through `chQueueReask` (the same `queueReply` a
+ * typed next input uses), and the existing drain sends it when the run ends. The popup stays open on the queued row,
+ * which names the running turn.
  *
  * The popup hands a seq; the card on a turn hands the question's stored KEY, because that card was drawn from the job
  * record and never saw the store's row. Either names the same record and the route accepts both, so the two surfaces
@@ -1190,12 +1217,32 @@ async function clarifyHistoryReask(target, btn = null) {
       // The refusal IS the answer: the panel's own sentence, where the reader is looking, and the row repainted from
       // the store when the refusal names a record (so the button cannot stand there offering the same send again).
       if (typeof showBanner === "function") showBanner(String(body?.error || `the re-ask was refused (HTTP ${res.status})`));
-      if (body?.already || body?.code === "already_reasked") void clarifyHistoryFetch();
+      if (body?.already || body?.code === "already_reasked" || body?.code === "already_queued") void clarifyHistoryFetch();
       return false;
     }
-    if (clarifyHist.open) clarifyHistoryClose();
     const thread = String(body.thread || entry?.thread || "");
     const job = body.job && typeof body.job === "object" ? body.job : null;
+    if (body.queued === true) {
+      // The thread is turning, so the route kept the press as a queue entry instead of refusing it. The text it built
+      // from the stored record goes into the thread's reply queue through the SAME path a typed next input takes, and
+      // the reader is told which turn it waits behind. The popup stays open: its row now draws the queued record.
+      const text = String(body.text || "");
+      const running = (Array.isArray(body.running) ? body.running : [])
+        .map((r) => `${r?.id || ""}${r?.status ? ` ${r.status}` : ""}`)
+        .filter(Boolean)
+        .join(", ");
+      if (!text || !chQueueReask(thread, text)) {
+        if (typeof showBanner === "function") showBanner(`the panel queued that re-ask but this page has no reply queue to hold it, so nothing is waiting to be sent to ${thread}`);
+        void clarifyHistoryFetch();
+        return false;
+      }
+      if (typeof showNote === "function") {
+        showNote(`queued in ${thread}${running ? ` - it sends when turn ${running} ends` : " - it sends when the running turn ends"}: the answer will appear in that turn.`);
+      }
+      void clarifyHistoryFetch();
+      return true;
+    }
+    if (clarifyHist.open) clarifyHistoryClose();
     clarifyHistoryReaskLand(thread, job);
     if (typeof showNote === "function") {
       showNote(`re-asked in ${thread}${job?.id ? ` - turn ${job.id}` : ""}: the answer will appear in that turn.`);
