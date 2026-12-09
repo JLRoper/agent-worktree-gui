@@ -20,10 +20,8 @@
 //
 // ---- the RE-ASK, and the order its guards are decided in ---------------------------------------------------------
 //
-// A question the reader MISSED (its card timed out or went away with no answer) carries one button. Pressing it sends
-// ONE message into the SAME thread the question was asked in - the reader's line and the question quoted in full from
-// the STORED record, never from the popup's 400-character display line - and records that it happened. The guards are
-// separate refusals with their own sentences, in this order:
+// The reader pressed Re-ask on a question they MISSED. The guards are separate refusals with their own sentences, in
+// this order:
 //
 //   1. the record exists           404 - the question fell off the store's cap, so there is nothing to quote.
 //   2. it has a question           400 - a row from a build that kept no text cannot be quoted.
@@ -36,18 +34,29 @@
 //                                  keeps this button beside its answer controls: the two are different acts, and the
 //                                  reader may prefer asking again to carrying an answer to work that has moved on.
 //   4. it was not already re-asked 409 - the durable record, and the in-flight claim for two presses that arrive
-//                                  together. This is the one-send-per-item rule.
+//                                  together. This is the one-send-per-item rule. A record that is QUEUED (the thread
+//                                  held a live run when it was pressed) is refused with `already_queued` and the run it
+//                                  waits behind. One exception: a queued record whose session is no longer on the board
+//                                  can never go, so it is abandoned here and the press reads as the 404 it is.
 //   5. the thread is still here    404 - a deleted agent (or a thread the panel no longer holds) is NAMED, never sent
 //                                  into nothing.
-//   6. the thread is free          409 - a live run on that thread (or in its tree) is the standing two-runs-in-one-
-//                                  thread failure; the refusal names the run.
-//   7. the body quotes the record  500 - `reaskQuoteCheck` before the send: a body that lost the question's bytes (a
-//                                  truncated display line, a newline folded to a space) is never sent.
+//   6. the body quotes the record  500 - `reaskQuoteCheck` before anything is queued or sent: a body that lost the
+//                                  question's bytes (a truncated display line, a newline folded to a space) is never
+//                                  queued for a later turn either.
+//   7. the thread is free          202 - the send. A live run on that thread (or in its tree) is not a refusal any
+//                                  more: the re-ask is QUEUED behind it (202 with `queued: true`, the full text, the
+//                                  thread and the running turn), and the popup puts that text into the reply queue a
+//                                  typed next message joins, so the existing drain sends it when the run ends. Nothing
+//                                  is started here for that path: the queue's own acceptance does it.
 //
-// Only after all seven does the injected `sendReask` run - the composition root's own thread-send path
+// Only after the guards does the injected `sendReask` run - the composition root's own thread-send path
 // (`startThreadReply`, or the assistant's route for its thread), so this module starts no turn by a second route.
 // Nothing here invents a pending mechanism: the re-asked card arrives the way every card does, from the run's own
 // `clarify.request` into `j.question`.
+//
+// `{ seq, action: "abandon" }` and `{ seq, action: "sent" }` are the reply queue's two write-backs about a QUEUED
+// re-ask: the reader took the entry back (the record is released, the row offers the button again), or the queue
+// drained it into a turn (the record stops reading as queued). Both are idempotent and answer 200.
 
 import { clarifyItems, collapseKey, fourDirectionsOf, readerReplies, reaskQuoteCheck, reaskText, resolveCard } from "../lib/clarify-history.js";
 import { isLiveJobStatus } from "../lib/live-status.js";
@@ -124,6 +133,25 @@ export function createClarifyHistoryRoutes({
       });
       return true;
     }
+    // ---- the queue's two write-backs about a QUEUED re-ask -----------------------------------------------------
+    // The reply queue owns a queued re-ask after this route hands it over (the popup pushes it into `state.replyQueue`
+    // through `queueReply`). These are the only two things that can happen to that entry without a turn: the reader
+    // takes it back, or the queue drains it into a run. Both are answered here so the one-send record can never go on
+    // claiming a queue that is no longer holding anything.
+    const action = String(body?.action || "").trim();
+    if (action === "abandon" || action === "sent") {
+      const thread = String(entry.thread || "").trim();
+      if (action === "abandon") {
+        const released = store.abandonQueuedReask(entry);
+        if (released) journal(`${thread || entry.key}: the queued re-ask was abandoned - the entry left the reply queue`);
+        sendJson(res, 200, { ok: true, action, thread, released: Boolean(released), reask: released?.reask || null });
+      } else {
+        const sent = store.sentQueuedReask(entry, { at: new Date(now()).toISOString() });
+        if (sent) journal(`${thread || entry.key}: the queued re-ask went out - a turn now carries it`);
+        sendJson(res, 200, { ok: true, action, thread, sent: Boolean(sent), reask: sent || null });
+      }
+      return true;
+    }
     // ---- 2. it has a question to quote -------------------------------------------------------------------------
     const question = String(entry.question ?? "");
     if (!question.trim()) {
@@ -188,24 +216,38 @@ export function createClarifyHistoryRoutes({
       }
     }
     // ---- 4. one send per item ----------------------------------------------------------------------------------
-    const claim = store.beginReask(entry);
+    // The thread is resolved BEFORE the one-send refusal, because a QUEUED record has to be judged against it: a queue
+    // entry that names a session the board no longer holds can never go, and telling the reader "already queued"
+    // about it would be a promise nothing can keep.
+    const thread = String(entry.thread || "").trim();
+    const threadHere = () => Boolean(thread) && (typeof jobs.firstOfThread !== "function" ? true : Boolean(jobs.firstOfThread(thread)));
+    let claim = store.beginReask(entry);
+    if (!claim.ok && claim.queued && !threadHere()) {
+      store.abandonQueuedReask(entry);
+      journal(`${thread || entry.key}: the queued re-ask was abandoned - the session is no longer on the board`);
+      claim = store.beginReask(entry);
+    }
     if (!claim.ok) {
       const when = claim.reask?.at ? ` ${ageOf(claim.reask.at, now())}` : "";
+      const queued = claim.queued === true;
+      const behind = claim.reask?.waitingOn ? ` behind turn ${claim.reask.waitingOn}` : "";
       sendJson(res, 409, {
         ok: false,
         already: true,
-        code: "already_reasked",
-        error: claim.reask
-          ? `that question was already re-asked${when}${claim.reask.jobId ? ` (in turn ${claim.reask.jobId})` : ""}, so nothing was sent again`
-          : String(claim.why || "a re-ask of that question is already being sent"),
+        code: claim.code || (queued ? "already_queued" : "already_reasked"),
+        queued,
+        error: queued
+          ? `that question is already queued${behind}${when ? ` (queued${when})` : ""}, so it was not queued again`
+          : claim.reask
+            ? `that question was already re-asked${when}${claim.reask.jobId ? ` (in turn ${claim.reask.jobId})` : ""}, so nothing was sent again`
+            : String(claim.why || "a re-ask of that question is already being sent"),
         reask: claim.reask || null,
       });
       return true;
     }
     // From here every exit releases the claim: nothing may leave a question looking permanently "being sent".
-    const thread = String(entry.thread || "").trim();
     // ---- 5. the thread is still here ---------------------------------------------------------------------------
-    if (!thread || (typeof jobs.firstOfThread !== "function" ? false : !jobs.firstOfThread(thread))) {
+    if (!threadHere()) {
       store.abandonReask(entry);
       sendJson(res, 404, {
         error: thread
@@ -216,21 +258,8 @@ export function createClarifyHistoryRoutes({
       });
       return true;
     }
-    // ---- 6. the thread is free ---------------------------------------------------------------------------------
-    const hold = typeof jobs.busyFor === "function" ? jobs.busyFor(thread) : { held: false };
-    if (hold.held) {
-      store.abandonReask(entry);
-      const who = (hold.by || []).map((b) => `${b.id} ${b.status}`).join(", ");
-      sendJson(res, 409, {
-        ok: false,
-        code: "thread_busy",
-        error: `${hold.where === "tree" ? `the worktree of ${thread}` : thread} already has a live run${who ? ` (${who})` : ""} - a re-ask would start a second run on the same files, so nothing was sent. Wait for it to end, or steer the running turn.`,
-        thread,
-        running: hold.by || [],
-      });
-      return true;
-    }
-    // ---- 7. the body quotes the record -------------------------------------------------------------------------
+    // ---- 6. the body quotes the record -------------------------------------------------------------------------
+    // Before the busy branch: a body that lost the question is never QUEUED for a later turn either.
     const text = reaskText(entry);
     const quote = reaskQuoteCheck(entry, text);
     if (!text || !quote.ok) {
@@ -238,6 +267,32 @@ export function createClarifyHistoryRoutes({
       sendJson(res, 500, {
         error: `the re-ask body did not carry the stored question${quote.missing.length ? ` (missing ${quote.missing.join(", ")})` : ""}, so nothing was sent`,
         code: "quote_lost",
+      });
+      return true;
+    }
+    // ---- 7. the thread is free, or the re-ask QUEUES behind the turn that holds it -----------------------------
+    // A live run is not a refusal any more. The answer carries the FULL body and the thread, exactly as an accepted
+    // send does, plus the run the message waits behind: the popup puts that body into `state.replyQueue` through the
+    // same `queueReply` a typed next message uses, and the queue's own drain starts the turn when this one ends.
+    const hold = typeof jobs.busyFor === "function" ? jobs.busyFor(thread) : { held: false };
+    if (hold.held) {
+      const running = (Array.isArray(hold.by) ? hold.by : [])
+        .filter((b) => b && String(b.id || "").trim())
+        .map((b) => ({ id: String(b.id).trim(), status: String(b.status || "").trim() }));
+      const reask = store.queueReask(entry, { at: new Date(now()).toISOString(), thread, text, running });
+      const turn = running[0]?.id || null;
+      const who = running.map((b) => `${b.id} ${b.status}`).join(", ");
+      journal(`${thread}: re-ask queued behind turn ${turn || "?"} - it goes out when that run ends`);
+      sendJson(res, 202, {
+        ok: true,
+        queued: true,
+        code: "queued",
+        thread,
+        text,
+        turn,
+        running,
+        reask,
+        error: `${hold.where === "tree" ? `the worktree of ${thread}` : thread} already has a live run${who ? ` (${who})` : ""}; the re-ask is queued and will be sent when that turn ends`,
       });
       return true;
     }

@@ -61,11 +61,17 @@ thread that asked it. There is no second confirm: the press is the decision. The
 and the new turn is put on screen, so you land where the answer will appear; when the agent asks again the card arrives
 the ordinary way, as a question box on that turn.
 
-Four refusals are said in the banner rather than silently doing nothing: the question was answered (no button is drawn
+A thread that is **already running** is not a refusal: the press is **queued**. The popup says `queued for <thread>
+behind turn <id>` and puts the same message in the reply queue a typed next message joins, so it goes out the moment
+that run ends - one press, one turn, nothing lost. The row then reads `↻ queued 1m ago · behind turn <id>`, and a
+second press is refused as **already queued** rather than queueing it twice. Taking the entry back with its × in the
+composer releases the queue record too, so the button comes back.
+
+Three refusals are said in the banner rather than silently doing nothing: the question was answered (no button is drawn
 on an answered, replied or still-open row at all), the question was **already re-asked** (the record replaces the button
-with `↻ re-asked 2m ago · turn <id>`, and a second press - or a double click - sends nothing), the thread holds a
-**live run** (a second run on the same files is the one thing that must not happen), and the **session is gone** (a
-deleted agent or a thread this board no longer holds).
+with `↻ re-asked 2m ago · turn <id>`, and a second press - or a double click - sends nothing), and the **session is
+gone** (a deleted agent or a thread this board no longer holds). A queued re-ask whose session disappears is released
+rather than left claiming a queue that can never send.
 
 ### The ACTIVE AGENTS bolt
 

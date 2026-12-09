@@ -238,7 +238,17 @@ function harness({ entries = [], threadExists = (t) => t.startsWith("thread-"), 
     assert.ok(mine, "the route answered this request");
     return mine;
   };
-  return { store, sent, call, jobs, dir, done: () => rmSync(dir, { recursive: true, force: true }), failWith: (f) => { fail = f; } };
+  // Any body the popup or the reply queue posts: a key, or one of the queue's two write-backs (`action`).
+  const post = async (body) => {
+    const req = { method: "POST", url: "/api/clarify/reask", __body: body };
+    const res = {};
+    const handled = await routes(req, res, "/api/clarify/reask", new URL("http://127.0.0.1/api/clarify/reask"));
+    assert.equal(handled, true, "the route owns its own path");
+    const mine = answers.find((a) => a.res === res);
+    assert.ok(mine, "the route answered this request");
+    return mine;
+  };
+  return { store, sent, call, post, jobs, dir, done: () => rmSync(dir, { recursive: true, force: true }), failWith: (f) => { fail = f; } };
 }
 
 test("a MISSED item is re-asked in one POST, in its own thread, with the stored question", async () => {
@@ -318,22 +328,147 @@ test("an ANSWERED item is refused: the button is not drawn, and the route refuse
   }
 });
 
-test("a thread holding a LIVE run is refused by name, and nothing is sent", async () => {
+test("a thread holding a LIVE run QUEUES the re-ask: the full body, the thread and the running turn, and nothing is sent", async () => {
+  const h = harness({
+    entries: [{ key: "clarify:job-1:prompt-1", jobId: "job-1", thread: "thread-1", agent: "agent 1", question: LONG, choices: CHOICES, askedAt: iso(NOW) }],
+    busy: () => ({ held: true, where: "thread", thread: "thread-1", by: [{ id: "job-live", thread: "thread-1", status: "running" }] }),
+  });
+  try {
+    h.store.closed("clarify:job-1:prompt-1", { why: "timed out", at: iso(NOW + 60_000) });
+    const out = await h.call(1);
+    assert.equal(out.status, 202, JSON.stringify(out.body));
+    assert.equal(out.body.ok, true);
+    assert.equal(out.body.queued, true, "the answer is the queue's, not a refusal");
+    assert.equal(out.body.code, "queued");
+    assert.equal(out.body.thread, "thread-1", "the thread the queue will send it into");
+    assert.equal(out.body.turn, "job-live", "the popup names the run it waits behind");
+    assert.deepEqual(out.body.running, [{ id: "job-live", status: "running" }]);
+    // THE SAME BODY an accepted send would have posted, built from the STORED record: the popup hands it to the queue.
+    const body = reaskText(h.store.find("clarify:job-1:prompt-1"));
+    assert.equal(out.body.text, body);
+    assert.ok(body.includes(LONG), "the queued body carries the whole stored question");
+    for (const c of CHOICES) assert.ok(body.includes(c), `the queued body carries ${JSON.stringify(c)}`);
+    assert.equal(h.sent.length, 0, "nothing was sent while the run is live - the queue sends it when that run ends");
+
+    const rec = h.store.find("clarify:job-1:prompt-1").reask;
+    assert.equal(rec.queued, true);
+    assert.equal(rec.jobId, null, "no turn exists yet, and a record that named one would read as a send that happened");
+    assert.equal(rec.waitingOn, "job-live");
+    assert.equal(rec.thread, "thread-1");
+    assert.equal(rec.sha256, reaskDigest(body));
+    assert.equal(h.store.items().items[0].reask.queued, true, "the popup draws the queued record from the item");
+  } finally {
+    h.done();
+  }
+});
+
+test("a second press while the re-ask is QUEUED is refused as already queued, naming the run", async () => {
   const h = harness({
     entries: [{ key: "clarify:job-1:prompt-1", jobId: "job-1", thread: "thread-1", agent: "agent 1", question: "which?", choices: [], askedAt: iso(NOW) }],
     busy: () => ({ held: true, where: "thread", thread: "thread-1", by: [{ id: "job-live", thread: "thread-1", status: "running" }] }),
   });
   try {
     h.store.closed("clarify:job-1:prompt-1", { why: "timed out", at: iso(NOW + 60_000) });
-    const out = await h.call(1);
-    assert.equal(out.status, 409, JSON.stringify(out.body));
-    assert.equal(out.body.code, "thread_busy");
-    assert.match(out.body.error, /already has a live run/);
-    assert.match(out.body.error, /job-live/);
-    assert.equal(h.sent.length, 0, "a live thread gets no second run");
-    assert.equal(h.store.find("clarify:job-1:prompt-1").reask, null, "a refusal records no re-ask");
+    const first = await h.call(1);
+    assert.equal(first.status, 202);
+    const twice = await h.call(1);
+    assert.equal(twice.status, 409, JSON.stringify(twice.body));
+    assert.equal(twice.body.code, "already_queued");
+    assert.equal(twice.body.queued, true);
+    assert.match(twice.body.error, /already queued/);
+    assert.match(twice.body.error, /job-live/, "the refusal names the running turn");
+    assert.equal(h.sent.length, 0, "a second press sends nothing and queues nothing");
+    assert.equal(h.store.find("clarify:job-1:prompt-1").reask.queued, true, "the record is still the one queue entry");
   } finally {
     h.done();
+  }
+});
+
+test("a queued re-ask whose session disappears is ABANDONED, never refused as still queued", async () => {
+  let exists = true;
+  const h = harness({
+    entries: [{ key: "clarify:job-1:prompt-1", jobId: "job-1", thread: "thread-1", agent: "agent 1", question: "which?", choices: [], askedAt: iso(NOW) }],
+    threadExists: () => exists,
+    busy: () => ({ held: true, where: "thread", thread: "thread-1", by: [{ id: "job-live", thread: "thread-1", status: "running" }] }),
+  });
+  try {
+    h.store.closed("clarify:job-1:prompt-1", { why: "timed out", at: iso(NOW + 60_000) });
+    assert.equal((await h.call(1)).status, 202, "the re-ask is queued behind the live run");
+    exists = false;
+    const out = await h.call(1);
+    assert.equal(out.status, 404, JSON.stringify(out.body));
+    assert.equal(out.body.code, "unknown_thread");
+    assert.match(out.body.error, /no longer on this board/);
+    assert.equal(h.store.find("clarify:job-1:prompt-1").reask, null, "the queued record is released with the session");
+    assert.equal(h.sent.length, 0);
+  } finally {
+    h.done();
+  }
+});
+
+test("the queue's two write-backs: `sent` marks the record drained, `abandon` releases it and the button returns", async () => {
+  const h = harness({
+    entries: [
+      { key: "clarify:job-1:prompt-1", jobId: "job-1", thread: "thread-1", agent: "agent 1", question: "which?", choices: [], askedAt: iso(NOW) },
+      { key: "clarify:job-2:prompt-2", jobId: "job-2", thread: "thread-2", agent: "agent 2", question: "which one?", choices: [], askedAt: iso(NOW) },
+    ],
+    busy: () => ({ held: true, where: "thread", by: [{ id: "job-live", status: "running" }] }),
+  });
+  try {
+    h.store.closed("clarify:job-1:prompt-1", { why: "timed out", at: iso(NOW + 60_000) });
+    h.store.closed("clarify:job-2:prompt-2", { why: "timed out", at: iso(NOW + 60_000) });
+    const q1 = h.store.find("clarify:job-1:prompt-1");
+    const q2 = h.store.find("clarify:job-2:prompt-2");
+    assert.equal((await h.post({ seq: q1.seq })).status, 202);
+    assert.equal((await h.post({ seq: q2.seq })).status, 202);
+
+    // The drain started the turn for the first one: the record stops reading as queued, and a second press is the
+    // ordinary already-re-asked refusal rather than "already queued".
+    const sent = await h.post({ seq: q1.seq, action: "sent" });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.equal(sent.body.ok, true);
+    assert.equal(sent.body.sent, true);
+    assert.equal(h.store.find("clarify:job-1:prompt-1").reask.queued, false);
+    assert.ok(h.store.find("clarify:job-1:prompt-1").reask.sentAt, "the drain's moment is recorded");
+    const again = await h.call(q1.seq);
+    assert.equal(again.status, 409);
+    assert.equal(again.body.code, "already_reasked", "a sent re-ask is not still queued");
+
+    // The reader took the second entry back: the queued record is released, so the row offers the button again.
+    const abandoned = await h.post({ seq: q2.seq, action: "abandon" });
+    assert.equal(abandoned.status, 200, JSON.stringify(abandoned.body));
+    assert.equal(abandoned.body.released, true);
+    assert.equal(h.store.find("clarify:job-2:prompt-2").reask, null);
+    const idle = await h.post({ seq: q2.seq, action: "abandon" });
+    assert.equal(idle.status, 200, "the write-back is idempotent");
+    assert.equal(idle.body.released, false);
+    assert.equal(h.sent.length, 0, "neither write-back sends anything");
+  } finally {
+    h.done();
+  }
+});
+
+test("a queued re-ask survives a reload and is still one press", () => {
+  const t = tempFile();
+  try {
+    const s = new ClarifyHistory({ file: t.file });
+    const e = ask(s, 1);
+    s.closed("clarify:job-1:prompt-1", { why: "timed out", at: iso(NOW + 60_000) });
+    s.queueReask(e, {
+      at: iso(NOW + 60_000),
+      thread: "thread-1",
+      text: "the body",
+      running: [{ id: "job-live", status: "running" }],
+    });
+    const again = new ClarifyHistory({ file: t.file });
+    const rec = again.find("clarify:job-1:prompt-1").reask;
+    assert.equal(rec.queued, true);
+    assert.equal(rec.waitingOn, "job-live");
+    assert.equal(again.beginReask(again.find("clarify:job-1:prompt-1")).code, "already_queued");
+    again.abandonQueuedReask(again.find("clarify:job-1:prompt-1"));
+    assert.equal(new ClarifyHistory({ file: t.file }).find("clarify:job-1:prompt-1").reask, null, "the release is durable too");
+  } finally {
+    t.done();
   }
 });
 

@@ -45,6 +45,9 @@ const NAMES = [
   "applyHeldReplies",
   "postHeldReply",
   "cancelHeldReply",
+  // The clarify store's write-back the x calls for a queued clarify re-ask; a slice driven without it fails on the
+  // bare name before the cancel it is testing has done anything.
+  "clarifyReaskRecord",
 ];
 const source = NAMES.map((n) => grab(app, n)).join("\n");
 

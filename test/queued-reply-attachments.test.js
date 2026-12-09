@@ -72,6 +72,9 @@ const APP_NAMES = [
   "cancelHeldReply",
   "acceptHeldReply",
   "heldIdFor",
+  // The clarify store's write-back when a QUEUED clarify re-ask leaves the queue (sent) or is taken back (abandon):
+  // the × and the drain both call it, and a slice driven without it would fail on the bare name.
+  "clarifyReaskRecord",
   "steerTurn",
 ];
 
@@ -203,6 +206,11 @@ function harness({ box = "", staged = [] } = {}) {
     updateJob: () => {},
     focusNewTurn: () => {},
     focusReplyBox: () => {},
+    // The page's own-send predicate (public/core/turn-own-send.js, loaded before app.js in the page): a preset send is
+    // not the reader's, so it moves no page. Supplied here because sendReply asks it after every accepted POST, and a
+    // harness without it fails the send on a bare name rather than on anything the queue did.
+    wtTurnOwnSend: { SEND: "console-send", isOwnSend: () => false },
+    ownSendFocus: () => {},
     threadBusy: () => ctx.__busy,
     childrenOut: () => false,
     __busy: false,

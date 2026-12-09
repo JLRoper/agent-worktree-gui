@@ -325,14 +325,21 @@ function chAnswerNote(entry) {
 }
 
 // THE RE-ASK CONTROL, on a missed row and on a LATE one. A record of the reader's own re-ask replaces the button, so
-// the one-send rule is drawn rather than merely enforced by the route.
+// the one-send rule is drawn rather than merely enforced by the route. A record with `queued` was pressed while the
+// thread held a live run: nothing was sent, the body is in the reply queue, and the note names the run it waits behind.
 function chReaskHtml(entry) {
   const C = chCore();
   const reask = entry.reask && typeof entry.reask === "object" ? entry.reask : null;
   const busy = clarifyHist.reasking.has(Number(entry.seq) || 0);
-  return reask
-    ? `<span class="ch-reask-note mono" title="the panel sent one re-ask of this question into the thread that asked it; a second press sends nothing">↻ re-asked${reask.at ? ` ${chEsc(C.ageText({ askedAt: reask.at }))}` : ""}${reask.jobId ? ` · turn ${chEsc(reask.jobId)}` : ""}</span>`
-    : `<button type="button" class="ch-reask" data-seq="${Number(entry.seq) || 0}"${busy ? " disabled" : ""} title="ask this question again, in the thread that asked it - one press sends the full question and its choices, no second confirm">${busy ? "sending…" : "↻ Re-ask this question"}</button>`;
+  if (!reask) {
+    return `<button type="button" class="ch-reask" data-seq="${Number(entry.seq) || 0}"${busy ? " disabled" : ""} title="ask this question again, in the thread that asked it - one press sends the full question and its choices, no second confirm">${busy ? "sending…" : "↻ Re-ask this question"}</button>`;
+  }
+  if (reask.queued) {
+    const age = reask.at ? ` ${chEsc(C.ageText({ askedAt: reask.at }))}` : "";
+    const behind = reask.waitingOn ? ` · behind turn ${chEsc(reask.waitingOn)}` : "";
+    return `<span class="ch-reask-note mono" title="the panel queued one re-ask of this question behind the run that holds the thread, and the reply queue sends it when that run ends; a second press queues nothing">↻ queued${age}${behind}</span>`;
+  }
+  return `<span class="ch-reask-note mono" title="the panel sent one re-ask of this question into the thread that asked it; a second press sends nothing">↻ re-asked${reask.at ? ` ${chEsc(C.ageText({ askedAt: reask.at }))}` : ""}${reask.jobId ? ` · turn ${chEsc(reask.jobId)}` : ""}</span>`;
 }
 
 function clarifyHistoryRowHtml(entry, index) {
@@ -1150,8 +1157,13 @@ async function clarifyHistoryAnswer(seq, value) {
  * ONE press, no second confirm: the message is posted as it is, and the server's own thread-send path starts the turn.
  * The body is the reader's line plus the question quoted from the STORED record (the server builds it from
  * `entry.question` and `entry.choices`), never from this popup's 400-character line - the trap this feature is judged
- * on. Three refusals come back as sentences rather than silence: an item already re-asked, a thread that holds a live
- * run, and a session that is gone.
+ * on. Three refusals come back as sentences rather than silence: an item already re-asked (or already queued), a
+ * session that is gone, and a body the route would not quote.
+ *
+ * A THREAD WITH A LIVE RUN IS NOT A REFUSAL. The route answers `queued` with the full body and the run it waits
+ * behind; this page then hands that body to the reply queue a typed next message joins (`queueReply`), so the queue's
+ * own drain starts the turn the moment the live one ends. The popup says queued and names the running turn, and the
+ * row's note says the same thing on the next read.
  *
  * The popup hands a seq; the card on a turn hands the question's stored KEY, because that card was drawn from the job
  * record and never saw the store's row. Either names the same record and the route accepts both, so the two surfaces
@@ -1190,8 +1202,34 @@ async function clarifyHistoryReask(target, btn = null) {
       // The refusal IS the answer: the panel's own sentence, where the reader is looking, and the row repainted from
       // the store when the refusal names a record (so the button cannot stand there offering the same send again).
       if (typeof showBanner === "function") showBanner(String(body?.error || `the re-ask was refused (HTTP ${res.status})`));
-      if (body?.already || body?.code === "already_reasked") void clarifyHistoryFetch();
+      if (body?.already || body?.code === "already_reasked" || body?.code === "already_queued") void clarifyHistoryFetch();
       return false;
+    }
+    // A QUEUED RE-ASK: the thread held a live run, so NOTHING went out. The route queued the body behind that run; the
+    // page hands the SAME body to the reply queue a typed next message joins, and that queue's drain starts the turn
+    // when the run ends. The origin rides with the entry so the turn records itself as a re-ask (never as an answer to
+    // the question) wherever it is actually sent from - this tab, another one, or the panel's own replay.
+    if (body?.queued === true) {
+      const queuedThread = String(body.thread || entry?.thread || "");
+      const turn = String(body.turn || body.running?.[0]?.id || "");
+      const text = String(body.text || "");
+      const origin = {
+        kind: "clarify-reask",
+        by: "reader",
+        clarifyKey: String(entry?.key || askedKey || "") || null,
+        seq: Number(entry?.seq) || seq || null,
+      };
+      const held = Boolean(queuedThread && text && typeof queueReply === "function") && Boolean(queueReply(queuedThread, text, [], { origin }));
+      if (clarifyHist.open) clarifyHistoryClose();
+      if (typeof showNote === "function") {
+        showNote(
+          held
+            ? `queued for ${queuedThread}${turn ? ` behind turn ${turn}` : ""}: the re-ask goes out when that turn ends.`
+            : `the panel queued the re-ask for ${queuedThread}${turn ? ` behind turn ${turn}` : ""}, but this page could not hold it - reload the page and press it again.`,
+        );
+      }
+      void clarifyHistoryFetch();
+      return held;
     }
     if (clarifyHist.open) clarifyHistoryClose();
     const thread = String(body.thread || entry?.thread || "");

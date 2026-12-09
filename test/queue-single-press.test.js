@@ -61,6 +61,8 @@ const NAMES = [
   "cancelHeldReply",
   "acceptHeldReply",
   "heldIdFor",
+  // The clarify store's write-back for a queued clarify re-ask (sent / abandon), which the drain calls by name.
+  "clarifyReaskRecord",
 ];
 const source = NAMES.map((n) => grab(app, n)).join("\n");
 

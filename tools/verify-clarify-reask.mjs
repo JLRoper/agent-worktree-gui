@@ -24,8 +24,12 @@
 //   4. A SECOND PRESS SENDS NOTHING. The item now draws "re-asked" instead of the button, a direct POST answers 409
 //      already_reasked, and the stub has exactly one run for that question. Two CONCURRENT posts on another item
 //      produce one run and one 409.
-//   5. THE GUARDS SPEAK. A thread holding a LIVE run is refused by name, and a session the board no longer holds is
-//      refused with its own sentence; neither sends a run.
+//   5. A LIVE THREAD IS NOT A REFUSAL. A press on a question whose thread holds a live run answers `queued` with the
+//      full body and the running turn; the row says queued behind that turn, a second press is refused as already
+//      queued, and nothing is sent while the run is live.
+//   6. THE QUEUED RE-ASK IS THE ONLY TURN THAT STARTS when the live run ends: the stub completes the busy run and the
+//      reply queue's own drain sends it - one run, the same thread, the stored question, and no second turn after.
+//   7. THE GUARDS SPEAK: a session the board no longer holds is refused with its own sentence, and no run.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -215,6 +219,11 @@ writeFileSync(path.join(dir, "logs", "clarify-history.json"), JSON.stringify(his
 function makeStub() {
   const seen = { submitted: [], attached: [], questions: [] };
   const timers = new Set();
+  // The busy run's open event streams, so the gate can COMPLETE that run: a queued re-ask is only proved by the turn
+  // it starts when the run in front of it ends. `busyDone` is what the status endpoint answers from then on, and the
+  // panel's own orphan sweep settles the card on it even if no stream was attached.
+  const busyStreams = new Set();
+  let busyDone = false;
   let runs = 0;
   const json = (res, code, body) => {
     res.writeHead(code, { "content-type": "application/json" });
@@ -234,6 +243,22 @@ function makeStub() {
     });
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
+    // The gate's own control: complete the busy run. The event is written to every stream the panel holds for it, and
+    // the status endpoint says completed from then on - two paths to one fact, so the gate never depends on which one
+    // the panel happens to be using.
+    if (url.pathname === "/__finish-busy" && req.method === "POST") {
+      busyDone = true;
+      for (const stream of busyStreams) {
+        try {
+          stream.write(
+            `event: run.completed\ndata: ${JSON.stringify({ event: "run.completed", run_id: "run-busy", status: "completed", exit_code: 0, timestamp: Date.now() / 1000 })}\n\n`,
+          );
+        } catch {
+          /* the panel closed that stream first */
+        }
+      }
+      return json(res, 200, { ok: true, streams: busyStreams.size });
+    }
     if (url.pathname === "/v1/capabilities") {
       return json(res, 200, {
         version: "clarify-reask-stub",
@@ -254,6 +279,17 @@ function makeStub() {
         seen.attached.push(id);
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
         res.write(": attached\n\n");
+        // The busy run's stream is HELD (nothing ends it) unless the gate completed it; when it has, the frame goes out
+        // here so a card that attached after the control still settles on the run's own terminal event.
+        if (id === "run-busy") {
+          busyStreams.add(res);
+          req.on("close", () => busyStreams.delete(res));
+          if (busyDone) {
+            res.write(
+              `event: run.completed\ndata: ${JSON.stringify({ event: "run.completed", run_id: "run-busy", status: "completed", exit_code: 0, timestamp: Date.now() / 1000 })}\n\n`,
+            );
+          }
+        }
         // The re-asked card: the run's own clarify.request, the ONE way a question reaches the board. The hold after
         // it keeps the run live so nothing settles the card under the assertion.
         if (/^run-reask-/.test(id)) {
@@ -301,8 +337,11 @@ function makeStub() {
         await readBody(req);
         return json(res, 200, { ok: true, run_id: id });
       }
-      // One PARKED run the boot reconcile must leave live; every other id is answered as a finished run.
-      if (id === "run-busy") return json(res, 200, { run_id: id, status: "running", pending_controls: [] });
+      // One PARKED run the boot reconcile must leave live; every other id is answered as a finished run. The busy run
+      // is the one whose END the gate controls.
+      if (id === "run-busy") {
+        return json(res, 200, { run_id: id, status: busyDone ? "completed" : "running", exit_code: busyDone ? 0 : null, pending_controls: [] });
+      }
       return json(res, 200, { run_id: id, status: "done", pending_controls: [] });
     }
     json(res, 404, { error: { message: "not found", code: "not_found" } });
@@ -355,6 +394,11 @@ const panel = await startPanel({
 
 const POST = async (route, body) => {
   const r = await fetch(`${panel.base}${route}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+// The stub gateway's own control (it is not the panel): the gate uses it to COMPLETE the busy run.
+const STUB = async (route) => {
+  const r = await fetch(`${stubUrl}${route}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
 const JOBS = async () => (await (await fetch(`${panel.base}/api/jobs`)).json()).jobs || [];
@@ -523,20 +567,73 @@ try {
     is_str("…with the code that says why", direct.body?.code, "already_reasked");
     is_count("…and no run was started", stub.seen.submitted.length - beforeSecond, 0);
 
-    // ---- 7. the guards speak: a live thread, a session that is gone ------------------------------------------
-    section("7. a live run and a dead session, refused by name");
+    // ---- 7. a live run: the re-ask QUEUES behind it, and is the only turn that starts when it ends --------------
+    section("7. a live run: the re-ask queues behind it, and goes when it ends");
+    await ensurePopup();
     await page.waitForSelector('#clarify-pop .ch-row[data-seq="37"] button.ch-reask', { timeout: 20_000 });
+    const runsBeforeBusy = stub.seen.submitted.length;
     await page.click('#clarify-pop .ch-row[data-seq="37"] button.ch-reask');
-    const busySaid = await waitFor(async () => (/live run/i.test(await banner()) ? await banner() : false), {
+    const queuedSaid = await waitFor(async () => (/queued/i.test(await banner()) ? await banner() : false), {
       timeoutMs: 15_000,
       stepMs: 200,
-      what: "the live-run refusal",
+      what: "the queued answer",
     });
-    ok("a thread holding a live run is refused by its own name", Boolean(busySaid) && /th-busy/.test(busySaid) && /live run/.test(busySaid), busySaid || "(no banner)");
-    is_count("…and nothing was sent", stub.seen.submitted.length - beforeSecond, 0);
+    ok("a thread holding a live run is QUEUED, not refused", Boolean(queuedSaid) && /queued/.test(queuedSaid), queuedSaid || "(no banner)");
+    ok("…and the popup names the thread and the running turn", /th-busy/.test(queuedSaid || "") && /t-busy/.test(queuedSaid || ""), queuedSaid || "(no banner)");
+    is_count("…and nothing was sent while the run is live", stub.seen.submitted.length - runsBeforeBusy, 0);
 
+    await ensurePopup();
+    // The popup closed on the press and reopens on a fresh read: wait for the ROW to say queued, not merely to exist,
+    // because the first paint after a reopen can still be the row drawn before the answer.
+    const queuedRow = await waitFor(async () => {
+      const row = (await rows()).find((r) => r.seq === 37) || null;
+      return row && row.reask === false && /queued/.test(row.note || "") ? row : false;
+    }, { timeoutMs: 20_000, stepMs: 250, what: "the queued row's note" });
+    if (!queuedRow) {
+      const read = (await rows()).find((r) => r.seq === 37) || null;
+      const item = (await HISTORY()).items.find((i) => i.seq === 37) || null;
+      note(`row 37 read: ${JSON.stringify(read)} / item reask ${JSON.stringify(item?.reask || null)}`);
+    }
+    ok("the row draws a queued note instead of the button", Boolean(queuedRow), queuedRow?.note || "(no note)");
+    ok("…naming the run the queue waits behind", Boolean(queuedRow) && /t-busy/.test(queuedRow.note || ""), queuedRow?.note || "(no note)");
+
+    // The store's one-send rule, over the wire: a second press while queued is refused, and queues nothing.
+    const secondBusy = await POST("/api/clarify/reask", { seq: 37 });
+    is_count("a second press while queued is refused", secondBusy.status, 409);
+    is_str("…with the code that says already queued", secondBusy.body?.code, "already_queued");
+    is_count("…and starts nothing", stub.seen.submitted.length - runsBeforeBusy, 0);
+
+    // THE RUN ENDS. The reply queue's own drain is what starts the queued re-ask - the page's drain, or the panel's
+    // replay of the same held record; the record's claim decides which, and either way the stub sees ONE run.
+    const ended = await STUB("/__finish-busy");
+    is_count("the stub completed the busy run", ended.status, 200);
+    const ran = await waitFor(() => stub.seen.submitted.length > runsBeforeBusy, {
+      timeoutMs: 60_000,
+      stepMs: 250,
+      what: "the queued re-ask's POST /v1/runs",
+    });
+    ok("the queued re-ask goes out when the run ends", Boolean(ran), `${stub.seen.submitted.length - runsBeforeBusy} run(s)`);
+    is_count("exactly one turn was started", stub.seen.submitted.length - runsBeforeBusy, 1);
+    const queuedSend = stub.seen.submitted[stub.seen.submitted.length - 1] || {};
+    const queuedInput = String(queuedSend.input || "");
+    ok("the queued turn carries the STORED question", queuedInput.includes("Should the runner keep waiting on the reader?"), `${queuedInput.length} chars`);
+    ok("…and the reader's line", queuedInput.includes(REASK_LINE));
+    is_str("…into the SAME thread", queuedSend.session_id, BUSY);
+    // One bounded settle read: a second turn from the queue or from the panel's replay would land inside it.
+    await sleep(1500);
+    is_count("…and no second turn follows it", stub.seen.submitted.length - runsBeforeBusy, 1);
+    const sentRecord = await waitFor(async () => {
+      const item = (await HISTORY()).items.find((i) => i.seq === 37);
+      return item?.reask && item.reask.queued === false ? item.reask : false;
+    }, { timeoutMs: 20_000, stepMs: 250, what: "the queued record marked sent" });
+    ok("the record stops reading as queued once the turn exists", Boolean(sentRecord), JSON.stringify(sentRecord || null));
+
+    // ---- 8. a session that is gone ---------------------------------------------------------------------------
+    section("8. a session the board no longer holds");
     await page.evaluate(() => document.querySelector("#banner")?.classList.add("hidden"));
+    await ensurePopup();
     await page.waitForSelector('#clarify-pop .ch-row[data-seq="38"] button.ch-reask', { timeout: 20_000 });
+    const runsBeforeGone = stub.seen.submitted.length;
     await page.click('#clarify-pop .ch-row[data-seq="38"] button.ch-reask');
     const goneSaid = await waitFor(async () => (/no longer on this board/i.test(await banner()) ? await banner() : false), {
       timeoutMs: 15_000,
@@ -544,7 +641,7 @@ try {
       what: "the dead-session refusal",
     });
     ok("a session the board no longer holds is refused plainly", Boolean(goneSaid) && /th-gone/.test(goneSaid), goneSaid || "(no banner)");
-    is_count("…and nothing was sent into it", stub.seen.submitted.length - beforeSecond, 0);
+    is_count("…and nothing was sent into it", stub.seen.submitted.length - runsBeforeGone, 0);
 
     ok("no page error was raised by any of it", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
   });
