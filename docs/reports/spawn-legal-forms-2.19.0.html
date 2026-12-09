@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The legal forms succeed first try - SPAWN behaviour at 2.19.0</title>
+<style>
+  :root { color-scheme: dark; --bg:#101317; --card:#171b21; --ink:#dfe6ee; --dim:#93a1b1; --line:#26303b; --good:#5fd08a; --bad:#e2706b; --warn:#e0b566; --accent:#7fb4f0; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 22px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 22px 0 6px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:13px; color:var(--dim); margin: 12px 0 20px; }
+  .meta b { color: var(--ink); font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding: 14px 16px; margin: 14px 0; }
+  code, pre { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  pre { background:#0c0f13; border:1px solid var(--line); border-radius:8px; padding: 12px 14px; overflow-x:auto; white-space:pre-wrap; word-break:break-word; }
+  table { width:100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { text-align:left; vertical-align: top; padding: 8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .good { color: var(--good); font-weight:600; }
+  .bad { color: var(--bad); font-weight:600; }
+  .warn { color: var(--warn); font-weight:600; }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px; border:1px solid var(--line); color:var(--dim); }
+  ol.tight li, ul.tight li { margin: 4px 0; }
+  .foot { color:var(--dim); font-size:13px; margin-top: 34px; border-top:1px solid var(--line); padding-top:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The legal forms succeed first try</h1>
+  <p class="sub">Queue row 1052 - a row id that names its queue, a dead run that holds neither the row nor the tree, and refusals answered before a tree is cut.</p>
+  <div class="meta">
+    <span><b>Measured at</b> 2.18.1 (baseline) and 2.19.0 (this change)</span>
+    <span><b>Tree</b> 20261208_2122_KEY-741984_spawnLegalForms</span>
+    <span><b>Commits</b> 34305d27 (the fixes), 925d5b38 (2.19.0)</span>
+    <span><b>Baseline</b> 82857206 on origin/main</span>
+  </div>
+
+  <div class="card">
+    <p><b>What this page is.</b> A frozen record of three behaviour defects in the SPAWN cut and the fix for each, measured by driving the real classes (lib/assistant.js, lib/jobs.js, lib/features/spawn.js) against a real git repository and a stub gateway. Every "before" number was measured on origin/main at 2.18.1 before a line was edited; every "after" number is the same probe on this tree. The enforcement file is <code>test/spawn-legal-forms.test.js</code> (11 tests, 11 green).</p>
+    <p>The reader's kind model was not touched: <code>lib/branch-kind.js</code> is unmodified. Every refusal a person decided stays refusing, and section 3 lists them.</p>
+  </div>
+
+  <h2>1. What the row asked for</h2>
+  <ol class="tight">
+    <li>A ROW id resolves against the authoring assistant's queue first, and the panel accepts the qualified <code>task &lt;assistant&gt;#&lt;id&gt;</code> spelling, so two queues that number independently cannot refuse a legal line.</li>
+    <li>A tree whose only run the runs API calls DEAD is free for a SPAWN IN, with the read-before-overwrite brief, instead of being refused as held.</li>
+    <li>Every refusal that needs no cut to decide is answered before a tree is cut, so a refused line leaves no tree and no half-made job. The IN path must also stop swallowing the markers after the tree path.</li>
+  </ol>
+
+  <h2>2. The three defects, before and after</h2>
+
+  <h3>2.1 A qualified row id was read as a project name</h3>
+  <p>The panel writes a row id as <code>task &lt;assistant&gt;#&lt;id&gt;</code> in its own notes, its campaign keys and its remedies. The grammar did not read that spelling back, so a line copying it was refused as an unknown project:</p>
+  <pre>BEFORE (2.18.1)  SPAWN KIND research ROW assistant-3#1052 demo | brief
+  parsed  target = "ROW assistant-3#1052 demo", rowId = null, rowAssistant = null
+  refused unknown project: ROW assistant-3#1052 demo
+
+AFTER  (2.19.0)  SPAWN KIND research ROW assistant-3#1052 demo | brief
+  parsed  target = "demo", rowId = 1052, rowAssistant = "assistant-3"
+  accepted; the cut links assistant-3's row 1052</pre>
+  <p>Where: <code>lib/assistant/actions.js:38</code> (<code>SPAWN_TASK_REF</code>) and <code>:49</code> (<code>SPAWN_ROW_REF</code>) read the assistant into <code>taskAssistant</code>/<code>rowAssistant</code>; <code>lib/assistant.js:6552</code> reads the row from the queue that id names.</p>
+  <p>The reader's rule is kept, not loosened: an id names a row in the queue of the assistant carrying the line out, so a qualified id naming ANOTHER assistant is refused by name with both queues named (<code>lib/assistant.js</code> <code>taskRowCheck</code>, the <code>task-foreign</code> answer). What the qualified spelling buys is that a legal line can SAY which queue a number belongs to, which is what two independently numbered queues need. The same number in two queues resolves to the authoring assistant's row, which is proven in both directions by the test file.</p>
+
+  <h3>2.2 A run the runs API called DEAD still held its row</h3>
+  <p>The dead verdict was read from one place and asked for one form, while the row check reads four (the row's own run, the cut's <code>queueRow</code> stamp, a thread the row has carried, a SPAWN line naming it). A row whose only run the API had ended was therefore refused <code>task-live</code> on every form, including a fresh cut:</p>
+  <pre>BEFORE (2.18.1)  SPAWN KIND research #700 demo | do the work again
+  dead verdict from the runs API: run_1 is failed, the card still reads running
+  dry run  ok:false  task #700 already has a live run (job e75599d4 on thread thr-700, running)
+                     (row check fired: matched via the cut that carries this row)
+  cut      refused, 0 trees, 0 jobs
+
+AFTER  (2.19.0)  same line, same board
+  dry run  ok:true
+  cut      ok, 1 tree, 1 job, the row reads running</pre>
+  <p>Where: <code>lib/spawn-check.js:305</code> (<code>liveRunsOfRow</code>, every run the four places answer) and <code>:382</code> (<code>liveRunOfRow</code>, its head); <code>lib/assistant.js:1468</code> (<code>deadRunIdsFor</code> asks about every candidate), <code>:1577</code> (<code>taskRowCheck</code> walks past every run proven dead), and <code>lib/assistant.js:1882</code> (<code>cutForRow</code> asks the verdict on every row-carrying form, not only SPAWN IN). The harvest asks the same question before it refuses: <code>lib/assistant/apply.js:1335</code>.</p>
+  <p>The read-before-overwrite paragraph rides the new worker when it goes back into the same tree: the run's own input carries "REUSE ON A DISRUPTION ... Read it before you overwrite anything" (<code>lib/reuse-policy.js</code> <code>priorWorkBrief</code>), which the test asserts from the request the stub gateway received. A run the API still calls live refuses exactly as before, with one sentence from the dry run and the cut.</p>
+
+  <h3>2.3 The dry run answered ok where the cut refused</h3>
+  <p>The registry-wide campaign rule (one campaign, one project) lived only inside <code>lib/jobs.js</code> <code>makeWorktree</code>, so the dry run promised a cut the spawner then refused:</p>
+  <pre>BEFORE (2.18.1)  SPAWN KIND turnover #800 demo | do the work
+  dry run  ok:true
+  cut      refused: the campaign `task assistant-1#800` is already filed on project elsewhere
+           (20261201_0000_ASSISTANT-1_filed) - one campaign belongs to one project, so nothing was cut in demo
+
+AFTER  (2.19.0)  same line, same board
+  dry run  ok:false  campaign-owned, the same sentence as the cut
+  cut      refused, the same sentence, 0 trees, 0 jobs</pre>
+  <p>Where: the one sentence is <code>lib/project-turnover.js:244</code> <code>campaignOwnerRefusal</code>, used by <code>lib/jobs.js:3009</code> (the spawner) and <code>lib/assistant.js:1952</code> (the pre-cut check the dry run runs). The <code>SPAWN IN &lt;tree&gt; FROM &lt;ref&gt;</code> contradiction is now answered before the tree is resolved (<code>lib/assistant.js:2425</code>), which is the cut's own order: both doors refused that line with the path's sentence before, and the cut's with the contradiction.</p>
+
+  <h3>2.4 The IN path, pinned (fixed at 2.18.1)</h3>
+  <p>The swallowing the row's corpus measured (11 of 58 records: a marker or a relative path read INTO the directory) was fixed at 2.18.1. This tree pins it so it cannot come back: the path stops at the first marker word or row id (<code>lib/assistant/actions.js</code> <code>SPAWN_IN_TARGET_STOP</code>), markers after the path are read, a quoted path with a space is taken whole, and a relative <code>.worktrees/&lt;name&gt;</code> path resolves against the project's own worktrees. All four are accepted by the dry run and by the cut in <code>test/spawn-legal-forms.test.js</code>.</p>
+
+  <h2>3. What still refuses, because a person decided it</h2>
+  <p>Nothing in this change loosens a rule a person wrote. These classes refuse before and after, in the same words:</p>
+  <table>
+    <thead><tr><th>Code</th><th>What it refuses</th><th>Why it stays</th></tr></thead>
+    <tbody>
+      <tr><td><code>task-done</code></td><td>a row that finished</td><td>a finished task is not started again</td></tr>
+      <tr><td><code>task-parked</code></td><td>a parked row</td><td>a park is a hold somebody put there; a SPAWN is not the thing that releases it</td></tr>
+      <tr><td><code>task-live</code> / <code>tree_live_run</code></td><td>a run the runs API calls LIVE</td><td>two workers on one row or one tree is the defect the check exists for</td></tr>
+      <tr><td><code>task-foreign</code></td><td>an id in another assistant's queue</td><td>the reader's rule: an id names a row in the queue carrying the line out</td></tr>
+      <tr><td><code>file_busy</code> / <code>tree_file_busy</code></td><td>a file a live tree holds</td><td>the lane rule, or the recorded <code>laneAllow</code> exception</td></tr>
+      <tr><td><code>tree_cap_branch</code> / <code>tree_cap_assistant</code></td><td>a fourth child, or one tree past the assistant's number</td><td>the reader's numbers in Settings &gt; Board</td></tr>
+      <tr><td><code>tree_stale</code></td><td>a tree whose base main left 50+ commits behind</td><td>a worker there commits onto a branch main left long ago</td></tr>
+      <tr><td><code>tree_landed</code></td><td>a landed tree handed a queue row</td><td>row 313: a new row inherits an attachment it never earned</td></tr>
+      <tr><td><code>campaign-owned</code></td><td>a key another project files</td><td>one campaign belongs to one project - answered earlier now, not differently</td></tr>
+      <tr><td><code>kind-missing</code>, <code>kind-mismatch</code>, <code>kind-tree</code>, <code>implementation-at-root</code></td><td>the kind model</td><td>unchanged; <code>lib/branch-kind.js</code> is not touched by this change</td></tr>
+      <tr><td><code>from-commit</code>, <code>from-missing</code>, <code>from-in</code></td><td>a parent ref a cut cannot use</td><td>the ref rules are unchanged; <code>from-in</code> is answered earlier</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. The evidence</h2>
+  <ul class="tight">
+    <li><code>test/spawn-legal-forms.test.js</code> - 11 tests, 11 green, driving the real <code>Jobs</code>, <code>Assistant</code>, <code>createSpawn</code> and a stub gateway that records the run it is asked to start and answers one run's status on demand:
+      <ul class="tight">
+        <li>a qualified row id parses and its own queue answers it (dry run and cut);</li>
+        <li>the leading id form reads the qualified spelling too, and a bare id still resolves;</li>
+        <li>a qualified id naming another assistant is refused by name, no tree and no job;</li>
+        <li>the same number in two queues resolves to the authoring assistant's row;</li>
+        <li>a dead run's row is startable again on a fresh cut, and the SPAWN IN back into its tree carries the read-before-overwrite paragraph;</li>
+        <li>the harvest accepts that same line, so no refusal card is raised for a dead run;</li>
+        <li>a live run refuses with one sentence from the dry run and the cut;</li>
+        <li>another project's campaign key is refused by the dry run with the cut's sentence, nothing cut;</li>
+        <li>a SPAWN IN that also names FROM is refused in the cut's order and words;</li>
+        <li>SPAWN IN reads the tree path and the markers after it, on a tree that stands;</li>
+        <li>a relative SPAWN IN path resolves against the project's own worktrees.</li>
+      </ul>
+    </li>
+    <li>The three probes that measured "before" are the same code path: <code>lib/spawn-check.js</code> for the dry run, <code>lib/assistant.js</code> <code>startSpawn</code>/<code>cutForRow</code> for the cut, and <code>lib/jobs.js</code> <code>create</code>/<code>makeWorktree</code> under them. Nothing was measured from a paraphrase.</li>
+    <li>Every refusal in the test file is measured with the disk and the job store (<code>.worktrees</code> entries and <code>jobs.jobs.size</code> read before and after), so "nothing was cut" is a fact about what exists.</li>
+    <li>THE GATE SURFACED ONE PRE-EXISTING RED, and it is repaired here rather than inherited: <code>test/spawn-phrase.test.js</code> asserted the shape line as it was printed before BUDGET joined the token table (queue row 915) and failed on origin/main at 2.18.1 too, which was re-measured from a <code>git archive origin/main</code> copy. The assertion now reads the one line the preamble prints, built from <code>SPAWN_TOKEN_ORDER</code>, and still asserts the phrase rule.</li>
+  </ul>
+
+  <h2>5. What this closes in the 58-record corpus</h2>
+  <p>The corpus (commit 6b109f22) classifies 58 refusals into twelve classes. This change and 2.18.1 together close the removable part of four of them:</p>
+  <table>
+    <thead><tr><th>Class</th><th>Records</th><th>After this change</th></tr></thead>
+    <tbody>
+      <tr><td><code>row_id</code></td><td>2</td><td>closed - the authoring assistant's queue is read exactly, and the qualified spelling is accepted</td></tr>
+      <tr><td><code>live_run</code></td><td>14</td><td>partly - the task-live half (a run the API called dead) is closed; the lane and live-tree half stays, by the rules in section 3</td></tr>
+      <tr><td><code>campaign_key</code></td><td>4</td><td>answered before the cut with the cut's sentence; still a refusal, because one campaign belongs to one project</td></tr>
+      <tr><td><code>path</code></td><td>11</td><td>closed at 2.18.1 (the IN path reads its markers) and pinned here</td></tr>
+      <tr><td><code>row_reuse</code>, <code>cap</code>, <code>unborn</code>, <code>row_state</code>, <code>kind</code>, <code>sha</code>, <code>unrecoverable</code></td><td>27</td><td>unchanged - each is a rule a person wrote, or a repository state (a project with no commits)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>6. Files</h2>
+  <table>
+    <thead><tr><th>File</th><th>What changed</th></tr></thead>
+    <tbody>
+      <tr><td><code>lib/assistant/actions.js</code></td><td>the two row-id patterns read a qualified assistant; the action and the spec carry <code>taskAssistant</code>/<code>rowAssistant</code>; the ROW sentence in the preamble teaches the spelling</td></tr>
+      <tr><td><code>lib/assistant.js</code></td><td><code>deadRunIdsFor</code> over every candidate run; <code>taskRowCheck</code> walks past proven-dead runs and answers a qualified id; <code>cutForRow</code> resolves the authoring assistant exactly, asks the dead verdict on every row-carrying form, and asks the campaign rule before the cut; <code>spawnLineCheck</code> answers from-in before resolving the tree</td></tr>
+      <tr><td><code>lib/assistant/apply.js</code></td><td>the harvest asks the runs API before it refuses a row</td></tr>
+      <tr><td><code>lib/spawn-check.js</code></td><td><code>liveRunsOfRow</code> (the list) and <code>liveRunOfRow</code> (its head)</td></tr>
+      <tr><td><code>lib/project-turnover.js</code></td><td><code>campaignOwnerRefusal</code>, the one sentence for rule 5</td></tr>
+      <tr><td><code>lib/jobs.js</code></td><td>the spawner's campaign refusal uses that one sentence</td></tr>
+      <tr><td><code>docs/tree-kinds.md</code>, <code>docs/using-the-board.md</code></td><td>the qualified spelling, and the row half of the dead-run rule</td></tr>
+      <tr><td><code>test/spawn-legal-forms.test.js</code></td><td>the 11 tests this page cites</td></tr>
+    </tbody>
+  </table>
+
+  <p class="foot">Frozen at 2.19.0 (commit 34305d27 with the version commit 925d5b38). The baseline is 2.18.1 at 82857206. A later main is a new report, never an edit to this one.</p>
+</main>
+</body>
+</html>
