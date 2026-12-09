@@ -1158,11 +1158,22 @@ async function clarifyHistoryAnswer(seq, value) {
  * the turn when the running one ends. Resolved at press time because public/board/replies.js is a later script than
  * this one; app.js re-exports it as window.WMApp.replies.queueReply.
  */
-function chQueueReask(thread, text) {
+function chQueueReask(thread, text, record = null) {
   const replies = typeof window !== "undefined" && window.WMApp ? window.WMApp.replies : null;
   const queue = replies && typeof replies.queueReply === "function" ? replies.queueReply : typeof queueReply === "function" ? queueReply : null;
   if (!queue) return false;
-  queue(String(thread || ""), String(text || ""), []);
+  // THE RECORD TRAVELS WITH THE TEXT. A plain reply would start a turn whose origin is `held-reply`, and
+  // `readerReplies` would then count the re-ask as evidence that the reader ANSWERED the question - the row would
+  // flip from missed to "answered in a reply" pointing at the very turn that asked it again. The origin names the
+  // clarify record, so the turn is skipped as a re-ask wherever it is actually sent from (this tab, another one, or
+  // the panel's replay of the held record).
+  const origin = {
+    kind: "clarify-reask",
+    by: "reader",
+    clarifyKey: String(record?.key || "") || null,
+    seq: Number(record?.seq) || null,
+  };
+  queue(String(thread || ""), String(text || ""), [], { origin });
   return true;
 }
 
@@ -1231,7 +1242,7 @@ async function clarifyHistoryReask(target, btn = null) {
         .map((r) => `${r?.id || ""}${r?.status ? ` ${r.status}` : ""}`)
         .filter(Boolean)
         .join(", ");
-      if (!text || !chQueueReask(thread, text)) {
+      if (!text || !chQueueReask(thread, text, entry || (askedKey ? { key: askedKey } : null))) {
         if (typeof showBanner === "function") showBanner(`the panel queued that re-ask but this page has no reply queue to hold it, so nothing is waiting to be sent to ${thread}`);
         void clarifyHistoryFetch();
         return false;
