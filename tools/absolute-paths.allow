@@ -304,3 +304,4 @@ tools/verify-command-audit.mjs | 3 | fixture: the verify tool's sandbox board ca
 docs/reports/spawn-refusals-corpus-2026-12-09.html | 34 | record: the page is the frozen refusal corpus, and its quoted refusal lines name the worktree each probe ran in, which is the evidence the page preserves
 docs/reports/spawn-refusals-corpus-2026-12-09.json | 26 | record: the same corpus as JSON, and every record keeps the worktree path it was captured in, which is what makes the page re-readable
 docs/reports/spawn-refusals-2.17.2.html | 1 | record: the page quotes the checkout it was measured in, which is the evidence the page preserves
+docs/reports/spawn-form-matrix-2026-12-09.html | 61 | measurement record: every refusal sentence and every parsed spec is quoted verbatim from the pre-flight, and those sentences name the absolute tree paths they measured
