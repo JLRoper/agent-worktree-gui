@@ -1421,6 +1421,7 @@ does not price; no press can re-fetch it — `python tools/openrouter-prices.py`
 | `Up` / `Down` | Turns search box | Step the current match one whole turn per press (`2 of 4`, `3 of 4`, ...), scroll it into view and ring it. Wraps at both ends. |
 | `Enter` | Turns search box | Open the current match where it stands - unfold it if it was folded, mark the match inside it. |
 | `Esc` | Turns search box | Clear the filter, the count and the highlight, and hand the caret back to where `Ctrl+Q` took it. |
+| `Ctrl+Y` | Anywhere, including an input, a textarea and a contenteditable | Open the Clarify popup through the header button's own call and put the caret at the **end** of its search box, keeping any filter it already holds; an already open popup is only focused, never reopened or cleared. Shift, Alt and a held key are ignored, and `Ctrl+Shift+Y` plus the meta key are never bound. |
 | `Ctrl+[` | Anywhere | Fold one tier — the lowest with anything open, in the order turn bodies, cards, worktree rows, projects, folders and the two fixed cards. Nothing open: no-op. |
 | `Ctrl+]` | Anywhere | Expand the whole tree. |
 | Click | Worktree row | Open its detail (description, TODO, merge state, liveness, agents, sessions). |
