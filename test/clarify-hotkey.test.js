@@ -29,7 +29,7 @@ const clarify = readFileSync(new URL("../public/clarify-history.js", import.meta
 const chordSrc = sliceBetween(
   app,
   "// Ctrl+Y is the Clarify popup's key",
-  '$("btn-fetch")',
+  "// Ctrl+I is the Initiatives search's key",
   "public/app.js",
 );
 const field = (tag = "INPUT") => ({ nodeType: 1, isContentEditable: false, tagName: tag, closest: () => null });
