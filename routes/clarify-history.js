@@ -135,6 +135,26 @@ export function createClarifyHistoryRoutes({
       });
       return true;
     }
+    // ---- the queue's two write-backs about a QUEUED re-ask -----------------------------------------------------
+    // The reply queue owns a queued re-ask after this route hands it over (`chQueueReask` puts the body into
+    // `state.replyQueue` through `queueReply`). These are the only two things that can happen to that entry without a
+    // turn: the reader takes it back, or the queue drains it into a run. Both are answered here, so the one-send
+    // record can never go on claiming a queue that is no longer holding anything.
+    const action = String(body?.action || "").trim();
+    if (action === "abandon" || action === "sent") {
+      const thread = String(entry.thread || "").trim();
+      if (action === "abandon") {
+        const wasQueued = Boolean(entry.reask && entry.reask.queued === true);
+        const released = wasQueued ? store.abandonQueuedReask(entry) : entry;
+        if (wasQueued) journal(`${thread || entry.key}: the queued re-ask was abandoned - the entry left the reply queue`);
+        sendJson(res, 200, { ok: true, action, thread, released: wasQueued, reask: released?.reask || null });
+      } else {
+        const sent = store.sentQueuedReask(entry, { at: new Date(now()).toISOString() });
+        if (sent) journal(`${thread || entry.key}: the queued re-ask went out - a turn now carries it`);
+        sendJson(res, 200, { ok: true, action, thread, sent: Boolean(sent), reask: sent || null });
+      }
+      return true;
+    }
     // ---- 2. it has a question to quote -------------------------------------------------------------------------
     const question = String(entry.question ?? "");
     if (!question.trim()) {

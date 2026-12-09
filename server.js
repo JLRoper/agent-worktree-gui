@@ -3845,6 +3845,14 @@ async function sendHeldReply(entry, { by = "reader" } = {}) {
     };
   }
   const thread = claimed.thread;
+  // WHAT KIND OF MESSAGE this hold carries, from the record the page wrote when it queued it: a clarify re-ask names
+  // itself `clarify-reask`, so the turn it starts is never counted as the reader answering the question it asks again
+  // (lib/clarify-history.js `readerReplies` skips that kind). A typed reply has no origin on its record and keeps the
+  // held-reply kind this path has always written.
+  const heldOrigin = claimed.origin && typeof claimed.origin === "object" ? claimed.origin : null;
+  const origin = { kind: String(heldOrigin?.kind || "held-reply"), heldId: claimed.id, by };
+  if (heldOrigin?.clarifyKey) origin.clarifyKey = String(heldOrigin.clarifyKey);
+  if (Number(heldOrigin?.seq) > 0) origin.seq = Number(heldOrigin.seq);
   // The files the panel STORED are the only ones a turn may be handed, and a path that is gone is named rather than
   // passed on (lib/attachments.js owns the gate and the line shape the page writes).
   const gated = inheritAttachments(claimed.attachments, config.attachmentsDir);
@@ -3863,7 +3871,7 @@ async function sendHeldReply(entry, { by = "reader" } = {}) {
       }
       const job = await assistant.say(claimed.text, {
         assistantId: assistant.assistantIdForThread(thread) || undefined,
-        origin: { kind: "held-reply", heldId: claimed.id, by },
+        origin,
         attachments: claimed.attachments,
       });
       heldReplies.sent(claimed.id, job?.id);
@@ -3873,7 +3881,7 @@ async function sendHeldReply(entry, { by = "reader" } = {}) {
     const out = await startThreadReply({
       thread,
       text: claimed.text,
-      origin: { kind: "held-reply", heldId: claimed.id, by },
+      origin,
       attachments: present,
       attachmentBlock: block ? `\n\n${block}` : "",
     });
@@ -8161,7 +8169,16 @@ const server = createServer(async (req, res) => {
         // replayed, and it would sit in the store looking like owed work for ever.
         if (!jobs.firstOfThread(thread)) return sendJson(res, 404, { error: `unknown thread: ${thread}` });
         try {
-          const out = heldReplies.add({ id: id || null, thread, text: body.text, attachments: body.attachments, at: Number(body.at) || null });
+          const out = heldReplies.add({
+            id: id || null,
+            thread,
+            text: body.text,
+            attachments: body.attachments,
+            at: Number(body.at) || null,
+            // What KIND of message the page queued (a clarify re-ask names itself), so the panel's own replay starts it
+            // as that kind too, and never as an answer to the question the re-ask quotes.
+            origin: body.origin,
+          });
           armHeldDrain();
           // A thread that is already free does not need to wait for the clock: the drain sends it now. The page's own
           // press follows the same record, and the claim decides which of the two wins.

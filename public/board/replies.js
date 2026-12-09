@@ -194,7 +194,7 @@ function turnPrompts(thread) {
 // (`heldId`), so the drain can ask the panel to start THAT record and a replay by the panel cannot start it twice
 // (the record's claim is the one thing only one caller can win). A POST that failed leaves the entry with no id, and
 // the drain then sends it exactly as this page always did - a panel that cannot store a hold must not also lose it.
-function queueReply(thread, text, attachments = []) {
+function queueReply(thread, text, attachments = [], { origin = null } = {}) {
   const q = state.replyQueue.get(thread) || [];
   // `at` is this entry's identity — the × and the drain both key on it — so two replies held in the same
   // millisecond still get one each: the stamp is nudged until it is unique within this thread's queue.
@@ -203,7 +203,10 @@ function queueReply(thread, text, attachments = []) {
   // The files travel WITH the entry. They leave the composer's staged set in the same breath: a chip that
   // stayed there would attach the same file to the next message as well, and a send would carry it twice.
   const files = (Array.isArray(attachments) ? attachments : []).filter((a) => a && a.path);
-  const entry = { text, at, attachments: files };
+  // `origin` is for a message this page queued rather than the reader typed: the clarify popup's re-ask names itself
+  // `clarify-reask`, so the turn it starts is never counted as an answer to the question it asks again - in this tab,
+  // in another one, or in the panel's own replay. A typed reply has none, exactly as before.
+  const entry = { text, at, attachments: files, ...(origin && typeof origin === "object" ? { origin } : {}) };
   q.push(entry);
   state.replyQueue.set(thread, q);
   postHeldReply(thread, entry);
@@ -213,6 +216,7 @@ function queueReply(thread, text, attachments = []) {
     renderChips(thread);
   }
   renderConversation(thread);
+  return entry;
 }
 
 // The write-through that makes a held reply outlive this tab. Resolves to the panel's record (with its id) or null.
@@ -220,7 +224,7 @@ function queueReply(thread, text, attachments = []) {
 function postHeldReply(thread, entry, { action = "add" } = {}) {
   const body =
     action === "add"
-      ? { action, thread, text: entry.text, attachments: entry.attachments || [], at: entry.at }
+      ? { action, thread, text: entry.text, attachments: entry.attachments || [], at: entry.at, ...(entry.origin ? { origin: entry.origin } : {}) }
       : { action, id: entry.heldId, text: entry.text };
   entry.held = apiFetch("/api/held-replies", {
     method: "POST",
@@ -322,11 +326,13 @@ async function acceptHeldReply(heldId, thread = "") {
           ? "that queued reply is parked — it could not be sent, so use Retry on its card"
           : `still held — ${why}`;
     }
-    return { ok: false, gone: Boolean(d.gone), why };
+    // `state` is the panel's own word for a record it already settled: "sent" means another sender (its replay, or
+    // another tab) started the turn, so the page takes its copy off as SENT rather than as taken back.
+    return { ok: false, gone: Boolean(d.gone), state: String(d.state || ""), why };
   } catch (err) {
     const warn = thread ? document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`) : null;
     if (warn) warn.textContent = `still held — the panel could not be asked (${err.message})`;
-    return { ok: false, gone: false, why: err.message };
+    return { ok: false, gone: false, state: "", why: err.message };
   }
 }
 
@@ -405,6 +411,9 @@ function applyHeldReplies(list) {
       at: Number(rec.at) || Date.now(),
       attachments: rec.attachments || [],
       heldId: rec.id,
+      // What KIND of message it is travels with the panel's record too, so a reloaded tab (or the panel's own replay)
+      // starts a queued clarify re-ask as a re-ask and not as an answer to the question it asks again.
+      ...(rec.origin && typeof rec.origin === "object" ? { origin: rec.origin } : {}),
       ...(rec.state === "parked" ? { state: "parked", why: rec.why || "" } : {}),
     });
     q.sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
@@ -736,6 +745,25 @@ function markReplySent(thread, entry) {
   state.replySent.set(thread, sent.slice(-8));
 }
 
+// The clarify store's record of a QUEUED re-ask, told what became of the reply-queue entry this page holds for it.
+// `sent` once a turn exists (the record stops reading as queued and the popup draws "re-asked"), `abandon` when the
+// entry is taken back or can never go (the record is released, so the popup offers the button again instead of
+// refusing every later press as "already queued" about a message nothing will send). Best effort: the entry is the
+// reader's and the x must work even when the panel cannot answer.
+function clarifyReaskRecord(entry, action) {
+  const origin = entry && entry.origin;
+  if (!origin || String(origin.kind || "") !== "clarify-reask") return Promise.resolve(null);
+  const body = { action: String(action || "") };
+  if (origin.clarifyKey) body.key = String(origin.clarifyKey);
+  if (Number(origin.seq) > 0) body.seq = Number(origin.seq);
+  if (!body.key && !body.seq) return Promise.resolve(null);
+  return apiFetch("/api/clarify/reask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+}
+
 function replyTakenByDrain(thread, at) {
   return (state.replySent.get(thread) || []).some((entry) => entry.at === at);
 }
@@ -765,6 +793,10 @@ function cancelQueuedReply(thread, at) {
   // The panel's record is cancelled first thing, before anything on the card moves: a hold the panel still thinks is
   // owed a turn would be started by its own replay.
   cancelHeldReply(entry);
+  // A queued clarify re-ask is ONE record in two stores: the reply queue's entry (just taken out) and the clarify
+  // store's queued re-ask. The second is released with the first, or the popup would refuse every later press as
+  // "already queued" about a message the reader has taken back.
+  void clarifyReaskRecord(entry, "abandon");
   if (backToDraft) state.replyDrafts[thread] = entry.text;
   // The entry's files come back to the composer the same way its text does — only into an empty box, so a file
   // staged since is never joined by one from a reply the reader took back.
@@ -837,16 +869,23 @@ async function drainReplyQueue(thread) {
   try {
     // The entry's OWN files travel with the send (and, for a held record, the panel rebuilds the same block from the
     // copy it stored). The composer's staged set belongs to a later message and is neither read nor cleared here.
-    ok = await sendReply(thread, entry.text, entry.attachments || [], { heldId: await heldIdFor(entry) });
+    // The entry's own origin travels too: a queued clarify re-ask says it is one, so the turn it starts is not read as
+    // an answer to the question it asks again.
+    ok = await sendReply(thread, entry.text, entry.attachments || [], {
+      heldId: await heldIdFor(entry),
+      origin: entry.origin || null,
+    });
   } catch {
     /* sendReply reports its own errors */
   } finally {
     entry.sending = false;
   }
   // Already settled on the panel (sent by its own replay, or taken back): the page's copy is a duplicate, not a
-  // message owed a turn, so it comes off without a warning.
-  if (ok === "gone") {
+  // message owed a turn, so it comes off without a warning. "sent" is the same removal for the one case that is a
+  // turn: another sender started it, so the clarify record it belongs to must read SENT rather than abandoned.
+  if (ok === "gone" || ok === "sent") {
     takeQueuedReply(thread, entry.at);
+    void clarifyReaskRecord(entry, ok === "sent" ? "sent" : "abandon");
     renderConversation(thread);
     paintQueueWait(thread);
     return;
@@ -855,6 +894,9 @@ async function drainReplyQueue(thread) {
   // Accepted: the entry's turn exists, so the held copy goes - the one path out that follows a send.
   takeQueuedReply(thread, entry.at);
   markReplySent(thread, entry);
+  // A queued clarify re-ask drained into a turn: the store's record stops reading as queued, so the popup draws
+  // "re-asked" and names no run it is still waiting behind.
+  void clarifyReaskRecord(entry, "sent");
   renderConversation(thread);
   paintQueueWait(thread);
   // The next one behind it goes only when that turn ends, so this is one entry per pass, never a burst.
@@ -872,7 +914,7 @@ async function heldIdFor(entry) {
   return null;
 }
 
-async function sendReply(thread, preset = null, presetAttachments = null, { heldId = null } = {}) {
+async function sendReply(thread, preset = null, presetAttachments = null, { heldId = null, origin = null } = {}) {
   const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
   // The thread the BOX is bound to, resolved once: the draft stores below are keyed on this, never on a name
   // the send path happens to hold a moment later.
@@ -890,10 +932,14 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
   // `"gone"` is the one answer that takes the entry out of the queue without a turn: it was sent (or taken back)
   // already, so the page's copy is a duplicate of a settled fact. `false` means the record is still owed a turn.
   const acc = heldId ? await acceptHeldReply(heldId, thread) : null;
-  if (heldId && !acc.ok) return acc.gone ? "gone" : false;
+  if (heldId && !acc.ok) return acc.gone ? (acc.state === "sent" ? "sent" : "gone") : false;
   const attached = heldId ? "" : attachmentBlockFor(files);
   if (!typed && !attached && !acc) return false;
   const text = typed + attached;
+  // The origin a caller supplies (the clarify popup's queued re-ask names itself `clarify-reask`) travels with the
+  // turn, so an automated message is never counted as the reader answering the question it asks again. A held record
+  // carries its own copy to the panel, which is why this only rides the body this page posts itself.
+  const turnOrigin = origin && typeof origin === "object" ? origin : null;
   // The typed part only: the attachment block is panel-added, and recalling it would duplicate the files.
   rememberReply(thread, typed);
   // A press of Enter or Send arms the follow latch: the answer this turn produces re-pins the session pane to its
@@ -911,10 +957,24 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
       : await apiFetch(toAssistant ? "/api/assistant/say" : "/api/agents/reply", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(toAssistant ? { text, assistantId: toAssistant.id } : { thread, text, attachments: files }),
+          body: JSON.stringify(
+            toAssistant
+              ? { text, assistantId: toAssistant.id, ...(turnOrigin ? { origin: turnOrigin } : {}) }
+              : { thread, text, attachments: files, ...(turnOrigin ? { origin: turnOrigin } : {}) },
+          ),
         });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    if (!r.ok) {
+      // A SESSION THE PANEL NO LONGER HOLDS is not a retryable failure: nothing will ever create that thread again,
+      // so the entry leaves the queue exactly as one the panel already settled does, and the clarify record it
+      // belongs to is released rather than left claiming a queue that can never send.
+      if (String(d?.code || "") === "unknown_thread") {
+        const warn = document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`);
+        if (warn) warn.textContent = "the session that queued this reply is gone, so it was not sent";
+        return "gone";
+      }
+      throw new Error(d.error || `HTTP ${r.status}`);
+    }
     // ONE clear, once the post is ACCEPTED and BEFORE the response's repaint - the map, the paste-chip mirror
     // for the thread the box is bound to, and every box for it - so nothing between the two can put the words
     // back (the landing repaint is exactly when the box is rebuilt). A box holding something the reader typed

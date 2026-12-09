@@ -4,16 +4,41 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.20.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.20.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1024 releases from v0.1.0 (2026-10-20) to v2.20.1 (2026-12-09), 3554 commits between the tags. Every release is anchored by an
+1026 releases from v0.1.0 (2026-10-20) to v2.20.3 (2026-12-09), 3559 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.20.3 — 2026-12-09 · 2 commits
+
+[`54ebcb1`](https://github.com/JLRoper/agent-worktree-gui/commit/54ebcb11b5b2811fd8ecb1bf08c7be6e8fbf1375) · [compare v2.20.2...v2.20.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.2...v2.20.3)
+
+### Fixed
+
+- fix(clarify): a queued re-ask's turn is a re-ask, not an answer ([`1458fca`](https://github.com/JLRoper/agent-worktree-gui/commit/1458fca19c6ce2ff206f9260ddbcbcd6a56ad4d1))
+
+### Other
+
+- chore: 2.20.3 - the version this landing carries ([`54ebcb1`](https://github.com/JLRoper/agent-worktree-gui/commit/54ebcb11b5b2811fd8ecb1bf08c7be6e8fbf1375))
+
+## v2.20.2 — 2026-12-09 · 3 commits
+
+[`b332377`](https://github.com/JLRoper/agent-worktree-gui/commit/b3323779650360dc29db5b7a6b99f156c5436dd3) · [compare v2.20.1...v2.20.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.1...v2.20.2)
+
+### Docs & tests
+
+- docs: render the changelog - 1024 releases ([`fa1205b`](https://github.com/JLRoper/agent-worktree-gui/commit/fa1205b0303f102736d8c8dec0e8c370355a96ff))
+- docs(reports): the seven SPAWN canaries and the six refusals at 2.20.0 (#1075) ([`330f979`](https://github.com/JLRoper/agent-worktree-gui/commit/330f97999d4f2eabc026d14806cca8955d6539d0))
+
+### Other
+
+- chore: 2.20.2 - the version this landing carries ([`b332377`](https://github.com/JLRoper/agent-worktree-gui/commit/b3323779650360dc29db5b7a6b99f156c5436dd3))
 
 ## v2.20.1 — 2026-12-09 · 5 commits
 
