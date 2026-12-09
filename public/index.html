@@ -1518,6 +1518,11 @@
   <script src="/core/active-button.js"></script>
   <script src="/core/header-buttons.js"></script>
   <script src="/core/clarify-choice.js"></script>
+  <!-- The clarify body's view: fold a wall of one sentence repeated to one copy plus its count, and a long body to a
+       readable block. A VIEW only - the stored question is never edited, and the card's control shows it whole.
+       Published on globalThis as `wtClarifyBodyView`; test/clarify-body-view.test.js imports this same file.
+       Loaded before app.js, which calls it from questionPrompt. -->
+  <script src="/core/clarify-body-view.js"></script>
   <!-- The search's TURN map: which hits belong to one message. A turn's prompt, its reply and every console line are
        ONE item however many of them matched; the walk steps the hits (search-count.js), while the ring round the
        message, the footer's turn count and a result row read this grouping. Published on globalThis as

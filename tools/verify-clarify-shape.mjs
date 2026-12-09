@@ -75,7 +75,7 @@ const THREAD = "th-shape";
 
 // ---- the stub gateway: one run at a time, one card per run -------------------------------------------------------
 function makeStub() {
-  const seen = { submitted: [], answers: [], questions: [] };
+  const seen = { submitted: [], answers: [], questions: [], bounces: [] };
   const timers = new Set();
   const live = new Map();
   let runIndex = 0;
@@ -120,6 +120,36 @@ function makeStub() {
       if (sub === "/clarify") {
         const body = await readBody(req);
         seen.answers.push({ id, ...body });
+        // A SHAPE BOUNCE IS NOT AN ANSWER. The panel posts its one-line refusal to this same endpoint (row 1078), so
+        // the stub plays the asking agent: it reads the refusal and raises the SAME card again, which is the second
+        // attempt the panel accepts with a warning. The run stays parked throughout.
+        if (/^clarify refused:/i.test(String(body.answer || ""))) {
+          seen.bounces.push({ id, answer: body.answer });
+          const heldCard = live.get(id);
+          const card = cardFor(id);
+          if (heldCard && card) {
+            const again = setTimeout(() => {
+              timers.delete(again);
+              try {
+                heldCard.res.write(
+                  `event: clarify.request\ndata: ${JSON.stringify({
+                    event: "clarify.request",
+                    prompt_id: card.id,
+                    question: card.question,
+                    choices: card.choices,
+                    multi_select: false,
+                    timeout_s: 600,
+                    timestamp: Math.floor(Date.now() / 1000),
+                  })}\n\n`,
+                );
+              } catch {
+                /* the listener went away with the panel */
+              }
+            }, 80);
+            timers.add(again);
+          }
+          return json(res, 200, { ok: true, run_id: id, bounced: true });
+        }
         // The answer ends this run: the stub closes the stream and reports it done, so the panel finalises the turn
         // and the next reply on the thread is free to start. That is what makes the NEXT card raisable.
         const held = live.get(id);
@@ -324,7 +354,8 @@ async function main() {
               shape: strip ? strip.textContent.replace(/\s+/g, " ").trim() : null,
               complete: Boolean(strip && strip.classList.contains("is-complete")),
               strips: q.querySelectorAll(".tq-shape").length,
-              choices: [...q.querySelectorAll("button.tq-choice")].map((b) => ({ text: b.textContent.replace(/\s+/g, " ").trim(), disabled: b.disabled })),
+              warning: q.querySelector("[data-q-warning]")?.textContent.replace(/\s+/g, " ").trim() || null,
+              choices: [...q.querySelectorAll("button.tq-choice:not(.is-any)")].map((b) => ({ text: b.textContent.replace(/\s+/g, " ").trim(), disabled: b.disabled })),
             };
           });
 
@@ -382,7 +413,9 @@ async function main() {
         const parked2 = await waitFor(() => ask(CARDS[1].id), { timeoutMs: 40_000, stepMs: 250, what: "the second card's clarify.request" });
         ok("the two-choice card is raised at all", Boolean(parked2), parked2 ? "parked" : "never arrived");
         if (!parked2) throw new Error("the two-choice card was never raised, which is the defect this gate exists to catch");
-        ok("the verdict reads short", parked2.question?.shape?.ok === false, parked2.question?.shape?.line || "(no line)");
+        ok("its first ask was bounced back with the fix, once", stub.seen.bounces.length === 1, `${stub.seen.bounces.length} bounce(s)`);
+        ok("the second bad ask was raised rather than refused", parked2.question?.shape?.ok === false, parked2.question?.shape?.line || "(no line)");
+        ok("and it carries the visible shape warning", /shape warning/.test(String(parked2.question?.shape?.warning || "")), String(parked2.question?.shape?.warning || "(none)"));
         await page.waitForFunction(
           (id) => [...document.querySelectorAll('.job[data-thread="th-shape"] .turn-question button.tq-choice')].some((b) => b.dataset.qrequest === id),
           CARDS[1].id,
@@ -395,6 +428,7 @@ async function main() {
           seen.shape || "(no strip)",
         );
         ok("a short card is not painted as complete", seen.complete === false);
+        ok("the warning is drawn on the card, not hidden", /shape warning/.test(String(seen.warning || "")), String(seen.warning || "(none)"));
         ok("both of its choices are live", seen.choices.length === 2 && seen.choices.every((c) => !c.disabled), JSON.stringify(seen.choices));
         await openPopup();
         count = await waitFor(async () => ((await popupStrip()) === "four directions: 1 of 2 cards this week" ? await popupStrip() : false), { timeoutMs: 25_000, stepMs: 250, what: "the popup's count after the second card" });
