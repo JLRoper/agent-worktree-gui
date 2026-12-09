@@ -896,6 +896,12 @@ profile of the run that thread is on.
   started and it was **not** moved to the default base: the profile it was refused for is the one the chip names. The
   two refusals this build can reach are a name the live gateway does not serve (`profile_unknown`, HTTP 404) and a
   served profile whose own `.env` carries no `API_SERVER_KEY` (HTTP 401).
+* A run whose profile is **removed from the served set while it is running** reads `parked <name>`, and stays live. The
+  profile prefix answers 404 `profile_unknown` for every request to that run, which says nothing about the run itself,
+  so the card is held with a `profileHold` that names the profile and the base it is parked at - never settled as a
+  gateway restart. The hold releases on its own: the panel reads `served_profiles` on every sweep, and the moment the
+  profile is served again the run is asked at its own base again, with no click and no re-post. The stall reaper stands
+  down for a parked run, because a panel that cannot hear a run is not a run that went quiet.
 
 The profile is a property of the **run**, not of the assistant: reassigning an assistant does not rewrite the cards of
 runs it has already served, so an old turn keeps naming the profile that actually answered it.
