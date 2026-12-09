@@ -301,3 +301,5 @@ docs/reports/pane-containment-2.0.2/verify-before.json | 1 | record: the gate ou
 docs/reports/row-992-wave-initiative-chip-2.10.8.html | 3 | record: the page quotes the live queue read and the probe command it was taken with, both naming this machine, and the page is the frozen record of that run
 test/command-audit-store.test.js | 3 | fixture: the store tests build a board whose trees sit under a made-up C:/trees root, which is the fixture's own path rather than a folder on this machine
 tools/verify-command-audit.mjs | 3 | fixture: the verify tool's sandbox board carries the same made-up C:/trees roots, so its reconcile reads them the way the panel would
+docs/reports/spawn-refusals-corpus-2026-12-09.html | 34 | record: the page is the frozen refusal corpus, and its quoted refusal lines name the worktree each probe ran in, which is the evidence the page preserves
+docs/reports/spawn-refusals-corpus-2026-12-09.json | 26 | record: the same corpus as JSON, and every record keeps the worktree path it was captured in, which is what makes the page re-readable
