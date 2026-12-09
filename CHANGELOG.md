@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.20.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.20.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1027 releases from v0.1.0 (2026-10-20) to v2.20.4 (2026-12-09), 3563 commits between the tags. Every release is anchored by an
+1028 releases from v0.1.0 (2026-10-20) to v2.20.5 (2026-12-09), 3567 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.20.5 — 2026-12-09 · 4 commits
+
+[`07d5a9d`](https://github.com/JLRoper/agent-worktree-gui/commit/07d5a9d9a1f7b124c8403f0c1cb453970460af03) · [compare v2.20.4...v2.20.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.4...v2.20.5)
+
+### Docs & tests
+
+- test(clarify): keep machine paths out of the fixture records ([`3354e6c`](https://github.com/JLRoper/agent-worktree-gui/commit/3354e6cd70d486509fe178b7a43f8ed7c529c216))
+- docs: render the changelog - 1027 releases ([`70de129`](https://github.com/JLRoper/agent-worktree-gui/commit/70de12988b6bb5dfc78a14db1423c2aa8191a573))
+- docs(reports): the clarify card report at its landed version, 2.20.4 ([`1757984`](https://github.com/JLRoper/agent-worktree-gui/commit/175798412c4845c0e69b64270167b996d4a486f3))
+
+### Other
+
+- chore: 2.20.5 - the version this landing carries ([`07d5a9d`](https://github.com/JLRoper/agent-worktree-gui/commit/07d5a9d9a1f7b124c8403f0c1cb453970460af03))
 
 ## v2.20.4 — 2026-12-09 · 4 commits
 
