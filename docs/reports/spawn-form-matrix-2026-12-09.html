@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1050 - every documented SPAWN form through the parser and the pre-flight</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .tw{ overflow-x:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  th:first-child,td:first-child{ white-space:nowrap; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  pre.line{ border-left:3px solid var(--accent); }
+  pre.verbatim{ border-left:3px solid var(--warn); }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  .ev{ border-top:1px solid var(--rule); padding-top:8px; margin-top:18px; }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:5px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1050 - every documented SPAWN form, one line each, through the real parser and the real pre-flight</h1>
+<p class="sub">agent-worktree-gui <b>2.17.2</b>, tree <code>wtgui/spawnRepro-117bf5</code> at <code>cba5324a</code>, asked against the live panel at <code>http://127.0.0.1:7331</code> serving <b>2.17.0</b> (process booted 2026-12-08T22:04:04Z, read at 2026-12-09T00:48:52Z and again within the same five minutes). Read only: nothing here was cut, no row was started, no job was created. The row's detail is the brief; this page is frozen at that version.</p>
+
+<div class="cards">
+  <div class="card"><b>24</b><span>documented forms probed</span></div>
+  <div class="card"><b>24</b><span>parsed by lib/spawn-line.js</span></div>
+  <div class="card"><b>12</b><span>answered ok by spawn-check</span></div>
+  <div class="card"><b>2</b><span>green lines the cut refuses</span></div>
+  <div class="card"><b>5</b><span>refusals that are the cap, not the line</span></div>
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p>The parser is not what fails first try: <b>all 24 documented forms parse</b>, every marker in every order it is documented in. What fails first try is (1) the pre-flight's promise, because two lines it answers <code>ok</code> are refused by the cut with <code>implementation-at-root</code>; (2) the board's own state, because five legal row-linked cuts are refused by the assistant cap, five live trees against a cap of four; and (3) the shape the prompt prints, because it brackets <code>[KIND &lt;kind&gt;]</code> as optional while the cut refuses a line without one. The smallest fixes are one function call (the pre-flight asks the cut's own kind predicate), one settings number or one settling run (the cap), and one string (the shape line).</p>
+
+<h2>What the writer is told, verbatim</h2>
+<pre class="line">SPAWN [EPHEMERAL] [AS &lt;phrase&gt;] [KIND &lt;kind&gt;] [BUDGET &lt;seconds&gt;] [&lt;task id&gt;] [ROW &lt;row id&gt;] &lt;project name&gt; | &lt;what the worker should do&gt;     (FROM &lt;parent ref&gt; goes where the project name goes, to cut the new tree from that ref; IN &lt;tree&gt; goes there to start in a tree that already stands; the slots stay in this order on either form)</pre>
+<p>The same brackets appear in <code>docs/tree-kinds.md:39-41</code>. The prose beside them, <code>lib/assistant/actions.js:528</code>, says: <i>"`KIND` is required on every SPAWN"</i>. Two forms below (F01, F07) are exactly what a writer gets by copying this shape, and both are refused <code>kind-missing</code>.</p>
+
+<h2>The matrix</h2>
+<div class="tw"><table>
+<thead><tr><th>#</th><th>form</th><th>parsed</th><th>parsed spec</th><th>check</th><th>verdict</th></tr></thead>
+<tbody>
+<tr><td><code>F01</code></td><td>SPAWN &lt;project&gt;</td><td class="ok">parsed</td><td>target=agent-worktree-gui</td><td class="bad">kind-missing</td><td class="bad">refused: KIND required</td></tr>
+<tr><td><code>F02</code></td><td>SPAWN AS &lt;phrase&gt; KIND research &lt;project&gt;</td><td class="ok">parsed</td><td>kind=research phrase=spawnFormProbeA | target=agent-worktree-gui</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F03</code></td><td>SPAWN AS &lt;phrase&gt; KIND implementation FROM &lt;container&gt; &lt;project&gt;</td><td class="ok">parsed</td><td>kind=implementation phrase=spawnFormProbeB from=20261127_1422_TASK-371_build-the-initiative-tag | target=agent-worktree-gui</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F04</code></td><td>SPAWN AS &lt;phrase&gt; KIND implementation &lt;project&gt; (no FROM)</td><td class="ok">parsed</td><td>kind=implementation phrase=spawnFormProbeC | target=agent-worktree-gui</td><td class="ok">ok</td><td class="warn">GREEN, and the cut refuses it</td></tr>
+<tr><td><code>F05</code></td><td>SPAWN AS &lt;phrase&gt; KIND turnover &lt;project&gt;</td><td class="ok">parsed</td><td>kind=turnover phrase=spawnFormProbeD | target=agent-worktree-gui</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F06</code></td><td>SPAWN KIND &lt;kind&gt; #&lt;id&gt; &lt;project&gt;</td><td class="ok">parsed</td><td>kind=research taskId=1049 | target=agent-worktree-gui</td><td class="bad">tree_cap_assistant</td><td class="warn">refused: assistant cap (board state)</td></tr>
+<tr><td><code>F07</code></td><td>SPAWN #&lt;id&gt; &lt;project&gt;</td><td class="ok">parsed</td><td>taskId=1049 | target=agent-worktree-gui</td><td class="bad">kind-missing</td><td class="bad">refused: KIND required</td></tr>
+<tr><td><code>F08</code></td><td>SPAWN KIND &lt;kind&gt; ROW &lt;id&gt; &lt;project&gt;</td><td class="ok">parsed</td><td>kind=research rowId=1049 | target=agent-worktree-gui</td><td class="bad">tree_cap_assistant</td><td class="warn">refused: assistant cap (board state)</td></tr>
+<tr><td><code>F09</code></td><td>SPAWN KIND &lt;kind&gt; FROM &lt;branch&gt; &lt;project&gt;</td><td class="ok">parsed</td><td>kind=research from=origin/main | target=agent-worktree-gui</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F10</code></td><td>SPAWN KIND &lt;kind&gt; FROM &lt;sha&gt; &lt;project&gt;</td><td class="ok">parsed</td><td>kind=research from=cba5324a | target=agent-worktree-gui</td><td class="bad">from-commit</td><td class="muted">refused by a documented rule</td></tr>
+<tr><td><code>F11</code></td><td>SPAWN IN &lt;tree&gt;</td><td class="ok">parsed</td><td>existing | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F12</code></td><td>SPAWN IN #&lt;id&gt; &lt;tree&gt;</td><td class="ok">parsed</td><td>existing taskId=1049 | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit</td><td class="bad">tree_landed</td><td class="muted">refused: the tree is finished</td></tr>
+<tr><td><code>F13</code></td><td>SPAWN KIND &lt;kind&gt; IN #&lt;id&gt; &lt;tree&gt;</td><td class="ok">parsed</td><td>existing kind=turnover taskId=1049 | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit</td><td class="bad">tree_landed</td><td class="muted">refused: the tree is finished</td></tr>
+<tr><td><code>F14</code></td><td>SPAWN EPHEMERAL [markers] &lt;project&gt;</td><td class="ok">parsed</td><td>kind=turnover phrase=spawnFormProbeE ephemeral=True | target=agent-worktree-gui</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F15</code></td><td>SPAWN [markers] BUDGET &lt;seconds&gt; [&lt;task id&gt;] &lt;project&gt;</td><td class="ok">parsed</td><td>kind=research taskId=1049 budget=5400 | target=agent-worktree-gui</td><td class="bad">tree_cap_assistant</td><td class="warn">refused: assistant cap (board state)</td></tr>
+<tr><td><code>F16</code></td><td>full slot order: SPAWN EPHEMERAL AS BUDGET KIND #id &lt;project&gt;</td><td class="ok">parsed</td><td>kind=research phrase=spawnFormProbeF ephemeral=True taskId=1049 budget=900 | target=agent-worktree-gui</td><td class="bad">tree_cap_assistant</td><td class="warn">refused: assistant cap (board state)</td></tr>
+<tr><td><code>F17</code></td><td>SPAWN IN &lt;tree&gt; KIND &lt;kind&gt; BUDGET &lt;n&gt; &lt;project&gt; (markers after the path)</td><td class="ok">parsed</td><td>existing taskId=1049 | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit KIND turnover BUDGET 1800 agent-worktree-gui</td><td class="bad">missing</td><td class="muted">refused: the path it read does not exist</td></tr>
+<tr><td><code>F03b</code></td><td>SPAWN AS &lt;phrase&gt; KIND implementation FROM &lt;main&gt; &lt;project&gt;</td><td class="ok">parsed</td><td>kind=implementation phrase=spawnFormProbeG from=origin/main | target=agent-worktree-gui</td><td class="ok">ok</td><td class="warn">GREEN, and the cut refuses it</td></tr>
+<tr><td><code>F18</code></td><td>SPAWN IN #&lt;id&gt; &lt;tree&gt; on a tree that stands and has not landed</td><td class="ok">parsed</td><td>existing taskId=1049 | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F19</code></td><td>SPAWN KIND &lt;kind&gt; IN #&lt;id&gt; &lt;tree&gt;</td><td class="ok">parsed</td><td>existing kind=turnover taskId=1049 | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F20</code></td><td>SPAWN IN &lt;tree&gt; (no row)</td><td class="ok">parsed</td><td>existing | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F21</code></td><td>SPAWN KIND &lt;kind&gt; FROM &lt;branch&gt; #&lt;id&gt; &lt;project&gt;</td><td class="ok">parsed</td><td>kind=research from=origin/main taskId=1049 | target=agent-worktree-gui</td><td class="bad">tree_cap_assistant</td><td class="warn">refused: assistant cap (board state)</td></tr>
+<tr><td><code>F22</code></td><td>SPAWN IN ROW &lt;id&gt; &lt;tree&gt;</td><td class="ok">parsed</td><td>existing rowId=1049 | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors</td><td class="ok">ok</td><td class="ok">accepted</td></tr>
+<tr><td><code>F23</code></td><td>SPAWN KIND &lt;wrong kind&gt; IN #&lt;id&gt; &lt;tree&gt;</td><td class="ok">parsed</td><td>existing kind=research taskId=1049 | target=C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors</td><td class="bad">kind-tree</td><td class="muted">refused by a documented rule</td></tr>
+</tbody>
+</table></div>
+<p class="muted">"job created" is <b>no</b> for every row by rule: this row says do not create jobs, and <code>spawnLineCheck</code> stops before the spawner. The read-only proof is in the method section.</p>
+
+<h2>What fails first try, and the smallest change that lets it through</h2>
+
+<div class="note badbox">
+<h3>1. The pre-flight is green for a cut that refuses (F04 and F03b)</h3>
+<p><code>SPAWN AS spawnFormProbeC KIND implementation agent-worktree-gui | ...</code> and the same line with <code>FROM origin/main</code> both answer <code>ok: true</code>. The cut's own predicate refuses both: an implementation tree may not stand at the root. Measured by calling the predicate itself, with no cut:</p>
+<div class="tw"><table><thead><tr><th>parent</th><th>kind</th><th>planCut</th><th>code</th></tr></thead><tbody>
+<tr><td><code>main</code></td><td>research</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>origin/main</code></td><td>research</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>(none)</code></td><td>research</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>research</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>main</code></td><td>implementation</td><td class="bad">refused</td><td><code>implementation-at-root</code></td></tr>
+<tr><td><code>origin/main</code></td><td>implementation</td><td class="bad">refused</td><td><code>implementation-at-root</code></td></tr>
+<tr><td><code>(none)</code></td><td>implementation</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>implementation</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>main</code></td><td>turnover</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>origin/main</code></td><td>turnover</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>(none)</code></td><td>turnover</td><td class="ok">ok</td><td><code>-</code></td></tr>
+<tr><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>turnover</td><td class="ok">ok</td><td><code>-</code></td></tr>
+</tbody></table></div>
+<p>The predicate is <code>lib/branch-kind.js:361-362</code> (<code>planCut</code>), the sentence is <code>lib/branch-kind.js:333</code> (<code>implementationAtRootRefusal</code>), and the cut calls it at <code>lib/jobs.js:3068</code>. The pre-flight's steps 1 to 4 (<code>lib/assistant.js:2302-2360</code>) never call it, and step 5 (<code>lib/assistant.js:2364</code>) runs only when the line links a row.</p>
+<p><b>Smallest change:</b> after step 4 in <code>spawnLineCheck</code>, call the predicate once with the parent the cut would use and return its own refusal:</p>
+<pre>const planned = planCut({ project: project.name, parent: parentName, mainBranch: project.mainBranch, kind: spec.kind });
+if (planned.refusal) return answer({ check: CHECK_TREE, code: planned.refusal.code, reason: planned.refusal.message, remedy: planned.refusal.remedy }, { spec: summary() });</pre>
+<p><code>parentName</code> is <code>project.mainBranch</code> for a line with no <code>FROM</code>, and the resolved ref's <code>name</code> for one that has it (<code>namedStartRefOf</code> already answers it at step 4, and maps <code>origin/main</code> to <code>main</code>). One import, one call, one place: <code>ok</code> means the cut would take the line again.</p>
+</div>
+
+<div class="note warnbox">
+<h3>2. The cap is asked only on a line that links a row (F06, F08, F15, F16, F21)</h3>
+<p>All five row-linked cutting forms are refused <code>tree_cap_assistant</code>: "the cut #1049 would be assistant-3's 6th live tree, and the cap is 4 live trees per assistant - assistant-3 already holds 5". The row itself was accepted: the cap check runs after the row check inside <code>cutForRow</code>, so the <code>#1049</code> and <code>ROW 1049</code> links were read and accepted.</p>
+<p>The same fresh cut with no row is answered <code>ok</code>, on the same assistant, against the same five holders (measured back to back: <code>SPAWN KIND research agent-worktree-gui</code> ok, <code>SPAWN KIND research #1049 agent-worktree-gui</code> refused). The reason is structural: <code>spawnLineCheck</code> calls <code>cutForRow</code> only when <code>prep.linkedId</code> is set (<code>lib/assistant.js:2364</code>), and the lane and cap checks live inside it (<code>lib/assistant.js:1904</code>); the cut path has the same fork (<code>lib/assistant.js:6556-6562</code>: <code>if (linkedId) cutForRow else spawner(spec)</code>). A keyless cut therefore answers no cap and no lane question at all, and a keyless cut is how this assistant came to hold five trees against a cap of four.</p>
+<p><b>Smallest change to let the legal row-linked forms through today:</b> no code - let one of the five live runs settle (the cap counts live jobs, <code>lib/spawn-check.js:723-747</code>), or set Settings &gt; Board numbers &gt; Live trees per assistant to 5, which is read on every cut (<code>lib/assistant.js:1697-1698</code>).</p>
+<p><b>Smallest change to make the cap true on every form:</b> ask the same pair on the keyless path - one call to <code>cutCapCheck</code> (and <code>cutLaneCheck</code>) in <code>spawnLineCheck</code>'s keyless case and in <code>startSpawn</code>'s <code>else</code> branch, or lift the two calls into one <code>freshCutGates(spec)</code> used by both doors. Two call sites, no new rule.</p>
+</div>
+
+<div class="note warnbox">
+<h3>3. The shape prints KIND as optional and the cut refuses it as missing (F01, F07)</h3>
+<p><code>SPAWN agent-worktree-gui | ...</code> and <code>SPAWN #1049 agent-worktree-gui | ...</code> are refused <code>kind-missing</code>, verbatim: "the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carries <code>KIND research</code>, <code>KIND implementation</code> or <code>KIND turnover</code>". Both lines parse; the cut refuses them at <code>lib/assistant.js:6407</code> through <code>lib/branch-kind.js:289</code>.</p>
+<p>Both are what the printed shape says is legal. <code>spawnShapeLine()</code> builds every slot bracketed from <code>SPAWN_TOKEN_ORDER</code> (<code>lib/assistant/actions.js:119-136</code>), so <code>KIND</code> prints as <code>[KIND &lt;kind&gt;]</code> beside <code>[BUDGET &lt;seconds&gt;]</code>, which really is optional.</p>
+<p><b>Smallest change:</b> print the required slot without brackets - one <code>required: true</code> on the KIND row of <code>SPAWN_TOKEN_ORDER</code> and a bracketing rule in <code>spawnShapeLine</code> - and the same on <code>docs/tree-kinds.md:39-41</code>. No behaviour change; a writer copying the shape then writes a line the cut accepts. (The alternative, defaulting the kind, reverses the reader's 2026-12-01 "the kind is stated, never derived" decision, so it is not the cheap fix.)</p>
+</div>
+
+<div class="note">
+<h3>4. <code>FROM &lt;sha&gt;</code> is promised in two places and refused in two (F10)</h3>
+<p>The parser reads it (<code>from: "cba5324a"</code>) and the pre-flight refuses <code>from-commit</code>: "`SPAWN FROM cba5324a` names a commit, not a branch - a sha has no branch name, so the new tree would have no parent record and no kind."</p>
+<p>The docs disagree with themselves: <code>docs/using-the-board.md:342</code> and the prompt at <code>lib/assistant/actions.js:541</code> both say "a branch, a tag or a commit"; <code>docs/tree-kinds.md:84</code> and its refusal table at <code>:107</code> say a sha is refused. The live answer follows tree-kinds.md.</p>
+<p><b>Smallest change:</b> drop "or a commit" from the two promises (<code>docs/using-the-board.md:342</code>, <code>lib/assistant/actions.js:541</code>), so the promise matches the cut. If sha cuts are wanted instead, the change is bigger: pass <code>allowCommit: true</code> for a SPAWN line (<code>lib/jobs.js:3042</code> already carries the flag, and <code>:2312</code> refuses only when it is absent) and give the cut a parent record, which is the reason the refusal exists.</p>
+</div>
+
+<div class="note">
+<h3>5. Markers after the IN path become part of the tree (F17)</h3>
+<p><code>SPAWN IN #1049 &lt;tree&gt; KIND turnover BUDGET 1800 agent-worktree-gui | ...</code> parses, with <code>target</code> = the path plus <code>" KIND turnover BUDGET 1800 agent-worktree-gui"</code>. The refusal is then a path sentence that names the whole string: "does not exist or is not a directory". That is honest, but it reads as a broken line. No documented shape prints markers after the path, so this is a papercut, not a legal form.</p>
+<p><b>Smallest change if the order is to be tolerated:</b> in <code>readSpawnTarget</code> (<code>lib/assistant/actions.js:243-256</code>), split <code>inside[1]</code> at the first <code>KIND</code>, <code>BUDGET</code>, <code>AS</code> or <code>ROW</code> token and run <code>readMarkers()</code> on the tail. Four lines, no new grammar.</p>
+</div>
+
+<div class="note">
+<h3>6. The finished-tree test is row-scoped (F11 against F12/F13)</h3>
+<p>The same finished tree answers <code>ok</code> with a warning for a rowless <code>SPAWN IN</code> (F11), and is refused <code>tree_landed</code> when the line carries a row (F12, F13). That is the code's stated intent, not an accident: <code>lib/reuse-policy.js:425</code> returns a refusal when a task id is present and <code>:426-431</code> returns the same sentence as an allowed note when it is not. Recorded here so the difference is not read as two answers to one question.</p>
+</div>
+
+<h2>What this means for the wave</h2>
+<p>Rows 1052 ("the legal forms succeed first try") and 1054 ("six SPAWN lines, one per form, each started") sit behind this measurement, and today every row-linked cutting line for assistant-3 is refused by the cap before its form is ever judged. A live proof written now would measure the cap, not the grammar. The order that costs nothing: let one of the five live runs settle (or raise the setting to 5), then run the row-linked forms. The keyless form needs no wait - which is exactly finding 2, and not a property to rely on.</p>
+
+<h2>Method, inputs and the read-only proof</h2>
+<ul>
+<li><b>Parser:</b> node 26.3.0, <code>await import(pathToFileURL(path.join(TREE, "lib/spawn-line.js")))</code> where <code>TREE</code> is this worktree, calling <code>readSpawnLine</code>, which calls the harvest's own <code>parseActions</code> and <code>spawnSpecFromAction</code> (<code>lib/assistant/actions.js:305</code>, <code>:282</code>). One line per documented form, no re-spelling of the grammar.</li>
+<li><b>Pre-flight:</b> <code>POST /api/assistant/spawn-check</code> with <code>{"line": ..., "assistantId": "assistant-3"}</code>, HTTP 200, fields <code>ok</code>, <code>code</code>, <code>reason</code>, <code>remedy</code>, <code>checks</code>, <code>spec</code> and <code>treeState</code> kept verbatim.</li>
+<li><b>Inputs:</b> project <code>agent-worktree-gui</code>; row <code>#1049</code> (queued, no kind, no tree, no run) for the row forms; turnover branch <code>20261127_1422_TASK-371_build-the-initiative-tag</code> for the implementation-under-a-container form; free tree <code>.worktrees/20261208_1750_KEY-741984_gatewayDoors</code> (clean, 4 commits ahead, no holder) for the IN forms; sha <code>cba5324a</code> for the FROM-sha form.</li>
+<li><b>Versions:</b> <code>lib/spawn-line.js</code> and <code>lib/assistant/actions.js</code> are identical between tag v2.17.0 and this tree's HEAD (<code>git diff --stat v2.17.0..HEAD</code> names neither file), so the parse column is what the running panel reads. The check column comes from the panel's 2.17.0 process, whose <code>lib/assistant.js</code> (+29 lines) and <code>lib/jobs.js</code> (+145 lines) differ from this tree only by the command-audit landing (<code>2556c0d1</code>).</li>
+<li><b>Main moved while this was written:</b> origin/main is now 2.17.3 (<code>df28bc87</code>), and <code>git diff --stat HEAD..origin/main</code> names only <code>lib/jobs.js</code> (+144 lines, the profile drills) among the files this measurement reads, so no parse or pre-flight answer on this page changes. The page stays frozen at 2.17.2, <code>cba5324a</code>.</li>
+<li><b>Read only, proved three ways:</b> no directory under <code>.worktrees</code> matches <code>spawnFormProbe</code>; no job in <code>GET /api/jobs</code> has a <code>cwd</code>, branch or thread naming one; and <code>~/.wag/state/assistant.json</code> holds no spawn intent whose prompt names this probe. Row #1049 still reads <code>queued</code> with no tree, no run and no cut receipt.</li>
+</ul>
+
+<h2>Evidence, one block per line</h2>
+<div class="ev">
+<h3><code>F01</code> SPAWN &lt;project&gt; <span class="bad">refused: KIND required</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:39 (the bracketed shape), lib/assistant/actions.js:130 spawnShapeLine</code> - promised: the first documented shape: the only token before the project is the optional marker set</p>
+<pre class="line">SPAWN agent-worktree-gui | Dry run for row 1050: the bare project form, no markers.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the bare project form, no markers.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 83,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: null,
+ &quot;kindRaw&quot;: &quot;&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: kind-missing</code></p>
+<pre class="verbatim">the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carries `KIND research`, `KIND implementation` or `KIND turnover`</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">write `KIND research`, `KIND implementation` or `KIND turnover` on the SPAWN line</pre>
+</div>
+<div class="ev">
+<h3><code>F02</code> SPAWN AS &lt;phrase&gt; KIND research &lt;project&gt; <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>lib/assistant/actions.js:529 (AS), docs/tree-kinds.md:39</code> - promised: one camelCase phrase names the tree; the kind is stated on the line</p>
+<pre class="line">SPAWN AS spawnFormProbeA KIND research agent-worktree-gui | Dry run for row 1050: a research tree named by the line.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: a research tree named by the line.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 116,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: &quot;spawnFormProbeA&quot;,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+</div>
+<div class="ev">
+<h3><code>F03</code> SPAWN AS &lt;phrase&gt; KIND implementation FROM &lt;container&gt; &lt;project&gt; <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>lib/assistant/actions.js:528 (an implementation may not stand at the root), docs/tree-kinds.md:40</code> - promised: an implementation tree is cut from the container it merges back into</p>
+<pre class="line">SPAWN AS spawnFormProbeB KIND implementation FROM 20261127_1422_TASK-371_build-the-initiative-tag agent-worktree-gui | Dry run for row 1050: an implementation tree under its container.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: an implementation tree under its container.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 184,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: &quot;20261127_1422_TASK-371_build-the-initiative-tag&quot;,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: &quot;spawnFormProbeB&quot;,
+ &quot;kind&quot;: &quot;implementation&quot;,
+ &quot;kindRaw&quot;: &quot;implementation&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+</div>
+<div class="ev">
+<h3><code>F04</code> SPAWN AS &lt;phrase&gt; KIND implementation &lt;project&gt; (no FROM) <span class="warn">GREEN, and the cut refuses it</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:104 (implementation-at-root)</code> - promised: documented as refused: an implementation tree cannot stand at the repository root</p>
+<pre class="line">SPAWN AS spawnFormProbeC KIND implementation agent-worktree-gui | Dry run for row 1050: an implementation line with no parent named.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: an implementation line with no parent named.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 132,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: &quot;spawnFormProbeC&quot;,
+ &quot;kind&quot;: &quot;implementation&quot;,
+ &quot;kindRaw&quot;: &quot;implementation&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+</div>
+<div class="ev">
+<h3><code>F05</code> SPAWN AS &lt;phrase&gt; KIND turnover &lt;project&gt; <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>lib/assistant/actions.js:528, docs/tree-kinds.md:39</code> - promised: turnover is the feature container, cut from the project&#x27;s base and landed by pull request</p>
+<pre class="line">SPAWN AS spawnFormProbeD KIND turnover agent-worktree-gui | Dry run for row 1050: the feature container itself.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the feature container itself.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 111,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: &quot;spawnFormProbeD&quot;,
+ &quot;kind&quot;: &quot;turnover&quot;,
+ &quot;kindRaw&quot;: &quot;turnover&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+</div>
+<div class="ev">
+<h3><code>F06</code> SPAWN KIND &lt;kind&gt; #&lt;id&gt; &lt;project&gt; <span class="warn">refused: assistant cap (board state)</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:39, lib/assistant/actions.js:532</code> - promised: the SPAWN carries out that row: the panel marks it running and ties it to the worker&#x27;s thread and tree at the cut</p>
+<pre class="line">SPAWN KIND research #1049 agent-worktree-gui | Dry run for row 1050: the leading task id, in the documented slot order.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the leading task id, in the documented slot order.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 119,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: tree_cap_assistant</code></p>
+<pre class="verbatim">the assistant cap fired: the cut #1049 would be assistant-3&#x27;s 6th live tree, and the cap is 4 live trees per assistant - assistant-3 already holds 5: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1923_KEY-741984_gatewayProfileDrills (20261208_1923_KEY-741984_gatewayProfileDrills) - run run_1f2eaaccf0a241cab059d9318c1f94ff, job 1b6732cc, thread wtgui-read-queue-row-1030-in-assis-e18081, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1935_KEY-741984_headerGap (20261208_1935_KEY-741984_headerGap) - run run_17b8f4f825174506a533665c66458235, job 620dfb51, thread wtgui-read-queue-row-1047-in-assis-9a031b, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnCorpus-92bc48 (wtgui/spawnCorpus-92bc48) - run run_005b4f90fb224260934548642a20343d, job 4059ec59, thread wtgui-read-queue-row-1048-in-assis-2e9d04, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRefusals-522938 (wtgui/spawnRefusals-522938) - run run_d2a5a714703f4538848d5c4f7becad38, job 583bd747, thread wtgui-read-queue-row-1049-in-assis-11e0f1, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRepro-117bf5 (wtgui/spawnRepro-117bf5) - run run_537defe83af54a1097aac41e0b24e052, job 3f7a86d0, thread wtgui-read-queue-row-1050-in-assis-5d966d, running. land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut.</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut</pre>
+</div>
+<div class="ev">
+<h3><code>F07</code> SPAWN #&lt;id&gt; &lt;project&gt; <span class="bad">refused: KIND required</span></h3>
+<p class="muted">docs: <code>lib/assistant/actions.js:532 (the id-led form), docs/tree-kinds.md:39</code> - promised: the id-led form as written in the preamble&#x27;s own example</p>
+<pre class="line">SPAWN #1049 agent-worktree-gui | Dry run for row 1050: the leading task id alone.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the leading task id alone.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 81,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: null,
+ &quot;kindRaw&quot;: &quot;&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: kind-missing</code></p>
+<pre class="verbatim">the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carries `KIND research`, `KIND implementation` or `KIND turnover`</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">write `KIND research`, `KIND implementation` or `KIND turnover` on the SPAWN line</pre>
+</div>
+<div class="ev">
+<h3><code>F08</code> SPAWN KIND &lt;kind&gt; ROW &lt;id&gt; &lt;project&gt; <span class="warn">refused: assistant cap (board state)</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:68, lib/assistant/actions.js:533</code> - promised: ROW links the row and files the cut under no campaign key</p>
+<pre class="line">SPAWN KIND research ROW 1049 agent-worktree-gui | Dry run for row 1050: the ROW token links the row without filing the cut under it.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the ROW token links the row without filing the cut under it.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 132,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: 1049,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: tree_cap_assistant</code></p>
+<pre class="verbatim">the assistant cap fired: the cut #1049 would be assistant-3&#x27;s 6th live tree, and the cap is 4 live trees per assistant - assistant-3 already holds 5: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1923_KEY-741984_gatewayProfileDrills (20261208_1923_KEY-741984_gatewayProfileDrills) - run run_1f2eaaccf0a241cab059d9318c1f94ff, job 1b6732cc, thread wtgui-read-queue-row-1030-in-assis-e18081, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1935_KEY-741984_headerGap (20261208_1935_KEY-741984_headerGap) - run run_17b8f4f825174506a533665c66458235, job 620dfb51, thread wtgui-read-queue-row-1047-in-assis-9a031b, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnCorpus-92bc48 (wtgui/spawnCorpus-92bc48) - run run_005b4f90fb224260934548642a20343d, job 4059ec59, thread wtgui-read-queue-row-1048-in-assis-2e9d04, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRefusals-522938 (wtgui/spawnRefusals-522938) - run run_d2a5a714703f4538848d5c4f7becad38, job 583bd747, thread wtgui-read-queue-row-1049-in-assis-11e0f1, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRepro-117bf5 (wtgui/spawnRepro-117bf5) - run run_537defe83af54a1097aac41e0b24e052, job 3f7a86d0, thread wtgui-read-queue-row-1050-in-assis-5d966d, running. land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut.</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut</pre>
+</div>
+<div class="ev">
+<h3><code>F09</code> SPAWN KIND &lt;kind&gt; FROM &lt;branch&gt; &lt;project&gt; <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:84, lib/assistant/actions.js:541</code> - promised: FROM names where the new tree starts: a branch that exists in the repo</p>
+<pre class="line">SPAWN KIND research FROM origin/main agent-worktree-gui | Dry run for row 1050: a new tree cut from a named branch.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: a new tree cut from a named branch.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 115,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: &quot;origin/main&quot;,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+</div>
+<div class="ev">
+<h3><code>F10</code> SPAWN KIND &lt;kind&gt; FROM &lt;sha&gt; &lt;project&gt; <span class="muted">refused by a documented rule</span></h3>
+<p class="muted">docs: <code>docs/using-the-board.md:342 says branch, tag or commit; lib/assistant/actions.js:541 says branch, tag or commit; docs/tree-kinds.md:84 and :107 say a sha is refused</code> - promised: the docs disagree: two pages promise a commit works, one page promises it is refused</p>
+<pre class="line">SPAWN KIND research FROM cba5324a agent-worktree-gui | Dry run for row 1050: a new tree cut from a named commit.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: a new tree cut from a named commit.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 112,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: &quot;cba5324a&quot;,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: from-commit</code></p>
+<pre class="verbatim">`SPAWN FROM cba5324a` names a commit, not a branch - a sha has no branch name, so the new tree would have no parent record and no kind. Name the BRANCH instead (`SPAWN FROM &lt;branch&gt; KIND &lt;kind&gt;`), or the REMOTE that carries it (`SPAWN FROM origin/&lt;branch&gt; KIND &lt;kind&gt;`)</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">name a branch, a tag or a remote ref that exists in the project&#x27;s repo (see `git branch -a`), or leave FROM off and cut from the checkout&#x27;s branch</pre>
+</div>
+<div class="ev">
+<h3><code>F11</code> SPAWN IN &lt;tree&gt; <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:41, lib/assistant/actions.js:541</code> - promised: IN starts in a tree that already stands; it never names a parent</p>
+<pre class="line">SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit | Dry run for row 1050: start in a tree that already stands.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: start in a tree that already stands.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 159,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: null,
+ &quot;kindRaw&quot;: &quot;&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+<p class="muted">other checks on the answer:</p><ul>
+<li><code>landed</code> <code>tree_landed</code> allowed=True - the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit is already finished (MERGED (squash/rebase, 7 commits), branch 20261208_1632_KEY-741984_commandAudit, 7 commits ahead of main) - a cut here w</li>
+<li><code>work</code> <code>tree-unlanded</code> allowed=True - the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit still holds work of its own: its branch 20261208_1632_KEY-741984_commandAudit carries 7 unlanded commits that main does not have</li>
+</ul>
+<p class="muted">treeState: <code>branch=20261208_1632_KEY-741984_commandAudit ahead=7 behind=11 dirty=0 source=git</code></p>
+</div>
+<div class="ev">
+<h3><code>F12</code> SPAWN IN #&lt;id&gt; &lt;tree&gt; <span class="muted">refused: the tree is finished</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:41, panel-spawn-and-wave-api skill &#x27;SPAWN IN must name the row&#x27;</code> - promised: the row id before the path is what links the row at the cut</p>
+<pre class="line">SPAWN IN #1049 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit | Dry run for row 1050: start in that tree and link the row.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: start in that tree and link the row.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 165,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: null,
+ &quot;kindRaw&quot;: &quot;&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: tree_landed</code></p>
+<pre class="verbatim">the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit is already finished (MERGED (squash/rebase, 7 commits), branch 20261208_1632_KEY-741984_commandAudit, 7 commits ahead of main) - a cut here would start row #1049 against a stale base and inherit that tree&#x27;s initiative attachment, which it never earned</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">cut row #1049 a FRESH tree from main at current HEAD (write the SPAWN without IN) and leave the finished tree alone</pre>
+<p class="muted">treeState: <code>branch=20261208_1632_KEY-741984_commandAudit ahead=7 behind=11 dirty=0 source=git</code></p>
+</div>
+<div class="ev">
+<h3><code>F13</code> SPAWN KIND &lt;kind&gt; IN #&lt;id&gt; &lt;tree&gt; <span class="muted">refused: the tree is finished</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:41 (slots stay in order on either form), docs/tree-kinds.md:44</code> - promised: a SPAWN IN may state the word, and it is checked against the tree&#x27;s own record</p>
+<pre class="line">SPAWN KIND turnover IN #1049 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit | Dry run for row 1050: the tree&#x27;s own kind, stated before IN.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the tree&#x27;s own kind, stated before IN.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 181,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;turnover&quot;,
+ &quot;kindRaw&quot;: &quot;turnover&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: tree_landed</code></p>
+<pre class="verbatim">the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit is already finished (MERGED (squash/rebase, 7 commits), branch 20261208_1632_KEY-741984_commandAudit, 7 commits ahead of main) - a cut here would start row #1049 against a stale base and inherit that tree&#x27;s initiative attachment, which it never earned</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">cut row #1049 a FRESH tree from main at current HEAD (write the SPAWN without IN) and leave the finished tree alone</pre>
+<p class="muted">treeState: <code>branch=20261208_1632_KEY-741984_commandAudit ahead=7 behind=11 dirty=0 source=git</code></p>
+</div>
+<div class="ev">
+<h3><code>F14</code> SPAWN EPHEMERAL [markers] &lt;project&gt; <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>lib/assistant/actions.js:531, docs/tree-kinds.md:39</code> - promised: EPHEMERAL is one word directly after SPAWN and the run leaves nothing behind</p>
+<pre class="line">SPAWN EPHEMERAL KIND turnover AS spawnFormProbeE agent-worktree-gui | Dry run for row 1050: a landing run that leaves no session behind.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: a landing run that leaves no session behind.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 136,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: true,
+ &quot;phrase&quot;: &quot;spawnFormProbeE&quot;,
+ &quot;kind&quot;: &quot;turnover&quot;,
+ &quot;kindRaw&quot;: &quot;turnover&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+</div>
+<div class="ev">
+<h3><code>F15</code> SPAWN [markers] BUDGET &lt;seconds&gt; [&lt;task id&gt;] &lt;project&gt; <span class="warn">refused: assistant cap (board state)</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:49, lib/assistant/actions.js:123</code> - promised: BUDGET is the run&#x27;s wall-clock budget, read wherever a marker may sit</p>
+<pre class="line">SPAWN KIND research BUDGET 5400 #1049 agent-worktree-gui | Dry run for row 1050: the run&#x27;s wall-clock budget stated on the line.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the run&#x27;s wall-clock budget stated on the line.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 128,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: 5400,
+ &quot;budgetRaw&quot;: &quot;5400&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: tree_cap_assistant</code></p>
+<pre class="verbatim">the assistant cap fired: the cut #1049 would be assistant-3&#x27;s 6th live tree, and the cap is 4 live trees per assistant - assistant-3 already holds 5: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1923_KEY-741984_gatewayProfileDrills (20261208_1923_KEY-741984_gatewayProfileDrills) - run run_1f2eaaccf0a241cab059d9318c1f94ff, job 1b6732cc, thread wtgui-read-queue-row-1030-in-assis-e18081, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1935_KEY-741984_headerGap (20261208_1935_KEY-741984_headerGap) - run run_17b8f4f825174506a533665c66458235, job 620dfb51, thread wtgui-read-queue-row-1047-in-assis-9a031b, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnCorpus-92bc48 (wtgui/spawnCorpus-92bc48) - run run_005b4f90fb224260934548642a20343d, job 4059ec59, thread wtgui-read-queue-row-1048-in-assis-2e9d04, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRefusals-522938 (wtgui/spawnRefusals-522938) - run run_d2a5a714703f4538848d5c4f7becad38, job 583bd747, thread wtgui-read-queue-row-1049-in-assis-11e0f1, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRepro-117bf5 (wtgui/spawnRepro-117bf5) - run run_537defe83af54a1097aac41e0b24e052, job 3f7a86d0, thread wtgui-read-queue-row-1050-in-assis-5d966d, running. land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut.</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut</pre>
+</div>
+<div class="ev">
+<h3><code>F16</code> full slot order: SPAWN EPHEMERAL AS BUDGET KIND #id &lt;project&gt; <span class="warn">refused: assistant cap (board state)</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:39</code> - promised: the whole optional set on one line, in a documented order</p>
+<pre class="line">SPAWN EPHEMERAL AS spawnFormProbeF BUDGET 900 KIND research #1049 agent-worktree-gui | Dry run for row 1050: every optional slot at once.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: every optional slot at once.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 137,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: true,
+ &quot;phrase&quot;: &quot;spawnFormProbeF&quot;,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: 900,
+ &quot;budgetRaw&quot;: &quot;900&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: tree_cap_assistant</code></p>
+<pre class="verbatim">the assistant cap fired: the cut #1049 would be assistant-3&#x27;s 6th live tree, and the cap is 4 live trees per assistant - assistant-3 already holds 5: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1923_KEY-741984_gatewayProfileDrills (20261208_1923_KEY-741984_gatewayProfileDrills) - run run_1f2eaaccf0a241cab059d9318c1f94ff, job 1b6732cc, thread wtgui-read-queue-row-1030-in-assis-e18081, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1935_KEY-741984_headerGap (20261208_1935_KEY-741984_headerGap) - run run_17b8f4f825174506a533665c66458235, job 620dfb51, thread wtgui-read-queue-row-1047-in-assis-9a031b, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnCorpus-92bc48 (wtgui/spawnCorpus-92bc48) - run run_005b4f90fb224260934548642a20343d, job 4059ec59, thread wtgui-read-queue-row-1048-in-assis-2e9d04, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRefusals-522938 (wtgui/spawnRefusals-522938) - run run_d2a5a714703f4538848d5c4f7becad38, job 583bd747, thread wtgui-read-queue-row-1049-in-assis-11e0f1, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRepro-117bf5 (wtgui/spawnRepro-117bf5) - run run_537defe83af54a1097aac41e0b24e052, job 3f7a86d0, thread wtgui-read-queue-row-1050-in-assis-5d966d, running. land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut.</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut</pre>
+</div>
+<div class="ev">
+<h3><code>F17</code> SPAWN IN &lt;tree&gt; KIND &lt;kind&gt; BUDGET &lt;n&gt; &lt;project&gt; (markers after the path) <span class="muted">refused: the path it read does not exist</span></h3>
+<p class="muted">docs: <code>panel-spawn-and-wave-api skill: &#x27;Nothing may sit between the IN tree path and the pipe&#x27;</code> - promised: documented as refused: the parser reads KIND ... agent-worktree-gui as part of the directory</p>
+<pre class="line">SPAWN IN #1049 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit KIND turnover BUDGET 1800 agent-worktree-gui | Dry run for row 1050: markers written after the IN path.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1632_KEY-741984_commandAudit KIND turnover BUDGET 1800 agent-worktree-gui&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: markers written after the IN path.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 208,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: null,
+ &quot;kindRaw&quot;: &quot;&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: False</code> - <code>code: missing</code></p>
+<pre class="verbatim">C:\ProjectDevelopment\agent-worktree-gui\.worktrees\20261208_1632_KEY-741984_commandAudit KIND turnover BUDGET 1800 agent-worktree-gui does not exist or is not a directory</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">name a path that exists, a worktree directory name, or a branch of that project, or write SPAWN without IN to cut a new tree</pre>
+</div>
+<div class="ev">
+<h3><code>F03b</code> SPAWN AS &lt;phrase&gt; KIND implementation FROM &lt;main&gt; &lt;project&gt; <span class="warn">GREEN, and the cut refuses it</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:104 (implementation-at-root), lib/assistant/actions.js:528</code> - promised: refused by the documented rule: implementation can never stand at the root, and origin/main records as main</p>
+<pre class="line">SPAWN AS spawnFormProbeG KIND implementation FROM origin/main agent-worktree-gui | Dry run for row 1050: an implementation tree cut from main.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: an implementation tree cut from main.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 142,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: &quot;origin/main&quot;,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: &quot;spawnFormProbeG&quot;,
+ &quot;kind&quot;: &quot;implementation&quot;,
+ &quot;kindRaw&quot;: &quot;implementation&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+</div>
+<div class="ev">
+<h3><code>F18</code> SPAWN IN #&lt;id&gt; &lt;tree&gt; on a tree that stands and has not landed <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:41; the panel skill: a SPAWN IN must name the row</code> - promised: the row id before the path links the row at the cut</p>
+<pre class="line">SPAWN IN #1049 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors | Dry run for row 1050: start in a free tree that stands and is not landed.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: start in a free tree that stands and is not landed.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 180,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: null,
+ &quot;kindRaw&quot;: &quot;&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+<p class="muted">other checks on the answer:</p><ul>
+<li><code>work</code> <code>tree-unlanded</code> allowed=True - the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors still holds work of its own: its branch 20261208_1750_KEY-741984_gatewayDoors carries 4 unlanded commits that main does not have</li>
+</ul>
+<p class="muted">treeState: <code>branch=20261208_1750_KEY-741984_gatewayDoors ahead=4 behind=4 dirty=0 source=git</code></p>
+</div>
+<div class="ev">
+<h3><code>F19</code> SPAWN KIND &lt;kind&gt; IN #&lt;id&gt; &lt;tree&gt; <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:41 and :44 (a SPAWN IN may state the word)</code> - promised: a stated kind is compared with the tree&#x27;s own record</p>
+<pre class="line">SPAWN KIND turnover IN #1049 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors | Dry run for row 1050: the tree&#x27;s own kind stated before IN.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the tree&#x27;s own kind stated before IN.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 180,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;turnover&quot;,
+ &quot;kindRaw&quot;: &quot;turnover&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+<p class="muted">other checks on the answer:</p><ul>
+<li><code>work</code> <code>tree-unlanded</code> allowed=True - the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors still holds work of its own: its branch 20261208_1750_KEY-741984_gatewayDoors carries 4 unlanded commits that main does not have</li>
+</ul>
+<p class="muted">treeState: <code>branch=20261208_1750_KEY-741984_gatewayDoors ahead=4 behind=4 dirty=0 source=git</code></p>
+</div>
+<div class="ev">
+<h3><code>F20</code> SPAWN IN &lt;tree&gt; (no row) <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:41</code> - promised: IN starts in a tree that already stands and links no row</p>
+<pre class="line">SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors | Dry run for row 1050: a rowless start in a tree that stands.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: a rowless start in a tree that stands.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 161,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: null,
+ &quot;kindRaw&quot;: &quot;&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP 200 - <code>ok: True</code></p>
+<p class="muted">other checks on the answer:</p><ul>
+<li><code>work</code> <code>tree-unlanded</code> allowed=True - the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors still holds work of its own: its branch 20261208_1750_KEY-741984_gatewayDoors carries 4 unlanded commits that main does not have</li>
+</ul>
+<p class="muted">treeState: <code>branch=20261208_1750_KEY-741984_gatewayDoors ahead=4 behind=4 dirty=0 source=git</code></p>
+</div>
+<div class="ev">
+<h3><code>F21</code> SPAWN KIND &lt;kind&gt; FROM &lt;branch&gt; #&lt;id&gt; &lt;project&gt; <span class="warn">refused: assistant cap (board state)</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:40 (FROM before the task id)</code> - promised: the documented FROM shape carries the row id after the parent ref</p>
+<pre class="line">SPAWN KIND research FROM origin/main #1049 agent-worktree-gui | Dry run for row 1050: the row id after the ref, as docs/tree-kinds.md:40 prints it.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;agent-worktree-gui&quot;,
+ &quot;existing&quot;: false,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the row id after the ref, as docs/tree-kinds.md:40 prints it.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 147,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: &quot;origin/main&quot;,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP  - <code>ok: False</code> - <code>code: tree_cap_assistant</code></p>
+<pre class="verbatim">the assistant cap fired: the cut #1049 would be assistant-3&#x27;s 6th live tree, and the cap is 4 live trees per assistant - assistant-3 already holds 5: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1923_KEY-741984_gatewayProfileDrills (20261208_1923_KEY-741984_gatewayProfileDrills) - run run_1f2eaaccf0a241cab059d9318c1f94ff, job 1b6732cc, thread wtgui-read-queue-row-1030-in-assis-e18081, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1935_KEY-741984_headerGap (20261208_1935_KEY-741984_headerGap) - run run_17b8f4f825174506a533665c66458235, job 620dfb51, thread wtgui-read-queue-row-1047-in-assis-9a031b, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnCorpus-92bc48 (wtgui/spawnCorpus-92bc48) - run run_005b4f90fb224260934548642a20343d, job 4059ec59, thread wtgui-read-queue-row-1048-in-assis-2e9d04, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRefusals-522938 (wtgui/spawnRefusals-522938) - run run_d2a5a714703f4538848d5c4f7becad38, job 583bd747, thread wtgui-read-queue-row-1049-in-assis-11e0f1, running; C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnRepro-117bf5 (wtgui/spawnRepro-117bf5) - run run_537defe83af54a1097aac41e0b24e052, job 3f7a86d0, thread wtgui-read-queue-row-1050-in-assis-5d966d, running. land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut.</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">land or settle one of those trees first, or hand one of them to another assistant, then re-issue #1049 - it stays queued, and nothing was cut</pre>
+</div>
+<div class="ev">
+<h3><code>F22</code> SPAWN IN ROW &lt;id&gt; &lt;tree&gt; <span class="ok">accepted</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:41 (IN [&lt;task id&gt;] [ROW &lt;row id&gt;] &lt;tree&gt;)</code> - promised: the ROW token after IN links the row without a campaign key</p>
+<pre class="line">SPAWN IN ROW 1049 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors | Dry run for row 1050: the ROW token after IN, as docs/tree-kinds.md:41 prints it.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: the ROW token after IN, as docs/tree-kinds.md:41 prints it.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 191,
+ &quot;taskId&quot;: null,
+ &quot;rowId&quot;: 1049,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: null,
+ &quot;kindRaw&quot;: &quot;&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP  - <code>ok: True</code></p>
+<p class="muted">other checks on the answer:</p><ul>
+<li><code>work</code> <code>tree-unlanded</code> allowed=True - the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors still holds work of its own: its branch 20261208_1750_KEY-741984_gatewayDoors carries 4 unlanded commits that main does not have</li>
+</ul>
+</div>
+<div class="ev">
+<h3><code>F23</code> SPAWN KIND &lt;wrong kind&gt; IN #&lt;id&gt; &lt;tree&gt; <span class="muted">refused by a documented rule</span></h3>
+<p class="muted">docs: <code>docs/tree-kinds.md:44 (a tree keeps the kind it was cut with)</code> - promised: refused by the documented rule when the word disagrees with the tree&#x27;s record</p>
+<pre class="line">SPAWN KIND research IN #1049 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors | Dry run for row 1050: a kind the tree&#x27;s record may disagree with.</pre>
+<p><b>parsed</b> <span class="ok">ok</span> - spec:</p>
+<pre>{
+ &quot;target&quot;: &quot;C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261208_1750_KEY-741984_gatewayDoors&quot;,
+ &quot;existing&quot;: true,
+ &quot;prompt&quot;: &quot;Dry run for row 1050: a kind the tree&#x27;s record may disagree with.&quot;,
+ &quot;promptClipped&quot;: false,
+ &quot;lineLength&quot;: 186,
+ &quot;taskId&quot;: 1049,
+ &quot;rowId&quot;: null,
+ &quot;from&quot;: null,
+ &quot;ephemeral&quot;: false,
+ &quot;phrase&quot;: null,
+ &quot;kind&quot;: &quot;research&quot;,
+ &quot;kindRaw&quot;: &quot;research&quot;,
+ &quot;budget&quot;: null,
+ &quot;budgetRaw&quot;: &quot;&quot;,
+ &quot;budgetError&quot;: &quot;&quot;
+}</pre>
+<p><b>spawn-check</b> HTTP  - <code>ok: False</code> - <code>code: kind-tree</code></p>
+<pre class="verbatim">this tree is recorded as a turnover tree, but the SPAWN says `KIND research` - a tree that already stands keeps the kind it was cut with. Change the line to `KIND turnover`, or cut a new tree for the research work</pre>
+<p class="muted">remedy, verbatim:</p><pre class="verbatim">change the line to `KIND turnover`, or cut a new tree for the research work</pre>
+</div>
+
+<footer>
+Frozen at agent-worktree-gui 2.17.2, commit <code>cba5324a</code>, branch <code>wtgui/spawnRepro-117bf5</code>, against the panel process serving 2.17.0 (booted 2026-12-08T22:04:04Z) on 2026-12-09. A later main is a new report, never an edit to this one. Research only: no code change, no merge, no pull request, no job created.
+</footer>
+
+</main>
+</body>
+</html>

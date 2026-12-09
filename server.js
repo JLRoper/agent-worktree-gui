@@ -15,6 +15,7 @@ import { logger, log, parseLevel } from "./lib/log.js";
 import { syncTiming } from "./lib/sync-timing.js";
 import { stringifyInChunks } from "./lib/json-chunks.js";
 import { createLoopLag, withActivity, markActivity, currentActivity, realMonotonicMs } from "./lib/loop-lag.js";
+import { installExitDiagnostics } from "./lib/exit-diagnostics.js";
 import { PerformanceObserver } from "node:perf_hooks";
 import { Pool } from "./lib/pool.js";
 import { createBootSlice } from "./lib/boot-slice.js";
@@ -9725,6 +9726,9 @@ async function shutdown(code = 0) {
 for (const sig of ["SIGINT", "SIGTERM"]) {
   process.on(sig, () => void shutdown(0));
 }
+// A death that never reaches shutdown() still names itself: code, heap, rss, uptime and the activity the
+// process was in, written synchronously before the process is gone (lib/exit-diagnostics.js).
+installExitDiagnostics({ activity: () => currentActivity() });
 // A path out of the process that never reaches shutdown() (a thrown boot, `process.exit` from a route): the
 // registry gets one synchronous sweep so a helper cannot outlive the panel it was started for.
 process.once("exit", () => {

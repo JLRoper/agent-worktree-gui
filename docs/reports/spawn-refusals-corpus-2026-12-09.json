@@ -1,0 +1,726 @@
+[
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN #923 ai-development-factory: the cut #923 would touch docs/reports/README.md, and the live tree C:/ProjectDevelopment/ai-development-factory/.worktrees/2\u2026",
+  "first": "2026-12-01T12:36:28.877Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the cut #923 would touch docs/reports/README.md, and the live tree C:/ProjectDevelopment/ai-development-factory/.worktrees/2\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN ai-development-factory (line 1351 chars): Row 931. Work in docs/reports/README.md. READ RULE: the first run died on a con\u2026 \u2014 the tree\u2026",
+  "first": "2026-12-01T14:51:05.960Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "inferred",
+  "has_reason": true,
+  "reason_head": "the tree\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN IN pr7-carry-the-spec (line 414 chars): task #499 is parked (REVIEWER HAS ANSWERED - WAITING ON US, not on Poore: pictureviewer PR 7 at head 0f14bcd, Poo\u2026",
+  "first": "2026-12-01T14:51:05.960Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "row_state",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "task #499 is parked (REVIEWER HAS ANSWERED - WAITING ON US, not on Poore: pictureviewer PR 7 at head 0f14bcd, Poo\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN IN DMR-39015-turnover (line 295 chars): task #500 is parked (REVIEWER HAS ANSWERED - WAITING ON US, not on Poore: oauth2-multi PR 4 at head c3e74840 (ver\u2026",
+  "first": "2026-12-01T14:51:05.960Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "row_state",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "task #500 is parked (REVIEWER HAS ANSWERED - WAITING ON US, not on Poore: oauth2-multi PR 4 at head c3e74840 (ver\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN FROM origin/main #860 agent-worktree-gui: the cut #860 would touch public/board/worktrees.js, lib/jobs.js, and the live tree C:/ProjectDevelopment/agent-\u2026",
+  "first": "2026-12-02T00:39:16.763Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the cut #860 would touch public/board/worktrees.js, lib/jobs.js, and the live tree C:/ProjectDevelopment/agent-\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN agent-worktree-gui (line 911 chars): Row 727 is the complete brief; read it first. Your tree IS the feature containe\u2026 \u2014 #727 is filed\u2026",
+  "first": "2026-12-02T02:44:31.678Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "campaign_key",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "#727 is filed\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN KIND turnover #955 sales-territory-poc (line 937 chars): the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carrie\u2026",
+  "first": "2026-12-02T05:22:34.636Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "kind",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carrie\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN KIND turnover #956 ai-development-factory (line 876 chars): the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN car\u2026",
+  "first": "2026-12-02T05:22:34.636Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "kind",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN car\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN FROM main ai-development-factory (line 645 chars): task #956 already has a live run (job b9525bfc on thread wtgui-row-956-read-the-row-s-detai-9fc0e6, ru\u2026",
+  "first": "2026-12-02T05:22:34.636Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "task #956 already has a live run (job b9525bfc on thread wtgui-row-956-read-the-row-s-detai-9fc0e6, ru\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN frontendP1PlanSFirstBuildPhaseNiceGUI-3e39fa (line 806 chars): Row 957, third attempt in this tree, which already holds the plan c\u2026",
+  "first": "2026-12-02T07:11:21.477Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN ai-pipeline-factory (line 1524 chars): task #969 already has a live run (job 046fd6ef on thread wtgui-build-one-screenshot-report-13f29b, running) - a se\u2026",
+  "first": "2026-12-02T09:33:20.503Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "task #969 already has a live run (job 046fd6ef on thread wtgui-build-one-screenshot-report-13f29b, running) - a se\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN oauth2-multi (line 1993 chars): Answer one design question about oauth2-multi, read-only: no code changes, no p\u2026 \u2014 refused: the campa\u2026",
+  "first": "2026-12-02T18:27:49.712Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "campaign_key",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "refused: the campa\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM master agent-worktree-gui (line 1029 chars): Fix the campaign key so two assistants cannot collide on one queue row id, and \u2026 \u2014 \u2026",
+  "first": "2026-12-02T23:53:35.298Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": "\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN picture-viewer-lib (line 493 chars): Recheck IT/picture-viewer-lib PR 12, LOCAL ONLY - nothing pushed, posted or fla\u2026 \u2014 refused: the \u2026",
+  "first": "2026-12-02T23:53:35.298Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "campaign_key",
+  "basis": "inferred",
+  "has_reason": true,
+  "reason_head": "refused: the \u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM master agent-worktree-gui (line 502 chars): Fix the campaign key in lib/project-turnover.js so it carries the owning assist\u2026 \u2014 m\u2026",
+  "first": "2026-12-02T23:53:35.298Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": "m\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN #891 agent-worktree-gui: the cut #891 would touch docs/tree-kinds.md, lib/assistant.js, lib/assistant/actions.js, lib/assistant/apply.js, lib/cut-refusal\u2026",
+  "first": "2026-12-03T07:49:07.760Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the cut #891 would touch docs/tree-kinds.md, lib/assistant.js, lib/assistant/actions.js, lib/assistant/apply.js, lib/cut-refusal\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN #896 agent-worktree-gui: the cut #896 would touch docs/tree-kinds.md, lib/assistant.js, lib/assistant/actions.js, lib/assistant/apply.js, lib/cut-refusal\u2026",
+  "first": "2026-12-03T07:49:07.760Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the cut #896 would touch docs/tree-kinds.md, lib/assistant.js, lib/assistant/actions.js, lib/assistant/apply.js, lib/cut-refusal\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN agent-worktree-gui (line 629 chars): task #896 already has a live run (job a1a3ccac on thread wtgui-row-896-the-row-token-work-r-11f2d6, running) - a sec\u2026",
+  "first": "2026-12-03T07:49:07.760Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "task #896 already has a live run (job a1a3ccac on thread wtgui-row-896-the-row-token-work-r-11f2d6, running) - a sec\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM 20261202_0055_frontendRebuildNiceGUICampaignTurnover sales-territory-poc-python (line 704 chars): Read row #981's detail first: \u2026",
+  "first": "2026-12-03T09:22:05.896Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN C:/ProjectDevelopment/sales-territory-poc-python/.worktrees/planScreen-be7211 #\u2026 (line 1147 chars): A previous run died here on a \u2026",
+  "first": "2026-12-03T13:45:30.943Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN C:/ProjectDevelopment/sales-territory-poc-python/.worktrees/planScreen-be7211 #\u2026 (line 607 chars): Read row #985's detail before a\u2026",
+  "first": "2026-12-03T13:45:30.943Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN oauth2-multi (line 892 chars): task #764 is in Assistant #3's queue, not Assistant #1's - that queue's row #764 names the tree C:/ProjectDevelopment/agen\u2026",
+  "first": "2026-12-03T17:37:14.986Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "row_id",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "task #764 is in Assistant #3's queue, not Assistant #1's - that queue's row #764 names the tree C:/ProjectDevelopment/agen\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN FROM feature/menu-oauth2-gateway Menu (line 908 chars): task #768 is in Assistant #3's queue, not Assistant #1's - that queue's row #768 names the tree C\u2026",
+  "first": "2026-12-03T19:09:00.765Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "row_id",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "task #768 is in Assistant #3's queue, not Assistant #1's - that queue's row #768 names the tree C\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM master Menu (line 497 chars): Add .kilo/ to .gitignore on a fresh branch cut from master and open its PR; nev\u2026 \u2014 refused: the ca\u2026",
+  "first": "2026-12-03T20:40:49.515Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "campaign_key",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "refused: the ca\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM 20261021_0005_DMR-39015_pictureViewerSso pictureviewer (line 1036 chars): Replace the single config read in PictureViewer's SsoS\u2026",
+  "first": "2026-12-03T22:25:26.914Z",
+  "assistants": [
+   "A5"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261203_2253_watchdogAlert\u2026 (line 721 chars): Read row #779's detail and the \u2026",
+  "first": "2026-12-04T05:36:36.450Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN .worktrees/20261203_2259_KEY-741984_readerSendTails AS readerSendTailsR2 BUDGET\u2026 (line 1116 chars): Continue row #925 in this tree\u2026",
+  "first": "2026-12-04T05:36:36.450Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN .worktrees/20261203_2259_KEY-741984_readerSendTails AS readerSendTailsR2 BUDGET\u2026 (line 1329 chars): Continue row #925 in this tree\u2026",
+  "first": "2026-12-04T05:36:36.450Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN #1017 ai-development-factory: the ROW rule refused to cut a second tree: row #1017 already had the tree C:/ProjectDevelopment/ai-development-factory/.wor\u2026",
+  "first": "2026-12-04T05:50:05.368Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "row_reuse",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the ROW rule refused to cut a second tree: row #1017 already had the tree C:/ProjectDevelopment/ai-development-factory/.wor\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN ROW 928 agent-worktree-gui: the assistant cap fired: the cut #928 would be assistant-3's 4th live tree, and the cap is three live trees per assistant - a\u2026",
+  "first": "2026-12-04T05:50:05.368Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "cap",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the assistant cap fired: the cut #928 would be assistant-3's 4th live tree, and the cap is three live trees per assistant - a\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0341_KEY-741984_pa\u2026 (line 995 chars): Resume this tree, do not redo i\u2026",
+  "first": "2026-12-04T10:48:03.825Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN agent-worktree-gui (line 506 chars): ROW #947 already has a live run (job a194981e on thread wtgui-read-row-947-s-detail-a-fold-795ece, running) - a seco\u2026",
+  "first": "2026-12-04T10:55:15.106Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "ROW #947 already has a live run (job a194981e on thread wtgui-read-row-947-s-detail-a-fold-795ece, running) - a seco\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN IN #939 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0518_KEY-741984_ow\u2026: task #939 already has a live run (job 40c0aca3 on thread wtgui-\u2026",
+  "first": "2026-12-04T12:24:22.950Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0518_KEY-741984_ow\u2026: task #939 already has a live run (job 40c0aca3 on thread wtgui-\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN IN #946 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0518_KEY-741984_pa\u2026: task #946 already has a live run (job 416fdbb5 on thread wtgui-\u2026",
+  "first": "2026-12-04T12:24:22.950Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0518_KEY-741984_pa\u2026: task #946 already has a live run (job 416fdbb5 on thread wtgui-\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0827_KEY-741984_re\u2026 (line 711 chars): Resume this tree, do not redo i\u2026",
+  "first": "2026-12-04T14:06:45.286Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN ROW 935 agent-worktree-gui: the ROW rule refused to cut a second tree: row #935 already had the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/\u2026",
+  "first": "2026-12-04T14:20:14.537Z",
+  "assistants": [
+   "A2"
+  ],
+  "cls": "row_reuse",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the ROW rule refused to cut a second tree: row #935 already had the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewContrast-8c12a2 KIND \u2026 (line 1290 chars): Read queue row #983 first; its\u2026",
+  "first": "2026-12-06T20:21:34.232Z",
+  "assistants": [
+   "A3",
+   "A5"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewContrast-8c12a2 KIND \u2026 (line 988 chars): The previous run died of inacti\u2026",
+  "first": "2026-12-06T20:22:28.793Z",
+  "assistants": [
+   "A3"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN #1009 agent-worktree-gui: the assistant cap fired: the cut #1009 would be assistant-3's 5th live tree, and the cap is 4 live trees per assistant - assist\u2026",
+  "first": "2026-12-06T20:29:41.614Z",
+  "assistants": [
+   "A3"
+  ],
+  "cls": "cap",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the assistant cap fired: the cut #1009 would be assistant-3's 5th live tree, and the cap is 4 live trees per assistant - assist\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN n8n-jlr (line 1430 chars): Re-issues row 1039 after run run_309934205a22409993d37ee97df2d4e2 died at 22:13\u2026 \u2014 the tree C:/ProjectDeve\u2026",
+  "first": "2026-12-06T22:18:44.400Z",
+  "assistants": [
+   "A2",
+   "A3",
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "inferred",
+  "has_reason": true,
+  "reason_head": "the tree C:/ProjectDeve\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN agent-worktree-gui (line 384 chars): task #1020 already has a live run (job db628a23 on thread wtgui-read-row-1020-first-its-deta-85495a, running) - a se\u2026",
+  "first": "2026-12-07T18:22:47.625Z",
+  "assistants": [
+   "A3",
+   "A5"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "task #1020 already has a live run (job db628a23 on thread wtgui-read-row-1020-first-its-deta-85495a, running) - a se\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN agent-worktree-gui (line 354 chars): Read row #1021 first; its detail names the failing turn and the three candidate\u2026 \u2014 refused: the \u2026",
+  "first": "2026-12-07T18:32:32.881Z",
+  "assistants": [
+   "A3",
+   "A5"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": true,
+  "reason_head": "refused: the \u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiPr4ImplementConfidentF\u2026 (line 756 chars): Push only, change no \u2026",
+  "first": "2026-12-07T20:06:53.057Z",
+  "assistants": [
+   "A1",
+   "A2",
+   "A5"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiPr4ImplementConfidentF\u2026 (line 934 chars): Push only. The launch\u2026",
+  "first": "2026-12-07T20:06:53.057Z",
+  "assistants": [
+   "A1",
+   "A2",
+   "A5"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM wtgui/replitDropIn-48bbc4 poc-guidelines (line 2337 chars): Row 1050's full brief. Read replit-drop-in/ on this branch (ten file\u2026",
+  "first": "2026-12-07T20:58:27.175Z",
+  "assistants": [
+   "A1",
+   "A2",
+   "A3",
+   "A5"
+  ],
+  "cls": "unborn",
+  "basis": "inferred",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM wtgui/replitDropIn-48bbc4 poc-guidelines (line 2313 chars): Row 1050's full brief. Read replit-drop-in/ on this branch (ten file\u2026",
+  "first": "2026-12-07T20:58:27.175Z",
+  "assistants": [
+   "A1",
+   "A2",
+   "A3",
+   "A5"
+  ],
+  "cls": "unborn",
+  "basis": "inferred",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiOneOrganisedHtmlEvery-\u2026 (line 679 chars): Push one branch, chan\u2026",
+  "first": "2026-12-07T21:01:59.402Z",
+  "assistants": [
+   "A2",
+   "A3",
+   "A5"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN poc-guidelines (line 2472 chars): Row 1050's full brief. This tree is a fresh cut from main; replit-drop-in/ shou\u2026 \u2014 poc-guidelines h\u2026",
+  "first": "2026-12-07T21:07:18.066Z",
+  "assistants": [
+   "A1",
+   "A2",
+   "A3"
+  ],
+  "cls": "unborn",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "poc-guidelines h\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiOneOrganisedHtmlEvery-\u2026 (line 524 chars): Push one branch. wtgu\u2026",
+  "first": "2026-12-07T21:28:35.176Z",
+  "assistants": [
+   "A1",
+   "A2",
+   "A3"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 673 chars): Copy only, delete nothing. From HEAD in this tr\u2026",
+  "first": "2026-12-07T23:02:43.251Z",
+  "assistants": [
+   "A1",
+   "A5"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 957 chars): Two jobs, and one thing you must not do. (A) Co\u2026",
+  "first": "2026-12-07T23:02:43.251Z",
+  "assistants": [
+   "A1",
+   "A5"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 1444 chars): Build one plain-text inventory of the oauth2-m\u2026",
+  "first": "2026-12-08T18:36:32.668Z",
+  "assistants": [
+   "A1",
+   "A2"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 989 chars): Inventory the oauth2-multi gateway Property Man\u2026",
+  "first": "2026-12-08T18:42:52.017Z",
+  "assistants": [
+   "A1",
+   "A2"
+  ],
+  "cls": "unrecoverable",
+  "basis": "none",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 1065 chars): ROW #817 already has a live run (job 91e64ba4 on thread wtgui-comp\u2026",
+  "first": "2026-12-08T20:23:11.805Z",
+  "assistants": [
+   "A1"
+  ],
+  "cls": "live_run",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "ROW #817 already has a live run (job 91e64ba4 on thread wtgui-comp\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN IN C:/ProjectDevelopment/pictureviewer/.worktrees/pr7-carry-the-spec KIND implemen\u2026 (line 857 chars): Read git status and git log -3 \u2026",
+  "first": "2026-12-08T21:13:32.220Z",
+  "assistants": [
+   "A1",
+   "A2",
+   "A3",
+   "A5"
+  ],
+  "cls": "path",
+  "basis": "named",
+  "has_reason": false,
+  "reason_head": ""
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM 0be4707 pictureviewer (line 880 chars): Review the PictureViewer change that is about to land, and nothing else. Diff o\u2026 \u2014 `SPAW\u2026",
+  "first": "2026-12-08T22:59:32.937Z",
+  "assistants": [
+   "A3"
+  ],
+  "cls": "sha",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "`SPAW\u2026"
+ },
+ {
+  "hdr": "FAILED",
+  "body": "SPAWN FROM 36528f9 oauth2-multi (line 983 chars): Review tonight's oauth2-multi change, and nothing else. Diff ea52569..36528f9 w\u2026 \u2014 `SPAWN\u2026",
+  "first": "2026-12-08T22:59:32.937Z",
+  "assistants": [
+   "A3"
+  ],
+  "cls": "sha",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "`SPAWN\u2026"
+ },
+ {
+  "hdr": "REFUSED",
+  "body": "SPAWN #842 oauth2-multi: the assistant cap fired: the cut #842 would be assistant-1's 5th live tree, and the cap is 4 live trees per assistant - assistant-1 al\u2026",
+  "first": "2026-12-09T00:41:32.926Z",
+  "assistants": [
+   "A1"
+  ],
+  "cls": "cap",
+  "basis": "named",
+  "has_reason": true,
+  "reason_head": "the assistant cap fired: the cut #842 would be assistant-1's 5th live tree, and the cap is 4 live trees per assistant - assistant-1 al\u2026"
+ }
+]

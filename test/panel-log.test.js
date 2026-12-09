@@ -128,6 +128,10 @@ test("the log lock excludes a live owner and recovers a dead owner", async (t) =
 });
 
 test("detached supervisor captures native stdout and stderr, reports panel pid, and releases lock", async (t) => {
+  // This test kills the child on purpose and expects the supervisor to end with it: opt the respawn out.
+  const prev = process.env.PANEL_SUPERVISOR_RESPAWN_MAX;
+  process.env.PANEL_SUPERVISOR_RESPAWN_MAX = "0";
+  t.after(() => { if (prev === undefined) delete process.env.PANEL_SUPERVISOR_RESPAWN_MAX; else process.env.PANEL_SUPERVISOR_RESPAWN_MAX = prev; });
   const dir = temp(t);
   const script = path.join(dir, "fake-server.cjs");
   writeFileSync(script, 'const fs = require("node:fs"); fs.writeSync(1, "native-out\\n"); fs.writeSync(2, "native-error\\n"); setInterval(() => {}, 1000);');
@@ -144,6 +148,10 @@ test("detached supervisor captures native stdout and stderr, reports panel pid, 
 });
 
 test("restart helper logs both a replacement's fatal stderr and its own diagnostics", async (t) => {
+  // The fake server exits 2 on purpose and the helper expects the supervisor to end with it: opt the respawn out.
+  const prev = process.env.PANEL_SUPERVISOR_RESPAWN_MAX;
+  process.env.PANEL_SUPERVISOR_RESPAWN_MAX = "0";
+  t.after(() => { if (prev === undefined) delete process.env.PANEL_SUPERVISOR_RESPAWN_MAX; else process.env.PANEL_SUPERVISOR_RESPAWN_MAX = prev; });
   const dir = temp(t);
   const script = path.join(dir, "fake-server.cjs");
   writeFileSync(script, 'require("node:fs").writeFileSync("supervisor.pid", String(process.ppid)); process.stderr.write("replacement fatal\\n"); process.exitCode = 2;');
