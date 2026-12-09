@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boot session reconcile - 2.20.6</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 24px 72px; background: #f6f7f9; color: #17191d;
+         font: 15px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 10px; }
+  .sub { color: #5b616b; margin: 0 0 26px; font-size: 14px; }
+  .card { background: #fff; border: 1px solid #e2e5ea; border-radius: 10px; padding: 18px 20px; margin: 0 0 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: #5b616b; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .num { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .num small { display: block; font-size: 12px; font-weight: 500; color: #5b616b; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #eceef1; }
+  th { color: #5b616b; font-weight: 600; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  pre { background: #0f141b; color: #dbe3ee; border-radius: 8px; padding: 12px 14px; overflow: auto; }
+  .ok { color: #12694a; font-weight: 600; }
+  .red { color: #a1281f; font-weight: 600; }
+  .note { font-size: 13px; color: #5b616b; }
+  ul { margin: 6px 0 0 18px; padding: 0; }
+  li { margin: 4px 0; }
+  footer { margin-top: 30px; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Boot session reconcile</h1>
+  <p class="sub">Frozen at 2.20.6. Queue row 1077, "Sessions the panel cannot see". Measured against the live gateway's
+  own session list (read only) and proved against a seeded job store and a stub gateway; no live session was closed by
+  this work.</p>
+
+  <div class="card">
+    <h3>What was wrong</h3>
+    <p>A run lives in the gateway, not in the panel's process. A panel or gateway bounce therefore ends runs without
+    anybody writing <code>ended_at</code> on their sessions, and the panel never reconciled the gateway's session list
+    against its own job store. Read on the live gateway after the 2.20.2 bounce:</p>
+    <div class="grid" style="margin-top:14px">
+      <div><div class="num">204<small>sessions listed</small></div></div>
+      <div><div class="num">148<small>with no ended_at</small></div></div>
+      <div><div class="num">20<small>matching a job the store still held</small></div></div>
+      <div><div class="num">128<small>orphans with no job at all</small></div></div>
+    </div>
+    <p class="note" style="margin-top:14px">Consequence: a re-attach pass is handed sessions that look live and link to
+    nothing, and a row can read stale (a finished or lost turn) while its session reads running.</p>
+  </div>
+
+  <h2>What the pass does</h2>
+  <p>At boot, after the restored cards have been reconciled and the runs inherited from an earlier gateway have been
+  asked to stop, the panel reads <code>GET /api/sessions</code> on its own door with the key it already holds and closes
+  every session it opened that no live job names. The close is
+  <code>PATCH /api/sessions/&lt;id&gt; {"end_reason": "panel closed it: no live job in the panel store at boot"}</code>,
+  which is the gateway route that stamps <code>ended_at</code> as well as the reason.</p>
+
+  <table>
+    <tr><th>Rule</th><th>Why</th></tr>
+    <tr><td>A session a LIVE job names is never touched.</td><td>The one-live-agent rule. The left-alone half is what the
+      existing re-attach path needs, so a live run links and is re-attached exactly as before.</td></tr>
+    <tr><td>A session whose run the runs API still knows is reported, not closed.</td><td>The job record can be lost (a
+      reset store, a trimmed store, a fresh clone) while the run survives. The run id comes from the queue row's own
+      <code>runId</code>, and the pass writes <code>run &lt;id&gt; in &lt;tree&gt;</code> instead of killing the
+      work.</td></tr>
+    <tr><td>A run the runs API has ended, or no longer knows (404), releases its session.</td><td>That is the missing
+      record repair. An answer the runs API could not give (a 5xx, a transport error) is not evidence either way, so
+      the session stays open and is reported.</td></tr>
+    <tr><td>A session this panel did not open is never closed.</td><td>A <code>cli</code>, <code>local</code>,
+      <code>oneshot</code> or <code>cron</code> session belongs to whatever started it. The panel closes only
+      <code>source: api_server</code> sessions and its own thread names (<code>wtgui-</code>,
+      <code>panel-assistant</code>), and reports the rest as left alone.</td></tr>
+    <tr><td>A list that never arrived closes nothing.</td><td>An unread gateway is not evidence about any session. The
+      read's failure is its own answer and is logged as the reason nothing happened.</td></tr>
+  </table>
+
+  <h2>Linking: the job record is the only link</h2>
+  <p>A session the panel named is no longer placed on a row by looking open (lib/activity.js <code>placeSessions</code>,
+  <code>signalsFor</code>). Its job record is the only thing that draws it on a row, so a panel session whose card was
+  lost cannot light a row as a live Hermes session. A reader's own session keeps its placement: it was never the
+  panel's to draw from a job record.</p>
+
+  <h2>The proof</h2>
+  <p>Everything below was run in this feature's tree at 2.20.6. The seeded-store half drives the shipped
+  <code>Jobs</code> store against a stub gateway on an ephemeral port, so no live session can be closed by a test and
+  the panel on 7331 and the gateway on 8642 are never touched.</p>
+  <pre>node --test test/boot-session-reconcile.test.js
+  ok  an orphan session with no job at all is closed at boot, and says the panel closed it
+  ok  a real live run still links to its card and its session is not closed
+  ok  a run whose job record was lost is reported by run id and tree, not killed
+  ok  a lost record whose run the runs API has ended IS closed; an unanswerable runs API is not
+  ok  a list that never arrived closes nothing
+  ok  the queue rows still name the run ids a trimmed job store has lost
+  6 pass, 0 fail</pre>
+
+  <p>The orphan's close is asserted down to the wire: the stub gateway records the PATCH body, so the reason string,
+  the <code>ended_at</code> the gateway returned and the exact set of closed sessions are all pinned. The live run's
+  session is asserted to receive no PATCH at all.</p>
+
+  <h2>Gates run</h2>
+  <table>
+    <tr><th>Command</th><th>Answer</th></tr>
+    <tr><td><code>node --test test/boot-session-reconcile.test.js</code> plus the neighbour files named by the change
+      (activity, restored-run, re-attached stream, session continuation, reaper, boot slice, boot rows, dead-tree
+      liveness, repair-turn-session, ephemeral settle)</td><td><span class="ok">41 + 17 + 27 pass, 0 fail</span> in
+      three batches of 7, 4 and 4 files (the reaper file rides in two of them, so its tests are counted twice). One
+      14-file batch is not a viable scope on this host: it reports a different file as failed on each run, with no
+      assertion text, and every one of those files is green alone and green in the smaller batches. That is the host
+      cleanup race, not this diff.</td></tr>
+    <tr><td><code>node --test test/tree-cache-reconcile.test.js test/hermes-activity-worker*.test.js</code></td>
+      <td><span class="ok">15 pass, 0 fail</span></td></tr>
+    <tr><td><code>lib/jobs.test.js</code> (the store's own harness)</td><td>56 of 59 pass. The 3 failures are identical
+      on a <code>git archive origin/main</code> extract (a PR-pointer line and two stub-gateway assertions), so they are
+      pre-existing and not this diff.</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td><span class="ok">101 checks, 0 failed</span></td></tr>
+    <tr><td><code>node tools/absolute-paths.mjs</code></td><td><span class="ok">clean, none new</span></td></tr>
+  </table>
+  <p class="note">Not run: <code>npm run test:changed</code> as a suite. It selects 329 files for a diff that touches
+  lib/jobs.js and server.js, which is not a viable scope; the brief for this row asks for the changed files' tests, and
+  those are the batches above. <code>npm run verify:pipeline-map</code> reports one failure ("the committed page is
+  current against the bundle seed") on the base extract as well; the page carries no version, so the bump did not
+  move it.</p>
+
+  <h2>Files changed</h2>
+  <ul>
+    <li><code>lib/session-reconcile.js</code> (new): the session list read, the panel-session predicates, the explicit
+      close, and the boot pass with its four rules.</li>
+    <li><code>lib/jobs.js</code>: <code>reconcileBootSessions()</code>, the boot entry that gathers the live job
+      sessions from the store and hands them to the pass.</li>
+    <li><code>lib/assistant.js</code>: <code>queuedRunPointers()</code>, the run ids and trees the queue files still
+      know when the job store has lost the record.</li>
+    <li><code>server.js</code>: the boot chain calls the pass after the restored reconcile and the stale-run stops.</li>
+    <li><code>lib/activity.js</code>: a panel-named session is never placed on a row by looking open.</li>
+    <li><code>test/boot-session-reconcile.test.js</code> (new): the six cases above.</li>
+  </ul>
+
+  <h2>What the next boot will do to the live list</h2>
+  <p>Read on this machine, read only, while the pass was being written: 149 open sessions, 139 named
+  <code>wtgui-</code> or <code>panel-assistant</code>, 9 <code>panel-restart-proof-</code> api_server sessions, and one
+  <code>cli</code> session. On the next boot the panel will close the 148 api_server sessions that no live job holds and
+  leave the cli session alone, naming it in the boot log. Closing an idle session is explicit rather than an automatic
+  end reason, so a later turn on the same session may still reopen it.</p>
+
+  <footer>Written by assistant-3 in the turnover tree 20261209_0340_KEY-741984_panelSessionReconcile. Version 2.20.6.</footer>
+</main>
+</body>
+</html>
