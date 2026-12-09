@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.17.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.18.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1016 releases from v0.1.0 (2026-10-20) to v2.17.4 (2026-12-08), 3527 commits between the tags. Every release is anchored by an
+1017 releases from v0.1.0 (2026-10-20) to v2.18.1 (2026-12-08), 3533 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.18.1 — 2026-12-08 · 6 commits
+
+[`d533226`](https://github.com/JLRoper/agent-worktree-gui/commit/d5332266a9106a2c6665607a78a1ed37e6287a77) · [compare v2.17.4...v2.18.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.17.4...v2.18.1)
+
+### Added
+
+- feat(spawn): a refused line names its remedy, and the dry run runs the cut's own plan (#1193) ([`d533226`](https://github.com/JLRoper/agent-worktree-gui/commit/d5332266a9106a2c6665607a78a1ed37e6287a77))
+
+### Fixed
+
+- fix(panel): relaunch an abnormal panel exit inside the supervisor, and let a silent death name itself (#1194) ([`ad61c8c`](https://github.com/JLRoper/agent-worktree-gui/commit/ad61c8c4ecc286eb7dce6f0d71c295ff97245403))
+
+### Docs & tests
+
+- docs: render the changelog - 1016 releases ([`05c1eb2`](https://github.com/JLRoper/agent-worktree-gui/commit/05c1eb24a06db13e358a439afd18fb808b104aac))
+- docs(reports): the SPAWN refusal corpus, 58 records classified (#1190) ([`7a1a8ca`](https://github.com/JLRoper/agent-worktree-gui/commit/7a1a8ca8007a23968c816cf0cc2340780393c59c))
+- docs: table every refusal a SPAWN line can hit at 2.17.2 (#1191) ([`a936272`](https://github.com/JLRoper/agent-worktree-gui/commit/a9362725e114894602b94e01bd64ea83e0d91434))
+- docs: the SPAWN form matrix at 2.17.2 - 24 lines, 24 parsed, 2 green ones the cut refuses (#1192) ([`850d18b`](https://github.com/JLRoper/agent-worktree-gui/commit/850d18b47480bf6813cdceb4eaf56415e89790c7))
 
 ## v2.17.4 — 2026-12-08 · 4 commits
 
