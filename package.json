@@ -199,6 +199,8 @@
     "verify:collision-absence": "node tools/verify-collision-absence.mjs",
     "verify:collision-pairs": "node tools/verify-collision-pairs.mjs",
     "verify:provider-profiles": "node tools/verify-provider-profiles.mjs",
+    "verify:profile-key": "node tools/verify-profile-key.mjs",
+    "verify:clarify-cards": "node tools/verify-clarify-cards.mjs",
     "verify:assistant-dock-overlap": "node tools/verify-assistant-dock-overlap.mjs",
     "verify:assistant-float-header": "node tools/verify-assistant-float-header.mjs",
     "verify:assistant-reset": "node tools/verify-assistant-reset.mjs",

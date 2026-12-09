@@ -910,6 +910,14 @@ profile of the run that thread is on.
   profile is served again the run is asked at its own base again, with no click and no re-post. The stall reaper stands
   down for a parked run, because a panel that cannot hear a run is not a run that went quiet.
 
+The 401 is a missing secret, not a broken gateway, and it has one repair: write a fresh `API_SERVER_KEY` line into that
+profile's own `.env` - its own key, never a copy of the listener's. `npm run verify:profile-key` is the gate for the
+repair. It reads both keys at use time and exits 0 only when the profile's key answers 200 at
+`/p/<name>/v1/capabilities` and the listener's key is refused at the same url, naming its five legs on its own output
+so a red gate says which property is missing. Measured after the write on this install: the running gateway resolved
+the profile key on the request itself, so the door opened with no restart. A gateway that reads a profile's env only
+at start needs `hermes gateway restart` first, and the gate is what says when the door is actually open.
+
 The profile is a property of the **run**, not of the assistant: reassigning an assistant does not rewrite the cards of
 runs it has already served, so an old turn keeps naming the profile that actually answered it.
 
