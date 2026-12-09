@@ -778,6 +778,29 @@ function clarifyHistoryToggle() {
   else clarifyHistoryOpen();
 }
 
+// THE CHORD'S LANDING. The popup has one opener, the toggle above, and this is the press that lands on top of it:
+// Ctrl+Y (public/app.js) raises the popup through that same call and then puts the caret at the END of the search
+// box, so a filter already there is kept and the next word types on where the reader left off. An OPEN popup is
+// never reopened and its filter is never cleared: the press only moves the caret into the box, so the chord cannot
+// shut what the reader is reading the way a second toggle would. A box that has not drawn yet is a no-op, not a
+// throw: the popup is built by clarifyHistoryPopEl and its shell carries the box from the first paint.
+function clarifyHistoryOpenSearch() {
+  if (!clarifyHist.open) clarifyHistoryToggle();
+  const box = clarifyHistoryPopEl().querySelector("[data-ch-search]");
+  if (!box) return;
+  try {
+    box.focus({ preventScroll: true });
+  } catch {
+    box.focus();
+  }
+  const end = String(box.value ?? clarifyHist.search ?? "").length;
+  try {
+    box.setSelectionRange(end, end);
+  } catch {
+    /* a browser that refuses the range leaves the caret where it is */
+  }
+}
+
 function clarifyHistoryShowAll() {
   clarifyHist.limit = clarifyHist.total || clarifyHist.kept || 0;
   paintClarifyHistory();

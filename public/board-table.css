@@ -22,12 +22,13 @@
    frame (`main`, `.empty`), the approvals dock and the New agent form. A later cut owns them.
    ------------------------------------------------------------------------------------------------ */
 
-/* The board is the page's ONE horizontal scroll container. It is also the element whose box is the chart's width, so
-   anything that ever did grow past it (a table planned before the assistant rail opened, a console line that cannot
-   wrap) is reachable by scrolling HERE instead of being clipped at the rail's left edge with no way to reach it. In
-   practice nothing overflows: `fitColumns` plans every table to this box, and `columnPlan` normalises the sum of the
-   columns to it exactly. */
-main { padding: 14px 16px 40px; overflow-x: auto; }
+/* `main` IS NOT A SCROLL CONTAINER. It used to carry `overflow-x: auto` as the board's one horizontal scroller, and
+   that made both axes a scrollport: a scrollport that never scrolls is a scrollport `sticky` cannot move anything in,
+   so the chart's header and the card's head were both inert. The sideways scroll a card wider than the board needs is
+   the card's own: `fitColumns` puts the table's wrapper into `is-scroll` exactly while the columns' floors do not fit
+   the card, so the scrollbar is inside the card and the document is the page's one scroller. Nothing else overflows:
+   `columnPlan` normalises the sum of the columns to the card's box exactly. */
+main { padding: 14px 16px 40px; }
 .empty { color: var(--dim); padding: 10px 14px; }
 
 /* `overflow: visible`, not `hidden`: a card that clips is a card that can hide the far end of a row with no scrollbar
@@ -83,6 +84,20 @@ section.project.has-hue > .legend { background: hsl(var(--proj-hue) 22% 11%); bo
 .project-head h2 { margin: 0; font-size: 14px; }
 .project-head .path { color: var(--path-ink); font-size: 12.5px; font-family: var(--mono); }
 .project-head .spacer { flex: 1; }
+/* ---- the card's head pins while its own rows are on screen ---------------------------------------------
+   The title line (name, path, chips) and the meta line (shas, host, rules, turnover, gate, landing, board,
+   cleanup) stay in view above the chart, and the chart's own column header pins directly under them (thead th
+   below reads `--thead-stick-top`, which public/board/columns.js measures as the top bar plus this head's real
+   height). Two rows, two offsets: the meta line rides under the title line by the title line's own measured
+   height, so a chip strip that wraps onto a second row pushes both the meta line and the header down with it.
+   Both are bounded by the section, so the next card's head pushes this one away, and `main` is not a scroll
+   container (above) - a scrollport that never scrolls would make all of this inert. */
+#projects section.project > .project-head { position: sticky; z-index: 4; }
+#projects section.project > .project-head:first-child { top: var(--board-top, 0px); }
+#projects section.project > .project-head.meta-line { top: calc(var(--board-top, 0px) + var(--head1-h, 0px)); }
+/* NOT while the chart scrolls inside its own card. There the wrapper is the header's scrollport, its top is this
+   head's bottom, and a pinned head would cover the chart's own scroller with no column labels under it. */
+#projects section.project:has(> .wt-scroll.is-scroll) > .project-head { position: static; }
 /* a project starts minimized to its title line; click the line (or its chevron) to open it */
 .project-head[data-toggle-project] { cursor: pointer; user-select: none; }
 .project-head[data-toggle-project]:hover .chev { color: var(--text); }
@@ -244,11 +259,13 @@ button.btn-root-clone:hover { background: #1f4a2a; color: #d6ffe0; border-color:
    reachable instead of clipped at the card's edge - which is the difference between a chart that scales its headers
    into "AHEA..." and one that keeps every word and lets the reader scroll to the last column.
 
-   The scroller lives INSIDE the card: the card itself still fits the board, and `main` stays the page's only
-   sideways scroller between the cards. The wrapper's left and right rules stay put while the table slides under
-   them, so the chart is still framed at both edges. Below the floors the old `.is-scroll` mode kept a pre-rail floor
-   and clipped at the rail's left edge; this one is re-planned on every fit (rail drag, window resize, a column
-   hidden), so its width is always the floors of the columns actually drawn. */
+   The scroller lives INSIDE the card: the card itself still fits the board, and it is the page's only sideways
+   scroller - `main` is not a scroll container (above), so nothing between the page and the table clips sideways
+   except this one wrapper, and it only exists while the card is narrower than the floors. The wrapper's left and
+   right rules stay put while the table slides under them, so the chart is still framed at both edges. Below the
+   floors the old `.is-scroll` mode kept a pre-rail floor and clipped at the rail's left edge; this one is
+   re-planned on every fit (rail drag, window resize, a column hidden), so its width is always the floors of the
+   columns actually drawn. */
 #projects section.project > .wt-scroll.is-scroll { overflow-x: auto; }
 #projects tbody tr.row td { padding-left: 12px; }
 /* ---- a worktree cut from another one hangs under it ------------------------------------------------
@@ -1979,7 +1996,17 @@ body.col-resizing { user-select: none; }
 body.col-resizing, body.col-resizing * { cursor: col-resize !important; }
 thead th {
   position: sticky;
-  top: 57px;
+  /* MEASURED, NEVER A CONSTANT. It was 57px - the top bar's height when the top bar was the only thing above the
+     chart - and the card's head has grown since: title, chips, shas, host, rules, turnover, gate, landing, board and
+     cleanup, wrapping to more lines as the window narrows. A constant that lands inside that head pushes the header
+     DOWN over the first worktree row instead of pinning it under anything.
+
+     `--thead-stick-top` is written by public/board/columns.js applyStickOffset on every fit, from the head's own
+     measured height: the top bar plus the pinned head while the page scrolls, and 0 while the chart scrolls inside its
+     own card (there the wrapper's top IS the head's bottom). A wrapped chip strip, a taller meta line, an opened bar
+     and a collapsed card all move the head, and the offset moves with it - no second number to keep. 0 is the honest
+     fallback: a header on the table's own top line covers no row. */
+  top: var(--thead-stick-top, 0px);
   background: #131820;
   color: var(--dimmer);
   text-transform: uppercase;
