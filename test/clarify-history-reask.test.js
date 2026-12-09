@@ -13,7 +13,8 @@
 //   `finishReask` writes the record to the file - a second press after a restart is refused by the same record.
 //
 //   THE OTHER GUARDS, each named: an ANSWERED item has no button (and the route refuses it), a thread holding a LIVE run
-//   is refused, and a thread the panel no longer holds is refused with its own sentence instead of sending into nothing.
+//   is QUEUED rather than sent into (the popup holds the text in the reply queue, see clarify-reask-queued.test.js),
+//   and a thread the panel no longer holds is refused with its own sentence instead of sending into nothing.
 //
 // The route is driven through `createClarifyHistoryRoutes` with its own transport helpers and a sender that records what
 // it was handed - the shipped module, not a copy of its logic.
@@ -318,7 +319,7 @@ test("an ANSWERED item is refused: the button is not drawn, and the route refuse
   }
 });
 
-test("a thread holding a LIVE run is refused by name, and nothing is sent", async () => {
+test("a thread holding a LIVE run is QUEUED by name: the press is kept, and no turn starts", async () => {
   const h = harness({
     entries: [{ key: "clarify:job-1:prompt-1", jobId: "job-1", thread: "thread-1", agent: "agent 1", question: "which?", choices: [], askedAt: iso(NOW) }],
     busy: () => ({ held: true, where: "thread", thread: "thread-1", by: [{ id: "job-live", thread: "thread-1", status: "running" }] }),
@@ -326,12 +327,15 @@ test("a thread holding a LIVE run is refused by name, and nothing is sent", asyn
   try {
     h.store.closed("clarify:job-1:prompt-1", { why: "timed out", at: iso(NOW + 60_000) });
     const out = await h.call(1);
-    assert.equal(out.status, 409, JSON.stringify(out.body));
-    assert.equal(out.body.code, "thread_busy");
-    assert.match(out.body.error, /already has a live run/);
-    assert.match(out.body.error, /job-live/);
+    assert.equal(out.status, 202, JSON.stringify(out.body));
+    assert.equal(out.body.ok, true);
+    assert.equal(out.body.queued, true, "the press is taken as a queue entry, not refused");
+    assert.equal(out.body.code, undefined, "no thread_busy refusal rides with it");
+    assert.deepEqual(Array.from(out.body.running || [], (b) => b.id), ["job-live"], "the live run is named");
     assert.equal(h.sent.length, 0, "a live thread gets no second run");
-    assert.equal(h.store.find("clarify:job-1:prompt-1").reask, null, "a refusal records no re-ask");
+    const rec = h.store.find("clarify:job-1:prompt-1").reask;
+    assert.equal(rec.queued, true, "the record says queued");
+    assert.deepEqual(Array.from(rec.running || [], (b) => b.id), ["job-live"]);
   } finally {
     h.done();
   }

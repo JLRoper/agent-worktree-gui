@@ -24,8 +24,9 @@
 //   4. A SECOND PRESS SENDS NOTHING. The item now draws "re-asked" instead of the button, a direct POST answers 409
 //      already_reasked, and the stub has exactly one run for that question. Two CONCURRENT posts on another item
 //      produce one run and one 409.
-//   5. THE GUARDS SPEAK. A thread holding a LIVE run is refused by name, and a session the board no longer holds is
-//      refused with its own sentence; neither sends a run.
+//   5. THE GUARDS SPEAK. A thread holding a LIVE run is not refused: the press is QUEUED behind it, the page says so
+//      and names the running turn, the row draws the queue record, and no run starts while the live one holds the
+//      thread. A session the board no longer holds is still refused with its own sentence, and sends nothing.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -523,17 +524,33 @@ try {
     is_str("…with the code that says why", direct.body?.code, "already_reasked");
     is_count("…and no run was started", stub.seen.submitted.length - beforeSecond, 0);
 
-    // ---- 7. the guards speak: a live thread, a session that is gone ------------------------------------------
-    section("7. a live run and a dead session, refused by name");
+    // ---- 7. the guards speak: a live thread QUEUES, a session that is gone is refused -----------------------
+    section("7. a live run is queued behind, a dead session is refused by name");
     await page.waitForSelector('#clarify-pop .ch-row[data-seq="37"] button.ch-reask', { timeout: 20_000 });
     await page.click('#clarify-pop .ch-row[data-seq="37"] button.ch-reask');
-    const busySaid = await waitFor(async () => (/live run/i.test(await banner()) ? await banner() : false), {
+    const busySaid = await waitFor(async () => (/queued/i.test(await banner()) ? await banner() : false), {
       timeoutMs: 15_000,
       stepMs: 200,
-      what: "the live-run refusal",
+      what: "the queued re-ask's receipt",
     });
-    ok("a thread holding a live run is refused by its own name", Boolean(busySaid) && /th-busy/.test(busySaid) && /live run/.test(busySaid), busySaid || "(no banner)");
-    is_count("…and nothing was sent", stub.seen.submitted.length - beforeSecond, 0);
+    ok("a press on a live thread says QUEUED, naming the thread and the running turn", Boolean(busySaid) && /th-busy/.test(busySaid) && /t-busy/.test(busySaid), busySaid || "(no banner)");
+    is_count("…and no second run was started while the live one holds the thread", stub.seen.submitted.length - beforeSecond, 0);
+    // The row draws the queue record instead of the button, naming the same turn it waits behind. The repaint is a
+    // fetch, so this waits for it rather than reading the frame the press left behind.
+    const queuedRow = await waitFor(
+      async () => {
+        const r = (await rows()).find((x) => x.seq === 37);
+        return r && /queued/i.test(r.note || "") ? r : false;
+      },
+      { timeoutMs: 15_000, stepMs: 200, what: "the row's queued record" },
+    );
+    ok("the row draws queued, not the button", queuedRow?.reask === false && /queued/i.test(queuedRow?.note || ""), queuedRow?.note || "(no note)");
+    ok("…naming the run it waits behind", /t-busy/.test(queuedRow?.note || ""), queuedRow?.note || "");
+    // A second press on the queued row is refused as already queued - the one-send claim, from the store.
+    const queuedAgain = await POST("/api/clarify/reask", { seq: 37 });
+    is_count("a second press on the queued re-ask is refused", queuedAgain.status, 409);
+    is_str("…as already queued", queuedAgain.body?.code, "already_queued");
+    is_count("…and still starts nothing", stub.seen.submitted.length - beforeSecond, 0);
 
     await page.evaluate(() => document.querySelector("#banner")?.classList.add("hidden"));
     await page.waitForSelector('#clarify-pop .ch-row[data-seq="38"] button.ch-reask', { timeout: 20_000 });
