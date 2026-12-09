@@ -550,6 +550,14 @@ window.WMApp.queueRow = function queueRow(deps) {
       return `<span class="as-task-profile is-refused" data-as-qprofile="${esc(name)}" data-as-qrefused="${esc(code)}" title="${esc(title)}">refused ${esc(name)}</span>`;
     }
     const base = String(job?.gatewayBase || "").trim();
+    // PARKED ON AN UNSERVED PROFILE (queue row 1030): the same word the card head uses, from the same hold, so the row
+    // and the card cannot describe one run two ways.
+    const hold = job?.profileHold && typeof job.profileHold === "object" ? job.profileHold : null;
+    if (hold && String(hold.value || "").trim() === name) {
+      const at = String(hold.base || base || "").trim();
+      const title = `the gateway no longer serves profile "${name}" (${String(hold.code || "profile_unknown")}) - this agent's run is PARKED at ${at || "its own base"}, not ended, and it resumes on its own when the profile is served again`;
+      return `<span class="as-task-profile is-held" data-as-qprofile="${esc(name)}" data-as-qheld="1"${at ? ` data-as-qprofile-base="${esc(at)}"` : ""} title="${esc(title)}">parked ${esc(name)}</span>`;
+    }
     const title = `this agent's run is served by the Hermes gateway profile "${name}"${base ? ` at ${base}` : ""} - read from /api/jobs, not from the task record`;
     return `<span class="as-task-profile" data-as-qprofile="${esc(name)}"${base ? ` data-as-qprofile-base="${esc(base)}"` : ""} title="${esc(title)}">profile ${esc(name)}</span>`;
   }

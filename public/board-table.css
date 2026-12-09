@@ -202,7 +202,10 @@ button.btn-root-clone:hover { background: #1f4a2a; color: #d6ffe0; border-color:
 .root-clone .clone-err { color: var(--red); }
 .root-group.collapsed .root-head { border-bottom: 0; }
 .root-group.collapsed .root-body { display: none; }
-.root-body { padding: 14px 14px 0; }
+/* The first project card starts on the same 18px rhythm as every card below it: the folder body's top inset
+   is the gap `.project`'s own margin-bottom gives the second card, so a folder head that wraps to two or
+   three lines cannot change the gap between it and the first project. */
+.root-body { padding: 18px 14px 0; }
 
 /* ---- the board table, moved out of public/chart.css ------------------------------------------------
    The fifteen rules below are the ones whose selectors named #projects in chart.css: the project's left
