@@ -5996,6 +5996,24 @@ window.addEventListener("keydown", (e) => {
   if (collapse) collapseOneTier();
   else setEverythingOpen(true);
 });
+// Ctrl+Y is the Clarify popup's key, and it answers from ANYWHERE: inside an input, a textarea, a contenteditable
+// and on the board alike, because the reader's whole point is that it works while he is typing. It opens the popup
+// through the header button's own call (public/clarify-history.js clarifyHistoryOpenSearch, the toggle the button
+// presses) and leaves the caret at the END of the search box with the filter it already holds; an open popup is only
+// moved into, never reopened or cleared. preventDefault is the other half of the contract: Ctrl+Y is the browser's
+// own redo, and a page edit must never be redone under a popup that took the press. Shift, Alt and Meta refuse the
+// chord (Ctrl+Shift+Y is a redo in some editors, and the meta key is the OS's), and a held key answers once.
+window.addEventListener("keydown", (e) => {
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (e.repeat) return;
+  // e.key is layout-dependent; e.code is not, so either identifies the key.
+  if (e.key !== "y" && e.key !== "Y" && e.code !== "KeyY") return;
+  // A page whose clarify-history half has not parsed has nothing to open: the press is left to the browser rather
+  // than claimed and dropped. The same rule as the Initiatives chord below.
+  if (typeof window.clarifyHistoryOpenSearch !== "function") return;
+  e.preventDefault();
+  window.clarifyHistoryOpenSearch();
+});
 // Ctrl+I is the Initiatives search's key: from anywhere outside a contenteditable it raises the float if it is shut,
 // puts the ACTIVE map on screen and leaves the caret in the tab's search box with its text selected, so the next word
 // typed replaces the last search. A contenteditable is where Ctrl+I is italic - the card's reply box and the board's
@@ -6017,24 +6035,6 @@ window.addEventListener("keydown", (e) => {
   if (typeof window.__assistantFocusInitiativeFind !== "function") return;
   e.preventDefault();
   window.__assistantFocusInitiativeFind();
-});
-// Ctrl+Y is the Clarify popup's key, and it answers from ANYWHERE: inside an input, a textarea, a contenteditable
-// and on the board alike, because the reader's whole point is that it works while he is typing. It opens the popup
-// through the header button's own call (public/clarify-history.js clarifyHistoryOpenSearch, the toggle the button
-// presses) and leaves the caret at the END of the search box with the filter it already holds; an open popup is only
-// moved into, never reopened or cleared. preventDefault is the other half of the contract: Ctrl+Y is the browser's
-// own redo, and a page edit must never be redone under a popup that took the press. Shift, Alt and Meta refuse the
-// chord (Ctrl+Shift+Y is a redo in some editors, and the meta key is the OS's), and a held key answers once.
-window.addEventListener("keydown", (e) => {
-  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-  if (e.repeat) return;
-  // e.key is layout-dependent; e.code is not, so either identifies the key.
-  if (e.key !== "y" && e.key !== "Y" && e.code !== "KeyY") return;
-  // A page whose clarify-history half has not parsed has nothing to open: the press is left to the browser rather
-  // than claimed and dropped. The same rule as the Initiatives chord above.
-  if (typeof window.clarifyHistoryOpenSearch !== "function") return;
-  e.preventDefault();
-  window.clarifyHistoryOpenSearch();
 });
 $("btn-fetch").addEventListener("click", () =>
   readNow("/api/fetch", () => {
