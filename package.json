@@ -189,6 +189,7 @@
     "verify:turn-peek": "node tools/verify-turn-peek.mjs",
     "verify:clarify-history": "node tools/verify-clarify-history.mjs",
     "verify:clarify-hotkey": "node tools/verify-clarify-hotkey.mjs",
+    "verify:clarify-links": "node tools/verify-clarify-links.mjs",
     "verify:clarify-late-answer": "node tools/verify-clarify-late-answer.mjs",
     "verify:header-without-human": "node tools/verify-header-without-human.mjs",
     "verify:clarify-reask": "node tools/verify-clarify-reask.mjs",
