@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A served profile's own key - 2.21.0</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 24px 72px; background: #f6f7f9; color: #17191d;
+         font: 15px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 10px; }
+  .sub { color: #5b616b; margin: 0 0 26px; font-size: 14px; }
+  .card { background: #fff; border: 1px solid #e2e5ea; border-radius: 10px; padding: 18px 20px; margin: 0 0 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: #5b616b; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .num { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .num small { display: block; font-size: 12px; font-weight: 500; color: #5b616b; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #eceef1; }
+  th { color: #5b616b; font-weight: 600; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  pre { background: #0f141b; color: #dbe3ee; border-radius: 8px; padding: 12px 14px; overflow: auto; }
+  .ok { color: #12694a; font-weight: 600; }
+  .red { color: #a1281f; font-weight: 600; }
+  .note { font-size: 13px; color: #5b616b; }
+  ul { margin: 6px 0 0 18px; padding: 0; }
+  li { margin: 4px 0; }
+  footer { margin-top: 30px; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A served profile's own key</h1>
+  <p class="sub">Frozen at 2.21.0. Queue row 1033, "Add API_SERVER_KEY to profiles/intelligent-automation/.env".
+  Measured against the live gateway at <code>127.0.0.1:8642</code> (Hermes 0.23.6, gateway pid 1884) with the profile
+  <code>intelligent-automation</code>. No gateway restart was made: the measurement below is the running process.</p>
+
+  <div class="grid">
+    <div class="card"><div class="num red">401</div><div class="note">every authenticated route under /p/intelligent-automation before the write</div></div>
+    <div class="card"><div class="num ok">200</div><div class="note">/p/intelligent-automation/v1/capabilities with the profile's own key after it</div></div>
+    <div class="card"><div class="num">2.21.0</div><div class="note">the version this landing carries</div></div>
+    <div class="card"><div class="num">5/5</div><div class="note">gate legs held, no restart</div></div>
+  </div>
+
+  <div class="card">
+    <h3>What was wrong</h3>
+    <p>The gateway served the profile (it was in <code>served_profiles</code>, and <code>/health</code> answered 200), but
+    that profile's own <code>.env</code> carried no <code>API_SERVER_KEY</code> line in its 491 lines. Hermes fails a
+    named profile closed: a served profile with no key of its own refuses every authenticated route while the listener
+    stays healthy. That is the refusal the panel names as <code>refused &lt;name&gt;</code> with HTTP 401
+    (<code>lib/gateway-profile.js:236</code>). Read with no Authorization header, before the write:</p>
+    <pre>GET http://127.0.0.1:8642/p/intelligent-automation/v1/capabilities -> 401</pre>
+    <p class="note">The same door with the listener's key is also 401, which is why copying the default key in would
+    have looked like a fix and proved nothing.</p>
+  </div>
+
+  <div class="card">
+    <h3>The repair, and where the secret lives</h3>
+    <p>One line was appended to <code>profiles/intelligent-automation/.env</code> (491 lines before, 492 after), holding a
+    freshly generated 32-byte url-safe key. Three rules, all measured after the write:</p>
+    <ul>
+      <li>it is that profile's OWN key: compared in memory against the listener's key and proved different;</li>
+      <li>it is not in this repository and not in this report: the writer, the tool and its test never print, log or
+      store either value, and the test asserts on every leg that neither value reaches stdout or stderr;</li>
+      <li>the default key was never copied into the profile.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>The gate: tools/verify-profile-key.mjs</h3>
+    <p>Reads both keys AT USE TIME through the panel's own reader (<code>lib/gateway-profile.js:147</code>
+    <code>readKeyRef</code>, aimed at <code>keyRefFor(profile)</code>), so the gate and a run cannot disagree about which
+    file or line the key comes from. It exits 0 only when every leg below holds, 1 when a leg fails, and 2 when it
+    cannot measure.</p>
+    <table>
+      <tr><th>leg</th><th>what it proves</th><th>answer on this box</th></tr>
+      <tr><td><code>profile-key-present</code></td><td>that profile's .env carries the line</td><td class="ok">PASS</td></tr>
+      <tr><td><code>keys-differ</code></td><td>the key is not a copy of the listener's</td><td class="ok">PASS (differs)</td></tr>
+      <tr><td><code>profile-key-200</code></td><td>GET /p/&lt;name&gt;/v1/capabilities with that key</td><td class="ok">PASS: 200</td></tr>
+      <tr><td><code>default-key-refused</code></td><td>the same url with the listener's key</td><td class="ok">PASS: 401</td></tr>
+      <tr><td><code>no-key-refused</code></td><td>the same url with no Authorization header</td><td class="ok">PASS: 401</td></tr>
+    </table>
+    <pre>node tools/verify-profile-key.mjs
+PASS  profile-key-present: API_SERVER_KEY is in ...\profiles\intelligent-automation\.env
+PASS  keys-differ: the profile key differs from the listener key (...\hermes\.env)
+PASS  profile-key-200: GET http://127.0.0.1:8642/p/intelligent-automation/v1/capabilities with the profile key -> 200
+PASS  default-key-refused: ... with the listener key -> 401 Invalid gateway API key (API_SERVER_KEY)
+PASS  no-key-refused: ... with no key -> 401 Invalid gateway API key (API_SERVER_KEY)
+PASS  profile key intelligent-automation - 5/5 legs held</pre>
+  </div>
+
+  <div class="card">
+    <h3>No restart was owed, and that was measured, not assumed</h3>
+    <p>The row expected a gateway restart so the profile would pick the key up. On this build it is not needed, and the
+    200 above is the proof: the profile door resolves its key ON THE REQUEST
+    (<code>hermes-agent/gateway/platforms/api_server.py:1397</code>, <code>get_secret("API_SERVER_KEY")</code> under the
+    request's profile scope), and the scope's reader re-parses a file whose bytes changed
+    (<code>hermes-agent/agent/secret_scope.py:358</code> <code>load_env_file</code>, memoised on the exact bytes at
+    <code>:392</code>). A write therefore lands on the next request. The conditional in the brief was checked before
+    anything was restarted, and nothing was restarted. A gateway whose profile keys are bound only at start would need
+    the restart; the gate, not a guess, is what says when the door is open.</p>
+  </div>
+
+  <div class="card">
+    <h3>One engineering note: the exit code is set, not exited</h3>
+    <p>The first working version called <code>process.exit(0)</code> after the three requests and this Node build on
+    Windows aborted at exit (<code>Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), src\win\async.c:94</code>),
+    so a passing gate exited 127. It now sets <code>process.exitCode</code> and lets the loop drain, which exits 0. A
+    gate whose pass is not exit 0 is not a gate.</p>
+  </div>
+
+  <div class="card">
+    <h3>Verification</h3>
+    <ul>
+      <li><code>node tools/verify-profile-key.mjs</code>: 5/5 legs, exit 0, against the live gateway.</li>
+      <li><code>node --test test/verify-profile-key.test.js</code>: 6/6 cases (green, copied key, a door that takes
+      both keys, no key in the file, a refusing door, a dead gateway at exit 2).</li>
+      <li><code>npm run test:changed</code>: 40 files, 348 tests, 348 passed, 0 failed (557 s), exit 0.</li>
+      <li><code>npm run verify:row-chips</code>: 101 checks, 0 failed.</li>
+      <li><code>node tools/verify-clarify-cards.mjs</code>: 26/26 checks (it is wired as <code>npm run
+      verify:clarify-cards</code> by this landing; see below).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Files</h3>
+    <ul>
+      <li><code>tools/verify-profile-key.mjs</code> (new): the exit gate, five named legs, exit 0 / 1 / 2.</li>
+      <li><code>test/verify-profile-key.test.js</code> (new): six cases against a stub gateway and a throwaway Hermes home.</li>
+      <li><code>docs/using-the-board.md:913</code>: the repair, the gate, and the no-restart finding, where the 401 is documented.</li>
+      <li><code>package.json</code>: <code>verify:profile-key</code>, and <code>verify:clarify-cards</code> for a gate
+      that declared <code>LIVE GATE</code> with no script (the harness test fails on main for it, and this branch touches
+      package.json, so the fast gate carried that red until it was named; the tool itself passes 26/26).</li>
+    </ul>
+  </div>
+
+  <footer>A served profile's own key, frozen at 2.21.0. Keys are never reproduced here: only status codes and the fact
+  that the two values differ.</footer>
+</main>
+</body>
+</html>
