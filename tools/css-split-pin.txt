@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3566, split sheets 19, split rules 3475
+# sheets 21, rules 3570, split sheets 19, split rules 3479
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -426,6 +426,10 @@
 |#approval-list .turn-approval-done|border-radius:0;
 |#approval-list .turn-approval|margin:0 0 0 0;border-radius:0;border:0;border-bottom:1px solid #4a3a17;box-shadow:none;
 |#approval-list|overflow:auto;
+|#projects section.project:has(>.wt-scroll.is-scroll)>.project-head|position:static;
+|#projects section.project>.project-head.meta-line|top:calc(var(--board-top,0px)+var(--head1-h,0px));
+|#projects section.project>.project-head:first-child|top:var(--board-top,0px);
+|#projects section.project>.project-head|position:sticky;z-index:4;
 |#projects section.project>.wt-scroll.is-scroll|overflow-x:auto;
 |#projects section.project>.wt-scroll|width:calc(100% - 48px);margin-left:24px;border-left:1px solid #2b3644;border-right:1px solid #2b3644;
 |#projects section.project|border-left:3px solid #33405a;
@@ -1098,7 +1102,7 @@
 |button.owner-tag|appearance:none;cursor:pointer;text-align:center;
 |button.sig:hover|filter:brightness(1.25);
 |button.sig|cursor:pointer;font-family:var(--mono);
-|main|padding:14px 16px 40px;overflow-x:auto;
+|main|padding:14px 16px 40px;
 |section.project.collapsed .project-head.meta-line,section.project.collapsed>.wt-scroll,section.project.collapsed .legend|display:none;
 |section.project.collapsed.flash .project-head|animation:flashhead var(--flash-project,1100ms) ease-out;
 |section.project.collapsed.flash|animation:flashsection var(--flash-project,1100ms) ease-out;
@@ -1160,7 +1164,7 @@
 |thead th:nth-child(7)|width:4.8%;
 |thead th:nth-child(8)|width:8.2%;
 |thead th:nth-child(9)|width:12.6%;
-|thead th|position:sticky;top:57px;background:#131820;color:var(--dimmer);text-transform:uppercase;letter-spacing:.06em;font-size:10.5px;font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);z-index:5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+|thead th|position:sticky;top:var(--thead-stick-top,0px);background:#131820;color:var(--dimmer);text-transform:uppercase;letter-spacing:.06em;font-size:10.5px;font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);z-index:5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 |tr.detail .live-block ul|margin:4px 0 10px 28px;
 |tr.detail h4|margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dimmer);
 |tr.detail li|font-family:var(--mono);font-size:12px;color:#c8d1dc;
