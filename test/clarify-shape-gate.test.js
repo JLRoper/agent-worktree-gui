@@ -88,7 +88,7 @@ function raise(jobs, { id = "job-1", prompt = "p-1", question = "which way next?
     endedAt: null,
     lines: [],
     title: `card ${id}`,
-    cwd: "C:/tree",
+    cwd: "/tree",
   };
   jobs.jobs.set(j.id, j);
   jobs.consume(j, { event: "clarify.request", prompt_id: prompt, question, choices, timeout_s: 600 });
