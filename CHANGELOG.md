@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.17.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.17.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1013 releases from v0.1.0 (2026-10-20) to v2.17.1 (2026-12-08), 3514 commits between the tags. Every release is anchored by an
+1014 releases from v0.1.0 (2026-10-20) to v2.17.2 (2026-12-08), 3518 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.17.2 — 2026-12-08 · 4 commits
+
+[`c87772c`](https://github.com/JLRoper/agent-worktree-gui/commit/c87772cb47cbf4f3fb9701413d03738b3ea3b173) · [compare v2.17.1...v2.17.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.17.1...v2.17.2)
+
+### Fixed
+
+- fix(gateway): one door resolver for every request, and a run answers on the base that accepted it ([`d843e7f`](https://github.com/JLRoper/agent-worktree-gui/commit/d843e7f92a95d3dc1f10af99b159fe3b4e7802d1))
+
+### Docs & tests
+
+- docs: render the changelog - 1013 releases ([`b0dd2fb`](https://github.com/JLRoper/agent-worktree-gui/commit/b0dd2fb8b0c2999addeff41d207b63ea995a2b26))
+
+### Other
+
+- chore: the command audit's made-up C:/trees fixtures are named in the absolute-path guard ([`580c8bf`](https://github.com/JLRoper/agent-worktree-gui/commit/580c8bf2f4166828af614815186c19c431dde311))
+- chore: 2.17.2 - the version this landing carries ([`c87772c`](https://github.com/JLRoper/agent-worktree-gui/commit/c87772cb47cbf4f3fb9701413d03738b3ea3b173))
 
 ## v2.17.1 — 2026-12-08 · 5 commits
 
