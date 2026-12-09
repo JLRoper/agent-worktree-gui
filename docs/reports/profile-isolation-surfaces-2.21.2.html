@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The per-profile surfaces at 2.21.2</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 24px 72px; background: #f6f7f9; color: #17191d;
+         font: 15px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 10px; }
+  .sub { color: #5b616b; margin: 0 0 26px; font-size: 14px; }
+  .card { background: #fff; border: 1px solid #e2e5ea; border-radius: 10px; padding: 18px 20px; margin: 0 0 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: #5b616b; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #eceef1; }
+  th { color: #5b616b; font-weight: 600; }
+  table.wide td:first-child { width: 17%; }
+  table.wide td:nth-child(2) { width: 9%; }
+  table.wide td:nth-child(3) { width: 32%; }
+  table.wide td:nth-child(4) { width: 27%; }
+  tr.sect td { background: #f3f5f8; font-weight: 700; color: #2b3038; border-top: 1px solid #dfe3e9; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  code { overflow-wrap: anywhere; }
+  pre { background: #0f141b; color: #dbe3ee; border-radius: 8px; padding: 12px 14px; overflow: auto; }
+  .ok { color: #12694a; font-weight: 600; }
+  .red { color: #a1281f; font-weight: 600; }
+  .part { color: #8a5a00; font-weight: 600; }
+  .note { font-size: 13px; color: #5b616b; }
+  ul { margin: 6px 0 0 18px; padding: 0; }
+  li { margin: 4px 0; }
+  footer { margin-top: 30px; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The per-profile surfaces at 2.21.2</h1>
+  <p class="sub">Frozen at 2.21.2. Queue row 1031, the narrowed isolation re-check: the per-profile surfaces, the
+  process-global set, and a config that has to differ. Measured against the live multiplexed
+  gateway at <code>http://127.0.0.1:8642</code> (Hermes 0.23.6, gateway pid 1884) with the served profile
+  <code>intelligent-automation</code>. No gateway restart was made; every read below resolved the profile on the request.
+  Neither key appears in this page: only status codes, names and the fact that the two values differ.</p>
+
+  <div class="card">
+    <h3>The difference this page rests on</h3>
+    <p>The row can only be claimed for a surface that has a value to differ by. Before any read was taken, the profile's
+    <code>config.yaml</code> was given a model of its own (<code>profiles/intelligent-automation/config.yaml</code>, the
+    <code>model.default</code> line): the listener keeps <code>deepseek/deepseek-v4.1-flash-1017</code> and the profile now
+    reads <code>deepseek/deepseek-v4.1-flash</code>. Both are real models in the OpenRouter picker, and a profile turn on
+    the new model answered (session <code>wtgui-profile-isolation-model-20261209</code>). The value was left in place, so
+    this page measures a state the box still carries. The other config values below already differed; the model did not,
+    which is why the earlier exit-gate page could not claim it.</p>
+    <table>
+      <tr><th>config value</th><th>listener</th><th>served profile</th></tr>
+      <tr><td><code>model.default</code></td><td><code>deepseek/deepseek-v4.1-flash-1017</code></td><td class="ok"><code>deepseek/deepseek-v4.1-flash</code></td></tr>
+      <tr><td><code>agent.max_turns</code></td><td>500</td><td class="ok">150</td></tr>
+      <tr><td><code>memory.nudge_interval</code></td><td>25</td><td class="ok">10</td></tr>
+      <tr><td><code>skills.external_dirs</code></td><td>present, a skills directory outside the Hermes home</td><td class="ok">absent (the template line is commented out)</td></tr>
+      <tr><td>provider credential</td><td>named inline in the config</td><td class="ok">named through <code>key_env: OPENROUTER_KEY_SEFL</code></td></tr>
+    </table>
+    <p class="note">Both files are read in the same way: <code>model:</code> at line 76 and <code>agent.max_turns</code> near
+    line 1000 of each home's <code>config.yaml</code>. The listener's last row is the value's source, never the value.</p>
+  </div>
+
+  <div class="card">
+    <h3>The table: every surface tested, with the process-global set beside it</h3>
+    <p class="note">Each row is one surface, named. The third column is what the profile base answered for that surface;
+    the fourth is what the process, not the profile, owns. "Measured with" is the command or URL a reader can repeat.</p>
+    <table class="wide">
+      <tr><th>surface</th><th>kind</th><th>what the profile base answered</th><th>what the process owns beside it</th><th>measured with</th></tr>
+
+      <tr class="sect"><td colspan="5">per-profile surfaces</td></tr>
+
+      <tr>
+        <td><strong>config, the file</strong></td><td>per-profile</td>
+        <td>its own <code>config.yaml</code>: the model and the values in the table above, read through the home override.</td>
+        <td>one config loader in one process; its cache is keyed per home path, so the profile's file is read for the profile's request.</td>
+        <td>read of <code>config.yaml</code> in each home; <code>GET /p/intelligent-automation/api/model/options</code></td>
+      </tr>
+      <tr>
+        <td><strong>config, the model read</strong></td><td>per-profile</td>
+        <td><code>GET /p/intelligent-automation/api/model/options</code> answered <span class="ok">200</span> with
+        <code>provider: openrouter</code>, <code>model: deepseek/deepseek-v4.1-flash</code>.</td>
+        <td><code>GET /api/model/options</code> answered <span class="ok">200</span> with
+        <code>deepseek/deepseek-v4.1-flash-1017</code>. The same endpoint, two answers.</td>
+        <td>the two URLs at the left</td>
+      </tr>
+      <tr>
+        <td><strong>skills, the store</strong></td><td>per-profile</td>
+        <td>its own skills directory under the profile home, plus its categories: the names are the profile's set.</td>
+        <td>the listener enumerates its own skills directory plus the external skills directory its config names, so the two
+        sets differ in both directions: only the profile carries <code>chromium-settings-and-profile</code> and
+        <code>cross-repo-boundary-planning</code>; only the listener carries names such as <code>agent-board-supervision</code>
+        and <code>panel-row-landing</code>.</td>
+        <td>read of <code>skills/</code> in each home; <code>GET /p/intelligent-automation/v1/skills</code></td>
+      </tr>
+      <tr>
+        <td><strong>skills list, the resolver read</strong></td><td>per-profile</td>
+        <td><code>GET /p/intelligent-automation/v1/skills</code> answered <span class="ok">200</span> with the profile's names.</td>
+        <td><code>GET /v1/skills</code> answered <span class="ok">200</span> with the listener's names: a different set, as the
+        store row names it. No response carried the other home's list.</td>
+        <td>the two URLs at the left</td>
+      </tr>
+      <tr>
+        <td><strong>memory, the store</strong></td><td>per-profile</td>
+        <td>a profile turn called the memory tool and added one entry; the token reads in the profile's
+        <code>memories/MEMORY.md</code> and the turn's own subprocess read that file's first line from the profile home.</td>
+        <td>the listener's <code>memories/MEMORY.md</code> does not carry the token and starts with a different entry. Two
+        files, two contents.</td>
+        <td><code>POST /p/intelligent-automation/v1/runs</code>, then a read of both <code>memories/MEMORY.md</code> files</td>
+      </tr>
+      <tr>
+        <td><strong>sessions, the store</strong></td><td>per-profile</td>
+        <td>the profile's <code>state.db</code> carries the drill rows, each with
+        <code>profile_name = intelligent-automation</code>.</td>
+        <td>the listener's <code>state.db</code> carries none of those ids. The session store object is shared, and every
+        handle is resolved per home (<code>multiplexing-gateway.md:245-251</code>).</td>
+        <td>a read-only <code>node:sqlite</code> SELECT of <code>sessions</code> in each <code>state.db</code></td>
+      </tr>
+      <tr>
+        <td><strong>sessions list, the resolver read</strong></td><td>per-profile</td>
+        <td><code>GET /p/intelligent-automation/api/sessions</code> answered <span class="ok">200</span> with the profile's
+        sessions, the drill sessions among them.</td>
+        <td><code>GET /api/sessions</code> answered <span class="ok">200</span> with the listener's sessions. No id appeared in
+        both answers.</td>
+        <td>the two URLs at the left</td>
+      </tr>
+      <tr>
+        <td><strong>model list, the resolver read</strong></td><td>per-profile</td>
+        <td><code>GET /p/intelligent-automation/v1/models</code> answered <span class="ok">200</span> with
+        <code>data[0].id = intelligent-automation</code>.</td>
+        <td><code>GET /v1/models</code> answered <span class="ok">200</span> with <code>data[0].id = hermes-agent</code>. The
+        alias rows would come from the process-level <code>model_routes</code>
+        (<code>gateway/platforms/api_server.py:2343</code>); no alias is configured, so no alias row was listed at either base.</td>
+        <td>the two URLs at the left</td>
+      </tr>
+      <tr>
+        <td><strong>session attribution</strong></td><td>per-profile</td>
+        <td>the drill session's row reads <code>profile_name = intelligent-automation</code> and
+        <code>origin_json.profile = intelligent-automation</code>; <code>GET /p/intelligent-automation/api/sessions/wtgui-profile-isolation-20261209</code>
+        answered <span class="ok">200</span>.</td>
+        <td>the same id at <code>GET /api/sessions/wtgui-profile-isolation-20261209</code> answered <span class="red">404</span>,
+        and the drill run id at <code>GET /v1/runs/run_268af67b5c434f6cab0a8b8766061c74</code> answered
+        <span class="red">404</span>, while the profile base answered <span class="ok">200</span> for both.</td>
+        <td>the SQLite row and the URL pair at the left</td>
+      </tr>
+
+      <tr class="sect"><td colspan="5">the process-global set</td></tr>
+
+      <tr>
+        <td><strong>MCP discovery and tool registration</strong></td><td class="part">named, no longer global</td>
+        <td>the profile's config declares no MCP server of its own; the listener's declares the <code>replit</code> server
+        (<code>config.yaml:2276</code>, the profile's template line is commented at <code>config.yaml:1386</code>).</td>
+        <td>the multiplexing document calls this process-global with one discovery slot
+        (<code>multiplexing-gateway.md:374</code>). This build runs one discovery pass per served profile inside that profile's
+        scope (<code>gateway/run.py:1729-1755</code>), and the gateway log names a start and a finish for
+        <code>default</code> and for <code>intelligent-automation</code> at boot. No MCP toolset row appears at either base.</td>
+        <td>read of the gateway log; <code>GET /p/intelligent-automation/v1/toolsets</code></td>
+      </tr>
+      <tr>
+        <td><strong>built-in tool registry</strong></td><td class="part">process-global</td>
+        <td><code>GET /p/intelligent-automation/v1/toolsets</code> answered <span class="ok">200</span> with the same toolset
+        rows, the same enabled set and the same tool lists; a profile turn executed the terminal and memory tools.</td>
+        <td><code>GET /v1/toolsets</code> answered <span class="ok">200</span> with an identical payload. This is the gap the
+        document names: the implementations are one registry for the process, so a profile cannot swap or remove a built-in;
+        only its enablement follows the profile's config.</td>
+        <td>the two toolset URLs at the left</td>
+      </tr>
+      <tr>
+        <td><strong>TERMINAL_* and the tool subprocess home</strong></td><td class="part">named, no longer global</td>
+        <td>the profile turn's terminal subprocess carried its own policy only:
+        <code>TERMINAL_ENV=local</code>, <code>TERMINAL_TIMEOUT=60</code>, <code>TERMINAL_LIFETIME_SECONDS=300</code>,
+        <code>TERMINAL_MODAL_IMAGE</code> and <code>TERMINAL_DOCKER_IMAGE_PINNED</code>, and <code>HERMES_HOME</code> named the
+        profile home.</td>
+        <td>the listener's own run carried the ambient <code>TERMINAL_*</code> set including <code>TERMINAL_CWD</code>. The
+        document calls this global by allowlist (<code>multiplexing-gateway.md:375</code>); in this build
+        <code>terminal_backends/terminal_scope.py</code> resolves the policy only from the bound scope and never from ambient
+        env, and the subprocess home is the routed one.</td>
+        <td><code>POST /p/intelligent-automation/v1/runs</code> with one terminal command, then the run's output read</td>
+      </tr>
+      <tr>
+        <td><strong>the listener</strong></td><td class="part">process-global</td>
+        <td>its base is the listener and its requests land on the same port: <code>GET /p/intelligent-automation/health</code>
+        answered <span class="ok">200</span>.</td>
+        <td>one process, one port, one lock: <code>gateway_state.json</code> names pid 1884 and
+        <code>listener_base http://127.0.0.1:8642</code>, <code>gateway.lock</code> names the same pid, and
+        <code>served_profiles</code> lists <code>default</code> and <code>intelligent-automation</code>. The prefix middleware
+        (<code>gateway/platforms/api_server.py:1532-1545</code>) is the one seam that scopes a request.</td>
+        <td><code>GET /health</code> at both bases; a read of <code>gateway_state.json</code></td>
+      </tr>
+      <tr>
+        <td><strong>provider and capability registries</strong></td><td class="part">process-global</td>
+        <td><code>GET /p/intelligent-automation/api/model/options</code> answered <span class="ok">200</span> with the same
+        provider slugs as the listener, and the <code>image_gen</code>, <code>video_gen</code>, <code>tts</code>,
+        <code>stt</code>, <code>web</code> and <code>browser</code> toolset rows matched the listener's exactly.</td>
+        <td>this is the other gap the document names (<code>multiplexing-gateway.md:377</code>): the registry code is one
+        process-wide overlay. What follows a profile is the config and the credential, not the registry. The per-provider
+        model inventory moved between reads even at one base (a catalog refresh), so this page quotes no inventory number;
+        what held was the same provider slug set and the same capability rows.</td>
+        <td>the model options and toolsets URLs at the left</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>The keyed door, still answering</h3>
+    <table>
+      <tr><th>request</th><th>key sent</th><th>status</th></tr>
+      <tr><td><code>GET http://127.0.0.1:8642/p/intelligent-automation/v1/capabilities</code></td><td>the profile's own key</td><td class="ok">200</td></tr>
+      <tr><td>the same URL</td><td>the default key</td><td class="red">401</td></tr>
+      <tr><td>the same URL</td><td>no key</td><td class="red">401</td></tr>
+      <tr><td><code>GET http://127.0.0.1:8642/v1/capabilities</code></td><td>the default key</td><td class="ok">200</td></tr>
+      <tr><td>the same URL</td><td>the profile key</td><td class="red">401</td></tr>
+    </table>
+    <p>The two keys are read at use time from each home's <code>.env</code> by the panel's own reader
+    (<code>lib/gateway-profile.js:138</code> <code>keyRefFor</code>, <code>:147</code> <code>readKeyRef</code>), and the
+    value never leaves that read. <code>node tools/verify-profile-key.mjs</code> asked the same door and reported
+    <code>5/5 legs held</code>, exit 0.</p>
+  </div>
+
+  <div class="card">
+    <h3>The second profile's reads do not leak into this one</h3>
+    <ul>
+      <li><strong>sessions:</strong> no id appeared in both <code>/api/sessions</code> answers, and each drill id answers
+      <span class="ok">200</span> at the profile base and <span class="red">404</span> at the listener base.</li>
+      <li><strong>session attribution:</strong> the drill row is stamped <code>intelligent-automation</code> in
+      <code>profile_name</code> and in <code>origin_json.profile</code>, and the listener's <code>state.db</code> has no row
+      for it.</li>
+      <li><strong>skills:</strong> each base answered with its own names, and the profile's answer did not carry the
+      listener-only skills named above.</li>
+      <li><strong>memory:</strong> the drill token reads in the profile's <code>MEMORY.md</code> and not in the listener's;
+      the first lines of the two files are different entries.</li>
+      <li><strong>model:</strong> the two model reads answered different model ids, as the deliberate difference table shows.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>The gaps, named plainly</h3>
+    <ul>
+      <li><strong>Built-in tool registry: still process-global.</strong> Both bases list the same toolsets and tool lists. A
+      profile can enable or disable a toolset through its own config, but it cannot replace a built-in implementation.</li>
+      <li><strong>Provider and capability registries: still process-global with a config overlay.</strong> The provider slugs
+      and the capability toolset rows are one registry; only the config and credential that feed them follow the profile.</li>
+      <li><strong>The listener: one process, one port, one lock.</strong> It is owned by the launch profile, which is why the
+      prefix exists at all.</li>
+      <li><strong>The document's own limitation rows are behind this build.</strong> It calls MCP discovery and
+      <code>TERMINAL_*</code> process-global; the 0.23.6 build runs discovery per profile and resolves the terminal policy
+      per profile. That is a documentation gap, not a profile leak, and it is the reason this page marks those two rows
+      "named, no longer global" instead of claiming the document's state.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>What this page does not prove</h3>
+    <ul>
+      <li>The panel's job-card profile chip was not exercised: no assistant on the board carries a
+      <code>gatewayProfile</code>, so the chip has no value to draw. Session attribution is proved by the gateway's own
+      session record and the 404 at the listener base, not by the chip.</li>
+      <li>The browser, image-gen, TTS, transcription, video-gen and web-search capabilities were compared as toolset rows,
+      not driven with a tool call. Their credentials are per-profile by the secret scope; their registry is not.</li>
+      <li>MCP: the profile declares no MCP server, so a per-profile MCP registry is not exercised either way. The log's
+      per-profile discovery pass is the evidence that the slot is no longer shared.</li>
+      <li>The model alias rows (<code>model_routes</code>) are process-level by construction; no alias is configured in this
+      install, so a leak there is neither shown nor cleared.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Verification</h3>
+    <ul>
+      <li><code>node tools/verify-profile-key.mjs</code> against the live gateway: exit 0, and its own line:</li>
+    </ul>
+    <pre>PASS  profile key intelligent-automation - 5/5 legs held</pre>
+    <ul>
+      <li><code>npm run test:changed</code>, the project's fast gate, run before this commit:</li>
+    </ul>
+    <pre>test:changed - 37 file(s), 1 batch, 533.0s, exit 0</pre>
+    <ul>
+      <li><code>node --test test/reports-are-tracked.test.js test/absolute-paths.test.js</code>, the pages-tracked and
+      machine-path gates, run by name because the changed set does not select them for a new page:</li>
+    </ul>
+    <pre>tests 21 / pass 21 / fail 0</pre>
+    <ul>
+      <li><code>npm run verify:row-chips</code>, the project's recorded verify gate:</li>
+    </ul>
+    <pre>-- 101 checks, 0 failed</pre>
+    <ul>
+      <li><code>node tools/absolute-paths.mjs</code>: clean, none new.</li>
+      <li>Every URL and both SQLite files were re-read for this page at 2.21.2; the page is static HTML with no build step,
+      no server dependency and no key value in its bytes.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Files</h3>
+    <ul>
+      <li><code>docs/reports/profile-isolation-surfaces-2.21.2.html</code> (new): this page.</li>
+      <li><code>package.json</code>: 2.21.1 to 2.21.2, the version this landing carries.</li>
+    </ul>
+  </div>
+
+  <footer>The per-profile surfaces, frozen at 2.21.2. Measured against gateway pid 1884 at 127.0.0.1:8642, Hermes 0.23.6,
+  with the served profile intelligent-automation. Keys are never reproduced here: only status codes, names and the fact that
+  the two values differ.</footer>
+</main>
+</body>
+</html>
