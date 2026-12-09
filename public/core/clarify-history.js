@@ -123,6 +123,28 @@
   }
 
   /**
+   * THE TREE A RELATIVE PATH IN THE RECORD BELONGS TO: the asking turn's own worktree.
+   *
+   * A clarify question can name a file the reader is meant to open (`docs/reports/x.html`), and the panel's one
+   * linkifier resolves a relative target only against a base (public/core/dom-format.js `fileAnchor`). The record
+   * keeps two spellings of the same tree: `base` is the question's own field, written from the asking job's cwd
+   * (lib/jobs.js `questionBaseFor`, what the turn's card draws with), and `treePath` is the history row's own name
+   * for the tree the ask came from. `base` wins so the popup resolves a path exactly where the card did; `treePath`
+   * is the fallback for a record written before `base` travelled with the question.
+   *
+   * Only an ABSOLUTE value is a base. A tree name (`wt-clarify`) is what the row prints beside the question, and a
+   * relative base would resolve a path against the panel's own working directory - a "no such file" the reader
+   * cannot tell from a deleted report.
+   */
+  function baseOf(entry) {
+    for (const value of [entry?.base, entry?.treePath]) {
+      const t = String(value ?? "").trim().replace(/\\/g, "/").replace(/\/+$/, "");
+      if (/^[A-Za-z]:\//.test(t) || t.startsWith("/")) return t;
+    }
+    return "";
+  }
+
+  /**
    * THE SEARCH IS THE BOARD'S ONE MATCHER, over the fields a Clarify row is made of.
    *
    * `globalThis.wtLinkSearch` (public/core/link-search.js) is the rule the Links and Initiatives popups already use -
@@ -212,6 +234,7 @@
     attemptLine,
     questionLine,
     namesOf,
+    baseOf,
     SEARCH_FIELDS,
     searchRecordOf,
     filterEntries,

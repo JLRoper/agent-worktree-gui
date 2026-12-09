@@ -187,6 +187,12 @@
 }
 .ch-pop .ch-mark-open { color: #e7d6ff; background: #2a1f45; }
 .ch-pop .ch-q { grid-column: 1 / -1; color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+/* A LINK IN A QUESTION OR AN ANSWER. The popup draws the record's own text through the board's one linkifier
+   (public/core/dom-format.js), so an https URL is a real anchor and a local path is the panel's file door. Neither
+   may wear the browser's default link ink: on this dark surface it reads as visited text, not as something to press.
+   Violet is the popup's own header colour, so a link looks like part of this surface. */
+.ch-pop .ch-q a, .ch-pop .ch-answer a { color: #b79bff; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+.ch-pop .ch-q a:hover, .ch-pop .ch-answer a:hover { color: #d9c6ff; text-decoration: underline solid; }
 /* An answered row: the QUESTION is the quiet half, the ANSWER is the row's loudest thing. The two rules below are what
    put that in the paint order the brief asks for, rather than one grey block with nothing standing out of it. */
 .ch-pop .ch-q.is-muted { color: #5f6875; font-weight: 400; }

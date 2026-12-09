@@ -206,6 +206,12 @@ function clarifyHistoryPopEl() {
       }
       return;
     }
+    // A LINK IN THE ROW IS A PRESS OF ITS OWN, and it comes before the row's press. The question (and the answer
+    // under it) are drawn through the board's one linkifier, so a URL is a real anchor and a path is the panel's
+    // file door; the page's own document handler answers both (POST /api/open-url, POST /api/open-file). This press
+    // is LEFT ALONE here - no preventDefault, no stopPropagation - so it reaches that handler, and it never falls
+    // through to the row and opens the turn underneath the link the reader aimed at.
+    if (t.closest?.("a[data-open-url], a[data-open-file], .ch-q a, .ch-answer a")) return;
     const row = t.closest?.(".ch-row");
     if (row) return clarifyHistoryOpenItem(Number(row.dataset.seq));
   });
@@ -246,6 +252,23 @@ function chRowShell(entry, index, cls, body) {
       ${body}
       ${chAttemptsHtml(entry)}
     </div>`;
+}
+
+// A QUESTION'S LINKS ARE THE PANEL'S LINKS. Every other surface draws agent text through the board's one linkifier
+// (public/core/dom-format.js): an https URL becomes an anchor with target=_blank and rel=noopener, and a local path
+// becomes the panel's own file door (class out-file, data-open-file, POST /api/open-file). A clarify question is
+// exactly that kind of text - a worker parks the reader on a report or a build page - so the popup draws it the same
+// way instead of escaping it into dead characters the reader has to copy out by hand.
+//
+// THE BASE IS THE ASKING TURN'S TREE (Core.baseOf, from the record's own `base` or `treePath`): that is what makes a
+// relative path resolve where it was written, and it is the same base the turn's card drew the question with.
+//
+// `typeof` rather than a direct call: the row builder is cut out of this file and run under node in the unit tests,
+// where the linkifier is not in scope, and the popup must still draw its questions there. In the page the linkifier is
+// loaded before this file (public/index.html), so it always answers.
+function chLinked(text, base) {
+  const linkify = typeof linkifyCardParts === "function" ? linkifyCardParts : null;
+  return linkify ? linkify(String(text ?? ""), { base }).html : chEsc(text);
 }
 
 // The fold: every time this question was asked, with its OWN timestamp and how that ask settled. Collapsed by default,
@@ -317,6 +340,9 @@ function clarifyHistoryRowHtml(entry, index) {
   const state = C.stateOf(entry);
   const names = C.namesOf(entry);
   const question = C.questionLine(entry) || "(the question was not recorded)";
+  // The asking turn's tree, for every relative path in the record. Read once here and handed to each line that is
+  // drawn through the linkifier, so the question, the answer and a reply cannot resolve against two different trees.
+  const base = typeof C.baseOf === "function" ? C.baseOf(entry) : "";
   const age = C.ageText(entry);
   const meta = `
     <span class="ch-meta mono">
@@ -342,8 +368,8 @@ function clarifyHistoryRowHtml(entry, index) {
       "is-answered",
       `
         <span class="ch-mark ch-mark-answered">✓ answered</span>
-        <span class="ch-answer">${chEsc(answer)}</span>
-        <span class="ch-q is-muted">${chEsc(question)}</span>
+        <span class="ch-answer">${chLinked(answer, base)}</span>
+        <span class="ch-q is-muted">${chLinked(question, base)}</span>
         <span class="ch-when mono">${how}${when}</span>
         ${meta}`,
     );
@@ -359,8 +385,8 @@ function clarifyHistoryRowHtml(entry, index) {
       "is-replied",
       `
         <span class="ch-mark ch-mark-replied">↩ answered in a reply</span>
-        <span class="ch-answer">${chEsc(said)}</span>
-        <span class="ch-q is-muted">${chEsc(question)}</span>
+        <span class="ch-answer">${chLinked(said, base)}</span>
+        <span class="ch-q is-muted">${chLinked(question, base)}</span>
         <span class="ch-when mono">the reader replied${when ? ` ${chEsc(when)}` : ""} · <span class="ch-live">open the turn →</span></span>
         ${meta}`,
     );
@@ -374,7 +400,7 @@ function clarifyHistoryRowHtml(entry, index) {
       "is-closed",
       `
         <span class="ch-mark ch-mark-closed">✕ ${chEsc(C.closedLine(entry))}</span>
-        <span class="ch-q">${chEsc(question)}</span>
+        <span class="ch-q">${chLinked(question, base)}</span>
         ${chReaskHtml(entry)}
         ${meta}`,
     );
@@ -392,7 +418,7 @@ function clarifyHistoryRowHtml(entry, index) {
       "is-late",
       `
         <span class="ch-mark ch-mark-late">→ its turn ended - an answer continues it</span>
-        <span class="ch-q">${chEsc(question)}</span>
+        <span class="ch-q">${chLinked(question, base)}</span>
         ${why ? `<span class="ch-when mono">${chEsc(why)}</span>` : ""}
         ${chChoicesHtml(entry)}
         ${chAnswerNote(entry)}
@@ -407,7 +433,7 @@ function clarifyHistoryRowHtml(entry, index) {
     "is-open",
     `
       <span class="ch-mark ch-mark-open">● unanswered</span>
-      <span class="ch-q">${chEsc(question)}</span>
+      <span class="ch-q">${chLinked(question, base)}</span>
       ${choices}
       ${chAnswerNote(entry)}
       ${meta}`,
@@ -831,10 +857,11 @@ function clarifyHistoryKeydown(e) {
     return clarifyHistoryClose({ focus: true });
   }
   if (!rows.length) return;
-  // A press on the row's own Re-ask button, or on an answer choice, belongs to that BUTTON: the browser turns
-  // Enter/Space into a click, and the row handling below would swallow it - which is how a keyboard reader could never
-  // re-ask or answer anything. Escape and the arrow/Home/End keys still reach the popup above this line.
-  if (e.target?.closest?.(".ch-reask, .ch-choice[data-chanswer]")) return;
+  // A press on the row's own Re-ask button, on an answer choice, or on a LINK inside the row belongs to that
+  // control: the browser turns Enter/Space into a click, and the row handling below would swallow it - which is how
+  // a keyboard reader could never re-ask, answer, or open the report the question points at. Escape and the
+  // arrow/Home/End keys still reach the popup above this line.
+  if (e.target?.closest?.(".ch-reask, .ch-choice[data-chanswer], a[data-open-url], a[data-open-file], a[href]")) return;
   const on = rows.indexOf(document.activeElement);
   let next = null;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
