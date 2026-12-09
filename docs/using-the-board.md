@@ -246,6 +246,13 @@ assistant needs that agent working again.
     (`git log`, `git status`, the tree's TODO list) before anything is overwritten.
 - There is **no clean-tree requirement**. A disrupted tree is dirty with the previous run's work by definition.
   The panel does not refuse it and does not ask for a clean one - it makes the new agent read what is there.
+- **The ROW is part of the same verdict.** A run the API has ended leaves no row and no tree worth waiting for. The
+  panel asks the runs API about every run a row check can read - the run the row names, the cut's own `queueRow`
+  stamp, a thread the row has carried, and a SPAWN line naming it - so a row whose only run is DEAD is startable again
+  on any form: a fresh cut, a `ROW <id>` link, or a `SPAWN IN` back into its tree (which is the case above, with the
+  brief). The harvest asks the same question before it refuses, so a card that still reads `running` cannot refuse a
+  line the cut would allow. A run the API calls live refuses exactly as it did, with the same sentence from the dry
+  run and the cut.
 - **A dirty tree WARNS, it never refuses.** Any tree with uncommitted files and no live run may take a new worker:
   starting a worker where the last one stopped is how an interrupted run's work is picked up. The pre-flight answers
   `ok` with a `tree-dirty` warning that names the files, and the card says `warned and resumed` with the same list.

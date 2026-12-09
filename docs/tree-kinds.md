@@ -65,6 +65,14 @@ debt's row from the queue that wrote it, and the campaign key a row's cut files 
 the old way (`task 12`) is still answered by its own row's qualified key, with the container's recorded row deciding
 whether that entry is the asking assistant's.
 
+**The qualified spelling is read on the line too.** The panel writes a row id as `task <assistant>#<id>` wherever it
+quotes one (the campaign key, a remedy's note, the sentence that an id exists in two queues), so the grammar reads that
+spelling back: `SPAWN task assistant-3#12 demo | …` and `ROW assistant-3#12` both parse, and the assistant named in the
+id travels with the row. It names THIS assistant when it is the one carrying the line out - so an id that exists in two
+queues can be written unambiguously - and it is refused by name when it names another assistant's queue, because the
+reader's rule is that an id names a row in the queue of the assistant carrying the line out. Read as a project name, the
+same spelling was refused `unknown project`, which is how two independent queues could refuse a line that is legal.
+
 **`ROW <id>` links the row without making the id the campaign key (queue row 891).** A leading task id is two things
 at once: the row the panel writes at the cut, and the campaign key `task <assistant>#<id>` the cut files under. When
 that key is already a campaign another project files, a line cannot carry the id, so its cut was keyless and the row it

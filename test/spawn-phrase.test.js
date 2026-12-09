@@ -86,10 +86,20 @@ test("a malformed phrase refuses the line by name, with the reason, and cuts not
 });
 
 // ---- 3: the prompt's own statement of the shape ------------------------------------------------------------------
+// THE SHAPE IS ONE LINE (queue rows 933 and 1051). It is built from `SPAWN_TOKEN_ORDER`, so the slots and their order
+// are the parser's own table rather than a second hand-written copy - and the FROM and IN forms are described on that
+// same line, because they go where the project name goes. This assertion was written against the three hand-written
+// lines the preamble used to print, and had been red on main since the shape became one line: it expected a `[KIND]`
+// with no `[BUDGET]` between it and `[<task id>]`, which is a sentence the panel has not printed since BUDGET joined
+// the token table (queue row 915). Fixed here to assert what is printed, so the phrase is still checked.
 test("the prompt offers `AS <phrase>` on every SPAWN shape it lists", () => {
+  const listed = actionGrammar({ spawn: "auto" }).filter((line) => /^SPAWN\s/.test(line.trim()));
+  assert.equal(listed.length, 1, "ONE line states the shape, so there is one place `AS` could be left out of");
+  const shape = listed[0];
+  assert.match(shape, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] \[KIND <kind>\] \[BUDGET <seconds>\] \[<task id>\] \[ROW <row id>\] <project name>/);
+  assert.match(shape, /FROM <parent ref> goes where the project name goes/, "the FROM form is named on the same line");
+  assert.match(shape, /IN <tree> goes there to start in a tree that already stands/, "and so is the IN form");
   const grammar = actionGrammar({ spawn: "auto" }).join("\n");
-  assert.match(grammar, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] \[KIND <kind>\] \[<task id>\] \[ROW <row id>\] <project name>/m);
-  assert.match(grammar, /^SPAWN \[EPHEMERAL\] \[AS <phrase>\] \[KIND <kind>\] FROM <parent ref>/m);
   assert.match(grammar, /one camelCase token, a lower-case first letter, then letters and digits only, at most 40 characters/);
   assert.match(grammar, /A phrase that is not one refuses the line by name and cuts nothing/);
 });
