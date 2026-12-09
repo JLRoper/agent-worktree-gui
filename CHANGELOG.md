@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.19.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.19.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1018 releases from v0.1.0 (2026-10-20) to v2.19.0 (2026-12-08), 3536 commits between the tags. Every release is anchored by an
+1019 releases from v0.1.0 (2026-10-20) to v2.19.1 (2026-12-08), 3540 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.19.1 — 2026-12-08 · 4 commits
+
+[`bdaac3a`](https://github.com/JLRoper/agent-worktree-gui/commit/bdaac3ac5b8c156611bfc07a4c620ae6fd92f392) · [compare v2.19.0...v2.19.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.19.0...v2.19.1)
+
+### Fixed
+
+- fix(clarify): the Ctrl+Y chord sits above Ctrl+I, so the existing slices stay one listener ([`9553b3c`](https://github.com/JLRoper/agent-worktree-gui/commit/9553b3cd9c7999a670372e37309683de73a55d83))
+- fix(board): the chart's header pins under the card's measured head, not 57px (#1196) ([`bdaac3a`](https://github.com/JLRoper/agent-worktree-gui/commit/bdaac3ac5b8c156611bfc07a4c620ae6fd92f392))
+
+### Docs & tests
+
+- docs: render the changelog - 1018 releases ([`75b0ab7`](https://github.com/JLRoper/agent-worktree-gui/commit/75b0ab764927eed61a5023c2021bed658be9fada))
+
+### Other
+
+- chore: render the pipeline map at 2.19.0 ([`f21985f`](https://github.com/JLRoper/agent-worktree-gui/commit/f21985f3d3a4eff259f426028f2285e6bccd26a0))
 
 ## v2.19.0 — 2026-12-08 · 3 commits
 
