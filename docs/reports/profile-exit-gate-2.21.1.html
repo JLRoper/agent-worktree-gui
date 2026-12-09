@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The profile exit gate at 2.21.1</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 24px 72px; background: #f6f7f9; color: #17191d;
+         font: 15px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 10px; }
+  .sub { color: #5b616b; margin: 0 0 26px; font-size: 14px; }
+  .card { background: #fff; border: 1px solid #e2e5ea; border-radius: 10px; padding: 18px 20px; margin: 0 0 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: #5b616b; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .num { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .num small { display: block; font-size: 12px; font-weight: 500; color: #5b616b; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #eceef1; }
+  th { color: #5b616b; font-weight: 600; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  pre { background: #0f141b; color: #dbe3ee; border-radius: 8px; padding: 12px 14px; overflow: auto; }
+  .ok { color: #12694a; font-weight: 600; }
+  .red { color: #a1281f; font-weight: 600; }
+  .partial { color: #8a5a00; font-weight: 600; }
+  .note { font-size: 13px; color: #5b616b; }
+  ul { margin: 6px 0 0 18px; padding: 0; }
+  li { margin: 4px 0; }
+  details { margin-top: 8px; font-size: 13px; }
+  summary { cursor: pointer; color: #5b616b; }
+  footer { margin-top: 30px; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The profile exit gate at 2.21.1</h1>
+  <p class="sub">Frozen at 2.21.1. Queue row 1026, "Proof: the W1 exit gate - four checks, each recorded with its URL and status".
+  Measured against the live multiplexed gateway at <code>http://127.0.0.1:8642</code> (Hermes 0.23.6, gateway pid 1884) with the profile
+  <code>intelligent-automation</code>. No gateway restart was made; the key and the profile scope were resolved on the request.
+  Neither key appears in this page: only status codes and the fact that the two values differ.</p>
+
+  <div class="grid">
+    <div class="card"><div class="num ok">200</div><div class="note">GET /p/intelligent-automation/v1/capabilities with that profile's own key</div></div>
+    <div class="card"><div class="num red">401</div><div class="note">the same URL with the default key</div></div>
+    <div class="card"><div class="num">89 vs 184</div><div class="note">skills at the profile base vs the default base</div></div>
+    <div class="card"><div class="num">1</div><div class="note">session row in the profile's state.db (0 in the default's)</div></div>
+    <div class="card"><div class="num ok">404</div><div class="note">the same run id at the default base</div></div>
+  </div>
+
+  <div class="card">
+    <h3>Check 1 - the keyed door</h3>
+    <table>
+      <tr><th>request</th><th>URL</th><th>key sent</th><th>status</th></tr>
+      <tr><td>capabilities</td><td><code>http://127.0.0.1:8642/p/intelligent-automation/v1/capabilities</code></td><td>the profile&#x27;s own key</td><td class="ok">200</td></tr>
+      <tr><td>capabilities</td><td><code>http://127.0.0.1:8642/p/intelligent-automation/v1/capabilities</code></td><td>the default key</td><td class="red">401</td></tr>
+      <tr><td>capabilities</td><td><code>http://127.0.0.1:8642/p/intelligent-automation/v1/capabilities</code></td><td>no key</td><td class="red">401</td></tr>
+      <tr><td>capabilities</td><td><code>http://127.0.0.1:8642/v1/capabilities</code></td><td>the default key</td><td class="ok">200</td></tr>
+      <tr><td>capabilities</td><td><code>http://127.0.0.1:8642/v1/capabilities</code></td><td>the profile key</td><td class="red">401</td></tr>
+    </table>
+    <p>The 401 body is <code>{"error": {"message": "Invalid gateway API key (API_SERVER_KEY)", "type": "gateway_auth_error", "code": "gateway_auth_failed"}}</code> in both
+    refused cases. The profile key is read at use time from that profile's own <code>.env</code>
+    (<code>lib/gateway-profile.js:147</code> <code>readKeyRef</code>, aimed at <code>keyRefFor(profile)</code> at
+    <code>:138</code>); the listener reads its own key (<code>lib/gateway-profile.js:184</code>). The gateway's auth
+    path is profile-scoped at <code>gateway/platforms/api_server.py:1391</code> (<code>_expected_api_key</code>) and
+    fails closed at <code>:1409</code>. <code>node tools/verify-profile-key.mjs</code> reads the same door and reported
+    5/5 legs, exit 0: key present, keys differ, profile key 200, default key 401, no key 401.</p>
+  </div>
+
+  <div class="card">
+    <h3>Check 2 - the skills at the profile base differ from the default's</h3>
+    <table>
+      <tr><th>base</th><th>URL</th><th>status</th><th>skills</th></tr>
+      <tr><td>profile</td><td><code>http://127.0.0.1:8642/p/intelligent-automation/v1/skills</code></td><td class="ok">200</td><td>89</td></tr>
+      <tr><td>default</td><td><code>http://127.0.0.1:8642/v1/skills</code></td><td class="ok">200</td><td>184</td></tr>
+    </table>
+    <p>The two answers are not the same set: 87 names are shared, 2 exist only at the
+    profile base, and 97 exist only at the default base. The profile-only names are
+    <code>chromium-settings-and-profile, cross-repo-boundary-planning</code>. That difference is the profile's own home being read: the default config
+    carries <code>skills.external_dirs</code>, pointing at the external hermes-skills directory on this machine and the same
+    <code>create_dir</code> (<code>config.yaml:1000-1002</code>), while the profile's <code>config.yaml</code> carries
+    neither, so it enumerates its own profile skills directory.</p>
+    <details>
+      <summary>The 97 names listed only at the default base</summary>
+      <p><code>agent-board-supervision, agent-chat-bridge, agent-worktree-tree-model, archive-delivery-staging, bash-script-source-repair, browser-performance-profiling, capped-append-writes, child-branch-rollup, closing-superseded-prs, code-review-report, content-filter-trigger-hunt, css-surface-split, deployed-build-verification, documentation-review, domain-concept-refactoring, duplicate-branch-audit, environment-property-inventory, executing-stage-documents, feature-design-doc, fixture-data-honesty, fleet-kafka-rating-pipeline, git-credential-helpers, hermes-gateway-upgrade, html-analysis-report, http-contract-audit, implementation-handoff-plan, java-dependency-inspection, java-unit-test-retrofit, kilo-code, landing-turnover-branch-bitbucket, langgraph-state-graphs, legacy-port-parity-audit, local-only-repo-hygiene, local-ref-cleanup, local-vector-retrieval, matrix-hermes-bridge-media, mechanical-module-split, menu-sso-migration, multi-layer-extraction-suite, n8n-api-automation, nicegui-shell-screens, okta-signin-diagnosis, open-page-in-chrome, optym-event-hubs, pane-scroll-preservation, panel-row-landing, panel-row-ownership, panel-spawn-and-wave-api, perf-change-measurement, pipeline-dsl-authoring, plan-packet-delivery, poc-evidence-report, poc-guidelines-replit-install, python-poc-service-proof, rancher-fleet-bundle-migration, rebase-pr-onto-moved-base, release-history-forensics, rendered-pixel-proof, repeated-protocol-runs, repo-docs-layout, repo-secret-inventory, repo-tree-relocation, repo-wide-text-sweep, resuming-interrupted-work, review-finding-remediation, rule-corpus-slice-brief, sales-poc-rebuild, sales-territory-plan-drag, sefl-code-review-pr-process, sefl-container-local-run, sefl-dal-mappings, sefl-design-system-ui, sefl-email-sending, sefl-engineering-standards, sefl-google-maps-key, sefl-jira-service-requests, sefl-module-plan, sefl-n8n-deployments, sefl-oauth2-consumer-integration, sefl-rest-call-examples, source-of-truth-consistency, spa-bundle-in-war, spec-doc-resync, standards-pack-authoring, standards-sweep-dossier-generation, subagent-fanout, territory-planner-local, test-coverage-report, test-gate-hardening, test-red-triage, thread-turn-admission, ui-audit-parity, ui-interaction-capture, uncommitted-work-reconciliation, wag-pipeline-runs, wtgui-panel-worktree, zero-build-static-app</code></p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h3>Check 3 - one real turn at the profile base</h3>
+    <table>
+      <tr><th>request</th><th>URL</th><th>status</th><th>answer</th></tr>
+      <tr><td>POST run</td><td><code>http://127.0.0.1:8642/p/intelligent-automation/v1/runs</code></td><td class="ok">202</td><td><code>{"run_id": "run_cb2632f878954b8a844fdb3248e8013a", "status": "started", "replayed": false}</code></td></tr>
+      <tr><td>GET run</td><td><code>http://127.0.0.1:8642/p/intelligent-automation/v1/runs/run_cb2632f878954b8a844fdb3248e8013a</code></td><td class="ok">200</td><td><code>status: completed</code>, output: <code>the profile exit gate turn ran.</code></td></tr>
+      <tr><td>GET events</td><td><code>http://127.0.0.1:8642/p/intelligent-automation/v1/runs/run_cb2632f878954b8a844fdb3248e8013a/events</code></td><td class="ok">200</td><td><code>text/event-stream</code>, 27 frames, ending with <code>run.completed</code> and <code>stream closed</code></td></tr>
+      <tr><td>GET session</td><td><code>http://127.0.0.1:8642/p/intelligent-automation/api/sessions/wtgui-profile-exitgate-20261209</code></td><td class="ok">200</td><td><code>api_call_count 1</code>, <code>tool_call_count 0</code></td></tr>
+      <tr><td>GET same session</td><td><code>http://127.0.0.1:8642/api/sessions/wtgui-profile-exitgate-20261209</code></td><td class="red">404</td><td><code>session_not_found</code></td></tr>
+    </table>
+    <p>The input was one line: "Reply with exactly this sentence and nothing else: the profile exit gate turn ran. Do not
+    use any tools." The request was sent with <code>session_id: wtgui-profile-exitgate-20261209</code>; <code>max_turns</code> was not sent, so the
+    profile's own <code>agent.max_turns: 150</code> applied. The turn made one API call, used no tools, and answered
+    <code>the profile exit gate turn ran.</code> with 14235 input and
+    77 output tokens.</p>
+    <p><strong>The session row, in the profile's state.db and not the default's.</strong> Read directly from SQLite:
+    <code>profiles/intelligent-automation/state.db</code> has one <code>sessions</code> row with
+    <code>id = wtgui-profile-exitgate-20261209</code>, <code>profile_name = intelligent-automation</code>,
+    <code>model = deepseek/deepseek-v4.1-flash-1017</code>, <code>message_count = 3</code>,
+    <code>tool_call_count = 0</code>, and
+    <code>origin_json.profile = intelligent-automation</code>; its <code>messages</code> table holds
+    3 rows. The default <code>state.db</code> has
+    0 <code>sessions</code> rows for that id and
+    0 <code>messages</code> rows. The event stream above was read from the profile base,
+    not the default base.</p>
+    <p><strong>The board clause.</strong> This run was posted directly at the profile base, not through a panel job, and no
+    assistant on the board carries <code>gatewayProfile = intelligent-automation</code> (all four read
+    <code>""</code>). So the panel's job-card profile chip was not the surface this turn was read on, and it is not claimed
+    here. The profile that served the turn is named by the gateway's own session record:
+    <code>sessions.profile_name</code> and <code>origin_json.profile</code> both read
+    <code>intelligent-automation</code>, and the profile's sessions route returns the row while the default's answers 404.
+    That is a gap in this record, not a pass on the chip.</p>
+  </div>
+
+  <div class="card">
+    <h3>Check 4 - the same run id at the default base answers 404</h3>
+    <table>
+      <tr><th>URL</th><th>key sent</th><th>status</th><th>body</th></tr>
+      <tr><td><code>http://127.0.0.1:8642/v1/runs/run_cb2632f878954b8a844fdb3248e8013a</code></td><td>the default key</td><td class="red">404</td><td><code>{"error": {"message": "Run not found: run_cb2632f878954b8a844fdb3248e8013a", "type": "invalid_request_error", "param": null, "code": "run_not_found"}}</code></td></tr>
+    </table>
+    <p>This is the negative that makes the door a proof: the default base cannot see the run, so a poll or a reaper pointed
+    at the wrong base gets <code>run_not_found</code> rather than quietly settling a live run. The run itself stayed at the
+    profile base and completed there (<code>GET http://127.0.0.1:8642/p/intelligent-automation/v1/runs/run_cb2632f878954b8a844fdb3248e8013a</code> answered 200 <code>completed</code>).</p>
+  </div>
+
+  <div class="card">
+    <h3>The field comparison the brief also asks for: model, toolsets and config</h3>
+    <p>Each field below was read at both bases with each base's own key. The status was 200 on every read.</p>
+    <table>
+      <tr><th>field</th><th>profile base answer</th><th>default base answer</th><th>same or differs</th></tr>
+      <tr><td><code>GET /v1/models</code>, <code>data[0].id</code></td><td><code>intelligent-automation</code></td><td><code>hermes-agent</code></td><td class="ok">differs</td></tr>
+      <tr><td><code>GET /api/model/options</code>, <code>provider</code></td><td><code>openrouter</code></td><td><code>openrouter</code></td><td>same</td></tr>
+      <tr><td><code>GET /api/model/options</code>, <code>model</code></td><td><code>deepseek/deepseek-v4.1-flash-1017</code></td><td><code>deepseek/deepseek-v4.1-flash-1017</code></td><td>same</td></tr>
+      <tr><td><code>GET /v1/toolsets</code>, enabled names</td><td><code>browser, clarify, code_execution, connections, cronjob, delegation, file, image_gen, memory, mobile_device, session_search, skills, terminal, todo, vision, web</code></td><td><code>browser, clarify, code_execution, connections, cronjob, delegation, file, image_gen, memory, mobile_device, session_search, skills, terminal, todo, vision, web</code></td><td>same (identical sets, no name only on one side)</td></tr>
+      <tr><td><code>GET /v1/toolsets</code>, <code>configured</code></td><td>all true for the 27 listed toolsets</td><td>all true for the same 27</td><td>same (no configured difference)</td></tr>
+      <tr><td>config file <code>agent.max_turns</code></td><td>150</td><td>500</td><td class="ok">differs (file, not an endpoint)</td></tr>
+      <tr><td>config file <code>memory.nudge_interval</code></td><td>10</td><td>25</td><td class="ok">differs (file, not an endpoint)</td></tr>
+      <tr><td>config file <code>skills.external_dirs</code></td><td>absent</td><td>an external hermes-skills directory (absolute, on this machine)</td><td class="ok">differs (file, not an endpoint)</td></tr>
+      <tr><td>provider credential source</td><td><code>key_env: OPENROUTER_KEY_SEFL</code></td><td><code>api_key</code> in the listener config</td><td class="ok">differs (file, not an endpoint)</td></tr>
+    </table>
+    <p><strong>Verdict on this fourth demand: partial, not a clean pass.</strong> The profile's answers are profile-scoped -
+    the door, the skills set and the session store each differ, and the run executed in the profile's home - but the MODEL
+    CONFIGURATION and the TOOLSET VALUES are identical at both bases today. The profile and the listener both name
+    <code>deepseek/deepseek-v4.1-flash-1017</code> through <code>openrouter</code>, and both select the same 16 enabled
+    toolsets. By value alone those two fields do not prove isolation; the difference that exists is the advertised model id,
+    the skills set and the session store. This is the known limitation the plan review recorded: the profile's model config
+    is the same as the default's today, and W3's model-config proof needs a deliberate difference or it proves nothing
+    (<code>docs/reports/gateway-profile-plan-review-2026-12-07.html</code>, section 7 and the closing note at line 243).</p>
+  </div>
+
+  <div class="card">
+    <h3>What this record does not prove</h3>
+    <ul>
+      <li>The panel's job-card profile chip was not exercised: no assistant carries this profile, and the turn was posted
+      directly at the profile base. The gateway's session record names the profile; the chip is not claimed.</li>
+      <li>The model configuration and the toolset values are identical at both bases today, so check 4 above is partial.
+      The profile ownership is proved by the keyed door, the skills set and the session store instead.</li>
+      <li>The run used the profile's own <code>agent.max_turns: 150</code> because the request sent no <code>max_turns</code>;
+      it was a one-call, no-tool turn (1 API call, 0 tool calls), not a tool-using turn.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Verification</h3>
+    <ul>
+      <li><code>node tools/verify-profile-key.mjs</code>: 5/5 legs, exit 0, against the live gateway.</li>
+      <li><code>npm run test:changed</code>: 37 files, 316 tests, 316 passed, 0 failed (536.4 s), exit 0. The first
+      run of the same set was red on one test, <code>test/absolute-paths.test.js</code>, because the report's first draft
+      carried two machine paths to the external hermes-skills directory; both lines were rewritten to
+      describe the directory instead of copying a path, <code>node --test test/absolute-paths.test.js</code> then passed
+      17/17, and the whole set passed above.</li>
+      <li><code>npm run verify:row-chips</code>: 101 checks, 0 failed.</li>
+      <li>The evidence collector re-read every URL and both SQLite files on the version this page names; the report is static
+      HTML with no build step, no server dependency and no key value in its bytes.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Files</h3>
+    <ul>
+      <li><code>docs/reports/profile-exit-gate-2.21.1.html</code> (new): this page.</li>
+      <li><code>package.json</code>: 2.21.0 to 2.21.1, the version this landing carries.</li>
+    </ul>
+  </div>
+
+  <footer>The profile exit gate, frozen at 2.21.1. Keys are never reproduced here: only status codes, counts and the fact
+  that the two values differ. Measured against gateway pid 1884 at 127.0.0.1:8642.</footer>
+</main>
+</body>
+</html>
