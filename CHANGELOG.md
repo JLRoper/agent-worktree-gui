@@ -4,16 +4,46 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.16.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.17.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1011 releases from v0.1.0 (2026-10-20) to v2.16.0 (2026-12-08), 3507 commits between the tags. Every release is anchored by an
+1013 releases from v0.1.0 (2026-10-20) to v2.17.1 (2026-12-08), 3514 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.17.1 — 2026-12-08 · 5 commits
+
+[`cb804ef`](https://github.com/JLRoper/agent-worktree-gui/commit/cb804ef6ea0effc5c75ac1064323c8c35a76f05f) · [compare v2.17.0...v2.17.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.17.0...v2.17.1)
+
+### Fixed
+
+- fix(assistant): a command warning names its verb once, and a lost SPAWN debt stays on the digest ([`2556c0d`](https://github.com/JLRoper/agent-worktree-gui/commit/2556c0d14c649d60b8df447f4ec746772319c5c5))
+
+### Changed
+
+- style: a plain hyphen in the audit's journal sentence, so the landing ships no long dash ([`08d18ad`](https://github.com/JLRoper/agent-worktree-gui/commit/08d18ad631ad0479e2800e44d5c46e1a5b356880))
+
+### Other
+
+- wip: salvaged from run run_4acd02022ffa4f6a84c1564b5692f055 ([`11be9d9`](https://github.com/JLRoper/agent-worktree-gui/commit/11be9d9dfb9004cfc663231bed4cad658070bdd5))
+- wip: salvaged from run run_1346f2084c054907af87c63b2c8dd69d ([`21a13eb`](https://github.com/JLRoper/agent-worktree-gui/commit/21a13ebe85e28fa4b649c8048e95f3e6cb6504fc))
+- chore: 2.17.1 - the version this landing carries ([`cb804ef`](https://github.com/JLRoper/agent-worktree-gui/commit/cb804ef6ea0effc5c75ac1064323c8c35a76f05f))
+
+## v2.17.0 — 2026-12-08 · 2 commits
+
+[`12ae450`](https://github.com/JLRoper/agent-worktree-gui/commit/12ae450b54f7aa002412d6db4143d9ce4165672e) · [compare v2.16.0...v2.17.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.16.0...v2.17.0)
+
+### Added
+
+- feat(clarify): a search box on the popup, through the board's one matcher (#1185) ([`12ae450`](https://github.com/JLRoper/agent-worktree-gui/commit/12ae450b54f7aa002412d6db4143d9ce4165672e))
+
+### Docs & tests
+
+- docs: render the changelog - 1011 releases ([`6be45dc`](https://github.com/JLRoper/agent-worktree-gui/commit/6be45dc35a2f827414bebcd8260d857ce699f3b3))
 
 ## v2.16.0 — 2026-12-08 · 3 commits
 
