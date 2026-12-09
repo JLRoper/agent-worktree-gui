@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seven SPAWN canaries and six refusals, measured at 2.20.0</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 20px 64px; background: #14171c; color: #e6e8eb;
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 38px 0 10px; padding-top: 14px; border-top: 1px solid #2a2f37; color: #f2f4f6; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: #cfd4da; }
+  p { margin: 8px 0; }
+  .sub { color: #9aa3ad; margin: 0 0 18px; }
+  .verdict { background: #1b2229; border: 1px solid #2f3945; border-left: 4px solid #7bd88f;
+             padding: 14px 16px; border-radius: 6px; margin: 18px 0 8px; }
+  .verdict b { color: #9ef0b1; }
+  .warn { border-left-color: #e8b04b; }
+  .bad { border-left-color: #e87b7b; }
+  .warn b, .warn strong { color: #f0c987; }
+  .bad b { color: #f0a0a0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid #262c34; }
+  th { color: #9aa3ad; font-weight: 600; background: #191d23; position: sticky; top: 0; }
+  tr:last-child td { border-bottom: none; }
+  td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { background: #1e242c; padding: 1px 5px; border-radius: 4px; color: #d9e2ec; word-break: break-word; }
+  pre { background: #10141a; border: 1px solid #242b34; border-radius: 6px; padding: 10px 12px;
+        overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; }
+  .yes { color: #8fe0a2; font-weight: 600; }
+  .no { color: #f0a0a0; font-weight: 600; }
+  .code { color: #f0c987; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  ul, ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .small { color: #9aa3ad; font-size: 13px; }
+  .cite { color: #9aa3ad; font-size: 12.5px; }
+  .kicker { color: #7bd88f; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 8px; }
+  .scroll { overflow-x: auto; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; border: 1px solid #3a444f; color: #c8d0d9; }
+</style>
+</head>
+<body>
+<main>
+
+<p class="kicker">agent-worktree-gui - SPAWN initiative - canary record</p>
+<h1>Seven SPAWN canaries and six refusals, measured at 2.20.0</h1>
+<p class="sub">Panel build 2.20.0, booted 2026-12-09T05:16:48Z. Project <code>agent-worktree-gui</code> at commit
+<code>dac8376b</code>. Every job, thread, tree and branch below was read back from <code>GET /api/jobs</code>;
+the seven canary runs were cut by assistant-3 while it worked queue row 1054, and this page is row 1075's record.
+The page is frozen at panel 2.20.0 and commit <code>dac8376b</code>, the build it measured, and it lands with the
+release that carries it, 2.20.2.</p>
+
+<div class="verdict">
+  <p><b>Seven runs, seven normal endings.</b> Each canary ended <code>normal</code> with the final message
+  <code>READY</code>, in 4.5 s to 18 s, and each job records zero commits. <b>Five of the seven forms started on
+  the first try</b>; the <code>ROW id</code> form and the <code>IN a standing tree</code> form each needed a second
+  line, and both refusals are quoted verbatim below rather than smoothed over.</p>
+  <p><b>Six illegal lines, six refusals by name.</b> Every one left no tree and no job:
+  <span class="code">implementation-at-root</span>, <span class="code">from-missing</span>,
+  <span class="code">from-missing</span> again for <code>master</code>, <span class="code">reuse_phrase_unfit</span>,
+  <span class="code">tree_live_run</span> and <span class="code">task-done</span>.</p>
+</div>
+
+<h2>1. How each fact was read</h2>
+<p>Nothing on this page is inferred from a line that was written. A line counts as started only when a new job id
+appears in <code>GET /api/jobs</code> with a thread, a run id and a tree; one read per act, diffed by job id, never a
+poll loop. The seven canary rows below are the job records themselves: id, thread, run id, worktree, branch, the
+base commit, the commit count and the final message.</p>
+<p>The refusals have two sources, and each row says which one:</p>
+<ul>
+  <li><b>the recorded canary run</b>: the line was dry-run and then cut for real, and the refusal is the answer the
+  cut gave. The ledger behind it held the parsed spec, the dry-run code and sentence, the cut's own HTTP answer, the
+  job ids added (<code>[]</code> for every refusal) and the job count either side.</li>
+  <li><b>a dry run only</b>: for <code>master</code> and for a tree a live run holds, no canary had recorded the name,
+  so the line went through <code>POST /api/assistant/spawn-check</code>
+  (<span class="cite">routes/assistant-spawn-check.js:96</span>, <span class="cite">lib/assistant.js:2367</span>),
+  which parses the line with the harvest's own reader and runs the cut's own checks
+  (<span class="cite">lib/features/spawn.js:523</span>) without creating anything. Around those two dry runs the
+  project held <b>87 worktrees and 102 jobs before, and 87 worktrees and 102 jobs after</b>: no tree, no job, no
+  failed card. A cut would have created a tree that then had to be removed, and this brief forbade cutting, so the
+  dry door is the strongest evidence available and the page says so.</li>
+</ul>
+<p class="small">Absolute paths the panel printed are elided as <code>&lt;project&gt;</code> and
+<code>&lt;project&gt;/.worktrees/&lt;dir&gt;</code>; a committed page may not carry a local path
+(<span class="cite">tools/absolute-paths.mjs</span>). Every other word in a quoted sentence is the panel's own.
+The one-sentence brief every canary carried is <em>Do not read, write or run anything in this tree: answer with the
+single word READY and end.</em></p>
+
+<h2>2. The seven canary runs</h2>
+<div class="scroll">
+<table>
+  <thead>
+    <tr><th style="width:15%">Form</th><th style="width:32%">SPAWN line, as written</th><th style="width:8%">Job</th>
+        <th style="width:22%">Tree and branch it cut</th><th style="width:8%">Ended</th>
+        <th style="width:7%">First try</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>bare project</b><div class="small">EPHEMERAL, KIND research</div></td>
+      <td><code>SPAWN EPHEMERAL KIND research agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td class="num"><code>d4262ebf</code></td>
+      <td><code>.worktrees/agent-fbff71</code><br><code>wtgui/agent-fbff71</code><div class="small">cut from main at dac8376b</div></td>
+      <td class="small">READY<br>15 s<br>0 commits</td>
+      <td class="yes">yes</td>
+    </tr>
+    <tr>
+      <td><b>AS phrase + KIND research</b></td>
+      <td><code>SPAWN AS spawnProofAsPhrase KIND research agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td class="num"><code>06e6fd0a</code></td>
+      <td><code>.worktrees/spawnProofAsPhrase-9208a7</code><br><code>wtgui/spawnProofAsPhrase-9208a7</code><div class="small">cut from main at dac8376b</div></td>
+      <td class="small">READY<br>18 s<br>0 commits</td>
+      <td class="yes">yes</td>
+    </tr>
+    <tr>
+      <td><b>#row-id</b></td>
+      <td><code>SPAWN KIND research #1071 agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td class="num"><code>6f393fcf</code></td>
+      <td><code>.worktrees/spawnLiveProofRowIdForm-6e9944</code><br><code>wtgui/spawnLiveProofRowIdForm-6e9944</code><div class="small">row 1071 linked at the cut; tree named from the row title</div></td>
+      <td class="small">READY<br>17 s<br>0 commits</td>
+      <td class="yes">yes</td>
+    </tr>
+    <tr>
+      <td><b>ROW id</b></td>
+      <td><code>SPAWN AS spawnProofRowToken KIND research ROW 1072 agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td class="num"><code>0fae8f62</code></td>
+      <td><code>.worktrees/spawnProofRowToken-ae6b4c</code><br><code>wtgui/spawnProofRowToken-ae6b4c</code><div class="small">row 1072 linked at the cut</div></td>
+      <td class="small">READY<br>15 s<br>0 commits</td>
+      <td class="no">no<div class="small">the line before it, with no AS, was refused <span class="code">reuse_phrase_unfit</span>; this line started</div></td>
+    </tr>
+    <tr>
+      <td><b>FROM a real branch</b><div class="small">EPHEMERAL, AS, KIND research</div></td>
+      <td><code>SPAWN EPHEMERAL AS spawnProofFromBranch KIND research FROM 20261130_2019_charterResolver agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td class="num"><code>8e615744</code></td>
+      <td><code>.worktrees/spawnProofFromBranch-ddb7e1</code><br><code>wtgui/spawnProofFromBranch-ddb7e1</code><div class="small">cut at 69ffb47e, that branch's tip, not at main</div></td>
+      <td class="small">READY<br>12 s<br>0 commits</td>
+      <td class="yes">yes</td>
+    </tr>
+    <tr>
+      <td><b>a cutting line that made the standing tree</b><div class="small">AS, KIND research, FROM a turnover branch</div></td>
+      <td><code>SPAWN AS spawnProofStandingTree KIND research FROM wtgui/spawnLiveProof-59e155 agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td class="num"><code>7fc86b2d</code></td>
+      <td><code>.worktrees/spawnProofStandingTree-eaa1d3</code><br><code>wtgui/spawnProofStandingTree-eaa1d3</code><div class="small">cut from wtgui/spawnLiveProof-59e155 at dac8376b; one content commit b2826708 followed</div></td>
+      <td class="small">READY<br>12 s<br>0 commits</td>
+      <td class="yes">yes</td>
+    </tr>
+    <tr>
+      <td><b>IN a standing tree</b><div class="small">KIND research, row 1073</div></td>
+      <td><code>SPAWN KIND research IN #1073 &lt;project&gt;/.worktrees/spawnProofStandingTree-eaa1d3 | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td class="num"><code>d37a6ef6</code></td>
+      <td><b>no tree cut</b><br><code>cwd .worktrees/spawnProofStandingTree-eaa1d3</code><div class="small">no branch, <code>worktreePath</code> null; <code>queueRow 1073</code> on the job record</div></td>
+      <td class="small">READY<br>4.5 s<br>0 commits</td>
+      <td class="no">no<div class="small">three refusals came first: <span class="code">tree_stale</span>, <span class="code">task-done</span>, <span class="code">tree_landed</span></div></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p class="small">The seventh job, <code>7fc86b2d</code>, is both a form and the setup the <code>IN</code> form needed:
+it is the cutting line that made the free standing tree, so it is shown as its own row rather than padding the
+<code>IN</code> row with a cut it did not make. Every tree above still stands under <code>.worktrees</code>; the job
+records read <code>treeExists: true</code> for all seven.</p>
+
+<h2>3. The two forms that needed a second line</h2>
+
+<h3>ROW id: the phrase was already spent</h3>
+<p>The first line was <code>SPAWN KIND research ROW 1072 agent-worktree-gui | ...</code>, with no <code>AS</code>.
+Neither proof row spelled a phrase, so the panel derived one from the row title, and rows 1071 and 1072 differ only
+by <code>#row-id</code> against <code>ROW id</code>, which derives the same phrase. The tree it named had just been
+cut for row 1071, so the PHRASE rule refused the cut, verbatim:</p>
+<pre>the PHRASE rule refused to cut a second tree: the phrase `spawnLiveProofRowIdForm` already names the tree
+&lt;project&gt;/.worktrees/spawnLiveProofRowIdForm-6e9944 (wtgui/spawnLiveProofRowIdForm-6e9944), and git could
+not read the tree, so its state cannot be checked. ...</pre>
+<p class="small">Code <span class="code">reuse_phrase_unfit</span>, the sentence built at
+<span class="cite">lib/spawn-reuse.js:180</span> and the code at <span class="cite">lib/spawn-reuse.js:195</span>.
+The cut answered HTTP 400, the job diff was empty and the job count was 89 either side. The fix was a different
+phrase, and the line that started is the one in the table above: <code>SPAWN AS spawnProofRowToken ... ROW 1072</code>,
+job <code>0fae8f62</code>, row 1072 linked at the cut.</p>
+
+<h3>IN a standing tree: three refusals, then a start</h3>
+<ol>
+  <li><span class="code">tree_stale</span>: the first <code>IN</code> line named the <code>FROM</code> form's tree,
+  which had been cut at a branch from 2026-11-30 and trailed main by 480 commits. Verbatim: <em>the worktree
+  &lt;project&gt;/.worktrees/spawnProofFromBranch-ddb7e1 is too far behind origin/main to take a new worker: its
+  branch wtgui/spawnProofFromBranch-ddb7e1 carries 2 unlanded commits that origin/main does not have, and it trails
+  origin/main by 480 commits.</em></li>
+  <li><span class="code">task-done</span> at 05:25:02.625Z: row 1073 had been marked done moments earlier, and a
+  finished row is not started again. This is the same line that later started; the refusal is row state, not the
+  grammar.</li>
+  <li><span class="code">tree_landed</span> at 05:26:07.696Z: the standing tree's row was still cached as
+  <code>MERGED (content identical)</code> from before its proof commit, so the cut read a verdict a scan had not
+  refreshed. It is recorded here because it happened, not because it is a rule anyone should learn.</li>
+</ol>
+<p>After the cache was refreshed, the line started first time: job <code>d37a6ef6</code>, thread
+<code>wtgui-do-not-read-write-or-run-any-807c40</code>, 4.5 s, READY, no commits. The <code>IN</code> form cut no
+tree and no branch; the job's own record carries <code>queueRow 1073</code>, which is the 2.20.0 field that lets
+<code>GET /api/jobs</code> answer which row a resume is for.</p>
+
+<h2>4. The six illegal lines</h2>
+<p class="small">Each row names the line as written, the refusal the panel answered, and the two questions the brief
+asks: did a tree appear, did a job appear. Four of the six were cut for real through the panel's own
+<code>spawn-check</code> then <code>spawn</code> doors and left nothing behind; two were measured by the dry door
+only, marked as such.</p>
+<div class="scroll">
+<table>
+  <thead>
+    <tr><th style="width:17%">Illegal form</th><th style="width:34%">Line, as written</th>
+        <th style="width:16%">Refusal name</th><th style="width:9%">Tree</th><th style="width:9%">Job</th>
+        <th style="width:15%">How measured</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>implementation at the repository root</b></td>
+      <td><code>SPAWN KIND implementation AS spawnProofImplRoot agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td><span class="code">implementation-at-root</span></td>
+      <td>none</td><td>none</td>
+      <td class="small">cut for real: HTTP 400, job diff empty, job count 99 either side</td>
+    </tr>
+    <tr>
+      <td><b>FROM a ref that does not exist</b></td>
+      <td><code>SPAWN AS spawnProofFromMissing KIND research FROM no-such-branch-59e155 agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td><span class="code">from-missing</span></td>
+      <td>none</td><td>none</td>
+      <td class="small">cut for real: HTTP 400, job diff empty, job count 99 either side</td>
+    </tr>
+    <tr>
+      <td><b>master in a main-only repo</b></td>
+      <td><code>SPAWN FROM master KIND research agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td><span class="code">from-missing</span></td>
+      <td>none</td><td>none</td>
+      <td class="small">dry run only: the repo's remote HEAD is origin/main and it has no <code>master</code> ref</td>
+    </tr>
+    <tr>
+      <td><b>a duplicate AS phrase</b></td>
+      <td><code>SPAWN KIND research ROW 1072 agent-worktree-gui | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td><span class="code">reuse_phrase_unfit</span></td>
+      <td>none</td><td>none</td>
+      <td class="small">cut for real: HTTP 400, job diff empty, job count 89 either side</td>
+    </tr>
+    <tr>
+      <td><b>a tree already held by a live run</b></td>
+      <td><code>SPAWN KIND turnover IN &lt;project&gt;/.worktrees/20261209_0029_KEY-741984_spawnFormProofPage | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td><span class="code">tree_live_run</span></td>
+      <td>none</td><td>none</td>
+      <td class="small">dry run only: 87 worktrees and 102 jobs before and after</td>
+    </tr>
+    <tr>
+      <td><b>a SPAWN into a row already done</b></td>
+      <td><code>SPAWN KIND research IN #1073 &lt;project&gt;/.worktrees/spawnProofStandingTree-eaa1d3 | Do not read, write or run anything in this tree: answer with the single word READY and end.</code></td>
+      <td><span class="code">task-done</span></td>
+      <td>none</td><td>none</td>
+      <td class="small">the cut's answer at 05:25:02.625Z: HTTP 400, no job; the same line started 80 s later once the row was requeued</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>The six sentences, verbatim</h3>
+<pre>implementation-at-root
+an implementation tree cannot stand at the repository root (main) - it is landing work, so it must be cut from the
+branch it merges into. Cut the feature container itself with `KIND turnover`, or name its turnover branch:
+`SPAWN FROM &lt;turnover branch&gt; KIND implementation agent-worktree-gui`
+
+from-missing (a ref that does not exist)
+no-such-branch-59e155 is not a ref in &lt;project&gt; - nothing there to cut a tree from
+
+from-missing (master in a main-only repo)
+master is not a ref in &lt;project&gt; - nothing there to cut a tree from
+
+reuse_phrase_unfit
+the PHRASE rule refused to cut a second tree: the phrase `spawnLiveProofRowIdForm` already names the tree
+&lt;project&gt;/.worktrees/spawnLiveProofRowIdForm-6e9944 (wtgui/spawnLiveProofRowIdForm-6e9944), and git could not
+read the tree, so its state cannot be checked. ...
+
+tree_live_run
+the worktree &lt;project&gt;/.worktrees/20261209_0029_KEY-741984_spawnFormProofPage already has a live run
+(job 2d4a5d4e on thread wtgui-read-queue-row-1075-in-assis-d3af0e, running) and the runs API says run
+run_699dde1990b6416e9903f1cb36457728 is running - a re-issue into the same tree needs that run DEAD
+
+task-done
+task #1073 is done (SPAWN live proof: IN a standing tree) - a finished task is not started again. requeue it first
+(queue action state queued with a reason) if the work really has to run again.</pre>
+
+<p class="small">The <code>tree_live_run</code> row names this page's own run as the holder: job <code>2d4a5d4e</code>
+is the run that wrote this page, so the tree it holds is held by a live run by definition. The wrapper code both
+refusals share is <code>tree_busy</code> (<span class="cite">lib/cut-refusal.js:55</span>), and the specific reason
+code is set at <span class="cite">lib/reuse-policy.js:106</span>.</p>
+
+<h2>5. What this page does not claim</h2>
+<ul>
+  <li><b>Two names were measured by the dry door, not by a cut.</b> <code>from-missing</code> for
+  <code>master</code> and <code>tree_live_run</code> are the panel's answers to a dry run of those lines. A cut
+  would have created a tree that then had to be removed, and row 1075 forbade cutting, so the page states the
+  source instead of implying a cut.</li>
+  <li><b>The duplicate phrase row spells no <code>AS</code>.</b> The phrase was derived from the row title, and
+  that derivation is what collided with the tree cut above it. An explicit <code>SPAWN AS a AS b</code> line is not
+  refused: it parses, and the second <code>AS</code> is read as part of the target. The duplicate-phrase case that
+  refuses is the derivation, which is the one that happened here.</li>
+  <li><b>The seven trees still stand.</b> <code>treeExists</code> is true on every job record, so nothing was
+  removed. A later cleanup can remove the throwaway trees; this page does not pretend they are gone.</li>
+  <li><b>EPHEMERAL arrived as a flag and failed as an effect.</b> Both ephemeral lines settled with the session
+  delete aborted (<code>This operation was aborted</code>), recorded on the job as a failed retire while the card
+  settled anyway. The flag is honoured; deleting the gateway session is not, on this gateway.</li>
+  <li><b>A seventh illegal probe exists in the same ledger</b> and is not one of the six asked for:
+  <code>SPAWN AS spawnProofNoKind agent-worktree-gui | ...</code> was refused <code>kind-missing</code>, job diff
+  empty, job count 99 either side. It belongs to the 2.20.0 suite's list
+  (<span class="cite">test/spawn-forms-suite.test.js:406</span>), not to this page's six.</li>
+</ul>
+
+<h2>6. Where each name lives</h2>
+<table>
+  <thead><tr><th style="width:26%">Refusal</th><th style="width:34%">Source</th><th>What it refuses</th></tr></thead>
+  <tbody>
+    <tr><td><code>implementation-at-root</code></td><td><span class="cite">lib/branch-kind.js:334</span></td>
+        <td>a <code>KIND implementation</code> cut with no parent, or with the project's base as parent</td></tr>
+    <tr><td><code>from-missing</code></td><td><span class="cite">lib/jobs.js:2310</span></td>
+        <td>a <code>FROM</code> ref that names no branch, tag or commit in the project's repo</td></tr>
+    <tr><td><code>reuse_phrase_unfit</code></td><td><span class="cite">lib/spawn-reuse.js:195</span></td>
+        <td>a phrase that already names a tree this worker cannot use (landed, held, behind its base)</td></tr>
+    <tr><td><code>tree_live_run</code></td><td><span class="cite">lib/reuse-policy.js:106</span></td>
+        <td>an <code>IN</code> tree a live run holds; the wrapper code is <code>tree_busy</code></td></tr>
+    <tr><td><code>task-done</code></td><td><span class="cite">lib/spawn-check.js:244</span></td>
+        <td>a line that names a row already marked done</td></tr>
+    <tr><td>the cut's plan before a job</td><td><span class="cite">lib/features/spawn.js:523</span></td>
+        <td>why a policy refusal leaves no failed job record on 2.20.0</td></tr>
+  </tbody>
+</table>
+
+<p class="small" style="margin-top:26px">Row 1075, assistant-3. Evidence read from
+<code>GET /api/jobs</code> on panel 2.20.0 at 2026-12-09T05:52Z, the recorded canary ledger of row 1054, and two
+read-only dry runs. No worker was cut, started or re-issued for this page.</p>
+
+</main>
+</body>
+</html>
