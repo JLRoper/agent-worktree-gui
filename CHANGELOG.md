@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.17.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.17.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1015 releases from v0.1.0 (2026-10-20) to v2.17.3 (2026-12-08), 3523 commits between the tags. Every release is anchored by an
+1016 releases from v0.1.0 (2026-10-20) to v2.17.4 (2026-12-08), 3527 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.17.4 — 2026-12-08 · 4 commits
+
+[`2a7d715`](https://github.com/JLRoper/agent-worktree-gui/commit/2a7d715e15ef21f7515b2875e404cdc3dad188c2) · [compare v2.17.3...v2.17.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.17.3...v2.17.4)
+
+### Fixed
+
+- fix(board): the first project starts on the card's 18px gap ([`59aac1a`](https://github.com/JLRoper/agent-worktree-gui/commit/59aac1a02523d80d5ed46e5c0f638e7ababa09cc))
+
+### Docs & tests
+
+- docs: render the changelog - 1015 releases ([`6430844`](https://github.com/JLRoper/agent-worktree-gui/commit/6430844b36dacffdde512664819dea8c7301d1a3))
+
+### Other
+
+- chore: the rendered changelog's made-up C:/trees fixture root is named in the absolute-path guard ([`df28bc8`](https://github.com/JLRoper/agent-worktree-gui/commit/df28bc87fb99e94134b37d479b4346e89b06fd1c))
+- chore: 2.17.4 - the version this landing carries ([`2a7d715`](https://github.com/JLRoper/agent-worktree-gui/commit/2a7d715e15ef21f7515b2875e404cdc3dad188c2))
 
 ## v2.17.3 — 2026-12-08 · 5 commits
 
