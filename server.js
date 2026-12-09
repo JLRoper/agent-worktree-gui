@@ -9632,6 +9632,25 @@ server.listen(config.port, config.host, () => {
     } catch (e) {
       log(`stopping the runs inherited from an earlier gateway failed: ${String((e && e.message) || e)}`);
     }
+    // ...and the SESSIONS nobody is running (queue row 1077). Every line above asks about the RUNS the job store still
+    // carries; this asks the gateway for its own session list and closes the ones the panel opened that no live job
+    // holds. A bounce ends runs without anybody stamping `ended_at` on their sessions, so without this pass the
+    // gateway keeps a pile of sessions that read open for ever, a re-attach pass is handed sessions that look live and
+    // link to nothing, and a row can read stale while its session reads running. It runs LAST of the three because
+    // the reconcile and the stops decide which cards are still live: a card re-attached above is a live job and its
+    // session is left alone, and a run asked to stop above has no live job to protect it. The queue rows are handed
+    // over as run pointers because a row's own `runId` and tree outlive a job record the store has lost, and a run the
+    // runs API still holds is reported by run id and tree rather than closed.
+    try {
+      const pointers = assistant?.queuedRunPointers?.() || [];
+      const sessions = await jobs.reconcileBootSessions({ runPointers: pointers });
+      if (sessions.reported.length) {
+        for (const r of sessions.reported) log(`boot sessions: run ${r.runId} in ${r.tree || "a tree nobody recorded"} still holds session ${r.session} - left open, the row is reported rather than closed`);
+      }
+      if (sessions.left.length) log(`boot sessions: ${sessions.left.length} session(s) left alone (not this panel's, or deferred): ${sessions.left.map((s) => s.id).slice(0, 8).join(", ")}${sessions.left.length > 8 ? ", ..." : ""}`);
+    } catch (e) {
+      log(`boot session reconcile failed: ${String((e && e.message) || e)}`);
+    }
     // ...and the reader's held replies, LAST: the reconcile above has already said which restored turn is still live,
     // so a hold whose thread is turning keeps its place instead of racing a run, and a hold whose turn died with the
     // last process is started now, in arrival order, with the attachments the record stored. Fired, not awaited: the
