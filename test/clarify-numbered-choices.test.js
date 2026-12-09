@@ -45,7 +45,7 @@ test("a parenthesised number is a marker, and the text in front keeps its own pu
 });
 
 test("the room message letters the lifted options, and the list is not printed again as a paragraph", () => {
-  const [wait] = waitsOf({ id: "job-1", thread: "t-1", worktree: "C:/tree", question: { question: THREE, choices: [] } });
+  const [wait] = waitsOf({ id: "job-1", thread: "t-1", worktree: "/tree", question: { question: THREE, choices: [] } });
   assert.equal(wait.prompt, "Which next step do you want?", "the prompt is the text in front of the list");
   assert.deepEqual(wait.choices.map((c) => c.letter), ["A", "B", "C"]);
   assert.deepEqual(wait.choices.map((c) => c.value), ["Land the fix", "Add the ignore rule", "Delete the branch"]);
