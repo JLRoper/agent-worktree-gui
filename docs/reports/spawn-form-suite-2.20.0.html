@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1053 - the SPAWN form suite at 2.20.0</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .tw{ overflow-x:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  th:first-child,td:first-child{ white-space:nowrap; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  code.say{ background:none; padding:0; color:var(--warn); }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  pre.verbatim{ border-left:3px solid var(--warn); }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:5px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1053 - the SPAWN form suite: every documented form starts and links its row, every illegal form is refused by name</h1>
+<p class="sub">agent-worktree-gui <b>2.20.0</b>, measured on the branch that landed as <b>v2.20.0</b> on 2026-12-09T04:20:35.267Z. The suite is <code>test/spawn-forms-suite.test.js</code>; this page is its record. It drives the real parser (<code>lib/assistant/actions.js</code>), the real <code>Assistant#startSpawn</code>, the real spawner (<code>lib/features/spawn.js</code> <code>assistantSpawnRun</code>), <code>Jobs#create</code> and <code>Jobs#makeWorktree</code>, on a real repository and a stub gateway. Frozen at this version: a later main is a new run, never an edit to this page.</p>
+
+<div class="cards">
+  <div class="card"><b>11</b><span>documented forms start first try</span></div>
+  <div class="card"><b>5</b><span>illegal forms refused by name</span></div>
+  <div class="card"><b>16/16</b><span>suite cases pass</span></div>
+  <div class="card"><b>175/175</b><span>spawn-*.test.js pass (incl. this suite)</span></div>
+  <div class="card"><b>101/0</b><span>row-chip checks passed</span></div>
+</div>
+
+<h2>The contract every case asserts</h2>
+<p><b>A legal form</b> asserts three facts, all read back from the stores rather than from the call: exactly one <b>job</b> exists (<code>jobs.jobs.size</code> grew by one and exactly one run was posted to the gateway), the <b>row</b> the line names is linked (<code>state: running</code>, and the row's <code>thread</code>, <code>runId</code> and <code>worktree</code> are the job's own), and the <b>tree</b> is where the form says it should be (cut, at the named ref, or the standing tree for <code>IN</code>). <b>An illegal form</b> asserts the refusal carries its <b>code</b> and that its sentence names the reason, and that the disk and the store did not move: <code>treesAdded 0</code>, <code>jobsAdded 0</code>, no run posted, and the row left exactly as it was. Every case also asks the dry run first (<code>spawnLineCheck</code>) and asserts it answers the same verdict and the same sentence - the agreement queue row 1051 asked for.</p>
+
+<h2>The documented forms, measured</h2>
+<div class="tw">
+<table>
+<tr><th>form</th><th>line</th><th>job</th><th>row linked</th><th>what the form's own field proves</th></tr>
+<tr>
+  <td>project</td>
+  <td><code>SPAWN AS plainCut KIND turnover demo | write the feature's own fix</code></td>
+  <td>job <code>1806195d</code> thread <code>wtgui-write-the-feature-s-own-fix-e68128</code> run <code>run_1</code></td>
+  <td>none</td>
+  <td>tree <code>20261208_2320_KEY-741984_plainCut</code></td>
+</tr>
+<tr>
+  <td>AS + research</td>
+  <td><code>SPAWN AS researchForm KIND research ROW 2 demo | answer the question</code></td>
+  <td>job <code>b16fcf72</code> thread <code>wtgui-answer-the-question-33d709</code> run <code>run_1</code></td>
+  <td>#2 running, thread <code>wtgui-answer-the-question-33d709</code>, run <code>run_1</code></td>
+  <td>tree <code>researchForm-b6be5d</code></td>
+</tr>
+<tr>
+  <td>AS + turnover</td>
+  <td><code>SPAWN AS turnoverForm KIND turnover ROW 3 demo | do the container work</code></td>
+  <td>job <code>5411aaf1</code> thread <code>wtgui-do-the-container-work-b00213</code> run <code>run_1</code></td>
+  <td>#3 running, thread <code>wtgui-do-the-container-work-b00213</code>, run <code>run_1</code></td>
+  <td>tree <code>20261208_2320_KEY-741984_turnoverForm</code></td>
+</tr>
+<tr>
+  <td>AS + implementation</td>
+  <td><code>SPAWN AS implForm KIND implementation FROM 20261209_0300_KEY-741984_spawnForms ROW 4 demo | change the code</code></td>
+  <td>job <code>4034937d</code> thread <code>wtgui-change-the-code-9a731f</code> run <code>run_1</code></td>
+  <td>#4 running, thread <code>wtgui-change-the-code-9a731f</code>, run <code>run_1</code></td>
+  <td>parent <code>20261209_0300_KEY-741984_spawnForms</code></td>
+</tr>
+<tr>
+  <td>#id</td>
+  <td><code>SPAWN KIND research #5 demo | read the seam</code></td>
+  <td>job <code>050b49e9</code> thread <code>wtgui-read-the-seam-4adc3e</code> run <code>run_1</code></td>
+  <td>#5 running, thread <code>wtgui-read-the-seam-4adc3e</code>, run <code>run_1</code></td>
+  <td>tree <code>case5-e7d7b4</code></td>
+</tr>
+<tr>
+  <td>ROW id</td>
+  <td><code>SPAWN KIND research ROW 6 demo | read the other seam</code></td>
+  <td>job <code>62340c85</code> thread <code>wtgui-read-the-other-seam-ee7334</code> run <code>run_1</code></td>
+  <td>#6 running, thread <code>wtgui-read-the-other-seam-ee7334</code>, run <code>run_1</code></td>
+  <td>tree <code>case6-44ae4c</code></td>
+</tr>
+<tr>
+  <td>FROM branch</td>
+  <td><code>SPAWN KIND research ROW 7 FROM feature/roll-up demo | carry the roll-up docs</code></td>
+  <td>job <code>f120c9b0</code> thread <code>wtgui-carry-the-roll-up-docs-0c9843</code> run <code>run_1</code></td>
+  <td>#7 running, thread <code>wtgui-carry-the-roll-up-docs-0c9843</code>, run <code>run_1</code></td>
+  <td>tree <code>case7-f2c1dc</code></td>
+</tr>
+<tr>
+  <td>FROM sha</td>
+  <td><code>SPAWN KIND research ROW 8 FROM 953de30be0aa3c5cbb1d073b5bf63a58e9e41803 demo | carry the roll-up docs</code></td>
+  <td>job <code>22939890</code> thread <code>wtgui-carry-the-roll-up-docs-45dbad</code> run <code>run_1</code></td>
+  <td>#8 running, thread <code>wtgui-carry-the-roll-up-docs-45dbad</code>, run <code>run_1</code></td>
+  <td>parent <code>feature/roll-up</code> at <code>953de30b</code></td>
+</tr>
+<tr>
+  <td>IN a standing tree</td>
+  <td><code>SPAWN IN #9 C:/Users/roper/AppData/Local/Temp/wtgui-form-probe-DqI7QV/demo/.worktrees/standingTree-aaaa11 KIND turnover | continue the work already here</code></td>
+  <td>job <code>e4daabc0</code> thread <code>wtgui-continue-the-work-already-he-775db7</code> run <code>run_1</code></td>
+  <td>#9 running, thread <code>wtgui-continue-the-work-already-he-775db7</code>, run <code>run_1</code></td>
+  <td>no tree cut (<code>treesAdded 0</code>)</td>
+</tr>
+<tr>
+  <td>EPHEMERAL</td>
+  <td><code>SPAWN EPHEMERAL KIND research AS ephProbe ROW 10 demo | a short probe</code></td>
+  <td>job <code>c625fe41</code> thread <code>wtgui-a-short-probe-eb4d75</code> run <code>run_1</code></td>
+  <td>#10 running, thread <code>wtgui-a-short-probe-eb4d75</code>, run <code>run_1</code></td>
+  <td>ephemeral <code>true</code></td>
+</tr>
+<tr>
+  <td>BUDGET</td>
+  <td><code>SPAWN KIND research BUDGET 2400 ROW 11 demo | a budgeted read</code></td>
+  <td>job <code>4e1bdd32</code> thread <code>wtgui-a-budgeted-read-8fb947</code> run <code>run_1</code></td>
+  <td>#11 running, thread <code>wtgui-a-budgeted-read-8fb947</code>, run <code>run_1</code></td>
+  <td>budget <code>2400</code></td>
+</tr>
+</table>
+</div>
+
+<h2>The illegal forms, refused verbatim</h2>
+<p>Each sentence below is the panel's own, copied from the probe's JSON. The last column is the disk and the job store measured either side of the cut: nothing was created.</p>
+<div class="tw">
+<table>
+<tr><th>form</th><th>line</th><th>code</th><th>the refusal, verbatim</th><th>after</th></tr>
+<tr>
+  <td>illegal: no KIND</td>
+  <td><code>SPAWN AS noKindKind ROW 12 demo | do the work</code></td>
+  <td><code>kind-missing</code></td>
+  <td><code class="say">refused, no tree cut: the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carries `KIND research`, `KIND implementation` or `KIND turnover`</code></td>
+  <td>trees +0, jobs +0, runs +0; #12 queued</td>
+</tr>
+<tr>
+  <td>illegal: implementation at the repository root</td>
+  <td><code>SPAWN AS atRootForm KIND implementation ROW 13 demo | change the code at the root</code></td>
+  <td><code>implementation-at-root</code></td>
+  <td><code class="say">an implementation tree cannot stand at the repository root (main) - it is landing work, so it must be cut from the branch it merges into. Cut the feature container itself with `KIND turnover`, or name its turnover branch: `SPAWN FROM &lt;turnover branch&gt; KIND implementation demo`</code></td>
+  <td>trees +0, jobs +0, runs +0; #13 queued</td>
+</tr>
+<tr>
+  <td>illegal: a ref that does not exist</td>
+  <td><code>SPAWN KIND research ROW 14 FROM no/such-branch demo | cut from a branch nobody has</code></td>
+  <td><code>from-missing</code></td>
+  <td><code class="say">no/such-branch is not a ref in C:/Users/roper/AppData/Local/Temp/wtgui-form-probe-CVkYUU/demo - nothing there to cut a tree from</code></td>
+  <td>trees +0, jobs +0, runs +0; #14 queued</td>
+</tr>
+<tr>
+  <td>illegal: a row already carried by a live run</td>
+  <td><code>SPAWN KIND turnover ROW 15 demo | start a second worker on this row</code></td>
+  <td><code>task-live</code></td>
+  <td><code class="say">ROW #15 already has a live run (job 3c0329ec on thread thr-row-15, running) - a second dispatch would put two workers on the same files (row check fired: matched via the cut that carries this row). wait for job 3c0329ec on thread thr-row-15 to end, or steer it.</code></td>
+  <td>trees +0, jobs +0, runs +0; #15 queued</td>
+</tr>
+<tr>
+  <td>illegal: a commit NO branch carries</td>
+  <td><code>SPAWN KIND research ROW 16 FROM 945b75c55b18d8cea017bcca9ff322ce1e6c92d8 demo | pin to a commit nobody carries</code></td>
+  <td><code>from-commit</code></td>
+  <td><code class="say">`SPAWN FROM 945b75c55b18d8cea017bcca9ff322ce1e6c92d8` names a commit no branch carries - with no branch name the new tree would have no parent record and no kind. Name the BRANCH instead (`SPAWN FROM &lt;branch&gt; KIND &lt;kind&gt;`), or the REMOTE that carries it (`SPAWN FROM origin/&lt;branch&gt; KIND &lt;kind&gt;`)</code></td>
+  <td>trees +0, jobs +0, runs +0; #16 queued</td>
+</tr>
+</table>
+</div>
+
+<h2>What the suite forced into the code</h2>
+<p>The suite is the judge, so a case that could not pass was a defect, not a test to weaken. Three behaviour changes came out of writing it, each pinned by a case above and by the file it lives in:</p>
+<ol>
+  <li><b><code>SPAWN FROM &lt;sha&gt;</code> is a cut point when a branch carries the commit</b> (<code>lib/jobs.js</code> <code>namedStartRefOf</code>, ~line 2312). The initiative lists "a SPAWN FROM a sha is refused while the reader typed it deliberately" as an instance to kill, and <code>docs/using-the-board.md</code> promises "a branch, a tag or a commit". The commit is now resolved to the branch git says contains it (<code>branchContainingSha</code>), that branch is recorded as the tree's parent, and the cut starts at the commit asked for. A commit NO branch carries is still refused <code>from-commit</code> - the parent record and the kind the reader's 2026-12-01 decision is about have nowhere to come from - and that boundary is its own case.</li>
+  <li><b>A refusal that needs no cut is answered before a job exists</b> (<code>lib/features/spawn.js</code>, ~line 517). <code>planCut</code> was asked by the dry run and again inside <code>makeWorktree</code>, so a root refusal left a FAILED job record although no tree was cut. The spawner now asks <code>jobs.cutPlanFor</code> in the dry run's own order, after the reuse decision and before <code>jobs.create</code>; a policy refusal also raises its card on both cut paths (<code>lib/assistant.js</code> ~2050 and ~6777). <code>tests/spawn-line-dry-run.test.js</code> now pins the refusal's own code and the unchanged job store.</li>
+  <li><b>A <code>SPAWN IN</code>'s job records the row it answers</b> (<code>lib/features/spawn.js</code>, ~line 453). The existing-tree branch of <code>jobs.create</code> was never handed <code>queueRow</code>, so the job store could not answer which row a resume in a standing tree was cut for - the field's own contract. The row was linked either way; the run's record now carries the same fact, which is what the row's live-run check reads first.</li>
+</ol>
+<p>The grammar sentence a model is taught (<code>lib/assistant/actions.js</code> ~626) and the refusal table (<code>docs/tree-kinds.md</code> ~115) say the new boundary: a commit a branch carries is accepted, a commit no branch carries is refused.</p>
+
+<h2>The counts, from the runs themselves</h2>
+<pre>test/spawn-forms-suite.test.js   tests 16   pass 16   fail 0
+test/spawn-*.test.js (existing)  tests 175   pass 175   fail 0
+npm run verify:row-chips         checks 101   failed 0</pre>
+<p>The spawn batch is every <code>test/spawn-*.test.js</code> file including the new suite. One teardown flake was seen and re-run green on its own (<code>spawn-cards.test.js</code>, Windows <code>ENOTEMPTY</code> removing the fixture directory after the case had passed); nothing else failed.</p>
+
+<h2>What is still owed</h2>
+<p>Row 1054 is the live proof on the running panel: six SPAWN lines, one per form, each started on its first try with its job id, each released and its tree deleted. This suite proves the code will accept them; it starts nothing on the reader's board.</p>
+
+<footer>Frozen at agent-worktree-gui 2.20.0, 2026-12-09T04:20:35.267Z. The probe that produced every quoted sentence is <code>spawn-form-probe.mjs</code> in this run's scratch directory; the page is generated from its JSON, so no sentence here is retyped.</footer>
+
+</main>
+</body>
+</html>
