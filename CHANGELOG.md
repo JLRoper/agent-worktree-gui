@@ -4,16 +4,26 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.21.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.21.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1030 releases from v0.1.0 (2026-10-20) to v2.21.0 (2026-12-09), 3574 commits between the tags. Every release is anchored by an
+1031 releases from v0.1.0 (2026-10-20) to v2.21.1 (2026-12-09), 3577 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.21.1 — 2026-12-09 · 3 commits
+
+[`5a78e5c`](https://github.com/JLRoper/agent-worktree-gui/commit/5a78e5c9eedbf48b42f39a49e8f882e584316a6d) · [compare v2.21.0...v2.21.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.0...v2.21.1)
+
+### Docs & tests
+
+- docs(reports): the profile key at 2.21.0, before and after the .env line ([`049cb57`](https://github.com/JLRoper/agent-worktree-gui/commit/049cb57e0bee36b7c7243df4f5fe57fe973cb4f9))
+- docs: render the changelog - 1030 releases ([`4958a03`](https://github.com/JLRoper/agent-worktree-gui/commit/4958a03d16e845408ca7508b5677c291649c803a))
+- docs(reports): the profile exit gate at 2.21.1 (#1208) ([`5a78e5c`](https://github.com/JLRoper/agent-worktree-gui/commit/5a78e5c9eedbf48b42f39a49e8f882e584316a6d))
 
 ## v2.21.0 — 2026-12-09 · 4 commits
 
