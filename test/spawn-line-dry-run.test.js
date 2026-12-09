@@ -306,8 +306,12 @@ test("the night's refusals agree between the dry run and the cut", async (t) => 
     const line = "SPAWN KIND implementation demo | change the code";
     const dry = await p.assistant.spawnLineCheck({ line });
     assert.equal(dry.code, "implementation-at-root", `planCut answered on the dry run: ${JSON.stringify({ code: dry.code, reason: dry.reason })}`);
+    const before = jobsInStore(p).length;
     const cut = await cutFor(p, line);
-    assert.equal(cut.error.code, "spawn-refused", "the keyless cut refuses it by name, never as a tree that was cut");
+    // The spawner asks the cut plan BEFORE it makes a job (queue row 1053), so the refusal travels under its own code
+    // and leaves no failed record behind: it is refused by name, never as a tree that was cut.
+    assert.equal(cut.error.code, "implementation-at-root", "the keyless cut carries the refusal's own code");
+    assert.equal(jobsInStore(p).length, before, "and no job record was left behind");
     return { name: "an implementation at the root", dry, cut: cut.reason, code: "implementation-at-root" };
   })());
 
@@ -385,10 +389,22 @@ test("a refused line's remedy is the line rewritten, and feeding it back to the 
   const row = p.assistant.queueMutate("assistant-1", "add", { title: "the row the remedy names", kind: "research" }).task;
   gitRun(p.checkout, "commit", "-q", "--allow-empty", "-m", "a second commit");
   const head = gitRun(p.checkout, "rev-parse", "HEAD").trim();
+  // A commit NO branch carries: the pin that is still refused (a sha a branch carries is a legal cut point since
+  // queue row 1053, so the remedy's fixture has to be the shape the refusal is actually about).
+  gitRun(p.checkout, "checkout", "-q", "--detach", head);
+  writeFileSync(path.join(p.checkout, "loose.txt"), "loose\n");
+  gitRun(p.checkout, "add", "-A");
+  gitRun(p.checkout, "commit", "-q", "-m", "loose work");
+  const loose = gitRun(p.checkout, "rev-parse", "HEAD").trim();
+  gitRun(p.checkout, "checkout", "-q", "main");
+  // The boundary, pinned here too: the sha a branch carries is ACCEPTED by the dry run, so the refusal list below
+  // cannot quietly go on refusing it.
+  const carried = await p.assistant.spawnLineCheck({ line: `SPAWN FROM ${head.slice(0, 10)} KIND research demo | read the history` });
+  assert.equal(carried.ok, true, `a sha a branch carries is a cut point: ${JSON.stringify({ code: carried.code, reason: carried.reason })}`);
   const lines = [
     "SPAWN demo | write the docs",
     "SPAWN KIND research BUDGET 0 demo | answer the question",
-    `SPAWN FROM ${head.slice(0, 10)} KIND research demo | read the history`,
+    `SPAWN FROM ${loose.slice(0, 10)} KIND research demo | read the history`,
     `SPAWN #${row.id} KIND implementation demo | change the code`,
     "SPAWN KIND implementation demo | change the code",
     `SPAWN #${row.id} ROW ${Number(row.id) + 1} KIND research demo | two rows`,
@@ -407,9 +423,12 @@ test("a refused line's remedy is the line rewritten, and feeding it back to the 
     proved.push({ line, remedy: record.line, why: record.why });
   }
   assert.equal(proved.length, lines.length, "every line-shaped refusal carried a rewritten line");
-  // A sha's remedy names the BRANCH that sha belongs to, never the sha again.
-  const fromSha = proved.find((x) => x.line.includes("FROM ") && x.line.includes(head.slice(0, 10)));
-  assert.match(fromSha.remedy, /^SPAWN .*FROM main /, `the sha's remedy names its branch: ${fromSha.remedy}`);
+  // A sha's remedy for the shape that is still refused (a commit NO branch carries) is a line without the pin; the
+  // branch-carrying sha never reaches a remedy, because it is a cut point now and the dry run above accepted it.
+  const fromSha = proved.find((x) => x.line.includes("FROM ") && x.line.includes(loose.slice(0, 10)));
+  assert.ok(fromSha, "the loose pin is one of the refused lines");
+  assert.match(fromSha.remedy, /^SPAWN .*KIND research /, `the loose pin's remedy keeps the line and drops FROM: ${fromSha.remedy}`);
+  assert.doesNotMatch(fromSha.remedy, /FROM /, "and never repeats the commit");
   // A STATE refusal is not rewritable, and says so rather than inventing a line that would refuse again.
   const state = await p.assistant.spawnRefusalRecord({
     rawLine: "SPAWN KIND research demo | answer",
