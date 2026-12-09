@@ -43,6 +43,7 @@ import { reuseDecision } from "../lib/spawn-reuse.js";
 import { sentenceOf, treeFitnessRefusal } from "../lib/spawn-check.js";
 import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
 import { readSpawnLine, SPAWN_LINE_SHAPE } from "../lib/spawn-line.js";
+import { spawnRemedyFor } from "../lib/assistant/spawn-remedy.js";
 import { SPAWN_CHECK_PATH, createSpawnCheckRoutes } from "../routes/assistant-spawn-check.js";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
@@ -215,16 +216,30 @@ test("the night's refusals agree between the dry run and the cut", async (t) => 
     return { name: "a missing KIND", dry, cut: cut.reason, code: "kind-missing" };
   })());
 
-  // (b) BUDGET AFTER AS AND BEFORE THE PROJECT - the line the journal recorded on 2026-12-04. The parser reads the
-  //     markers before the target; the AS and BUDGET after a SPAWN IN path are NOT markers, so the target is the whole
-  //     run of words and the resolver refuses it by name. The dry run must report that, not answer ok.
-  cases.push(await (async () => {
-    const line = `SPAWN IN ${p.tree} AS readerSendTailsR2 BUDGET 5400 demo | continue the row`;
+  // (b) THE IN TREE PATH, AND THE MARKERS AFTER IT (queue row 1051; 11 of the 58 W0 refusals). On 2.17.2
+  //     `SPAWN IN <path> KIND turnover` answered a target of `<path> KIND turnover` and the cut failed a beat later
+  //     as a missing tree. The path now ends where the markers begin and every marker after it is read - pinned here
+  //     on the parser AND on the dry run, and kept OUT of the refusal table below because the line is now legal.
+  await (async () => {
+    const line = `SPAWN IN ${p.tree} KIND turnover AS readerSendTailsR2 BUDGET 5400 | continue the row`;
+    const parsed = parseActions(line).spawn[0];
+    assert.ok(parsed, "the line parses");
+    assert.equal(parsed.target, p.tree, "the tree path is the target, not the path plus the markers");
+    assert.equal(parsed.kind, "turnover", "KIND after the path is read");
+    assert.equal(parsed.phrase, "readerSendTailsR2", "AS after the path is read");
+    assert.equal(parsed.budget, 5400, "BUDGET after the path is read");
     const dry = await p.assistant.spawnLineCheck({ line });
-    assert.equal(dry.code, "missing", "the resolver's own code for a target that is not a tree");
-    assert.match(dry.reason, /AS readerSendTailsR2 BUDGET 5400 demo does not exist or is not a directory/, "the whole run of words is the target, and the refusal quotes it");
-    return { name: "BUDGET read into the project name", dry, cut: dry.reason, code: "missing", cutIsSameFunction: true };
-  })());
+    assert.equal(dry.ok, true, `the dry run accepts it with the path read: ${JSON.stringify({ code: dry.code, reason: dry.reason })}`);
+    assert.equal(dry.spec.target, p.tree);
+    assert.equal(dry.spec.kind, "turnover");
+    assert.equal(dry.spec.form, "SPAWN IN");
+    // The markers BEFORE the path read too, and so does a quoted path: one grammar, two orders, one target.
+    for (const before of [`SPAWN IN KIND turnover #${p.assistant.queueMutate("assistant-1", "add", { title: "the row read before the path" }).task.id} ${p.tree} | go`, `SPAWN IN "${p.tree}" | go`]) {
+      const each = parseActions(before).spawn[0];
+      assert.equal(each.target, p.tree, `the path is read in ${before}`);
+      assert.equal(each.existing, true);
+    }
+  })();
 
   // (c) A ROW THAT HAS FINISHED - `spawnTaskCheck` through `cutForRow`.
   cases.push(await (async () => {
@@ -284,6 +299,34 @@ test("the night's refusals agree between the dry run and the cut", async (t) => 
     return { name: "the assistant cap", dry, cut: cut.reason, code: "tree_cap_assistant" };
   })());
 
+  // (g) AN IMPLEMENTATION AT THE ROOT - the one shape `planCut` refuses, and the predicate the dry run never asked
+  //     (measured on 2.17.2: `ok: true` for this line while the checkout stands on main). Both sides now ask
+  //     `jobs.cutPlanFor`, so the two sentences are the same one.
+  cases.push(await (async () => {
+    const line = "SPAWN KIND implementation demo | change the code";
+    const dry = await p.assistant.spawnLineCheck({ line });
+    assert.equal(dry.code, "implementation-at-root", `planCut answered on the dry run: ${JSON.stringify({ code: dry.code, reason: dry.reason })}`);
+    const cut = await cutFor(p, line);
+    assert.equal(cut.error.code, "spawn-refused", "the keyless cut refuses it by name, never as a tree that was cut");
+    return { name: "an implementation at the root", dry, cut: cut.reason, code: "implementation-at-root" };
+  })());
+
+  // (h) THE SAME CAP ON A KEYLESS LINE - the half that used to be skipped on both sides (queue row 1051). The line
+  //     here is otherwise legal and names no row at all.
+  cases.push(await (async () => {
+    for (let i = 1; i <= 4; i += 1) {
+      const at = slash(path.join(p.dir, "trees", `keyless-${i}-cccc33`));
+      p.jobs.jobs.set(`job-keyless-${i}`, { id: `job-keyless-${i}`, thread: `wtgui-keyless-${i}`, status: "running", cwd: at, worktreePath: at, branch: `wtgui/keyless-${i}-cccc33`, assistantId: "assistant-1", prompt: `live work ${i}`, lines: [], origin: { kind: "assistant-spawn" } });
+    }
+    const line = "SPAWN KIND research demo | a fifth piece of work with no row";
+    const dry = await p.assistant.spawnLineCheck({ line });
+    assert.equal(dry.code, "tree_cap_assistant", `the keyless dry run answers the cap: ${JSON.stringify({ code: dry.code, reason: dry.reason })}`);
+    const cut = await cutFor(p, line);
+    assert.equal(cut.reason, dry.reason, "the keyless cut refuses with the dry run's own sentence");
+    for (let i = 1; i <= 4; i += 1) p.jobs.jobs.delete(`job-keyless-${i}`);
+    return { name: "the assistant cap on a keyless line", dry, cut: cut.reason, code: "tree_cap_assistant" };
+  })());
+
   // (f) A SPAWN IN ON A DIRTY TREE IS NOT A REFUSAL (queue row 989). The dry run answers ok with a `tree_dirty`
   //     warning that names the files, and the cut's own gate answers null for the same facts - which is why this case
   //     is kept OUT of the refusal table below: the table's contract is that both sides refuse the line.
@@ -332,6 +375,59 @@ test("the night's refusals agree between the dry run and the cut", async (t) => 
   // The reuse case's own row, checked directly so the table above cannot pass on a substring alone.
   const row = rowsOf(p).find((r) => String(r.worktree || "") === p.tree) || null;
   assert.ok(row, "the held row's tree is still in the queue");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 5b. THE REMEDY: a refused line's fix IS a line, and feeding it back is accepted (queue row 1051)
+// ---------------------------------------------------------------------------------------------
+test("a refused line's remedy is the line rewritten, and feeding it back to the dry run is accepted", async (t) => {
+  const p = fixture(t);
+  const row = p.assistant.queueMutate("assistant-1", "add", { title: "the row the remedy names", kind: "research" }).task;
+  gitRun(p.checkout, "commit", "-q", "--allow-empty", "-m", "a second commit");
+  const head = gitRun(p.checkout, "rev-parse", "HEAD").trim();
+  const lines = [
+    "SPAWN demo | write the docs",
+    "SPAWN KIND research BUDGET 0 demo | answer the question",
+    `SPAWN FROM ${head.slice(0, 10)} KIND research demo | read the history`,
+    `SPAWN #${row.id} KIND implementation demo | change the code`,
+    "SPAWN KIND implementation demo | change the code",
+    `SPAWN #${row.id} ROW ${Number(row.id) + 1} KIND research demo | two rows`,
+  ];
+  const proved = [];
+  for (const line of lines) {
+    const dry = await p.assistant.spawnLineCheck({ line });
+    assert.equal(dry.ok, false, `the fixture line is refused: ${line} -> ${JSON.stringify({ ok: dry.ok, code: dry.code })}`);
+    const record = await p.assistant.spawnRefusalRecord({ rawLine: line, refusal: { code: dry.code, reason: dry.reason, remedy: dry.remedy }, who: "assistant-1" });
+    assert.ok(record, `the refusal leaves a record: ${line}`);
+    assert.ok(String(record.why || "").length > 0, `the record says what it changed: ${line}`);
+    assert.ok(record.line, `the remedy is a LINE, not a sentence: ${line} -> ${JSON.stringify(record)}`);
+    assert.equal(parseActions(record.line).spawn.length, 1, `the remedy parses as exactly one SPAWN: ${record.line}`);
+    const again = await p.assistant.spawnLineCheck({ line: record.line });
+    assert.equal(again.ok, true, `the remedy is accepted where the original was refused: ${record.line} -> ${JSON.stringify({ code: again.code, reason: again.reason })}`);
+    proved.push({ line, remedy: record.line, why: record.why });
+  }
+  assert.equal(proved.length, lines.length, "every line-shaped refusal carried a rewritten line");
+  // A sha's remedy names the BRANCH that sha belongs to, never the sha again.
+  const fromSha = proved.find((x) => x.line.includes("FROM ") && x.line.includes(head.slice(0, 10)));
+  assert.match(fromSha.remedy, /^SPAWN .*FROM main /, `the sha's remedy names its branch: ${fromSha.remedy}`);
+  // A STATE refusal is not rewritable, and says so rather than inventing a line that would refuse again.
+  const state = await p.assistant.spawnRefusalRecord({
+    rawLine: "SPAWN KIND research demo | answer",
+    refusal: { code: "tree_cap_assistant", reason: "the assistant cap fired", remedy: "settle a run, or raise Live trees per assistant in Settings" },
+    who: "assistant-1",
+  });
+  assert.equal(state.line, null, "no line fixes a cap");
+  assert.match(state.why, /settle a run/, "the cut's own remedy sentence is the record's answer");
+  // An id that exists in two queues is quoted QUALIFIED (`task <assistant>#<id>`), never bare: ids are per queue.
+  const twoQueues = spawnRemedyFor({
+    rawLine: "SPAWN #7 KIND research demo | go",
+    spec: spawnSpecFromAction(parseActions("SPAWN #7 KIND research demo | go").spawn[0]),
+    refusal: { code: "task-foreign", reason: "row #7 is assistant-2's", remedy: "cut it on assistant-2's thread" },
+    stores: { rowQueues: [{ assistantId: "assistant-1", id: 7 }, { assistantId: "assistant-2", id: 7 }] },
+  });
+  assert.equal(twoQueues.line, "SPAWN KIND research demo | go", "the foreign id is dropped from the line: " + twoQueues.line);
+  assert.match(twoQueues.note, /task assistant-1#7/, "the asking queue's name is quoted: " + twoQueues.note);
+  assert.match(twoQueues.note, /task assistant-2#7/, "and the other queue's: " + twoQueues.note);
 });
 
 // ---------------------------------------------------------------------------------------------
