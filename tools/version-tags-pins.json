@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "read": "2026-11-28, main at 2338e54f56baaa6100e976f7071784f872a7f7b2, 785 version bumps, 15 findings",
+  "read": "2026-12-09, main at 107f8726, 1032 version bumps, 5 findings (4 unpinned, 1 stale pin) - the stale v1.202.17 pin removed because no branch holds its commit any more, and three off-main tags pinned with the branch that still holds them",
   "why": "A gate that fails every landing with the same historical findings is not a signal: a worker cannot tell the defect it caused from the ones history already carried. verify-version-tags still computes and prints every finding in this file, with its reason, on every run and on both refs; a pin only stops that one finding from failing the exit code. A pin that names no finding any more fails the gate, so this file can describe history and can never hide a new defect.",
   "note": "The identity of a pin is kind + version + sha + (for wrong-commit) the tag's commit. A tag moved onto a different wrong commit, a different declaring commit, or a finding that disappears is therefore a new fact, not this pin. A real defect pinned here carries the tag write that repairs it; when that write lands, the finding goes and the pin must be deleted, or the gate reports it as a stale pin.",
   "pins": [
@@ -114,12 +114,6 @@
     },
     {
       "kind": "off-main",
-      "version": "1.202.17",
-      "sha": "72b8aae025d9742c17197c3ce3eeec92eee65fe7",
-      "reason": "The same shape, audited 2026-12-01: 1.202.17 was claimed on wtgui/land-the-block-layer-already-committed-bfa606, a local branch whose origin copy is gone and which still holds this commit, while main carried 1.202.16 at c76ac37930 and then 1.202.18 at 4d3c803702. Pinned with the branch named: main never carried 1.202.17 so no commit exists to re-point the tag at, and the tag is the only repository-wide record of this commit left."
-    },
-    {
-      "kind": "off-main",
       "version": "1.203.27",
       "sha": "c2fe26d830b1edb1b50ee9e88fb4354fe4770a78",
       "reason": "The same shape, audited 2026-12-01: 1.203.27 was claimed on 20261130_0021_testBoardLookupsTestJsFails3TestsMain, which holds this commit locally and on origin with tip 78dbe80e, while main carried 1.203.26 at 661e5e27b5 and then 1.203.28 at 8dea1c3cae. Pinned with the branch named and no tag write owed: main never carried 1.203.27, and the branch that still holds it is where a reader can find the commit."
@@ -129,6 +123,24 @@
       "version": "1.203.4",
       "sha": "aa84efb227b4d9a67795e115dfaa2114536a6668",
       "reason": "The same shape, audited 2026-12-01: 1.203.4 was claimed on 20261129_2108_TASK-787_row-787-read-its-full-de, a local branch whose origin copy is gone and whose tip 6bde96ee still holds this commit, while main carried 1.203.3 at 1294385ad0 and then 1.203.5 at d1a223d69d. Pinned with the branch named, like v1.202.17: main never carried 1.203.4, so the tag can be kept or deleted but never re-pointed."
+    },
+    {
+      "kind": "off-main",
+      "version": "1.203.24",
+      "sha": "aff9833fde7173ddea53d352382a9a4ce3fbc763",
+      "reason": "The same shape, audited 2026-12-09: 1.203.24 was claimed on 20261130_0021_testBoardLookupsTestJsFails3TestsMain, whose origin copy still holds this commit, while main carried 1.203.23 at df94c942 and then 1.203.25 at a97b6ee5 on 2026-11-30, so the number was renumbered at landing rather than released from it. Pinned with the branch named and no tag write owed: main never carried 1.203.24, so there is no commit to re-point the tag at, and deleting it would leave the commit's only name a branch that may be cut away."
+    },
+    {
+      "kind": "off-main",
+      "version": "1.229.2",
+      "sha": "69f2f2560a0f652afd6dcc273d866112b102535a",
+      "reason": "The same shape, audited 2026-12-09: 1.229.2 was claimed on 20261203_2250_KEY-741984_cleanupTurnoverDrop, a local branch whose tip still holds this commit and whose origin copy is gone, while main carried 1.229.1 at 58e9ba03 and then 1.229.4 at 7a8ae53f on 2026-12-03, so 1.229.2 and 1.229.3 were both renumbered at landing. Pinned with the branch named and no tag write owed: main never carried 1.229.2, so the tag can be kept or deleted but never re-pointed."
+    },
+    {
+      "kind": "off-main",
+      "version": "1.231.0",
+      "sha": "60c49bb614ac21f680e919767cb8886079fb8b23",
+      "reason": "The same shape, audited 2026-12-09: 1.231.0 was claimed on origin/20261204_0039_KEY-741984_spawnLineDryRun, which still holds this commit, while main's last 1.x bump was 1.230.0 at f8eac74a and the next release on 2026-12-04 was 2.0.0 at 916df67a, so main never read 1.231.0 at all. Pinned with the branch named and no tag write owed: there is no commit on main to re-point the tag at, and that branch is where a reader can find the commit."
     }
   ]
 }
