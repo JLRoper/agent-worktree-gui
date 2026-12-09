@@ -1,0 +1,296 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPAWN refusals: 58 records the panel kept, classified</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<style>
+:root{--ink:#1c1a17;--mut:#5d574e;--line:#d9d2c5;--bg:#f7f4ee;--card:#fffdf8;--acc:#8a2b1f;--ok:#1f5c3a;--warn:#7a4a12;--code:#efe9dc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:36px 28px 72px}
+header{border-bottom:3px solid var(--ink);padding-bottom:18px;margin-bottom:26px}
+h1{font-size:31px;line-height:1.2;margin:0 0 8px}
+.sub{color:var(--mut);font-size:17px;margin:0 0 14px}
+.meta{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px 20px}
+.meta b{color:var(--ink);font-weight:600}
+.verdict{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc);padding:20px 22px;margin:0 0 30px}
+.verdict h2{margin:0 0 10px;font-size:19px}
+.verdict p{margin:0 0 9px}
+.verdict p:last-child{margin-bottom:0}
+.oneline{font-size:17px;background:#f0eadc;padding:12px 14px;border:1px solid var(--line);margin-top:12px}
+h2.sec{font-size:22px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:24px 0 8px}
+p{margin:0 0 11px}
+ul,ol{margin:0 0 14px;padding-left:22px}
+li{margin:0 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0 18px;font-size:14px;background:var(--card)}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#ece5d7;font-weight:600;font-size:13px;text-transform:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td code,li code,p code{background:var(--code);padding:1px 4px;font:13px/1.4 "Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}
+td.wide{overflow-wrap:anywhere}
+.tbl{overflow-x:auto}
+.tag{display:inline-block;font-size:11px;letter-spacing:.03em;padding:1px 6px;border:1px solid var(--line);background:#efe9dc;color:var(--mut);white-space:nowrap}
+.tag.fix{background:#e7efe9;border-color:#bfd4c6;color:var(--ok)}
+.tag.rule{background:#f5e9e4;border-color:#dfc3ba;color:var(--acc)}
+.q{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:0 0 10px}
+.q .v{font:13.5px/1.5 "Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}
+.q .s{font-size:12.5px;color:var(--mut);margin-top:3px}
+.count{font-size:15px}
+.note{background:#f0eadc;border:1px solid var(--line);padding:12px 14px;font-size:14px;margin:0 0 16px}
+pre{background:#efe9dc;border:1px solid var(--line);padding:10px 12px;overflow-x:auto;font:13px/1.45 "Cascadia Mono",Consolas,monospace}
+footer{margin-top:44px;border-top:1px solid var(--line);padding-top:14px;font-size:12.5px;color:var(--mut)}
+@media print{body{background:#fff}.wrap{max-width:none;padding:0}table{font-size:11px}}
+</style></head><body><div class="wrap">
+<header><h1>SPAWN refusals: 58 records the panel kept, classified</h1>
+<p class="sub">Every refused SPAWN line in the board's own stores, 2026-12-01 to 2026-12-09</p>
+<div class="meta">
+<span><b>Panel</b> 2.17.0 (eee535d11aa7, booted 2026-12-08T22:04:04Z)</span>
+<span><b>Tree</b> wtgui/spawnCorpus-92bc48 at 2.17.2 (HEAD cba5324a)</span>
+<span><b>Stores read</b> 2026-12-09T00:55Z</span>
+<span><b>Corpus</b> 58 records, sha256 ca3b888b80085f5b</span>
+</div></header>
+<div class="verdict"><h2>The answer in one screen</h2>
+<p><b>58 distinct refused SPAWN records</b> survive in the panel's own stores across four assistants, 2026-12-01 to 2026-12-09. <b>23</b> are from the REFUSED block and carry their reason; <b>35</b> are from the FAILED block, and <b>25</b> of those carry no reason at all.</p>
+<p>The largest class is <b>the one-worker-per-tree rule</b> (14), doing exactly what it exists to do. The largest class a fix can remove is <b>the IN-path class</b> (11), where a marker or a relative path after the tree path is read into the directory: the line parses, so nothing refuses early, and the cut fails later as a missing tree.</p>
+<p>The <b>25 reasonless records</b> are the audit gap the board already has a store for, and that store is not on the running build. No author can learn from a line the panel cannot explain.</p>
+<div class="oneline"><b>One line:</b> a fix removes the IN-path class (11 records, every one a line whose markers followed the tree path) and the reasonless class (25 records with no reason) as silent failures; the one-worker-per-tree rule (14) is a person's rule and stays.</div>
+</div>
+<h2 class="sec">1. What the stores keep, and what is gone</h2>
+<p>Four assistants keep a digest store (1, 2, 3 and 5; Assistant #4 was archived on 2026-11-08 and keeps none). The corpus is what those four stores and one journal ring held at 2026-12-09T00:55Z. Nothing older is recoverable: the journal is a 300-entry ring (journalSeq 45,782, so more than 45,000 entries have rolled off) and each digest store is a 200-snapshot ring.</p>
+<div class="tbl"><table><tr><th>Store</th><th>Kept</th><th>Span</th><th>What it holds</th></tr>
+<tr><td class="wide"><code>~/.wag/state/assistants/assistant-1/digest.jsonl</code></td><td>200 snapshots</td><td>2026-12-07T14:37Z to 2026-12-09T00:53Z</td><td>the board tail, including both SPAWN blocks</td></tr>
+<tr><td class="wide"><code>~/.wag/state/assistants/assistant-2/digest.jsonl</code></td><td>200 snapshots</td><td>2026-12-04T05:36Z to 2026-12-09T00:30Z</td><td>same</td></tr>
+<tr><td class="wide"><code>~/.wag/state/assistants/assistant-3/digest.jsonl</code></td><td>200 snapshots</td><td>2026-12-05T17:26Z to 2026-12-09T00:36Z</td><td>same</td></tr>
+<tr><td class="wide"><code>~/.wag/state/assistants/assistant-5/digest.jsonl</code></td><td>200 snapshots</td><td>2026-12-01T12:36Z to 2026-12-09T00:19Z</td><td>same; the furthest back</td></tr>
+<tr><td class="wide"><code>~/.wag/state/assistant.json journal</code></td><td>300 entries (journalSeq 45,782)</td><td>2026-12-08T23:56Z to 2026-12-09T00:55Z</td><td>a 300-entry ring; the spawn-refused entries of the last hour</td></tr>
+<tr><td class="wide"><code>~/.wag/state/assistant.json spawnIntents</code></td><td>60 records</td><td>2026-12-08 to 2026-12-09</td><td>49 job, 8 failed, 1 skipped, 1 parked, 1 landed</td></tr>
+<tr><td class="wide"><code>~/.wag/state/jobs.json</code></td><td>80 jobs</td><td>2026-12-08T22:12Z to 2026-12-09T00:53Z</td><td>the job store the brief calls logs/jobs.json</td></tr>
+<tr><td class="wide"><code>~/.wag/state/assistants/*/queue.json</code></td><td>200 rows each</td><td>live rows</td><td>row reasons, kinds and tree bindings</td></tr>
+<tr><td class="wide"><code>~/.wag/state/assistants/*/queue-archive.json</code></td><td>1,339 closed rows</td><td>November to 2026-12-09</td><td>rows filed or closed because of a refusal</td></tr>
+<tr><td class="wide"><code>~/.wag/state/command-audit.json</code></td><td>absent</td><td>n/a</td><td>the new audit store: not on the running build, and not in the v2.17.0 tag</td></tr>
+<tr><td class="wide"><code>~/.wag/logs/jobs.json</code></td><td>absent</td><td>n/a</td><td>the brief's path; the job store is state/jobs.json</td></tr>
+</table></div>
+<p class="note">The brief names two stores that do not exist on this host: <code>state/command-audit.json</code> and <code>logs/jobs.json</code>. The first is the newest audit store and is not in the v2.17.0 tag the panel booted from (the module is <code>lib/assistant/command-audit.js</code>, added after that tag); the second path is stale, and the job store is <code>~/.wag/state/jobs.json</code>.</p>
+<h2 class="sec">2. Method</h2><ol>
+<li>Read every <code>digest.jsonl</code> under <code>~/.wag/state/assistants/*/</code>, every line whose text sits under <i>Spawn attempts that FAILED</i> or <i>SPAWN LINES THE PANEL REFUSED at the cut</i>.</li>
+<li>Strip the store's relative age prefix (<code>- 11m ago: </code>), then dedupe on the remaining text. A line several assistants saw is one record with several witnesses; the same refusal printed in eleven snapshots is one record.</li>
+<li>Classify each record by, in order: the stored reason; the line's own shape where the reason is clipped; another store that names the same refusal (a queue row, a job's closing message, a code sentence); otherwise mark it unrecoverable.</li>
+<li>Probe the exact shapes on this tree's parser (2.17.2) with <code>parseActions</code>, so a class called fixable is measured, not assumed.</li></ol>
+<p>Result: <b>58</b> distinct records. 33 carry reason text (two of them clipped to a syllable); 25 carry none.</p>
+<div class="tbl"><table><tr><th>Witnessed by</th><th class="num">Records</th></tr>
+<tr><td>Assistant #1</td><td class="num">13</td></tr>
+<tr><td>Assistant #2</td><td class="num">22</td></tr>
+<tr><td>Assistant #3</td><td class="num">14</td></tr>
+<tr><td>Assistant #5</td><td class="num">37</td></tr>
+</table></div>
+<div class="tbl"><table><tr><th>First seen</th><th class="num">Records</th></tr>
+<tr><td>2026-12-01</td><td class="num">4</td></tr>
+<tr><td>2026-12-02</td><td class="num">11</td></tr>
+<tr><td>2026-12-03</td><td class="num">10</td></tr>
+<tr><td>2026-12-04</td><td class="num">11</td></tr>
+<tr><td>2026-12-06</td><td class="num">4</td></tr>
+<tr><td>2026-12-07</td><td class="num">11</td></tr>
+<tr><td>2026-12-08</td><td class="num">6</td></tr>
+<tr><td>2026-12-09</td><td class="num">1</td></tr>
+</table></div>
+<h2 class="sec">3. Counts per class</h2>
+<p>Every class in the brief is listed; a zero is a measurement, not an omission. The counts sum to 58.</p>
+<div class="tbl"><table><tr><th>Class</th><th>The brief's slot</th><th class="num">Records</th><th>Verdict</th></tr>
+<tr><td><b>the target tree or row already has a live run</b><br><span class="tag rule">rule</span></td><td>5. the target tree holds a live run</td><td class="num">14</td><td>Two workers in one tree edit the same files. This is the board's one-worker rule and it stays; what can change is when it is decided and that the job is linked at the cut.</td></tr>
+<tr><td><b>the IN tree path swallowed what followed it</b><br><span class="tag fix">fix</span></td><td>7. an unknown project or path</td><td class="num">11</td><td>A marker, a row id or a relative path after the IN path is read into the directory; the line parses, so nothing refuses early, and the cut fails later as a missing tree.</td></tr>
+<tr><td><b>the panel recorded the line and no usable reason</b><br><span class="tag fix">fix</span></td><td>9. the same blind spot: taken and not recorded</td><td class="num">13</td><td>12 of these 13 carry nothing at all and the 13th is clipped to `refused: the`. The store that would name the field is not on the running build.</td></tr>
+<tr><td><b>the campaign key is already filed on another project</b><br><span class="tag rule">rule</span></td><td>anything else</td><td class="num">4</td><td>One campaign belongs to one project, so two rows of one number cannot share a container. It stays.</td></tr>
+<tr><td><b>a live-tree cap fired</b><br><span class="tag rule">rule</span></td><td>8. a budget or cap refusal</td><td class="num">3</td><td>The reader's own number, read on every cut since 2.3.0. It stays; a queued row waits behind it.</td></tr>
+<tr><td><b>the project is recorded with no commits (unborn HEAD)</b><br><span class="tag fix">fix</span></td><td>7. an unknown project or path</td><td class="num">3</td><td>A stale project-record bit, not a repository fact: the repo at C:/ProjectDevelopment/poc-guidelines has main at b1715da, and the record still says unborn.</td></tr>
+<tr><td><b>the row is parked</b><br><span class="tag rule">rule</span></td><td>anything else</td><td class="num">2</td><td>A park is a hold, and a SPAWN is not the thing that releases it. It stays.</td></tr>
+<tr><td><b>KIND missing, or mis-read out of the line</b><br><span class="tag fix">fix</span></td><td>4. KIND missing or wrong for the tree</td><td class="num">2</td><td>The 1.216 to 1.233 parser read KIND once at the head, so a line that stated it was refused as stating none; fixed at 1.233.0, and the probe below reads one of those exact lines correctly.</td></tr>
+<tr><td><b>the row id belongs to another assistant's queue</b><br><span class="tag fix">fix</span></td><td>1. row-id ambiguity across assistants</td><td class="num">2</td><td>Ids repeat across queues. This is the class the campaign key now carries the assistant for, and the one the ROW token was added to work around.</td></tr>
+<tr><td><b>the ROW rule refused a second tree</b><br><span class="tag fix">fix</span></td><td>anything else</td><td class="num">2</td><td>Already removed at 2.2.0: the sentence no longer exists in lib, and a landed, held or unfit tree is left with its reason on the card.</td></tr>
+<tr><td><b>FROM a commit sha</b><br><span class="tag rule">rule</span></td><td>2. FROM a sha</td><td class="num">2</td><td>A sha has no branch name, so a tree cut from one has no parent record and no kind, and nothing can draw where its work lands. It stays.</td></tr>
+<tr><td><b>FROM a ref that does not exist</b><br><span class="tag">zero</span></td><td>3. FROM a ref that does not exist</td><td class="num">0</td><td>zero in the digest stores; one older sighting in queue row 843 (a no-remote project refused the FROM form), which is the same predicate</td></tr>
+<tr><td><b>a dirty tree</b><br><span class="tag">zero</span></td><td>6. a dirty tree</td><td class="num">0</td><td>zero in the digest stores; the rule was removed at 2.10.6 and the running panel is 2.17.0, so a dirty tree is a warning now</td></tr>
+<tr><td><b>a BUDGET refusal</b><br><span class="tag">zero</span></td><td>8. a BUDGET refusal</td><td class="num">0</td><td>zero as a budget refusal; one misread is counted under KIND and grammar (row 933: `BUDGET 5400 agent-worktree-gui` read as a project name)</td></tr>
+</table></div>
+<p class="note">Read the verdict column as <b>fix</b> = a defect in how the line is read or refused, which a change can remove; <b>rule</b> = a decision a person made, which a change must keep and can only refuse earlier and with a remedy.</p>
+<h2 class="sec">4. The 58 records, as the stores wrote them</h2>
+<p>Block is <b>R</b> for the REFUSED list (the reason is stored) and <b>F</b> for the FAILED list (the reason is stored only when the tail says so). A clipped quote is the store's own ellipsis.</p>
+<div class="tbl"><table><tr><th class="num">#</th><th>First seen</th><th>Witnesses</th><th>B</th><th>Class</th><th>Stored line</th></tr>
+<tr><td class="num">1</td><td>2026-12-01 12:36</td><td>#5</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN #923 ai-development-factory: the cut #923 would touch docs/reports/README.md, and the live tree C:/ProjectDevelopment/ai-development-factory/.worktrees/2…</code></td></tr>
+<tr><td class="num">2</td><td>2026-12-01 14:51</td><td>#5</td><td>F</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN ai-development-factory (line 1351 chars): Row 931. Work in docs/reports/README.md. READ RULE: the first run died on a con… &#8212; the tree…</code></td></tr>
+<tr><td class="num">3</td><td>2026-12-01 14:51</td><td>#5</td><td>R</td><td>the row is parked</td><td class="wide"><code>SPAWN IN pr7-carry-the-spec (line 414 chars): task #499 is parked (REVIEWER HAS ANSWERED - WAITING ON US, not on Poore: pictureviewer PR 7 at head 0f14bcd, Poo…</code></td></tr>
+<tr><td class="num">4</td><td>2026-12-01 14:51</td><td>#5</td><td>R</td><td>the row is parked</td><td class="wide"><code>SPAWN IN DMR-39015-turnover (line 295 chars): task #500 is parked (REVIEWER HAS ANSWERED - WAITING ON US, not on Poore: oauth2-multi PR 4 at head c3e74840 (ver…</code></td></tr>
+<tr><td class="num">5</td><td>2026-12-02 00:39</td><td>#5</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN FROM origin/main #860 agent-worktree-gui: the cut #860 would touch public/board/worktrees.js, lib/jobs.js, and the live tree C:/ProjectDevelopment/agent-…</code></td></tr>
+<tr><td class="num">6</td><td>2026-12-02 02:44</td><td>#5</td><td>F</td><td>the campaign key is already filed on another project</td><td class="wide"><code>SPAWN agent-worktree-gui (line 911 chars): Row 727 is the complete brief; read it first. Your tree IS the feature containe… &#8212; #727 is filed…</code></td></tr>
+<tr><td class="num">7</td><td>2026-12-02 05:22</td><td>#5</td><td>R</td><td>KIND missing, or mis-read out of the line</td><td class="wide"><code>SPAWN KIND turnover #955 sales-territory-poc (line 937 chars): the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carrie…</code></td></tr>
+<tr><td class="num">8</td><td>2026-12-02 05:22</td><td>#5</td><td>R</td><td>KIND missing, or mis-read out of the line</td><td class="wide"><code>SPAWN KIND turnover #956 ai-development-factory (line 876 chars): the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN car…</code></td></tr>
+<tr><td class="num">9</td><td>2026-12-02 05:22</td><td>#5</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN FROM main ai-development-factory (line 645 chars): task #956 already has a live run (job b9525bfc on thread wtgui-row-956-read-the-row-s-detai-9fc0e6, ru…</code></td></tr>
+<tr><td class="num">10</td><td>2026-12-02 07:11</td><td>#5</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN IN frontendP1PlanSFirstBuildPhaseNiceGUI-3e39fa (line 806 chars): Row 957, third attempt in this tree, which already holds the plan c…</code></td></tr>
+<tr><td class="num">11</td><td>2026-12-02 09:33</td><td>#5</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN ai-pipeline-factory (line 1524 chars): task #969 already has a live run (job 046fd6ef on thread wtgui-build-one-screenshot-report-13f29b, running) - a se…</code></td></tr>
+<tr><td class="num">12</td><td>2026-12-02 18:27</td><td>#5</td><td>F</td><td>the campaign key is already filed on another project</td><td class="wide"><code>SPAWN oauth2-multi (line 1993 chars): Answer one design question about oauth2-multi, read-only: no code changes, no p… &#8212; refused: the campa…</code></td></tr>
+<tr><td class="num">13</td><td>2026-12-02 23:53</td><td>#5</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN FROM master agent-worktree-gui (line 1029 chars): Fix the campaign key so two assistants cannot collide on one queue row id, and … &#8212; …</code></td></tr>
+<tr><td class="num">14</td><td>2026-12-02 23:53</td><td>#5</td><td>F</td><td>the campaign key is already filed on another project</td><td class="wide"><code>SPAWN picture-viewer-lib (line 493 chars): Recheck IT/picture-viewer-lib PR 12, LOCAL ONLY - nothing pushed, posted or fla… &#8212; refused: the …</code></td></tr>
+<tr><td class="num">15</td><td>2026-12-02 23:53</td><td>#5</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN FROM master agent-worktree-gui (line 502 chars): Fix the campaign key in lib/project-turnover.js so it carries the owning assist… &#8212; m…</code></td></tr>
+<tr><td class="num">16</td><td>2026-12-03 07:49</td><td>#5</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN #891 agent-worktree-gui: the cut #891 would touch docs/tree-kinds.md, lib/assistant.js, lib/assistant/actions.js, lib/assistant/apply.js, lib/cut-refusal…</code></td></tr>
+<tr><td class="num">17</td><td>2026-12-03 07:49</td><td>#5</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN #896 agent-worktree-gui: the cut #896 would touch docs/tree-kinds.md, lib/assistant.js, lib/assistant/actions.js, lib/assistant/apply.js, lib/cut-refusal…</code></td></tr>
+<tr><td class="num">18</td><td>2026-12-03 07:49</td><td>#5</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN agent-worktree-gui (line 629 chars): task #896 already has a live run (job a1a3ccac on thread wtgui-row-896-the-row-token-work-r-11f2d6, running) - a sec…</code></td></tr>
+<tr><td class="num">19</td><td>2026-12-03 09:22</td><td>#5</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN FROM 20261202_0055_frontendRebuildNiceGUICampaignTurnover sales-territory-poc-python (line 704 chars): Read row #981's detail first: …</code></td></tr>
+<tr><td class="num">20</td><td>2026-12-03 13:45</td><td>#5</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN C:/ProjectDevelopment/sales-territory-poc-python/.worktrees/planScreen-be7211 #… (line 1147 chars): A previous run died here on a …</code></td></tr>
+<tr><td class="num">21</td><td>2026-12-03 13:45</td><td>#5</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN C:/ProjectDevelopment/sales-territory-poc-python/.worktrees/planScreen-be7211 #… (line 607 chars): Read row #985's detail before a…</code></td></tr>
+<tr><td class="num">22</td><td>2026-12-03 17:37</td><td>#5</td><td>R</td><td>the row id belongs to another assistant's queue</td><td class="wide"><code>SPAWN oauth2-multi (line 892 chars): task #764 is in Assistant #3's queue, not Assistant #1's - that queue's row #764 names the tree C:/ProjectDevelopment/agen…</code></td></tr>
+<tr><td class="num">23</td><td>2026-12-03 19:09</td><td>#5</td><td>R</td><td>the row id belongs to another assistant's queue</td><td class="wide"><code>SPAWN FROM feature/menu-oauth2-gateway Menu (line 908 chars): task #768 is in Assistant #3's queue, not Assistant #1's - that queue's row #768 names the tree C…</code></td></tr>
+<tr><td class="num">24</td><td>2026-12-03 20:40</td><td>#5</td><td>F</td><td>the campaign key is already filed on another project</td><td class="wide"><code>SPAWN FROM master Menu (line 497 chars): Add .kilo/ to .gitignore on a fresh branch cut from master and open its PR; nev… &#8212; refused: the ca…</code></td></tr>
+<tr><td class="num">25</td><td>2026-12-03 22:25</td><td>#5</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN FROM 20261021_0005_DMR-39015_pictureViewerSso pictureviewer (line 1036 chars): Replace the single config read in PictureViewer's SsoS…</code></td></tr>
+<tr><td class="num">26</td><td>2026-12-04 05:36</td><td>#2</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261203_2253_watchdogAlert… (line 721 chars): Read row #779's detail and the …</code></td></tr>
+<tr><td class="num">27</td><td>2026-12-04 05:36</td><td>#2</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN .worktrees/20261203_2259_KEY-741984_readerSendTails AS readerSendTailsR2 BUDGET… (line 1116 chars): Continue row #925 in this tree…</code></td></tr>
+<tr><td class="num">28</td><td>2026-12-04 05:36</td><td>#2</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN .worktrees/20261203_2259_KEY-741984_readerSendTails AS readerSendTailsR2 BUDGET… (line 1329 chars): Continue row #925 in this tree…</code></td></tr>
+<tr><td class="num">29</td><td>2026-12-04 05:50</td><td>#2</td><td>R</td><td>the ROW rule refused a second tree</td><td class="wide"><code>SPAWN #1017 ai-development-factory: the ROW rule refused to cut a second tree: row #1017 already had the tree C:/ProjectDevelopment/ai-development-factory/.wor…</code></td></tr>
+<tr><td class="num">30</td><td>2026-12-04 05:50</td><td>#2</td><td>R</td><td>a live-tree cap fired</td><td class="wide"><code>SPAWN ROW 928 agent-worktree-gui: the assistant cap fired: the cut #928 would be assistant-3's 4th live tree, and the cap is three live trees per assistant - a…</code></td></tr>
+<tr><td class="num">31</td><td>2026-12-04 10:48</td><td>#2</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0341_KEY-741984_pa… (line 995 chars): Resume this tree, do not redo i…</code></td></tr>
+<tr><td class="num">32</td><td>2026-12-04 10:55</td><td>#2</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN agent-worktree-gui (line 506 chars): ROW #947 already has a live run (job a194981e on thread wtgui-read-row-947-s-detail-a-fold-795ece, running) - a seco…</code></td></tr>
+<tr><td class="num">33</td><td>2026-12-04 12:24</td><td>#2</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN IN #939 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0518_KEY-741984_ow…: task #939 already has a live run (job 40c0aca3 on thread wtgui-…</code></td></tr>
+<tr><td class="num">34</td><td>2026-12-04 12:24</td><td>#2</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN IN #946 C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0518_KEY-741984_pa…: task #946 already has a live run (job 416fdbb5 on thread wtgui-…</code></td></tr>
+<tr><td class="num">35</td><td>2026-12-04 14:06</td><td>#2</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0827_KEY-741984_re… (line 711 chars): Resume this tree, do not redo i…</code></td></tr>
+<tr><td class="num">36</td><td>2026-12-04 14:20</td><td>#2</td><td>R</td><td>the ROW rule refused a second tree</td><td class="wide"><code>SPAWN ROW 935 agent-worktree-gui: the ROW rule refused to cut a second tree: row #935 already had the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/…</code></td></tr>
+<tr><td class="num">37</td><td>2026-12-06 20:21</td><td>#3, #5</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewContrast-8c12a2 KIND … (line 1290 chars): Read queue row #983 first; its…</code></td></tr>
+<tr><td class="num">38</td><td>2026-12-06 20:22</td><td>#3</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewContrast-8c12a2 KIND … (line 988 chars): The previous run died of inacti…</code></td></tr>
+<tr><td class="num">39</td><td>2026-12-06 20:29</td><td>#3</td><td>R</td><td>a live-tree cap fired</td><td class="wide"><code>SPAWN #1009 agent-worktree-gui: the assistant cap fired: the cut #1009 would be assistant-3's 5th live tree, and the cap is 4 live trees per assistant - assist…</code></td></tr>
+<tr><td class="num">40</td><td>2026-12-06 22:18</td><td>#2, #3, #5</td><td>F</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN n8n-jlr (line 1430 chars): Re-issues row 1039 after run run_309934205a22409993d37ee97df2d4e2 died at 22:13… &#8212; the tree C:/ProjectDeve…</code></td></tr>
+<tr><td class="num">41</td><td>2026-12-07 18:22</td><td>#3, #5</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN agent-worktree-gui (line 384 chars): task #1020 already has a live run (job db628a23 on thread wtgui-read-row-1020-first-its-deta-85495a, running) - a se…</code></td></tr>
+<tr><td class="num">42</td><td>2026-12-07 18:32</td><td>#3, #5</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN agent-worktree-gui (line 354 chars): Read row #1021 first; its detail names the failing turn and the three candidate… &#8212; refused: the …</code></td></tr>
+<tr><td class="num">43</td><td>2026-12-07 20:06</td><td>#1, #2, #5</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiPr4ImplementConfidentF… (line 756 chars): Push only, change no …</code></td></tr>
+<tr><td class="num">44</td><td>2026-12-07 20:06</td><td>#1, #2, #5</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiPr4ImplementConfidentF… (line 934 chars): Push only. The launch…</code></td></tr>
+<tr><td class="num">45</td><td>2026-12-07 20:58</td><td>#1, #2, #3, #5</td><td>F</td><td>the project is recorded with no commits (unborn HEAD)</td><td class="wide"><code>SPAWN FROM wtgui/replitDropIn-48bbc4 poc-guidelines (line 2337 chars): Row 1050's full brief. Read replit-drop-in/ on this branch (ten file…</code></td></tr>
+<tr><td class="num">46</td><td>2026-12-07 20:58</td><td>#1, #2, #3, #5</td><td>F</td><td>the project is recorded with no commits (unborn HEAD)</td><td class="wide"><code>SPAWN FROM wtgui/replitDropIn-48bbc4 poc-guidelines (line 2313 chars): Row 1050's full brief. Read replit-drop-in/ on this branch (ten file…</code></td></tr>
+<tr><td class="num">47</td><td>2026-12-07 21:01</td><td>#2, #3, #5</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiOneOrganisedHtmlEvery-… (line 679 chars): Push one branch, chan…</code></td></tr>
+<tr><td class="num">48</td><td>2026-12-07 21:07</td><td>#1, #2, #3</td><td>F</td><td>the project is recorded with no commits (unborn HEAD)</td><td class="wide"><code>SPAWN poc-guidelines (line 2472 chars): Row 1050's full brief. This tree is a fresh cut from main; replit-drop-in/ shou… &#8212; poc-guidelines h…</code></td></tr>
+<tr><td class="num">49</td><td>2026-12-07 21:28</td><td>#1, #2, #3</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiOneOrganisedHtmlEvery-… (line 524 chars): Push one branch. wtgu…</code></td></tr>
+<tr><td class="num">50</td><td>2026-12-07 23:02</td><td>#1, #5</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 673 chars): Copy only, delete nothing. From HEAD in this tr…</code></td></tr>
+<tr><td class="num">51</td><td>2026-12-07 23:02</td><td>#1, #5</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 957 chars): Two jobs, and one thing you must not do. (A) Co…</code></td></tr>
+<tr><td class="num">52</td><td>2026-12-08 18:36</td><td>#1, #2</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 1444 chars): Build one plain-text inventory of the oauth2-m…</code></td></tr>
+<tr><td class="num">53</td><td>2026-12-08 18:42</td><td>#1, #2</td><td>F</td><td>the panel recorded the line and no usable reason</td><td class="wide"><code>SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 989 chars): Inventory the oauth2-multi gateway Property Man…</code></td></tr>
+<tr><td class="num">54</td><td>2026-12-08 20:23</td><td>#1</td><td>R</td><td>the target tree or row already has a live run</td><td class="wide"><code>SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 1065 chars): ROW #817 already has a live run (job 91e64ba4 on thread wtgui-comp…</code></td></tr>
+<tr><td class="num">55</td><td>2026-12-08 21:13</td><td>#1, #2, #3, #5</td><td>F</td><td>the IN tree path swallowed what followed it</td><td class="wide"><code>SPAWN IN C:/ProjectDevelopment/pictureviewer/.worktrees/pr7-carry-the-spec KIND implemen… (line 857 chars): Read git status and git log -3 …</code></td></tr>
+<tr><td class="num">56</td><td>2026-12-08 22:59</td><td>#3</td><td>F</td><td>FROM a commit sha</td><td class="wide"><code>SPAWN FROM 0be4707 pictureviewer (line 880 chars): Review the PictureViewer change that is about to land, and nothing else. Diff o… &#8212; `SPAW…</code></td></tr>
+<tr><td class="num">57</td><td>2026-12-08 22:59</td><td>#3</td><td>F</td><td>FROM a commit sha</td><td class="wide"><code>SPAWN FROM 36528f9 oauth2-multi (line 983 chars): Review tonight's oauth2-multi change, and nothing else. Diff ea52569..36528f9 w… &#8212; `SPAWN…</code></td></tr>
+<tr><td class="num">58</td><td>2026-12-09 00:41</td><td>#1</td><td>R</td><td>a live-tree cap fired</td><td class="wide"><code>SPAWN #842 oauth2-multi: the assistant cap fired: the cut #842 would be assistant-1's 5th live tree, and the cap is 4 live trees per assistant - assistant-1 al…</code></td></tr>
+</table></div>
+<h2 class="sec">5. Verbatim examples, two or three per class</h2>
+<h3>the target tree or row already has a live run <span class="tag rule">rule</span> <span class="count">14 records</span></h3>
+<p>Two workers in one tree edit the same files. This is the board's one-worker rule and it stays; what can change is when it is decided and that the job is linked at the cut.</p>
+<div class="q"><div class="v"><code>task #956 already has a live run (job b9525bfc on thread wtgui-row-956-read-the-row-s-detai-9fc0e6, ru...</code></div><div class="s">digest, Assistant #5, 2026-12-02 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>the cut #923 would touch docs/reports/README.md, and the live tree C:/ProjectDevelopment/ai-development-factory/.worktrees/2...</code></div><div class="s">digest, Assistant #5, 2026-12-01 &#183; clipped by the store; the lane half of the same rule</div></div>
+<div class="q"><div class="v"><code>ROW #928 already has a live run (job 96c46909 on thread wtgui-read-row-928-s-detail-first-93185b, running)</code></div><div class="s">quoted in full in queue row 926, Assistant #3, 2026-12-04 &#183; full sentence</div></div>
+<h3>the IN tree path swallowed what followed it <span class="tag fix">fix</span> <span class="count">11 records</span></h3>
+<p>A marker, a row id or a relative path after the IN path is read into the directory; the line parses, so nothing refuses early, and the cut fails later as a missing tree.</p>
+<div class="q"><div class="v"><code>SPAWN IN C:/ProjectDevelopment/sales-territory-poc-python/.worktrees/planScreen-be7211 #... (line 1147 chars)</code></div><div class="s">digest, Assistant #5, 2026-12-03 &#183; the line's own head, as the store printed it</div></div>
+<div class="q"><div class="v"><code>SPAWN IN EPHEMERAL C:/ProjectDevelopment/oauth2-multi/.worktrees/oauth2MultiPr4ImplementConfidentF... (line 756 chars)</code></div><div class="s">digest, Assistants #1, #2 and #5, 2026-12-07 &#183; EPHEMERAL after IN, which the grammar puts directly after SPAWN</div></div>
+<div class="q"><div class="v"><code>SPAWN IN .worktrees/20261203_2259_KEY-741984_readerSendTails AS readerSendTailsR2 BUDGET... (line 1116 chars)</code></div><div class="s">digest, Assistant #2, 2026-12-04 &#183; a relative path plus two markers after it</div></div>
+<h3>the panel recorded the line and no usable reason <span class="tag fix">fix</span> <span class="count">13 records</span></h3>
+<p>12 of these 13 carry nothing at all and the 13th is clipped to `refused: the`. The store that would name the field is not on the running build.</p>
+<div class="q"><div class="v"><code>SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 673 chars): Copy only, delete nothing. From HEAD in this tr...</code></div><div class="s">digest, Assistants #1 and #5, 2026-12-07 &#183; no reason anywhere in the block</div></div>
+<div class="q"><div class="v"><code>SPAWN IN C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261204_0341_KEY-741984_pa... (line 995 chars): Resume this tree, do not redo i...</code></div><div class="s">digest, Assistant #2, 2026-12-04 &#183; no reason anywhere in the block</div></div>
+<div class="q"><div class="v"><code>SPAWN FROM 20260710_1338_DMR-39015_authorizationCodeFlowPCKE oauth2-multi (line 1444 chars): Build one plain-text inventory of the oauth2-m...</code></div><div class="s">digest, Assistants #1 and #2, 2026-12-08 &#183; no reason anywhere in the block</div></div>
+<h3>the campaign key is already filed on another project <span class="tag rule">rule</span> <span class="count">4 records</span></h3>
+<p>One campaign belongs to one project, so two rows of one number cannot share a container. It stays.</p>
+<div class="q"><div class="v"><code>refused: the campaign <code>task 886</code> is already filed on project ai-development-factory (branch 20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals) - one campaign belongs to one project, so nothing was cut</code></div><div class="s">quoted in queue rows 898 and 899, Assistant #3, 2026-12-03 &#183; full sentence</div></div>
+<div class="q"><div class="v"><code>#727 is filed...</code></div><div class="s">digest, Assistant #5, 2026-12-02 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>refused: the campa...</code></div><div class="s">digest, Assistant #5, 2026-12-02 &#183; clipped by the store</div></div>
+<h3>a live-tree cap fired <span class="tag rule">rule</span> <span class="count">3 records</span></h3>
+<p>The reader's own number, read on every cut since 2.3.0. It stays; a queued row waits behind it.</p>
+<div class="q"><div class="v"><code>the assistant cap fired: the cut #842 would be assistant-1's 5th live tree, and the cap is 4 live trees per assistant</code></div><div class="s">quoted in full by job 2c3b6ca6, Assistant #1, 2026-12-09 &#183; full sentence</div></div>
+<div class="q"><div class="v"><code>the assistant cap fired: the cut #928 would be assistant-3's 4th live tree, and the cap is three live trees per assistant - a...</code></div><div class="s">digest, Assistant #2, 2026-12-04 &#183; clipped by the store; the number was still compiled in at three</div></div>
+<h3>the project is recorded with no commits (unborn HEAD) <span class="tag fix">fix</span> <span class="count">3 records</span></h3>
+<p>A stale project-record bit, not a repository fact: the repo at C:/ProjectDevelopment/poc-guidelines has main at b1715da, and the record still says unborn.</p>
+<div class="q"><div class="v"><code>poc-guidelines has no commits yet (unborn HEAD), so a worktree cannot be created there - make an initial commit first.</code></div><div class="s">the sentence the refusal uses, lib/features/spawn.js:80 &#183; full sentence</div></div>
+<div class="q"><div class="v"><code>the panel refuses with poc-guidelines' unborn HEAD after two FROM wtgui/replitDropIn-48bbc4 attempts and one fresh cut from main</code></div><div class="s">queue row 1053, Assistant #3, 2026-12-08 &#183; full sentence</div></div>
+<div class="q"><div class="v"><code>The repo at C:/ProjectDevelopment/poc-guidelines is not unborn: main b1715da</code></div><div class="s">queue row 1053, Assistant #3, 2026-12-08 &#183; the measurement that calls the record stale</div></div>
+<h3>the row is parked <span class="tag rule">rule</span> <span class="count">2 records</span></h3>
+<p>A park is a hold, and a SPAWN is not the thing that releases it. It stays.</p>
+<div class="q"><div class="v"><code>task #499 is parked (REVIEWER HAS ANSWERED - WAITING ON US, not on Poore: pictureviewer PR 7 at head 0f14bcd, Poo...</code></div><div class="s">digest, Assistant #5, 2026-12-01 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>task #500 is parked (REVIEWER HAS ANSWERED - WAITING ON US, not on Poore: oauth2-multi PR 4 at head c3e74840 (ver...</code></div><div class="s">digest, Assistant #5, 2026-12-01 &#183; clipped by the store</div></div>
+<h3>KIND missing, or mis-read out of the line <span class="tag fix">fix</span> <span class="count">2 records</span></h3>
+<p>The 1.216 to 1.233 parser read KIND once at the head, so a line that stated it was refused as stating none; fixed at 1.233.0, and the probe below reads one of those exact lines correctly.</p>
+<div class="q"><div class="v"><code>the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carrie...</code></div><div class="s">digest, Assistant #5, 2026-12-02, on the line SPAWN KIND turnover #955 sales-territory-poc &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN car...</code></div><div class="s">digest, Assistant #5, 2026-12-02, on the line SPAWN KIND turnover #956 ai-development-factory &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut - every SPAWN carries <code>KIND research</code>, <code>KIND implementation</code> or <code>KIND turnover</code></code></div><div class="s">lib/branch-kind.js:293 &#183; full sentence</div></div>
+<h3>the row id belongs to another assistant's queue <span class="tag fix">fix</span> <span class="count">2 records</span></h3>
+<p>Ids repeat across queues. This is the class the campaign key now carries the assistant for, and the one the ROW token was added to work around.</p>
+<div class="q"><div class="v"><code>task #764 is in Assistant #3's queue, not Assistant #1's - that queue's row #764 names the tree C:/ProjectDevelopment/agen...</code></div><div class="s">digest, Assistant #5, 2026-12-03 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>task #768 is in Assistant #3's queue, not Assistant #1's - that queue's row #768 names the tree C...</code></div><div class="s">digest, Assistant #5, 2026-12-03 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>ids 764 through 767 are held by Assistant #3 and #4 as well, so a SPAWN naming any of them is refused as foreign</code></div><div class="s">queue rows 764 to 766, Assistant #1, 2026-12-03 &#183; full sentence</div></div>
+<h3>the ROW rule refused a second tree <span class="tag fix">fix</span> <span class="count">2 records</span></h3>
+<p>Already removed at 2.2.0: the sentence no longer exists in lib, and a landed, held or unfit tree is left with its reason on the card.</p>
+<div class="q"><div class="v"><code>the ROW rule refused to cut a second tree: row #1017 already had the tree C:/ProjectDevelopment/ai-development-factory/.wor...</code></div><div class="s">digest, Assistant #2, 2026-12-04 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>the ROW rule refused to cut a second tree: row #935 already had the tree C:/ProjectDevelopment/agent-worktree-gui/.worktrees/...</code></div><div class="s">digest, Assistant #2, 2026-12-04 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code>the ROW rule refused to cut a second tree: row #(unnamed) already had the tree ...</code></div><div class="s">the sentence as it stood at v2.1.0, lib/spawn-reuse.js:152; the rule is gone at 2.2.0 &#183; full sentence</div></div>
+<h3>FROM a commit sha <span class="tag rule">rule</span> <span class="count">2 records</span></h3>
+<p>A sha has no branch name, so a tree cut from one has no parent record and no kind, and nothing can draw where its work lands. It stays.</p>
+<div class="q"><div class="v"><code><code>SPAWN FROM 0be4707</code> names a commit, not a branch - a sha has no branch name, so the new tree would ...</code></div><div class="s">digest, Assistant #3, 2026-12-08 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code><code>SPAWN FROM 36528f9</code> names a commit, not a branch ...</code></div><div class="s">digest, Assistant #3, 2026-12-08 &#183; clipped by the store</div></div>
+<div class="q"><div class="v"><code><code>SPAWN FROM 0be4707</code> names a commit, not a branch - a sha has no branch name, so the new tree would have no parent record and no kind. Name the BRANCH instead (<code>SPAWN FROM &lt;branch&gt; KIND &lt;kind&gt;</code>), or the REMOTE that carries it (<code>SPAWN FROM origin/&lt;branch&gt; KIND &lt;kind&gt;</code>)</code></div><div class="s">lib/jobs.js:2315 &#183; full sentence</div></div>
+<h2 class="sec">6. Which class a fix removes, and which rule stays</h2>
+<h3>The class a fix removes: the IN path swallows what follows it (11)</h3>
+<p>Every record in this class is one shape: something followed the tree path on an <code>IN</code> line. The parser reads everything up to the pipe as the directory, so the line parses cleanly and the failure is a tree that does not exist. This is measured on this tree's parser, not inferred:</p>
+<div class="tbl"><table><tr><th>Line shape</th><th>What the parser returns (2.17.2)</th><th>Defect</th></tr>
+<tr><td class="wide"><code>SPAWN IN &lt;path&gt; KIND turnover | brief</code></td><td>target reads <code>C:/.../t1 KIND turnover</code>, kind null</td><td>the marker is inside the directory</td></tr>
+<tr><td class="wide"><code>SPAWN IN &lt;path&gt; #985 | brief</code></td><td>target reads <code>C:/.../t1 #985</code></td><td>the row id is inside the directory</td></tr>
+<tr><td class="wide"><code>SPAWN IN &lt;path&gt; #985 KIND turnover | brief</code></td><td>target reads <code>C:/.../t1 #985 KIND turnover</code></td><td>both are inside the directory</td></tr>
+<tr><td class="wide"><code>SPAWN IN .worktrees/t1 AS readerSendTailsR2 BUDGET 1800 | brief</code></td><td>target reads <code>.worktrees/t1 AS readerSendTailsR2 BUDGET 1800</code></td><td>relative path plus two markers</td></tr>
+<tr><td class="wide"><code>SPAWN IN EPHEMERAL &lt;path&gt; | brief</code></td><td>target reads <code>EPHEMERAL C:/.../t1</code>, ephemeral false</td><td>EPHEMERAL is in the directory and the flag is not set</td></tr>
+<tr><td class="wide"><code>SPAWN KIND turnover #955 sales-territory-poc | brief</code></td><td>kind turnover, taskId 955</td><td>this one now parses correctly</td></tr>
+<tr><td class="wide"><code>SPAWN AS spawnRowTokenR2 KIND turnover FROM origin/main #891 agent-worktree-gui | brief</code></td><td>kind turnover, taskId 891</td><td>the AS-before-KIND shape is fixed at 1.233.0</td></tr>
+<tr><td class="wide"><code>SPAWN FROM 0be4707 pictureviewer | brief</code></td><td>kind null, from 0be4707</td><td>parses; refused later by the sha rule</td></tr>
+<tr><td class="wide"><code>SPAWN FROM wtgui/replitDropIn-48bbc4 poc-guidelines | brief</code></td><td>kind null, from wtgui/replitDropIn-48bbc4</td><td>parses; refused later by the unborn record</td></tr>
+</table></div>
+<p>Two changes remove it as a silent failure. Read the markers off the tail of the IN target instead of into the directory, which makes 7 of these 11 legal lines; and resolve a relative <code>.worktrees/&lt;dir&gt;</code> against the project the line names, which is the shortest spelling a writer reaches for. For the 4 EPHEMERAL records, which put a word where the grammar does not allow it, the same predicate refuses by name in the turn the line is written, with the order in the remedy, instead of failing later as a missing tree.</p>
+<h3>The rule that stays: one worker per tree and per row (14)</h3>
+<p>This is not a defect in the line. Two runs in one tree edit the same files, and the board's whole purpose is to stop that. It is a person's rule, and the fix direction is not to loosen it but to decide it earlier and to link a job at the cut rather than at the harvest (measured on row 926: a row could read queued while its job was already alive, so the next turn's line was refused by a rule that was right).</p>
+<p>Its named siblings are the same kind of thing: the cap (3), the campaign key (4), the sha rule (2), the parked row (2). Each is a decision, each is refused with a name and a remedy, and none should be removed.</p>
+<p><b>Already removed by fix, measured in the corpus:</b> the KIND mis-read (2) is fixed at 1.233.0 and the probe reads the exact refused shape correctly today; the ROW reuse rule (2) no longer exists in <code>lib</code>; the dirty-tree rule is a warning since 2.10.6.</p>
+<h2 class="sec">7. The classes that are not there, and why</h2><ul>
+<li><b>FROM a ref that does not exist:</b> zero in the digest stores. The predicate is <code>lib/jobs.js:2305</code> and it is real: queue row 843 measured it on 2026-12-01 ("the SPAWN FROM form is refused in this no-remote project at 777 and 153 chars, while SPAWN IN into a hand-cut tree starts normally"). The stores kept no line of it.</li>
+<li><b>A dirty tree:</b> zero in the digest stores. The rule was a refusal until 2.10.6; the sentence was "the worktree &lt;path&gt; cannot take a new worker: N uncommitted files (nobody has committed them, and a worker's first add would sweep them up)" (v2.10.5 <code>lib/spawn-check.js:896</code>). Sightings survive in queue rows 925 (two files), 935 (seven modified files and no commit) and 998 (twenty-six files), all from before the change. On 2.17.0 a dirty tree warns and the cut proceeds.</li>
+<li><b>A BUDGET refusal:</b> zero as a budget decision. The one BUDGET failure measured was a grammar slip, counted by row 933: <code>BUDGET 5400</code> written after <code>ROW</code> was read as the project name, so the line was refused as <code>unknown project</code>. That is the IN-path class's cousin, not a budget rule.</li>
+<li><b>A line never parsed:</b> zero with a parser reason. The path is instrumented (<code>lib/assistant/actions.js:484</code> records an unparsed line with a reason, and <code>lib/assistant/apply.js:569</code> journals it), but no store the panel keeps today held one. What the stores do hold is 25 lines the panel accepted and could not explain, which is the same blind spot from the other side.</li></ul>
+<h2 class="sec">8. The audit gap, in numbers</h2>
+<p>The FAILED block is the one list the board shows a writer, and it renders the audit entry's <code>showed</code> field, or the words "the store holds no change" when there is none (<code>lib/assistant/briefing.js:247</code>). Of the 35 FAILED records here, <b>25</b> print the line and nothing else: no field, no reason, no remedy.</p>
+<p>The store built to name the field is <code>lib/assistant/command-audit.js</code> (one entry per line with <code>state</code> refused or MISSING and the <code>field</code> that disagreed). It is not in the v2.17.0 tag the panel booted from, and <code>state/command-audit.json</code> does not exist, so every line in this section was judged by the older journal read.</p>
+<p>This is the class a fix removes most cheaply per line: a reason on the record costs a field on a line the panel already writes, and it is the difference between a writer learning and a writer re-issuing blind.</p>
+<h2 class="sec">9. Next directions</h2><ol>
+<li><b>Refuse the IN target at parse time.</b> One predicate (more than one token after a path on an IN line) plus a remedy sentence; it removes 11 records and the silent-missing-tree shape behind the reasonless ones.</li>
+<li><b>Turn the audit store on and backfill the reason.</b> Then the FAILED block names the field for every line, and the 25 reasonless records stop being possible.</li>
+<li><b>Leave the one-worker rule alone; decide it earlier.</b> The 14 records are the rule working, and the only defect measured inside them is the link written at the harvest instead of at the cut (row 926).</li></ol>
+<h2 class="sec">Appendix A. The predicate behind each class</h2>
+<div class="tbl"><table><tr><th>Class</th><th>Where it is decided</th><th>Code</th><th>Predicate</th><th>When</th></tr>
+<tr><td>1. row id in another queue</td><td><code>lib/spawn-check.js:228</code></td><td><code>task-foreign</code></td><td>rowRefusal reads the id against the asking assistant's queue only</td><td>before any cut</td></tr>
+<tr><td>1. row id in two other queues</td><td><code>lib/spawn-check.js:216</code></td><td><code>task-foreign</code></td><td>the ambiguity itself is the refusal, and both queues are named</td><td>before any cut</td></tr>
+<tr><td>2. FROM a sha</td><td><code>lib/jobs.js:2312</code></td><td><code>from-commit</code></td><td>a 7 to 40 hex word is refused unless the call is a pipeline cut</td><td>before any cut</td></tr>
+<tr><td>3. FROM a ref that is not there</td><td><code>lib/jobs.js:2305</code></td><td><code>from-missing</code></td><td>rev-parse --verify fails, so there is nothing to cut from</td><td>before any cut</td></tr>
+<tr><td>4. no KIND</td><td><code>lib/branch-kind.js:293</code></td><td><code>kind-missing</code></td><td>the spec carries no kind after readMarkers</td><td>before any cut</td></tr>
+<tr><td>4. implementation at the root</td><td><code>lib/branch-kind.js:336</code></td><td><code>implementation-at-root</code></td><td>KIND implementation with no FROM, at the project root</td><td>before any cut</td></tr>
+<tr><td>4. a standing tree keeps its kind</td><td><code>lib/assistant.js:2432</code></td><td><code>kind-mismatch</code></td><td>the tree's recorded kind differs from the line's</td><td>before any cut</td></tr>
+<tr><td>5. the row has a live run</td><td><code>lib/spawn-check.js:264</code></td><td><code>task-live</code></td><td>liveRowHolders / liveRunOfRow finds a live job on the row</td><td>before any cut</td></tr>
+<tr><td>5. the tree has a live run</td><td><code>lib/spawn-check.js:373</code></td><td><code>tree_busy</code></td><td>liveJobsInTree finds a live run whose cwd is that tree</td><td>before any cut</td></tr>
+<tr><td>5. the tree holds the files the cut would touch</td><td><code>lib/spawn-check.js:633</code></td><td><code>liveTreeHolders</code></td><td>a live tree's claimed files intersect the cut's files</td><td>before any cut</td></tr>
+<tr><td>6. the tree trails main</td><td><code>lib/spawn-check.js:898</code></td><td><code>tree_stale</code></td><td>behind &gt; TRIVIAL_BEHIND; a dirty tree alone is a warning since 2.10.6</td><td>before any cut</td></tr>
+<tr><td>7. the tree path resolves to nothing, or to several</td><td><code>lib/spawn-target.js:172</code></td><td><code>ambiguous / missing</code></td><td>the asked token matches 0 or 2+ live worktrees</td><td>before any cut</td></tr>
+<tr><td>7. unknown project</td><td><code>lib/assistant.js:2325</code></td><td><code>project-unknown</code></td><td>the name in the target slot is not a known project</td><td>before any cut</td></tr>
+<tr><td>7. unborn HEAD</td><td><code>lib/features/spawn.js:80</code></td><td><code>unborn</code></td><td>the project record's empty bit is set</td><td>before any cut</td></tr>
+<tr><td>8. assistant cap</td><td><code>lib/spawn-check.js:822</code></td><td><code>tree_cap_assistant</code></td><td>live trees held by that assistant &gt;= the Settings number</td><td>before any cut</td></tr>
+<tr><td>8. branch cap</td><td><code>lib/spawn-check.js:804</code></td><td><code>tree_cap_branch</code></td><td>live child trees of one turnover branch &gt;= the Settings number</td><td>before any cut</td></tr>
+<tr><td>10. campaign key filed elsewhere</td><td><code>lib/features/spawn.js:507</code></td><td><code>campaign</code></td><td>turnoverKeyOwner finds the key on another project</td><td>before any cut</td></tr>
+<tr><td>10. a landed branch is not a container</td><td><code>lib/jobs.js:3193</code></td><td><code>turnover-landed</code></td><td>a KIND turnover cut whose container has landed</td><td>before any cut</td></tr>
+<tr><td>10. the row is parked</td><td><code>lib/spawn-check.js:253</code></td><td><code>task-parked</code></td><td>the row's state is parked</td><td>before any cut</td></tr>
+<tr><td>10. the ROW rule refused a second tree</td><td><code>v2.1.0 lib/spawn-reuse.js:152</code></td><td><code>reuse_row_*</code></td><td>removed at 2.2.0 (fee9bfb0)</td><td>before any cut</td></tr>
+<tr><td>9. a line the parser could not read</td><td><code>lib/assistant/actions.js:484</code></td><td><code>unparsed</code></td><td>the line is recorded in unparsed with a reason; no store kept one</td><td>at parse time</td></tr>
+</table></div>
+<h2 class="sec">Appendix B. Provenance</h2>
+<ul>
+<li>Corpus file: <code>docs/reports/spawn-refusals-corpus-2026-12-09.json</code>, 58 records, sha256 <code>ca3b888b80085f5bad46bf57bdd05a1daa8ef745d7097f12d4b25d7e353e6e56</code>.</li>
+<li>Extraction: read each <code>digest.jsonl</code> line, keep the <code>- </code> lines under the two block headers, strip the relative age prefix, dedupe on the remaining text, keep the earliest sighting and every witness.</li>
+<li>Counts in this page are computed from the corpus at render time and asserted to sum to 58 (the generator fails rather than print a wrong total).</li>
+<li>The parse probe ran on this tree at 2.17.2 with <code>parseActions</code> from <code>lib/assistant/actions.js</code>; it parsed lines only and cut nothing.</li>
+<li>The page is one file: inline CSS, no script, no network, a Content-Security-Policy of <code>default-src 'none'</code>.</li>
+</ul>
+<footer>Read 2026-12-09T00:55Z. Panel 2.17.0 (eee535d11aa7, booted 2026-12-08T22:04:04Z). This page is frozen at those versions; a later panel is a new measurement.</footer>
+</div></body></html>

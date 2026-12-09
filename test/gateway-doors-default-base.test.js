@@ -63,10 +63,18 @@ const DOORS = [
     n: 5,
     name: "quiet reaper (runProbe, the sweep and its 404 decision)",
     file: "lib/jobs.js",
-    ok: (src) =>
-      /this\.doorFor\(j\)\.url/.test(bodyOf(src, "async runProbe(j) {")) &&
-      bodyOf(src, "async sweepOrphanedRuns(now = Date.now()) {").includes("this.runProbe(j)") &&
-      bodyOf(src, "async decideRestoredRun(j, { pointers = null } = {}) {").includes("p.known === false"),
+    // The invite is still the resolver: `runProbe` names `this.doorFor(j)` once and reads `door.url` / `this.headersOf(door)`
+    // from it, because the 404 it reads now has to say WHICH profile's prefix refused (queue row 1030). A door that fell
+    // back to `api.url` would name neither.
+    ok: (src) => {
+      const body = bodyOf(src, "async runProbe(j) {");
+      return (
+        /this\.doorFor\(j\)/.test(body) &&
+        /\$\{door\.url\}\/v1\/runs\/\$\{j\.runId\}/.test(body) &&
+        bodyOf(src, "async sweepOrphanedRuns(now = Date.now()) {").includes("this.runProbe(j)") &&
+        bodyOf(src, "async decideRestoredRun(j, { pointers = null } = {}) {").includes("p.known === false")
+      );
+    },
   },
   {
     n: 6,

@@ -285,6 +285,15 @@ function gatewayProfileChipHtml(turn) {
     return ` <span class="turn-origin gateway-chip is-refused mono" data-gateway-profile="${esc(name)}" data-gateway-refused="${esc(code)}" title="${esc(title)}">refused ${esc(name)}</span>`;
   }
   const base = String((turn && turn.gatewayBase) || "").trim();
+  // PARKED ON AN UNSERVED PROFILE (queue row 1030): the gateway stopped serving the profile, so every request for the
+  // run meets the prefix's 404 and the card is held, not ended. The chip says PARKED in the same slot the profile chip
+  // already occupies, so a reader never has to read "running" and wonder why nothing moves.
+  const hold = turn && turn.profileHold && typeof turn.profileHold === "object" ? turn.profileHold : null;
+  if (hold && String(hold.value || "").trim() === name) {
+    const at = String(hold.base || base || "").trim();
+    const title = `the gateway no longer serves profile "${name}" (${String(hold.code || "profile_unknown")}) - this run is PARKED at ${at || "its own base"}, not ended, and it resumes on its own when the profile is served again`;
+    return ` <span class="turn-origin gateway-chip is-held mono" data-gateway-profile="${esc(name)}" data-gateway-held="1"${at ? ` data-gateway-base="${esc(at)}"` : ""} title="${esc(title)}">parked ${esc(name)}</span>`;
+  }
   const title = `this turn is served by the Hermes gateway profile "${name}"${base ? ` at ${base}` : ""} - that profile has its own config, skills, memory and sessions`;
   return ` <span class="turn-origin gateway-chip mono" data-gateway-profile="${esc(name)}"${base ? ` data-gateway-base="${esc(base)}"` : ""} title="${esc(title)}">profile ${esc(name)}</span>`;
 }

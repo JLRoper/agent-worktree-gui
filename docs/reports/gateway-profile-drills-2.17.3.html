@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A profile's failures refuse by name, and a run whose profile goes away parks instead of dying (row 1030)</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#8b949e; --accent:#7ee787; --bad:#ff7b72; --violet:#d2a8ff; --amber:#e3b341; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1060px; margin:0 auto; padding:36px 24px 80px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:15px; margin:22px 0 8px; color:var(--violet); }
+  p, li { color:#c9d1d9; }
+  .meta { color:var(--dim); font-size:13px; margin-bottom:22px; }
+  .meta code { color:#c9d1d9; }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:13px; }
+  code { background:#1f242c; padding:1px 5px; border-radius:4px; color:#e6edf3; }
+  pre { background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; white-space:pre-wrap; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 4px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:8px 10px; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:12px 0; }
+  .note { border-left:3px solid var(--violet); padding:2px 0 2px 12px; color:#c9d1d9; margin:12px 0; }
+  .verdict { display:inline-block; border-radius:999px; padding:1px 9px; font-size:12px; font-weight:600; }
+  .in { background:#12261a; color:var(--accent); }
+  .hold { background:#2a2410; color:var(--amber); }
+  ul { padding-left:20px; }
+</style></head>
+<body><main>
+<h1>A profile's failures refuse by name, and a run whose profile goes away parks instead of dying</h1>
+<div class="meta">Queue row 1030 &middot; the tree that lands as version <code>2.17.3</code>, measured on 2026-12-08 (UTC-5) above
+<code>2.17.2</code> at <code>cba5324a</code> &middot; drill script <code>tools/drill-gateway-profiles.mjs</code>, gate
+<code>test/gateway-profile-drills.test.js</code>. The live half was asked of this box's gateway (<code>127.0.0.1:8642</code>,
+pid 1884, served profiles <code>default</code> and <code>intelligent-automation</code>) and this box's panel
+(<code>127.0.0.1:7331</code>). This page is frozen at 2.17.3; a later main is a new report.</div>
+
+<h2>The result in one line</h2>
+<p><span class="verdict in">9/9 drills passed</span> The two refusals this build can reach refuse by name on the live box
+today (<code>401 key</code> for the keyless <code>intelligent-automation</code>, <code>404 profile_unknown</code> for a name
+the gateway does not serve), a run whose profile is removed from the served set mid-run now <strong>parks with a hold that
+names the profile and stays live</strong> instead of being settled as a gateway restart, and the host-restart path parks
+every live run with the gateway-restarted reason while each card still names its own profile.</p>
+
+<h2>The nine drills, each named on the row</h2>
+<table>
+  <tr><th style="width:24%">Drill</th><th>What it proves</th><th style="width:34%">Evidence from the run</th></tr>
+  <tr><td><code>refusal-401-key</code></td>
+      <td>A served profile whose own <code>.env</code> carries no <code>API_SERVER_KEY</code> refuses a run by name
+          (401 <code>key</code>), settles the card <code>failed</code>/<code>refused</code> with a null base, and sends not
+          one <code>POST /v1/runs</code>.</td>
+      <td><code>refused 401 key, card failed/refused, 0 POST /v1/runs</code></td></tr>
+  <tr><td><code>refusal-404-profile_unknown</code></td>
+      <td>An unserved name refuses by name (404 <code>profile_unknown</code>) and no base is built from the string: zero
+          requests under its prefix, zero POSTs.</td>
+      <td><code>refused 404 profile_unknown, 0 request(s) under its prefix, 0 POST</code></td></tr>
+  <tr><td><code>profile-removed-mid-run</code></td>
+      <td>The served set loses the profile while the run is live. Poll and sweep read the prefix's 404 body and leave the
+          card LIVE with <code>profileHold {kind:"profile", value:&lt;name&gt;, code:"profile_unknown", base}</code>. The
+          stall reaper stands down. The served set publishing the name again releases the hold, the run is asked at its own
+          base again, and a real end still settles it.</td>
+      <td>the hold recorded with <code>value:"intelligent-automation"</code>; <code>sweep lost 0</code>;
+          <code>reaper said "its gateway profile intelligent-automation is not served"</code>; released and asked
+          <code>/p/intelligent-automation/v1/runs/run_...</code>; <code>a real end then settled it (done)</code></td></tr>
+  <tr><td><code>host-restart-two-profiles</code></td>
+      <td>Two live runs on two profiles, one restart driven through the real <code>RestartController</code>: both runs come
+          out <code>interrupted</code> with <code>the gateway restarted while this was running</code>, and each run card
+          still names its profile and base. <strong>No process is stopped:</strong> identity, restart command and proof
+          turn are injected; the stop/start fallback is armed to fail the drill if reached.</td>
+      <td><code>restart done, outcome ok true, interrupted 2; ... interrupted on intelligent-automation · ... interrupted on
+          second-profile; nothing was stopped or spawned</code></td></tr>
+  <tr><td><code>poll-base-of-a-parked-run</code></td>
+      <td>While parked, every ask for the run went to ITS profile base with that profile's key; no door asked the listener
+          base - and the listener base really does 404 that run id in the fixture, so a fallback would have settled a live
+          run dead.</td>
+      <td><code>http://.../p/intelligent-automation/v1/runs/run_...</code>;
+          <code>no door asked the default base</code>; <code>the default base answers 404 for that run id</code></td></tr>
+  <tr><td><code>live-401-key</code></td>
+      <td>Today's right answer at the served profile's door, read from ITS <code>.env</code>: no key means the gateway must
+          answer 401, and it does.</td>
+      <td><code>GET .../p/intelligent-automation/v1/capabilities -&gt; 401</code></td></tr>
+  <tr><td><code>live-404-profile_unknown</code></td>
+      <td>The live gateway's own refusal for an unserved prefix, body and code verbatim.</td>
+      <td><code>404 {"error":"Unknown or unconfigured profile","code":"profile_unknown"}</code></td></tr>
+  <tr><td><code>live-panel-404-profile_unknown</code></td>
+      <td>The panel's Test press reports the same refusal, with the served set in its sentence and a null base.</td>
+      <td><code>refusal {status:404, code:"profile_unknown"}</code></td></tr>
+  <tr><td><code>live-panel-401-key</code></td>
+      <td>The panel's Test press shows the 401 as the answer, not a tick: <code>keyed false</code>, capabilities 401, and
+          the note names the missing key in that profile's own <code>.env</code>.</td>
+      <td><code>keyed false, capabilities 401 ("... no API_SERVER_KEY in this profile's own .env")</code></td></tr>
+</table>
+
+<h2>What changed, and where it is read</h2>
+<p>The defect was in the 404: every 404 was read as "the gateway has no record of this run". When a named profile is
+removed from <code>served_profiles</code>, the prefix answers first and says the PROFILE is gone, which is no fact about
+the run at all - and the orphan sweep settled the live card as a gateway restart. The repair reads the body before it
+believes the status:</p>
+<ul>
+  <li><code>lib/gateway-profile.js:81</code> <code>unservedAnswerOf(body, profile)</code>: the one reader of the prefix's
+      <code>profile_unknown</code> body; null for <code>run_not_found</code>, null for the listener's own profile.</li>
+  <li><code>lib/jobs.js:5937</code> <code>runProbe</code>: a 404 carrying <code>profile_unknown</code> answers
+      <code>{known: null, profileUnserved}</code> - nothing was learned about the run.</li>
+  <li><code>lib/jobs.js:5977</code> <code>parkOnProfile</code>: keeps the card live, writes
+      <code>profileHold {kind, value, code, base, since, at, why}</code>, one console line, no settle, no stop.</li>
+  <li><code>lib/jobs.js:6008</code> <code>releaseProfileHold</code>: reads the served set again and rebuilds the door from
+      the live listener; no request is sent to a profile that is not served, and nothing is re-posted.</li>
+  <li><code>lib/jobs.js:6438</code> the sweep asks <code>servedProfiles()</code> once per pass and releases or keeps the
+      hold; <code>lib/jobs.js:6464</code> parks on a prefix refusal instead of settling.</li>
+  <li><code>lib/jobs.js:5735</code> a restored card parks the same way - a profile removed across a panel restart is the
+      first card the boot reconcile would otherwise write off.</li>
+  <li><code>lib/jobs.js:6915</code> the stall reaper stands down for a parked run; <code>lib/jobs.js:5474</code>,
+      <code>6122</code> and <code>6011</code> clear the hold when the run ends, is interrupted, or is released.</li>
+  <li>The card says <code>parked &lt;name&gt;</code> where it says <code>profile &lt;name&gt;</code> (<code>public/turns.js:291</code>,
+      <code>public/board/queue-row.js:555</code>), and the hold survives a restart (<code>lib/jobs/persist.js:182</code>).</li>
+</ul>
+
+<div class="note"><strong>The restart drill stops nothing.</strong> The drill runs inside the very gateway it would have to
+restart, so a real host restart in this run would kill the turn that is measuring it. The controller's own injectable path
+is what the drill drives - <code>identity</code> (a pid that moves), <code>runGatewayRestart</code> (a stub command) and
+<code>proveGateway</code> (the proof turn) - and <code>stopProcess</code> / <code>spawnGateway</code> are armed to fail the
+drill if the stop-and-start fallback is ever reached. The live restart stays staged for the W0 key card, exactly as the row
+says: the machinery is proved here, the real bounce is the key card's occasion.</div>
+
+<h2>Reproduce</h2>
+<pre>npm run drill:gateway-profiles            # the five fake-gateway drills plus the four live ones
+node --test test/gateway-profile-drills.test.js
+</pre>
+<p>The fake half runs the shipped <code>lib/jobs.js</code> and <code>lib/restart.js</code> against a real HTTP stand-in whose
+<code>/p/&lt;name&gt;/</code> prefix refuses exactly as Hermes does and whose listener base 404s a profile's run id - the
+defect, in the fixture. The live half is bounded GETs and two panel Test presses, and it never writes anything.
+The test file carries one more case the script does not: a RESTORED card (a live card a panel restart brought back) meets
+the same prefix 404 and parks, rather than being written off as a restart's casualty on its first ask.</p>
+</main></body></html>
