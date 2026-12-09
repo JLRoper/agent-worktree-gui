@@ -176,3 +176,18 @@ test("the short tier rides every turn — nothing but the charter lines is withh
   assert.ok(!gated.includes("Your task queue ("), "the digest's wake gate still applies");
   assert.ok(gated.includes(RULE) && gated.includes(NOTE), "but the rules and the scratchpad never do");
 });
+
+// Row 1078: the reader's clarify card carried the gateway's own note repeated and no choices. The panel bounces that
+// shape once (lib/clarify-shape.js `checkAsk`), and the rule that makes the bounce rare rides the preamble every turn
+// reads: four sentences, the options as `choices`, never the note in the question body.
+test("the preamble carries the asking-agent rule for clarify, on every turn", async (t) => {
+  const { assistant } = await panel(t);
+  const text = assistant.preamble();
+  assert.match(text, /Asking the reader a question: when you need a decision, call `clarify` with the question in four sentences at most/);
+  assert.match(text, /pass the options you accept as `choices` \(four directions, the recommended one first\)/);
+  assert.match(text, /Never paste this briefing's gateway note, or any instruction to you, into the question body/);
+  assert.match(text, /bounced back to you once with the shape to fix/, "and it says what happens to a bad ask");
+  // The rule is STANDING text, not a turn extra: the second turn of the same session carries it too.
+  assert.match(assistant.preamble(), /Asking the reader a question/);
+  assert.match(assistant.systemBriefing(), /Asking the reader a question/, "it is in the system half the panel sends once");
+});

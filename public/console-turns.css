@@ -262,6 +262,22 @@
 .tq-shape { margin: -3px 0 9px; font: 10.5px/1.45 var(--mono, var(--ui)); color: var(--q-note); word-break: break-word; }
 .tq-shape::before { content: "◇ "; opacity: .75; }
 .tq-shape.is-complete { color: var(--q-accent); }
+/* A SECOND bad ask is raised rather than bounced (lib/clarify-shape.js `checkAsk`), so the card says why it is ugly.
+   Warning colour, its own glyph, and never behind a tooltip: the reader is being asked to answer a card the panel
+   knows broke the rule, and the reason has to be readable on the card itself. */
+.tq-shape.is-warning { color: #ff9c9c; }
+.tq-shape.is-warning::before { content: "⚠ "; opacity: 1; }
+/* A FOLDED BODY. The squeezed view draws one block per distinct line and a count beside a run of identical ones; the
+   stored text is in the DOM too (the expand control swaps `hidden`), so nothing is lost and nothing is re-escaped. */
+.tq-question .tq-block { display: block; }
+.tq-question .tq-block + .tq-block { margin-top: 6px; }
+.tq-dup { margin-left: 7px; padding: 0 5px; border: 1px solid var(--q-choice-line); border-radius: 4px; color: var(--q-accent); font-size: 10px; white-space: nowrap; }
+/* A LIFTED OPTION carries the room's letter, so a reader who answers in the chat window knows which button "B" is. */
+.tq-letter { display: inline-block; min-width: 15px; margin-right: 6px; border: 1px solid var(--q-choice-line); border-radius: 3px; font-size: 10px; line-height: 15px; text-align: center; color: var(--q-head); vertical-align: 1px; }
+.tq-choice.is-lifted .tq-letter { border-color: var(--q-accent); color: var(--q-accent); }
+/* THE FREE-TEXT BOX IS THE ANSWER. A card with no choices and no liftable list opens with this label above the box:
+   without it the box read as the alternative to buttons that never arrived. */
+.tq-free { margin: 9px 0 5px; padding: 5px 9px; border-left: 2px solid var(--q-accent); border-radius: 4px; background: var(--q-choice-bg); color: var(--q-question); font: calc(var(--q-size, 13px) - 1px)/1.45 var(--ui); }
 /* The Links section: a reserved block between the question and its choices, one anchor per link. Same place on every
    card that has one, and absent entirely when a question carries none - an empty box would be a hole in the card.
    Colours are the box's OWN tint variables, so Settings > Display retints this block with the rest of the card. */

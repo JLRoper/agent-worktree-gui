@@ -2462,9 +2462,18 @@ function questionLinks(q) {
 function questionShape(q) {
   const shape = q && typeof q.shape === "object" ? q.shape : null;
   const line = String(shape?.line || "").trim();
-  if (!line || !(Number(shape?.count) > 0)) return "";
+  const warning = String(shape?.warning || "").trim();
+  if (!warning && (!line || !(Number(shape?.count) > 0))) return "";
   const why = String(shape?.why || "").trim();
-  return `<div class="tq-shape${shape.ok ? " is-complete" : ""}" data-q-shape title="${esc(why || line)}">${esc(line)}</div>`;
+  const strip = line && Number(shape?.count) > 0
+    ? `<div class="tq-shape${shape.ok ? " is-complete" : ""}" data-q-shape title="${esc(why || line)}">${esc(line)}</div>`
+    : "";
+  // A SECOND bad ask is raised rather than bounced, so the card says why it is ugly: the warning is the gate's own
+  // sentence (lib/clarify-shape.js `checkAsk`), drawn on its own row and never hidden behind the shape tooltip.
+  const warn = warning
+    ? `<div class="tq-shape is-warning" data-q-warning title="${esc(why || warning)}">${esc(warning)}</div>`
+    : "";
+  return `${strip}${warn}`;
 }
 
 // THE PERMANENT HAND-OFF, drawn as one row beside the four directions and never counted as one. It is outside
@@ -2553,8 +2562,15 @@ function questionPrompt(turn, copy = "") {
   if (turn.questionDone) return "";
   if (!turnLive(turn)) return questionEnded(turn, copy);
   const key = `${turn.id}${copy}`;
-  const choices = Array.isArray(q.choices) ? q.choices : [];
-  const multi = Boolean(q.multiSelect) && choices.length > 0;
+  const offered = Array.isArray(q.choices) ? q.choices : [];
+  // A LIFT: the run passed no choices and its prompt ended in a numbered list, so the seam read the list as the
+  // options it always was (lib/clarify-numbered-choices.js) and the card draws them as buttons. A card with real
+  // choices is never second-guessed, and the room's letter rides on each option so "B" means the same here.
+  const lifted = !offered.length && q.lifted && Array.isArray(q.lifted.options) ? q.lifted : null;
+  const liftedOptions = lifted ? lifted.options.map(String).filter((c) => c.trim()) : [];
+  const choices = offered.length ? offered : liftedOptions;
+  const isLifted = liftedOptions.length > 0;
+  const multi = Boolean(q.multiSelect) && choices.length > 0 && !isLifted;
   const picks = questionPicks.get(key) || new Set();
   const draft = questionDrafts.get(key) || "";
   // An answer for THIS question is already on its way: every copy of the box greys every control, so a
@@ -2576,8 +2592,8 @@ function questionPrompt(turn, copy = "") {
         ? `<label class="tq-choice is-multi${picks.has(i) ? " on" : ""}" data-qvalue="${esc(c)}" title="tick the answers you want, then send them">
       <input type="checkbox" data-qpick="1" data-qturn="${esc(turn.id)}" data-qcopy="${esc(copy)}" data-qindex="${i}"${picks.has(i) ? " checked" : ""}${shut ? " disabled" : ""}>
       <span class="tq-box" aria-hidden="true"></span>${questionHead(c)}</label>`
-        : `<button type="button" class="tq-choice" data-qanswer="${esc(turn.id)}" data-qcopy="${esc(copy)}" data-qrequest="${esc(q.requestId || "")}" data-qvalue="${esc(c)}"${shut ? " disabled" : ""} title="send this answer — the agent carries on with it">
-      <span class="tq-box" aria-hidden="true"></span>${questionHead(c)}</button>`,
+        : `<button type="button" class="tq-choice${isLifted ? " is-lifted" : ""}" data-qanswer="${esc(turn.id)}" data-qcopy="${esc(copy)}" data-qrequest="${esc(q.requestId || "")}" data-qvalue="${esc(c)}" data-qletter="${isLifted ? esc((lifted.letters || [])[i] || "") : ""}"${shut ? " disabled" : ""} title="send this answer — the agent carries on with it">
+      <span class="tq-box" aria-hidden="true"></span>${isLifted && (lifted.letters || [])[i] ? `<span class="tq-letter mono" aria-hidden="true">${esc(lifted.letters[i])}</span>` : ""}${questionHead(c)}</button>`,
     )
     .join("");
   // THE ONE ANSWER THAT IS NOT A DIRECTION. A reader who has no preference between the offered labels gets their
@@ -2592,7 +2608,8 @@ function questionPrompt(turn, copy = "") {
   // A question with no choices has nothing to answer with except words, so the typed box always stays for
   // it; with choices, Settings can take the box away, and a multi-select question then keeps a bare Send
   // button (it would otherwise be unanswerable).
-  const showTyped = qLookState.typed || choices.length === 0;
+  const freeOnly = choices.length === 0;
+  const showTyped = qLookState.typed || freeOnly;
   const note = spent
     ? WINDOW_OVER_NOTE
     : !showTyped
@@ -2604,10 +2621,16 @@ function questionPrompt(turn, copy = "") {
         : choices.length
           ? "click a choice above, or type your own answer · Enter sends"
           : "type your answer · Enter sends, Shift+Enter adds a line";
+  // THE BOX IS THE ANSWER, AND IT SAYS SO. A card with no choices used to open with a box whose only label was the
+  // placeholder "or type your own answer", which reads as the alternative to buttons that never arrived. The label is
+  // visible, above the box, so a reader who sees no buttons knows typing is the whole answer.
+  const freeLabel = freeOnly
+    ? `<div class="tq-free" data-qfree title="this card offered no choices and no numbered list to lift, so a written answer is the only answer">no choices were offered on this card: type your answer below, then press Send answer</div>`
+    : "";
   const sendBtn = `<button type="button" class="tq-send" data-qsend="${esc(turn.id)}" data-qcopy="${esc(copy)}" data-qrequest="${esc(q.requestId || "")}"${shut ? " disabled" : ""}>Send answer</button>`;
   const answerRow = showTyped
     ? `<div class="tq-other-row">
-      <textarea class="tq-other" data-qother="${esc(turn.id)}" data-qcopy="${esc(copy)}" rows="2" placeholder="or type your own answer" title="anything you type here is sent as your answer, in your own words"${shut ? " disabled" : ""}>${esc(draft)}</textarea>
+      <textarea class="tq-other${freeOnly ? " is-free" : ""}" data-qother="${esc(turn.id)}" data-qcopy="${esc(copy)}" rows="${freeOnly ? 3 : 2}" placeholder="${freeOnly ? "type your answer" : "or type your own answer"}" aria-label="${freeOnly ? "type your answer, then press Send answer" : "or type your own answer"}" title="anything you type here is sent as your answer, in your own words"${shut ? " disabled" : ""}>${esc(draft)}</textarea>
       ${sendBtn}
     </div>`
     : multi
@@ -2633,23 +2656,54 @@ function questionPrompt(turn, copy = "") {
   // The question's own text, with its links. `linkifyCardParts` also hands back the relative targets it refused to
   // anchor, so the sentence below the text can say why they are not clickable - a path a reader cannot open is still
   // a path they need to know about, and the reason belongs on the card rather than in a 404 banner after the click.
-  const parts = linkifyCardParts(q.question || "(no question text)", { base: questionBase(q) });
-  const relativeNote = parts.relative.length
-    ? `<div class="tq-relnote mono" title="a relative path is resolved against the asking turn's tree, and this question carries none">relative path, not a link: ${esc(parts.relative.join(", "))} - the card has no tree to resolve it against</div>`
+  //
+  // THE VIEW IS FOLDED, THE RECORD IS NOT. A wall of one sentence repeated is drawn once with its count
+  // (public/core/clarify-body-view.js); the stored text is untouched, and the control shows it byte for byte. A lift
+  // draws the text in front of the numbered list, because the list itself is now the buttons below it.
+  const base = questionBase(q);
+  const bodyText = String(q.question || "");
+  const bodySource = lifted ? String(lifted.head || bodyText) : bodyText;
+  const View = typeof wtClarifyBodyView !== "undefined" ? wtClarifyBodyView : null;
+  const view = View && typeof View.plan === "function" ? View.plan(bodySource) : null;
+  const squeezed = view ? Math.max(0, Number(view.squeezed) || 0) : 0;
+  const folded = Boolean(view && (squeezed > 0 || Number(view.hidden) > 0));
+  const parts = linkifyCardParts(bodySource || "(no question text)", { base });
+  const blockParts = folded ? view.blocks.map((b) => ({ ...linkifyCardParts(b.text, { base }), count: b.count })) : [];
+  const relative = folded ? blockParts.reduce((all, b) => all.concat(b.relative || []), []) : parts.relative;
+  const relativeNote = relative.length
+    ? `<div class="tq-relnote mono" title="a relative path is resolved against the asking turn's tree, and this question carries none">relative path, not a link: ${esc(relative.join(", "))} - the card has no tree to resolve it against</div>`
     : "";
   // THE BODY IS BOUNDED. A WORKER's question is whatever its run raised, and one looping question repeated until it
   // filled the card used to leave the choices and the answer row past a wall of text. The stored text is already cut
   // at the panel's 8000 (lib/clarify-body.js); over QUESTION_LONG_CHARS the card draws it in a scroll box with a count
   // and a control for the rest, and when the panel's bound cut it, the card says so by name. Under both it is drawn
   // exactly as it always was, with no bar at all.
-  const qBody = String(q.question || "");
+  const qBody = bodyText;
   const qChars = Math.max(0, Number(q.questionChars) || qBody.length);
   const qCut = Math.max(0, Number(q.questionCut) || 0);
   const longBody = qCut > 0 || qChars > QUESTION_LONG_CHARS;
-  const bodyOpen = Boolean(longBody) && typeof questionMoreOpen !== "undefined" && questionMoreOpen.has(key);
-  const bodyBounded = longBody && !bodyOpen;
-  const countLine = `${fmtCount(qChars)} characters`;
-  const bodyBar = longBody
+  const needBar = longBody || folded;
+  const bodyOpen = Boolean(needBar) && typeof questionMoreOpen !== "undefined" && questionMoreOpen.has(key);
+  // A folded body is short by construction, so the scroll box is only for the unfolded long one; the control is
+  // what carries the count in both cases.
+  const bodyBounded = longBody && !folded && !bodyOpen;
+  const countLine = `${fmtCount(qChars)} characters${squeezed ? ` · ${fmtCount(squeezed)} repeat${squeezed === 1 ? "" : "s"} collapsed` : ""}`;
+  const collapsedHtml = blockParts
+    .map((b) => {
+      // A sentence pass marks its own count at the end of the block (public/core/clarify-body-view.js writes " xN"),
+      // and a run of identical LINES carries `count`. Both are drawn as the same badge, so a reader sees one shape
+      // for "this text is here N times" whichever pass folded it.
+      const marked = String(b.html).replace(/ x(\d+)$/, (_, n) => ` <span class="tq-dup mono" title="the same sentence appears ${n} times in a row in the stored question; it is stored that way and drawn once">x ${n}</span>`);
+      const badge = Number(b.count) > 1
+        ? `<span class="tq-dup mono" title="the same text appears ${Number(b.count)} times in a row in the stored question; it is stored that way and drawn once">x ${Number(b.count)}</span>`
+        : "";
+      return `<div class="tq-block">${marked}${badge}</div>`;
+    })
+    .join("");
+  const bodyHtml = folded
+    ? `<div data-qcollapsed${bodyOpen ? " hidden" : ""}>${collapsedHtml}</div><div data-qfull${bodyOpen ? "" : " hidden"}>${parts.html}</div>`
+    : parts.html;
+  const bodyBar = needBar
     ? `<div class="tq-qbar mono">
       <span class="tq-qcount" data-qcount>${esc(countLine)}</span>
       <button type="button" class="tq-more" data-qmore="${esc(turn.id)}" data-qcopy="${esc(copy)}" aria-expanded="${bodyOpen}" title="open the whole question text in place, or fold it back to the card's height">${bodyOpen ? "Show less" : "Show the rest"}</button>
@@ -2658,7 +2712,7 @@ function questionPrompt(turn, copy = "") {
   return `<div class="turn-question${sending ? " is-sending" : ""}" data-question-for="${esc(turn.id)}${esc(copy)}"${sending ? ' aria-busy="true"' : ""}>
     <div class="tq-head mono">${sending ? "⏳ sending your answer — the agent is being released" : "❓ waiting on you — the agent is parked until you answer"}</div>
     ${again}
-    <div class="tq-question${bodyBounded ? " is-bounded" : ""}"${longBody ? " data-qbody" : ""}>${parts.html}</div>
+    <div class="tq-question${bodyBounded ? " is-bounded" : ""}"${needBar ? " data-qbody" : ""}>${bodyHtml}</div>
     ${bodyBar}
     ${questionShape(q)}
     ${relativeNote}
@@ -2666,6 +2720,7 @@ function questionPrompt(turn, copy = "") {
     ${rows ? `<div class="tq-choices${multi ? " is-multi" : ""}">${rows}${noPrefRow}</div>` : ""}
     ${questionOwner(q, turn, copy)}
     <div class="tq-note mono${sending ? " is-sending" : ""}" data-qnote="${esc(note)}">${esc(sending ? "sending your answer, one moment..." : note)}</div>
+    ${freeLabel}
     ${answerRow}
     ${clock}
     <div class="tq-warn mono" data-qwarn="${esc(turn.id)}${esc(copy)}"></div>
@@ -2683,7 +2738,15 @@ function toggleQuestionBody(turnId, copy = "") {
   for (const btn of document.querySelectorAll("[data-qmore]")) {
     if (String(btn.dataset.qmore || "") !== String(turnId) || String(btn.dataset.qcopy || "") !== String(copy)) continue;
     const body = btn.closest(".turn-question")?.querySelector("[data-qbody]");
-    if (body) body.classList.toggle("is-bounded", !open);
+    if (body) {
+      body.classList.toggle("is-bounded", !open);
+      // A FOLDED BODY HAS TWO HALVES in the DOM: the squeezed view and the stored text. Both are already drawn,
+      // so the press only moves `hidden` and no text is re-linked or re-escaped on the way.
+      const collapsed = body.querySelector("[data-qcollapsed]");
+      const full = body.querySelector("[data-qfull]");
+      if (collapsed) collapsed.hidden = open;
+      if (full) full.hidden = !open;
+    }
     btn.textContent = open ? "Show less" : "Show the rest";
     btn.setAttribute("aria-expanded", String(open));
   }

@@ -1577,6 +1577,10 @@ const jobs = new Jobs({
   // Read per question, not once at boot: the file is small and the gateway re-reads it too, so a countdown
   // matches the wait the gateway is actually enforcing.
   clarifyWindow: () => clarifyWindowSeconds(),
+  // THE SHAPE GATE IS ON in the panel that owns real runs. A clarify over 500 words or with fewer than four
+  // clickable choices is bounced back to the asking agent once (lib/jobs.js, lib/jobs/control.js `bounceClarify`);
+  // a second bad ask is raised with a visible warning, never refused. A bare Jobs (a test, a tool) leaves it off.
+  clarifyShape: true,
   // The same for an approval, which the gateway gives up on at `approvals.timeout`: without it the card kept
   // offering "Allow once" long after the gateway had already denied the command and moved on.
   approvalWindow: () => approvalWindowSeconds(),
