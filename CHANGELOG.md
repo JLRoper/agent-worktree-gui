@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.20.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.21.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1029 releases from v0.1.0 (2026-10-20) to v2.20.6 (2026-12-09), 3570 commits between the tags. Every release is anchored by an
+1030 releases from v0.1.0 (2026-10-20) to v2.21.0 (2026-12-09), 3574 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.21.0 — 2026-12-09 · 4 commits
+
+[`b4a8f58`](https://github.com/JLRoper/agent-worktree-gui/commit/b4a8f5850998780680188adad8d8ced5e9c418c3) · [compare v2.20.6...v2.21.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.6...v2.21.0)
+
+### Added
+
+- feat(profile-key): a served profile's own key, proved at its door ([`11c4ade`](https://github.com/JLRoper/agent-worktree-gui/commit/11c4ade9b7cb9f2057cbba0c431ddb99cd289a98))
+
+### Docs & tests
+
+- docs(reports): the boot session reconcile at 2.20.6 ([`030f761`](https://github.com/JLRoper/agent-worktree-gui/commit/030f761634882033d76543b2aed9c2927a6a1f00))
+- docs: render the changelog - 1029 releases ([`af02635`](https://github.com/JLRoper/agent-worktree-gui/commit/af026350028c014e8aeb5b62537cf287ca6aba9a))
+
+### Other
+
+- chore: 2.21.0 - the version this landing carries ([`b4a8f58`](https://github.com/JLRoper/agent-worktree-gui/commit/b4a8f5850998780680188adad8d8ced5e9c418c3))
 
 ## v2.20.6 — 2026-12-09 · 3 commits
 
