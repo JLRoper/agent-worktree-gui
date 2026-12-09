@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3564, split sheets 19, split rules 3473
+# sheets 21, rules 3566, split sheets 19, split rules 3475
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -867,7 +867,7 @@
 |.review-stamp|font-size:10px;color:#9fe0b4;border:1px solid #2a4432;border-radius:999px;padding:0 6px;
 |.review-summary|font:12px/1.6 var(--sans,var(--term));color:#f0e6d2;
 |.review-when|margin-left:auto;font-size:10px;color:var(--dimmer);
-|.root-body|padding:14px 14px 0;
+|.root-body|padding:18px 14px 0;
 |.root-clone .clone-err|color:var(--red);
 |.root-clone .dim|font-size:11.5px;
 |.root-clone input:focus|outline:none;border-color:var(--blue);
@@ -2161,6 +2161,8 @@
 |.ch-pop .ch-more|flex:none;font:10px/1.6 var(--mono);color:#e7d6ff;background:#241a3c;border:1px solid #4b3a75;border-radius:4px;padding:0 6px;cursor:pointer;
 |.ch-pop .ch-none.is-error|color:#ffb4ae;
 |.ch-pop .ch-none|padding:14px 10px;color:var(--dim);font-size:11.5px;
+|.ch-pop .ch-q a,.ch-pop .ch-answer a|color:#b79bff;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer;
+|.ch-pop .ch-q a:hover,.ch-pop .ch-answer a:hover|color:#d9c6ff;text-decoration:underline solid;
 |.ch-pop .ch-q.is-muted|color:#5f6875;font-weight:400;
 |.ch-pop .ch-q|grid-column:1 / -1;color:var(--text);font-weight:500;overflow-wrap:anywhere;
 |.ch-pop .ch-reask-note|grid-column:1 / -1;font:9.5px/1.6 var(--mono);color:#b79bff;
