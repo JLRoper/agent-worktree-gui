@@ -21,6 +21,13 @@
 //   7. A SAVE CLOSES THE FORM AND MOVES THE COUNT. The saved row lands in the list, the head's count follows, and the
 //      MINIMIZED card's counts row carries "4 links" - the count a reader sees with the card folded.
 //   8. NO SIDEWAYS OVERFLOW at panel width, and zero page errors.
+//   9. EVERY LINK CARRIES THE INSTANT IT WAS ADDED (row 1181), on the read the pane draws from: a row saved in this run
+//      is stamped with the add's own instant, and a row seeded in the LEGACY shape - no `createdAt` on the initiatives
+//      file, which is how every link written before this change reads - is dated from the registry record the boot-time
+//      fold made, never from this run's clock. All four kinds are in the list by then; the unknown one is saved here.
+//  10. THE DATE IS DRAWN BETWEEN THE KIND CHIP AND THE TITLE: its own span, `YYYY-MM-DD HH:MM` on the reader's clock,
+//      the full ISO stamp in its tooltip, tabular numerals, and an empty (hidden) span for a row with no stamp - with
+//      the head's order, the grip, the arrows and the tab order exactly what they were before the span existed.
 //
 // Captures are taken of the folded section, the unfolded list, the Add form open, and the minimized card, so the states
 // can be read beside each other. The fixture writes its own WAG_HOME and boots its own server, so the reader's live
@@ -75,12 +82,35 @@ if (!playwright) {
 
 const built = await buildFixture({});
 const panel = await startFixturePanel({ home: built.home });
+const startedAt = Date.now();
 const storeFile = built.files.initiatives;
+// TWO STORES, AND EACH CHECK NAMES THE ONE IT MEANS. The legacy per-initiative list on initiatives.json is what the
+// boot-time fold reads and then leaves exactly as it found it; every link write and every reorder since lands in the
+// registry (lib/links.js, `links.json` in the same state directory). Reading only the legacy file after a save would
+// judge a document nothing writes any more, so the order and the count below read the registry, and the stamp checks
+// read BOTH - the legacy rows that carry no stamp on disk, and the read that dates them.
+const registryFile = path.join(path.dirname(storeFile), "links.json");
 const readStore = () => JSON.parse(readFileSync(storeFile, "utf8"));
+const readRegistry = () => {
+  try {
+    return JSON.parse(readFileSync(registryFile, "utf8"));
+  } catch {
+    return { links: [] };
+  }
+};
 const linksInStore = (id) => {
   const rec = (readStore().initiatives || []).find((i) => i.id === id);
   return Array.isArray(rec?.links) ? rec.links : [];
 };
+// One initiative's rows IN THE REGISTRY, in the pane's order: the membership's own `order` and the record's added stamp.
+const registryRows = (id) =>
+  (Array.isArray(readRegistry().links) ? readRegistry().links : [])
+    .filter((l) => !l.archivedAt && (Array.isArray(l.initiatives) ? l.initiatives : []).some((m) => m.id === id))
+    .map((l) => {
+      const member = l.initiatives.find((m) => m.id === id);
+      return { id: l.id, order: member.order, createdAt: typeof l.createdAt === "string" ? l.createdAt : null };
+    })
+    .sort((a, b) => a.order - b.order);
 
 let verdict = null;
 try {
@@ -90,6 +120,28 @@ try {
   const card = (view.initiatives || []).find((i) => i.id === "init_sso");
   ok("the fixture card carries its three links on the read", Boolean(card) && card.linkCount === 3 && (card.links || []).length === 3, `${card?.linkCount} links`);
   ok("the read carries the links caps and the kind vocabulary", view.caps?.linkTitle === 120 && view.caps?.links === 100 && JSON.stringify(view.caps?.linkKinds) === JSON.stringify(["ticket", "documentation", "pull request", "unknown"]), JSON.stringify(view.caps?.linkKinds));
+  // ---- THE ADDED STAMP, BEFORE ANY WRITE OF THIS RUN -------------------------------------------------------------
+  // The fixture seeds the links in the LEGACY shape: no `createdAt` on the initiative's own rows, which is exactly the
+  // store this change backfills. The read the pane uses must still date every one of them, from the registry record the
+  // boot-time fold made - a real instant that predates this run, never `now`.
+  const legacyIds = ["link_fixture_ticket", "link_fixture_pr", "link_fixture_doc"];
+  const legacyDisk = linksInStore("init_sso").filter((l) => legacyIds.includes(l.id));
+  ok(
+    "the fixture's three links carry NO stamp on disk - the legacy shape this backfills",
+    legacyDisk.length === 3 && legacyDisk.every((l) => !l.createdAt),
+    JSON.stringify(legacyDisk.map((l) => l.createdAt ?? null)),
+  );
+  const cardStamps = (card?.links || []).map((l) => l.createdAt);
+  ok(
+    "every link on the read carries a parseable added stamp",
+    cardStamps.length === 3 && cardStamps.every((s) => typeof s === "string" && !Number.isNaN(Date.parse(s))),
+    cardStamps.join(" "),
+  );
+  ok(
+    "a legacy link with no stamp is dated from a real instant, not from this run's clock",
+    cardStamps.every((s) => Date.parse(s) < startedAt - 60_000),
+    `${cardStamps.join(" ")} vs run ${new Date(startedAt).toISOString()}`,
+  );
 
   verdict = await withBrowser(
     async ({ page }) => {
@@ -228,13 +280,13 @@ try {
       await page.waitForSelector(`${CARD} [data-init-linkform="init_sso"]`, { timeout: 15_000 });
 
       // ---- 4. THE URL PRE-FILLS THE CHIP, AND NOTHING SAVES BY ITSELF -----------------------------------------
-      const before = linksInStore("init_sso").length;
+      const before = registryRows("init_sso").length;
       await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addTitle"]`, "a new ticket");
       await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addUrl"]`, "https://jira.prog.sefl.com/browse/MENU-77");
       await page.waitForTimeout(150);
       const prefilled = await page.evaluate(() => document.querySelector('[data-init-card="init_sso"] [data-init-linkform="init_sso"] [data-init-linkkind]:checked')?.value || "");
       eq("typing a jira url pre-fills Ticket", prefilled, "ticket");
-      eq("the pre-fill writes nothing to the store", linksInStore("init_sso").length, before);
+      eq("the pre-fill writes nothing to the store", registryRows("init_sso").length, before);
       await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addUrl"]`, "");
       await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addTitle"]`, "");
       await page.waitForTimeout(100);
@@ -253,7 +305,7 @@ try {
       );
       const after = await page.evaluate(() => [...document.querySelectorAll('[data-init-card="init_sso"] [data-init-links-list] [data-init-link]')].map((r) => `${r.dataset.initLink}:${r.querySelector(".init-link-pos")?.textContent.trim()}`));
       ok("the down arrow moves the first row, and the positions follow", after[1] === `${firstId}:2` && after[0].endsWith(":1"), after.join(" "));
-      const storedOrder = linksInStore("init_sso").map((l) => `${l.id}:${l.order}`);
+      const storedOrder = registryRows("init_sso").map((l) => `${l.id}:${l.order}`);
       eq("the store's order is the one the arrow wrote", storedOrder, after);
 
       // ---- 6. NO SIDEWAYS OVERFLOW AT PANEL WIDTH, AND HEALTH --------------------------------------------------
@@ -299,7 +351,7 @@ try {
       eq("a save takes the Add form out of the section", [saved.forms, saved.expanded], [0, "false"]);
       eq("the head's count follows the save", saved.count, "4");
       ok("the save says what it filed", /filed "the Okta runbook"/.test(saved.status), saved.status);
-      eq("the store holds the new row", linksInStore("init_sso").length, 4);
+      eq("the registry holds the new row", registryRows("init_sso").length, 4);
 
       // THE MINIMIZED CARD: fold it and read the counts row it keeps. The link count travels there, beside the
       // projects, the worktrees and the assistants, because the Links section is not drawn at all on a title card.
@@ -326,8 +378,148 @@ try {
       const shotMin = shotPath("links-minimized-count-1440");
       await page.screenshot({ path: shotMin });
 
+      // ---- 8. THE ADDED STAMP: ALL FOUR KINDS, A LEGACY ROW, AND THE DATE BETWEEN THE CHIP AND THE TITLE ---------
+      // The card was folded to its title card above, so unfold it again: a title card draws no Links section.
+      if ((await page.locator(`${CARD} [data-init-card-toggle]`).getAttribute("aria-expanded")) !== "true") {
+        await page.locator(`${CARD} [data-init-card-toggle]`).click();
+      }
+      await page.waitForSelector(SECTION, { timeout: 20_000 });
+      if ((await page.locator(HEAD).getAttribute("aria-expanded")) !== "true") await page.click(HEAD);
+      await page.waitForSelector(ROW, { timeout: 20_000 });
+
+      // THE FOURTH KIND. The fixture's three rows are a ticket, a pull request and a documentation; a url no rule
+      // matches pre-fills Unknown, and a save has to stamp it exactly like the other three.
+      await page.click(`${CARD} [data-init-linkaddpress="init_sso"]`);
+      await page.waitForSelector(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addTitle"]`, { timeout: 15_000 });
+      await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addTitle"]`, "the plain site");
+      await page.fill(`${CARD} [data-init-linkform="init_sso"] [data-init-linkfield="addUrl"]`, "https://example.test/the-plain-site");
+      await page.waitForTimeout(200);
+      const unknownPrefill = await page.evaluate(() => document.querySelector('[data-init-card="init_sso"] [data-init-linkform="init_sso"] [data-init-linkkind]:checked')?.value || "");
+      eq("a url no rule matches pre-fills Unknown", unknownPrefill, "unknown");
+      await page.click(`${CARD} [data-init-linksave="init_sso"]`);
+      await page.waitForFunction(() => document.querySelectorAll('[data-init-card="init_sso"] [data-init-links-list] [data-init-link]').length === 5, null, { timeout: 20_000 });
+
+      // THE READ THE PANE DRAWS FROM: five rows, all four kinds, a stamp on every one, and the three legacy rows still
+      // dated by the registry record rather than by this run.
+      const stampedRead = await fetch(`${panel.base}/api/initiatives`).then((r) => r.json());
+      const stampedCard = (stampedRead.initiatives || []).find((i) => i.id === "init_sso");
+      const stampedLinks = Array.isArray(stampedCard?.links) ? stampedCard.links : [];
+      const stampedKinds = stampedLinks.map((l) => l.kind);
+      ok(
+        "the read covers all four kinds",
+        ["ticket", "documentation", "pull request", "unknown"].every((k) => stampedKinds.includes(k)),
+        stampedKinds.join(", "),
+      );
+      ok(
+        "every link on the read carries a parseable added stamp",
+        stampedLinks.length === 5 && stampedLinks.every((l) => typeof l.createdAt === "string" && !Number.isNaN(Date.parse(l.createdAt))),
+        stampedLinks.map((l) => l.createdAt).join(" "),
+      );
+      const legacyRead = stampedLinks.filter((l) => legacyIds.includes(l.id));
+      ok(
+        "the legacy rows keep the instant they were folded with, across a save",
+        legacyRead.length === 3 && legacyRead.every((l) => Date.parse(l.createdAt) < startedAt - 60_000),
+        `${legacyRead.map((l) => l.createdAt).join(" ")} vs run ${new Date(startedAt).toISOString()}`,
+      );
+      const savedRows = stampedLinks.filter((l) => !legacyIds.includes(l.id));
+      ok(
+        "a link saved now carries the add's own instant",
+        savedRows.length === 2 && savedRows.every((l) => Math.abs(Date.parse(l.createdAt) - Date.now()) < 10 * 60_000),
+        savedRows.map((l) => l.createdAt).join(" "),
+      );
+      const stampById = new Map(stampedLinks.map((l) => [String(l.id), String(l.createdAt || "")]));
+
+      // THE DRAWING, MEASURED ON EVERY ROW: where the date sits, what it says, what its tooltip carries, and that the
+      // grip, the arrows and the tab order are exactly what they were before the span existed.
+      const stampRows = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('[data-init-card="init_sso"] [data-init-links-list] [data-init-link]')];
+        const label = (node) => [...node.classList].find((c) => c.startsWith("init-link-")) || node.tagName.toLowerCase();
+        return rows.map((row) => {
+          const head = row.querySelector(".init-link-head");
+          const chip = row.querySelector(".init-link-chip");
+          const when = row.querySelector(".init-link-when");
+          const title = row.querySelector(".init-link-title");
+          const grip = row.querySelector(".init-link-grip");
+          const up = row.querySelector(".init-link-up");
+          const down = row.querySelector(".init-link-down");
+          const box = when ? when.getBoundingClientRect() : null;
+          const style = when ? getComputedStyle(when) : null;
+          // The tab order the row promises: the title's anchor, Edit, Remove, up, down - and the date is not in it.
+          const tabbable = [title, row.querySelector("[data-init-linkedit]"), row.querySelector("[data-init-linkdel]"), up, down];
+          return {
+            id: row.dataset.initLink,
+            kind: row.dataset.initLinkKind,
+            text: when ? when.textContent.trim() : null,
+            data: when ? when.getAttribute("data-init-link-when") : null,
+            tooltip: when ? when.getAttribute("title") : null,
+            empty: when ? when.classList.contains("is-empty") : null,
+            visible: Boolean(box && box.width > 0 && box.height > 0),
+            numeric: style ? style.fontVariantNumeric : null,
+            headOrder: head ? [...head.children].map(label) : [],
+            afterChipBeforeTitle: Boolean(chip && when && title) && Boolean(chip.compareDocumentPosition(when) & Node.DOCUMENT_POSITION_FOLLOWING) && Boolean(when.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING),
+            grip: Boolean(grip && grip.getAttribute("draggable") === "true"),
+            arrows: Boolean(up && down),
+            upDisabled: up ? up.disabled : null,
+            downDisabled: down ? down.disabled : null,
+            tabbable: tabbable.every(Boolean),
+          };
+        });
+      });
+      eq("the list draws all four kinds", [...new Set(stampRows.map((r) => r.kind))].sort(), ["documentation", "pull request", "ticket", "unknown"]);
+      ok(
+        "every row draws a readable date and time",
+        stampRows.every((r) => r.text && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(r.text) && !r.empty && r.visible),
+        stampRows.map((r) => `${r.kind}: ${r.text}`).join(" | "),
+      );
+      ok(
+        "the drawn stamp is the stored instant, and the tooltip carries it whole",
+        stampRows.every((r) => r.data === stampById.get(String(r.id)) && r.tooltip && r.tooltip.includes(r.data)),
+        stampRows.map((r) => `${r.id}: ${r.data}`).join(" | "),
+      );
+      ok(
+        "the date uses tabular numerals",
+        stampRows.every((r) => r.numeric === "tabular-nums"),
+        stampRows.map((r) => r.numeric).join(", "),
+      );
+      ok(
+        "the date is drawn after the kind chip and before the title on every row",
+        stampRows.every((r) => r.afterChipBeforeTitle),
+        stampRows.map((r) => `${r.kind}: ${r.headOrder.join(" > ")}`).join(" | "),
+      );
+      eq("the head's order is unchanged apart from the date", stampRows[0].headOrder, [
+        "init-link-grip",
+        "init-link-chip",
+        "init-link-when",
+        "init-link-title",
+        "init-link-actions",
+        "init-link-pos",
+        "init-link-arrows",
+      ]);
+      ok(
+        "the grip, the arrows and the tab order are untouched",
+        stampRows.every((r) => r.grip && r.arrows && r.tabbable),
+        stampRows.map((r) => `${r.grip}/${r.arrows}/${r.tabbable}`).join(" "),
+      );
+      ok(
+        "the arrows keep their disabled ends: the first row's up, the last row's down",
+        stampRows[0].upDisabled === true &&
+          stampRows[stampRows.length - 1].downDisabled === true &&
+          stampRows.every((r, at) => r.upDisabled === (at === 0) && r.downDisabled === (at === stampRows.length - 1)),
+        stampRows.map((r) => `${r.upDisabled}/${r.downDisabled}`).join(" "),
+      );
+      const stampedOverflow = await page.evaluate(() => {
+        const pane = document.getElementById("as-initiatives");
+        const section = document.querySelector('[data-init-card="init_sso"] [data-init-links]');
+        return { pane: [pane.scrollWidth, pane.clientWidth], section: [section.scrollWidth, section.clientWidth], doc: [document.documentElement.scrollWidth, document.documentElement.clientWidth] };
+      });
+      ok("the stamped rows add no sideways overflow at panel width", stampedOverflow.section[0] <= stampedOverflow.section[1] + 1, JSON.stringify(stampedOverflow.section));
+      await page.evaluate(() => document.querySelector('[data-init-card="init_sso"] [data-init-links]').scrollIntoView({ block: "start" }));
+      await page.waitForTimeout(200);
+      const shotStamps = shotPath("links-stamps-1440");
+      await page.screenshot({ path: shotStamps });
+
       ok("zero page errors and zero console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
-      return { folded: shotFolded, unfolded: shotOpen, addForm: shotAdd, reordered: shotAfter, minimized: shotMin, rows: open.rows.length, storedOrder };
+      return { folded: shotFolded, unfolded: shotOpen, addForm: shotAdd, reordered: shotAfter, minimized: shotMin, stamps: shotStamps, rows: open.rows.length, stampedRows: stampRows.length, storedOrder };
     },
     { viewport: { width: 1440, height: 900 } },
   );
