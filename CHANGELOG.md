@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.21.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.21.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1034 releases from v0.1.0 (2026-10-20) to v2.21.4 (2026-12-10), 3589 commits between the tags. Every release is anchored by an
+1035 releases from v0.1.0 (2026-10-20) to v2.21.5 (2026-12-10), 3593 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.21.5 — 2026-12-10 · 4 commits
+
+[`8e7d336`](https://github.com/JLRoper/agent-worktree-gui/commit/8e7d336c2a206af1b402064524e33d57df798243) · [compare v2.21.4...v2.21.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.4...v2.21.5)
+
+### Fixed
+
+- fix(console): Ctrl+Enter lands from the document, above the Queue guard ([`72a7ea3`](https://github.com/JLRoper/agent-worktree-gui/commit/72a7ea39a4331fa772158a64ff7494ba041e22cc))
+
+### Docs & tests
+
+- docs(reports): the added stamp's report, frozen at 2.21.4 ([`40dab6c`](https://github.com/JLRoper/agent-worktree-gui/commit/40dab6cb345e5a0d3939259d5a89a8a142ee9762))
+- docs: render the changelog - 1034 releases ([`3a71cdc`](https://github.com/JLRoper/agent-worktree-gui/commit/3a71cdc478b3d12c5da5449c9f15936fa1d3e8f3))
+
+### Other
+
+- chore: 2.21.5 - the version this landing carries ([`8e7d336`](https://github.com/JLRoper/agent-worktree-gui/commit/8e7d336c2a206af1b402064524e33d57df798243))
 
 ## v2.21.4 — 2026-12-10 · 5 commits
 
