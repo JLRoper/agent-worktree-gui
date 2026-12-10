@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Defender guard and loop guard for the gateway bounce - KEY-741984</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 8px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.path{ overflow-wrap:anywhere; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Defender guard and loop guard for the gateway bounce</h1>
+<p class="sub">agent-worktree-gui, 2026-12-10. Measured on this tree at 2.22.0, cut from main at 2.21.8. Two refusals added in front of the queued gateway restart, and the proof that produced them.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>gates before a gateway bounce</span></div>
+  <div class="card"><b>10 min</b><span>Defender window</span></div>
+  <div class="card"><b>10 min</b><span>loop window</span></div>
+  <div class="card"><b>16</b><span>tests in the new file</span></div>
+  <div class="card"><b>124</b><span>tests in test:changed, 0 failed</span></div>
+  <div class="card"><b>101</b><span>verify:row-chips checks, 0 failed</span></div>
+  <div class="card"><b>0</b><span>processes stopped by the proof</span></div>
+</div>
+
+<h2>The incident this answers</h2>
+<p>
+On 2026-12-10 at 11:22:38 local, Windows Defender's Behavioral Threat Protection rule
+<code>masqueraded_process</code> (status <code>c0400067</code>, Task Scheduler return <code>0xC0400065</code>)
+killed the Hermes gateway tree launched through <code>Hermes_Gateway.vbs</code>. The instance was the legitimate
+<code>\Hermes_Gateway</code> logon task from 2026-12-09 08:48, had run more than 26 hours, and no restart was in
+flight. The identical command line ran unblocked four minutes later, and the <code>HermesGatewayKeepAlive</code>
+task brought the gateway back. Verdict: a false positive, not a compromise.
+</p>
+<p>
+A restart during that window races the same protection rule and is slower than the keepalive. So the panel now
+refuses the bounce, names the evidence, and hands the reader the recovery checks. It never touches Defender.
+</p>
+
+<h2>What a queued gateway bounce does now</h2>
+<p>
+The request is unchanged: it queues and answers at once, because the turn that asked for a restart would be
+killed by it. The two guards run in <code>execute()</code> immediately before the entry is marked running or
+consumed, so a refused bounce is never written into the ledger as one that happened
+(<code>lib/restart-controller.js:519</code>, <code>lib/restart-controller.js:572</code>).
+</p>
+
+<table>
+  <colgroup><col style="width:15%"><col style="width:27%"><col style="width:29%"><col style="width:29%"></colgroup>
+  <tr><th>Gate</th><th>The fact it reads</th><th>Refuses when</th><th>Lets it through when</th></tr>
+  <tr>
+    <td>Defender</td>
+    <td>Protection history: <code>Get-MpThreatDetection</code> first, then the Defender/Operational event log, read-only, 8 s bound (<code>lib/restart-checks.js:217</code>, <code>:353</code>)</td>
+    <td>A block names hermes, wscript or vbs inside 10 minutes and is behavioral: rule <code>masqueraded_process</code>, or status <code>c0400067</code>, or Task Scheduler <code>0xC0400065</code> (<code>:382</code>, <code>:369</code>, <code>:375</code>)</td>
+    <td>No such block inside the window, or a reader that cannot answer at all (it is then reported as UNKNOWN, never as an empty history)</td>
+  </tr>
+  <tr>
+    <td>Loop</td>
+    <td>The newest gateway bounce in memory and in the ledger, plus a TCP connect to the gateway's own port (8642 by default) (<code>:421</code>, <code>lib/restart-controller.js:616</code>)</td>
+    <td>A bounce ran less than 10 minutes ago and the port is LISTENING, or the port could not be read, which proves nothing</td>
+    <td>A bounce ran less than 10 minutes ago and the port has no listener: the one answer that says the gateway is still down</td>
+  </tr>
+</table>
+
+<div class="note">
+  Both refusals answer from a fact, never from the reason's prose. The reason is what the reader keeps, not what
+  the guard believes.
+</div>
+
+<h2>The refusal, in the words the reader gets</h2>
+<p>The Defender refusal is one sentence pair carrying the evidence and the recovery instruction (<code>lib/restart-checks.js:403</code>):</p>
+<pre>gateway restart refused - Windows Defender recorded a behavioral block naming hermes, wscript or vbs
+within the last 10 minutes (time 2026-12-10T16:22:38.000Z, rule masqueraded_process, status c0400067,
+Task Scheduler 0xC0400065, command line wscript.exe //B //Nologo C:\...\Hermes_Gateway.vbs //B). A bounce
+now races the same protection rule, and the keepalive is faster than a manual restart: the
+HermesGatewayKeepAlive task self-heals in about 5 minutes. Verify recovery first - port 8642 is LISTEN
+(Get-NetTCPConnection -LocalPort 8642 -State Listen), a fresh heartbeat in gateway_state.json, and one
+real turn (hermes -z "Reply with exactly: OK") - and only after about 7 minutes with no recovery offer the
+managed restart (hermes gateway restart --detach -y). Nothing here disables Defender, adds an exclusion,
+quarantines a file or regenerates a launcher; those are the reader's decisions.</pre>
+
+<p>The loop refusal names the bounce that already ran, the port, and the remaining wait (<code>lib/restart-checks.js:440</code>):</p>
+<pre>gateway restart refused - a gateway restart ran 47s ago (7f2c1a90, 2026-12-10T17:05:11.000Z) and
+127.0.0.1:8642 is LISTENING, so the gateway is up and a second bounce inside 10 minutes is the restart
+storm this guard exists to stop; check it yourself (netstat -ano | findstr :8642) and wait 10 minute(s),
+or ask again once nothing answers on that port</pre>
+
+<p>
+A refused entry is removed from the queue, written into the restart log and the journal, and published as
+<code>last.state = refused</code> with its error; <code>state().guards</code> carries both guards' last answer
+(<code>lib/restart-controller.js:332</code>, <code>:603</code>). It is never consumed, so the ledger cannot say a
+bounce ran when it did not.
+</p>
+
+<h2>What it never does</h2>
+<ul>
+  <li>It never disables Defender, adds or removes an exclusion, changes a protection preference, or quarantines anything. The PowerShell is read-only: <code>Get-MpThreatDetection</code>, <code>Get-WinEvent</code>, <code>Get-Command</code>, <code>Get-WinEvent -ListLog</code>, and formatting verbs.</li>
+  <li>It never regenerates or hand-writes a launcher: no <code>schtasks /Create</code>, no <code>wscript.exe</code> line of its own, no edit under the gateway-service folder.</li>
+  <li>It never turns an unreadable history into a clean bill. <code>known: false</code> is reported with the reader's own words, in the journal and in <code>state().guards.defender</code>.</li>
+  <li>It does not touch the panel restart path, the provider key check, the pid and start_time identity check, or the proof turn. The evidence for that is in the tests below.</li>
+</ul>
+
+<h2>The proof</h2>
+<table>
+  <colgroup><col style="width:44%"><col style="width:56%"></colgroup>
+  <tr><th>Test</th><th>What it pins</th></tr>
+  <tr><td>a fresh behavioral block refuses the bounce</td><td>State <code>refused</code>, zero commands run, nothing consumed, and every evidence field plus every recovery step appears in the refusal and in the restart log</td></tr>
+  <tr><td>a forced request is refused too</td><td><code>force</code> still skips only the same-version refusal</td></tr>
+  <tr><td>an old block is allowed through</td><td>Eleven minutes is outside the window; the bounce runs and is recorded done</td></tr>
+  <tr><td>an unknown reader says unknown</td><td>Bounce allowed, journal says UNKNOWN with the reader's reason and never claims there was no block</td></tr>
+  <tr><td>a reader that throws is unknown</td><td>The throw is carried into the journal as unknown</td></tr>
+  <tr><td>a second bounce is refused while the port answers</td><td>Refused, the gateway is never reached, the entry is not consumed</td></tr>
+  <tr><td>a second bounce is allowed when the port is down</td><td>No listener is the one proof that allows it</td></tr>
+  <tr><td>a port that cannot be read proves nothing</td><td>Refused, and the refusal says the port could not be read</td></tr>
+  <tr><td>a bounce older than the window is not a storm</td><td>A ledger entry from eleven minutes ago does not block</td></tr>
+  <tr><td>the pid guard still owns the verdict</td><td>A bounce that never changes the pid is still FAILED, and the proof turn is never asked</td></tr>
+  <tr><td>a panel restart is not the gateway path</td><td>A fresh block does not refuse a panel restart</td></tr>
+  <tr><td>guard filters by window, name and shape</td><td>Fresh and named and behavioral, or it is not a block</td></tr>
+  <tr><td>the loop guard answers from the port</td><td>Up refuses, down allows, unreadable refuses, stale allows, none allows</td></tr>
+  <tr><td>the history parses both sources</td><td>Detection and event message both produce time, rule, status, task code and command line</td></tr>
+  <tr><td>an unreadable history is unknown</td><td>Empty, non-JSON, both sources missing, a source that errored, non-Windows and a failed read are all unknown</td></tr>
+  <tr><td>the reader only reads</td><td>The PowerShell and the three modules contain no preference, exclusion, quarantine or launcher command</td></tr>
+</table>
+
+<h3>Commands and exits</h3>
+<pre>node --test test/restart-defender-guard.test.js       16 tests, 16 pass, 0 fail        exit 0
+npm run test:changed                                  124 tests, 0 failed, 10 files   exit 0
+npm run verify:row-chips                              101 checks, 0 failed            exit 0
+npm run docs:shapes:check                             0 new hits                     exit 0
+node -e "...readDefenderHistory()"                    known true, both sources,
+                                                      0 blocks at the time of writing</pre>
+
+<div class="note warnbox">
+  The live reader was exercised read-only on this host once: <code>{"known":true,"blocks":[],"sources":{"detections":true,"events":true}}</code>.
+  That is a probe of the reader, not a Defender finding. The gateway and the panel were not restarted by this work.
+</div>
+
+<h2>Where the code is</h2>
+<table>
+  <colgroup><col style="width:34%"><col style="width:10%"><col style="width:56%"></colgroup>
+  <tr><th>File</th><th>Line</th><th>What lives there</th></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>203</td><td>The 10 minute Defender window and the terms</td></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>207</td><td>The loop window and the gateway port</td></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>217</td><td>The read-only PowerShell script</td></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>301</td><td><code>parseDefenderHistory</code>: both sources, honest <code>known</code></td></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>353</td><td><code>readDefenderHistory</code>: Windows gate, injectable run, bounded</td></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>382</td><td><code>checkDefenderGuard</code>: read, then decide</td></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>403</td><td><code>defenderRefusalLine</code>: evidence plus recovery</td></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>421</td><td><code>checkGatewayLoop</code>: port is the proof</td></tr>
+  <tr><td class="path"><code>lib/restart-checks.js</code></td><td>440</td><td><code>gatewayLoopRefusalLine</code></td></tr>
+  <tr><td class="path"><code>lib/restart-controller.js</code></td><td>519</td><td><code>execute()</code> asks the guards before running or consuming</td></tr>
+  <tr><td class="path"><code>lib/restart-controller.js</code></td><td>572</td><td><code>preflightGateway</code>: Defender first, then loop</td></tr>
+  <tr><td class="path"><code>lib/restart-controller.js</code></td><td>603</td><td><code>refuseGateway</code>: journal, restart log, <code>last</code>, queue</td></tr>
+  <tr><td class="path"><code>lib/restart-controller.js</code></td><td>616</td><td><code>lastGatewayBounce</code>: memory plus ledger</td></tr>
+  <tr><td class="path"><code>lib/restart-controller.js</code></td><td>630</td><td><code>gatewayAddress</code> and the TCP probe</td></tr>
+  <tr><td class="path"><code>lib/restart.js</code></td><td>39</td><td>Every new name re-exported, so no import site moved</td></tr>
+  <tr><td class="path"><code>test/restart-defender-guard.test.js</code></td><td>1</td><td>The 16 tests, fake reader, fake port probe, gateway rig</td></tr>
+</table>
+
+<h2>Limits, stated plainly</h2>
+<ul>
+  <li>The Defender guard reads history, so it sees a block only after Defender has written one. It cannot predict the next block.</li>
+  <li>An unknown history allows the bounce and says so. Refusing every bounce on a host whose cmdlets are unreadable would wedge the panel; the journal, the restart log and <code>state().guards</code> all carry the unknown.</li>
+  <li>The loop window is ten minutes from the newest bounce the controller can see: the one in memory, or the ones the ledger kept across a panel death. A bounce older than that is not a storm.</li>
+  <li>A refused bounce is not retried automatically. The reader waits out the window, or confirms the port has no listener and asks again.</li>
+</ul>
+
+<footer>
+  agent-worktree-gui 2.22.0, cut from main at 2.21.8, 2026-12-10. Frozen at the version it measured: a later main
+  is a new report, not an edit to this one. Read-only Defender probe counts, no restart of the gateway or the panel.
+</footer>
+
+</main>
+</body>
+</html>
