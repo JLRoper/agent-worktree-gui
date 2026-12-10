@@ -44,7 +44,7 @@ const blockAt = (msAgo, over = {}) => ({
   rule: "masqueraded_process",
   status: "c0400067",
   taskStatus: "0xC0400065",
-  command: "wscript.exe //B //Nologo C:\\Users\\roper\\AppData\\Local\\hermes\\gateway-service\\Hermes_Gateway.vbs //B",
+  command: "wscript.exe //B //Nologo %LOCALAPPDATA%\\hermes\\gateway-service\\Hermes_Gateway.vbs //B",
   source: "Get-MpThreatDetection",
   ...over,
 });
@@ -324,8 +324,8 @@ test("checkDefenderGuard filters by window, name and behavioral shape", async ()
     known: true,
     blocks: [
       blockAt(60_000), // fresh, named, behavioral
-      blockAt(60_000, { rule: "Trojan:Win32/Example", status: null, taskStatus: null, command: "C:\\Tools\\thing.exe" }), // names nothing
-      blockAt(60_000, { rule: "masqueraded_process", command: "C:\\Windows\\System32\\notepad.exe" }), // not the gateway
+      blockAt(60_000, { rule: "Trojan:Win32/Example", status: null, taskStatus: null, command: "tools\\thing.exe" }), // names nothing
+      blockAt(60_000, { rule: "masqueraded_process", command: "notepad.exe" }), // not the gateway
       blockAt(DEFENDER_WINDOW_MS + 1_000), // old
       blockAt(60_000, { at: undefined, rule: "masqueraded_process", command: "wscript.exe Hermes_Gateway.vbs" }), // no time
     ],
@@ -364,7 +364,7 @@ test("the protection history parses both sources, including the event log's fall
         {
           at: "2026-12-10T16:22:39.0000000-05:00",
           id: 1116,
-          message: "Windows Defender has taken action to protect this machine. Rule: masqueraded_process. Status code 0xc0400067. Task Scheduler 0xC0400065.\r\nCommand Line: wscript.exe //B //Nologo C:\\hermes\\gateway-service\\Hermes_Gateway.vbs",
+          message: "Windows Defender has taken action to protect this machine. Rule: masqueraded_process. Status code 0xc0400067. Task Scheduler 0xC0400065.\r\nCommand Line: wscript.exe //B //Nologo %LOCALAPPDATA%\\hermes\\gateway-service\\Hermes_Gateway.vbs",
         },
       ],
     }),
