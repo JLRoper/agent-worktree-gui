@@ -12,15 +12,18 @@
 //   2b. a checkout AHEAD of its upstream cuts on the base it has;
 //   3. a checkout with no remote, or a fetch that cannot run, answers `skip` - a cut must not stop for a fixture;
 //   4. the card's two write routes: `cut-from-remote` moves nothing, `stash-ff` keeps the reader's bytes in a stash and
-//      fast-forwards.
+//      fast-forwards;
+//   5. THE GRANT (DMR-45335): a stale checkout the reader answered `cut-from-remote` for is cut from the remote's tip
+//      on the replay, and the same question is never raised a second time for that project and checkout.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { FRESH_BASE_CHOICES, applyFreshBaseChoice, decideFreshBase, freshBaseForCut } from "../lib/fresh-base.js";
+import { FRESH_BASE_ASK_CODE, FRESH_BASE_CHOICES, applyFreshBaseChoice, decideFreshBase, freshBaseForCut } from "../lib/fresh-base.js";
+import { Jobs } from "../lib/jobs.js";
 
 const EMAIL = ["fresh", "example.invalid"].join(String.fromCharCode(64));
 
@@ -64,8 +67,10 @@ function commitAhead(r, name) {
 }
 
 // A commit pushed to the remote while the checkout's own main stays put: the upstream moves, the checkout does not.
-function landOnRemote(r, name) {
-  r.git("checkout", "-q", "-b", `remote-${name}`, "main");
+// `base` is what the fixture's own branch is cut from: a second landing on top of the first names `origin/main`, because
+// the local main the checkout still stands on has not taken the first one.
+function landOnRemote(r, name, base = "main") {
+  r.git("checkout", "-q", "-b", `remote-${name}`, base);
   writeFileSync(path.join(r.dir, "docs", `${name}.txt`), `${name}\n`);
   r.git("add", "-A");
   r.git("commit", "-qm", name);
@@ -154,4 +159,63 @@ test("4. the card's write routes: cut-from-remote moves nothing, stash-ff keeps 
 
   const cancel = await applyFreshBaseChoice({ repoDir: r.dir, branch: "main", upstream: "origin/main", choice: "cancel" });
   assert.equal(cancel.ok, false, "cancel is not a write route");
+});
+
+// THE LOOP, REPRODUCED 2026-12-10 (DMR-45335): a checkout two commits behind with the panel's own untracked `.kilo/`
+// beside it parks a cut on the fresh-base card. The reader answers `cut-from-remote`; the panel records the answer,
+// replays the owed cut against the SAME unchanged checkout, re-runs the freshness check, and mints a NEW permission id
+// - three ids in 100 seconds, the same card re-asking for ever. The grant is the answer, and it belongs to the project
+// and checkout, not to the card that asked: the replay must cut from the remote's tip without touching the worktree
+// and without raising a second question.
+test("5. a granted cut-from-remote cuts once from the remote ref and a replay raises no second card", async (t) => {
+  const r = repo(t);
+  // The checkout the reader was shown: two commits behind its upstream, no tracked change, and the panel's own
+  // untracked directories beside it. `.worktrees/` is excluded from the dirty count by the read itself; `.kilo/` is
+  // the one that makes this the reader's question.
+  landOnRemote(r, "one");
+  const upstreamTip = landOnRemote(r, "two", "origin/main");
+  mkdirSync(path.join(r.dir, ".kilo"), { recursive: true });
+  writeFileSync(path.join(r.dir, ".kilo", "settings.json"), "{}\n");
+  const behind = r.git("rev-parse", "main");
+  assert.equal(r.git("status", "--porcelain", "--untracked-files=no"), "", "no tracked modification");
+
+  const jobs = new Jobs({
+    config: { apiServer: { url: "http://127.0.0.1:1" }, jobsFile: path.join(r.dir, "logs", "jobs.json"), jobMaxRuntimeSeconds: 60 },
+    onEvent: () => {},
+    onLog: () => {},
+  });
+  const asks = [];
+  jobs.requestFreshBase = async (input) => {
+    asks.push(input);
+    return { id: `rw_fresh_fixture_${asks.length}`, ...input };
+  };
+  const cut = () =>
+    jobs.makeWorktree(r.dir, "read the permission loop and report", { project: "demo", mainBranch: "main", statedKind: "research" });
+
+  await assert.rejects(cut, (e) => e.code === FRESH_BASE_ASK_CODE, "a stale checkout asks before anything is cut");
+  assert.equal(asks.length, 1, "one card, for the project and checkout");
+  assert.equal(asks[0].upstream, "origin/main", "the card compares the checkout with its upstream");
+  assert.equal(r.git("rev-parse", "main"), behind, "nothing moved while the question was open");
+
+  // THE READER'S ANSWER, the way the panel's own resume applies it: `cut-from-remote` writes nothing to the checkout,
+  // and the grant is recorded against this project and checkout.
+  const applied = await applyFreshBaseChoice({ repoDir: r.dir, branch: "main", upstream: asks[0].upstream, choice: "cut-from-remote" });
+  assert.equal(applied.ok, true, `the answer applies: ${JSON.stringify(applied)}`);
+  assert.equal(r.git("rev-parse", "main"), behind, "cut-from-remote leaves the checkout where it was");
+
+  // THE REPLAY. The same cut is asked again - the owed SPAWN - against the same unchanged checkout.
+  const made = await cut();
+  assert.equal(asks.length, 1, "the replay raises no second card for a granted project and checkout");
+  assert.equal(made.startRef, "origin/main", "the cut names the remote ref");
+  assert.equal(made.startSha, upstreamTip, "and starts at the remote's tip");
+  assert.equal(execFileSync("git", ["-C", made.path, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), upstreamTip, "the tree stands on the remote's tip");
+  assert.equal(r.git("rev-parse", "main"), behind, "the checkout is still untouched");
+  assert.equal(r.git("status", "--porcelain").includes("?? .kilo/"), true, "and so is the reader's untracked directory");
+  assert.equal(existsSync(path.join(r.dir, ".kilo", "settings.json")), true);
+
+  // EXACTLY ONE CUT: the checkout and the one tree the replay made.
+  const trees = execFileSync("git", ["-C", r.dir, "worktree", "list", "--porcelain"], { encoding: "utf8" })
+    .split(String.fromCharCode(10))
+    .filter((line) => line.startsWith("worktree ")).length;
+  assert.equal(trees, 2, "one checkout and one tree - nothing was cut twice");
 });
