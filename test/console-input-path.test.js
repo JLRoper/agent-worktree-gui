@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { createDom } from "./fixtures/mini-dom.js";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const app = page("public/app.js");
@@ -32,7 +33,16 @@ function grab(src, name) {
 const NAMES = ["onReplyBoxKey", "acceptReplyNewline", "bindReplyBoxKeys", "scheduleGrowBox"];
 const framesDecl = /const boxGrowFrames = new WeakMap\(\);/.exec(app);
 assert.ok(framesDecl, "the page declares the per-box frame map");
-const source = `${framesDecl[0]}\n${NAMES.map((n) => grab(app, n)).join("\n")}`;
+// The line pad is written by the press, and it lives in board/paste-chips.js beside the one reader: the press
+// calls settleLinePad(box, text) once, which appends one <br> or withdraws it. Sliced in, not stubbed, so the press
+// runs the shipped rule; the pad's own read/write contract is proved over a real little DOM at the bottom of this file.
+const PAD_NAMES = ["isLinePad", "linePadEl", "settleLinePad"];
+const padConst = /const LINE_PAD_DATA = "linePad";/.exec(chips);
+assert.ok(padConst, "the page declares the line pad's data key");
+const source =
+  `${padConst[0]}\n${framesDecl[0]}\n` +
+  `${NAMES.map((n) => grab(app, n)).join("\n")}\n` +
+  PAD_NAMES.map((n) => grab(chips, n)).join("\n");
 
 // ---- a DOM small enough to see -----------------------------------------------------------------------------------
 class Node {
@@ -50,6 +60,15 @@ class Box {
     this.listeners = new Map();
     this.value = text;
     this.selection = { at: text.length };
+    this.childNodes = [];
+  }
+  get lastChild() {
+    return this.childNodes[this.childNodes.length - 1] || null;
+  }
+  appendChild(node) {
+    node.parentNode = this;
+    this.childNodes.push(node);
+    return node;
   }
   addEventListener(type, fn) {
     const list = this.listeners.get(type) || [];
@@ -90,6 +109,14 @@ function harness({ text = "line one", queueOffers = false, busy = false } = {}) 
   const ctx = {
     document: {
       createTextNode: (t) => new Node(t),
+      // The line pad is the one element the press writes: an element with a data key and a no-op remove.
+      createElement: (tag) => ({
+        nodeType: 1,
+        tagName: String(tag).toUpperCase(),
+        dataset: {},
+        setAttribute() {},
+        remove() {},
+      }),
       querySelector: () => box,
     },
     state: { replyDrafts: {}, replyNav: new Map(), justSent: new Map(), jobs: new Map() },
@@ -156,6 +183,10 @@ test("(a) Ctrl+Enter inserts exactly one newline on the FIRST press, 20 presses 
   assert.equal(h.__sent.length, 0, "no press sent or queued a reply");
   assert.equal(h.__steered.length, 0, "no press steered a turn");
   assert.equal(h.__frames.length, 1, "20 presses coalesce into ONE growth frame for the box");
+  // Every press inserted a newline at the END of the draft, so the box carries the one line pad the caret needs
+  // there (settleLinePad): the first press writes it and the remaining presses find it already last.
+  const pads = h.__box.childNodes.filter((n) => n.nodeType === 1 && n.tagName === "BR" && n.dataset.linePad);
+  assert.equal(pads.length, 1, "the press writes ONE line pad after the trailing newline");
   h.__frames[0]();
   assert.equal(h.__grown.length, 1, "and that one frame measures the box once");
 });
@@ -229,8 +260,63 @@ test("(e) growReplyBox is scheduled once per frame, skipped when detached or whe
   assert.ok(!inputListener.includes("growReplyBox(box)"), "and never runs it inside the event");
 });
 
-// ---- (f) a write that changes nothing is not made -----------------------------------------------------------------
-test("(f) writeBox leaves a box alone when it already holds the text", () => {
+// ---- (g) the line pad is the page's, not the reader's ------------------------------------------------------------
+// The fix for "the typed text lands BEFORE the newline": a caret that sits after a trailing break has no position
+// Blink keeps, so the page writes one <br> after the break. It must be INVISIBLE to every reader (no draft, no
+// caret offset, no POST) and it must go away the moment the text stops ending in a break.
+test("(g) the line pad is written for a trailing newline, invisible to readBox, and withdrawn when the text moves on", () => {
+  const dom = createDom();
+  const box = dom.document.createElement("div");
+  box.dataset.chipbox = "reply:thread-under-test";
+  dom.document.body.appendChild(box);
+  const names = ["isLinePad", "linePadEl", "settleLinePad", "serializeBox", "nodeLength", "writeBox", "writeBoxModel", "readBox"];
+  const src = `${padConst[0]}\n${names.map((n) => grab(chips, n)).join("\n")}`;
+  const ctx = {
+    document: dom.document,
+    state: { pasteChips: new Map(), boxModels: new Map() },
+    String,
+    Map,
+    Array,
+    Boolean,
+    chipText: () => "",
+    cleanModel: (m) => m,
+    holdSpaces: (s) => s,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(`${src}\n`, ctx);
+
+  // A press at the end of a draft leaves "abc\n": the pad belongs after it.
+  ctx.writeBox(box, "abc\n");
+  assert.equal(ctx.readBox(box), "abc\n", "the draft the reader sent is one newline, not two");
+  assert.equal(box.lastChild.nodeType, 1, "the pad is the last child");
+  assert.equal(ctx.isLinePad(box.lastChild), true, "and it is the pad");
+  assert.equal(ctx.nodeLength(box.lastChild), 0, "a pad is no character of the box");
+  assert.equal(ctx.serializeBox(box).map((s) => (s.t === "text" ? s.v : "")).join(""), "abc\n", "serializeBox skips it");
+
+  // Text that does not end on a break gets no pad, and one left over is withdrawn (it would draw a break of its own).
+  ctx.writeBox(box, "abc\ndef");
+  assert.equal(ctx.readBox(box), "abc\ndef");
+  assert.equal(ctx.isLinePad(box.lastChild), false, "no pad after ordinary text");
+  ctx.settleLinePad(box);
+  assert.equal(ctx.isLinePad(box.lastChild), false);
+
+  // A write that ends on a break re-writes it; a write that does not, withdraws it.
+  ctx.writeBox(box, "abc\ndef\n");
+  assert.equal(ctx.isLinePad(box.lastChild), true, "a draft ending on a newline carries its pad");
+  ctx.writeBox(box, "abc\ndef");
+  assert.equal(ctx.isLinePad(box.lastChild), false, "the pad goes with the break it held");
+  assert.equal(ctx.readBox(box), "abc\ndef");
+
+  // A model write takes the same rule (a rebuilt box with a chip and a trailing newline).
+  ctx.writeBoxModel(box, [{ t: "text", v: "one\n" }]);
+  assert.equal(ctx.readBox(box), "one\n");
+  assert.equal(ctx.isLinePad(box.lastChild), true, "writeBoxModel pads a model that ends on a newline");
+  ctx.writeBoxModel(box, [{ t: "text", v: "one" }]);
+  assert.equal(ctx.isLinePad(box.lastChild), false);
+});
+
+// ---- (h) a write that changes nothing is not made -----------------------------------------------------------------
+test("(h) writeBox leaves a box alone when it already holds the text", () => {
   const write = grab(chips, "writeBox");
   const t = new Box("thread-under-test", "same words");
   let replaced = 0;

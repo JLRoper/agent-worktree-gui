@@ -202,7 +202,7 @@ function chipBoxChars(box) {
       for (let i = 0; i < child.data.length; i += 1) {
         out.push({ node: child, index: i, ch: child.data[i], kind: "text" });
       }
-    } else if (child.nodeType === 1 && child.tagName === "BR") {
+    } else if (child.nodeType === 1 && child.tagName === "BR" && !isLinePad(child)) {
       out.push({ node: child, index: 0, ch: "\n", kind: "break" });
     } else {
       out.push({ node: child, index: 0, ch: "", kind: "atom" });
