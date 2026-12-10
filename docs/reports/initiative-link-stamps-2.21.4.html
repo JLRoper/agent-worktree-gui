@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Initiative links: the added stamp, and the date in the section - v2.21.4</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #11161d; --raised: #161d26; --line: #232a36; --line-2: #2f3947;
+    --ink: #e6edf6; --ink-2: #b6c1cf; --ink-3: #7f8a9a;
+    --ok: #7ee3a6; --bad: #ff8f85; --warn: #ffd7a8; --link: #9ecbff; --violet: #d7c4ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 var(--ui); }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 28px 72px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 13.5px; margin: 20px 0 6px; color: var(--ink-2); }
+  p { margin: 8px 0; color: var(--ink-2); }
+  .sub { color: var(--ink-3); font-size: 12.5px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 14px 0; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .stat b { display: block; font: 600 20px/1.2 var(--mono); }
+  .stat span { color: var(--ink-3); font-size: 11.5px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  code, pre { font-family: var(--mono); font-size: 12px; }
+  code { background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--ink); }
+  pre { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow-x: auto; color: var(--ink-2); }
+  pre .k { color: var(--violet); } pre .n { color: var(--warn); } pre .s { color: var(--ok); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; }
+  th { color: var(--ink-3); font-weight: 600; border-bottom: 1px solid var(--line-2); }
+  td { border-bottom: 1px solid var(--line); color: var(--ink-2); }
+  td code { white-space: nowrap; }
+  figure { margin: 14px 0; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  figcaption { color: var(--ink-3); font-size: 11.5px; margin-top: 6px; }
+  .pill { display: inline-block; font: 600 10.5px/1.6 var(--mono); padding: 0 7px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--ink-2); }
+  .pill.ok { border-color: #2c6b47; color: var(--ok); } .pill.bad { border-color: #6b312c; color: var(--bad); }
+  ul { margin: 8px 0; padding-left: 20px; color: var(--ink-2); }
+  li { margin: 4px 0; }
+  .note { border-left: 2px solid var(--warn); padding-left: 12px; color: var(--ink-2); }
+  footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 11.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Initiative links: the added stamp, and the date in the section</h1>
+  <p class="sub">Frozen at <b>v2.21.4</b>, branch <code>20261210_0220_KEY-741984_initiativeLinkDates</code>, cut from v2.21.3.
+  Measured on this worktree's own checkout, December 10 2026. Every number on this page comes from a command whose output is quoted below.</p>
+
+  <div class="grid">
+    <div class="stat"><b>2.21.4</b><span>the version this landing carries</span></div>
+    <div class="stat"><b class="ok">63 / 63</b><span>the links gate, this tree</span></div>
+    <div class="stat"><b class="bad">53 / 63</b><span>the same gate on a clean v2.21.3 extract</span></div>
+    <div class="stat"><b>4 / 4</b><span>kinds stamped, and drawn with a date</span></div>
+  </div>
+
+  <h2>What a reader sees</h2>
+  <p>The date and time now sit between the kind chip and the title, on every row, in a fixed-width shape. Below is the same
+  section before and after, both captured by the gate at panel width (1440x900 window, the pane's own 479px rail).</p>
+  <figure>
+    <img src="assets/initiative-link-stamps-2.21.4/before-2.21.3-links-unfolded.png" alt="The links section on v2.21.3: a kind chip, then the title, with the controls on a second line">
+    <figcaption>Before, v2.21.3: grip, kind chip, title, then the controls on a second line. No date anywhere on the row.</figcaption>
+  </figure>
+  <figure>
+    <img src="assets/initiative-link-stamps-2.21.4/after-2.21.4-links-stamps.png" alt="The links section on v2.21.4: a kind chip, then the added date and time, then the title">
+    <figcaption>After, v2.21.4: grip, kind chip, the added date and time, title, controls, position, arrows. Five rows covering
+    all four kinds; the two `Documentation` rows show the difference a real add makes (2026-12-09 20:39 for the migrated row,
+    2026-12-10 02:39 for the one saved in the run).</figcaption>
+  </figure>
+  <p>The head keeps the same two lines it had before at this width: the date takes the space the title held beside the chip,
+  and the title shares the second line with Edit, Remove, the position and the arrows. The head's DOM order, the grip's
+  <code>draggable</code>, the arrows' disabled ends and the tab order are unchanged, and the gate measures each of them.</p>
+
+  <h2>The model: one stamp, written at the add and read once</h2>
+  <p>The registry already stamped <code>createdAt</code> on every record and already returned it from <code>view()</code>. The two
+  gaps were the initiative document's own rows and the projection the initiatives pane reads.</p>
+  <table>
+    <thead><tr><th>Where</th><th>What changed</th></tr></thead>
+    <tbody>
+      <tr><td><code>lib/initiatives.js</code> <code>addLink</code> (line 1222)</td><td>writes <code>createdAt</code> on the row it creates, from the same instant the card's recency stamp takes. One line, no branch on kind, so no kind can be skipped.</td></tr>
+      <tr><td><code>lib/initiatives.js</code> <code>pickLink</code> (line 287)</td><td>reads the stored stamp, and takes a passed-in backfill when the row has none.</td></tr>
+      <tr><td><code>lib/initiatives.js</code> <code>linksFor</code> (line 703)</td><td>the read every link view comes through: registry rows keep their record's <code>createdAt</code>, an undated row falls back to the card's <code>lastChangedAt</code>. Resolved in one place, so the pane and the API cannot disagree.</td></tr>
+      <tr><td><code>lib/links.js</code> <code>listForInitiative</code> (line 426)</td><td>the pane's projection carries <code>createdAt</code>; the record itself was already stamped by <code>add</code> for every kind.</td></tr>
+      <tr><td><code>lib/links.js</code> <code>foldInitiativeLinks</code> (line 203)</td><td>a row folded into the registry keeps its <b>own</b> stamp when it has one; otherwise the initiative's <code>createdAt</code> is the honest instant the fold can state.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The backfill, stated plainly</h3>
+  <p>Links written before this change carry no stamp on disk. Three cases, and each one is dated from something real:</p>
+  <ul>
+    <li><b>A row that joined the registry through the fold.</b> It is dated from the registry record's <code>createdAt</code>,
+      which the fold took from the initiative it came from (the fixture's three rows read <code>2026-12-10T01:38:22.967Z</code>,
+      thirteen days older than the run). This is the common case, and it is what the gate asserts.</li>
+    <li><b>A row with a stamp of its own whose registry was lost.</b> The fold keeps the row's own instant rather than re-dating
+      it to the migration.</li>
+    <li><b>A legacy row read with no registry at all</b> (a fixture, or a hand-edited store). It reads the card's
+      <code>lastChangedAt</code>, and the next save writes that value onto the row so it stops moving. <span class="warn">That date is a
+      lower bound, not the true add time</span>: it says when the card last changed, which is the closest honest instant such a
+      store holds. It is never <code>now</code>, and no row is ever stamped with a time the file cannot support.</li>
+  </ul>
+  <p>The API payload the pane draws from, read from the fixture after the run saved two rows (one via the form, one of kind
+  <code>unknown</code>):</p>
+  <pre>{
+  "id": "link_fixture_ticket",    "kind": "ticket",        <span class="k">"createdAt"</span>: <span class="s">"2026-12-10T01:38:22.967Z"</span>,
+  "id": "link_fixture_pr",        "kind": "pull request",  <span class="k">"createdAt"</span>: <span class="s">"2026-12-10T01:38:22.967Z"</span>,
+  "id": "link_fixture_doc",       "kind": "documentation", <span class="k">"createdAt"</span>: <span class="s">"2026-12-10T01:38:22.967Z"</span>,
+  "id": "link_mxh8wqp9_kz8fce",   "kind": "documentation", <span class="k">"createdAt"</span>: <span class="n">"2026-12-10T07:38:36.717Z"</span>,
+  "id": "link_mxh8wrb9_6jxgac",   "kind": "unknown",       <span class="k">"createdAt"</span>: <span class="n">"2026-12-10T07:38:37.509Z"</span>
+}</pre>
+  <p class="sub">The first three are the legacy rows, stamped by the fold; the last two are the rows this run added. A test also pins
+  that an edit keeps the stamp (<code>test/initiatives-links-route.test.js</code>) and that all four kinds are stamped on both the
+  row and the read (<code>test/initiatives-links-store.test.js</code>).</p>
+
+  <h2>The display</h2>
+  <ul>
+    <li>Its own span and class: <code>&lt;span class="init-link-when"&gt;</code>, drawn by <code>initLinkRowHtml</code>
+      (<code>public/assistant.js</code> line 4493) between the kind chip and the title anchor.</li>
+    <li>Readable date plus time in one fixed-width shape, <code>YYYY-MM-DD HH:MM</code>, on the reader's own clock - the same clock
+      every other stamp in the panel uses. The stored ISO stamp rides the tooltip whole (<code>added 2026-12-10T07:38:37.509Z</code>),
+      and the raw stamp is on <code>data-init-link-when</code>.</li>
+    <li>Tabular numerals, declared beside the <code>.init-link-head</code> rules (<code>public/initiatives.css</code> line 1724), so two
+      rows whose stamps differ by a digit cannot wobble the title beside them.</li>
+    <li>A quiet empty state: a row with no stamp (only a hand-edited store can still produce one) draws the same span marked
+      <code>is-empty</code>, with no text, hidden by the sheet. No <code>Invalid Date</code>, no dash, no gap that shifts the title.</li>
+  </ul>
+  <p>The head's order is</p>
+  <pre>grip > chip > when > title > actions > position > arrows</pre>
+  <p>which is the pre-change order with the new span inserted, and the tab order (title, Edit, Remove, up, down) has no new stop.
+  The gate reads both from the live DOM on every row, plus each arrow's disabled end.</p>
+
+  <h2>The gate</h2>
+  <p><code>tools/verify-initiative-links.mjs</code> was extended, not replaced. It now reads the <b>registry</b> for the order and the
+  count, because a save and a reorder land in <code>links.json</code> since the registry landed; reading the legacy per-initiative
+  list judged a document nothing writes any more. On a clean v2.21.3 extract the old gate read <span class="bad">44/46</span> with
+  exactly those two store checks red. The new gate reads the registry and both pass at both bases.</p>
+  <p>New checks, all of them measurements on the real fixture panel and the real read:</p>
+  <ul>
+    <li>the three seeded rows carry <b>no</b> <code>createdAt</code> on disk (the legacy shape), and every row on the read still carries a parseable stamp;</li>
+    <li>a legacy row is dated from a real instant, more than a minute before the run started;</li>
+    <li>the list covers all four kinds (the unknown one is saved in the run), and every one carries a stamp;</li>
+    <li>a row saved now carries the add's own instant, within ten minutes of now, and the legacy rows keep theirs across the save;</li>
+    <li>every row draws <code>YYYY-MM-DD HH:MM</code>, the drawn stamp equals the read's stamp, the tooltip carries it whole, and the span computes <code>font-variant-numeric: tabular-nums</code>;</li>
+    <li>the span sits after the chip and before the title on every row, the head's child order is exactly the seven elements above, and the grip, both arrows, the disabled ends and the tab order are untouched;</li>
+    <li>no sideways overflow at panel width, and zero page errors.</li>
+  </ul>
+  <p>The failing-first proof is the same file run at the base code: the new gate was copied into a <code>git archive</code> of
+  v2.21.3 and run there. <span class="bad">53/63</span>, exit 1, with these ten reds:</p>
+  <pre><span class="bad">FAIL</span> every link on the read carries a parseable added stamp
+<span class="bad">FAIL</span> a legacy link with no stamp is dated from a real instant, not from this run's clock
+<span class="bad">FAIL</span> every link on the read carries a parseable added stamp (the second read)
+<span class="bad">FAIL</span> the legacy rows keep the instant they were folded with, across a save
+<span class="bad">FAIL</span> a link saved now carries the add's own instant
+<span class="bad">FAIL</span> every row draws a readable date and time - all five rows: null
+<span class="bad">FAIL</span> the drawn stamp is the stored instant, and the tooltip carries it whole
+<span class="bad">FAIL</span> the date uses tabular numerals
+<span class="bad">FAIL</span> the date is drawn after the kind chip and before the title on every row
+<span class="bad">FAIL</span> the head's order is unchanged apart from the date - got six elements, want seven</pre>
+  <p>In this tree the same command reads <span class="ok">63/63</span>, exit 0:</p>
+  <pre>OK  63/63 checks passed; shots in ...\initiative-links-2.21.4</pre>
+
+  <h3>Two pre-existing reds this landing passes through</h3>
+  <ul>
+    <li><code>test/css-split-pin.test.js</code> fails on a clean v2.21.3 extract: <span class="bad">3/5</span>, "3479 vs 3487" split
+      rules. The committed pin was eight rules behind the sheets (the <code>.tq-*</code> block in <code>public/console-turns.css</code>).
+      Adding two selectors to <code>public/initiatives.css</code> owes a re-pin anyway, so this branch's pin carries those eight
+      rules too and the file reads <b>5/5</b> here.</li>
+    <li>The links gate's two store checks, described above, were red at the base for the same reason (they read the legacy file).</li>
+  </ul>
+
+  <h2>What was run</h2>
+  <pre>node --test test/initiatives-links-store.test.js test/initiatives-ctrl-move.test.js \
+  test/links-store.test.js test/initiatives-links-route.test.js     <span class="ok">40/40 pass</span>
+node --test test/link-kind.test.js test/initiatives-search.test.js \
+  test/links-route.test.js                                          <span class="ok">21/21 pass</span>
+node --test test/css-split-pin.test.js                              <span class="ok">5/5 pass</span>
+node tools/verify-initiative-links.mjs --shots &lt;scratch&gt;             <span class="ok">63/63, exit 0</span>
+(base extract) node tools/verify-initiative-links.mjs               <span class="bad">53/63, exit 1</span></pre>
+  <p class="sub">The gate writes its captures to the directory named on the command line, so a run leaves the tracked report assets
+  alone. The two images above are copies of the gate's own output at v2.21.3 and v2.21.4.</p>
+
+  <footer>
+    Frozen at v2.21.4. A later main is a new report, never an edit to this one. Code line numbers are the ones in this branch's
+    tree at the merge; the page itself is self-contained apart from its two captures under
+    <code>docs/reports/assets/initiative-link-stamps-2.21.4/</code>.
+  </footer>
+</main>
+</body>
+</html>
