@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 887: five red test files on main, re-measured at eaed2953</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d9dee7;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5fa; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a2f38; padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 24px 0 8px; color: #cfd8e6; }
+  p, li { max-width: 1060px; }
+  .sub { color: #8d97a6; margin: 0 0 24px; font-size: 13px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .mono { color: #b9e6c1; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33; vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; background: #1a1e24; }
+  .ok { color: #7fd18b; font-weight: 600; }
+  .bad { color: #e07878; font-weight: 600; }
+  .note { border-left: 3px solid #4b7dbd; background: #1a2029; padding: 12px 16px; margin: 16px 0; border-radius: 0 4px 4px 0; }
+  pre { background: #101317; border: 1px solid #262b33; border-radius: 4px; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #c6d3e2; }
+  .small { font-size: 12.5px; color: #93a0b1; }
+  ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>Row 887: five red test files on main, re-measured at eaed2953</h1>
+<p class="sub">Panel version <span class="mono">2.21.7</span>, tree <span class="mono">20261210_1050_ASSISTANT-1_panelRedTestCluster</span>,
+base <span class="mono">eaed2953</span> (origin/main at the first read). Measured 2026-12-10. The before counts are that
+exact main, run as it stands; the after counts are the same five files on the branch this report lands with.</p>
+
+<div class="note">
+<p><strong>The headline.</strong> The claim was true: 5 unrelated files, 11 failures, on origin/main. None of the 11 was a defect in
+the panel. Every failure was one of two test-side faults - a harness that slices a few functions out of a shipped classic
+script and had never been told the new name those functions resolve at call time, or a source regex that asserted exact
+adjacency where the claim was only order. The page itself loads the whole script, so the names exist in the browser. All 11
+are green now, 31/31, three runs in a row.</p>
+</div>
+
+<h2>The measurement</h2>
+
+<p>Run exactly these five files with <span class="mono">node --test</span>, on main and on the branch. Per-file counts, before and after:</p>
+
+<table>
+<tr><th>file, test/</th><th>before (main eaed2953)</th><th>after (branch)</th><th>failing tests before</th></tr>
+<tr><td class="mono">queue-held-snapshot-race.test.js</td><td class="bad">5 pass / 7, 2 fail</td><td class="ok">7 / 7</td><td>"the card counts one, and the x takes that one back with the record"; "re-queueing after the x brings back ONE entry, not the pair"</td></tr>
+<tr><td class="mono">queued-reply-attachments.test.js</td><td class="bad">4 pass / 7, 3 fail</td><td class="ok">7 / 7</td><td>the x gives the held file back; a cancel into a box that already holds text; the drain sends the entry's own file</td></tr>
+<tr><td class="mono">queue-single-press.test.js</td><td class="bad">7 pass / 8, 1 fail</td><td class="ok">8 / 8</td><td>"the drain sends the held replies in order and takes the count off the card"</td></tr>
+<tr><td class="mono">session-replaced-ui.test.js</td><td class="bad">4 pass / 5, 1 fail</td><td class="ok">5 / 5</td><td>"the turn head draws the chip between the origin note and the inline prompt"</td></tr>
+<tr><td class="mono">turnover-row-marker.test.js</td><td class="bad">0 pass / 4, 4 fail</td><td class="ok">4 / 4</td><td>all four, on one missing name</td></tr>
+<tr><td><strong>together</strong></td><td class="bad">20 pass / 31, 11 fail</td><td class="ok">31 pass / 31, 0 fail</td><td>11</td></tr>
+</table>
+
+<pre>node --test test/queue-held-snapshot-race.test.js test/queued-reply-attachments.test.js \
+  test/queue-single-press.test.js test/session-replaced-ui.test.js test/turnover-row-marker.test.js
+before, on eaed2953:  tests 31  pass 20  fail 11
+after,  on branch :  tests 31  pass 31  fail 0     (three consecutive runs, all 31/31)</pre>
+
+<h2>One file at a time, and whose fault each was</h2>
+
+<h3>turnover-row-marker.test.js - 4 of 4, stale harness (test side)</h3>
+<p>Every test died identically: <span class="mono">ReferenceError: goneMarkHtml is not defined</span> inside <span class="mono">rowHtml</span>.
+<span class="mono">public/board/project-row.js:569</span> declares <span class="mono">goneMarkHtml</span> and the name cell calls it at
+<span class="mono">:706</span>; commit <span class="mono">391c896b</span> put that call there. The page loads the file whole, so the function is
+present in the browser. This test rebuilds the row with <span class="mono">new Function</span> from slices of the file and never included the
+gone mark, so the row threw before a marker could be read. Fix: slice the page's own <span class="mono">goneMarkHtml</span> into the harness
+(<span class="mono">test/turnover-row-marker.test.js:33</span>, injected at <span class="mono">:88</span>) rather than stub it, so the row runs the
+function the page runs. This is the fixed-dependency-list trap: a helper called from a sliced renderer has to be added to the same commit that
+adds the call, and 391c896b did not add it here.</p>
+
+<h3>queue-single-press.test.js - 1 of 8, same class</h3>
+<p><span class="mono">ReferenceError: clarifyReaskRecord is not defined</span> from <span class="mono">drainReplyQueue</span>.
+<span class="mono">public/board/replies.js:753</span> declares it; <span class="mono">:799</span> (cancel), <span class="mono">:888</span> and
+<span class="mono">:899</span> (drain) call it, all as <span class="mono">void clarifyReaskRecord(...)</span> - a best-effort write-back to the clarify
+store, added by <span class="mono">1458fca1</span>. The harness grabbed 18 functions by name and not this one, and a name is resolved at call
+time, not at load. Fix: add it to the grabbed list (<span class="mono">test/queue-single-press.test.js:67</span>). The page's own function now runs,
+not a stub.</p>
+
+<h3>queue-held-snapshot-race.test.js - 2 of 7, same class, cancel path</h3>
+<p>Both failures are the x: <span class="mono">cancelQueuedReply</span> reaches <span class="mono">void clarifyReaskRecord(entry, "abandon")</span>
+at <span class="mono">public/board/replies.js:799</span> and the harness has no such name. Fix: the same name in that harness's list
+(<span class="mono">test/queue-held-snapshot-race.test.js:50</span>).</p>
+
+<h3>queued-reply-attachments.test.js - 3 of 7, two faults, both test side</h3>
+<p>Two failures were the same missing <span class="mono">clarifyReaskRecord</span> from the cancel path (fixed at
+<span class="mono">test/queued-reply-attachments.test.js:80</span>). The third was different and more interesting: the drain's send posted
+once and then reported the entry still queued (<span class="mono">1 !== 0</span>) with no error. That is because
+<span class="mono">sendReply</span> asks the reader's-own-send module at <span class="mono">public/board/replies.js:997</span>
+(<span class="mono">wtTurnOwnSend.isOwnSend</span>), the harness had no <span class="mono">wtTurnOwnSend</span>, the throw landed inside
+<span class="mono">sendReply</span>'s own <span class="mono">try</span>, and <span class="mono">sendReply</span> swallowed it and answered
+<span class="mono">false</span> - which the drain reads as a refusal and leaves the entry in place. A green test here would have been a lie:
+the page's post-accept path had not run at all. Fix: run the page's own module in the harness context before the scripts
+(<span class="mono">test/queued-reply-attachments.test.js:28</span>, <span class="mono">:221</span>), which is what
+<span class="mono">public/index.html</span> does with <span class="mono">/core/turn-own-send.js</span> before app.js, so the harness answers the
+question the page answers instead of hiding a throw behind a false.</p>
+
+<h3>session-replaced-ui.test.js - 1 of 5, brittle assertion (test side)</h3>
+<p>This one is not a missing name. It asserted exact adjacency of three template interpolations in
+<span class="mono">public/turns.js</span>: origin note, then <span class="mono">sessionReplacedHtml</span>, then the inline prompt.
+Commit <span class="mono">6100cf45</span> put the gateway-profile chip into the same run of head chips
+(<span class="mono">public/turns.js:308</span>), so the literal string no longer occurred, though the order the test exists to protect still
+does. Fix: assert the order - turn text, then origin note, then "new session", then the request - by index
+(<span class="mono">test/session-replaced-ui.test.js:56-72</span>), so a later head chip does not red a claim it does not contradict, and a chip
+that moved to the wrong side of the head still fails.</p>
+
+<h2>Why none of the eleven was a panel defect</h2>
+<ul>
+<li>Each missing name is declared in the same file the failing function lives in, earlier in that file
+(<span class="mono">replies.js:753</span> before <span class="mono">:775</span> and <span class="mono">:832</span>;
+<span class="mono">project-row.js:569</span> before the row template), so a classic script that loads the file whole always has it.</li>
+<li>The three source commits that added the calls shipped their own tests (<span class="mono">1458fca1</span> extended
+<span class="mono">test/clarify-reask-queued.test.js</span> and <span class="mono">tools/verify-clarify-reask.mjs</span>;
+<span class="mono">6100cf45</span> added <span class="mono">test/e2e/gateway-profile-chip.spec.mjs</span>). What they did not do is update the older
+harnesses that reconstruct a few functions by name, and that is the whole of the red.</li>
+<li>No failure was environmental: no path, port or clock assumption was involved, so nothing needed a recorded reason instead of an
+assertion, and no assertion was deleted. The only assertion that changed shape is the session-replaced order check, and it is stricter about
+the claim and looser only about what may stand beside it.</li>
+</ul>
+
+<h2>What was run, and what was not</h2>
+<pre>node --test &lt;the five files&gt;            31/31 three times in a row
+npm run test:changed                    5 file(s), 1 batch, 40 tests, 40 pass, exit 0
+npm run verify:row-chips                101 checks, 0 failed (row is the project's verify gate)</pre>
+<p class="small">The full suite (<span class="mono">npm run test:full</span>) was not run: the row asked for targeted runs only, and this diff touches
+five test files and adds this page.</p>
+
+<p class="small">Frozen at this measurement. A later main is a new report, never an edit to this one.</p>
+
+</body>
+</html>

@@ -61,6 +61,10 @@ const NAMES = [
   "cancelHeldReply",
   "acceptHeldReply",
   "heldIdFor",
+  // The drain writes the clarify store's queued record back as sent when a queued re-ask leaves the queue
+  // (public/board/replies.js `clarifyReaskRecord`, added by 1458fca1). It is voided at the call site - best effort -
+  // but the name is resolved at call time, so the page's own drain cannot run here without it.
+  "clarifyReaskRecord",
 ];
 const source = NAMES.map((n) => grab(app, n)).join("\n");
 

@@ -54,8 +54,20 @@ test("nothing from the job store is trusted as markup", () => {
 });
 
 test("the turn head draws the chip between the origin note and the inline prompt", () => {
-  assert.match(
-    turns,
-    /<span class="turn-text">\$\{esc\(label\)\} · \$\{esc\(state_\)\}<\/span>\$\{originHtml\(turn\)\}\$\{sessionReplacedHtml\(turn\)\}\$\{inlinePrompt\(turn, inline\)\}<\/div>/,
-  );
+  // The head is one template literal and its chips are placed by name inside it. An exact-adjacency regex was what
+  // this test used to hold, and it went red when 6100cf45 put the gateway-profile chip in the same run of chips: the
+  // claim the reader needs is the ORDER - the origin note, then "new session", then the request itself - not that no
+  // other chip can ever stand between them. So the order is what is asserted, and each name must still be in the head.
+  const at = (needle) => {
+    const i = turns.indexOf(needle);
+    assert.ok(i > 0, `the turn head carries ${needle}`);
+    return i;
+  };
+  const head = at('<span class="turn-text">${esc(label)} · ${esc(state_)}</span>');
+  const origin = at("${originHtml(turn)}");
+  const replaced = at("${sessionReplacedHtml(turn)}");
+  const prompt = at("${inlinePrompt(turn, inline)}");
+  assert.ok(head < origin, "the origin note follows the turn's own text");
+  assert.ok(origin < replaced, "the new-session chip stands after the origin note");
+  assert.ok(replaced < prompt, "and before the request it explains");
 });

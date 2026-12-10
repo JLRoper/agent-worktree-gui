@@ -45,6 +45,9 @@ const NAMES = [
   "applyHeldReplies",
   "postHeldReply",
   "cancelHeldReply",
+  // The × releases the clarify store's queued record with the reply-queue entry it takes back
+  // (public/board/replies.js `clarifyReaskRecord`, added by 1458fca1). Voided at the call site, but resolved then.
+  "clarifyReaskRecord",
 ];
 const source = NAMES.map((n) => grab(app, n)).join("\n");
 
