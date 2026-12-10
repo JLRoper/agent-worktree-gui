@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3570, split sheets 19, split rules 3479
+# sheets 21, rules 3580, split sheets 19, split rules 3489
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1768,6 +1768,7 @@
 |.tq-again|display:inline-block;margin:4px 0 0;font:11px/1.4 var(--mono,var(--ui));color:var(--q-accent);opacity:.9;
 |.tq-box|flex:none;width:13px;height:13px;margin-top:2px;border:1px solid var(--q-box);border-radius:50%;background:rgba(0,0,0,.35);
 |.tq-choice.is-any|border-style:dashed;color:var(--dim);background:transparent;
+|.tq-choice.is-lifted .tq-letter|border-color:var(--q-accent);color:var(--q-accent);
 |.tq-choice.is-multi .tq-box|border-radius:4px;
 |.tq-choice.is-multi input|position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;
 |.tq-choice.is-multi.on .tq-box|background:var(--q-tick);border-color:var(--q-tick);box-shadow:inset 0 0 0 2px var(--q-bg-b);
@@ -1775,12 +1776,15 @@
 |.tq-choice|display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;padding:7px 10px;border:1px solid var(--q-choice-line);border-radius:6px;background:var(--q-choice-bg);color:var(--q-choice-text);font:calc(var(--q-size,13px) - 0.5px)/1.45 var(--ui);white-space:pre-wrap;word-break:break-word;cursor:pointer;
 |.tq-cut::before|content:"✂ ";opacity:.75;
 |.tq-cut|margin:-3px 0 9px;font-size:10.5px;line-height:1.45;color:var(--q-note);word-break:break-word;
+|.tq-dup|margin-left:7px;padding:0 5px;border:1px solid var(--q-choice-line);border-radius:4px;color:var(--q-accent);font-size:10px;white-space:nowrap;
 |.tq-foot.is-low .tq-timer>span|background:var(--q-head);
 |.tq-foot.is-over .tq-left|color:#ff9c9c;
 |.tq-foot.is-over .tq-timer>span|background:#ff9c9c;
 |.tq-foot|display:flex;align-items:center;gap:10px;margin-top:9px;
+|.tq-free|margin:9px 0 5px;padding:5px 9px;border-left:2px solid var(--q-accent);border-radius:4px;background:var(--q-choice-bg);color:var(--q-question);font:calc(var(--q-size,13px) - 1px)/1.45 var(--ui);
 |.tq-head|font-size:11.5px;color:var(--q-head);letter-spacing:.01em;
 |.tq-left|flex:none;font-size:10.5px;color:var(--q-note);
+|.tq-letter|display:inline-block;min-width:15px;margin-right:6px;border:1px solid var(--q-choice-line);border-radius:3px;font-size:10px;line-height:15px;text-align:center;color:var(--q-head);vertical-align:1px;
 |.tq-link-relative|color:var(--q-question);
 |.tq-link-where::before|content:"↳ ";opacity:.7;
 |.tq-link-where|font:10.5px/1.35 var(--mono,var(--ui));color:var(--q-note);word-break:break-all;
@@ -1812,11 +1816,15 @@
 |.tq-qcount|min-width:0;word-break:break-word;
 |.tq-question .out-link,.tq-question .out-file|color:var(--q-head);text-decoration:underline;text-underline-offset:2px;
 |.tq-question .out-link:hover,.tq-question .out-file:hover|text-decoration-thickness:2px;
+|.tq-question .tq-block+.tq-block|margin-top:6px;
+|.tq-question .tq-block|display:block;
 |.tq-question.is-bounded|max-height:260px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;
 |.tq-question|margin:8px 0 9px;font:var(--q-size,13px)/1.5 var(--ui);color:var(--q-question);white-space:pre-wrap;word-break:break-word;
 |.tq-rec|flex:none;margin-right:7px;padding:0 6px;border-radius:999px;border:1px solid var(--q-accent);color:var(--q-head);font:10px/1.7 var(--ui);letter-spacing:.04em;white-space:nowrap;
 |.tq-relnote|margin:-4px 0 9px;font:10.5px/1.4 var(--mono,var(--ui));color:var(--q-note);word-break:break-word;
 |.tq-shape.is-complete|color:var(--q-accent);
+|.tq-shape.is-warning::before|content:"⚠ ";opacity:1;
+|.tq-shape.is-warning|color:#ff9c9c;
 |.tq-shape::before|content:"◇ ";opacity:.75;
 |.tq-shape|margin:-3px 0 9px;font:10.5px/1.45 var(--mono,var(--ui));color:var(--q-note);word-break:break-word;
 |.tq-text|min-width:0;flex:1 1 auto;
@@ -2662,6 +2670,8 @@
 |#as-initiatives .init-link-status|margin:0 0 var(--tab-s2);padding:var(--tab-s1) var(--tab-s2);border:1px solid var(--tab-line);border-left:2px solid var(--tab-accent);border-radius:var(--tab-r2);background:var(--tab-sunken);color:var(--tab-ink-2);font-size:var(--tab-fs-meta);line-height:1.5;
 |#as-initiatives .init-link-title:hover|text-decoration:underline;
 |#as-initiatives .init-link-title|flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tab-link);font-size:var(--tab-fs-body);font-weight:600;text-decoration:none;
+|#as-initiatives .init-link-when.is-empty|display:none;
+|#as-initiatives .init-link-when|flex:0 0 auto;font-family:var(--tab-font-mono);font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--tab-ink-3);white-space:nowrap;
 |#as-initiatives .init-link-write-row|display:flex;flex-wrap:wrap;align-items:center;gap:var(--tab-s1) var(--tab-s2);
 |#as-initiatives .init-link.is-dragging|opacity:.45;
 |#as-initiatives .init-link.is-dropover|border-left-color:var(--tab-accent);background:var(--tab-raised);

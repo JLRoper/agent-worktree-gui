@@ -112,6 +112,39 @@ test("a link row puts Edit and Remove in the head, left of the counter and the a
   assert.ok(chip.includes(`style="${linkKind.chipStyle("pull request")}"`), "the row's kind chip carries the classifier's chipStyle");
 });
 
+test("the added stamp is drawn between the kind chip and the title, and a row with none stays quiet", () => {
+  const iso = "2026-12-10T07:20:00.000Z";
+  const link = {
+    id: "lnk_1",
+    title: "the pull request",
+    url: "https://example.test/pr/1",
+    kind: "pull request",
+    order: 2,
+    description: "the change that ships the work",
+    createdAt: iso,
+  };
+  const html = initLinkRowHtml({ id: "init_1", title: "SSO" }, link, 1, 4);
+  const grip = at(html, '<span class="init-link-grip"');
+  const chip = at(html, '<span class="chip init-link-chip');
+  const when = at(html, '<span class="init-link-when');
+  const anchor = at(html, '<a class="init-link-title"');
+  // THE HEAD'S ORDER IS UNCHANGED except for the stamp: grip, chip, stamp, title. The stamp is not a control, so the tab
+  // order (title, Edit, Remove, up, down) and the grip's own attributes are exactly what they were.
+  assert.ok(grip < chip && chip < when && when < anchor, `the stamp sits after the chip and before the title: ${[grip, chip, when, anchor]}`);
+  const whenHtml = html.slice(when, html.indexOf("</span>", when));
+  assert.ok(whenHtml.includes(`data-init-link-when="${iso}"`), "the row carries the stored stamp");
+  assert.ok(whenHtml.includes(`title="added ${iso}"`), "the tooltip carries the full ISO stamp");
+  assert.match(whenHtml, />\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, "the drawn text is a readable date and time");
+  assert.ok(!/is-empty/.test(whenHtml), "a stamped row is not the empty state");
+
+  // A ROW WITH NO STAMP: no invented date, no dash, no "Invalid Date" - the same span marked empty, hidden by the sheet.
+  const bare = initLinkRowHtml({ id: "init_1", title: "SSO" }, { ...link, createdAt: undefined }, 1, 4);
+  const bareWhen = bare.slice(at(bare, '<span class="init-link-when'), bare.indexOf("</span>", at(bare, '<span class="init-link-when')));
+  assert.ok(bareWhen.includes("init-link-when is-empty"), bareWhen);
+  assert.ok(!/Invalid Date|undefined|>NaN</.test(bare), "an absent stamp draws nothing readable");
+  assert.match(bareWhen, />\s*$/, "the empty state is an empty span");
+});
+
 test("Ctrl+up jumps to the top and Ctrl+down to the bottom of the active list", () => {
   assert.equal(initArrowPlan({ up: true, ctrl: true, position: 4, total: 6 }).to, 1);
   assert.equal(initArrowPlan({ up: false, ctrl: true, position: 2, total: 6 }).to, 6);

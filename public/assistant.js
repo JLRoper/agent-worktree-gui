@@ -4459,6 +4459,16 @@
     const title = String(link.title || "");
     const url = String(link.url || "");
     const kindLabel = linkKindLabel(link.kind);
+    // WHEN THE LINK WAS ADDED (row 1181), drawn between the kind chip and the title: its own span, the reader's own
+    // clock in one fixed-width shape, and the stored ISO stamp carried whole in the tooltip. A row with no stamp - only
+    // a hand-edited store can still produce one - draws an EMPTY span marked `is-empty` (hidden by the sheet) instead
+    // of "Invalid Date", a bare dash, or a gap that pushes the title sideways.
+    const addedIso = String(link.createdAt || "");
+    const addedAt = addedIso ? new Date(addedIso) : null;
+    const addedText =
+      addedAt && !Number.isNaN(addedAt.getTime())
+        ? `${addedAt.getFullYear()}-${String(addedAt.getMonth() + 1).padStart(2, "0")}-${String(addedAt.getDate()).padStart(2, "0")} ${String(addedAt.getHours()).padStart(2, "0")}:${String(addedAt.getMinutes()).padStart(2, "0")}`
+        : "";
     if (editing) {
       const e = initLinkEdit.get(String(init.id));
       const key = `${init.id}|${link.id}`;
@@ -4480,6 +4490,7 @@
       <div class="init-link-head">
         <span class="init-link-grip" draggable="true" data-init-link-grip="${esc(link.id)}" aria-hidden="true" title="drag to reorder - or use the arrows beside it">⠿</span>
         <span class="chip init-link-chip ${linkKindClass(link.kind)}" data-init-link-chip="${esc(link.kind)}" style="${esc(linkKindStyle(link.kind))}" title="${esc(`${kindLabel} - the kind this link is filed as`)}">${esc(kindLabel)}</span>
+        <span class="init-link-when${addedText ? "" : " is-empty"}" data-init-link-when="${esc(addedIso)}" title="${esc(addedText ? `added ${addedIso}` : "no added stamp recorded for this link")}">${esc(addedText)}</span>
         <a class="init-link-title" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${url} - opens in a new tab`)}">${esc(title)}</a>
         <span class="init-link-actions">
           <button type="button" class="init-mini init-link-edit" data-init-linkedit="${esc(init.id)}|${esc(link.id)}"${busy ? " disabled" : ""} title="change this link's title, url, description or kind - the position stays where it is">Edit</button>
