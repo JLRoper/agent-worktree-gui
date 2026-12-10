@@ -4,16 +4,38 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.21.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.22.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1039 releases from v0.1.0 (2026-10-20) to v2.21.9 (2026-12-10), 3606 commits between the tags. Every release is anchored by an
+1040 releases from v0.1.0 (2026-10-20) to v2.22.0 (2026-12-10), 3612 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.22.0 — 2026-12-10 · 6 commits
+
+[`4bb15f9`](https://github.com/JLRoper/agent-worktree-gui/commit/4bb15f979f8b575c4432f7b5548ba501532533d2) · [compare v2.21.9...v2.22.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.9...v2.22.0)
+
+### Added
+
+- feat(restart): refuse a gateway bounce during a fresh Defender block, and a second bounce inside ten minutes ([`45377de`](https://github.com/JLRoper/agent-worktree-gui/commit/45377de51a165a488549b4c475e9b68ead93b90d))
+
+### Fixed
+
+- fix(tests): the guard fixtures name the launcher by %LOCALAPPDATA%, not a machine path ([`cb8bb36`](https://github.com/JLRoper/agent-worktree-gui/commit/cb8bb36118348611940da9e9ba934b67093e3c66))
+
+### Docs & tests
+
+- docs: render the changelog - 1039 releases ([`abe28c7`](https://github.com/JLRoper/agent-worktree-gui/commit/abe28c75495824e6c24991b03e159128e8c6d2ad))
+- docs(reports): the Defender and loop guards, their refusals and the proof ([`919e97d`](https://github.com/JLRoper/agent-worktree-gui/commit/919e97db2162252d0bf4f15cb23bc23e6dbe5d11))
+
+### Other
+
+- chore: render the pipeline map at 2.21.9 ([`77ddef2`](https://github.com/JLRoper/agent-worktree-gui/commit/77ddef23c3fdc6aa0b8575f9e28db96050c206b2))
+- chore: 2.22.0 - the version this landing carries ([`4bb15f9`](https://github.com/JLRoper/agent-worktree-gui/commit/4bb15f979f8b575c4432f7b5548ba501532533d2))
 
 ## v2.21.9 — 2026-12-10 · 4 commits
 
