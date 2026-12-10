@@ -64,12 +64,54 @@ function make_same(file) {
   return new Initiatives({ file, log: () => {} });
 }
 
-test("a saved link carries exactly the six fields the section draws - no stamp the page would have to ignore", (t) => {
+test("a saved link carries the six fields the section draws plus the stamp it now shows", (t) => {
   const { s, init, file } = seeded(t);
   s.addLink({ initiative: init.id, title: "the doc", description: "", url: DOC, kind: "documentation" });
   const raw = JSON.parse(readFileSync(file, "utf8"));
   const stored = raw.initiatives.find((i) => i.id === init.id).links[0];
-  assert.deepEqual(Object.keys(stored).sort(), ["description", "id", "kind", "order", "title", "url"]);
+  // SEVEN FIELDS, and the seventh is the date the section draws (row 1181). It is a REAL INSTANT on the row itself,
+  // never a value the page derives at paint: a derived stamp would move the moment the card's recency moved.
+  assert.deepEqual(Object.keys(stored).sort(), ["createdAt", "description", "id", "kind", "order", "title", "url"]);
+  assert.ok(!Number.isNaN(Date.parse(stored.createdAt)), `the stamp is an instant: ${stored.createdAt}`);
+});
+
+test("every kind persists the added stamp, and a legacy row reads the card's own last change", (t) => {
+  const { s, init, file } = seeded(t);
+  const kinds = [
+    ["ticket", JIRA],
+    ["pull request", PR],
+    ["documentation", DOC],
+    ["unknown", "https://example.test/a-plain-note"],
+  ];
+  for (const [kind, url] of kinds) {
+    const out = s.addLink({ initiative: init.id, title: `${kind} row`, url, kind });
+    assert.equal(out.ok, true, `${kind}: ${out.error || ""}`);
+  }
+  const read = make_same(file).linksFor(init.id);
+  assert.deepEqual(read.map((l) => l.kind), ["ticket", "pull request", "documentation", "unknown"]);
+  assert.ok(
+    read.every((l) => typeof l.createdAt === "string" && !Number.isNaN(Date.parse(l.createdAt))),
+    `every kind carries the stamp on the read: ${JSON.stringify(read.map((l) => l.createdAt))}`,
+  );
+  const stored = JSON.parse(readFileSync(file, "utf8")).initiatives.find((i) => i.id === init.id);
+  assert.ok(stored.links.every((l) => typeof l.createdAt === "string"), "and the row on disk carries it too");
+
+  // A store written before the field existed: the rows lose their stamps, the card keeps the instant it last moved.
+  // The read dates each row from that instant - the closest honest answer the file holds - and never from `now`.
+  const legacy = JSON.parse(readFileSync(file, "utf8"));
+  const rec = legacy.initiatives.find((i) => i.id === init.id);
+  rec.lastChangedAt = "2026-11-20T07:20:00.000Z";
+  for (const link of rec.links) delete link.createdAt;
+  writeFileSync(file, `${JSON.stringify(legacy, null, 2)}\n`, "utf8");
+  const backfilled = make_same(file);
+  const rows = backfilled.linksFor(init.id);
+  assert.deepEqual([...new Set(rows.map((l) => l.createdAt))], ["2026-11-20T07:20:00.000Z"], "a legacy row is dated from the card, never a made-up now");
+
+  // THE BACKFILL IS WRITTEN ONCE. The next save of the document freezes it onto the row, so a later change to the
+  // card cannot move a date the reader has already been shown.
+  backfilled.addLink({ initiative: init.id, title: "a fifth row", url: "https://example.test/fifth", kind: "documentation" });
+  const after = JSON.parse(readFileSync(file, "utf8")).initiatives.find((i) => i.id === init.id);
+  assert.deepEqual(after.links.slice(0, 4).map((l) => l.createdAt), Array(4).fill("2026-11-20T07:20:00.000Z"), "the backfilled stamps survive the next write");
 });
 
 test("the kind is required: a missing one and a foreign one are both refused by name", (t) => {

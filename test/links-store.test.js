@@ -138,6 +138,16 @@ test("the same url under two initiatives is one row, the newest wording wins, an
     ],
     "A keeps the reader's order: the ticket first, the document second",
   );
+  // THE ADDED STAMP TRAVELS ON THE ROW THE INITIATIVE VIEWS READ (row 1181): the fold dated each record from the
+  // initiative it came from, never from the migration's clock, and the projection carries it out.
+  assert.ok(
+    a.every((l) => typeof l.createdAt === "string" && !Number.isNaN(Date.parse(l.createdAt))),
+    `every row carries its added stamp: ${JSON.stringify(a.map((l) => l.createdAt))}`,
+  );
+  assert.ok(
+    a.every((l) => Date.parse(l.createdAt) < Date.now() - 60_000),
+    "a folded row is dated from the record it came from, not from this run",
+  );
   const b = links.listForInitiative("init_b");
   assert.deepEqual(
     b.map((l) => [l.name, l.order]),

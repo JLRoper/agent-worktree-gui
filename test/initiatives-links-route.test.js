@@ -97,6 +97,12 @@ test("POST adds a link, 201, and the answer is the whole document with the row a
   const link = out.json.link;
   assert.match(link.id, /^link_/);
   assert.deepEqual({ title: link.title, description: link.description, url: link.url, kind: link.kind, order: link.order }, { title: "the ticket", description: "where this started", url: JIRA, kind: "ticket", order: 1 });
+  // THE ADDED STAMP RIDES THE ANSWER AND THE READ THE PANE USES (row 1181): the POST's own row, the store's row, and the
+  // card on a fresh GET all carry the same instant, so the section can draw a date the moment it adopts the answer.
+  assert.ok(!Number.isNaN(Date.parse(link.createdAt)), `the new row carries its added stamp: ${link.createdAt}`);
+  assert.equal(cardOf(out.json, initId).links[0].createdAt, link.createdAt, "the answer's card carries it");
+  const reread = await get("/api/initiatives");
+  assert.equal(cardOf(reread.json, initId).links[0].createdAt, link.createdAt, "and so does a fresh GET - the read every pane view goes through");
   assert.equal(cardOf(out.json, initId).links.length, 1, "the answer carries the document the next GET would answer");
   ticketId = link.id;
   assert.equal(linksOf(initId).length, 1, "and the store holds it");
@@ -138,6 +144,8 @@ test("PATCH edits the words and the kind, and keeps the id and the position", as
   assert.deepEqual(patched.json.fields.slice().sort(), ["kind", "title", "url"]);
   assert.equal(patched.json.link.id, prId);
   assert.equal(patched.json.link.order, 2);
+  // AN EDIT MOVES THE WORDS, NOT THE ADDED STAMP: the date the section draws is when the row joined the initiative.
+  assert.equal(patched.json.link.createdAt, added.json.link.createdAt, "the added stamp survives an edit");
   const storedRow = linksOf(initId).find((l) => l.id === prId);
   assert.deepEqual({ title: storedRow.title, kind: storedRow.kind, url: storedRow.url }, { title: "the pull request that ships it", kind: "documentation", url: DOC });
 
