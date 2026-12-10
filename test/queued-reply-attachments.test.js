@@ -24,6 +24,8 @@ const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8"
 // docs/reports/module-separation-2026-11-28.html), so both scripts are read, in page order.
 const app = `${page("public/app.js")}\n${page("public/board/replies.js")}`;
 const attachments = page("public/board/attachments.js");
+// The page's own send predicate module (public/core/turn-own-send.js), loaded by public/index.html before app.js.
+const ownSend = page("public/core/turn-own-send.js");
 
 // One top-level function from a classic script, by name. `async` is part of some of them, so the prefix is optional.
 function grab(src, name) {
@@ -72,6 +74,10 @@ const APP_NAMES = [
   "cancelHeldReply",
   "acceptHeldReply",
   "heldIdFor",
+  // The × and the drain both write the clarify store's queued record back - released on a cancel, sent on a turn
+  // (public/board/replies.js `clarifyReaskRecord`, added by 1458fca1). It is voided at every call site, but the name
+  // is resolved then, so the page's own functions here need it present.
+  "clarifyReaskRecord",
   "steerTurn",
 ];
 
@@ -208,6 +214,11 @@ function harness({ box = "", staged = [] } = {}) {
     __busy: false,
   };
   vm.createContext(ctx);
+  // public/index.html loads /core/turn-own-send.js BEFORE app.js, and sendReply's accepted path asks it
+  // (`wtTurnOwnSend.isOwnSend`). The page's own module is run here rather than stubbed, so this harness answers the
+  // same question the page does: without it the send throws inside sendReply's own try, sendReply swallows the throw
+  // and answers false, and the drain then reads as a refusal with the entry still queued.
+  vm.runInContext(ownSend, ctx);
   vm.runInContext(source, ctx);
   ctx.setAttachments(THREAD, staged);
   ctx.renderChips(THREAD);

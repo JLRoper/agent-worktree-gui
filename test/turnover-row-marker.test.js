@@ -27,6 +27,10 @@ const rowCode = sliceBetween(projects, "function rowHtml(row, forceOwner = false
 // The grouping region declares `isTurnoverBranchRow` and `parentGapOf`, which the row template calls: the mark and the
 // ∅ are the page's answers about a row's place, so the harness runs that region rather than stubbing it.
 const groupCode = sliceBetween(projects, "// ---- children under their parent", "// ---- end children under their parent");
+// The name line also draws the "gone" word (public/board/project-row.js `goneMarkHtml`, added by 391c896b), and the row
+// template calls it. The page loads project-row.js whole, so the name is there at runtime; this harness slices the
+// template out, so it has to carry that function too rather than stub it - the row's own call is what would break.
+const goneMarkCode = sliceBetween(projects, "function goneMarkHtml(row) {", "\n// The initiative column");
 
 const CHART_COLUMNS = new Function(`${columnsCode}; return CHART_COLUMNS;`)();
 
@@ -81,6 +85,7 @@ function harness({ turnoverBranches = [{ branch: TURNOVER, key: null }] } = {}) 
      ${turnoverForCode}
      ${columnsCode}
      ${groupCode}
+     ${goneMarkCode}
      ${rowCode}
      return { rowHtml };`,
   )(ctx);
