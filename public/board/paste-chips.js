@@ -153,6 +153,10 @@ function serializeBox(box) {
       }
       const tag = child.tagName;
       if (tag === "BR") {
+        // The line pad is OURS, never the reader's text: one <br> written after a trailing newline so the caret
+        // has a position the engine will insert at (settleLinePad). Skipped here and in nodeLength, so no draft,
+        // no caret offset and no POST ever sees it - and it draws no line of its own.
+        if (isLinePad(child)) continue;
         push("\n");
         continue;
       }
@@ -211,6 +215,40 @@ function readBox(box) {
     .join("");
 }
 
+// ---- the line pad: the caret position AFTER a trailing line break --------------------------------------------
+// A caret that sits after a trailing line break has no position a browser will keep. Blink canonicalizes "the end
+// of a block whose content ends with a break" back onto the line above, so the next typed character lands BEFORE
+// the break: measured on 2.21.7 (served bundle 4bf33c2d0feb), "abc" + one Ctrl+Enter + "def" gave "abcdef\n" with
+// the caret reading 6, and the reader saw the line not move. One <br> written after the break makes that position
+// real - the engine inserts there and consumes the <br> on the next edit - it draws no line of its own, and it is
+// OURS, not the reader's text: serializeBox and nodeLength skip it, so no draft, no caret offset, no chip count
+// and no POST ever sees it. Written and withdrawn by settleLinePad, which is the only path that decides.
+const LINE_PAD_DATA = "linePad";
+function isLinePad(node) {
+  return Boolean(node && node.nodeType === 1 && node.tagName === "BR" && node.dataset && node.dataset[LINE_PAD_DATA]);
+}
+function linePadEl() {
+  const br = document.createElement("br");
+  br.dataset[LINE_PAD_DATA] = "1";
+  br.setAttribute("aria-hidden", "true");
+  return br;
+}
+// Keep the pad exactly while the box's text ends with a newline, and remove it the moment it does not, so it can
+// never draw a break of its own or hold the box open. `text` is the caller's own read of the box when it has one.
+function settleLinePad(box, text = null) {
+  if (!box || box.tagName === "TEXTAREA" || box.tagName === "INPUT" || !box.childNodes) return;
+  const kids = box.childNodes;
+  // A pad that is no longer the LAST child is a leftover: real text lives after it now, so it would draw a break.
+  for (let i = kids.length - 2; i >= 0; i -= 1) {
+    if (isLinePad(kids[i])) kids[i].remove();
+  }
+  const last = kids.length ? kids[kids.length - 1] : null;
+  const pad = isLinePad(last) ? last : null;
+  const endsOnBreak = String(text == null ? readBox(box) : text).endsWith("\n");
+  if (endsOnBreak && !pad) box.appendChild(linePadEl());
+  else if (!endsOnBreak && pad) pad.remove();
+}
+
 function writeBox(box, text) {
   if (!box) return;
   const s = String(text == null ? "" : text);
@@ -226,7 +264,12 @@ function writeBox(box, text) {
   if (readBox(box) === s) return;
   // A box with content is always ending its content here, so its last spaces go back non-breaking.
   if (!s) box.replaceChildren(); // empty, not a lone empty text node: the placeholder is drawn on :empty
-  else box.replaceChildren(document.createTextNode(holdSpaces(s, { end: true })));
+  else {
+    box.replaceChildren(document.createTextNode(holdSpaces(s, { end: true })));
+    // A draft that ENDS on a newline is written with its pad: without it the caret after that break has no position
+    // the engine keeps, so the reader's next key would land on the line above (settleLinePad).
+    if (s.endsWith("\n")) box.appendChild(linePadEl());
+  }
 }
 
 function writeBoxModel(box, model) {
@@ -251,6 +294,10 @@ function writeBoxModel(box, model) {
     frag.appendChild(chipEl(seg.id, c.lines, c.text));
   });
   box.replaceChildren(frag);
+  // Same rule as writeBox: a model that ends on a newline is drawn with its pad, or the caret after that break has
+  // no position the engine keeps (settleLinePad).
+  const tail = segs[segs.length - 1];
+  if (tail && tail.t === "text" && tail.v.endsWith("\n")) box.appendChild(linePadEl());
 }
 
 function boxKeyOf(box) {
@@ -408,7 +455,7 @@ function nodeLength(node) {
   if (node.nodeType === 3) return node.data.length;
   if (node.nodeType !== 1) return 0;
   if (node.dataset && node.dataset.pasteChip) return chipText(node.dataset.pasteChip).length;
-  if (node.tagName === "BR") return 1;
+  if (node.tagName === "BR") return isLinePad(node) ? 0 : 1;
   let n = 0;
   for (const child of node.childNodes) n += nodeLength(child);
   return n;
@@ -536,6 +583,8 @@ window.WMApp.board.pasteChips = {
   writeBox,
   writeBoxModel,
   serializeBox,
+  settleLinePad,
+  isLinePad,
   restoreBoxDraft,
   restorePersistedBox,
   restoreChipBoxes,

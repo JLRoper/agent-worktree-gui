@@ -8732,6 +8732,11 @@ function acceptReplyNewline(box) {
   insertNodeAt(box, document.createTextNode("\n"));
   const thread = box.dataset.reply;
   const text = readBox(box);
+  // THE CARET IS AFTER THE NEWLINE, and a newline at the END of the box needs its pad or the engine puts the next
+  // key on the line ABOVE: the position after a trailing break is not one Blink keeps (measured on 2.21.7 - "abc",
+  // one press, "def" gave "abcdef\n"). The pad is invisible, skipped by readBox/caretOffset, and withdrawn the
+  // moment the text stops ending in a break, so the caret stays where insertNodeAt put it.
+  settleLinePad(box, text);
   state.replyDrafts[thread] = text;
   const nav = state.replyNav.get(thread);
   if (nav && nav.current !== undefined && text !== nav.current) state.replyNav.set(thread, { back: 0, stash: text });
@@ -8891,6 +8896,9 @@ document.addEventListener("input", (e) => {
   // decided from that one string. The autosize measure is not here at all: it is scheduled into a frame.
   const text = readBox(box);
   state.replyDrafts[thread] = text;
+  // The pad tracks the text: kept while the draft ends on a newline, withdrawn the moment it does not, so a break
+  // the reader's own typing left at the end keeps a caret position the engine will insert at (settleLinePad).
+  settleLinePad(box, text);
   // Where the chord is answered from when the caret has left this box: the node, the thread, and the offset the
   // newline goes to. All three are written by the reader's own typing, so a repaint cannot claim them.
   state.lastReplyBox = box;

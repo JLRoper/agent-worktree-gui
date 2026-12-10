@@ -16,7 +16,10 @@
 //   (c) a 5,000 character paste does not block over 100 ms;
 //   (d) every key reaches the box (200 input events), and no main-thread task over 50 ms runs inside the typing;
 //   (e) the three arms docs/reports/input-keystroke-audit.html names - the caret on body, a Queue press holding the
-//       thread, and a card rebuilt before the press - each add exactly one newline and start no POST.
+//       thread, and a card rebuilt before the press - each add exactly one newline and start no POST;
+//   (f) the reader's own sequence with real key events: type a word, ONE Ctrl+Enter with no pause, type another -
+//       the press leaves a caret LINE below the first, the second word lands on that line, and the caret sits at
+//       the end, every round.
 //
 // The panel's own background work is paused for the window (Settings > Pause, the page's own control): a board
 // reorder or a streaming turn landing inside a burst is a different row's cost. POSTs that would send, queue or
@@ -39,6 +42,7 @@ const SERVE = opt("serve", null) ? path.resolve(opt("serve", null)) : null;
 const JSON_OUT = opt("json", null);
 const KEYS = Number(opt("keys", "200")) || 200;
 const PRESSES = Number(opt("presses", "20")) || 20;
+const TYPING_ROUNDS = Number(opt("typing", "5")) || 5;
 const PASTE_CHARS = Number(opt("paste", "5000")) || 5000;
 const MIME = {
   ".js": "text/javascript; charset=utf-8",
@@ -355,6 +359,93 @@ const verdict = await withBrowser(async ({ page, context }) => {
     `${armRebuild.added} chars, ${armRebuild.newlines} newlines, ${armRebuild.started} POSTs, rebuilt ${armRebuild.rebuilt}, caret on ${armRebuild.active}`,
   );
   result.arms = { caret: armCaret, flight: armFlight, rebuild: armRebuild };
+
+  // (f): THE READER'S OWN SEQUENCE with real keyboard events: type a word, ONE Ctrl+Enter with NO pause, type
+  // another word. The second word belongs on the new line, and the caret belongs at the end. Measured on 2.21.7
+  // (served bundle 4bf33c2d0feb) in Assistant #2's reply box: "abc" + one press read "abc\n" with the caret at 4,
+  // then "def" made the text "abcdef\n" with the caret reading 6 - the typing landed at offset 3, BEFORE the
+  // newline, because Blink moves a caret that sits after a trailing break back onto the line above. Asserted on the
+  // text ORDER and on the caret after each step, so a fix that only inserts a character cannot pass, and repeated
+  // so a fix that works once and not on the second press is still red.
+  const boxState = () =>
+    page.evaluate((r) => {
+      const all = [...document.querySelectorAll(".reply-box[data-reply]")].filter((b) => b.dataset.reply === r);
+      const b = all.find((x) => x.getBoundingClientRect().width > 40) || all[0];
+      if (!b) return null;
+      // The caret's LINE, not only its offset: the box's line boxes and the first line's bottom. A caret that sits
+      // after a trailing break has no rect of its own (the engine anchors it in an empty text node, whose collapsed
+      // range reads 0,0), so the proof is that a SECOND line box exists below the first and the caret is at the
+      // content end, which is that line. The typed state's caret is a normal one and its top must BE that line.
+      const sel = window.getSelection();
+      const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      const caret = range && range.collapsed ? range.getBoundingClientRect() : null;
+      const whole = document.createRange();
+      whole.selectNodeContents(b);
+      const tops = [...new Set([...whole.getClientRects()].map((x) => +x.top.toFixed(1)))].sort((a, z) => a - z);
+      let firstBottom = null;
+      for (const kid of b.childNodes) {
+        if (kid.nodeType === 3 && kid.data.trim()) {
+          const rg = document.createRange();
+          rg.setStart(kid, 0);
+          rg.setEnd(kid, Math.min(3, kid.data.length));
+          firstBottom = +rg.getBoundingClientRect().bottom.toFixed(1);
+          break;
+        }
+      }
+      return {
+        text: readBox(b),
+        caret: caretOffset(b),
+        lines: tops.length,
+        lastLineTop: tops.length ? tops[tops.length - 1] : null,
+        firstBottom,
+        caretTop: caret && caret.height ? +caret.top.toFixed(1) : null,
+        pads: [...b.childNodes].filter((n) => n.nodeType === 1 && n.tagName === "BR" && n.dataset && n.dataset.linePad).length,
+      };
+    }, reply);
+  const typing = [];
+  const typingPostsBefore = posts.length;
+  for (let i = 0; i < TYPING_ROUNDS; i += 1) {
+    await clear();
+    await page.keyboard.type("abc", { delay: 0 });
+    await page.keyboard.press("Control+Enter"); // no pause between the typing and the press
+    const pressed = await boxState();
+    await page.keyboard.type("def", { delay: 0 }); // no pause between the press and the next word
+    typing.push({ pressed, typed: await boxState() });
+  }
+  const typingPosts = posts.length - typingPostsBefore;
+  // The press must leave a caret LINE below the first one, and the next word must land on that line: the line-box
+  // geometry is asserted beside the offset, so a fix that inserts a character but leaves the caret on line 1 is red.
+  const onTheLineBelow = (s) =>
+    s && s.firstBottom != null && s.lastLineTop != null && s.lastLineTop >= s.firstBottom - 1 && s.caret === String(s.text || "").length;
+  const typingOk =
+    typing.length === TYPING_ROUNDS &&
+    typing.every(
+      (r) =>
+        r.pressed &&
+        r.pressed.text === "abc\n" &&
+        r.pressed.caret === 4 &&
+        r.pressed.pads === 1 &&
+        onTheLineBelow(r.pressed) &&
+        r.typed &&
+        r.typed.text === "abc\ndef" &&
+        r.typed.caret === 7 &&
+        r.typed.pads === 0 &&
+        r.typed.caretTop != null &&
+        r.typed.lastLineTop != null &&
+        Math.abs(r.typed.caretTop - r.typed.lastLineTop) <= 1.5,
+    );
+  result.typing = { rounds: TYPING_ROUNDS, cases: typing, posts: typingPosts };
+  check(
+    typingOk,
+    `type, one Ctrl+Enter leaves a caret line below, and the next word lands on it (${TYPING_ROUNDS} rounds)`,
+    typingOk
+      ? `${typing.length}/${TYPING_ROUNDS} rounds read "abc\\ndef" with the caret at 7 on the second line ` +
+        `(line box ${typing[0].pressed.lastLineTop} vs first line bottom ${typing[0].pressed.firstBottom}), ${typingPosts} POSTs`
+      : typing
+          .map((r, i) => `round ${i + 1}: press ${JSON.stringify(r.pressed)} then typed ${JSON.stringify(r.typed)}`)
+          .join("; "),
+  );
+  check(typingPosts === 0, "the typing rounds send nothing", `${typingPosts} POSTs started`);
 
   // (c): a 5,000 character paste through the real paste handler.
   await clear();
