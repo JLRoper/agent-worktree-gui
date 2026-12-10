@@ -11,8 +11,9 @@
 //
 //   1. A WAITING REQUEST RAISES THE BADGE. The request is POSTed to /api/approvals with the fields the plugin sends
 //      (request_id, command, description, pattern_key, allowed_choices, timeout_seconds, surface, thread). /api/state
-//      carries it in `approvals`, the page applies that list, and the header button draws "1" from it without the popup
-//      ever being opened - and without a read of its own (emptying the page's map is what moves the number).
+//      carries it in `approvals`, the page applies that list, and the header button draws "1" without the popup ever
+//      being opened: the number is the larger of the snapshot's open count and the route's `outstanding`, so emptying
+//      one feed can never hide a request and neither feed can be summed with the other.
 //   2. IT OPENS WITH ITS EXACT TEXT AND CHOICES. The popup row carries the command byte for byte (a <pre>), the
 //      gateway's policy note, the run and the thread it belongs to, and one button per choice the HOST allowed - and
 //      only those.
@@ -158,10 +159,14 @@ is("the live request offers exactly the host's choices", liveRow.choices, ["once
 is("it names the gateway run behind it", liveRow.runId, RUN);
 is("it names the thread that is blocked", liveRow.thread, THREAD);
 is("it carries the gateway's one-line policy note", liveRow.policy, POLICY);
-// THE BADGE'S SOURCE. The brief names /api/state: the snapshot the board already polls carries the approval
-// transport's live queue in `approvals`, and the header button counts THAT, not a request of its own. The snapshot
-// text is served from the board's own cache and rebuilt on a short floor, so the read waits for the rebuild rather
-// than sampling the text built before the request arrived.
+// THE BADGE'S SOURCE. Two feeds, one number. The snapshot the board already polls carries the CLI transport's live
+// queue in `approvals`; the permissions route's `outstanding` counts every feed a person can answer (the transport, a
+// run parked on an approval, the panel's own permission cards). The button paints the LARGER of the two and never the
+// sum, so emptying the snapshot's map while the route still counts the request must leave the number standing: a
+// run-parked approval is on the route and never on the map (measured 2026-11-26, a live "waiting on you" card beside
+// a badge with no number), which makes the map alone an impossible source and "0 with the map emptied" an impossible
+// shape. The snapshot text is served from the board's own cache and rebuilt on a short floor, so the read waits for
+// the rebuild rather than sampling the text built before the request arrived.
 await waitFor(
   async () => {
     const s = await req(base, "GET", "/api/state");
@@ -186,21 +191,33 @@ const verdict = await withBrowser(
       return b && !b.hidden && b.textContent.trim() === "1";
     }, null, { timeout: 20_000 });
     ok("the header button draws a badge of 1", true);
-    // ...AND THE NUMBER IS THE SNAPSHOT'S OWN. The page applies /api/state's `approvals` as its first full snapshot
-    // lands (a second or so after the shell paints), so the map is waited for and then emptied: that drops the count
-    // to zero with no fetch, and putting the entry back restores it. A count that came from a second read of the route
-    // would not move.
+    // ...AND THE NUMBER IS BOTH FEEDS' OWN. The page applies /api/state's `approvals` as its first full snapshot
+    // lands (a second or so after the shell paints) and reads the route's `outstanding` on its own tick, so both are
+    // waited for and then driven one at a time: the map emptied with the route standing, then both at zero, then the
+    // map alone. No fetch is made, so each number is the function's own reading of the feeds it was handed.
     await page.waitForFunction(() => state.approvalsSeen.count >= 0 && state.approvals.size > 0, null, { timeout: 15_000 });
+    // The route's own count lands on the page's boot read and then every 4 s, so both feeds are waited for before the
+    // probe drives them: a 0 read while the route had simply not answered yet would prove nothing.
+    await page.waitForFunction(() => Number(permissionsHist.pendingCount) >= 1, null, { timeout: 15_000 });
     const fromState = await page.evaluate(() => {
       const saved = [...state.approvals.values()];
+      const savedRoute = Number(permissionsHist.pendingCount) || 0;
       const before = permissionsPendingCount();
       state.approvals.clear();
-      const emptied = permissionsPendingCount();
+      const emptied = permissionsPendingCount();        // the route still holds the request: it must not vanish
+      permissionsHist.pendingCount = 0;
+      const neither = permissionsPendingCount();        // no feed holds anything: the badge must not invent one
       for (const r of saved) state.approvals.set(r.id, r);
-      return { ids: saved.map((r) => r.id), before, emptied, restored: permissionsPendingCount() };
+      const snapshotOnly = permissionsPendingCount();   // the snapshot alone still paints its open request
+      permissionsHist.pendingCount = savedRoute;
+      return { ids: saved.map((r) => r.id), before, emptied, neither, snapshotOnly, restored: permissionsPendingCount() };
     });
     is("the page applied the request from /api/state", fromState.ids, ["req-live-1"]);
-    is("the badge counts that map, not a request of its own", [fromState.before, fromState.emptied, fromState.restored], [1, 0, 1]);
+    is(
+      "the badge paints the larger of the two feeds: neither hides a request and neither is summed",
+      [fromState.before, fromState.emptied, fromState.neither, fromState.snapshotOnly, fromState.restored],
+      [1, 1, 0, 1, 1],
+    );
     await page.screenshot({ path: shot("1-badge.png"), clip: { x: 0, y: 0, width: 1440, height: 160 } });
 
     // ---- 2. the popup opens with the exact text and choices ----

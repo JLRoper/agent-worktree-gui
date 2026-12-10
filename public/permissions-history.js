@@ -360,12 +360,15 @@ async function permissionsAnswer(id, choice, btn) {
 
 // ---- the count the header button carries -----------------------------------------------------------------------
 // The button says how many requests are WAITING, and it is painted by the same code as Human's and Clarify's
-// (app.js `paintCountBadge`). THE SOURCE IS /api/state: the snapshot carries the approval transport's live queue in
-// `approvals`, public/settings.js applies it, and the approval frames keep that map current - so the badge is a fact
-// the board has already received, on the same map the Human button's dock counts, not a request of its own. Only a
-// request whose window has not closed counts, so one request counts once and an answered or expired one counts
-// nothing. The route read below is the fallback for a page that has not had its first snapshot yet (and it is what
-// the popup's own footer counts), so the two never disagree about what is open for longer than one frame.
+// (app.js `paintCountBadge`). TWO FEEDS, ONE NUMBER, and the larger of the two is what paints: the snapshot's
+// `approvals` map (the CLI transport's live queue, applied by public/settings.js and kept current by the approval
+// frames) and this route's `outstanding` (every feed a person can answer: the transport, a run parked on an approval,
+// and the panel's own permission cards). Only a request whose window has not closed counts, so one request counts once
+// and an answered or expired one counts nothing. The larger, NEVER the sum: the route already counts the transport's
+// queue, so a request on both feeds is one question. The map alone is not enough - a run-parked approval never reaches
+// it (measured 2026-11-26: a live "waiting on you" card beside a badge with no number), and the same route read is
+// what the popup's own footer counts - so a read that has not landed yet can only make the button late, never make a
+// waiting request invisible.
 const PH_COUNT_MS = 4000;
 const PH_COUNT_AFTER_FRAME_MS = 1200;
 
@@ -380,12 +383,9 @@ function setPermissionsPending(n) {
 
 /** How many permission requests are waiting. Read by the header button's painting code. */
 function permissionsPendingCount() {
-  // TWO FEEDS, ONE NUMBER. /api/state carries the CLI transport's live queue, and `approvalsSeen` marks that list as
-  // applied. A run parked on a gateway approval is NOT on it: its box is drawn from the run's own record
-  // (lib/jobs.js), so the snapshot's count is zero for it - measured 2026-11-26, a live "waiting on you" card beside
-  // a badge with no number. The history route's `outstanding` counts BOTH feeds (routes/permissions-history.js) and
-  // the popup's footer reads the same number, so the button paints the larger of the two: a read that has not landed
-  // yet can only make the button late, never make a waiting request invisible.
+  // See the section note above: the larger of the route's `outstanding` and the snapshot's open count, never the sum.
+  // `approvalsSeen.count` stays below zero until the first snapshot has applied `approvals`, so a page that has not
+  // painted the board yet reads the route alone instead of claiming that nothing is waiting.
   const fromRoute = Math.max(0, Math.floor(Number(permissionsHist.pendingCount) || 0));
   if (typeof state !== "undefined" && Number(state?.approvalsSeen?.count) >= 0) {
     const C = phCore();
