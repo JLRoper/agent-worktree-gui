@@ -1716,6 +1716,20 @@
 #as-initiatives .init-link.is-dragging { opacity: .45; }
 #as-initiatives .init-link.is-dropover { border-left-color: var(--tab-accent); background: var(--tab-raised); }
 #as-initiatives .init-link-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tab-s1) var(--tab-s2); min-width: 0; }
+/* WHEN THE LINK WAS ADDED (row 1181): its own span between the kind chip and the title, drawn on the reader's clock in
+   one fixed-width shape. Tabular numerals are declared as well as the mono family, so two rows whose stamps differ by a
+   single digit cannot wobble the title beside them; the span never shrinks and never wraps - the head wraps as a whole
+   instead, and the grip, the chip, the title and the arrows keep their order. The EMPTY state (a hand-edited store can
+   still hold a row with no stamp) is the same span with no text: hidden, so it is quiet rather than a gap. */
+#as-initiatives .init-link-when {
+  flex: 0 0 auto;
+  font-family: var(--tab-font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--tab-ink-3);
+  white-space: nowrap;
+}
+#as-initiatives .init-link-when.is-empty { display: none; }
 #as-initiatives .init-link-grip {
   flex: 0 0 auto;
   cursor: grab;
