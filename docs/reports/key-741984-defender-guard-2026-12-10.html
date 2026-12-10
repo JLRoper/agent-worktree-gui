@@ -96,7 +96,7 @@ consumed, so a refused bounce is never written into the ledger as one that happe
 <p>The Defender refusal is one sentence pair carrying the evidence and the recovery instruction (<code>lib/restart-checks.js:403</code>):</p>
 <pre>gateway restart refused - Windows Defender recorded a behavioral block naming hermes, wscript or vbs
 within the last 10 minutes (time 2026-12-10T16:22:38.000Z, rule masqueraded_process, status c0400067,
-Task Scheduler 0xC0400065, command line wscript.exe //B //Nologo C:\...\Hermes_Gateway.vbs //B). A bounce
+Task Scheduler 0xC0400065, command line wscript.exe //B //Nologo %LOCALAPPDATA%\hermes\gateway-service\Hermes_Gateway.vbs //B). A bounce
 now races the same protection rule, and the keepalive is faster than a manual restart: the
 HermesGatewayKeepAlive task self-heals in about 5 minutes. Verify recovery first - port 8642 is LISTEN
 (Get-NetTCPConnection -LocalPort 8642 -State Listen), a fresh heartbeat in gateway_state.json, and one
