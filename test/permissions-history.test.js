@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import vm from "node:vm";
 import { PermissionsHistory, PERMISSIONS_HISTORY_KEEP, permissionsHistoryEntry, waitedMs } from "../lib/permissions-history.js";
 import { createPermissionsHistoryRoutes } from "../routes/permissions-history.js";
 import "../public/core/permissions-history.js";
@@ -245,7 +246,7 @@ test("the route counts only requests the panel can still answer, and settles the
   assert.equal(body.entries.find((e) => e.requestId === "req-3").status, "answered");
 });
 
-test("the badge counts /api/state's own approvals: one per live request, a closed window counting nothing", () => {
+test("the snapshot half of the badge: one per live request, a closed window counting nothing", () => {
   const now = Date.UTC(2026, 0, 1, 2);
   // The shape /api/state carries in `approvals` (lib/approvals.js `list()`): one entry per live request, keyed by id.
   const snapshot = [
@@ -265,6 +266,77 @@ test("the badge counts /api/state's own approvals: one per live request, a close
   // Nothing waiting, and a snapshot that has not arrived, both read zero rather than throwing.
   assert.equal(Core.openCount([], now), 0);
   assert.equal(Core.openCount(null, now), 0);
+});
+
+// ---- the header button's number: two feeds, one number ---------------------------------------------------------
+// The badge is painted by public/permissions-history.js `permissionsPendingCount`, and that function has TWO feeds:
+// /api/state's `approvals` map (the CLI transport, applied by public/settings.js) and the permissions route's
+// `outstanding` (the transport, a run parked on an approval, and the panel's own permission cards). A run-parked
+// approval never reaches the map - measured 2026-11-26, a live "waiting on you" card beside a badge with no number -
+// so the button paints the larger of the two. It is never their sum: the route already counts the transport, so one
+// request on both feeds is one question. These drive the SHIPPED page file in a vm, with the shipped core half beside
+// it, because a browser check alone let the contract rot into an impossible assertion once already.
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+
+function pageHalf() {
+  const context = vm.createContext({
+    console,
+    window: { addEventListener() {} },
+    document: {
+      addEventListener() {},
+      hidden: false,
+      getElementById: () => null,
+      createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, appendChild() {} }),
+    },
+    localStorage: { getItem: () => null, setItem() {} },
+    setInterval: () => 0,
+    clearInterval: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  });
+  vm.runInContext(read("public/core/permissions-history.js"), context, { filename: "public/core/permissions-history.js" });
+  vm.runInContext(
+    `${read("public/permissions-history.js")}
+globalThis.__ph = {
+  permissionsPendingCount,
+  // Both feeds at once, built in THIS realm so the page's instanceof Map holds.
+  setFeeds(route, rows, seen) {
+    permissionsHist.pendingCount = route;
+    state = { approvalsSeen: { count: seen, ids: [] }, approvals: new Map(rows.map((r) => [r.id, r])) };
+  },
+  noSnapshot() { state = undefined; },
+};`,
+    context,
+    { filename: "public/permissions-history.js" },
+  );
+  return context.__ph;
+}
+
+test("the badge paints the larger of the route's count and the snapshot's, so neither feed can hide a request", () => {
+  const page = pageHalf();
+  // The page reads its own clock, so the fixture's windows are measured from now: a fixed date would be in the past.
+  const now = Date.now();
+  const open = (id) => ({ id, deadline: now + 60_000 });
+  const closed = (id) => ({ id, deadline: now - 1 });
+
+  page.noSnapshot();
+  assert.equal(page.permissionsPendingCount(), 0, "no snapshot and no route read is zero, not a throw");
+
+  // The route alone: a run parked on an approval is never on the transport's map.
+  page.setFeeds(1, [], 0);
+  assert.equal(page.permissionsPendingCount(), 1, "a request only the route knows about is still on the badge");
+
+  // The snapshot alone: the first frame can carry a request before the route's read lands.
+  page.setFeeds(0, [open("req-1")], 1);
+  assert.equal(page.permissionsPendingCount(), 1, "a request only the snapshot carries is on the badge too");
+
+  // Both feeds, the same two requests: the larger, never the sum.
+  page.setFeeds(2, [open("req-1"), open("req-2")], 2);
+  assert.equal(page.permissionsPendingCount(), 2, "two requests on both feeds are two questions, not four");
+
+  // A closed window counts nothing on the snapshot half, and the route's two still stand.
+  page.setFeeds(2, [open("req-1"), closed("req-2")], 2);
+  assert.equal(page.permissionsPendingCount(), 2, "the snapshot's closed window is not added to the route's two");
 });
 
 test("the route's limit is a render cap, never a filter on the total", () => {

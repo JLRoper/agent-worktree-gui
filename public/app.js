@@ -9693,9 +9693,11 @@ function paintCollisionsButton() {
 }
 
 // The Permissions button's count: how many permission requests are WAITING on a person. The number comes from
-// public/permissions-history.js (`permissionsPendingCount`), which counts the live requests /api/state carries in
-// `approvals` - the same map the approval dock counts - so a request that was answered or whose window closed
-// counts nothing. Painted by `paintCountBadge`, as Clarify's and Collisions' are, in the permission box's own amber.
+// public/permissions-history.js (`permissionsPendingCount`), which paints the larger of two feeds: the live requests
+// /api/state carries in `approvals` (the same map the approval dock counts) and the permissions route's `outstanding`
+// (the transport, a run parked on an approval, the panel's own permission cards). A request that was answered or whose
+// window closed counts nothing, and a request on both feeds is one question. Painted by `paintCountBadge`, as
+// Clarify's and Collisions' are, in the permission box's own amber.
 const PERMISSIONS_PROSE = String(document.getElementById("btn-permissions")?.title || "").trim();
 
 let permissionsBadgeSig = "";
