@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.21.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.21.6 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1035 releases from v0.1.0 (2026-10-20) to v2.21.5 (2026-12-10), 3593 commits between the tags. Every release is anchored by an
+1036 releases from v0.1.0 (2026-10-20) to v2.21.6 (2026-12-10), 3596 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.21.6 — 2026-12-10 · 3 commits
+
+[`d075122`](https://github.com/JLRoper/agent-worktree-gui/commit/d07512230c8a5cda884cbddf8035f8d14292b23a) · [compare v2.21.5...v2.21.6](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.5...v2.21.6)
+
+### Fixed
+
+- fix(panel): a granted cut-from-remote is not asked again on replay ([`4ea0499`](https://github.com/JLRoper/agent-worktree-gui/commit/4ea049937ff3bc914f7ccf77b9cae14a0f8136a9))
+
+### Docs & tests
+
+- docs: render the changelog - 1035 releases ([`018cc9d`](https://github.com/JLRoper/agent-worktree-gui/commit/018cc9dcb81dad7d2825cb3897260d2a40dd7c3f))
+
+### Other
+
+- chore: 2.21.6 - the version this landing carries ([`d075122`](https://github.com/JLRoper/agent-worktree-gui/commit/d07512230c8a5cda884cbddf8035f8d14292b23a))
 
 ## v2.21.5 — 2026-12-10 · 4 commits
 
