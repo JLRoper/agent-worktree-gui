@@ -644,6 +644,12 @@ const state = {
   // settles, whatever the outcome. Only this closes the card - a reply being held does not, because the reader
   // may hold several separate messages and the box has to stay open for the next one.
   replyPress: new Map(),
+  // The reply box the reader last typed in, its thread, and where the caret sat there. A Ctrl/Cmd+Enter pressed
+  // while the caret is somewhere else (a repaint took the node, a Queue press drew the box read-only) is answered
+  // from these instead of being dropped on the floor.
+  lastReplyBox: null,
+  lastReplyThread: null,
+  lastReplyCaret: null,
   // The held reply the reader has open in the in-place editor, if any: `{ thread, at, original, text }`, where `at`
   // is the entry's own identity in replyQueue — the entry a save writes back to, never a new entry. `original` is
   // the text the editor opened on (what Escape, Cancel and a click away put back) and `text` follows the box as it
@@ -4197,7 +4203,12 @@ document.addEventListener(
   "focusin",
   (e) => {
     const box = e.target && e.target.closest ? e.target.closest(".reply-box") : null;
-    if (box) bindReplyBoxKeys(box);
+    if (!box) return;
+    bindReplyBoxKeys(box);
+    // The chord's memory is the reader's OWN box, never one a repaint drew: a rebuild binds every card's box, and
+    // that must not make the last repainted card the thread a stray chord lands in.
+    state.lastReplyBox = box;
+    state.lastReplyThread = box.dataset.reply || state.lastReplyThread;
   },
   true,
 );
@@ -8562,6 +8573,81 @@ document.addEventListener("keydown", async (e) => {
   void onReplyBoxKey(e, box);
 });
 
+// ONE document capture listener answers Ctrl/Cmd+Enter when the press arrives OUTSIDE a reply box. A press is
+// delivered where the caret is, and the caret can be on <body> while the reader's text sits in the box: a card
+// repaint replaced the node, a Queue press drew the box read-only (the browser moves the caret off a box it can no
+// longer edit), or a stray focus took it. The box's own handler only ever sees a press whose target is the box, so
+// those presses did nothing at all. A capture listener on the document cannot be unbound by a repaint.
+//
+// Nothing is posted: the chord is one newline, never a send. The keydown-target probe of
+// docs/reports/input-keystroke-audit.html section 11 lives here too, and it is SILENT unless a chord is actually
+// lost: a press this listener answers writes nothing, and the line names the arm the press fell in for the one
+// press it cannot answer. The cap keeps a broken state from filling the client log.
+const REPLY_KEY_PROBE_MAX = 20;
+let replyKeyProbeLines = 0;
+function probeReplyKeyLost(e, reason) {
+  if (replyKeyProbeLines >= REPLY_KEY_PROBE_MAX) return;
+  replyKeyProbeLines += 1;
+  const t = e.target;
+  const cls = t && typeof t.className === "string" ? t.className.trim().split(/\s+/).filter(Boolean).join(".") : "";
+  const where = `${(t && (t.tagName || t.nodeName)) || "none"}${cls ? `.${cls}` : ""}`;
+  // The arm the report names, read from the state the press found: a flight open on the remembered thread is the
+  // guard's arm (A); a caret outside every box with no flight is the caret's (C).
+  const arm = state.lastReplyThread && queuePressInFlight(state.lastReplyThread) ? "A" : "C";
+  const tail = replyKeyProbeLines === REPLY_KEY_PROBE_MAX ? " (probe capped)" : "";
+  console.warn(`[reply-key] lost: target=${where} arm=${arm} reason=${reason}${tail}`);
+}
+
+function rememberedReplyBox() {
+  const held = state.lastReplyBox;
+  if (held && held.isConnected) return held;
+  const thread = state.lastReplyThread;
+  if (!thread) return null;
+  // A repaint replaces the node and restores the draft into the new one, so the card's own box for that thread
+  // holds the same text. The wide one is the card the reader can see; a paged copy shares the thread key.
+  const all = [...document.querySelectorAll(`.reply-box[data-reply="${CSS.escape(thread)}"]`)];
+  const live = all.find((b) => b.getBoundingClientRect().width > 40) || all[0] || null;
+  if (live) state.lastReplyBox = live;
+  return live;
+}
+
+// One newline where the reader last had the caret, and the caret handed back to the box so the next key lands
+// there. No POST, and no draft lost: acceptReplyNewline writes the draft and schedules the autosize, exactly as
+// the press inside the box does.
+function acceptRememberedReplyNewline(box) {
+  const caret = Number.isFinite(state.lastReplyCaret) ? state.lastReplyCaret : readBox(box).length;
+  try {
+    box.focus({ preventScroll: true });
+  } catch {
+    /* a read-only face with no tabindex refuses focus; the range below still places the line */
+  }
+  setCaretOffset(box, caret);
+  acceptReplyNewline(box);
+  state.lastReplyBox = box;
+  state.lastReplyThread = box.dataset.reply || state.lastReplyThread;
+  state.lastReplyCaret = caret + 1;
+}
+
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
+    // A press whose target IS a reply box is answered by that box's own handler (the newline is above the guard).
+    if (e.target?.closest?.(".reply-box")) return;
+    // A chord pressed in another field is that field's key, not a reply press that went astray.
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))) return;
+    const box = rememberedReplyBox();
+    if (!box) {
+      probeReplyKeyLost(e, "no-remembered-box");
+      return;
+    }
+    e.preventDefault();
+    acceptRememberedReplyNewline(box);
+  },
+  true,
+);
+
 // A keystroke in a composer. It is registered on the BOX itself (bindReplyBoxKeys) as well as here, so a repaint
 // that replaces the node cannot leave Enter or Ctrl+Enter unbound - the bound node answers its own keys and this
 // document-level handler is the net for a box that was drawn before the binding ran.
@@ -8572,6 +8658,16 @@ document.addEventListener("keydown", async (e) => {
 // presses, which are the reader asking for a turn and not a keystroke the box has to show.
 async function onReplyBoxKey(e, box) {
   if (!box) return;
+  // A NEWLINE COMES FIRST, ABOVE THE PRESS-IN-FLIGHT GUARD. Shift+Enter and Ctrl/Cmd+Enter add one line to the
+  // box and post nothing, so the line cannot race a Queue press the way a Send, Queue or Steer can; the guard
+  // below used to drop the chord for the one task a press was in flight, and the reader lost the press. Ctrl+Enter
+  // is the reader's newline: it used to steer a live turn, which meant a press did nothing until a network round
+  // trip came back. A newline is local, so it lands on the first press, and the Steer button is still the gesture.
+  if (e.key === "Enter" && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    acceptReplyNewline(box);
+    return;
+  }
   // A box with a press IN FLIGHT is closed, and no key here is a gesture on it: the guard is the same one
   // queueReplyFromBox asks, so the keyboard cannot reach a state the button refuses. A HELD reply no longer closes
   // the box - the next message is typed there and held as its own entry - so only the press's own flight can put a
@@ -8602,15 +8698,6 @@ async function onReplyBoxKey(e, box) {
     return;
   }
   if (e.key !== "Enter") return;
-  // Shift+Enter and Ctrl+Enter (Cmd+Enter) both add ONE newline, synchronously, at the caret. Ctrl+Enter is the
-  // reader's newline: it used to steer a live turn, which meant a press did nothing until a network round trip
-  // came back and a second press was needed when it did not land. A newline is local, so it lands on the first
-  // press, and the Steer button is still the Steer gesture.
-  if (e.shiftKey || e.ctrlKey || e.metaKey) {
-    e.preventDefault();
-    acceptReplyNewline(box);
-    return;
-  }
   e.preventDefault();
   const thread = box.dataset.reply;
   const text = readBox(box).trim();
@@ -8804,6 +8891,11 @@ document.addEventListener("input", (e) => {
   // decided from that one string. The autosize measure is not here at all: it is scheduled into a frame.
   const text = readBox(box);
   state.replyDrafts[thread] = text;
+  // Where the chord is answered from when the caret has left this box: the node, the thread, and the offset the
+  // newline goes to. All three are written by the reader's own typing, so a repaint cannot claim them.
+  state.lastReplyBox = box;
+  state.lastReplyThread = thread;
+  state.lastReplyCaret = caretOffset(box);
   // Editing a recalled prompt ends the walk: what is in the box is now the reader's draft, and the next Up
   // should start from the newest prompt again rather than from wherever the recall had got to.
   const nav = state.replyNav.get(thread);

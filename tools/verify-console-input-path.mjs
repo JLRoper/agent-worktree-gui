@@ -14,7 +14,9 @@
 //   (a) 200 keystrokes, p95 keydown-to-paint under 16 ms;
 //   (b) Ctrl+Enter inserts exactly one newline on the FIRST press, 20 times in a row;
 //   (c) a 5,000 character paste does not block over 100 ms;
-//   (d) every key reaches the box (200 input events), and no main-thread task over 50 ms runs inside the typing.
+//   (d) every key reaches the box (200 input events), and no main-thread task over 50 ms runs inside the typing;
+//   (e) the three arms docs/reports/input-keystroke-audit.html names - the caret on body, a Queue press holding the
+//       thread, and a card rebuilt before the press - each add exactly one newline and start no POST.
 //
 // The panel's own background work is paused for the window (Settings > Pause, the page's own control): a board
 // reorder or a streaming turn landing inside a burst is a different row's cost. POSTs that would send, queue or
@@ -272,6 +274,87 @@ const verdict = await withBrowser(async ({ page, context }) => {
   result.ctrlEnter = { presses: PRESSES, pressesOk, deltaTotal, newlines: (await text()).split("\n").length - 1 - beforeNl, posts: ctrlPosts };
   check(pressesOk === PRESSES, `Ctrl+Enter inserts exactly one newline on the FIRST press, ${PRESSES} times in a row`, `${pressesOk}/${PRESSES} presses added exactly one newline`);
   check(ctrlPosts === 0, "Ctrl+Enter sends nothing", `${ctrlPosts} POSTs started`);
+
+  // (e): the three arms the keystroke audit names (docs/reports/input-keystroke-audit.html section 8). A press whose
+  // target is not the box used to do nothing at all; each arm here must add exactly one newline and start no POST.
+  const armPress = async (setup) => {
+    await clear();
+    await page.keyboard.type("arm", { delay: 0 });
+    await page.waitForTimeout(80);
+    const before = await text();
+    const postsBefore = posts.length;
+    const armed = await setup();
+    await page.keyboard.press("Control+Enter");
+    await page.waitForTimeout(150);
+    const after = await text();
+    return {
+      ...armed,
+      added: after.length - before.length,
+      newlines: after.split("\n").length - before.split("\n").length,
+      started: posts.length - postsBefore,
+      active: await page.evaluate(() => document.activeElement?.tagName || "none"),
+    };
+  };
+
+  // (e1) the caret on body and the text still in the box: the case a human hits.
+  const armCaret = await armPress(() =>
+    page.evaluate(() => {
+      if (document.activeElement?.blur) document.activeElement.blur();
+      const at = document.activeElement;
+      return { away: !(at && at.closest && at.closest(".reply-box")) };
+    }),
+  );
+  check(
+    armCaret.added === 1 && armCaret.newlines === 1 && armCaret.started === 0 && armCaret.away === true,
+    "arm (a): Ctrl+Enter with the caret on body adds exactly one newline and starts no POST",
+    `${armCaret.added} chars, ${armCaret.newlines} newlines, ${armCaret.started} POSTs, caret on ${armCaret.active}`,
+  );
+
+  // (e2) a Queue press in flight: the box is drawn read-only and the guard used to drop every key.
+  const armFlight = await armPress(() =>
+    page.evaluate((r) => {
+      state.replyPress.set(r, true);
+      paintQueueWait(r);
+      const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(r)}"]`);
+      return { readOnly: box?.getAttribute("contenteditable") === "false" };
+    }, reply),
+  );
+  await page.evaluate((r) => {
+    state.replyPress.delete(r);
+    paintQueueWait(r);
+  }, reply);
+  check(
+    armFlight.added === 1 && armFlight.newlines === 1 && armFlight.started === 0 && armFlight.readOnly === true,
+    "arm (b): Ctrl+Enter while a Queue press holds the thread adds exactly one newline and starts no POST",
+    `${armFlight.added} chars, ${armFlight.newlines} newlines, ${armFlight.started} POSTs, read-only ${armFlight.readOnly}, caret on ${armFlight.active}`,
+  );
+
+  // (e3) the card rebuilt between the keystroke and the press: one newline, and the node really was replaced.
+  const armRebuild = await armPress(() =>
+    page.evaluate((r) => {
+      const sel = `.reply-box[data-reply="${CSS.escape(r)}"]`;
+      // The pane draws one host per session, and only the visible one is the card the reader is in.
+      const hosts = [...document.querySelectorAll('#assistant [data-subpane="chat"]')];
+      const host =
+        hosts.find((h) => {
+          const b = h.querySelector(sel);
+          return b && b.getBoundingClientRect().width > 40;
+        }) || hosts.find((h) => h.querySelector(sel));
+      const before = host && host.querySelector(sel);
+      const card = before && before.closest(".job");
+      if (card) delete card.dataset.sig;
+      if (typeof window.__assistantRenderChat === "function") window.__assistantRenderChat(r);
+      else renderConversation(r);
+      const after = host && host.querySelector(sel);
+      return { rebuilt: Boolean(before && after && before !== after) };
+    }, reply),
+  );
+  check(
+    armRebuild.added === 1 && armRebuild.newlines === 1 && armRebuild.started === 0 && armRebuild.rebuilt === true,
+    "arm (c): Ctrl+Enter after a card rebuild adds exactly one newline and starts no POST",
+    `${armRebuild.added} chars, ${armRebuild.newlines} newlines, ${armRebuild.started} POSTs, rebuilt ${armRebuild.rebuilt}, caret on ${armRebuild.active}`,
+  );
+  result.arms = { caret: armCaret, flight: armFlight, rebuild: armRebuild };
 
   // (c): a 5,000 character paste through the real paste handler.
   await clear();
