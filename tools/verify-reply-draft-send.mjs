@@ -501,14 +501,18 @@ async function browserPhase(pw, base) {
     // carries them.
     const repliesSrc = readSource("public/board/replies.js");
     const chipsSrc = readSource("public/board/paste-chips.js");
+    const appSrc = readSource("public/app.js");
     const sendBody = repliesSrc.slice(repliesSrc.indexOf("async function sendReply("), repliesSrc.indexOf("async function steerTurn("));
+    const clearBody = repliesSrc.slice(repliesSrc.indexOf("function clearSentDraft("), repliesSrc.indexOf("function restoreBoxDraftFor("));
     eq("(7) one definition of the clear", (repliesSrc.match(/function clearSentDraft\(/g) || []).length, 1);
-    ok("(7) it clears the map, the mirror and the DOM", /state\.replyDrafts\[bound\] = ""/.test(repliesSrc) && /forgetReplyDraft\(bound\)/.test(repliesSrc) && /writeBox\(el, ""\)/.test(repliesSrc));
+    ok("(7) it clears the map, the mirror and the DOM", /state\.replyDrafts\[bound\] = ""/.test(repliesSrc) && /forgetReplyDraft\(bound, text\)/.test(repliesSrc) && /writeBox\(el, ""\)/.test(repliesSrc));
+    ok("(7) the clear is per box, never all-or-nothing", !/boxes\.some\(/.test(clearBody) && /if \(held && held !== text\) continue;/.test(clearBody));
+    ok("(7) the restore asks the same predicate the clear just wrote", /function restoreBoxDraftFor\(box\)/.test(repliesSrc) && /restoreBoxDraftFor\(box\)/.test(appSrc));
     ok("(7) the send calls it exactly once", (sendBody.match(/clearSentDraft\(/g) || []).length === 1, sendBody.match(/clearSentDraft\(/g)?.length);
     ok("(7) after the post is accepted", sendBody.indexOf("if (!r.ok) throw") >= 0 && sendBody.indexOf("clearSentDraft(") > sendBody.indexOf("if (!r.ok) throw"));
     ok("(7) and before the response's repaint", sendBody.indexOf("clearSentDraft(") > 0 && sendBody.indexOf("clearSentDraft(") < sendBody.indexOf("updateJob(d.job"));
     ok("(7) the queue press and both steer paths use the same one", (repliesSrc.match(/clearSentDraft\(/g) || []).length >= 4, (repliesSrc.match(/clearSentDraft\(/g) || []).length);
-    ok("(7) the mirror clear is keyed on the thread, not a node", /function forgetReplyDraft\(thread\)/.test(chipsSrc) && /const key = `reply:\$\{t\}`/.test(chipsSrc));
+    ok("(7) the mirror clear is keyed on the thread, not a node", /function forgetReplyDraft\(thread, text = null\)/.test(chipsSrc) && /const key = `reply:\$\{t\}`/.test(chipsSrc));
 
     // ============ page health ============
     console.log("\n== (8) the page's own console stayed quiet ==");

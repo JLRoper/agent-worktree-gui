@@ -10,7 +10,9 @@
 //
 //   the draft a send consumed   clearSentDraft and captureTyping: the ONE place a sent reply is
 //                               cleared from all three stores (state.replyDrafts, the paste-chip
-//                               mirror this tab keeps, and the box's own DOM).
+//                               mirror this tab keeps, and the box's own DOM), per box and per store,
+//                               plus restoreBoxDraftFor: what a rebuilt box comes back as, on the same
+//                               predicate.
 //   the session's own words     turnPrompts: everything the reader said on one session, oldest
 //                               first, which is what Up steps back through.
 //   the queue                   replyQueued, queueReply, queueReplyFromBox, queuePressInFlight,
@@ -75,10 +77,21 @@
 // clear only an EMPTY box, yet it wiped the draft map regardless, so the reader's next plain draft died on the
 // following repaint while a chipped one survived on the mirror alone.
 //
+// ONE THREAD CAN HAVE TWO BOXES. The Assistant float draws its own composer for the same assistant the board's
+// console card draws, and both are `.reply-box[data-reply="panel-assistant-N"]`. The clear used to be
+// all-or-nothing: if ANY box for the thread held a different non-empty text it returned false and cleared
+// NOTHING - not the box that sent, not the map, not the mirror - and the very next repaint put the sent words
+// straight back from the map. So the clear is PER STORE and PER BOX, on one predicate:
+//
+//   a box that holds exactly the sent text is the send's to empty;
+//   a box that holds something else is the reader's newer draft and is left exactly as it is;
+//   the map and the mirror are cleared while they hold the sent text, and left while they hold a newer draft;
+//   the just-sent record is written either way, and restoreBoxDraftFor asks that same record before it puts
+//   anything back.
+//
 // `thread` is the name the send path holds; the BOX's own binding (box.dataset.reply) wins over it, because the
 // panel can rename a thread while a turn settles and the draft belongs to the box, not to the name. `sent` is the
-// text that went out. A box holding something ELSE is the reader's newer draft: it is left exactly as it is, map
-// and mirror included, and only the just-sent record is written.
+// text that went out.
 function clearSentDraft(thread, sent, box = null) {
   const bound = String((box && box.dataset && box.dataset.reply) || thread || "");
   if (!bound) return false;
@@ -88,19 +101,65 @@ function clearSentDraft(thread, sent, box = null) {
   state.justSent.set(bound, { text, at: Date.now() });
   const boxes = [...document.querySelectorAll(`.reply-box[data-reply="${CSS.escape(bound)}"]`)];
   if (box && box.nodeType === 1 && !boxes.includes(box)) boxes.push(box);
-  // Anything the reader has typed SINCE the press is not ours to clear.
-  if (boxes.some((el) => {
+  let cleared = false;
+  for (const el of boxes) {
+    // Exactly the sent text (or nothing at all) is the send's to empty. Anything else is what the reader has
+    // typed since, and it survives with its draft and its chips.
     const held = readBox(el).trim();
-    return held && held !== text;
-  })) {
-    return false;
+    if (held && held !== text) continue;
+    if (held) cleared = true;
+    writeBox(el, "");
   }
-  state.replyDrafts[bound] = "";
-  state.replyNav.delete(bound);
-  // The mirror is keyed on the thread, never on a node: it is cleared whether or not a box is still on the page.
-  forgetReplyDraft(bound);
-  for (const el of boxes) writeBox(el, "");
-  return true;
+  // The map holds what the box's own input listener last wrote for this thread: clear it while it is the sent
+  // text, and leave a newer draft (and the history walk that belongs to it) alone.
+  const draft = String(state.replyDrafts[bound] == null ? "" : state.replyDrafts[bound]).trim();
+  if (!draft || draft === text) {
+    if (draft) cleared = true;
+    state.replyDrafts[bound] = "";
+    state.replyNav.delete(bound);
+  }
+  // The mirror is keyed on the thread, never on a node: it is cleared whether or not a box is still on the page,
+  // and only while the model it holds is the text that went out (a newer chip draft keeps its chips).
+  if (forgetReplyDraft(bound, text)) cleared = true;
+  return cleared;
+}
+
+// WHAT ONE BOX COMES BACK AS after a rebuild or a repaint, in the same terms the send clears in. The map is keyed
+// on the THREAD, and two boxes can share one, so the box's own words are never written over:
+//
+//   a box holding the text that just went out comes back EMPTY (the snapshot a repaint captured mid-POST is not a
+//   draft), and its chip model goes with it when the send's own mirror clear missed the key the box used;
+//   a box holding anything else is the reader's own text, and a box holding exactly the map's draft is already
+//   right - neither is rewritten (rewriting costs the caret and the engine's own spacing);
+//   an empty box is filled from the map, else from the paste-chip mirror this tab kept for it.
+//
+// A draft typed after the press is newer than the send, so it takes the box back even over the sent text.
+// Returns what the box holds now, which is what the autosize measures.
+function restoreBoxDraftFor(box) {
+  const thread = box.dataset.reply;
+  const held = readBox(box);
+  const draft = String(state.replyDrafts[thread] == null ? "" : state.replyDrafts[thread]);
+  const sent = state.justSent.get(thread);
+  const fresh = Boolean(sent && Date.now() - sent.at < 20000);
+  const holdsSent = Boolean(fresh && held.trim() === sent.text);
+  // A map that still names the text that just went out is not a draft, whatever put it there: the send's own clear
+  // empties it, and a repaint that finds it again must not hand it back.
+  const draftGone = !draft || Boolean(fresh && draft.trim() === sent.text);
+  if (held && !holdsSent && held !== draft) return held;
+  if (!draftGone) {
+    if (held !== draft) {
+      // The chip model the panel holds for this draft, else the draft's own text.
+      if (!restoreBoxDraft(box, draft)) writeBox(box, draft);
+    }
+    return readBox(box);
+  }
+  if (holdsSent) {
+    writeBox(box, "");
+    clearBoxDraft(box);
+    return "";
+  }
+  if (restorePersistedBox(box)) return readBox(box);
+  return readBox(box);
 }
 
 // Typing state inside a card, so a rebuild can put it back. Row events arrive every few seconds for a

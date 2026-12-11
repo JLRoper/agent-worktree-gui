@@ -379,11 +379,17 @@ function clearBoxDraft(boxOrKey) {
 // live box node - so a card that was rebuilt, moved or folded away for the length of the POST left this
 // store behind, and the landing repaint replayed the sent words (with their chips) under the answer. Clearing
 // by key means the store a repaint reads is empty whether or not a box is still on the page.
-function forgetReplyDraft(thread) {
+//
+// `text` is the reply that went out, and the model is only dropped while it IS that text: one thread can be
+// drawn by two boxes (the Assistant float and the board's console card), the mirror holds one model for the
+// thread, and a model that is the reader's newer draft keeps its chips. No text keeps the old blanket clear.
+function forgetReplyDraft(thread, text = null) {
   const t = String(thread || "");
   if (!t) return false;
   const key = `reply:${t}`;
-  if (!state.boxModels.has(key)) return false;
+  const model = state.boxModels.get(key);
+  if (!model) return false;
+  if (text != null && modelText(model).trim() !== String(text).trim()) return false;
   clearBoxDraft(key);
   return true;
 }
