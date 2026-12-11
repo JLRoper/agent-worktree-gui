@@ -10360,6 +10360,10 @@ function applyConRowSpace(value = null, { save = false } = {}) {
     } catch {
       /* private mode: the spacing applies to this tab only */
     }
+    // The key above is this browser's fast first frame; the record in config.json is the panel's and every browser
+    // draws it (public/core/looks.js). The number is handed over, not re-read: a browser that refused the write would
+    // still answer the previous spacing.
+    if (typeof wtLooks === "object" && wtLooks) wtLooks.save({ conRowSpace: n });
   }
   return n;
 }
@@ -12384,6 +12388,11 @@ startVisibilityReporting();
   try {
     const cfg = await apiFetch("/api/config").then((r) => r.json());
     state.settings = cfg;
+    // The four panel-wide LOOKS ride /api/config as well as the stream, so a page whose stream never opens still
+    // paints the server's colours and console size instead of living on its cache - and still adopts once when the
+    // server has no record (public/core/looks.js). The snapshot hook paints the same record again; its signature
+    // guard makes the second call a no-op.
+    if (typeof wtLooks === "object" && wtLooks) wtLooks.applySettings(state.settings);
     // The browser the clarify card names on a file link. Its own request, fired here and not awaited: the board must
     // paint from the stream without waiting on a registry read, and the label is rewritten in place when it lands.
     void apiFetch("/api/open-file")

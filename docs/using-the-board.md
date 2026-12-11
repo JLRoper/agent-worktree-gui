@@ -536,6 +536,9 @@ wrote - and the board's rows follow.
 rolls a new one; `Ctrl+Shift+click` clears it. The hue tints only the project's own surfaces (box, title row, column
 header, row hover), so it answers "which project is this" and never changes what a badge means. A plain click still
 opens and closes the project. Settings → Display → **Project colours** shows how many are coloured and resets them.
+The colours are saved in the panel's `config.json` (`looks.projectHues`), so they survive a reload, another address
+(0.0.0.0, localhost and 127.0.0.1 are three browser stores) and another browser; the first page load after this move
+adopts the colours a browser still held in localStorage, once.
 
 ### The worktree table
 
@@ -1329,14 +1332,14 @@ a restart):
 | --- | --- | --- |
 | Display | Page zoom | `Ctrl+` / `Ctrl-` / `Ctrl+0` (reset), or the `−`/`+` buttons here. `Ctrl+wheel` zooms the page too, except over a card's console text, where it sizes that card's console — its words, a tool's output and the reasoning together. |
 | Display | Panel font | Headings, labels, buttons and the text you type. |
-| Display | Terminal font · Console weight | The console and the tool lines inside it. |
-| Display | Thinking text · Skill output · Console text | A colour picker for each of the agent's reasoning, what a skill prints, and the rest of the console (its words and a tool's output), plus the console's **size** — the one size its words, a tool's output and the reasoning all read. Unset is the default look; **use defaults** under each row puts it back. Saved in this browser. |
+| Display | Terminal font · Console weight | The console and the tool lines inside it. The typeface is this browser's; the WEIGHT is the panel's (`config.json`'s `looks.termWeight`), so every browser draws it. |
+| Display | Thinking text · Skill output · Console text | A colour picker for each of the agent's reasoning, what a skill prints, and the rest of the console (its words and a tool's output), plus the console's **size** — the one size its words, a tool's output and the reasoning all read. Unset is the default look; **use defaults** under each row puts it back. The three colours are saved in this browser; the console's SIZE and the **Console row spacing** below it are the panel's (`config.json`'s `looks.termSize` and `looks.conRowSpace`), so every browser draws them. |
 | Display | Stream display speed | Words a second at which an agent's own prose, its reasoning blocks and the results of the skills it loads type out, 0–200 (`off`/10/20/40/80 presets, 40 by default — what a long answer here streams at). `0` is off — the console fills exactly as the run sent it. Whatever is still queued is released when the turn settles. While it is on, a tool call waits for the reasoning in front of it to finish typing. |
 | Display | Stream line rate | Lines a second at which whole new lines join a console, 0–40 (`off`/2/4/8/16 presets). A tool burst walks in instead of landing in one paint; a held line is not in the console's record yet, and a settled turn flushes what is left. `0` is off. |
 | Display | Panel contrast | How far apart the layered surfaces sit: 0% flattens them, 100% pushes the page to near-black and lifts the panels. The swatch strip below previews the layers. |
 | Display | Add-agent bar | The green of the **+** bar in a worktree's agents, 0% (deep and quiet) to 100% (vivid). Lightness and saturation move together; the swatch below the row is the bar itself, so the preview cannot disagree with the button. |
 | Display | Add-agent bar at top | Draw the **+** bar above a worktree's agent cards instead of under them. On by default; off restores the old position. |
-| Display | Project colours | Count in the tooltip, **reset colours** clears every project's hue. |
+| Display | Project colours | Count in the tooltip, **reset colours** clears every project's hue. Saved in the panel's `config.json`, so every browser draws the same colours. |
 | Display | Question tint | The colour of the agent's question box: light purple (the default), sky, mint, rose or slate. Signal colours, never the approval's amber. |
 | Display | Question size | Type size of the question and its choices, 11–18px (the choices are half a point smaller). A typed value is clamped when you leave the field. |
 | Display | Compact answers | Tighter padding and gaps between the answer rows, so a question takes less room in a card. The type size is separate. |

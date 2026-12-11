@@ -482,12 +482,21 @@ function loadProjectHues() {
 }
 
 function saveProjectHues() {
+  // Two doors, one order. The storage write is this browser's FAST-PAINT CACHE - the colours the page draws from
+  // before the socket answers. The record in config.json is the panel's (public/core/looks.js), which is what another
+  // origin, another browser, or this one after a "clear site data" paints, and it is the source of truth. Every hue
+  // write goes through here - the Ctrl+click re-roll (below), the Ctrl+Shift+click clear and the Settings reset - so
+  // none of the three gestures has to know the server exists.
   wtThemeHue.save(PROJECT_HUE_KEY, state.projectHues);
+  if (typeof wtLooks === "object" && wtLooks) wtLooks.save({ projectHues: state.projectHues });
 }
 
 // A random hue that is not the one already there: re-rolling must change what you see.
 function rollProjectHue(name) {
-  return wtThemeHue.roll(state.projectHues, PROJECT_HUE_KEY, name);
+  const hue = wtThemeHue.roll(state.projectHues, PROJECT_HUE_KEY, name);
+  // Through the one door above, so the gesture has a single write path: the second storage write is the same value.
+  saveProjectHues();
+  return hue;
 }
 
 // The settings row says how many projects carry a colour right now, so "reset" is never a blind button.
@@ -495,9 +504,11 @@ function updateColorsRow() {
   const row = document.getElementById("colors-row");
   if (!row) return;
   const n = state.projectHues.size;
+  // The colours are the PANEL's now (config.json `looks`, public/core/looks.js), so the row says where they live: a
+  // "this browser only" sentence would be false, and it was the sentence a reader used to explain a colour vanishing.
   row.title = n
-    ? `${n} project${n === 1 ? "" : "s"} carr${n === 1 ? "ies" : "y"} a theme colour (Ctrl+click a project's title row to set one, Ctrl+Shift+click to drop it). Reset clears them all — this browser only.`
-    : "No project has a theme colour. Ctrl+click a project's title row to give it one; reset clears every colour at once.";
+    ? `${n} project${n === 1 ? "" : "s"} carr${n === 1 ? "ies" : "y"} a theme colour (Ctrl+click a project's title row to set one, Ctrl+Shift+click to drop it). Reset clears them all; they are saved in this panel's config.json, so every browser draws the same colours.`
+    : "No project has a theme colour. Ctrl+click a project's title row to give it one; reset clears every colour at once. Colours are saved in this panel's config.json.";
 }
 
 // ANCHOR_THREAD_KEY is declared near the top of the file: loadAnchorThread() runs while `state` is built.
