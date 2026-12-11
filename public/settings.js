@@ -373,6 +373,12 @@ function applySnapshotPanes(data) {
   // (isHomelessConv) and order hold both read it. It is the same object /api/state answers with.
   if (data.treeList) applyTreeList(data.treeList);
   state.settings = data.settings || state.settings;
+  // THE PANEL'S FOUR LOOKS come from the server's record now (config.json `looks`), and this is the one place a
+  // snapshot reaches them: the project theme colours, the console's size and weight and its row spacing. It paints
+  // through the same appliers the gestures use, is a no-op when the record has not moved, and posts this browser's
+  // cache ONCE when the server answers with no record at all - the reader's colours surviving the upgrade
+  // (public/core/looks.js states the contract). Before the sections are built below, so the first paint carries them.
+  if (typeof wtLooks === "object" && wtLooks) wtLooks.applySettings(state.settings);
   // The General tab draws from these numbers, and the pane's frame is one of them (`dockMode`). A snapshot is how a
   // value this page migrated at boot, or another tab saved, reaches that row and the frame — the settings EVENT is
   // not always heard: the migration's own save can land before this tab's stream is open. Both hooks are cheap and
@@ -699,6 +705,10 @@ function applyTermStyle({ save = false, size = null, weight = null } = {}) {
     } catch {
       /* private mode: the choice just will not persist */
     }
+    // The two keys above are this browser's fast first frame; the record in config.json is the panel's, and a comment
+    // in public/core/looks.js says why (an origin is not a reader). The values are handed over rather than re-read,
+    // because a browser that refused the storage write would still answer the OLD size to a reader.
+    if (typeof wtLooks === "object" && wtLooks) wtLooks.save({ termSize: n, termWeight: w });
   }
 }
 
@@ -874,6 +884,10 @@ function applySettings(settings) {
   // header over rows that no longer match it.
   const colsBefore = (state.settings?.hiddenColumns || []).join(",");
   state.settings = { ...(state.settings || {}), ...settings };
+  // A save made in another tab (or a hand-edited config the panel re-broadcasts) moves the panel's looks here too:
+  // the same hook the snapshot uses, and the same signature guard, so a settings event that says nothing new costs
+  // nothing (public/core/looks.js).
+  if (typeof wtLooks === "object" && wtLooks) wtLooks.applySettings(state.settings);
   paintConfigLine();
   const scanMode = $("scan-mode");
   if (scanMode) scanMode.value = state.settings.scanMode === "visible" ? "visible" : "all";

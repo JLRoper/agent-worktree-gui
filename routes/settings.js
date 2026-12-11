@@ -38,6 +38,8 @@
 //   GET  /api/settings/prompt-budget    the prompt's sections, caps and the three turns the Prompt tab draws.
 //   POST /api/settings/general            {threads?, worktreeSeconds?, briefingBudgetChars?} - the scan knobs.
 //   POST /api/settings/columns            {hidden} - which of the chart's columns are not drawn.
+//   POST /api/settings/looks              {projectHues?, termSize?, termWeight?, conRowSpace?, adopt?} - the panel's
+//                                         four LOOKS, and the page's one-time adoption.
 //
 // The seam is the live config and the composition root's own facts. `getConfig` is a FUNCTION rather than the object
 // boot handed in, because these routes both read the config and write it back (`config.agentCleanup = allowed`) and
@@ -68,6 +70,10 @@ import { matrixBlock, matrixPatchFrom } from "../lib/matrix-bridge.js";
 import { readSkillsIndexCached } from "../lib/skills.js";
 import { readPermissions } from "../lib/gateway-permissions.js";
 import { chartColumnsFrom } from "../lib/chart-columns.js";
+// The panel's four LOOKS: the theme colours, the console's size and weight and its row spacing, as config.json holds
+// them. One validator and one normaliser, the same pair the boot loader uses, so a value this route stores is a value
+// the next boot reads back unchanged.
+import { LOOKS_FIELDS, looksCopy, looksField, looksFrom, describeLooks } from "../lib/looks.js";
 // The live-tree caps' range and the one reading of a stored value. The same module the cut refuses through, so a
 // number this route accepts is the number the next SPAWN meets.
 import { TREE_CAP_MIN, TREE_CAP_MAX, treeCapSettingOf } from "../lib/spawn-check.js";
@@ -996,6 +1002,72 @@ export function createSettingsRoutes({
       dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, hidden, settings: settingsOut() });
+      return true;
+    }
+
+    // ---- the panel's four LOOKS ---------------------------------------------------------------
+    // The project theme colours (Ctrl+click a project's title row), the console's text size and weight, and the
+    // console's row spacing. They were localStorage-only until this route existed, which made them per ORIGIN: the
+    // same reader opening the board on 0.0.0.0, localhost or 127.0.0.1 saw three different sets, and a browser that
+    // keeps no site data had none at all. They are the reader's picture of the whole panel, so they live in its
+    // config.json and every browser draws the same ones.
+    //
+    // `adopt: true` is the ONE-TIME ADOPTION, and it is a compare-and-set rather than a write: the page posts its own
+    // browser's values only when /api/state answered `looks: null` (this file has no record), and this route stores
+    // them only while that is STILL true. Two browsers opening an empty server at the same moment therefore end on
+    // one record - the first writes it, the second is handed the first one's values and paints those (adopted:false).
+    // Without the guard the second tab's stale cache would overwrite the record the reader just made in the first.
+    //
+    // A partial body saves those fields only: changing the console size must not have to resend the project colours
+    // it did not touch. Every field is validated BY NAME before anything is written (lib/looks.js), so a refused
+    // value leaves the file exactly as it was rather than half saved.
+    if (route === "/api/settings/looks" && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req).catch(() => ({}));
+      const asked = LOOKS_FIELDS.filter((field) => body[field] !== undefined);
+      if (!asked.length) {
+        sendJson(res, 400, {
+          error: `nothing to save: send ${LOOKS_FIELDS.join(", ")}, or adopt: true with the page's values`,
+          settings: settingsOut(),
+        });
+        return true;
+      }
+      const patch = {};
+      for (const field of asked) {
+        const checked = looksField(field, body[field]);
+        if (!checked.ok) {
+          sendJson(res, 400, { error: checked.error, settings: settingsOut() });
+          return true;
+        }
+        patch[field] = checked.value;
+      }
+      // The adoption, and the only place it is decided: a record that exists is never overwritten by a page's guess.
+      const adopting = body.adopt === true;
+      if (adopting && config.looks) {
+        log(`looks: this panel already carries a record (${describeLooks(config.looks)}) - this browser's values were NOT adopted`);
+        sendJson(res, 200, { ok: true, adopted: false, looks: looksCopy(config.looks), settings: settingsOut() });
+        return true;
+      }
+      // A partial save on a panel with no record yet writes a WHOLE record: the fields nobody named are the defaults,
+      // which is what the page is drawing for them already.
+      const next = looksFrom({ ...(config.looks || {}), ...patch });
+      try {
+        await patchPanelConfig({ looks: next });
+      } catch (e) {
+        sendJson(res, 500, { error: `could not write config.json: ${String((e && e.message) || e)}`, settings: settingsOut() });
+        return true;
+      }
+      config.looks = next;
+      log(`looks: ${adopting ? "adopted this browser's values - " : ""}${describeLooks(next)}`);
+      // The record travels in every snapshot, so the caches holding the last board are dropped before the answer
+      // goes out: /api/state serves the last built text while a rebuild runs behind it, and a second tab would
+      // otherwise paint the values from before this save.
+      dropBoardText();
+      broadcast({ type: "settings", settings: settingsOut() });
+      sendJson(res, 200, { ok: true, adopted: adopting, looks: looksCopy(next), settings: settingsOut() });
       return true;
     }
 
