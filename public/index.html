@@ -438,7 +438,7 @@
         </label>
         <div class="settings-preview" id="term-preview">tool · read_file · exit 0 · +169 −265</div>
 
-        <label class="settings-row settings-gap" title="Console type weight — a little heavier reads better on a projector, a little lighter quiets a long transcript. Saved in this browser.">
+        <label class="settings-row settings-gap" title="Console type weight — a little heavier reads better on a projector, a little lighter quiets a long transcript. Saved in this panel's config.json (looks.termWeight), so every browser draws it.">
           <span>Console weight <span class="settings-info">ⓘ</span></span>
           <select id="term-weight-select"></select>
         </label>
@@ -460,7 +460,7 @@
         <div class="settings-preview sample-skill" id="skill-preview"># pdf — create, read, merge, fill and OCR PDF files</div>
         <div class="settings-presets"><button type="button" data-text-reset="skill" title="back to the default skill output colour and size">use defaults</button></div>
 
-        <div class="settings-row settings-gap" title="Console text — the colour and the size (Console size) of the agent's own words, of a tool's output and of its reasoning in the console: one size drives all three. Tool-call lines, notes, errors and the results of skills keep their own colours, and Skill output above overrides this for a skill's box. Saved in this browser.">
+        <div class="settings-row settings-gap" title="Console text — the colour and the size (Console size) of the agent's own words, of a tool's output and of its reasoning in the console: one size drives all three. Tool-call lines, notes, errors and the results of skills keep their own colours, and Skill output above overrides this for a skill's box. The colour is saved in this browser; the SIZE is saved in this panel's config.json (looks.termSize), so every browser draws the console at it.">
           <span>Console text <span class="settings-info">ⓘ</span></span>
           <input id="console-color" type="color" value="#e6e9ef" aria-label="Console text colour">
           <span class="settings-unit mono" id="console-color-state">default</span>
@@ -469,7 +469,7 @@
         <div class="settings-preview sample-console" id="console-preview">Patched lib/jobs.js and ran the tests — 24 passed.</div>
         <div class="settings-presets"><button type="button" data-text-reset="console" title="back to the default console colour and size (11.5px)">use defaults</button></div>
 
-        <label class="settings-row settings-gap" for="con-row-space" title="The vertical gap between two lines of console text - the leading of every console row: the agent's own words, a tool's call and the output under it, the reasoning, and a skill's box. 1.5 is the line-height the console has always had, so the default draws exactly what this panel drew before this row existed; higher sets the rows further apart, lower tightens them. It is a multiplier on the console's line-height, so it follows Console size and a card's Ctrl+wheel zoom instead of fighting them, it moves the reasoning block above a console too, and it does not touch the prompt box's own padding. Saved in this browser, applied at once.">
+        <label class="settings-row settings-gap" for="con-row-space" title="The vertical gap between two lines of console text - the leading of every console row: the agent's own words, a tool's call and the output under it, the reasoning, and a skill's box. 1.5 is the line-height the console has always had, so the default draws exactly what this panel drew before this row existed; higher sets the rows further apart, lower tightens them. It is a multiplier on the console's line-height, so it follows Console size and a card's Ctrl+wheel zoom instead of fighting them, it moves the reasoning block above a console too, and it does not touch the prompt box's own padding. Saved in this panel's config.json (looks.conRowSpace) so every browser draws it, and applied at once.">
           <span>Console row spacing <span class="settings-info">ⓘ</span></span>
           <input id="con-row-space" type="range" min="1.2" max="2.4" step="0.05" value="1.5" aria-label="Console row spacing">
           <span class="settings-unit mono" id="con-row-space-px"></span>
@@ -566,7 +566,7 @@
           <input id="addbar-top" type="checkbox" checked>
         </label>
 
-        <div class="settings-row settings-gap" id="colors-row" title="Project theme colours are kept in this browser: Ctrl+click a project's title row to give it one, Ctrl+Shift+click to drop it. This button clears them all.">
+        <div class="settings-row settings-gap" id="colors-row" title="Project theme colours are kept in this panel's config.json (looks.projectHues), so every browser draws them: Ctrl+click a project's title row to give it one, Ctrl+Shift+click to drop it. This button clears them all.">
           <span>Project colours <span class="settings-info">ⓘ</span></span>
           <button id="btn-reset-colors" type="button" title="clear the theme colour from every project">reset colours</button>
         </div>
@@ -1635,6 +1635,11 @@
        every caller and probe reads. -->
   <script src="/board/paste-chips.js"></script>
   <script src="/core/transport.js"></script>
+  <!-- The panel's four LOOKS: the project theme colours, the console's size and weight and its row spacing. They are
+       the SERVER's record now (config.json `looks`, POST /api/settings/looks) and localStorage is only a fast-paint
+       cache. After transport.js, because every save goes through apiFetch; before settings.js and app.js, whose
+       appliers it calls (and which it never reads while it loads). -->
+  <script src="/core/looks.js"></script>
   <script src="/core/sse.js"></script>
   <!-- The mermaid CARD: the map page's chart (public/core/pipeline-mermaid.js), its definition-to-card model and
        the renderer both surfaces share. The modal's Preview draws through it; the map page loads the same file.
