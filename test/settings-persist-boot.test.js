@@ -23,7 +23,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
-import { boot, configureRepo, git, post, stopBootedPanels, waitForState } from "../tools/panel-testkit.mjs";
+import { boot, configureRepo, git, post, stopBootedPanels, waitFor, waitForState } from "../tools/panel-testkit.mjs";
 
 after(stopBootedPanels);
 
@@ -89,6 +89,16 @@ test("every settings surface survives a node restart", async (t) => {
     await expect("/api/settings/columns", { hidden: ["tip", "cherry", "pr"] });
     await expect("/api/settings/scan", { mode: "visible" });
     await expect("/api/settings/push-repo", { repo: "git.sefl.com/IT", kind: "new", value: "never", force: true });
+    // The panel's four LOOKS. These were localStorage-only until they became config.json's `looks` record, which is
+    // the half of this file that a restart used to lose: an origin change or a browser that keeps no site data took
+    // the reader's colours and console leading with it. Now they are panel state like every row above.
+    const looks = await expect("/api/settings/looks", {
+      projectHues: { demo: 123 },
+      termSize: 13,
+      termWeight: "600",
+      conRowSpace: 1.65,
+    });
+    assert.deepEqual(looks.looks, { projectHues: { demo: 123 }, termSize: 13, termWeight: "600", conRowSpace: 1.65 });
 
     // The project row waits for discovery: the board merges config.projects onto the repository it scanned.
     const board = await waitForState(first.base, (s) => (s.projects || []).some((p) => p.name === "demo"), "demo to be discovered");
@@ -142,6 +152,21 @@ test("every settings surface survives a node restart", async (t) => {
     assert.equal(cfg.hiddenColumns.length, 3, "config.json carries the hidden columns");
     const profile = JSON.parse(await readFile(path.join(dir, "logs", "assistants", assistantId, "settings.json"), "utf8"));
     assert.equal(profile.settings.quietSeconds, 77, "the extra assistant's knobs are in ITS file");
+
+    // Assistant #1's own store is written by a debounced save, not by the route: the route answers from memory. Before
+    // the process is stopped, wait for the file the NEXT boot will read to carry the value - otherwise this test
+    // measures a flush timing rather than persistence.
+    await waitFor(
+      async () => {
+        try {
+          const doc = JSON.parse(await readFile(path.join(dir, "logs", "assistant.json"), "utf8"));
+          return doc.settings?.quietSeconds === 123 && doc.settings?.maxWakesPerHour === 17;
+        } catch {
+          return false;
+        }
+      },
+      { timeoutMs: 20_000, what: "assistant.json to be flushed with #1's knobs" },
+    );
   } finally {
     await first.stop();
   }
@@ -172,6 +197,11 @@ test("every settings surface survives a node restart", async (t) => {
     assert.equal(state.settings.initiativeOrder, "position", "initiative order");
     assert.equal(state.settings.scanMode, "visible", "scan mode");
     assert.deepEqual(state.settings.hiddenColumns, ["tip", "cherry", "pr"], "hidden columns");
+    assert.deepEqual(
+      state.settings.looks,
+      { projectHues: { demo: 123 }, termSize: 13, termWeight: "600", conRowSpace: 1.65 },
+      "the panel's looks - the colours and the console's size, weight and leading",
+    );
 
     // Push: the repository defaults with their force-override, and the project's own row. The project row resolves
     // on the first discovery sweep after a boot, not at the moment /api/state first answers (the board opens on the
