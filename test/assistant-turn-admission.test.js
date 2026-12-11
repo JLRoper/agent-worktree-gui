@@ -173,3 +173,72 @@ test("a wake refused at the door goes back on the queue instead of being lost", 
   assert.equal(assistant.pendingWake.length, 0, "the turn's end flushed the held wake");
   assert.equal(store.jobs.length, 2, "and it became a turn of its own");
 });
+
+// The claim belongs to ONE turn, not to the thread. `observe` used to delete it for ANY settled job on the
+// thread, so a late (or duplicate) settle event for the PREVIOUS turn - delivered after a newer admission had
+// already claimed the thread - left the new turn unguarded. The store at 06:02:05 shows the result: job
+// 4d890167 (a wake, the [question] turn) started 06:02:05.939 and job 3e0b0016 (a held reply) started
+// 06:02:05.982, 43 ms later, both on panel-assistant-r3 and both turn 45. The wake's say() set the claim, the
+// previous turn's settle event deleted it, and the held-reply drain's say() then passed the guard.
+//
+// A release is now the claim's OWN job settling (or the admission's self-heal when that job is no longer live
+// in the store). An UNNAMED claim - its create still in flight - outlives every settled event for the same
+// reason: no settled event can name it yet.
+test("a settle event for a DIFFERENT job on the thread does not release the live claim", async (t) => {
+  const { assistant, store } = await panel(t, { createMs: 10 });
+  const thread = assistant.assistantRecord().threadId;
+
+  const first = await assistant.say("turn one");
+  assert.equal(store.jobs.length, 1);
+
+  // The just-finished PREVIOUS turn's settle event arrives late, after this admission named its claim.
+  assistant.observe({
+    type: "job",
+    job: { id: "job-previous", thread, status: "done", endedAt: new Date().toISOString(), assistant: true },
+  });
+  assert.equal(
+    assistant.turnAdmissions.get(thread)?.jobId,
+    String(first.id),
+    "the claim still names its own live job: an unrelated settle released nothing",
+  );
+
+  await assert.rejects(assistant.say("held reply: land the row"), (err) => {
+    assert.equal(err.code, "thread_busy", "an unrelated settle is not a release");
+    assert.match(err.message, new RegExp(`${thread} .*turn`), "and the refusal still names the thread");
+    assert.match(err.message, /nothing was sent/);
+    return true;
+  });
+  assert.equal(store.jobs.length, 1, "the unrelated settle admitted no second turn");
+
+  // The claim's OWN turn settling IS the release - and only then does the next turn start.
+  first.status = "done";
+  first.endedAt = new Date().toISOString();
+  assistant.observe({ type: "job", job: first });
+
+  const second = await assistant.say("turn two");
+  assert.equal(store.jobs.length, 2, "the claim's own job settling permits the next turn");
+  assert.notEqual(second.id, first.id);
+});
+
+test("an unnamed claim (its create still in flight) survives an unrelated settle event", async (t) => {
+  const { assistant, store } = await panel(t, { createMs: 400 });
+  const thread = assistant.assistantRecord().threadId;
+
+  const first = assistant.say("a wake at the door");
+  await delay(50); // the claim is taken, the create has not resolved: jobId is still null.
+
+  assistant.observe({
+    type: "job",
+    job: { id: "job-previous", thread, status: "done", endedAt: new Date().toISOString(), assistant: true },
+  });
+
+  await assert.rejects(assistant.say("a held reply, 43 ms later"), (err) => {
+    assert.equal(err.code, "thread_busy");
+    assert.match(err.message, /an admission already in flight/, "the unnamed claim is still the reason");
+    assert.match(err.message, /nothing was sent/);
+    return true;
+  });
+
+  await first;
+  assert.equal(store.jobs.length, 1, "one admission, one turn");
+});
