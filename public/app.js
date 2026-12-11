@@ -4074,15 +4074,10 @@ document.addEventListener("keydown", (e) => {
 function restoreReplyDraft(thread) {
   const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
   if (!box) return;
-  const draft = state.replyDrafts[thread];
-  if (draft) {
-    // One place decides what a rebuilt box comes back as: the chip model the panel is holding for this
-    // draft (a pasted block returns as a chip, with its text), else the draft's own text.
-    if (!restoreBoxDraft(box, draft)) writeBox(box, draft);
-    return;
-  }
-  // Nothing in memory: a chip-bearing draft this tab mirrored before a reload comes back here.
-  restorePersistedBox(box);
+  // One place decides what a rebuilt box comes back as (public/board/replies.js restoreBoxDraftFor): the words the
+  // box already holds are kept, the text a send consumed comes back empty, and an empty box comes back as the chip
+  // model the panel holds for its thread, else that draft's own text.
+  restoreBoxDraftFor(box);
 }
 
 // What this thread's box just sent, and when: a repaint during the POST can capture the text before the reply
@@ -4219,21 +4214,10 @@ function restoreTyping(root, typing) {
     // A rebuilt box is a NEW node: bind its own key listener here, so Enter and Ctrl+Enter are live on the box
     // the reader is looking at before it can take focus.
     bindReplyBoxKeys(box);
-    const draft = state.replyDrafts[box.dataset.reply];
-    // A rebuild hands back an empty box, so what it comes back as is decided here and nowhere else: the
-    // chip model the panel holds for this draft, else the draft's own text, else what this tab mirrored
-    // before a reload.
-    let held = readBox(box);
-    if (draft) {
-      // A box that already holds this draft is the reader's OWN node — the row path moves the card across
-      // instead of rebuilding it — so it is left untouched: rewriting it would only cost them the caret and
-      // the engine's own spacing (a space it stored as U+00A0 comes back as a plain one, and the next
-      // keystroke eats it).
-      if (held !== draft) {
-        if (!restoreBoxDraft(box, draft)) writeBox(box, draft);
-        held = readBox(box);
-      }
-    } else if (restorePersistedBox(box)) held = readBox(box);
+    // What it comes back as is decided in ONE place (public/board/replies.js restoreBoxDraftFor): a box holding the
+    // text that just went out comes back empty, a box holding the reader's own words is never written over (two boxes
+    // can share one thread), and an empty box gets its draft back, chip model first.
+    const held = restoreBoxDraftFor(box);
     // A repaint builds the box at its default height: give a restored draft its room back. Keyed on length
     // so a board of quiet cards is not re-measured on every tick.
     if (held && box.dataset.grownFor !== String(held.length)) growBoxToDraft(box, REPLY_MAX_LINES);
