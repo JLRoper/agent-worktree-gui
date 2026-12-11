@@ -41,18 +41,28 @@
   }
 
   /**
+   * The map of name -> hue in a stored or ARRIVED object. The panel's colours come from config.json now (the server
+   * answer `settings.looks.projectHues`, see public/core/looks.js), so this reading is needed in two places and the
+   * rule - a finite number wrapped onto the circle, anything else dropped - is stated here once.
+   */
+  function from(raw) {
+    const map = new Map();
+    if (!raw || typeof raw !== "object") return map;
+    for (const [name, hue] of Object.entries(raw)) {
+      if (!name) continue;
+      const h = Number(hue);
+      if (Number.isFinite(h)) map.set(name, wrapHue(h));
+    }
+    return map;
+  }
+
+  /**
    * The map of name -> hue kept under `key`: a Map, because a surface looks a colour up by name on every paint.
    * Anything unreadable answers an empty map rather than throwing into the paint that asked.
    */
   function load(key, storage) {
     try {
-      const raw = JSON.parse(store(storage).getItem(key) || "{}");
-      const map = new Map();
-      for (const [name, hue] of Object.entries(raw || {})) {
-        const h = Number(hue);
-        if (Number.isFinite(h)) map.set(name, wrapHue(h));
-      }
-      return map;
+      return from(JSON.parse(store(storage).getItem(key) || "{}"));
     } catch {
       return new Map();
     }
@@ -85,5 +95,5 @@
     return hue;
   }
 
-  root.wtThemeHue = { MIN_STEP, wrapHue, load, save, roll };
+  root.wtThemeHue = { MIN_STEP, wrapHue, from, load, save, roll };
 })(globalThis);

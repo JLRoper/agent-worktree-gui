@@ -84,6 +84,10 @@ import { DEFAULT_OWNER, Locks, describeLock, rebaseKey, writerLocks } from "./li
 import { rebaseWorktree } from "./lib/rebase.js";
 import { ownCopyOf } from "./lib/sync-state.js";
 import { DEFAULT_HIDDEN_COLUMNS, chartColumnsFrom } from "./lib/chart-columns.js";
+// The four panel-wide LOOKS (project theme colours, the console's size and weight, the console's row spacing):
+// normalised here at load and written by routes/settings.js. lib/looks.js states why they are the server's and what
+// the page's one-time adoption is.
+import { looksFrom, looksCopy } from "./lib/looks.js";
 import { createDescriptions } from "./lib/features/descriptions.js";
 import { TodoLists, todoSummary } from "./lib/todos.js";import { auditRepo } from "./lib/hermes-worktrees.js";
 import { REFRESH_LINES_SHOWN, RefreshJournal, liveRunIn, mergeDelta, normaliseRefreshAgent, parseCommitFiles, todoProposals } from "./lib/refresh-row.js";
@@ -635,6 +639,14 @@ async function loadConfig() {
   // for the default: the file stays keyless until the reader moves a switch, which is what "no record migration"
   // means here.
   cfg.hiddenColumns = cfg.hiddenColumns == null ? DEFAULT_HIDDEN_COLUMNS.slice() : chartColumnsFrom(cfg.hiddenColumns);
+  // THE PANEL'S OWN LOOKS: the project theme colours (Ctrl+click a project's title row), the console's text size and
+  // weight, and the console's row spacing. They used to live in localStorage only, which is per origin - the board
+  // reopened on 0.0.0.0, localhost or 127.0.0.1 lost them, and a browser that keeps no site data lost them every
+  // time. They are the reader's picture of the whole panel, so they live here. ABSENT stays absent: `looksFrom`
+  // answers null for a file with no `looks` key, and null is what the page reads as "the server has none, take this
+  // browser's once" (the one-time adoption in public/core/looks.js). A key that IS present is normalised, so a hand
+  // edit cannot put a size this panel cannot draw into the line the picker shows.
+  cfg.looks = looksFrom(cfg.looks);
   cfg.projects = Array.isArray(cfg.projects) ? cfg.projects : [];
   if (!cfg.defaultCwd) cfg.defaultCwd = cfg.projects[0]?.path || process.cwd();
   // "all": keep every project fresh, whether or not anyone is looking at it. "visible": the page reports which
@@ -3333,6 +3345,12 @@ setTimeout(() => {
     })
     .catch((e) => log(`push guard refresh failed at boot: ${String((e && e.message) || e)}`));
 }, 4_000).unref?.();
+// The panel's four LOOKS as every snapshot carries them. null is a FACT, not an omission: config.json has no `looks`
+// record at all, which is what the page's one-time adoption reads as "the server has none - take this browser's
+// values once" (public/core/looks.js). A record with no project colours is `{projectHues:{}, ...}`, because the reader
+// has been here and cleared them; the two must not look alike or a reset would be re-adopted on the next load.
+const looksOut = () => (config.looks ? looksCopy(config.looks) : null);
+
 const settingsOut = () => ({
   version: VERSION,
   refreshSeconds: config.refreshSeconds,
@@ -3367,6 +3385,11 @@ const settingsOut = () => ({
   // The chart's hidden columns travel with every snapshot for the same reason the age threshold does: the table's
   // header and rows are built from this list, and a page that opened before the setting moved has to agree with it.
   hiddenColumns: config.hiddenColumns,
+  // The panel's four LOOKS: the project theme colours, the console's size and weight, and the console's row spacing.
+  // They travel with every snapshot because the paint path is on the page and a tab opened on another origin (or in a
+  // browser with no site data) has no cache to paint from. null means this panel has no record yet, which is the one
+  // thing the page's adoption keys on - see lib/looks.js.
+  looks: looksOut(),
   // The turn budget is the assistant's own knob, but the General tab paints it beside the scan numbers, so one
   // answer carries all three: the live value when the assistant exists, zero (off) before it is built.
   briefingBudgetChars: Number((assistant && assistant.settings && assistant.settings.briefingBudgetChars) || 0),
