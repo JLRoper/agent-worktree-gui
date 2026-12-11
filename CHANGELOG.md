@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.22.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.22.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1042 releases from v0.1.0 (2026-10-20) to v2.22.2 (2026-12-11), 3618 commits between the tags. Every release is anchored by an
+1043 releases from v0.1.0 (2026-10-20) to v2.22.4 (2026-12-11), 3624 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.22.4 — 2026-12-11 · 6 commits
+
+[`f59fdc9`](https://github.com/JLRoper/agent-worktree-gui/commit/f59fdc90c62e1e83905ccbe7b97572eda812c6f7) · [compare v2.22.2...v2.22.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.2...v2.22.4)
+
+### Fixed
+
+- fix(looks): keep the reader's project colours and console font across origins ([`82245a3`](https://github.com/JLRoper/agent-worktree-gui/commit/82245a3c71e0c6f54669819bedfd131bbcc0ef16))
+
+### Docs & tests
+
+- docs: render the changelog - 1042 releases ([`91771ba`](https://github.com/JLRoper/agent-worktree-gui/commit/91771ba34ddb8304878735ebc2312b58bd88bdd0))
+- test(settings): every settings surface is proved across a real node restart ([`bc9d058`](https://github.com/JLRoper/agent-worktree-gui/commit/bc9d058df5d1a9338afaf1b1d45904eed8fbc29d))
+- test(settings): the restart proof now covers the panel's looks, and waits for the debounced store ([`c777a77`](https://github.com/JLRoper/agent-worktree-gui/commit/c777a770b66bd2bd022711b868b2d7c4f933e1ef))
+- docs(reports): the settings restart sweep, and why the reader's colours were never on the server ([`8b69fb1`](https://github.com/JLRoper/agent-worktree-gui/commit/8b69fb1ec1b5ea36113602751a6ac7a16cdeac0f))
+
+### Other
+
+- chore: 2.22.4 - the version this landing carries ([`f59fdc9`](https://github.com/JLRoper/agent-worktree-gui/commit/f59fdc90c62e1e83905ccbe7b97572eda812c6f7))
 
 ## v2.22.2 — 2026-12-11 · 3 commits
 
