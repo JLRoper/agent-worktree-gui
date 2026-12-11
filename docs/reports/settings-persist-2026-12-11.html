@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Settings persistence - what a panel restart keeps, and why the reader's colours did not - 2026-12-11</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Settings persistence - every server surface survives a restart, and the two the reader lost were never on the server</h1>
+<p class="sub">agent-worktree-gui 2.22.4, measured on 2026-12-11 in the turnover tree <code>.worktrees/20261211_0151_KEY-741984_settingsPersist</code>. The isolated copy was booted three times on port 7342 over a copied data directory and a copied config; the live panel on 7331 was never restarted, written to or watched.</p>
+
+<div class="cards">
+  <div class="card"><b>0</b><span>server settings surfaces that failed a two-boot round-trip</span></div>
+  <div class="card"><b>2</b><span>looks the reader did lose (project colours, console word and spacing rules)</span></div>
+  <div class="card"><b>1</b><span>mechanism: localStorage is per origin, the panel had no record</span></div>
+  <div class="card"><b>3</b><span>boots of the isolated copy: boot-a, boot-b, boot-c</span></div>
+  <div class="card"><b>1</b><span>regression test that re-boots the real server (green, 8s)</span></div>
+</div>
+
+<h2>What the reader reported</h2>
+<p>The original words, from the panel's clarify history (question 59f5277bd2, brief of assistant-3's turn 8c2478ed):</p>
+<p class="note">"something changed in agent-worktree-gui th epast few days and every time the agent-worktree-gui node service restarts, I lose all my cached settings... I can tell other things are cached about the panel but not my settings."</p>
+<p>Asked which pane, the reader answered: <strong>"the ctrl+click on project cards to change colors, the colors don't persist. also the agent session console output word and spacing rules don't persist"</strong>.</p>
+<p>So the reportable question was not "does the panel save anything" but "which of the two kinds of value is lost": the panel's own state (config.json, assistant.json, the gateway's config.yaml) or the picture the reader sets for one board.</p>
+
+<h2>The isolation this was measured in</h2>
+<p>Three boots of the real <code>server.js</code>, from a copy of the live state, on a spare port. The env/flag names are <code>PANEL_CONFIG</code> for the config file and <code>dataDir</code> (or <code>WAG_HOME</code>) for the data directory, from <code>lib/paths.js:20-29</code> and <code>lib/paths.js:176-182</code>.</p>
+<pre>cp -a ~/.wag/state  iso/wag/state      # a copy, never the live folder
+cp    config.json    iso/config.json    # dataDir + scratchDir + port 7342 + an empty scan root
+PANEL_CONFIG=.../iso/config.json HERMES_HOME=.../iso/hermes node server.js
+curl -s http://127.0.0.1:7342/api/state</pre>
+<p>The first copy's boot refreshed the push-guard files for 30 projects with the sandbox's port and policy. That was caught in its boot log and every one was restored to the live panel's own policy and <code>http://127.0.0.1:7331</code> before any further work; the isolated state was then rebuilt without a project list, a jobs store, a tree cache or a guard record, and no later boot wrote outside its folder. That is recorded here because a sandbox that writes a guard file is a real side effect even when every value it writes is restored.</p>
+
+<h2>The sweep: every surface, written on boot-a and read after boot-b</h2>
+<p>Values were posted through the panel's own routes on the first boot, then the process was stopped and the same folder booted again with <code>reuseConfig</code>. "after" is the second boot's answer, not the first boot's memory.</p>
+<table>
+  <thead><tr><th>Surface</th><th>Written on boot-a</th><th>Read after boot-b</th><th>Verdict</th></tr></thead>
+  <tbody>
+    <tr><td>General: threads / worktreeSeconds / dockMode / briefingBudgetChars</td><td>6 / 45 / floating / 5000</td><td>6 / 45 / floating / 5000</td><td class="ok">kept</td></tr>
+    <tr><td>Board: chart top, collapse cascade, live-tree caps, agent cleanup</td><td>7 / 11 / 5 and 2 / off</td><td>7 / 11 / 5 and 2 / off</td><td class="ok">kept</td></tr>
+    <tr><td>Board: initiative tier and order, scan mode</td><td>none / position / visible</td><td>none / position / visible</td><td class="ok">kept</td></tr>
+    <tr><td>Columns: hiddenColumns</td><td>tip, cherry, pr</td><td>tip, cherry, pr</td><td class="ok">kept</td></tr>
+    <tr><td>Push: repo IT new=never force, project demo existing=allow-name-gate</td><td>written, 200</td><td>never / force true / allow-name-gate</td><td class="ok">kept</td></tr>
+    <tr><td>Assistant #1 knobs: quietSeconds, maxWakesPerHour, queueDigestSize, model</td><td>123 / 17 / 4 / probe/one</td><td>123 / 17 / 4 / probe/one</td><td class="ok">kept</td></tr>
+    <tr><td>Assistant #1 profile: prompt and escalation list</td><td>PERSIST-1, [assistant-2]</td><td>PERSIST-1, [assistant-2]</td><td class="ok">kept</td></tr>
+    <tr><td>Extra assistant: knobs, model, prompt, cadence, gateway profile</td><td>77 / 8 / 1111 / probe/two / PERSIST-2 / 30 / probe-profile</td><td>the same seven</td><td class="ok">kept</td></tr>
+    <tr><td>Gateway: sessions.list_limit, approvals.timeout, model.base_url</td><td>42 / 333 / http://127.0.0.1:9999/v1</td><td>42 / 333 / http://127.0.0.1:9999/v1, fromFile true</td><td class="ok">kept</td></tr>
+  </tbody>
+</table>
+<p>The full diff of boot-b against the values boot-a wrote was empty for every row above (<code>node probe.mjs read boot-b</code> compared with <code>boot-a-apply.json</code>: <code>panel same=true</code>, <code>assistant1 same=true</code>, <code>assistant2 same=true</code>, <code>assistant3 same=true</code>, <code>role2 same=true</code>, <code>sessions same=true</code>, <code>approvals same=true</code>, <code>provider same=true</code>). A third boot then proved scan mode <code>visible</code> written by a later route also survived. No server-side settings surface failed.</p>
+
+<h2>The one class that did fail: the panel's "looks" were never panel state</h2>
+<p>The project colours and the console's word and spacing rules live in the browser's localStorage, not in any file the panel owns:</p>
+<ul>
+  <li><code>public/app.js:455</code> - <code>PROJECT_HUE_KEY = "wm.projectHues"</code>; read at boot by <code>loadProjectHues()</code> through <code>public/core/theme-hue.js</code>, written by Ctrl+click (<code>public/app.js:6383-6390</code>) and painted by <code>public/board/project-order.js:618</code>.</li>
+  <li><code>public/app.js:10327</code> - <code>CON_ROW_KEY = "wtgui.conRowSpace"</code> (the console's line-height multiplier), with the size and weight in <code>public/settings.js:684</code> (<code>wtgui.termSize</code>, <code>wtgui.termWeight</code>).</li>
+  <li><code>public/app.js:5105</code> - <code>TYPE_WORDS_KEY = "wtgui.streamWords"</code>, the "words a second" rule beside the spacing row and the line rate.</li>
+</ul>
+<p>localStorage is keyed by ORIGIN. The same panel server answers on <code>localhost:7331</code>, <code>127.0.0.1:7331</code>, a LAN name and <code>0.0.0.0:7331</code> as four different stores, and a browser that keeps no site data has none. The reader's own Edge profile carries the proof: its LevelDB holds <code>wm.projectHues</code> under the key <code>_http://localhost:7331</code> with the value <code>{"oauth2-multi":97,"agent-worktree-gui":31}</code>, and the profile holds no <code>127.0.0.1:7331</code> origin at all - so the colours existed in exactly one address and were invisible from any other.</p>
+<p>Reproduced on the isolated copy with a real browser, no restart needed: at <code>http://127.0.0.1:7342</code> the page read <code>state.projectHues = [["demo", 18]]</code> and <code>conRowSpace = 1.8</code> from storage; the same server opened at <code>http://localhost:7342</code> answered <code>hues: null</code>, <code>conRowSpace: null</code>, <code>state.projectHues.size = 0</code>. The values were on disk the whole time and simply did not belong to that origin.</p>
+<div class="note warnbox"><strong>Root cause.</strong> There is no boot path that drops these values, and no commit since 2026-12-01 that moved them: <code>git log -S</code> over <code>wm.projectHues</code>, <code>wtgui.conRowSpace</code>, <code>wtgui.termSize</code> and <code>wtgui.streamWords</code> finds their last storage change on 2026-11-23 (<code>c20a5e1d</code>, the hue rule moved into <code>public/core/theme-hue.js</code>) and nothing after it. They were browser-local from the day each was added (words 2026-10-28, row spacing 2026-11-14), so a node restart that reopens the board on another origin, or in another browser, loses them while every value in the table above - which has a file - comes back. The report's premise, that one of the listed surfaces fails to round-trip, is answered NO for the server and YES for the looks.</div>
+
+<h2>The fix in this branch</h2>
+<p>The implementation tree <code>20261211_0207_KEY-741984_looksPersist</code> (commit <code>69f353b5</code>) was cut from this turnover branch and rolled back into it by merge <code>4decc46c</code>. It makes the four looks a panel record:</p>
+<ul>
+  <li><code>lib/looks.js:30</code> - <code>LOOKS_KEY = "looks"</code>; <code>lib/looks.js:48</code> - the four fields <code>projectHues</code>, <code>termSize</code>, <code>termWeight</code>, <code>conRowSpace</code>, validated by name and normalised by the same functions the boot loader uses.</li>
+  <li><code>routes/settings.js:1024</code> - <code>POST /api/settings/looks</code>: a partial save, a value refused by name rather than clamped, and the one-time <code>adopt: true</code> compare-and-set for a page that still has old localStorage and a server with no record.</li>
+  <li><code>server.js:3352</code> - <code>looksOut()</code> rides every snapshot as <code>settings.looks</code> (<code>server.js:3392</code>); <code>null</code> means "this file has never had a record" and is what the adoption keys on.</li>
+  <li><code>public/core/looks.js</code> - the page paints the localStorage cache first, then the server's record on the first frame; Ctrl+click and Ctrl+Shift+click keep their gestures and banner words.</li>
+</ul>
+<p>Two boots of the merged branch, with a looks record written on the first, return the record unchanged on the second - now asserted by the regression test alongside every row of the table.</p>
+
+<h2>The regression test</h2>
+<p><code>test/settings-persist-boot.test.js</code> boots the real server twice over one throwaway data directory and one <code>HERMES_HOME</code>, writes every surface through its route, waits for the debounced <code>assistant.json</code> flush, stops the process, and re-boots with <code>reuseConfig</code> so the file under test is the file the routes wrote. It asserts the full table above plus <code>settings.looks</code>. Green: <code>node --test test/settings-persist-boot.test.js</code>, 1 pass, 8s. It is in the branch's fast gate by name and it is the file that would catch a future route that writes only the live object.</p>
+
+<h2>What changed, in one list</h2>
+<ul>
+  <li><code>lib/looks.js</code>, <code>public/core/looks.js</code> - new; the record, its validation and the page's paint/adoption.</li>
+  <li><code>routes/settings.js</code>, <code>server.js</code>, <code>public/app.js</code>, <code>public/settings.js</code>, <code>public/board/anchor.js</code>, <code>public/core/theme-hue.js</code>, <code>public/index.html</code> - the looks are read from the snapshot and written by the route; localStorage is a cache.</li>
+  <li><code>test/looks.test.js</code>, <code>test/settings-looks-route.test.js</code> - the adoption, the validation and a paint with empty localStorage (the child's tests).</li>
+  <li><code>test/settings-persist-boot.test.js</code> - the two-boot proof over every settings surface, looks included.</li>
+  <li>Version 2.22.4, above origin/main 2.22.2.</li>
+</ul>
+
+<footer>
+  Frozen at agent-worktree-gui 2.22.4, 2026-12-11. The isolated copy ran on port 7342 from a scratch folder under the OS temp directory (the state and config were copies; the live panel on 7331 and <code>~/.wag/state</code> were read, never written, except for the 30 push-guard files named above, which were restored to the live policy and the live panel URL in the same session). Citations are <code>file:line</code> at this version.
+</footer>
+
+</main>
+</body>
+</html>
