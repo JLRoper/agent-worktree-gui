@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.22.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.22.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1040 releases from v0.1.0 (2026-10-20) to v2.22.0 (2026-12-10), 3612 commits between the tags. Every release is anchored by an
+1041 releases from v0.1.0 (2026-10-20) to v2.22.1 (2026-12-10), 3615 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.22.1 — 2026-12-10 · 3 commits
+
+[`43082e1`](https://github.com/JLRoper/agent-worktree-gui/commit/43082e184e25a9d19cc729d2766dcb2de9e4cf13) · [compare v2.22.0...v2.22.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.0...v2.22.1)
+
+### Fixed
+
+- fix(console): a sent reply stays in the box when a second box for the thread holds a draft ([`8874c39`](https://github.com/JLRoper/agent-worktree-gui/commit/8874c39ee1c713f44f3c24d2c2b4f3a2711caa8d))
+
+### Docs & tests
+
+- docs: render the changelog - 1040 releases ([`3eea490`](https://github.com/JLRoper/agent-worktree-gui/commit/3eea490ee4ade6ce133eeea43a6a559516ce275e))
+
+### Other
+
+- chore: 2.22.1 - the version this landing carries ([`43082e1`](https://github.com/JLRoper/agent-worktree-gui/commit/43082e184e25a9d19cc729d2766dcb2de9e4cf13))
 
 ## v2.22.0 — 2026-12-10 · 6 commits
 
