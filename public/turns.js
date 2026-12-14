@@ -36,6 +36,8 @@
 //   CSS.escape                toggleTurn's console lookup and refreshTurnPeek's peek lookup.
 //   setScroll                 toggleTurn puts a turn it just opened at its newest line.
 //   turnLive, turnStateText   whether the head says running, and whether the peek shows the call in flight.
+//   turnTokensTitle           the words for the head's input and output figures, on its hover (app.js owns the
+//                             figures and the arrows; this file only asks what they are).
 //   wtTurnFold                the fold book (public/core/turn-fold.js).
 //   renderConversation        the two switches repaint the one card they changed, and the press hands it that card.
 //
@@ -305,7 +307,10 @@ function turnHead(turn, index, open, copy = "", inline = false) {
   const label = `turn ${index + 1}`;
   const pinned = state.pinnedTurns.has(turn.id);
   const state_ = turnStateText(turn);
-  return `<div class="turn-head mono dimmer" data-turn-head="${esc(turn.id)}" data-toggle-turn="${esc(turnKey(turn, copy))}" title="${open ? "collapse" : "expand"} this turn"><button type="button" class="btn-star${pinned ? " on" : ""}" data-star-turn="${esc(turn.id)}" title="${pinned ? "unpin this turn" : "pin this turn above the paged turns"}">${pinned ? "\u2605" : "\u2606"}</button><span class="chev">${open ? "\u25be" : "\u25b8"}</span> <span class="turn-text">${esc(label)} · ${esc(state_)}</span>${originHtml(turn)}${sessionReplacedHtml(turn)}${gatewayProfileChipHtml(turn)}${inlinePrompt(turn, inline)}</div>`;
+  // The figures' words ride the state text, not the head: hovering the numbers says what they are, while hovering
+  // the rest of the head still says collapse or expand. Empty for a turn with no usage, so nothing is added there.
+  const tokensTitle = turnTokensTitle(turn);
+  return `<div class="turn-head mono dimmer" data-turn-head="${esc(turn.id)}" data-toggle-turn="${esc(turnKey(turn, copy))}" title="${open ? "collapse" : "expand"} this turn"><button type="button" class="btn-star${pinned ? " on" : ""}" data-star-turn="${esc(turn.id)}" title="${pinned ? "unpin this turn" : "pin this turn above the paged turns"}">${pinned ? "\u2605" : "\u2606"}</button><span class="chev">${open ? "\u25be" : "\u25b8"}</span> <span class="turn-text"${tokensTitle ? ` title="${esc(tokensTitle)}"` : ""}>${esc(label)} · ${esc(state_)}</span>${originHtml(turn)}${sessionReplacedHtml(turn)}${gatewayProfileChipHtml(turn)}${inlinePrompt(turn, inline)}</div>`;
 }
 
 function inlinePrompt(turn, inline) {

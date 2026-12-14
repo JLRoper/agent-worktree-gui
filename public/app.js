@@ -2095,6 +2095,42 @@ function waitNote(j) {
   return bits.length ? bits.join(" · ") : "held for a free run slot";
 }
 
+// The turn head's two figures are INPUT and OUTPUT, each under the arrow that says which (queue row 1099). It used
+// to print one `1.97M tok` total, which named neither: `total_tokens` is exactly input plus output on the wire
+// (measured on run_3dc8a3baf48e45c3be2889ff870c6a2b: 664,497 in, 1,612 out, 666,109 total), so the pair says the
+// same thing and one thing more - how little a long turn writes. Three significant figures each (fmtTok), no "tok"
+// anywhere: the arrows are the unit, and the chip grows a few characters rather than doubling.
+//
+// A figure the wire did not carry is NOT drawn, and `null` is not zero: lib/jobs.js copies `input_tokens ?? null`,
+// and Number(null) is 0, so a null that reached fmtTok would print a confident "0". A turn with no usage at all
+// keeps status and duration alone, exactly as it did before this change.
+function tokenFigure(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function turnTokens(turn) {
+  const input = tokenFigure(turn?.tokens?.input);
+  const output = tokenFigure(turn?.tokens?.output);
+  const parts = [];
+  if (input !== null) parts.push(`\u2191${fmtTok(input)}`);
+  if (output !== null) parts.push(`\u2193${fmtTok(output)}`);
+  return parts.length ? ` \u00b7 ${parts.join(" ")}` : "";
+}
+
+// What the two figures ARE, for the head's hover: the exact counts, because the head rounds to three figures, and
+// the words, because an arrow alone is a direction with no subject. One figure on the wire names only itself.
+function turnTokensTitle(turn) {
+  const group = (n) => Math.round(n).toLocaleString("en-US");
+  const input = tokenFigure(turn?.tokens?.input);
+  const output = tokenFigure(turn?.tokens?.output);
+  const parts = [];
+  if (input !== null) parts.push(`\u2191 ${group(input)} input tokens read`);
+  if (output !== null) parts.push(`\u2193 ${group(output)} output tokens written`);
+  return parts.join(", ");
+}
+
 // The turn head's state words, in ONE place: the head draws them and the one-second ticker rewrites them,
 // so a held turn says the same thing in both. This is the word that used to be "failed".
 function turnStateText(turn) {
@@ -2106,7 +2142,7 @@ function turnStateText(turn) {
     return `waiting for a slot ${elapsed(turn)} · ${note}`;
   }
   if (turnLive(turn)) return `running ${elapsed(turn)}`;
-  return `${turn.status} · ${elapsed(turn)}${turn.tokens?.total ? ` · ${fmtTok(turn.tokens.total)} tok` : ""}`;
+  return `${turn.status} · ${elapsed(turn)}${turnTokens(turn)}`;
 }
 
 // A minimized card is a head and one line, and the head's pill only says whether the agent is LIVE - not how its

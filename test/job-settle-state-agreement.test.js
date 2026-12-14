@@ -208,7 +208,9 @@ const APP = page("public/app.js");
 
 function headOf(turn) {
   const liveBlock = grab(SCAFFOLD, "const LIVE_STATUS = new Set(", "// An approval is only a question");
-  const headBlock = grab(APP, "function turnStateText(turn) {", "// A minimized card is a head and one line");
+  // From the token helpers down: turnStateText draws the input and output figures through turnTokens, so the block
+  // under test carries them (row 1099). Its clock, wait words and formatter stay stubbed below.
+  const headBlock = grab(APP, "function tokenFigure(value) {", "// A minimized card is a head and one line");
   const ctx = {
     Set,
     String,
