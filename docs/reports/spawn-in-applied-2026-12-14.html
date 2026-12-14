@@ -38,7 +38,7 @@
 <p class="sub">agent-worktree-gui. Measured against main <code>d48581f3</code> (package.json 2.23.4) and the live panel on 2026-12-14, in the turnover tree <code>20261214_1712_ASSISTANT-3_spawnReadsAppliedAuditCutsNoJobSoNothing</code>. This page is frozen at the version it measured: the tree it was written in was 0 commits ahead and 0 behind <code>origin/main</code> when it started.</p>
 
 <div class="cards">
-  <div class="card"><b>3</b><span>SPAWN IN lines into one tree, all three recorded <code>applied</code></span></div>
+  <div class="card"><b>3</b><span>SPAWN IN lines the reader measured, all recorded <code>applied</code></span></div>
   <div class="card"><b>0</b><span>runs created by those three lines</span></div>
   <div class="card"><b>1</b><span>job ever in that tree: <code>efa3f9d3</code>, ended 20:52</span></div>
   <div class="card"><b>10</b><span>tests in the new file, green on the branch</span></div>
@@ -46,7 +46,7 @@
 </div>
 
 <h2>What was recorded</h2>
-<p>The live panel's own store, <code>state/command-audit.json</code>, held three entries against row 1097 in tree <code>20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion</code>. All three read <code>applied</code>, and none of them named a job:</p>
+<p>The live panel's own store, <code>state/command-audit.json</code>, held these entries against row 1097 in tree <code>20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion</code>, all reading <code>applied</code> and none naming a job. The reader measured three at 21:49:54, 21:56:36 and 21:59:28; the store keeps 600 entries and these are the ones it still held when this run read it:</p>
 <pre>58a6fc474224b2711e17  21:49:54.196Z  state=applied  jobId field absent
   showed: job efa3f9d3 runs in C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion
 
