@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>A card whose gateway died must close itself - 2026-12-14</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.where{ min-width:190px; overflow-wrap:anywhere; color:var(--muted); }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A card whose gateway died must close itself</h1>
+<p class="sub">
+agent-worktree-gui, branch <code>20261214_0929_KEY-741984_cardWhoseGatewayDiedMustCloseItselfNot</code> at
+<code>f5bd6976</code>, cut from <code>6e77ede7</code> (package 2.22.4), 2026-12-14. The panel's half only: the gateway,
+its restart policy and the shutdown watchdog are untouched, and the one-live-agent and unknown-run rules are unchanged.
+</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>gateway deaths on this machine that morning</span></div>
+  <div class="card"><b>21</b><span>threads in the dump that killed it (7 dumps: 100, 96, 18, 100, 91, 19, 21)</span></div>
+  <div class="card"><b>1</b><span>bare <code>return</code> in the 404 path was the hang</span></div>
+  <div class="card"><b>6 reads</b><span>over 27.5s worst case, before death is assumed</span></div>
+  <div class="card"><b>3 of 5</b><span>cases red on origin/main, all 5 green here</span></div>
+  <div class="card"><b>26 / 26</b><span>verifier checks here; 11 / 26 on origin/main</span></div>
+</div>
+
+<h2>What was measured</h2>
+<p>
+The gateway died twice on the morning of 2026-12-14 and the panel never closed the cards it was holding. The two
+lifecycle lines are re-read here from the machine's own log (<code>logs/errors.log:212-213</code>):
+</p>
+<pre>2026-12-14 09:00:18,894 WARNING gateway.lifecycle_ledger: Previous gateway life (pid=33164, started_at=2026-12-11T06:33:40) exited UNCLEANLY (no exit path ran ...)
+2026-12-14 09:02:23,935 CRITICAL gateway.shutdown_watchdog: Gateway event loop missed 3 consecutive liveness probes; dumping all thread stacks and exiting with code 75 so the service supervisor can restart it.</pre>
+<p>
+The replacement was up within the minute. The reader's own count of the dumps behind that second line is seven, at
+<b>100, 96, 18, 100, 91, 19 and 21</b> threads, with SQLite IOERR-retry frames in at most two of them - so this was
+not a thread storm, and the stall happened with 21 threads. The log has since rotated past the dumps themselves; the
+two lines above are what it still holds.
+</p>
+<p>
+On the board, two cards carried the incident. <code>716b90fb</code> (<code>panel-assistant-r3</code>) failed in
+<b>0.16s</b> with <code>cannot reach the Hermes gateway at http://127.0.0.1:8642: fetch failed</code> - that one closed
+honestly. The other was the defect: a card whose stream ended at the restart, and which went on drawing as
+<b>running</b> with no reason on it, because the panel had read the gateway's answer as "nothing to do".
+</p>
+
+<h2>Where the card was lost</h2>
+<p>Two paths, both in <code>lib/jobs.js</code> on <code>6e77ede7</code>, both reached by the same event: the run's
+stream ends with no <code>run.*</code> terminal event.</p>
+
+<table>
+  <tr><th>path</th><th>what it did</th><th>why that is a hang</th></tr>
+  <tr>
+    <td class="where"><code>follow()</code><br><code>lib/jobs.js:5080-5090</code></td>
+    <td>On an events 404 it called <code>noteStreamGone()</code> and <code>break</code>; on a clean close it asked the
+      status endpoint once (<code>poll</code>) and re-subscribed.</td>
+    <td>The loop was gone, so nothing asked again. The card was left to a 2s poller whose own 404 path did nothing.</td>
+  </tr>
+  <tr>
+    <td class="where"><code>poll()</code><br><code>lib/jobs.js:5831-5836</code></td>
+    <td><code>if (res.status === 404) { ...; return; }</code> - a bare return after the profile check.</td>
+    <td>The gateway had just said it has no record of this run, and the panel wrote nothing: no status, no reason,
+      no line, no clock stop. The card stayed <code>running</code> for as long as it sat on the board.</td>
+  </tr>
+  <tr>
+    <td class="where"><code>runProbe()</code><br><code>lib/jobs.js:6154</code></td>
+    <td>One ask per sweep, with no retry.</td>
+    <td>The sweep that would have caught the hang runs only when an assistant is configured, and a single 404 taken
+      from a restarting gateway is not evidence about the run.</td>
+  </tr>
+</table>
+
+<div class="note warnbox">
+<p><b>A single 404 is not a verdict.</b> The gateway being replaced refuses connections and answers 404 for a moment,
+then comes back with its runs still in hand (a re-attach is exactly that case). So the answer that settles a card has
+to be an answer that survived a short wait - which is why the fix re-reads rather than believes.</p>
+</div>
+
+<h2>The fix</h2>
+<p>Every path where the stream ends without a terminal event - a clean close, a rejected fetch, an events 404 - now
+makes the same ask, through one implementation:</p>
+
+<table>
+  <tr><th>piece</th><th>where</th><th>what it does</th></tr>
+  <tr>
+    <td class="where">the bounded re-read</td>
+    <td class="where"><code>lib/run-status-retry.js:30-120</code></td>
+    <td>Six reads of <code>GET /v1/runs/{id}</code>; waits of 500, 1000, 2000, 4000 and 8000 ms between them and a 2s
+      cap on each read. Worst case <b>27.5s</b>, asserted as arithmetic in
+      <code>test/run-status-retry.test.js</code>. Two 404s in a row (or a last read that is a 404) is
+      <code>gone</code>; a prefix refusal is <code>held</code> at once; nothing answering for the whole budget is
+      <code>unreachable</code>.</td>
+  </tr>
+  <tr>
+    <td class="where">the boot proof</td>
+    <td class="where"><code>lib/gateway-boot.js:71-126</code></td>
+    <td>The boot id / pid / uptime the answering gateway names on its 404 body, else <code>gateway_state.json</code>
+      (pid and process-start fingerprint, the same evidence the restart action uses). A Linux boot-tick count is not
+      a clock and yields no uptime rather than an invented one.</td>
+  </tr>
+  <tr>
+    <td class="where">the settle</td>
+    <td class="where"><code>lib/jobs.js:5928-5950</code></td>
+    <td><code>settleOnRunStatus</code> writes the panel's existing vocabulary and nothing new: <code>interrupted</code>
+      + <code>runGone</code> for a run nobody has (the re-attach chip is withdrawn), <code>interrupted</code> with the
+      chip still offered when the gateway could not be asked (nothing is claimed about the run), and a profile park
+      when the prefix refused.</td>
+  </tr>
+  <tr>
+    <td class="where">the card and the record</td>
+    <td class="where"><code>lib/jobs.js:6131-6190</code></td>
+    <td><code>markRunGone</code> names the restart and the boot on the card (<code>error</code>), records
+      <code>termination</code> so the completion notice carries the same reason, stops the clocks, and - the point of
+      the row - <b>flushes the paragraph that was still streaming before it settles</b>, so the half answer the reader
+      watched arrive is still there afterwards.</td>
+  </tr>
+  <tr>
+    <td class="where">the stream loop</td>
+    <td class="where"><code>lib/jobs.js:5046-5105</code></td>
+    <td><code>follow()</code> calls the re-read on every end, settles through it, and only falls back to polling when
+      the gateway still has the run (the 404-transport case, unchanged).</td>
+  </tr>
+</table>
+
+<p>What a card now says, measured from the verifier's own run:</p>
+<pre>the gateway restarted while this was running - the gateway no longer has run run_gateway_restart_verify
+  (it is now boot 7f3a9c-after-restart, up 12s), so its outcome was never seen here</pre>
+<p>and when nothing answered, it says what it knows and no more:</p>
+<pre>the gateway restarted while this was running - run run_gateway_restart_verify could not be asked about:
+  6 reads over 0s, none answered, so there is no boot to quote</pre>
+
+<h2>The evidence</h2>
+<p>Five cases, driven by a fake Runs API on a real socket. The same file was copied onto a <code>git archive</code>
+export of <code>origin/main</code> and run there, so "red first" is a measurement and not a claim:</p>
+
+<table>
+  <tr><th>case</th><th>origin/main</th><th>this branch</th><th>what it settles with</th></tr>
+  <tr><td>clean close, run gone</td><td class="bad">FAIL (running after 30s)</td><td class="ok">PASS</td><td><code>interrupted</code> + <code>runGone</code>, boot quoted, text kept</td></tr>
+  <tr><td>every status read refused</td><td class="bad">FAIL (running after 30s)</td><td class="ok">PASS</td><td><code>interrupted</code>, chip kept, "6 reads ... no boot to quote"</td></tr>
+  <tr><td>events 404 after a delivery</td><td class="bad">FAIL (running after 30s)</td><td class="ok">PASS</td><td><code>interrupted</code> + <code>runGone</code>, fresh boot quoted</td></tr>
+  <tr><td>one 404, then running</td><td class="ok">PASS</td><td class="ok">PASS</td><td>still running - a stall is ridden out</td></tr>
+  <tr><td>a run the gateway still has</td><td class="ok">PASS</td><td class="ok">PASS</td><td>still running - never written off</td></tr>
+</table>
+
+<pre>node --test test/gateway-restart-card.test.js      # this branch: 5 pass, 0 fail (5.5s)
+                                                   # origin/main: 3 fail, 2 pass (96s - each red waits the full 30s)
+node tools/verify-gateway-restart-card.mjs         # this branch: 26/26 checks held
+node tools/verify-gateway-restart-card.mjs --root &lt;origin/main export&gt;   # 11/26 checks held, 15 FAIL</pre>
+
+<p>The verifier reads <code>jobs.summary(job)</code> - the object <code>GET /api/jobs</code> serves the page - so the
+reason line, the chip and the record it checks are the ones the reader's card draws. It needs no browser and no live
+gateway: <code>node tools/verify-gateway-restart-card.mjs</code>.</p>
+
+<h2>What did not change</h2>
+<ul>
+  <li>The gateway, its restart policy and the shutdown watchdog. This is the panel's half only.</li>
+  <li>The unknown-run rule: two <code>unknown</code> answers at least 15s apart still separate a card through the 404
+    path, and a single one on a young card still writes nothing off.</li>
+  <li>The one-live-agent rule: a card the gateway still has is not settled by a stream ending, and an interrupted card
+    is still not "busy" for the thread.</li>
+  <li>The profile hold: a prefix refusal still parks the card instead of settling it, and the re-read stops on the
+    first <code>profile_unknown</code> rather than asking five more times.</li>
+  <li><code>markRunGone</code> stays idempotent: the boot proof is taken once and kept on the card, so a second sweep
+    does not rewrite a settled card with a later uptime.</li>
+</ul>
+
+<footer>
+Files: <code>lib/jobs.js</code> (+206/-65), <code>lib/run-status-retry.js</code> (new, 168),
+<code>lib/gateway-boot.js</code> (new, 126), <code>test/gateway-restart-card.test.js</code> (new, 200),
+<code>test/run-status-retry.test.js</code> (new), <code>tools/verify-gateway-restart-card.mjs</code> (new).
+Frozen at <code>f5bd6976</code>; a later main is a new report, not an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>

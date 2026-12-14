@@ -69,7 +69,9 @@ async function fixture(t, mode, { retry = FAST } = {}) {
     }
     if (/\/events$/.test(req.url)) {
       asks.events += 1;
-      if (mode === "events-404") return json(goneBody, 404);
+      // events-404: the FIRST subscription delivers, the stream ends, and every later subscription answers 404 -
+      // the run's transport died with the process that held it, which is what a board card meets after a restart.
+      if (mode === "events-404" && asks.events >= 2) return json(goneBody, 404);
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       res.write(`data: ${JSON.stringify({ event: "message.delta", delta: HALF, seq: 1 })}\n\n`);
       // The stream ends with no `run.*` terminal event: the process that would have sent one is gone.
@@ -79,6 +81,8 @@ async function fixture(t, mode, { retry = FAST } = {}) {
       asks.status += 1;
       if (mode === "status-rejects") return req.destroy();
       if (mode === "alive") return json({ run_id: RUN, status: "running" });
+      // events-404: the run is still there for the first read (so the panel re-subscribes), then it is gone.
+      if (mode === "events-404" && asks.status === 1) return json({ run_id: RUN, status: "running" });
       if (mode === "stall" && asks.status > 1) return json({ run_id: RUN, status: "running" });
       return json(goneBody, 404);
     }
