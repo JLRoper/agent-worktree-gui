@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1094 - the orphan worktree sweep - 2026-12-14</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1094 - 28 directories git no longer knows, 24 removed, 4 standing with their reasons</h1>
+<p class="sub">agent-worktree-gui, measured on this checkout against origin/main <code>7959ef3c</code> (package.json 2.22.14) on 2026-12-14, between 20:33 and 20:37 UTC. The page is frozen at that version and that run: a later main is a new measurement, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b>102</b><span>worktrees registered by git</span></div>
+  <div class="card"><b>129</b><span>directories under .worktrees (128 without the hidden shots folder)</span></div>
+  <div class="card"><b>28</b><span>directories git does not know (27 worktree-shaped)</span></div>
+  <div class="card"><b>24</b><span>removed by the real pass</span></div>
+  <div class="card"><b>4</b><span>still standing, every one named below</span></div>
+  <div class="card"><b>12.7 d</b><span>age of the oldest orphan, by directory mtime</span></div>
+</div>
+
+<h2>What makes an orphan invisible today</h2>
+<p>The panel already retries a removal that failed: <code>lib/worktree-remove.js</code> records the tree in <code>worktree-removals.json</code> and the boot sweep (<code>sweepStandingRemovals</code>, <code>lib/cleanup-run.js</code>) tries that ledger again. The ledger is the whole input. A directory that never reached it is invisible, and the shape that produces one is exactly the reported one: <code>git worktree remove --force</code> answers <code>failed to delete ...: Permission denied</code> at its final rmdir, by which point git's own record is already gone, so there is nothing left to record a failure against. The branch is deleted, the folder stays, and no pass ever looks at it again.</p>
+
+<h2>What the measurement found on this checkout</h2>
+<p><code>git worktree list --porcelain</code> answered 102 worktrees; <code>readdir</code> of <code>.worktrees</code> answered 129 directories. Of the 28 that git does not know, 27 are worktree-shaped (empty folders, or a folder still carrying a <code>.git</code> entry) and one is the hidden screenshot folder <code>.worktrees/.board-header-shots</code>. The oldest is <code>.worktrees/20261201_2249_cutErrorText</code>, mtime <code>2026-12-01T23:17:48</code>, 12.7 days old at the read. The three the row named were all still standing, all three were empty folders with no branch, and all three are now gone.</p>
+<table>
+  <thead><tr><th>Directory the row named</th><th>State at the read</th><th>Verdict</th></tr></thead>
+  <tbody>
+    <tr><td><code>20261214_1040_KEY-741984_checkerBrokenLinkReconcileFailuresMust</code></td><td>empty folder, no branch, mtime 2026-12-14T11:07:35</td><td class="ok">removed</td></tr>
+    <tr><td><code>20261214_1245_ASSISTANT-3_newModelGetsCharterFullKeySendRecord</code></td><td>empty folder, no branch, mtime 2026-12-14T13:10:54</td><td class="ok">removed</td></tr>
+    <tr><td><code>20261214_1417_ASSISTANT-3_thoughtNotSilenceGatewayWaitLineKeeps</code></td><td>empty folder, no branch, mtime 2026-12-14T14:37:57</td><td class="ok">removed</td></tr>
+  </tbody>
+</table>
+
+<h2>The pass: one boot run, one callable route</h2>
+<p><code>sweepOrphanWorktrees</code> in <code>lib/cleanup-run.js</code> diffs the two listings and judges every directory git does not know. It runs once at boot, behind the board's first paint (the same deferred shape the removals sweep uses), and it answers <code>POST /api/worktree/sweep-orphans</code> with <code>{ project?, dryRun }</code> so the pass can be run without a bounce. <code>dryRun</code> defaults to true: a caller that forgets the flag cannot delete anything.</p>
+
+<h3>The four guards, and each one only ever KEEPS a directory</h3>
+<ul>
+  <li><b>1. Registered is untouchable.</b> A path <code>git worktree list --porcelain</code> reports is not a candidate at all. Nothing below can reach it. This is the rule the row exists for: the pass must never be a second, worse <code>git worktree prune</code>.</li>
+  <li><b>2. The branch decides first.</b> A directory is named after the branch it was cut for. If <code>refs/heads/&lt;name&gt;</code> exists and <code>git merge-base --is-ancestor &lt;name&gt; &lt;tip&gt;</code> exits 1, the directory stands, because the folder may be the only checkout of work nobody has landed. The tip is the project's <code>mainBranch</code>, or <code>origin/&lt;mainBranch&gt;</code> when the local ref is gone; when neither resolves, or git cannot answer, the directory is kept rather than guessed about.</li>
+  <li><b>3. It has to look like a tree, or like what is left of one.</b> An empty directory is the leftover a held rmdir leaves. A directory carrying a <code>.git</code> entry is a tree git has forgotten. Anything else (content and no <code>.git</code>) is not a worktree and is reported, never deleted: that is what protects <code>.board-header-shots</code> and <code>wag-wave-lane-counts</code>.</li>
+  <li><b>4. The remover's own guards still run.</b> The act goes through <code>deleteWorktreeRow</code>, so the reader's lock, a live agent in the tree and the project's own checkout refuse it there, and the Permission-denied retry (<code>RETRY_DELAYS_MS</code>: five attempts, 0/2/4/6/8 s, about twenty seconds) is the same clock a reader's x uses.</li>
+</ul>
+
+<h3>The line the boot writes</h3>
+<p>Every path on that line is shown here relative to the checkout; in the string itself each is the absolute path the remover takes.</p>
+<pre>worktree orphans: 28 found, 24 removed, 4 still standing: .worktrees/.board-header-shots (not a worktree folder: 4 entries and no .git entry); .worktrees/20261208_2102_KEY-741984_stickyTableHead (the branch 20261208_2102_KEY-741984_stickyTableHead is not merged into main); .worktrees/20261211_0151_KEY-741984_settingsPersist (the branch 20261211_0151_KEY-741984_settingsPersist is not merged into main); .worktrees/wag-wave-lane-counts (not a worktree folder: 5 entries and no .git entry)</pre>
+
+<h2>What stands, and why</h2>
+<table>
+  <thead><tr><th>Directory</th><th>Why it stands</th><th>What would change it</th></tr></thead>
+  <tbody>
+    <tr><td><code>20261208_2102_KEY-741984_stickyTableHead</code></td><td>its branch exists and is not an ancestor of main</td><td>land the branch, or delete it deliberately; the next boot then takes the folder</td></tr>
+    <tr><td><code>20261211_0151_KEY-741984_settingsPersist</code></td><td>its branch exists and is not an ancestor of main</td><td>same</td></tr>
+    <tr><td><code>.board-header-shots</code></td><td>4 entries, no <code>.git</code>: not a worktree folder</td><td>nothing; it is somebody's screenshots and is not this pass's to delete</td></tr>
+    <tr><td><code>wag-wave-lane-counts</code></td><td>5 entries, no <code>.git</code>: not a worktree folder</td><td>nothing; probe output</td></tr>
+  </tbody>
+</table>
+
+<h2>The proof</h2>
+<h3>Red on origin/main, green on the branch</h3>
+<p>The test file was copied into a <code>git archive</code> export of origin/main <code>7959ef3c</code> and run there. It fails at the import, because the function does not exist on main:</p>
+<pre>SyntaxError: The requested module '../lib/cleanup-run.js' does not provide an export named 'orphanSweepLine'</pre>
+<p>On this branch the same file passes, <code>6/6</code>, with <code>node --test test/orphan-worktree-sweep.test.js</code>:</p>
+<table>
+  <thead><tr><th>Test</th><th>What it proves</th></tr></thead>
+  <tbody>
+    <tr><td>an unregistered directory with no branch of that name is removed, and the counts say so</td><td>the leftover goes, the one line carries 3 found / 1 removed / 2 standing</td></tr>
+    <tr><td>a registered worktree is never a candidate, and never appears in the answer</td><td>it is not in <code>removed</code> and not in <code>standing</code> either, and git still lists it</td></tr>
+    <tr><td>an unregistered directory whose branch is unmerged is reported and kept, with the tip that decided</td><td>folder and branch both survive, the reason names the tip</td></tr>
+    <tr><td>a Permission-denied removal is retried, then reported with its attempt count</td><td>three attempts on the shortened clock, then a standing entry with the filesystem's words and a ledger record</td></tr>
+    <tr><td>a content folder with no .git entry is reported and kept: it is not a worktree</td><td>the shots folder keeps its file</td></tr>
+    <tr><td>the route runs the same pass without a bounce: a dry run names, an apply removes</td><td>a real booted panel answers 200 for both depths; the dry run removes nothing, the apply takes the folder, the registered tree stays</td></tr>
+  </tbody>
+</table>
+
+<h3>The real pass, once, on this checkout</h3>
+<p>Run through this branch's own modules and the panel's remover, with the boot's own platform (Windows, so the empty folders go through the Recycle Bin first):</p>
+<pre>registered 102 onDisk 129 found 28 removed 24
+worktree orphans: 28 found, 24 removed, 4 still standing: ...</pre>
+<p>Afterwards: <code>git worktree list --porcelain</code> still answers 102, every one of those paths still exists on disk, <code>.worktrees</code> holds 104 directories (down from 128), the three directories the row named are gone, and the two unmerged-branch folders are still there.</p>
+
+<div class="note warnbox">
+  <p><b>What this page does not claim.</b> It does not claim the two unmerged branches are dead: they are kept precisely because nobody proved otherwise. It does not claim the boot line was read from a live panel log on this run: the line above is the same function's output, run in the same process shape, and the route test proves the booted panel answers it. It says nothing about worktrees outside <code>.worktrees</code>, which is out of scope for the row.</p>
+</div>
+
+<footer>agent-worktree-gui, row 1094, turnover tree <code>20261214_1531_ASSISTANT-3_twentySevenWorktreesGitNoLongerKnows</code>. Frozen at origin/main <code>7959ef3c</code> and the run above. Files: <code>lib/cleanup-run.js</code>, <code>lib/worktree-remove.js</code>, <code>server.js</code>, <code>test/orphan-worktree-sweep.test.js</code>.</footer>
+
+</main>
+</body>
+</html>
