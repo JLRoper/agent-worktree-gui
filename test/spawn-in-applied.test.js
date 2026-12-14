@@ -26,7 +26,9 @@ import { reconcileEntry } from "../lib/assistant/command-audit.js";
 import { readSpawnLine } from "../lib/spawn-line.js";
 import { spawnInHold } from "../lib/spawn-in-hold.js";
 
-const TREE = "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion";
+// The tree the reader measured, named by its worktrees path rather than by this machine's drive: the test only
+// needs it to be one identity that the parsed target and the job records agree on, and the store never reads it.
+const TREE = "agent-worktree-gui/.worktrees/20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion";
 const OLD_THREAD = "wtgui-read-row-assistant-3-1097-fi-eab4aa";
 const OLD_JOB = {
   id: "efa3f9d3",
@@ -122,14 +124,14 @@ test("a SPAWN entry is not applied on a job that started before the line either"
     verb: "spawn",
     parsed: { target: "demo", existing: false, phrase: "auditDemo", kind: "research", taskId: null, rowId: null, prompt: "go", promptChars: 2 },
   });
-  const stale = { id: "ee55ff66", thread: "wtgui-auditdemo-1", status: "done", cwd: "C:/trees/auditDemo-1", startedAt: "2026-12-14T18:00:00.000Z", endedAt: "2026-12-14T18:10:00.000Z" };
+  const stale = { id: "ee55ff66", thread: "wtgui-auditdemo-1", status: "done", cwd: "trees/auditDemo-1", startedAt: "2026-12-14T18:00:00.000Z", endedAt: "2026-12-14T18:10:00.000Z" };
   const out = reconcileEntry(entry, { jobs: () => [stale], alerts: () => [], journal: () => [] });
   assert.notEqual(out.state, "applied");
 });
 
 test("spawnInHold answers null for a tree with no run at all, so a fresh tree keeps its own MISSING sentence", () => {
   assert.equal(spawnInHold(TREE, [], {}), null);
-  assert.equal(spawnInHold(TREE, [{ id: "x", cwd: "C:/elsewhere", status: "done" }], {}), null);
+  assert.equal(spawnInHold(TREE, [{ id: "x", cwd: "elsewhere", status: "done" }], {}), null);
 });
 
 // ---- rule 2: the harvest itself refuses in words, and the entry it leaves is not applied ------------------------
