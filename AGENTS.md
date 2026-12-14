@@ -1,51 +1,38 @@
 # AGENTS.md
 
-A repo AGENTS.md reaches a worker only when its brief names it. The per-run cwd patch that
-would load it is unapplied, and native injection is unproven, so do not assume any worker
-has read it.
+A repo AGENTS.md reaches a worker only when its brief names it: the cwd patch that would load it
+is unapplied and native injection is unproven. Put the rule the brief depends on into the brief.
 
-## The eight rules
+## The rule that decides what may land
 
-1. An initiative has two lists: attached TREES are subject membership and drive the row
-   label, WAVES are plans whose members are exactly the tasks carrying that waveId - no
-   wave record lists its members. Read both with GET /api/initiatives.
+Only a turnover branch lands. A child of implementation or research kind is merged up into its
+parent worktree and never opened as its own pull request, and a parent that is not itself
+turnover is rolled up again until the work reaches a turnover branch. The row's LANDING block
+governs the mode; a brief's prose is advisory.
 
-2. Row ids are PER-ASSISTANT: never join on a bare id, carry owner plus tree path, which is
-   why member keys read 574@c:.... GET /api/jobs names each card's assistantId.
+## The rules in one place
 
-3. Filing a card: POST /api/assistant/queue {action:"edit", id, wave} and null or empty to
-   remove.
+[How this board is driven](docs/agents/driving-the-board.md) states the nouns and who may write
+each, the three kinds, the lane rule that reads a row's `files` field, the budget and the
+twenty-minute suite ceiling, where the truth lives, and how to ask the reader instead of
+guessing. Read it before a landing, a cut, or a brief you have to interpret.
 
-4. Attaching a tree: POST /api/initiatives/move {tree, initiative, action:"add"|"remove"}.
-
-5. Wave assignment: the creator decides, default the initiative latest wave, prefer the wave
-   whose task made the new row necessary. POST /api/assistant/queue {action:"edit", id, wave}.
-
-6. Two module-separation initiatives exist (public/ and lib/): pick by the file being split,
-   never by name similarity. GET /api/initiatives, then POST /api/initiatives/move.
-
-7. Attachments accrete: a closed wave never prunes its trees, so removing a landed tree is
-   cleanup, not a decision. POST /api/initiatives/move {tree, initiative, action:"remove"}.
-
-8. Never write into another assistant queue: a row belongs to its creator; a done row can
-   still be carded after the fact. Name your own assistantId on POST /api/assistant/queue,
-   never another's.
+Initiatives, waves, the per-assistant id hazard and the member key:
+[docs/initiatives-and-waves.md](docs/initiatives-and-waves.md). State backups and their short
+stamp under `backups/`: [docs/state-backups.md](docs/state-backups.md).
 
 ## Calls
 
-| call | what it changes |
-|---|---|
-| GET /api/initiatives | both lists: attached trees and waves |
-| GET /api/jobs | the run cards, each with its assistantId |
-| POST /api/assistant/queue | a card: edit, and wave to join or leave |
-| POST /api/initiatives/move | a tree: action add or remove |
+`GET /api/assistant/queue` rows: state, thread, tree and files. `GET /api/jobs` the run cards,
+each with its assistantId. `GET /api/initiatives` attached trees and waves. `POST
+/api/assistant/queue` a row: add, edit, wave. `POST /api/initiatives/move` a tree: add or remove.
 
-The batched gate: `npm run test:batches` runs the suite as four bounded `node --test --test-force-exit` batches from `tools/test-batches.mjs`, and `npm run test:batch1` through `test:batch4` run one batch each. The gate is `npm run test:changed` plus the row's `verify:<surface>`; `npm run test:batch<N>` when the row names a batch; never `npm test` unless the row asks for the full suite, and then `npm run test:full` (`npm test` refuses and exits 1).
+Never write into another assistant's queue, and never join on a bare row id: it names a row in
+one queue only, so carry the owner and the tree path.
 
-## Long version
+## The gate
 
-The two-list diagram, the per-assistant id hazard, the member key and a worked example:
-[docs/initiatives-and-waves.md](docs/initiatives-and-waves.md).
-
-State backups, the short stamp under `backups/`, and the migration that repairs epoch names:
-[docs/state-backups.md](docs/state-backups.md).
+`npm run test:changed` plus the row's `verify:<surface>`; `npm run test:batch<N>` when the row
+names a batch. `npm test` refuses by design and the full suite is `npm run test:full`, run when
+the row asks for it or a turnover branch is landing. A suite run past twenty minutes is cancelled
+and answers nothing, so say what you ran and what it answered.
