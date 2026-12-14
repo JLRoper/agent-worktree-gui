@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3580, split sheets 19, split rules 3489
+# sheets 21, rules 3581, split sheets 19, split rules 3490
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1812,6 +1812,7 @@
 |.tq-owner:disabled|opacity:.55;cursor:default;
 |.tq-owner:hover|border-color:var(--q-accent);color:var(--q-head);background:var(--q-choice-hover);
 |.tq-owner|flex:none;padding:4px 11px;border:1px dashed var(--q-choice-line);border-radius:6px;background:transparent;color:var(--dim);font:calc(var(--q-size,13px) - 1px)/1.4 var(--ui);cursor:pointer;
+|.tq-pending|display:block;margin:6px 0 0;padding:4px 8px;font:11px/1.45 var(--mono,var(--ui));color:#14100a;background:#d8a94a;border-radius:4px;
 |.tq-qbar|display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 9px;font-size:10.5px;color:var(--q-note);
 |.tq-qcount|min-width:0;word-break:break-word;
 |.tq-question .out-link,.tq-question .out-file|color:var(--q-head);text-decoration:underline;text-underline-offset:2px;
