@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A brief that forbids a file no longer reserves it (row 1092)</title>
+<style>
+  :root { color-scheme: dark; --bg:#161a21; --panel:#1d232c; --ink:#dfe6f1; --dim:#9aa7ba; --line:#2c3542; --accent:#d6c8ff; --ok:#8ee2a8; --bad:#ff9a9a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 16px; margin: 34px 0 10px; color: var(--accent); letter-spacing: .02em; }
+  .sub { color: var(--dim); margin: 0 0 22px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin: 14px 0; }
+  p { margin: 8px 0; }
+  code { color: var(--accent); }
+  pre { background:#11151b; border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow:auto; font-size:13px; }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 4px; font-size:13.5px; }
+  th, td { text-align:left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--bad); }
+  ul { margin: 8px 0 8px 18px; padding: 0; }
+  li { margin: 5px 0; }
+  .kicker { color: var(--dim); font-size: 12.5px; text-transform: uppercase; letter-spacing: .08em; }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">agent-worktree-gui / cut lane / queue row 1092</div>
+  <h1>A brief that forbids a file no longer reserves it</h1>
+  <p class="sub">Where the cut's touched-file set is built, why a prohibition in the prose reserved the file, and the
+  measurement before and after. Frozen at the branch commit named below.</p>
+
+  <section>
+    <h2>1. Versions measured</h2>
+    <table>
+      <tr><th>tree</th><th>commit</th><th>what it is</th></tr>
+      <tr><td>origin/main</td><td>e4c6aa82</td><td>the code the defect was measured on</td></tr>
+      <tr><td>20261214_1313_ASSISTANT-3_briefForbidsFileShouldNotReserveCutReads</td><td>2ba4460b</td><td>the code and test commit this page measures, one commit on top of e4c6aa82</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>2. The measurement that started this</h2>
+    <p>A SPAWN for queue row 1091 was refused at the cut with the sentence: <code>the cut #1091 would touch
+    &lt;a module&gt;, and the live tree ... already holds it</code>. That path appeared in the brief only inside a
+    prohibition ("do NOT touch it, because row 1090 holds that file in another tree right now") and was absent from
+    the row's own <code>files</code> field. Removing every mention of the path from the brief made the same check
+    answer ok again.</p>
+    <p>That is the whole defect: the guard reads file NAMES out of the prose and cannot read the intent of the
+    sentence around them, so a brief that warned the next worker away from a file reserved that file itself.</p>
+  </section>
+
+  <section>
+    <h2>3. Where the set is built (the answer to the question)</h2>
+    <p>The set is built by <code>cutFiles</code> in <code>lib/cut-receipt.js</code>. On origin/main e4c6aa82:</p>
+    <pre>lib/cut-receipt.js:115  export function cutFiles({ prompt = "", task = null, cap = CUT_FILES_CAP } = {}) {
+lib/cut-receipt.js:127    for (const file of Array.isArray(task?.files) ? task.files : []) add(file);   // SOURCE 1: the row
+lib/cut-receipt.js:129    for (const match of text.matchAll(FILE_RE)) add(match[1]);                  // SOURCE 2: the brief</pre>
+    <p>Two sources, one array: the row's <code>files</code> field (line 127) and every repo path
+    <code>FILE_RE</code> matches in the prompt (line 129). Line 129 is the one that reserved the file the reader was
+    warned about; line 127 was innocent, because the path was not in the row's field.</p>
+    <p>From there the set travels one way and the refusal is written at the end of it:</p>
+    <table>
+      <tr><th>step</th><th>origin/main</th><th>this branch</th></tr>
+      <tr><td>the cut asks the lane and the caps</td><td><code>lib/assistant.js</code> cutObstacleCheck / cutLaneCheck</td><td>same, line 1863 / 1873</td></tr>
+      <tr><td>the lane holders are measured</td><td><code>lib/assistant.js:1878</code> cutLaneHolders</td><td><code>lib/assistant.js:1887</code></td></tr>
+      <tr><td>the live trees that hold a file</td><td><code>lib/spawn-check.js:563</code> liveTreeHolders</td><td><code>lib/spawn-check.js:576</code></td></tr>
+      <tr><td>the refusal is emitted</td><td><code>lib/spawn-check.js:642</code> treeLaneRefusal, sentence at 659</td><td><code>lib/spawn-check.js:682</code>, sentence at 699</td></tr>
+    </table>
+    <p>The dry run and the keyless SPAWN reach the same functions through <code>cutObstacleCheck</code>, so there is
+    one set and one sentence, not a second opinion per path.</p>
+  </section>
+
+  <section>
+    <h2>4. The fix</h2>
+    <ul>
+      <li><code>lib/cut-receipt.js:258</code> <code>cutFileSources</code> builds the same set but records WHICH SOURCE
+      named each file: <code>"row"</code> for the row's <code>files</code> field (line 272) and <code>"brief"</code>
+      for the prose scan (line 280). <code>cutFiles</code> (line 291) delegates to it and returns the names only, so
+      every existing caller keeps its shape.</li>
+      <li><code>lib/cut-receipt.js:187</code> <code>prohibitionAt</code> decides whether a matched path sits inside a
+      prohibition; a prohibited path is skipped at line 279 and never enters the set from the prose.</li>
+      <li><code>lib/cut-receipt.js:166</code> <code>quotedSpanAt</code> finds a same-line quote that holds the path,
+      which is how a quoted refusal in a brief is read. <code>lib/cut-receipt.js:234</code>
+      <code>pronounProhibitions</code> resolves "do NOT touch it" to the last path named before the sentence, by
+      offset, so the same path genuinely named elsewhere is still a touch.</li>
+      <li><code>lib/spawn-check.js:468</code> <code>fileNamesWithSource</code> renders the held files with their
+      source, and the refusal sentence at line 699 now reads, for example:
+      <code>the cut #1092 would touch lib/report.js (from the brief prose), and the live tree ... already holds it</code>.
+      The remedy is unchanged; the reader now knows whether to change the row's claim or the brief.</li>
+    </ul>
+    <p>The prohibition shapes read are narrow, and a path that matches none of them is still a touch:</p>
+    <table>
+      <tr><th>shape</th><th>example</th><th>the path is</th></tr>
+      <tr><td>negated instruction before the path</td><td><code>do NOT touch lib/a.js</code>, <code>never open lib/a.js</code>, <code>must not change lib/a.js</code></td><td>not reserved</td></tr>
+      <tr><td>path as subject, negated after</td><td><code>lib/a.js is outside this row</code>, <code>lib/a.js is not yours</code></td><td>not reserved</td></tr>
+      <tr><td>marker before the path</td><td><code>outside this row: lib/a.js</code></td><td>not reserved</td></tr>
+      <tr><td>pronoun whose referent is the last path before it</td><td><code>row 1090 holds lib/a.js; do NOT touch it</code></td><td>not reserved</td></tr>
+      <tr><td>quoted refusal</td><td><code>"the cut #1091 would touch lib/a.js, and the live tree ... already holds it"</code></td><td>not reserved</td></tr>
+      <tr><td>plain instruction</td><td><code>rewrite lib/a.js</code>, <code>add docs/notes.md</code></td><td>reserved, refused as before</td></tr>
+      <tr><td>plain instruction after a prohibition in its own clause</td><td><code>do not touch lib/a.js, but update lib/b.js</code></td><td>lib/b.js is reserved</td></tr>
+    </table>
+    <p>The last instruction verb before a path decides, so a second clause joined by "but" or "and" is read on its own
+    verb rather than on the negation in front of it. A comma is not a clause break, because briefs list paths with
+    commas. Two guards keep the read from lifting a real refusal: a prohibition whose object is a pronoun ("do NOT
+    touch it") reaches back at most 300 characters for the last path named before it, and a double negative that is
+    really an instruction ("do not forget to update lib/a.js") is not a prohibition. Contractions are deliberately not
+    read as negations, because "don't forget to update lib/a.js" is a genuine mention.</p>
+    <p>What the fix does NOT do:</p>
+    <ul>
+      <li>The row's <code>files</code> field is never filtered. A file the row claims stays reserved however its brief
+      talks about it (line 239 adds it before the prose scan, and the prose skip at line 244 only ever keeps a
+      prose path out).</li>
+      <li>A genuine mention in the prose still meets the live tree exactly as before, and the refusal is the same
+      refusal with the same remedy.</li>
+      <li>The two-agent-in-one-tree refusal is untouched: <code>spawnCheck</code> with a tree that holds a live run
+      still answers not ok with <code>already has a live run</code>.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>5. The tests, red then green</h2>
+    <p><code>test/spawn-check-prohibition.test.js</code>, the same file run twice: once against an archive of
+    origin/main e4c6aa82 with the test file copied in, once on this branch.</p>
+    <table>
+      <tr><th>run</th><th>pass</th><th>fail</th><th>answer</th></tr>
+      <tr><td>origin/main e4c6aa82</td><td>3</td><td class="bad">7</td><td>red</td></tr>
+      <tr><td>this branch</td><td class="ok">10</td><td>0</td><td>green</td></tr>
+    </table>
+    <p>The seven red ones are the four shapes the row asked for plus the three set-level tests: the prohibition is
+    not dropped, a genuine mention after a negation in the same sentence drags its neighbour in, the row's field is
+    attributed to the brief, the source is not recorded, the prohibition-only cut is refused, and neither refusal
+    names its source. The three that pass on main are the controls: a genuine mention is still refused, the same
+    brief against a free tree still cuts, and the two-agent-in-one-tree refusal is unchanged.</p>
+    <table>
+      <tr><th>suite run for this branch</th><th>answer</th></tr>
+      <tr><td><code>node --test test/spawn-check-prohibition.test.js</code></td><td class="ok">10 pass, 0 fail</td></tr>
+      <tr><td><code>node --test test/cut-receipt.test.js test/dead-tree-liveness.test.js test/spawn-check.test.js test/spawn-busy.test.js test/reuse-policy.test.js</code></td><td class="ok">55 pass, 0 fail</td></tr>
+      <tr><td><code>npm run verify:row-chips</code></td><td class="ok">101 checks, 0 failed</td></tr>
+      <tr><td><code>npm run test:changed</code> (the project's fast gate)</td><td>288 files, 2 batches, exit 1: 6 files named a failure, and each is either a concurrency flake that passes on a re-run or a failure that reproduces identically on a clean origin/main archive (assistant-queue, cut-refusal, reports-route). None of them reads the cut's file set.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>6. Reproduce it</h2>
+    <pre>git archive origin/main | tar -x -C &lt;scratch&gt;/main-tree
+cp test/spawn-check-prohibition.test.js &lt;scratch&gt;/main-tree/test/
+cd &lt;scratch&gt;/main-tree &amp;&amp; node --test --test-timeout=120000 test/spawn-check-prohibition.test.js
+cd &lt;this tree&gt; &amp;&amp; node --test --test-timeout=120000 test/spawn-check-prohibition.test.js</pre>
+    <p>The test file binds fallbacks for the two exports this branch adds, so it RUNS on main and the pinned shapes
+    fail as assertions rather than as a module error. That is how the red numbers above were measured.</p>
+  </section>
+</main>
+</body>
+</html>
