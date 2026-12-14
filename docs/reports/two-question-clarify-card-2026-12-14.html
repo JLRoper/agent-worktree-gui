@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A two-question clarify call, and the question the card never drew</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --card: #151a21;
+    --ink: #d7dde7;
+    --dim: #8b96a5;
+    --line: #262d38;
+    --accent: #7cc4ff;
+    --good: #7ee2a8;
+    --bad: #ff8b8b;
+    --warn: #ffd479;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .sub { color: var(--dim); margin: 0 0 28px; font-family: var(--mono); font-size: 13px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p { margin: 8px 0; }
+  code { font-family: var(--mono); font-size: 13px; color: #e8eef7; background: #1b222c; padding: 1px 5px; border-radius: 4px; }
+  pre { font-family: var(--mono); font-size: 12.5px; background: #12161d; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 14px 0; }
+  .rule { border-left: 3px solid var(--accent); }
+  .bad { color: var(--bad); }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td code { background: none; padding: 0; color: #cfe3f7; }
+  ul, ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .small { color: var(--dim); font-size: 13px; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>A two-question clarify call, and the question the card never drew</h1>
+  <p class="sub">branch 20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion - cut from origin/main 29ea8a77 (2.22.14) - measured 2026-12-14 on this board - gateway tree hermes-agent at a6d60eda2a - panel 2.22.14</p>
+
+  <div class="card rule">
+    <p><strong>The reader's report.</strong> A two-question clarify card reached him as one question. He answered what he saw, and the second question closed as <code>"the turn moved past this question"</code> in the panel's own history, so nothing he could do would ever answer it. His words: <em>"I actually never saw your Q2, in turn 23, that is why I did not answer. As in something glitched and it did not show it."</em></p>
+    <p><strong>The answer, in one sentence he can act on:</strong> it was not a glitch - it is the normal path on every two-question call, and the panel wrote the second prompt over the first and then wiped it when the first answer landed 125 ms later, so the fix is a deterministic key guard in this tree, not a retry.</p>
+  </div>
+
+  <h2>1. What was measured</h2>
+  <p>From the panel's own history (<code>GET /api/clarify/history</code>, assistant-3, thread panel-assistant-3, job f139a143, turn 23) and from the job's recorded console lines in <code>C:/Users/roper/.wag/state/jobs.json</code>:</p>
+  <table>
+    <tr><th>seq</th><th>question</th><th>asked</th><th>closed / answered</th><th>word</th></tr>
+    <tr><td>967</td><td>for the board document (#1096) ... who lands a PR?</td><td><code>20:34:58.122Z</code></td><td><code>20:38:31.389Z</code></td><td class="good">answered</td></tr>
+    <tr><td>969</td><td>for the budget steer (#1095) ... what default budget?</td><td><code>20:38:31.286Z</code></td><td><code>20:39:00.018Z</code></td><td class="bad">the turn moved past this question</td></tr>
+  </table>
+  <p>The job's console lines carry the race to the millisecond. The numbers below are the <code>at</code> field of each recorded line, in epoch ms:</p>
+<pre>1797280711264  raw      question asked: for the budget steer (#1095) ... what default budget?
+1797280711389  dim      answered the agent's question: only the kind: turnover branches can be landed...
+1797281011326  tool-out clarify        (the tool's own result, 40 s later)</pre>
+  <p>So the second <code>clarify.request</code> reached the panel 125 ms BEFORE the answer to the first was written down, and the tool returned with the second question unanswered. The history then closed its row 29 s later, on the board's reconcile sweep.</p>
+  <p class="small">One further trace of the same overwrite: the answer record on <code>questionDone</code> carries <code>context.askedAt = 20:38:31.286Z</code>, which is the SECOND question's ask time. The first answer was written with the second prompt's digest, because <code>j.question</code> had already been replaced when <code>noteAnswered</code> read it.</p>
+
+  <h2>2. Where the split is</h2>
+  <p>Three separate places, and only the third one is in this repository.</p>
+
+  <h3>2.1 The list of questions becomes waits, one at a time</h3>
+  <p>The tool accepts 1 to 5 questions per call (<code>hermes-agent/tools/clarify_tool.py:9</code>, <code>MAX_QUESTIONS = 5</code>) and hands the whole list to a platform callback (<code>hermes-agent/tools/clarify_tool.py:115</code> <code>clarify_tool(questions, callback)</code>, line 146 <code>reply = callback(shown)</code>). The callback decides whether the list becomes one form or a sequence:</p>
+  <ul>
+    <li><strong>One form, only for a classic CLI / TUI viewer.</strong> <code>hermes-agent/gateway/session_clarify_batch.py:16</code> <code>ask_clarify_batch</code> sends all questions in ONE request (<code>wire = [...]</code>, then <code>ask_viewer_result(..., "clarify", {"questions": wire}, ...)</code> at line 29). That path is gated by <code>clarify_batch_turn(turn)</code> at <code>hermes-agent/gateway/session_cli_turn.py:181</code>, used at <code>gateway/run_turn_runner.py:687-691</code>.</li>
+    <li><strong>One card per question, for every other surface, which is what the panel's runs are.</strong> <code>hermes-agent/gateway/run_turn_runner.py:676</code> <code>_clarify_callback_sync(questions)</code>, then <code>line 699 for index, entry in enumerate(questions):</code> and <code>line 701</code> <code>self._ask_clarify_question(...)</code>. The loop STOPS at the first question that is not answered: <code>line 706-712</code> sets <code>outcome</code> to <code>undelivered</code> or <code>timed_out</code> and <code>break</code>s. That is why the tool reported "timed_out" while the first question had been answered.</li>
+  </ul>
+  <p>Each iteration is a separate prompt with its own id (<code>run_turn_runner.py:729</code> <code>clarify_id = uuid.uuid4().hex[:10]</code>) and its own <code>clarify.request</code> publication, so the panel sees a second event, not a second question inside the first event.</p>
+
+  <h3>2.2 The deadline lives on the CARD, not on the call</h3>
+  <p>There is no batch deadline anywhere. Each prompt is registered with the same configured window and each keeps its own clock:</p>
+  <ul>
+    <li><code>hermes-agent/approval/clarify_gateway.py:294</code> <code>get_clarify_timeout()</code>, resolved once per registration at <code>gateway/run_turn_runner.py:673</code> <code>authority.register_clarify(..., timeout_s=local_viewer_events.prompt_timeout_s(self, "clarify"))</code>.</li>
+    <li>The event carries <code>timeout_s</code> when the gateway registered the prompt for a local viewer; the panel reads it at <code>lib/jobs.js:5436-5438</code>, falls back to its own resolution of the same config (<code>lib/jobs.js:5439-5449</code>), and writes <code>deadline</code> at <code>lib/jobs.js:5458</code>: <code>const deadline = windowSeconds ? at + windowSeconds * 1000 : null;</code>.</li>
+    <li>The history row keeps both numbers per question (<code>lib/clarify-history.js:529-530</code>, <code>deadline</code> and <code>timeoutSeconds</code>), which is why seq 969 had its own 300 s window even though its card was never drawn.</li>
+  </ul>
+  <p>Consequence for the fix: a second question must NOT be re-based to the moment it is promoted. It keeps the deadline it arrived with, because that is the window the gateway is enforcing.</p>
+
+  <h3>2.3 The path that closed a question before it was drawn (this repository)</h3>
+  <p><code>j.question</code> is one slot. On origin/main the <code>clarify.request</code> branch assigns it unconditionally (<code>lib/jobs.js:5514</code> on main), so the second prompt of a call replaced the first, and then <code>noteAnswered</code> cleared it unconditionally too (<code>lib/jobs.js:8277</code> on main):</p>
+<pre>// origin/main, lib/jobs.js:8277 (inside noteAnswered)
+this.clarifyHistory?.answered(key, { answer: shown, ... });
+j.question = null;
+this.emit(j);</pre>
+  <p>The answer's own prompt id was already captured before the POST (<code>lib/jobs/control.js:266</code> on main, <code>const askedKey = this.clarifyKeyFor(j)</code>), so the row for the FIRST question was written correctly. What was lost was the SECOND question, which was parked on <code>j.question</code> at that moment and had never been painted.</p>
+  <p>From there the row was closed by the history's own reader, with the word that says the reader had a card and ignored it: <code>lib/clarify-history.js:318</code> (<code>const why = ... moved ? CARD_LEFT_MOVED ...</code>) for the popup, and <code>lib/clarify-history.js:830</code> <code>reconcile(jobs)</code> for the store, which is the sweep that stamped <code>20:39:00.018Z</code>.</p>
+
+  <h3>2.4 Why the tool's result could not tell the two states apart</h3>
+  <p>The result JSON is built in the gateway: <code>hermes-agent/tools/clarify_tool.py:87-93</code></p>
+<pre>def _response_status(qid, answers, multi):
+    raw = answers.get(qid)
+    cleaned = _clean_answer(raw, multi) if raw not in (None, "") else None
+    if cleaned:
+        return "answered", cleaned
+    return ("skipped" if qid in answers else "unanswered"), None</pre>
+  <p>Three states exist there: answered, skipped (the reader sent a blank), and unanswered (no entry at all). A question that was never DRAWN is byte for byte the same as a question that was drawn and never touched. That is the defect the reader named, and the third state cannot be added in this repository: the tool and its result live in the gateway tree, which this turnover branch does not carry. What this tree can do, and now does, is make sure a question is never closed before the card draws it, and record the residue with its own word so the two states are distinguishable in the record the panel owns.</p>
+
+  <h2>3. The fix, in this tree</h2>
+  <table>
+    <tr><th>file:line</th><th>what changed</th></tr>
+    <tr><td><code>lib/jobs.js:5587-5627</code></td><td>A <code>clarify.request</code> that arrives while another question is parked is HELD on <code>j.questionsPending</code> instead of written over <code>j.question</code>. Its history row is written at the moment the run asked, with its own ask time and deadline, marked <code>unshown</code>.</td></tr>
+    <tr><td><code>lib/jobs.js:8222</code> <code>promotePendingQuestion</code></td><td>Answering the parked question hands the card to the next one of the same call, in arrival order, keeping the deadline it arrived with. The row loses <code>unshown</code>, because the reader now has a press.</td></tr>
+    <tr><td><code>lib/jobs.js:8343-8398</code></td><td><code>noteAnswered</code> clears <code>j.question</code> only when the card it is drawing IS the question being answered (a key comparison). A later question parked during the answer POST stays on the card. The answered question's own <code>context</code> and <code>ownerAsk</code> travel with the answer instead of the newer card's.</td></tr>
+    <tr><td><code>lib/jobs.js:8245</code> <code>closePendingQuestions</code></td><td>When the wait ends for the turn (settle, error, cancel, stop, withdrawn prompt), a question still queued behind the card closes as <code>unasked</code>, with its own ask and close stamps.</td></tr>
+    <tr><td><code>lib/jobs.js:1709-1727</code></td><td>The job summary carries <code>questionsPending</code> (only when there is one), so the card can list them.</td></tr>
+    <tr><td><code>public/app.js:2662-2671</code>, <code>public/console-turns.css:242-244</code></td><td>The card draws a <code>.tq-pending</code> line: how many more questions this turn is waiting on, and the first words of the next one. Visible on the card, not inferred.</td></tr>
+    <tr><td><code>lib/clarify-history.js:66-73</code>, <code>254</code></td><td><code>unasked</code> joins the closed words, and <code>CARD_LEFT_UNASKED</code> names it. It is never <code>closed unanswered</code> and never <code>the turn moved past this question</code>.</td></tr>
+    <tr><td><code>lib/clarify-history.js:289-307</code>, <code>339-345</code>, <code>866-890</code></td><td><code>resolveCard</code> reads a queued question as open and pending (not answerable yet, not a leftover), and a never drawn row closes as <code>unasked</code>. <code>reconcile</code> leaves a row that is still on the job's waiting list open, and uses the same word for the rest.</td></tr>
+    <tr><td><code>lib/clarify-history.js:658-670</code></td><td><code>ClarifyHistory.shown(key)</code> clears the <code>unshown</code> marker on promotion. The marker is the only new field, it is ABSENT on an ordinary entry, and it is not written for a single-question call at all.</td></tr>
+    <tr><td><code>lib/jobs/control.js:270-274</code></td><td>The answered question's <code>context</code> and request id are captured before the POST, and the retry path never writes this answer's request id onto a different parked prompt.</td></tr>
+  </table>
+
+  <h2>4. What the tests prove</h2>
+  <p><code>test/clarify-multi-question.test.js</code>, six cases. Run with <code>node --test test/clarify-multi-question.test.js</code>.</p>
+  <table>
+    <tr><th>case</th><th>origin/main 29ea8a77</th><th>this branch</th></tr>
+    <tr><td>1. a two-question call draws both questions, one after the other, each with its own deadline</td><td class="bad">FAIL: the parked card is not written over by the next question of the call: actual 'p2', expected 'p1'</td><td class="good">PASS</td></tr>
+    <tr><td>2. a question the card never drew is recorded as unasked, not as one the reader left unanswered</td><td class="bad">FAIL: the parked question was never closed, so its row read open while the second one closed (actual 'open', expected 'closed')</td><td class="good">PASS</td></tr>
+    <tr><td>3. a single-question card keeps today's record shape, deadline and answer path</td><td class="good">PASS (by design: this is the no-regression case)</td><td class="good">PASS</td></tr>
+    <tr><td>4. an answered first question leaves the second open, and the live-turn sweep does not close it</td><td class="bad">FAIL: the sweep closed the second row (actual 'closed', expected 'open')</td><td class="good">PASS</td></tr>
+    <tr><td>5. the queue marker is durable and is cleared by promotion</td><td class="bad">FAIL: unshown undefined</td><td class="good">PASS</td></tr>
+    <tr><td>6. a question waiting behind the card reads open and pending, not as an answerable card</td><td class="bad">FAIL: it reads closed (the turn moved past this question)</td><td class="good">PASS</td></tr>
+  </table>
+  <p>Counts: <strong>origin/main 1 pass, 5 fail</strong>; <strong>this branch 6 pass, 0 fail</strong>. The three cases the row names as failing behaviour are red on main for the reason recorded above; the single-question case is green on both, because a no-regression test that fails on the old build is not testing the old build.</p>
+  <p>Wider targeted run: the whole clarify set plus the sentry, <code>node --test test/clarify-*.test.js test/assistant-sentry-question.test.js</code>, answered <strong>322 tests, 322 pass, 0 fail</strong>. Gate: <code>npm run verify:row-chips</code> answered <strong>101 checks, 0 failed</strong>; <code>npm run verify:clarify-cards</code> answered <strong>26/26</strong>. <code>npm run verify:css-split</code> needed its pin re-measured for the one new rule (<code>node tools/verify-css-split.mjs --pin</code>); its origin half is red on origin/main already (386 rules added since the split), so that failure is not this tree's.</p>
+
+  <h2>5. What is not changed, on purpose</h2>
+  <ul>
+    <li><strong>A single-question card.</strong> Same record shape (all 29 fields compared field for field in case 3), same 300 s window counted from arrival, same answer path, and no <code>questionsPending</code> field on the job or the summary.</li>
+    <li><strong>An answered question is not re-asked.</strong> The history's one-send rule, the re-ask claim and the late-answer reply path are untouched; a row closed as <code>unasked</code> still offers the reader's own Re-ask button, which is what a missed question has always offered (<code>routes/clarify-history.js:167-220</code>).</li>
+    <li><strong>The tool's own result string.</strong> The gateway builds it (<code>hermes-agent/tools/clarify_tool.py:95-112</code>). This tree cannot add a fourth status to it. It CAN make the state unreachable in practice, which the key guard and the promotion do, and it records the residue as <code>unasked</code> in the panel's durable row so a reader of the store can tell a question he never saw from one he skipped.</li>
+  </ul>
+
+  <h2>6. The row's own list</h2>
+  <ol>
+    <li>the split, found and reported: section 2 above, and the PR body.</li>
+    <li>the second question now reaches the reader: the card draws it after the first answer, and a question that has to wait is listed on the card.</li>
+    <li>an unseen question reads <code>unasked</code>, never unanswered.</li>
+    <li>a single-question card is byte for byte today's behaviour: case 3.</li>
+    <li>the tests, red on main and green here, with the numbers above.</li>
+  </ol>
+  <p class="small">Frozen at panel 2.22.14, origin/main 29ea8a77, branch 20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion, 2026-12-14. A later main is a new report.</p>
+</main>
+</body>
+</html>

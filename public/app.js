@@ -2695,6 +2695,17 @@ function questionPrompt(turn, copy = "") {
   const again = reasks
     ? `<span class="tq-again" title="the panel asks again once an hour while this stays unanswered — nothing else about the question has changed">↻ asked again ${reasks}× · still unanswered</span>`
     : "";
+  // THE REST OF THE CALL'S QUESTIONS, NAMED ON THE CARD. The clarify tool asks one question of a call at a time on
+  // this gateway (gateway/run_turn_runner.py `_clarify_callback_sync`), so the card holds one and the panel holds the
+  // others on `questionsPending` (lib/jobs.js `promotePendingQuestion`). Drawing nothing for them is what let a
+  // two-question call read as a one-question call: the reader answered what he saw, the run moved on, and the second
+  // question closed as though he had ignored it. Each waiting question keeps the deadline it arrived with, and the
+  // card says how many there are and what the next one is about.
+  const waiting = Array.isArray(turn.questionsPending) ? turn.questionsPending.filter(Boolean) : [];
+  const waitingHead = waiting.length ? String(waiting[0].question || "").replace(/\s+/g, " ").slice(0, 120) : "";
+  const waitingLine = waiting.length
+    ? `<div class="tq-pending mono" data-qpending="${waiting.length}" title="these were asked in the same call as the question above; each is drawn here as soon as the one before it is answered, and each keeps its own deadline">${waiting.length} more question${waiting.length === 1 ? "" : "s"} in this turn waiting${waitingHead ? ` · next: ${esc(waitingHead)}` : ""}</div>`
+    : "";
   // The question's own text, with its links. `linkifyCardParts` also hands back the relative targets it refused to
   // anchor, so the sentence below the text can say why they are not clickable - a path a reader cannot open is still
   // a path they need to know about, and the reason belongs on the card rather than in a 404 banner after the click.
@@ -2754,6 +2765,7 @@ function questionPrompt(turn, copy = "") {
   return `<div class="turn-question${sending ? " is-sending" : ""}" data-question-for="${esc(turn.id)}${esc(copy)}"${sending ? ' aria-busy="true"' : ""}>
     <div class="tq-head mono">${sending ? "⏳ sending your answer — the agent is being released" : "❓ waiting on you — the agent is parked until you answer"}</div>
     ${again}
+    ${waitingLine}
     <div class="tq-question${bodyBounded ? " is-bounded" : ""}"${needBar ? " data-qbody" : ""}>${bodyHtml}</div>
     ${bodyBar}
     ${questionShape(q)}
