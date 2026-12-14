@@ -181,7 +181,7 @@ import { TURNOVER_PATH, createProjectTurnoverRoutes } from "./routes/project-tur
 // the plan and an apply that runs it. The planner, the measuring and the report are lib/cleanup-*.js; this file only
 // hands the route the board's own remover and the events a removed row needs.
 import { CLEANUP_PREFIX, createProjectCleanupRoutes } from "./routes/project-cleanup.js";
-import { applyCleanup, readCleanup, sweepStandingRemovals } from "./lib/cleanup-run.js";
+import { applyCleanup, orphanSweepLine, readCleanup, sweepOrphanWorktrees, sweepStandingRemovals } from "./lib/cleanup-run.js";
 import { autoCleanupLine } from "./lib/auto-cleanup.js";
 // The container teardown's on-demand action: the same stop-and-remove the settle runs, for a tree somebody names.
 import { CONTAINERS_PATH, createContainerRoutes } from "./routes/containers.js";
@@ -2508,6 +2508,29 @@ async function sweepStandingRemovalsAtBoot() {
       `${out.failed.length} still standing${out.dropped.length ? `, ${out.dropped.length} dropped` : ""}`,
   );
   for (const f of out.failed) log(`worktree removal sweep at boot: ${f.path} is still standing: ${f.error}`);
+  return out;
+}
+
+/**
+ * The orphan sweep at boot: `<project>/.worktrees` diffed against `git worktree list --porcelain`, once, for every
+ * project on the board. The ledger sweep above cannot see these - a folder git forgot was never recorded as a failed
+ * removal - so this is the only pass that ever looks at them. It says ONE line, with the counts and every directory
+ * that still stands, and it never blocks the board: a boot that is still reading git must not wait on a folder a
+ * process is holding.
+ *
+ * `dryRun` is the route's business, not the boot's: a boot pass is the act this row asked for.
+ */
+async function sweepOrphanWorktreesAtBoot() {
+  const out = await sweepOrphanWorktrees({
+    projects: scheduler.getProjects(),
+    jobs,
+    locks,
+    removeTree: removeTreeWithLedger,
+    leftoversFile: removalLedgerFile,
+    onLog: () => {},
+    platform: process.env.WTGUI_TEST_PLATFORM || process.platform,
+  });
+  log(orphanSweepLine(out));
   return out;
 }
 
@@ -8799,6 +8822,38 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, out);
     }
 
+    // The same pass on demand, so an orphan can be taken without a bounce: `{ dryRun: true }` is the default and
+    // names what would go, `{ dryRun: false }` removes what the guards allow. One project by name, or every project
+    // on the board when the body names none. The guards are lib/cleanup-run.js's (registered is untouchable, an
+    // unmerged branch keeps its folder, a non-worktree folder is reported), and the act is the board's own remover.
+    if (route === "/api/worktree/sweep-orphans" && req.method === "POST") {
+      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req).catch(() => ({}));
+      const dryRun = body?.dryRun !== false;
+      const wanted = String(body?.project || "").trim();
+      const projects = scheduler.getProjects();
+      const chosen = wanted ? projects.filter((p) => p.name === wanted) : projects;
+      if (!chosen.length) return sendJson(res, 404, { error: `unknown project: ${wanted}` });
+      const out = await sweepOrphanWorktrees({
+        projects: chosen,
+        jobs,
+        locks,
+        removeTree: removeTreeWithLedger,
+        leftoversFile: removalLedgerFile,
+        onLog: log,
+        platform: process.env.WTGUI_TEST_PLATFORM || process.platform,
+        dryRun,
+      });
+      // A removed row is gone from the board, and a snapshot never retracts one: the event is what repaints, exactly
+      // as POST /api/worktree/delete does for a single tree. The project is the one whose own pass removed it, never
+      // the request's (a sweep of every project has no name to borrow).
+      for (const p of out.projects) {
+        for (const tree of p.removed || []) broadcast({ type: "drop", project: p.project, path: tree });
+      }
+      if (out.removed.length) broadcastSnapshot();
+      return sendJson(res, 200, { ...out, line: orphanSweepLine(out) });
+    }
+
     // Open a file an agent produced for the reader. Not a URL: a real path, opened in an editor.
     if (route === "/api/open-path" && req.method === "POST") {
       if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
@@ -9777,6 +9832,9 @@ try {
   // remover and every guard it holds. Never a boot dependency - a tree held by a process that is still exiting must
   // not delay the board.
   void sweepStandingRemovalsAtBoot().catch((e) => log(`worktree removal sweep at boot: ${String((e && e.message) || e)}`));
+  // The directories git no longer knows (`.worktrees` minus `git worktree list --porcelain`). Separate from the ledger
+  // sweep above because a folder git forgot is never IN that ledger: nothing else on this panel ever looks at it.
+  void sweepOrphanWorktreesAtBoot().catch((e) => log(`worktree orphan sweep at boot: ${String((e && e.message) || e)}`));
   // The sweep that finds repos created since the last run is not a boot dependency when a cached project
   // list was already seeded: it runs behind the first scan pass, and new projects appear when it lands.
   if (hadSeededProjects) {
