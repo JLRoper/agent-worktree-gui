@@ -74,6 +74,9 @@ function render({ lines = STORE, fold = undefined, live = false } = {}) {
     jobLines: (id) => state.jobLines.get(id) || [],
     turnLive: (t) => Boolean(t && String(t.status || "") === "queued"),
     turnStateText: () => "done \u00b7 30s",
+    // The head's hover for its two token figures; the head's own text is stubbed in this context, so nothing
+    // here reads it (queue row 1099).
+    turnTokensTitle: () => "",
     setScroll() {},
     subagentsCompactHtml: () => "",
     wtTurnFold,

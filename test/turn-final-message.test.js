@@ -126,6 +126,9 @@ function render({ lines, status = "done", open = true } = {}) {
     inflightToolIndex: () => -1,
     turnLive: (t) => ["queued", "running", "starting"].includes(String(t?.status || "")),
     turnStateText: () => "done · 21s",
+    // The head's hover for its two token figures; the head's own text is stubbed in this context, so nothing
+    // here reads it (queue row 1099).
+    turnTokensTitle: () => "",
     setScroll() {},
     // The console land: one row per line, and the prose handed to a stand-in for core/console-markdown.js.
     burstGroups: (list) => list.map((line) => ({ group: false, line })),
