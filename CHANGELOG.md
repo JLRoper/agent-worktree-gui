@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.22.13 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.22.14 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1052 releases from v0.1.0 (2026-10-20) to v2.22.13 (2026-12-14), 3654 commits between the tags. Every release is anchored by an
+1053 releases from v0.1.0 (2026-10-20) to v2.22.14 (2026-12-14), 3660 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.22.14 — 2026-12-14 · 6 commits
+
+[`97d7548`](https://github.com/JLRoper/agent-worktree-gui/commit/97d754848ed5410e5048577a4a762d96c6b3dce7) · [compare v2.22.13...v2.22.14](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.13...v2.22.14)
+
+### Docs & tests
+
+- test(cut): the quoted refusal names a relative tree, not an absolute path ([`1b8f43f`](https://github.com/JLRoper/agent-worktree-gui/commit/1b8f43f63847634f5421dba0dd13e4b2f726247f))
+- docs: the report names the measured commit and what landed after it ([`9c9ff03`](https://github.com/JLRoper/agent-worktree-gui/commit/9c9ff038556bfc5a67eee9a3b112cdf7e80f7039))
+- docs: the report names the rebased commit it measured ([`589e6c0`](https://github.com/JLRoper/agent-worktree-gui/commit/589e6c0ef5e69535fc9f6b81b21fd148348e38f1))
+- docs: render the changelog - 1052 releases ([`61c1412`](https://github.com/JLRoper/agent-worktree-gui/commit/61c1412cc12ae09ef89523e042aff8b14f45d4e4))
+
+### Other
+
+- A thought ends the gateway wait row, not just a stream event ([`b146f37`](https://github.com/JLRoper/agent-worktree-gui/commit/b146f3702626be4fb514254058571c9ddec64e14))
+- chore: 2.22.14 - the version this landing carries ([`97d7548`](https://github.com/JLRoper/agent-worktree-gui/commit/97d754848ed5410e5048577a4a762d96c6b3dce7))
 
 ## v2.22.13 — 2026-12-14 · 5 commits
 
