@@ -105,7 +105,7 @@ test("every budget the picture shows is the panel's own constant", () => {
   assert.equal(PROMPT_BUDGET.projects, PROJECTS_BRIEFING_MAX * PROJECT_LINE_CHARS, "the projects are forty lines");
   assert.equal(PROMPT_BUDGET.charter, CHARTER_MAX_CHARS, "the charter is its cap");
   assert.equal(PROMPT_BUDGET.queue, queueBudgetChars(5), "the queue digest is its five rows and their header");
-  assert.equal(PROMPT_SECTION_DEFS.length, 15, "fifteen boxes: the twelve standing sections and the three moving ones");
+  assert.equal(PROMPT_SECTION_DEFS.length, 16, "sixteen boxes: the thirteen standing sections and the three moving ones");
 });
 
 test("the model draws the first turn of a session, an ordinary turn and the fourth wake", async (t) => {
@@ -129,6 +129,12 @@ test("the model draws the first turn of a session, an ordinary turn and the four
       assert.ok(section.share > 0 || section.chars === 0, `${turn.key}/${section.key}: a share is a real fraction`);
       assert.ok(section.share <= 1, `${turn.key}/${section.key}: no section is over 100%`);
     }
+  }
+  // A section's share is of ITS turn's total. The standing text is the same in all three diagrams, but the share is
+  // not: one shared array let the last variant overwrite the first two diagrams' standing numbers.
+  const firstTurn = model.turns[0];
+  for (const section of firstTurn.sections) {
+    assert.equal(section.share, section.chars / firstTurn.total, `first/${section.key}: its share is of the first turn's total`);
   }
 });
 
