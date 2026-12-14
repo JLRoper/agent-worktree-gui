@@ -122,7 +122,11 @@ function settled({
   return job;
 }
 
-const sweeps = (assistant) => assistant.alerts.filter((a) => a.rule === "queuesweep");
+// The sweep, wherever its half of the ending is filed. A settle now writes ONE card for the run's ending and the
+// sweep's half of it is folded onto that card (`alsoRules`, queue row 1088), so counting `rule === "queuesweep"`
+// alone would read a sweep that fired as a sweep that never happened - and counting the two separately is exactly
+// the duplicate the fold exists to end.
+const sweeps = (assistant) => assistant.alerts.filter((a) => a.rule === "queuesweep" || (a.alsoRules || []).includes("queuesweep"));
 
 test("the rule ships at wake, and its failsafe is a watchdog knob defaulting to 30 minutes", () => {
   assert.equal(RULE_DEFS.queuesweep?.default, "wake", "a settle is the board's news, so the sweep rides it at wake");
