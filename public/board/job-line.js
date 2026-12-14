@@ -540,6 +540,45 @@ function syncThoughtRows(turn, blocks) {
 }
 // ---- end the live thought ----------------------------------------------------------------------------
 
+// ---- a block ends the wait -----------------------------------------------------------------------------------
+// THE ROW THAT SAID "the gateway has sent nothing" OVER A THOUGHT. lib/jobs.js draws that row at subscribe, and its
+// own enders (noteFirstEvent / noteNoEventAtSettle) only answer the RUN'S STREAM. A thought is not on that stream: it
+// is polled from the session store and merged by its `at` (public/board/console-rows.js loadThinking), so consume()
+// never counts it and the row kept ticking under reasoning that was plainly printing - the reader's screenshot at
+// 18:04, turn 29 of the assistant float.
+//
+// ONE ENDER, TWO SEAMS, NO SECOND SENTENCE. `drawJobLine` calls this for any block that lands in a console (whoever
+// wrote it), and `loadThinking` calls it for a store read, which draws rows without landing one. Both end the SAME
+// record row: `endWaitRows` (public/board/console-stream.js) moves its mark off `gateway`, so every repaint after this
+// draws the finished sentence, the one-second clock stops writing its age, and a real event that arrives later still
+// gets its own "an event from the gateway arrived after Xs" on this row rather than beside it.
+//
+// `block` is what was drawn, and its kind is the only thing that differs between the two sentences.
+function endGatewayWait(turn, { block = null, now = Date.now() } = {}) {
+  if (!turn || !turn.id || !block) return false;
+  // A settled turn's row is the server's to write ("never", or the event it measured): the page does not invent an
+  // ending for a run that is over.
+  if (!turnLive(turn)) return false;
+  const buf = consoleBufferFor(turn);
+  const ended = endWaitRows(buf, { block, now });
+  if (ended === buf) return false;
+  state.jobLines.set(turn.id, ended);
+  const row = ended.find((l) => l && l.wait === "blocked");
+  const text = String(row?.text || "");
+  for (const out of placedNodes("pre.job-out").map(wireConsole)) {
+    if (out.dataset.out !== turn.id && out.dataset.out !== `${turn.id}@pin`) continue;
+    const node = out.querySelector("[data-gwait]");
+    if (!node) continue;
+    // The clock is stopped and the words are replaced IN PLACE: the row the reader is looking at is the row that
+    // changes, so a console scrolled to the bottom does not jump and the row above keeps its identity.
+    delete node.dataset.gwait;
+    node.classList.remove("jl-gwait", "is-silent");
+    node.textContent = text;
+  }
+  return true;
+}
+// ---- end a block ends the wait -------------------------------------------------------------------------------
+
 function appendJobLine(evt) {
   // The run's live numbers ride the line they belong to: a jobline frame carries them (lib/jobs.js emitLine),
   // so the pulse's age advances with the output instead of needing a summary frame per token.
@@ -684,6 +723,11 @@ function drawJobLine(evt) {
       if (wait.isConnected) wait.remove();
       out._wait = null;
     }
+    // A BLOCK ENDS THE WAIT ROW ABOVE IT, WHOEVER APPENDED THE BLOCK (see endGatewayWait). lib/jobs.js writes the
+    // stream's own ending before this frame is pushed; everything else - a thought read from the store, a panel note,
+    // a line a replay puts back - lands here, and this is the one seam every drawn row passes through. A frame that
+    // only stops a thought's clock draws no block, so it ends nothing.
+    if (!line.wait && !(line.thinkEnd && !line.think)) endGatewayWait(state.jobs.get(evt.id), { block: line });
     // A thought is a row of the stream. The same lid on a later frame is the SAME row grown (or its mark
     // stopping), so the node, its open state and the reader's place in it all survive the words arriving.
     if (line.kind === "think") {

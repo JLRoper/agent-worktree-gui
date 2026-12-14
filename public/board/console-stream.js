@@ -21,8 +21,22 @@
 // GATEWAY's - this panel holds the run's stream and has taken no event off it - and never what the model is doing.
 // The row stops waiting when the same line comes back as a `set` from lib/jobs.js (noteFirstEvent / noteNoEventAtSettle),
 // so there is never a second row about one wait.
+//
+// A THOUGHT IS NOT SILENCE, AND THE THOUGHT DOES NOT COME OFF THE STREAM. The assistant float at 18:04 on turn 29 read
+// "the run is still live - the gateway has sent nothing for 30s" with the run's own reasoning printing directly under
+// it. The reasoning was not a stream event: it is polled from the session store (public/board/console-rows.js
+// `loadThinking` -> GET /api/thinking -> lib/thinking.js), and `consume()` in lib/jobs.js never sees it, so the count
+// its sentence is built from stayed at 0. The row must therefore be ended by any BLOCK the console draws while it
+// waits, not only by an event - and position cannot decide that, because a store block is merged by its own `at`
+// (core/stream-merge.js) and is drawn above the row as readily as below it. So the ender is one function,
+// `endWaitRows`, called from the one place rows land (public/board/job-line.js `drawJobLine`) and from the store read
+// that draws rows without landing any; whoever drew the block, the row is the same row and it says one thing.
+// The stream's own ender keeps its sentence: an event still reads "an event from the gateway arrived after Xs".
 const GW_WAIT_STARTED = "run started - the gateway has sent nothing yet · ";
 const GW_WAIT_SILENT = "the run is still live - the gateway has sent nothing for ";
+// What ended a wait the gateway's stream did not answer. The tail is the row's whole point and it is still true: the
+// panel holds the stream, and the stream has sent nothing. The block it is standing next to came from elsewhere.
+const GW_WAIT_BLOCK_TAIL = " - the gateway's stream has sent nothing";
 
 function waitAgeSecs(at) {
   return Math.max(0, (Date.now() - (Number(at) || Date.now())) / 1000);
@@ -36,6 +50,29 @@ function waitLineWords(secs) {
 function waitLineHtml(l) {
   const secs = waitAgeSecs(l.at);
   return `<span data-gwait-label>${esc(waitLineWords(secs))}</span><span data-gwait-age>${esc(fmtSeconds(secs))}</span>`;
+}
+
+// The sentence a row says once something is drawn beside it: named by WHAT was drawn, because the two are different
+// facts to the reader - a thought read out of the store, or a line the panel wrote itself - and both agree that the
+// gateway's own stream has still said nothing.
+function waitBlockWords(secs, kind = "") {
+  const what = kind === "think" ? "a thought arrived after " : "a line arrived after ";
+  return what + fmtSeconds(secs) + GW_WAIT_BLOCK_TAIL;
+}
+
+// The record's rows with a waiting row ended, because `block` was drawn while it waited. PURE, and the SAME array
+// comes back when there is nothing to end (no block drawn, or no row still waiting), so a caller can skip a write by
+// identity. The mark moves off `gateway` so no repaint restarts the clock and so lib/jobs.js's own enders cannot write
+// a second sentence over this one; the row keeps its lid, so an annotation still lands on the node the reader sees.
+function endWaitRows(lines, { block = null, now = Date.now() } = {}) {
+  const rows = Array.isArray(lines) ? lines : [];
+  if (!block) return rows;
+  const i = rows.findIndex((l) => l && l.wait === "gateway");
+  if (i < 0) return rows;
+  const out = rows.slice();
+  const secs = (now - (Number(rows[i].at) || now)) / 1000;
+  out[i] = { ...rows[i], wait: "blocked", text: waitBlockWords(secs, block.kind) };
+  return out;
 }
 // ---- end gateway wait line
 

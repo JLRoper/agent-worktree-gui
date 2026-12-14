@@ -721,6 +721,11 @@ async function loadThinking(turn, { settled = false } = {}) {
   }
   state.thinkCache.set(turn.id, { blocks, at: Date.now() });
   if (adopted) {
+    // A STORE READ IS A BLOCK THE RUN'S STREAM NEVER SENT. The wait row lib/jobs.js drew at subscribe only ever heard
+    // from that stream, so a thought polled out of the store leaves it ticking under the very words it is about (the
+    // reader's 18:04 screenshot). The block is drawn by the repaint below, merged by its own `at` - above the row as
+    // readily as below it - so the READ is what ends the row, not a position (public/board/job-line.js endGatewayWait).
+    if (live) endGatewayWait(turn, { block: { kind: "think" } });
     if (!live) dropThoughtPreviews(turn);
     else syncThoughtRows(turn, blocks.filter((b) => b && b.preview));
     // While the turn runs, the store poll is what puts a late-relayed thought back in front of the words its own
