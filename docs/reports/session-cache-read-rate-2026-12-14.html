@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1104 - the card's dollars: a cache read at its own rate, no session total at the model on screen - 2026-12-14</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1104 - the card's dollars: a cache read at its own rate, no session total at the model on screen</h1>
+<p class="sub">agent-worktree-gui. Measured against main <code>e2ee7686</code> (package.json 2.23.6) in the turnover tree <code>20261214_1755_ASSISTANT-3_priceCacheReadsCacheRateNeverPrice</code> on 2026-12-14 evening, and against the live store <code>C:\Users\roper\AppData\Local\hermes\state.db</code> (read-only) and the panel's own price cache <code>C:\Users\roper\.wag\state\model-prices.json</code> as they stood then. This page is frozen at the version it measured: a later main is a new report, never an edit to this one. It carries the three parts of row 1103's follow-up, each one measured rather than argued.</p>
+
+<div class="cards">
+  <div class="card"><b>22.3x</b><span>what pricing cache reads as input overstated the reader's own prompt ($0.010053 against $0.000451)</span></div>
+  <div class="card"><b>6.08x</b><span>the same error over one session ($0.013856 against the store's $0.002279)</span></div>
+  <div class="card"><b>1.05x</b><span>that session now ($0.002398), priced with the cache-read rate the inventory sends</span></div>
+  <div class="card"><b>24.75x</b><span>one history priced at two picks ($70.59 against $1,747.06): the figure the second change refuses to print</span></div>
+  <div class="card"><b>3 of 3</b><span>models the live store priced that the panel's cache disagrees with, surfaced on the Settings press</span></div>
+  <div class="card"><b>13 / 4</b><span>tests on the branch, and how many of the first file were red on main</span></div>
+</div>
+
+<h2>1. A cache read has a rate of its own, and the cache was dropping it</h2>
+<p>The gateway's inventory sends three rates per model: <code>input</code>, <code>output</code> and <code>cache</code>, the last built at <code>hermes_cli/inventory.py:956</code> from the provider's <code>input_cache_read</code> per-token price (<code>p.get("input_cache_read", "")</code> at that line, formatted into <code>entry["cache"]</code> at <code>inventory.py:959-963</code>). The panel's <code>cleanPriceEntry</code> (<code>lib/model-prices.js:53-66</code> before this change) kept input and output and the rating and returned nothing else, and <code>grep input_cache_read lib/</code> found no reader anywhere: the rate never reached the file, so the card's arithmetic priced every cache read at the fresh input rate.</p>
+<p>What that cost, run through the shipped <code>sessionCost</code> on the row the research report used (input 29,889, cache read 399,232, output 3,780):</p>
+<table>
+  <tr><th>the same tokens</th><th>figure</th><th>against the store's own record</th><th>what the card printed</th></tr>
+  <tr><td>cache reads at the input rate (before)</td><td class="bad">$0.013856</td><td class="bad">6.08x high</td><td><code>~$0.01</code></td></tr>
+  <tr><td>cache reads at the cache rate (after)</td><td class="ok">$0.002398</td><td class="ok">1.05x, the input rate's own two-decimal rounding</td><td><code>~$0.00</code></td></tr>
+  <tr><td>the store's recorded cost for that session</td><td>$0.002279</td><td>1.00x</td><td>the store's figure, when a row has one</td></tr>
+</table>
+<p>On the reader's prompt of that evening (<code>in</code> 335,087 of which 334,464 cached, 99.81%, 623 fresh tokens) the two rules are $0.010053 and $0.000451: <b>22.3x</b>, and always high, because a cache rate above the input rate would be a provider paying more for a hit than a miss. There is no direction in which the old rule undercounted.</p>
+<p>The cache-read rate arrives with enough precision to use: the gateway's formatter widens sub-cent prices on purpose (<code>hermes_cli/models_pricing.py:125-142</code>, "sub-cent prices ... widen precision until the value shows"), and running that function on this model's rates gives <code>$0.026</code> as <code>$0.03</code> but <code>$0.0013</code> as <code>$0.0013</code>. So keeping the string the gateway sent loses nothing, and <code>panelCost</code> now prices <code>cacheRead</code> at it (<code>lib/session-usage.js:447-472</code>).</p>
+<p>Two things the change deliberately keeps:</p>
+<ul>
+  <li><b>Cache writes stay at the input rate.</b> The inventory sends no cache-write rate, and inventing one would be a guess; the tooltip now says <code>cache writes priced as input</code> when there are any (<code>lib/session-usage.js:482-489</code>).</li>
+  <li><b>A cache with no rate still falls back, and still says so.</b> The old behaviour is asserted as a regression guard: <code>cache reads priced as input</code> on the same line. The fallback is what a cache built before this change gets, which is the state of the live file today (section 3).</li>
+</ul>
+
+<h2>2. A session total is never priced at the model it is on now</h2>
+<p>The last branch of <code>sessionCost</code> (<code>lib/session-usage.js:421-434</code> before this change) priced the whole session's counters at <code>priceEntry(pricing, s.model, s.billing_provider)</code>: the model the session row names, which is the model it last ran, which a pick can change. The research report ran the real function on one history at two rates and got <b>$70.59</b> on deepseek and <b>$1,747.06</b> on gemini-3.8-flash, a <b>24.75x</b> jump with no tokens spent (row 1103 report, section 4).</p>
+<p>That branch is reachable only when a session has no per-model cost rows and no session-level record, and it now returns <code>usd: null</code> when the session has spent anything at all: the counters are evidence that some model spent them, not evidence of which. The tooltip names the model and says why there is no figure:</p>
+<pre>no dollar figure: the store kept no per-model cost for this session's 432,901 tokens, and the only
+rate left to price them at is google/gemini-3.8-flash, the model it is on now - a model pick moves
+that number 24.75x</pre>
+<p>Measured on the branch's own fixture (the same 432,901 tokens): main printed <code>0.01214</code> on deepseek and <code>0.336016</code> on gemini-3.8-flash, <b>27.7x</b> apart on counters nobody spent twice; the branch prints no figure for either. A session that has spent nothing is not given this note, and a model row with tokens still prices itself at its own rate, because a row names the model that spent the tokens: that is the case the arithmetic exists for.</p>
+
+<h2>3. The cache's two limits, both stated on the press that rebuilds it</h2>
+<p>The cache keeps the gateway's strings, so it carries two limits that nothing on the page could state: a true <code>$0.026</code> is in it as <code>$0.03</code>, and a model the gateway priced can be absent from it. The store records what it actually charged for every model, so <code>recordedModelRates</code> (<code>lib/session-usage.js:359-400</code>), with its arithmetic in <code>deriveModelRates</code> (<code>lib/session-usage.js:303-356</code>), derives a rate from the store's own rows and <code>rateGaps</code> (<code>lib/model-prices.js:211-270</code>, and the sentence it prints in <code>rateGapText</code> at <code>lib/model-prices.js:274-293</code>) compares it with the cache on the Settings press, printing <b>both</b> numbers.</p>
+<p>How a rate is derived, because the store records cost and never rates: one row is one equation, so two rows that read no cache solve input and output as a pair, and a row that did read a cache then solves the cache-read rate against those two. Pairs are solved over the model's newest rows only and the median is taken, because a model's price moves: the longest-lived deepseek row on this box has accumulated since 11-03 and implies $0.1432/Mtok against today's $0.026.</p>
+<p>Measured against the live store tonight, through the shipped module:</p>
+<table>
+  <tr><th>model</th><th>rows</th><th>store's own rate</th><th>the cache holds</th><th>verdict</th></tr>
+  <tr><td><code>deepseek/deepseek-v4.1-flash-1017</code></td><td>3,703, $274.37 recorded</td><td>$0.026 in / $0.26 out / $0.0013 cache read, from 136 pairs over 17 cache-free rows and 43 cached rows, residual 0</td><td>$0.03 in / $0.26 out, no cache-read rate</td><td class="warn">input rounded to the cache's own last digit (15.4% high); cache read none cached against $0.0013 recorded</td></tr>
+  <tr><td><code>google/gemini-3.6-flash</code></td><td>61, $9.88 recorded</td><td>$0.75 in / $3.75 out, from 1,768 pairs; no cache reads in the store</td><td class="bad">no row at all</td><td class="bad">the gateway priced it, the cache never carried it</td></tr>
+  <tr><td><code>google/gemini-3.7-flash</code></td><td>3, $0.79 recorded</td><td>not separable: one cache-free row is one equation, so no rate is claimed</td><td class="bad">no row at all</td><td class="bad">the gateway priced it, the cache never carried it</td></tr>
+</table>
+<p>The press's own words, from the reply the Settings control draws (<code>POST /api/models/refresh</code> -> <code>refreshModelCatalogue</code> -> <code>checkRatesAgainstStore</code>, <code>lib/hermes-models.js:275-284</code> and <code>309-313</code>):</p>
+<pre>3 of 3 models the store priced disagree with the cache
+deepseek/deepseek-v4.1-flash-1017 (openrouter): input $0.03 against $0.026 recorded (rounded to the
+  cache's own last digit, 15.4% high); cache read none cached against $0.0013 recorded
+google/gemini-3.6-flash (openrouter): the store recorded $9.88 over 61 rows, and the cache has no rate
+  for it at all
+google/gemini-3.7-flash (openrouter): the store recorded $0.79 over 3 rows, and the cache has no rate
+  for it at all</pre>
+<p>The verdicts are the cache's own precision, not a threshold someone chose: a two-decimal <code>$x.xx</code> cannot be out by more than half a cent, so a difference within half of the string's last digit is <b>rounded</b>, and anything beyond it is <b>stale</b> (a rate that is wrong, not coarse). A sub-cent rate arrives widened, so its bound follows the digit it was sent. Where the store's own rows disagree with each other (a median residual above 2%) nothing is called stale on their strength.</p>
+<div class="note warnbox"><p><b>The live cache is a cache built before this change, and it says so.</b> Today's <code>model-prices.json</code> (built 11:18) has no cache-read rate for any model, which is exactly what the first row of that table reports. The card keeps using the input rate with the tooltip naming the fallback until the reader presses Settings &gt; Models &amp; prices once; from that press on, the cache carries <code>$0.0013</code> and the same table reads <code>cache read $0.0013 against $0.0013 recorded</code>. Nothing was rebuilt during this run: rewriting a live panel's state file to make a page look finished is not this report's evidence.</p></div>
+
+<h2>4. The tests, red on main and green on the branch</h2>
+<p>Two files, targeted, no full suite: <code>test/session-cache-rate.test.js</code> (7 tests, the two behaviour changes measured through the shipped <code>sessionCost</code> and <code>cleanPriceEntry</code>) and <code>test/session-rate-gaps.test.js</code> (6 tests: the derivation from real <code>session_model_usage</code> rows, the comparison and its verdicts, and the whole refresh against a stand-in gateway). Run on <code>origin/main</code> exported with <code>git archive</code> (the same test files dropped in, nothing else):</p>
+<table>
+  <tr><th>file</th><th>on origin/main e2ee7686</th><th>on this branch</th></tr>
+  <tr><td><code>test/session-cache-rate.test.js</code></td><td class="bad">4 failed, 3 passed</td><td class="ok">7 passed</td></tr>
+  <tr><td><code>test/session-rate-gaps.test.js</code></td><td class="bad">1 failed (the module has no <code>deriveModelRates</code>, so the file cannot load)</td><td class="ok">6 passed</td></tr>
+</table>
+<p>The four red ones and the number each one refutes:</p>
+<ul>
+  <li><code>cleanPriceEntry keeps the cache-read rate the inventory sends</code>: main returns <code>{input:"$0.03", output:"$0.26"}</code> for an entry that carried <code>cache:"$0.0013"</code>.</li>
+  <li><code>a cache read is priced at the cache rate ...</code>: main returns <code>0.013856</code> where the branch returns <code>0.002398</code>.</li>
+  <li><code>cache writes keep the input rate and the tooltip names them</code>: main's note says <code>cache reads priced as input</code> for a row whose cache reads are zero and whose cache writes are 1,000.</li>
+  <li><code>a session with model history and no rows prints no figure ...</code>: main returns <code>0.01214</code> on deepseek where the branch returns <code>null</code> and names the model.</li>
+</ul>
+
+<h2>5. What is deliberately not in this change</h2>
+<ul>
+  <li>No change to which figure wins. A row or session the store recorded still beats the panel's arithmetic, and the panel's arithmetic is still marked as an estimate (<code>measured: false</code>, the <code>~</code> on the readout).</li>
+  <li>No new rate source. The comparison reads the store, as the row asked; it does not reach into the gateway's pricing module for exact per-token numbers, and it does not rebuild the live cache (section 3).</li>
+  <li>No re-pricing of history. A session that changed models is still priced row by row at each model's own rate, which is what the research report found already correct.</li>
+  <li>Gates: the two targeted files were run in the foreground and answered 13 of 13 green (<code>node --test --test-reporter=spec</code> on each). <code>npm run test:changed</code> was started, selected 216 files for these four modules, and was killed at eleven minutes without an answer: its runner allows a ten-minute timeout per file, and a file that hangs spends it. <code>verify:row-chips</code> was not run: no Playwright install is present on this host (the roots <code>tools/browser.mjs</code> looks in), so it answers BROWSER-HALF-NOT-RUN rather than a verdict. Neither is a claim this change makes: the row's own gate is the two files in section 4, and the landing reads its own.</li>
+</ul>
+
+<footer>Row 1104, tree <code>20261214_1755_ASSISTANT-3_priceCacheReadsCacheRateNeverPrice</code>, based on main <code>e2ee7686</code>. Files: lib/model-prices.js, lib/session-usage.js, lib/hermes-models.js, public/settings-window.js, test/session-cache-rate.test.js, test/session-rate-gaps.test.js. Numbers read from the live store and cache on 2026-12-14 evening; a later main is a new report.</footer>
+
+</main>
+</body>
+</html>
