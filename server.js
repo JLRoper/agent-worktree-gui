@@ -181,7 +181,7 @@ import { TURNOVER_PATH, createProjectTurnoverRoutes } from "./routes/project-tur
 // the plan and an apply that runs it. The planner, the measuring and the report are lib/cleanup-*.js; this file only
 // hands the route the board's own remover and the events a removed row needs.
 import { CLEANUP_PREFIX, createProjectCleanupRoutes } from "./routes/project-cleanup.js";
-import { applyCleanup, readCleanup } from "./lib/cleanup-run.js";
+import { applyCleanup, readCleanup, sweepStandingRemovals } from "./lib/cleanup-run.js";
 import { autoCleanupLine } from "./lib/auto-cleanup.js";
 // The container teardown's on-demand action: the same stop-and-remove the settle runs, for a tree somebody names.
 import { CONTAINERS_PATH, createContainerRoutes } from "./routes/containers.js";
@@ -2479,6 +2479,38 @@ function journalAutoCleanup(line) {
   }
 }
 
+// THE LEDGER OF TREES A REMOVAL LEFT STANDING (lib/worktree-remove.js `recordLeftover`). A removal that runs out of
+// retries writes its path and error here; the boot sweep below is the second attempt that record exists for. It is
+// state, beside the panel's other state files, so a restart is what retries it - not a timer nobody watches.
+const removalLedgerFile = path.join(config.stateDir, "worktree-removals.json");
+
+// Every removal this panel makes passes the ledger, so a tree that fails on a click, a cleanup or a check agent's
+// answer is retried at the next boot without any caller having to remember to record it.
+const removeTreeWithLedger = (args = {}) => deleteWorktreeRow({ ...args, leftoversFile: removalLedgerFile });
+
+/**
+ * The boot sweep: trees a failed removal left standing are tried again, through the remover and therefore through
+ * every guard it holds (the reader's lock, a live agent, the project's own checkout). It never touches a branch, and
+ * it says in the log what it could not take, with the path, so a boot that still leaves a tree on disk says why.
+ */
+async function sweepStandingRemovalsAtBoot() {
+  const out = await sweepStandingRemovals({
+    projects: scheduler.getProjects(),
+    jobs,
+    locks,
+    removeTree: removeTreeWithLedger,
+    file: removalLedgerFile,
+    onLog: log,
+  });
+  if (!out.tried) return out;
+  log(
+    `worktree removal sweep at boot: ${out.tried} recorded, ${out.removed.length} removed, ` +
+      `${out.failed.length} still standing${out.dropped.length ? `, ${out.dropped.length} dropped` : ""}`,
+  );
+  for (const f of out.failed) log(`worktree removal sweep at boot: ${f.path} is still standing: ${f.error}`);
+  return out;
+}
+
 async function autoCleanupForProject(project) {
   const read = await readCleanup({ project, jobs, locks, ownPath: process.cwd() });
   if (!read.ok) {
@@ -2496,7 +2528,7 @@ async function autoCleanupForProject(project) {
     plan,
     jobs,
     locks,
-    removeTree: deleteWorktreeRow,
+    removeTree: removeTreeWithLedger,
     platform: process.env.WTGUI_TEST_PLATFORM || process.platform,
     onLog: log,
     removalsOnly: true,
@@ -3180,7 +3212,7 @@ const PREFIX_MOUNTS = [
       registry,
       jobs,
       locks,
-      removeTree: deleteWorktreeRow,
+      removeTree: removeTreeWithLedger,
       sendJson,
       readBody,
       authorised,
@@ -8745,8 +8777,18 @@ const server = createServer(async (req, res) => {
       if (!project) return sendJson(res, 404, { error: `unknown project: ${projectName}` });
       const row = scheduler.store.rowsFor(projectName).find((r) => path.resolve(r.path) === target);
       if (!row) return sendJson(res, 404, { error: `not a worktree row of ${projectName}: ${target}` });
-      const out = await deleteWorktreeRow({ project, row, target, jobs, locks, onLog: log });
-      if (!out.ok) return sendJson(res, out.status || 500, { error: out.error, lock: out.lock || undefined });
+      const out = await deleteWorktreeRow({ project, row, target, jobs, locks, onLog: log, leftoversFile: removalLedgerFile });
+      if (!out.ok) {
+        // The path and the error, always: a board told only "could not remove the worktree" cannot say WHICH tree is
+        // still on disk, and the reader has to go looking for it.
+        return sendJson(res, out.status || 500, {
+          error: out.error,
+          path: out.path || row.path,
+          attempts: out.attempts,
+          step: out.step,
+          lock: out.lock || undefined,
+        });
+      }
       // Drop by the path the STORE knows, not by `path.resolve(target)`: rows are keyed by the scanned path with
       // forward slashes, so a resolved Windows path is a different key and the row survived its own deletion.
       scheduler.store.dropRow(projectName, row.path);
@@ -9731,6 +9773,10 @@ try {
   startPipelineWaitTicker();
   void sweepCheckedLandings();
   void sweepReleases("boot").catch(() => {});
+  // The removals a previous run could not finish (lib/worktree-remove.js's ledger): tried once, here, through the same
+  // remover and every guard it holds. Never a boot dependency - a tree held by a process that is still exiting must
+  // not delay the board.
+  void sweepStandingRemovalsAtBoot().catch((e) => log(`worktree removal sweep at boot: ${String((e && e.message) || e)}`));
   // The sweep that finds repos created since the last run is not a boot dependency when a cached project
   // list was already seeded: it runs behind the first scan pass, and new projects appear when it lands.
   if (hadSeededProjects) {
