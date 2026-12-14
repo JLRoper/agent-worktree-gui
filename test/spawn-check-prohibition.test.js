@@ -147,7 +147,7 @@ test("a path named only inside a prohibition is not in the cut's set", () => {
     "Never open lib/report.js in this cut.",
     "lib/report.js is outside this row.",
     "lib/report.js is not yours.",
-    'The spawn was refused: "the cut #1091 would touch lib/report.js, and the live tree C:/x already holds it".',
+    'The spawn was refused: "the cut #1091 would touch lib/report.js, and the live tree .worktrees/live-aaaa11 already holds it".',
     "outside this row: lib/report.js",
     "You must not change lib/report.js today.",
     "Row 1090 holds lib/report.js in another tree, so do NOT touch it.",
