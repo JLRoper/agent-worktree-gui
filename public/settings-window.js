@@ -2414,6 +2414,17 @@ async function loadModelsSetting() {
   paintModelsSetting();
 }
 
+// The rate check a press brings back: what the cache kept for each model against what the store's own cost
+// rows say it charged. The summary rides the banner; every line goes into the preview under the row counts,
+// because a coarse rate is only checkable when both numbers are side by side on the page.
+function paintRateGaps(gaps) {
+  const preview = $("models-preview");
+  if (!preview || !gaps) return;
+  const lines = Array.isArray(gaps.lines) ? gaps.lines.filter(Boolean) : [];
+  if (lines.length) preview.textContent = `${preview.textContent} | ${lines.join(" | ")}`;
+  preview.title = `${preview.title || ""}\nrates: ${gaps.summary}${lines.length ? `\n${lines.join("\n")}` : ""}`;
+}
+
 async function refreshModels() {
   const btn = $("btn-models-refresh");
   const preview = $("models-preview");
@@ -2433,6 +2444,9 @@ async function refreshModels() {
     // Re-read through the same path the menu itself uses, so the dropdown is drawing the new file.
     await loadModels();
     await loadModelsSetting();
+    // The cache is two-decimal strings and can be missing a model the gateway prices; only this press has
+    // both halves in hand, so both numbers go on the page instead of into a log line nobody reads.
+    paintRateGaps(d.rateGaps);
     const b = d.before || {};
     const a = d.after || {};
     // Local wall clock, not the file's UTC stamp: a reader comparing "at 00:32" against their own clock
@@ -2451,7 +2465,8 @@ async function refreshModels() {
       `models & prices refreshed — provider list ${b.models?.rows ?? "?"} → ${a.models?.rows ?? "?"} rows ` +
         `(${b.models?.providers ?? "?"} → ${a.models?.providers ?? "?"} providers) at ${clock(a.models?.mtimeIso)} · ` +
         `price cache ${b.pricing?.priced ?? "?"} → ${a.pricing?.priced ?? "?"} rows at ${clock(a.pricing?.mtimeIso)} · ` +
-        `the OpenRouter ratings snapshot was not re-fetched`,
+        `the OpenRouter ratings snapshot was not re-fetched` +
+        (d.rateGaps ? ` · rates: ${d.rateGaps.summary}` : ""),
     );
   } catch (e) {
     paintModelsSetting(e.message);
