@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlaywright, withBrowser, openPage } from "./browser.mjs";
 import { freePort, startPanel, waitFor } from "./panel-testkit.mjs";
-import { reconcileEntry, writeCommandAudit } from "../lib/assistant/command-audit.js";
+import { reconcileEntry, reconcileGuarded, warningLine, writeCommandAudit } from "../lib/assistant/command-audit.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -80,6 +80,52 @@ for (const one of cases) {
   const out = reconcileEntry(entry, one.read);
   eq(`${one.verb} is MISSING`, out.state, "MISSING");
   eq(`${one.verb} names ${one.field}`, out.field, one.field);
+}
+
+// ---- half 1b: the reader's own failure is its own state (queue row 1085) ---------------------------------------
+console.log("\n1b. a reader that throws is UNVERIFIED, never MISSING, and the three states read apart");
+const todoWithSpawnIndex = base({
+  id: "todo-spawn-index",
+  verb: "todo",
+  raw: "TODO add: run the gate",
+  // The shape that threw 178 times on the live panel: a TODO line linked to the SPAWN above it by index, with no
+  // tree of its own.
+  parsed: { op: "add", text: "run the gate", spawn: 0 },
+  baseline: { todoIds: [] },
+  at: new Date(Date.now() - 60_000).toISOString(),
+});
+const liveRead = {
+  journal: () => [],
+  jobs: () => [{ cwd: "demo/.worktrees/one", origin: { turnId: todoWithSpawnIndex.turn } }],
+  todos: () => ({ key: "demo::demo/.worktrees/one", items: [{ id: 4, text: "run the gate", status: "open", at: new Date().toISOString() }] }),
+};
+const resolved = reconcileGuarded(todoWithSpawnIndex, liveRead);
+eq("a TODO with a SPAWN index and no tree resolves the tree instead of throwing", resolved.state, "applied");
+
+const threw = reconcileGuarded(todoWithSpawnIndex, {
+  journal: () => [],
+  jobs: liveRead.jobs,
+  todos: () => {
+    throw new ReferenceError("spawn is not defined");
+  },
+});
+eq("a throwing reader records unverified", threw.state, "unverified");
+ok("the error text is kept", /spawn is not defined/.test(String(threw.showed)), String(threw.showed));
+ok("and it is never MISSING", threw.state !== "MISSING", String(threw.state));
+
+const missingLine = warningLine({ ...todoWithSpawnIndex, state: "MISSING", field: "item.text", showed: "the list holds no such item" });
+const refusedLineText = warningLine({ ...todoWithSpawnIndex, state: "refused", showed: "only the Director may file rows", remedyLine: "TODO add: run the gate" });
+const unverifiedLineText = warningLine({ ...todoWithSpawnIndex, ...threw });
+ok("MISSING asks for a re-issue", /re-issue it or correct it/.test(missingLine), missingLine);
+ok("a refusal never says re-issue", !/re-issue/.test(refusedLineText), refusedLineText);
+ok("a refusal carries the remedy", /write instead: TODO add: run the gate/.test(refusedLineText), refusedLineText);
+ok("an unverified line says so, in its own words", /UNVERIFIED, not lost/.test(unverifiedLineText), unverifiedLineText);
+ok("an unverified line never says re-issue", !/re-issue/.test(unverifiedLineText.replace(/nothing is re-issued/g, "")), unverifiedLineText);
+ok("an unverified line promises the retry", /read again on the next reconcile/.test(unverifiedLineText), unverifiedLineText);
+
+if (argv.includes("--half1")) {
+  console.log(`\n${checks - failures}/${checks} checks passed (half 1 only)`);
+  process.exit(failures ? 1 : 0);
 }
 
 // ---- half 2: a live panel and a real browser -------------------------------------------------------------------

@@ -330,7 +330,15 @@ test("a spawn asked to use a dirty tree warns by name and starts there, and a st
   // A FRESH cut on the same project is unaffected: the refusal is about the tree, not about spawning.
   const fresh = await p.assistant.startSpawn({ project: "demo", kind: "research", prompt: "read the notes and report what the ladder does" }, { source: "assistant" });
   assert.ok(fresh?.id, "a plain SPAWN still cuts a tree of its own");
-  assert.equal(p.gw.posts.length, before + 3);
+  // THE COUNT, BY WHAT WAS POSTED RATHER THAN HOW MANY. A refused SPAWN now wakes its author with the remedy
+  // (queue row 1085), and that repair turn is a run of its own - the stale refusal above posts one once its 150 ms
+  // coalescing window closes, so the number of gateway posts is one more than the number of cuts. What this line
+  // measures is that the fresh cut posted ITS run, which is what "the refusal is about the tree" means here.
+  assert.ok(p.gw.posts.length >= before + 3, `the fresh cut posted a run: ${p.gw.posts.length} posts`);
+  assert.ok(
+    p.gw.posts.some((post) => String(post.input || "").includes("read the notes and report what the ladder does")),
+    "and its brief is the one the line wrote",
+  );
 });
 
 // ---------------------------------------------------------------------------------------------
