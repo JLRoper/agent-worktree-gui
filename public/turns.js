@@ -36,8 +36,9 @@
 //   CSS.escape                toggleTurn's console lookup and refreshTurnPeek's peek lookup.
 //   setScroll                 toggleTurn puts a turn it just opened at its newest line.
 //   turnLive, turnStateText   whether the head says running, and whether the peek shows the call in flight.
-//   turnTokensTitle           the words for the head's input and output figures, on its hover (app.js owns the
-//                             figures and the arrows; this file only asks what they are).
+//   turnTokensTitle           the words for the head's one token figure, on its hover: the context the turn added,
+//                             then the input, output and summed throughput it replaced (app.js owns the figure and
+//                             the arithmetic; this file only asks what they are).
 //   wtTurnFold                the fold book (public/core/turn-fold.js).
 //   renderConversation        the two switches repaint the one card they changed, and the press hands it that card.
 //
