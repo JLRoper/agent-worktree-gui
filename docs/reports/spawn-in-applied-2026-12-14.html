@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1101 - a SPAWN IN that starts nothing no longer reads applied - 2026-12-14</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1101 - a SPAWN IN that starts nothing no longer reads applied</h1>
+<p class="sub">agent-worktree-gui. Measured against main <code>d48581f3</code> (package.json 2.23.4) and the live panel on 2026-12-14, in the turnover tree <code>20261214_1712_ASSISTANT-3_spawnReadsAppliedAuditCutsNoJobSoNothing</code>. This page is frozen at the version it measured: the tree it was written in was 0 commits ahead and 0 behind <code>origin/main</code> when it started.</p>
+
+<div class="cards">
+  <div class="card"><b>3</b><span>SPAWN IN lines into one tree, all three recorded <code>applied</code></span></div>
+  <div class="card"><b>0</b><span>runs created by those three lines</span></div>
+  <div class="card"><b>1</b><span>job ever in that tree: <code>efa3f9d3</code>, ended 20:52</span></div>
+  <div class="card"><b>10</b><span>tests in the new file, green on the branch</span></div>
+  <div class="card"><b>5</b><span>of them red on the tree before the fix</span></div>
+</div>
+
+<h2>What was recorded</h2>
+<p>The live panel's own store, <code>state/command-audit.json</code>, held three entries against row 1097 in tree <code>20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion</code>. All three read <code>applied</code>, and none of them named a job:</p>
+<pre>58a6fc474224b2711e17  21:49:54.196Z  state=applied  jobId field absent
+  showed: job efa3f9d3 runs in C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion
+
+e36f61bd8ed92a76c606  21:56:36.992Z  state=applied  jobId field absent
+  showed: job efa3f9d3 runs in C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion</pre>
+<p>Job <code>efa3f9d3</code> is the tree's one run: it started at 20:46:11 and ended at 20:52:02, an hour before the first line was written. The panel's journal for the same minutes says what actually happened:</p>
+<pre>21:49:54.331Z  spawn-lines   turn c3dca199: 2 SPAWN lines read - 2 parsed, 0 unparsed
+21:49:55.154Z  spawn-failed  SPAWN IN ... (line 1373 chars): ... this tree is recorded as a turnover tree, but the
+                             SPAWN says `KIND implementation` - a tree that already stands keeps the kind it was cut
+                             with. Change the line to `KIND turnover`, or cut a new tree for the implementation work
+21:56:36.992Z  (audit entry written)
+21:56:37.236Z  spawn-lines   turn d4245d58: 1 SPAWN line read - 1 parsed, 0 unparsed
+21:56:37.890Z  spawn-failed  SPAWN IN ... (line 1417 chars): ... the same KIND refusal, at more length</pre>
+<p>So the lines were refused, by name, with a remedy - and the audit's word for them was still success, because nothing joined the two records.</p>
+
+<h2>The grammar is not the fault</h2>
+<p>The reader measured five shapes through the harvest's own reader, <code>lib/spawn-line.js readSpawnLine</code>. All five parse. Only the IN-first form loses the task id, which is a field, not a refusal. This run re-read the same five on main <code>d48581f3</code>:</p>
+<table>
+  <tr><th>shape</th><th>parses</th><th>kind</th><th>taskId</th><th>rowId</th></tr>
+  <tr><td><code>SPAWN IN &lt;tree&gt; KIND implementation #1097 | ...</code></td><td class="ok">yes</td><td>implementation</td><td class="bad">null</td><td>null</td></tr>
+  <tr><td><code>SPAWN KIND implementation #1097 IN &lt;tree&gt; | ...</code></td><td class="ok">yes</td><td>implementation</td><td class="ok">1097</td><td>null</td></tr>
+  <tr><td><code>SPAWN IN &lt;tree&gt; | ...</code> (no kind)</td><td class="ok">yes</td><td>null</td><td>null</td><td>null</td></tr>
+  <tr><td><code>SPAWN KIND implementation IN &lt;tree&gt; | ...</code> (no id)</td><td class="ok">yes</td><td>implementation</td><td>null</td><td>null</td></tr>
+  <tr><td><code>SPAWN KIND implementation ROW 1097 IN &lt;tree&gt; | ...</code></td><td class="ok">yes</td><td>implementation</td><td>null</td><td class="ok">1097</td></tr>
+</table>
+<p class="muted">No grammar line changed in this landing.</p>
+
+<h2>Why applied was reachable</h2>
+<p>Two facts, in this order:</p>
+<ul>
+  <li><b>The reconciliation accepted any job with that cwd.</b> <code>lib/assistant/command-audit.js</code> <code>reconcileSpawn</code> answered <code>applied</code> on <code>jobs.find((j) =&gt; jobPath(j) === target)</code>: no clock, so a run that ended an hour earlier counted; and no id on the answer, so the entry could not be read back to check.</li>
+  <li><b>The refusal the line actually met was not a refusal kind.</b> <code>lib/features/spawn.js</code> threw a bare <code>Error</code> for a KIND the standing tree was not cut with, so the harvest journalled it <code>spawn-failed</code>, and <code>refusalFor</code> excludes <code>spawn-failed</code> on purpose (a failed cut is MISSING, not refused). The entry then fell through to the job read above.</li>
+</ul>
+<div class="note warnbox">
+  <p>The live-run guards at <code>lib/assistant/apply.js:1696</code> and <code>lib/assistant.js:8036</code> were not it: that row's run had finished, so nothing was held. Nothing in this landing touches them.</p>
+</div>
+
+<h2>The two rules this landing buys</h2>
+<h3>1. Applied names the job it made</h3>
+<p><code>reconcileSpawn</code> now requires the job to be THIS line's: a job on the line's own turn, or a job that started at or after the entry (<code>jobAfter</code>), and one with an id. The answer carries it (<code>jobId</code>), or the ask-mode card that holds the line (<code>cardId</code>). <code>reconcileEntry</code> refuses to return <code>applied</code> for a SPAWN-family line that names neither, so the word cannot be printed for a line nothing exists behind. The store keeps both fields (<code>lib/assistant/command-audit.js:137</code>), and both reconcile patches write them (<code>lib/assistant/apply.js:424</code>, <code>:546</code>).</p>
+<h3>2. A SPAWN IN that starts nothing refuses in words</h3>
+<p>When a SPAWN IN produces no run and no card, the panel used to leave a silent <code>spawn-no-run</code> and let the audit guess. It now writes a refusal that names the tree, the thread it carries and the run on that thread, from <code>lib/spawn-in-hold.js</code>, read by both doors so the journal and the audit cannot word one tree two ways: the harvest (<code>lib/assistant/apply.js:1534</code>) and the reconciliation (<code>lib/assistant/command-audit.js:424</code>). A tree with a live run is named as held, with that run's id and status.</p>
+<h3>The refusal that stopped the measured lines is now recorded as one</h3>
+<p><code>lib/features/spawn.js:395</code> gives the KIND mismatch the code <code>kind-tree</code>, which is on <code>lib/cut-refusal.js</code>'s <code>POLICY_REFUSAL_CODES</code>: the journal line becomes <code>spawn-refused</code> with the reason and the remedy, the refusal card is raised, and the audit entry records the sentence that stopped it instead of falling through to a job read.</p>
+
+<h2>Before and after, same probe, same stores</h2>
+<p>One probe script, run twice: once in a <code>git archive origin/main</code> of <code>d48581f3</code>, and once in this tree after the fix. The job store in both runs holds exactly the one run the live panel held, <code>efa3f9d3</code>, ended 20:52.</p>
+<table>
+  <tr><th>read</th><th>main d48581f3</th><th>this branch</th></tr>
+  <tr><td>reconcile one SPAWN IN entry at 21:59:28 against that store</td><td class="bad">state=applied, jobId absent, showed "job efa3f9d3 runs in ..."</td><td class="ok">state=refused, jobId null, names the thread and efa3f9d3</td></tr>
+  <tr><td>harvest a SPAWN IN whose spawner returns no run</td><td class="bad">audit state=applied, jobId absent; journal <code>spawn-no-run</code></td><td class="ok">audit state=refused, jobId null; journal <code>spawn-refused</code> with the sentence</td></tr>
+  <tr><td>the five grammar shapes</td><td>all parse, IN-first loses taskId</td><td class="ok">all parse, IN-first loses taskId (unchanged)</td></tr>
+</table>
+
+<h2>The tests</h2>
+<p><code>test/spawn-in-applied.test.js</code>, 10 cases: the five measured shapes as grammar regressions, an applied entry naming its job, the stale job refused with the thread named, a live holder named, a panel refusal winning over the thread sentence, a fresh-cut entry not applied on an old job, the hold helper's null case, the harvest refusing in words, the harvest applying with a job id, and the KIND refusal recorded as <code>spawn-refused</code> with its remedy.</p>
+<p>Run in this tree before the fix (the tree was level with <code>origin/main</code> <code>d48581f3</code>): <span class="bad">5 of the 9 cases present then failed</span>. After the fix: <span class="ok">10 of 10 pass</span>. The red proof that uses no file from this branch at all is the probe table above: the archived main records the line <code>applied</code> against a run that ended an hour earlier.</p>
+
+<h2>What this row does not do</h2>
+<p>It adds no wake path. The sentence a refused SPAWN IN now carries is delivered by the wake that row #1100 owns; this landing only stops the false success and puts the sentence in the record.</p>
+
+<footer>Written 2026-12-14 in <code>20261214_1712_ASSISTANT-3_spawnReadsAppliedAuditCutsNoJobSoNothing</code>, against main <code>d48581f3</code> (2.23.4). Evidence: <code>state/command-audit.json</code> and <code>state/assistant.json</code> journal as they stood after 21:59Z on 2026-12-14, plus the two probe runs named above.</footer>
+
+</main>
+</body>
+</html>
