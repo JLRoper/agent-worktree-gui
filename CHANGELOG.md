@@ -4,16 +4,51 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.23.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.23.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1059 releases from v0.1.0 (2026-10-20) to v2.23.5 (2026-12-14), 3681 commits between the tags. Every release is anchored by an
+1061 releases from v0.1.0 (2026-10-20) to v2.23.7 (2026-12-14), 3690 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.23.7 — 2026-12-14 · 4 commits
+
+[`05153ce`](https://github.com/JLRoper/agent-worktree-gui/commit/05153cea9004116069ce15d1dea590c4f8f590e0) · [compare v2.23.6...v2.23.7](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.6...v2.23.7)
+
+### Fixed
+
+- fix(cost): a cache read at its own rate, and no session total at the model on screen ([`fc1696c`](https://github.com/JLRoper/agent-worktree-gui/commit/fc1696c377b0d19876cae1e20301e58920adf38b))
+
+### Docs & tests
+
+- docs: render the changelog - 1060 releases ([`e2ee768`](https://github.com/JLRoper/agent-worktree-gui/commit/e2ee7686c7f05896cf4b3b1fe4a32983e958d62b))
+- docs(reports): the numbers the cache-read rate and the model pick moved ([`3391dd6`](https://github.com/JLRoper/agent-worktree-gui/commit/3391dd60b8eb3d5bdd8e29cd21c409509f534303))
+
+### Other
+
+- chore: 2.23.7 - the version this landing carries ([`05153ce`](https://github.com/JLRoper/agent-worktree-gui/commit/05153cea9004116069ce15d1dea590c4f8f590e0))
+
+## v2.23.6 — 2026-12-14 · 5 commits
+
+[`37f7ffd`](https://github.com/JLRoper/agent-worktree-gui/commit/37f7ffd560f4bc9c0c2074feb22788f55bb87e43) · [compare v2.23.5...v2.23.6](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.5...v2.23.6)
+
+### Fixed
+
+- fix(turns): the head draws the context a turn added, not the summed read ([`3f91552`](https://github.com/JLRoper/agent-worktree-gui/commit/3f9155270f1510dcc5ad9a773d877cc406caa577))
+
+### Docs & tests
+
+- test(spawn): name the measured tree without this machine's drive letter ([`106d89a`](https://github.com/JLRoper/agent-worktree-gui/commit/106d89adf78eb6930a8afa6f99c0dbe8db55188d))
+- docs(reports): say which of the measured entries the store still held ([`e1fc7ff`](https://github.com/JLRoper/agent-worktree-gui/commit/e1fc7ff023a0dfcd9723a4f08d2817846655234e))
+- docs: render the changelog - 1059 releases ([`dfeb7d3`](https://github.com/JLRoper/agent-worktree-gui/commit/dfeb7d323e14cb6a5587db88ae319ed63c600623))
+
+### Other
+
+- chore: 2.23.6 - the version this landing carries ([`37f7ffd`](https://github.com/JLRoper/agent-worktree-gui/commit/37f7ffd560f4bc9c0c2074feb22788f55bb87e43))
 
 ## v2.23.5 — 2026-12-14 · 4 commits
 
