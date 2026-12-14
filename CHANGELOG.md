@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.22.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.22.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1048 releases from v0.1.0 (2026-10-20) to v2.22.9 (2026-12-14), 3641 commits between the tags. Every release is anchored by an
+1049 releases from v0.1.0 (2026-10-20) to v2.22.10 (2026-12-14), 3643 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.22.10 — 2026-12-14 · 2 commits
+
+[`effad21`](https://github.com/JLRoper/agent-worktree-gui/commit/effad2132a85c1450143782fd01873982f477bb8) · [compare v2.22.9...v2.22.10](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.9...v2.22.10)
+
+### Fixed
+
+- fix(assistant): one settle writes one alert card, never two ([`effad21`](https://github.com/JLRoper/agent-worktree-gui/commit/effad2132a85c1450143782fd01873982f477bb8))
+
+### Docs & tests
+
+- docs: render the changelog - 1048 releases ([`cbc0d0b`](https://github.com/JLRoper/agent-worktree-gui/commit/cbc0d0b6cd73e140f45b8359c430ffdf4537d8ee))
 
 ## v2.22.9 — 2026-12-14 · 3 commits
 
