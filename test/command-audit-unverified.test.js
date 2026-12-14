@@ -138,7 +138,7 @@ test("a reconcile whose reader throws records unverified, raises no card, and is
   // took, where the tree was known and the list read failed.
   p.assistant.commandAuditReads = () => ({
     journal: () => [],
-    jobs: () => [{ cwd: "C:/trees/one", origin: { turnId: turn } }],
+    jobs: () => [{ cwd: "demo/.worktrees/one", origin: { turnId: turn } }],
     todos: () => {
       throw new ReferenceError("spawn is not defined");
     },
@@ -158,7 +158,7 @@ test("a reconcile whose reader throws records unverified, raises no card, and is
   // the old tree left it MISSING and never looked at it again.
   p.assistant.commandAuditReads = () => ({
     journal: () => [],
-    jobs: () => [{ cwd: "C:/trees/one", origin: { turnId: turn } }],
+    jobs: () => [{ cwd: "demo/.worktrees/one", origin: { turnId: turn } }],
     todos: (where) => ({ key: String(where), items: [{ id: 9, text: "run the gate", status: "open", at: nowIso() }] }),
   });
   const second = p.assistant.reconcileCommandAudit({ id: turn });
@@ -171,7 +171,7 @@ test("a TODO line that names a SPAWN index and no tree no longer throws", () => 
   const entry = todoEntry("turn-index", { baseline: { todoIds: [] }, at: new Date(at).toISOString() });
   const out = reconcileEntry(entry, {
     journal: () => [],
-    jobs: () => [{ cwd: "C:/trees/one", origin: { turnId: "turn-index" } }],
+    jobs: () => [{ cwd: "demo/.worktrees/one", origin: { turnId: "turn-index" } }],
     todos: (where) => ({ key: String(where), items: [{ id: 9, text: "run the gate", status: "open", at: new Date(at + 500).toISOString() }] }),
   });
   assert.equal(out.state, "applied", "the tree is resolved from the SPAWN above and the item is found: " + out.showed);
@@ -218,7 +218,7 @@ test("an unverified TODO wakes nobody and is not listed as not carried out", asy
   p.assistant.commandAudit.journal(todoEntry(turn));
   p.assistant.commandAuditReads = () => ({
     journal: () => [],
-    jobs: () => [{ cwd: "C:/trees/one", origin: { turnId: turn } }],
+    jobs: () => [{ cwd: "demo/.worktrees/one", origin: { turnId: turn } }],
     todos: () => {
       throw new TypeError("todos store is not readable");
     },
