@@ -2095,40 +2095,91 @@ function waitNote(j) {
   return bits.length ? bits.join(" · ") : "held for a free run slot";
 }
 
-// The turn head's two figures are INPUT and OUTPUT, each under the arrow that says which (queue row 1099). It used
-// to print one `1.97M tok` total, which named neither: `total_tokens` is exactly input plus output on the wire
-// (measured on run_3dc8a3baf48e45c3be2889ff870c6a2b: 664,497 in, 1,612 out, 666,109 total), so the pair says the
-// same thing and one thing more - how little a long turn writes. Three significant figures each (fmtTok), no "tok"
-// anywhere: the arrows are the unit, and the chip grows a few characters rather than doubling.
+// THE TURN HEAD'S ONE TOKEN FIGURE (queue row 1104): how much THIS turn ADDED to the session's context, drawn
+// against the model's window - `+104k/1.05M`.
 //
-// A figure the wire did not carry is NOT drawn, and `null` is not zero: lib/jobs.js copies `input_tokens ?? null`,
-// and Number(null) is 0, so a null that reached fmtTok would print a confident "0". A turn with no usage at all
-// keeps status and duration alone, exactly as it did before this change.
+// What it replaces, and why: the head drew input and output under two arrows (queue row 1099), and those are the SUM
+// of every model call's whole prompt in the turn. A seven-call turn at ~149k a call reads ~1M while the session's
+// own context counter moved about 100k, because every call re-reads the transcript and 95 to 99.8% of that read
+// came from the prompt cache (gateway lines `in=110347 cache=105856/110347` and `in=335087 cache=334464/335087`).
+// A sum of reads is a bill; the reader asked for the one number that says how full the window got, so the head
+// draws the growth and the bill moves to the hover.
+//
+// The growth is the prompt of the turn's LAST model call minus its FIRST: the first prompt is the context the turn
+// inherited, so the difference is what it put in. A turn that COMPACTS falls, and the head draws the negative
+// (lib/token-cache-report.js `contextGrowth` never clamps it); a single call has no span, so its own prompt is the
+// growth. A turn whose calls are not in the log carries no delta at all, and then the head shows status and
+// duration alone - a wrong figure on a turn line is worse than a missing one. Nothing is lost when the arrows
+// leave the line: the hover still names input, output and the summed throughput.
 function tokenFigure(value) {
   if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
 
-function turnTokens(turn) {
-  const input = tokenFigure(turn?.tokens?.input);
-  const output = tokenFigure(turn?.tokens?.output);
-  const parts = [];
-  if (input !== null) parts.push(`\u2191${fmtTok(input)}`);
-  if (output !== null) parts.push(`\u2193${fmtTok(output)}`);
-  return parts.length ? ` \u00b7 ${parts.join(" ")}` : "";
+// The model's window the way a person says it: 1,048,576 tokens is "1.05M". ROUNDED, not truncated - fmtTok cuts
+// at its third figure because a count that only grows must never appear to fall, and a ceiling is not a count.
+function fmtWindow(n) {
+  const v = tokenFigure(n);
+  if (v === null || v <= 0) return "";
+  if (v < 1e3) return String(Math.round(v));
+  const unit = v >= 1e9 ? [1e9, "B"] : v >= 1e6 ? [1e6, "M"] : [1e3, "k"];
+  const digits = v / unit[0];
+  const places = digits >= 100 ? 0 : digits >= 10 ? 1 : 2;
+  const text = (Math.round(digits * 10 ** places) / 10 ** places)
+    .toFixed(places)
+    .replace(/\.0+$/, "")
+    .replace(/(\.\d*?)0+$/, "$1")
+    .replace(/\.$/, "");
+  return `${text}${unit[1]}`;
 }
 
-// What the two figures ARE, for the head's hover: the exact counts, because the head rounds to three figures, and
-// the words, because an arrow alone is a direction with no subject. One figure on the wire names only itself.
+// The growth with its direction in front: "+104k", "-600k", "0". The sign IS the figure (a compaction is the case
+// the reader must be able to see), so it is written here rather than left to a formatter that might drop it.
+function signedTok(n) {
+  const v = tokenFigure(n);
+  if (v === null) return "";
+  if (v > 0) return `+${fmtTok(v)}`;
+  if (v < 0) return `-${fmtTok(-v)}`;
+  return "0";
+}
+
+function turnTokens(turn) {
+  const delta = tokenFigure(turn?.contextGrowth?.delta);
+  if (delta === null) return "";
+  const window = fmtWindow(turn?.contextGrowth?.window);
+  return ` \u00b7 ${signedTok(delta)}${window ? `/${window}` : ""}`;
+}
+
+// Everything the head no longer draws, on its hover: the growth in words (its window, the first and last prompt, the
+// call count) and then the throughput the arrows used to carry - input read, output written, and the sum of every
+// call's prompt. Every figure is in full, because the head rounds to three.
 function turnTokensTitle(turn) {
   const group = (n) => Math.round(n).toLocaleString("en-US");
+  const growth = turn?.contextGrowth || null;
+  const delta = tokenFigure(growth?.delta);
   const input = tokenFigure(turn?.tokens?.input);
   const output = tokenFigure(turn?.tokens?.output);
+  const total = tokenFigure(turn?.tokens?.total);
   const parts = [];
+  if (delta !== null) {
+    const window = tokenFigure(growth?.window);
+    const calls = tokenFigure(growth?.calls);
+    const first = tokenFigure(growth?.first);
+    const last = tokenFigure(growth?.last);
+    const span =
+      growth?.single === true || calls === 1
+        ? `one model call, its prompt ${group(first)} tokens`
+        : `${group(calls)} model calls, first prompt ${group(first)} tokens, last ${group(last)}`;
+    parts.push(
+      `context ${delta < 0 ? "fell" : "grew"} ${group(Math.abs(delta))} tokens this turn (${span})` +
+        `${window !== null ? ` of the ${group(window)} token window` : ""}`,
+    );
+  }
   if (input !== null) parts.push(`\u2191 ${group(input)} input tokens read`);
   if (output !== null) parts.push(`\u2193 ${group(output)} output tokens written`);
-  return parts.join(", ");
+  if (total !== null) parts.push(`${group(total)} tokens through the turn, every call's prompt summed`);
+  return parts.join("; ");
 }
 
 // The turn head's state words, in ONE place: the head draws them and the one-second ticker rewrites them,
