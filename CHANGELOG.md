@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.23.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.23.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1058 releases from v0.1.0 (2026-10-20) to v2.23.4 (2026-12-14), 3677 commits between the tags. Every release is anchored by an
+1059 releases from v0.1.0 (2026-10-20) to v2.23.5 (2026-12-14), 3681 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.23.5 — 2026-12-14 · 4 commits
+
+[`ab55862`](https://github.com/JLRoper/agent-worktree-gui/commit/ab55862744bedee7716adf09915d8a38c9f6eebc) · [compare v2.23.4...v2.23.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.4...v2.23.5)
+
+### Fixed
+
+- fix(spawn): applied names the job it made, and a SPAWN IN that starts nothing refuses in words ([`3aa095a`](https://github.com/JLRoper/agent-worktree-gui/commit/3aa095a110eff45a6dd4aaf84e4143d913ec45da))
+
+### Docs & tests
+
+- docs(reports): name the merge the numbers were re-measured on ([`631d59e`](https://github.com/JLRoper/agent-worktree-gui/commit/631d59ed4d8dc4549da005385571078b41299146))
+- docs: render the changelog - 1058 releases ([`d48581f`](https://github.com/JLRoper/agent-worktree-gui/commit/d48581f3b8f868127ee88631e6397e0a9c5cb9c2))
+
+### Other
+
+- chore: 2.23.5 - the version this landing carries ([`ab55862`](https://github.com/JLRoper/agent-worktree-gui/commit/ab55862744bedee7716adf09915d8a38c9f6eebc))
 
 ## v2.23.4 — 2026-12-14 · 5 commits
 
