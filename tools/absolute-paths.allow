@@ -306,3 +306,4 @@ docs/reports/spawn-refusals-corpus-2026-12-09.json | 26 | record: the same corpu
 docs/reports/spawn-refusals-2.17.2.html | 1 | record: the page quotes the checkout it was measured in, which is the evidence the page preserves
 docs/reports/spawn-form-matrix-2026-12-09.html | 61 | measurement record: every refusal sentence and every parsed spec is quoted verbatim from the pre-flight, and those sentences name the absolute tree paths they measured
 docs/reports/spawn-form-suite-2.20.0.html | 2 | record: the page quotes the probe's own refusal sentence and the standing tree it measured, both naming the temp directory that run used, and the page is the frozen record of that run
+docs/reports/two-question-clarify-card-2026-12-14.html | 1 | record: the page cites the job store it measured (the two prompts and the answer, to the millisecond), and that store is a file outside the checkout, so the path is the evidence
