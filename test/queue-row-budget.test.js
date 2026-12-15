@@ -31,7 +31,7 @@ import { Assistant, parseActions } from "../lib/assistant.js";
 import { createSpawn } from "../lib/features/spawn.js";
 import { ParentBook } from "../lib/parents.js";
 import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
-import { budgetSeconds, DEFAULT_RUN_BUDGET_SECONDS } from "../lib/run-budget.js";
+import { budgetSeconds, budgetSecondsForKind, DEFAULT_RUN_BUDGET_SECONDS, RUN_BUDGET_BY_KIND } from "../lib/run-budget.js";
 
 // lib/jobs.js reads the Hermes store for a card's title and stats; keep it out of the reader's own state.
 process.env.HERMES_HOME = mkdtempSync(path.join(os.tmpdir(), "wtgui-budget-home-"));
@@ -95,7 +95,15 @@ async function panel(t) {
   const r = repo(dir);
   const project = { name: "demo", path: r.tree, mainBranch: "main", remote: null, turnoverBranches: [], turnoverPolicy: "free" };
   const rows = [];
-  const config = { jobsFile: path.join(dir, "logs", "jobs.json"), apiServer: { url: gw.url, key: "stub" }, defaultCwd: dir };
+  const config = {
+    jobsFile: path.join(dir, "logs", "jobs.json"),
+    apiServer: { url: gw.url, key: "stub" },
+    defaultCwd: dir,
+    // THE TREE IS STATED STILL (queue row 1116): this fixture cuts its tree and writes its seed files from the test
+    // process a moment before the sweep, so the reaper's own tree read would see exactly the fresh writes a working run
+    // makes. The subject here is the BUDGET the reap judges, so the tree half is answered rather than read.
+    treeLivenessFor: () => ({ live: [], fresh: null }),
+  };
   const getProjects = () => [project];
   const jobs = new Jobs({ config, onEvent: () => {}, onLog: () => {} });
   const parents = new ParentBook({ file: path.join(dir, "logs", "parents.json"), onLog: () => {} });
@@ -199,8 +207,14 @@ test("a row that names no budget takes the panel default and sends no run_budget
   );
   assert.ok(job?.id, "the cut started a run");
   assert.equal(job.budget, null, "the job records no budget at all, so absence stays absence");
-  assert.equal(p.jobs.budgetSecondsFor(job), DEFAULT_RUN_BUDGET_SECONDS, "and the panel's 1800s default is what the reap uses");
-  assert.equal(DEFAULT_RUN_BUDGET_SECONDS, p.jobs.stallBudgetSeconds, "which is the panel's own setting, unchanged");
+  // SIZE BY KIND (queue row 1116): a RESEARCH row that states no budget reads its kind's default (5400), not the
+  // panel's 1800 - the global number stays the one a card with no kind at all is judged by. This is the same
+  // `budgetSecondsFor` the reap uses, so the sentence and the chip quote the kind's number too.
+  assert.equal(RUN_BUDGET_BY_KIND.research, 5400, "a research row is not a thirty-minute job either");
+  assert.equal(p.jobs.budgetSecondsFor(job), RUN_BUDGET_BY_KIND.research, "the research kind's own default is what the reap uses");
+  assert.equal(budgetSecondsForKind("research", p.jobs.stallBudgetSeconds), 5400, "read through the one table");
+  assert.equal(p.jobs.runKindFor(job), "research", "and the kind came from the tree's own record, not a guess");
+  assert.equal(DEFAULT_RUN_BUDGET_SECONDS, p.jobs.stallBudgetSeconds, "while the panel's own setting is unchanged");
   const body = JSON.parse(p.gw.posts.at(-1)?.body || "{}");
   assert.equal(body.run_budget, undefined, "no run_budget is sent for a row that names none");
 });

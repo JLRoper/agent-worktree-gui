@@ -61,6 +61,10 @@ async function panel(t, { card = {} } = {}) {
       apiServer: { url: "http://gateway.test", key: "test-key" },
       jobMaxRuntimeSeconds: 7200,
       defaultCwd: dir,
+      // THE TREE IS STATED STILL (queue row 1116): every case here writes its files from the test process seconds
+      // before the sweep, which is exactly the fresh write a WORKING run leaves. The subject is the salvage, so the
+      // tree half of the reaper's question is answered instead of read.
+      treeLivenessFor: () => ({ live: [], fresh: null }),
     },
     onEvent: () => {},
     onLog: (m) => logs.push(String(m)),
