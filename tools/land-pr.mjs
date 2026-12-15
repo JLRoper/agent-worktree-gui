@@ -39,6 +39,16 @@
 // not above it, the number is moved on the branch's own tip, pushed, and the PR is read again. The release tag then
 // names the commit that first declares the number, which is the one the merge re-creates from that push.
 //
+// A SALVAGE COMMIT IS FOLDED, NEVER LANDED. The panel commits a reaped run's uncommitted files as
+// `wip: row <id> salvaged from run <run>` (lib/jobs.js). Landed by a rebase, that machine subject reaches the base
+// as its own commit and tools/changelog.mjs lists it under "### Other" - which is how five of them were published
+// by v2.26.0. So before the merge, the branch's own commits are read; each salvage commit is folded into the
+// commit that follows it (the successor's tree already carries the salvaged files, so the fold preserves every
+// tree byte for byte), the branch is rewritten locally and force-pushed with a lease, and the land log names each
+// fold. A salvage commit with no successor, a salvage merge commit, or a landing run from a tree that is not the
+// PR's branch falls back to `--squash --admin`, which collapses the branch to one commit so no salvage subject
+// reaches the base either way. The renderer's own predicate is the second net for a landing by hand.
+//
 // The render itself stays in tools/land.mjs - the incremental path, the one-file commit, the docs-only push and
 // the proof are already there, and a second implementation would drift from it. This tool's own output is the
 // landing's record: the merge commit, the tip the checkout moved to, and the release count the check printed.
@@ -48,6 +58,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { repoRoot } from "./release-history.mjs";
+import { isSalvageSubject } from "./changelog-scope.mjs";
 import { moveReleaseTag } from "./release-tag.mjs";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 
@@ -265,6 +276,155 @@ export function verifyMergedTree({ mergedTree, tipTree, expectedTree, tipCommit,
       (expectedTree ? ` nor the merge of ${base} and it (${short(expectedTree)})` : "") +
       ` - the landing dropped or changed content, so it cannot be reported as finished`,
   };
+}
+
+// ---------- the salvage fold ----------
+
+// The fold, as a decision over the branch's own commits (oldest first, each {sha, parents, subject}). Consecutive
+// salvage commits group together and are folded into the first commit that is not one: that successor's tree
+// already carries the salvaged files, so dropping them changes no tree and leaves the successor's own message as
+// the one record of the work. `alone` is a salvage commit with nothing after it, `merges` one that is a merge:
+// neither can be folded by dropping, and the landing squashes the branch to one commit instead.
+export function salvageFoldPlan(commits = []) {
+  const folds = [];
+  const alone = [];
+  const merges = [];
+  let group = [];
+  for (const c of commits) {
+    if (isSalvageSubject(c.subject)) {
+      if ((c.parents || []).length > 1) {
+        merges.push(c);
+        continue;
+      }
+      group.push(c);
+      continue;
+    }
+    if (group.length) {
+      folds.push({ commits: group, into: c });
+      group = [];
+    }
+  }
+  if (group.length) alone.push(...group);
+  return { folds, alone, merges };
+}
+
+// The one sentence a landing prints for a fold plan: what it will fold, into what, by short sha and subject. The
+// same sentence serves `--check` (with "would fold") and the real landing (with "folded"), so a reader of either
+// reads the same facts.
+export function foldSentence(folds) {
+  const one = (f) => {
+    const from = f.commits.map((c) => `${short(c.sha)} "${c.subject}"`).join(", ");
+    return `${from} into ${short(f.into.sha)} "${f.into.subject}"`;
+  };
+  return folds.map(one).join("; ");
+}
+
+// One commit object with its parent lines replaced and every other byte kept: the tree, the author, the committer
+// and the message are what make the commit the same change, so a fold moves only the parent links. The parent
+// lines sit directly after the tree line in the object git writes; they are inserted there so the header keeps its
+// order even when the commit carries a signature.
+export function rewriteParents(raw, newParents = []) {
+  const lines = String(raw || "").split("\n");
+  const kept = [];
+  let wrote = false;
+  for (const line of lines) {
+    if (line.startsWith("parent ")) continue;
+    kept.push(line);
+    if (!wrote && line.startsWith("tree ")) {
+      for (const p of newParents) kept.push(`parent ${p}`);
+      wrote = true;
+    }
+  }
+  return kept.join("\n");
+}
+
+// The branch's own commits, oldest first, with the parents the rewrite needs: one `git log` over the range the
+// landing is about to merge. A commit this clone is missing is not read here at all - the range is the tip's own.
+function branchCommits(root, from, tip) {
+  const raw = git(root, ["log", "--reverse", "--topo-order", "--format=%H%x1f%P%x1f%s", `${from}..${tip}`]);
+  return String(raw || "")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [sha = "", parents = "", subject = ""] = line.split("\x1f");
+      return { sha: sha.trim(), parents: parents.trim() ? parents.trim().split(/\s+/) : [], subject: subject.trim() };
+    })
+    .filter((c) => c.sha);
+}
+
+// `git hash-object -t commit -w --stdin` with the rewritten object on stdin: the one way to write a commit whose
+// every byte but the parent lines is the original's.
+function writeCommitObject(root, text) {
+  const out = execFileSync("git", ["-C", root, "hash-object", "-t", "commit", "-w", "--stdin"], {
+    encoding: "utf8",
+    input: text,
+    stdio: ["pipe", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  return String(out || "").trim();
+}
+
+// The rewrite itself: every non-salvage commit is re-created with its parent remapped, every salvage commit is
+// collapsed onto its own (mapped) parent, and the branch is moved and force-pushed with a lease so a branch that
+// moved under the landing is refused rather than overwritten. The tip's tree is proved equal before anything is
+// written, because that is the property the fold exists to keep: no content moves, only one commit stops existing.
+function foldSalvage({ root, baseRef, tipCommit, branch, remote, folds }) {
+  const dirty = (gitOk(root, ["status", "--porcelain", "-uno"]) || "").split("\n").filter(Boolean);
+  if (dirty.length) {
+    return {
+      ok: false,
+      error: `this tree carries ${dirty.length} tracked change${dirty.length === 1 ? "" : "s"} (${dirty.slice(0, 3).join("; ")}), so a rewritten branch would carry somebody else's work`,
+    };
+  }
+  const salvage = new Set(folds.flatMap((f) => f.commits.map((c) => c.sha)));
+  const map = new Map();
+  try {
+    for (const c of branchCommits(root, baseRef, tipCommit)) {
+      if (salvage.has(c.sha)) {
+        // A dropped commit attaches its children to the mapped first parent. salvageFoldPlan refuses a merge, so
+        // there is exactly one parent to follow here.
+        map.set(c.sha, map.get(c.parents[0]) || c.parents[0]);
+        continue;
+      }
+      const parents = c.parents.map((p) => map.get(p) || p);
+      const raw = git(root, ["cat-file", "commit", c.sha]);
+      map.set(c.sha, writeCommitObject(root, rewriteParents(raw, parents)));
+    }
+  } catch (e) {
+    return { ok: false, error: `the branch could not be rewritten - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}` };
+  }
+  const newTip = map.get(tipCommit);
+  if (!newTip) return { ok: false, error: `the branch tip ${short(tipCommit)} was not in the range ${baseRef}..${tipCommit}, so nothing could be folded` };
+  const newTree = gitOk(root, ["rev-parse", `${newTip}^{tree}`]);
+  const oldTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
+  if (!newTree || newTree !== oldTree) {
+    return { ok: false, error: `the rewritten tip ${short(newTip)} carries tree ${short(newTree)}, not the branch's ${short(oldTree)} - the fold would change content, so it is refused` };
+  }
+  try {
+    git(root, ["update-ref", `refs/heads/${branch}`, newTip, tipCommit]);
+  } catch (e) {
+    return { ok: false, error: `the branch could not be moved to the folded tip - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}` };
+  }
+  try {
+    git(root, ["push", `--force-with-lease=refs/heads/${branch}:${tipCommit}`, remote, `refs/heads/${branch}:refs/heads/${branch}`]);
+  } catch (e) {
+    // The local ref moves back so the tree is left exactly as it was found; the remote was never touched.
+    try {
+      git(root, ["update-ref", `refs/heads/${branch}`, tipCommit, newTip]);
+    } catch {
+      /* the rollback is a courtesy; the error below already says the push failed */
+    }
+    return {
+      ok: false,
+      error: `the fold is written locally but the push to ${remote} was refused (the local branch was moved back) - ${String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error")}`,
+    };
+  }
+  const there = (gitOk(root, ["ls-remote", remote, `refs/heads/${branch}`]) || "").split(/\s+/)[0] || "";
+  if (there !== newTip) {
+    return { ok: false, sha: newTip, error: `the push returned, but ${remote}/${branch} reads ${short(there) || "nothing"}, not ${short(newTip)}` };
+  }
+  return { ok: true, sha: newTip, before: tipCommit, tree: newTree };
 }
 
 // ---------- the number, re-checked at landing time ----------
@@ -495,6 +655,13 @@ export function trackedChanges(root) {
   return { count: lines.length, lines };
 }
 
+// The salvage fold this landing would make, read from the branch's own commits: `{folds, alone, merges}`. Pure over
+// the range, so `--check` can report it without writing anything.
+function readSalvagePlan(root, baseRef, tipCommit) {
+  if (!tipCommit) return { folds: [], alone: [], merges: [] };
+  return salvageFoldPlan(branchCommits(root, baseRef, tipCommit));
+}
+
 // ---------- the CLI ----------
 
 const USAGE = [
@@ -627,6 +794,8 @@ function main(argv) {
     baseRef,
   });
 
+  let salvage = readSalvagePlan(root, baseRef, tipCommit);
+
   if (opt.check) {
     const read = mergeRead(pr);
     console.log(
@@ -649,6 +818,17 @@ function main(argv) {
       console.log(`land-pr: ${bump.why} (--check writes nothing)`);
     } else if (bump.action === "unknown") {
       console.log(`land-pr: the number was not judged - ${bump.why}`);
+    }
+
+    // THE SALVAGE FOLD, reported but never written: `--check` reads the branch's own commits and says what the
+    // landing would do about a machine subject, so the repair is visible before anything is pushed.
+    if (salvage.folds.length) {
+      console.log(`land-pr: would fold ${foldSentence(salvage.folds)} so no salvage subject reaches ${base} (--check writes nothing)`);
+    } else if (salvage.alone.length || salvage.merges.length) {
+      const odd = salvage.alone.length ? salvage.alone[0] : salvage.merges[0];
+      console.log(
+        `land-pr: the salvage commit ${short(odd.sha)} ${salvage.alone.length ? "has nothing after it" : "is a merge"}, so it would be landed with --squash --admin rather than folded (--check writes nothing)`,
+      );
     }
 
     // THE RENDER, judged on the tree the landing renders in. This is the state a landing leaves behind, so it is the
@@ -734,7 +914,67 @@ function main(argv) {
     }
   }
 
+  // The bump move may have put a commit on top of the branch, so the range the fold reads is read again here:
+  // a salvage commit that was the tip is no longer one once the number has moved above it.
+  salvage = readSalvagePlan(root, baseRef, tipCommit);
+
   let mergedVia = null;
+  // THE SALVAGE FOLD. One commit of machine provenance must not land as its own commit: it is folded into the
+  // commit that follows it, on the branch, before the merge. The routes that cannot fold here all squash instead,
+  // which collapses the branch to one commit and keeps the subject off the base just the same: an explicit
+  // --squash route already does that, a salvage commit with no successor (or a salvage merge) cannot be dropped,
+  // and a landing run from a tree that is not the PR's branch cannot write and push the rewrite.
+  const useSquash = () => {
+    console.log(`land-pr: landing with --squash --admin instead, so the branch lands as one commit and no salvage subject reaches ${base}`);
+    opt.method = "squash";
+    plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+  };
+  if (salvage.folds.length || salvage.alone.length || salvage.merges.length) {
+    if (pr.merged) {
+      console.log(
+        `land-pr: PR #${pr.number} is already MERGED, so a salvage commit it carried cannot be folded out of ${base} - the changelog's own filter keeps it out of the release`,
+      );
+    } else if (opt.method === "squash") {
+      console.log(`land-pr: the squash route collapses the branch into one commit, so no salvage subject reaches ${base} - nothing to fold`);
+    } else if (salvage.alone.length || salvage.merges.length) {
+      const odd = salvage.alone.length ? salvage.alone[0] : salvage.merges[0];
+      console.log(
+        `land-pr: the salvage commit ${short(odd.sha)} ${salvage.alone.length ? "has nothing after it to be folded into" : "is a merge commit, so folding it would drop a parent"}`,
+      );
+      useSquash();
+    } else if (!pr.head || branchName !== pr.head) {
+      console.log(
+        `land-pr: this tree is on ${branchName || "a detached HEAD"}, not ${pr.head || "the PR's branch"}, so the fold cannot be written and pushed from here`,
+      );
+      useSquash();
+    } else {
+      const folded = foldSalvage({ root, baseRef, tipCommit, branch: pr.head, remote, folds: salvage.folds });
+      if (!folded.ok) {
+        console.error(`land-pr: refused - the salvage commit could not be folded - ${folded.error}`);
+        return 1;
+      }
+      console.log(`land-pr: folded ${foldSentence(salvage.folds)} (the tip's tree is unchanged at ${short(folded.tree)})`);
+      console.log(`land-pr: the branch ${pr.head} was rewritten ${short(folded.before)} -> ${short(folded.sha)} and force-pushed to ${remote}`);
+      // The head this run now lands is the folded tip - no re-read can be fresher, and the tree proof below reads
+      // the tree that tip carries.
+      tipCommit = folded.sha;
+      tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
+      try {
+        pr = ghView(gh, String(pr.number));
+      } catch (e) {
+        console.error(
+          `land-pr: the fold was pushed, but gh could not read the PR back - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}; nothing was merged`,
+        );
+        return 1;
+      }
+      plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+      if (plan.action === "refuse") {
+        console.error(`land-pr: the fold was pushed, but the landing stopped - ${plan.why}`);
+        return 1;
+      }
+    }
+  }
+
   if (plan.action === "merge") {
     if (opt.method === "squash") {
       // The route the landing prompt names. A squash has no refused-then-fallback shape: it is the mode the reader
