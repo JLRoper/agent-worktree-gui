@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.23.10 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.23.11 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1064 releases from v0.1.0 (2026-10-20) to v2.23.10 (2026-12-14), 3701 commits between the tags. Every release is anchored by an
+1065 releases from v0.1.0 (2026-10-20) to v2.23.11 (2026-12-14), 3705 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.23.11 — 2026-12-14 · 4 commits
+
+[`e23a4a6`](https://github.com/JLRoper/agent-worktree-gui/commit/e23a4a6cef54a2a3a0f148b641603e1647dd4901) · [compare v2.23.10...v2.23.11](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.10...v2.23.11)
+
+### Fixed
+
+- fix(steer): a run that repeats one tool call steers itself at the third repeat ([`94459d6`](https://github.com/JLRoper/agent-worktree-gui/commit/94459d63a9360f1fe2ddf6b7cbebe3b4f362ce19))
+
+### Docs & tests
+
+- docs: render the changelog - 1064 releases ([`aef3efe`](https://github.com/JLRoper/agent-worktree-gui/commit/aef3efe2f8366420f94d2788608b7bcf50059979))
+
+### Other
+
+- chore: allow the clarify double draw report's measured store path ([`7937104`](https://github.com/JLRoper/agent-worktree-gui/commit/79371043ebfc96129800a622b945801405f866e4))
+- chore: 2.23.11 - the version this landing carries ([`e23a4a6`](https://github.com/JLRoper/agent-worktree-gui/commit/e23a4a6cef54a2a3a0f148b641603e1647dd4901))
 
 ## v2.23.10 — 2026-12-14 · 4 commits
 
