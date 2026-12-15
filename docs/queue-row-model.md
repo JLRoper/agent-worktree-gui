@@ -110,22 +110,28 @@ A value that is not a positive number of seconds is refused by name at the door 
 `add`/`edit`, `budget-not-positive` from the cut - with the value quoted. A hand-edited file carrying one reads as
 "names none" rather than making the queue unreadable; the same module (`lib/run-budget.js`) answers all three readers.
 
-## The two steers the panel gives a live run
+## The three steers the panel gives a live run
 
-A running row is steered by the panel in exactly two cases, and both are decided by `lib/run-budget-steer.js` and
-delivered by `Assistant.steerLiveRuns` from the panel's fifteen-second sweep:
+A running row is steered by the panel in exactly three cases, and all three are decided by `lib/run-budget-steer.js`
+and delivered by `Assistant.steerLiveRuns` from the panel's fifteen-second sweep:
 
 | when | what the run is told | what the row records |
 | --- | --- | --- |
 | the row's scanned PR reads `MERGED` | stop, make no further edits or pull requests, and end the turn with a report naming the merged PR | `selfLanded: {at, runId, pr, state, by}` and `panelSteer: {kind: "merged", ...}` |
 | the run is past its budget and nothing has been committed for 30 minutes | once: open the pull request, or open it and say in its body which case is unproven | `panelSteer: {kind: "budget", budgetSeconds, budgetSource, commitSeconds, ...}` |
+| one tool call has repeated three times with the same input | once per run and input: read it once, kill it, or run the command in the foreground with a timeout, then finish | `loopSteers: [{kind: "loop", runId, key, tool, count, argument, ...}]` |
 
 The budget is the row's `budget` when it names one and 45 minutes otherwise; the 45/30 pair is the panel's default and
 not a decision the reader made, and `budgetSource` says which number was judged. A row that has not been steered, has
 no tree row, has no PR, or whose last commit is inside the window is not touched: a progressing run is never steered,
 and a commit date that cannot be read is not proof of a stall. `panelSteer` is keyed by the run id, so a run is steered
-at most once while a re-issued run on the same row gets its own chance. Both fields are written by the panel only, read
-back through `pickTask`, and absent on every row the panel has not judged.
+at most once while a re-issued run on the same row gets its own chance. The loop steer is keyed by the run AND the call
+input, in its own `loopSteers` list, so a growing loop says nothing more after the first steer, a second loop on a
+different input is still answered, and a loop steer never consumes the once-per-run record the merged and budget
+steers rely on. The loop threshold is the detector's own (`lib/loop-wake.js` `loopSignals`: three repeats, or five for
+the read-only helpers it already holds to a higher bar), so the steer and the wake cannot disagree about what a loop
+is; the wake is still raised and keeps its wording. All three records are written by the panel only, read back
+through `pickTask`, and absent on every row the panel has not judged.
 
 The steer itself is the same path a person's reply takes (`lib/jobs.js` `steer`, behind `POST /api/jobs/steer`): it is
 injected at the run's next tool boundary, so the worker sees one message on its own turn and the panel never starts a
