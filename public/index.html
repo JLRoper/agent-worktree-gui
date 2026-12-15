@@ -256,6 +256,14 @@
           <button type="button" data-general-budget="16000">16k</button>
           <button type="button" data-general-budget="32000">32k</button>
         </div>
+        <div class="settings-row settings-gap" id="general-sweep-row" title="Sweep backoff: the queue sweep's cadence, one row per assistant. The FLOOR is the shortest interval the sweep runs on - a sweep that starts work returns here, and a message from you resets the window here without waking anything. The CEILING is the longest the backoff may reach - an empty sweep multiplies the interval and stops here. The BACKOFF is what one empty sweep multiplies by, to two decimals; 1.00 is no backoff at all. An empty box stores nothing: clearing a field removes its key and the default returns (floor 30 minutes, ceiling 180 minutes, backoff 1.00). Values are saved on each assistant's own settings file and the sentry reads them on its next pass; an unstorable value is refused by name.">
+          <span>Sweep backoff <span class="settings-info">ⓘ</span></span>
+          <span class="settings-unit mono">per assistant</span>
+          <div class="settings-sweep" id="general-sweep">
+            <div class="settings-sweep-note">one row per assistant - floor, ceiling and backoff, read from each assistant's own settings file ...</div>
+          </div>
+        </div>
+
         <div class="settings-preview mono" id="general-preview">…</div>
 
         <div class="settings-row settings-gap" id="glossary-index-row" title="An index to the three letters a worktree row can carry and the four chips under a project's name, and the tab that explains each one in full. Nothing on this tab is set here: the letters are the kind a cut recorded on the tree (T, a turnover tree - the feature container that research and implementation trees are cut from and merge back into locally; R, a research tree that is local only and never lands; or I, an implementation tree that is local only, always a child of its turnover branch, and never pushes without a grant), the three chips under turnover:, rules: and cleanup: own where a project's work starts and rolls up, what a worker in it is told in order, and what a sweep of its trees would drop or merge, and board: owns who claims the repo right now. Each is explained beside the controls it belongs to, on Settings > Repo or Settings > Board, so this block is the map and not a second copy.">

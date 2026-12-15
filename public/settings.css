@@ -263,6 +263,19 @@
 .release-notes .release-state.bad { border-color: #57262a; color: #ff9c94; }
 .release-notes-raw { margin-left: auto; font-size: 10.5px; color: var(--dimmer); text-decoration: none; }
 .release-notes-raw:hover { color: var(--text); text-decoration: underline; }
+/* ---- Settings > General: the sweep's cadence, one line per assistant ----------------------------------------
+   The queue sweep's floor, ceiling and backoff moved here from the assistant float's pane (reader correction
+   2026-12-15, row 1110): the Settings window's search walks this window's own panels, and a control drawn in the
+   float was invisible to it. The row wraps, so the label sits above a block of one line per assistant. */
+#general-sweep-row { flex-wrap: wrap; align-items: flex-start; }
+.settings-sweep { display: flex; flex-direction: column; gap: 6px; flex-basis: 100%; margin-top: 2px; min-width: 0; }
+.settings-sweep-line { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-size: 11.5px; }
+.settings-sweep-name { min-width: 78px; font-weight: 600; color: var(--text); }
+.settings-sweep-line label { display: inline-flex; align-items: center; gap: 4px; color: var(--dim); }
+.settings-sweep-line input[type="number"] { width: 62px; }
+.settings-sweep-note { font-size: 11px; color: var(--dimmer); overflow-wrap: anywhere; }
+.settings-sweep-note.bad { color: #ff9c94; }
+
 /* Settings → General > Storage & cleanup. One bordered card per target, its size on the head line, the two presses
    under it, and the result as one wrapped mono line so a refusal or an "entries remain" sentence reads in place. The
    census line under the cards is text only — this section ends nothing, so it carries no button. */

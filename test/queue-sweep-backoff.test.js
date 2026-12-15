@@ -2,21 +2,29 @@
 //
 // The reader's words (queue row 1109): "a queuesweep backoff rate. where I set upper and lower time boundaries,
 // backoff multiplier (can accept 2 decimal places). The backoff multiplier applies when the queuesweep turns up
-// empty ... But if the user comes back and says something to the assistant then the queue sweep resets to the
-// minimum again and runs right after it answers the interaction with the user."
+// empty ..."
+//
+// ...and the reader's CORRECTION (queue row 1110, 2026-12-15), which this file now pins: "the user is currently
+// waking up the assistant after every time I speak... I really meant just that the queue sweep goes to the
+// minimum time window". So a message from the reader resets the interval to the floor and SCHEDULES NOTHING:
+// no wake, no sweep behind the answer, no second turn.
 //
 // What this file is the contract for, in that order:
 //
-//   1. BACKOFF 1.00 IS TODAY. With no field stored and a multiplier of one the cadence is the interval the sentry
-//      used before this existed, to the millisecond, and a fresh install stores nothing at all.
+//   1. THE DEFAULTS ARE 30 AND 180. With none of the three stored, a fresh install reads floor 30 minutes,
+//      ceiling 180 minutes and backoff 1.00 whatever the panel's other clocks say: the read no longer follows
+//      `wakeEveryMinutes` or `queueIdleMinutes`, and a fresh install no longer backs off to a whole day.
 //   2. AN EMPTY SWEEP MULTIPLIES, AND STOPS AT THE CEILING. A sweep that found nothing to start grows the interval;
 //      the next one grows it again, and no interval ever passes the ceiling.
 //   3. A SWEEP THAT STARTS WORK RETURNS TO THE FLOOR. One row that went running (or was linked to a run) is the
 //      signal, and the interval is back at its floor on the next look.
-//   4. THE READER RESETS IT. A message puts the interval back on the floor and QUEUES a sweep that runs behind that
-//      answer - never beside it, because two runs on one thread is the defect the wake queue exists to prevent.
-//   5. UNSTORABLE VALUES ARE REFUSED BY NAME. 0.99, 1.234 and a floor above its ceiling each come back as the
-//      sentence that names the key, and nothing is written.
+//   4. THE READER RESETS THE WINDOW AND NOTHING ELSE. A message puts the interval back on the floor and queues NO
+//      wake: the next sweep is the ordinary cadence look, one floor window away. The NEGATIVE - no wake queued
+//      and no sweep runs - is the regression the reader reported, and it is the test.
+//   5. UNSTORABLE VALUES ARE REFUSED BY NAME, A STORED VALUE WINS AND A CLEARED ONE LEAVES. 0.99, 1.234 and a
+//      floor above its ceiling each come back as the sentence that names the key, and nothing is written; a
+//      deliberately stored value reads back over its default, and clearing a field removes its key rather than
+//      freezing a number.
 //   6. ALL THREE SURVIVE A RESTART. A second Assistant over the same directory reads them off the file.
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -32,7 +40,7 @@ import { post, startPanel } from "../tools/panel-testkit.mjs";
 const MINUTE = 60_000;
 const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
 
-async function panel(t, { dir: given = null } = {}) {
+async function panel(t, { dir: given = null, settings = null } = {}) {
   const dir = given || (await mkdtemp(path.join(os.tmpdir(), "wtgui-sweep-backoff-")));
   const assistantFile = path.join(dir, "assistant.json");
   if (!given) {
@@ -40,7 +48,7 @@ async function panel(t, { dir: given = null } = {}) {
   }
   const said = [];
   const assistant = new Assistant({
-    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile, defaultCwd: dir },
+    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile, defaultCwd: dir, ...(settings ? { assistant: settings } : {}) },
     jobs: {
       list: () => [],
       firstOfThread: () => null,
@@ -98,33 +106,34 @@ async function panel(t, { dir: given = null } = {}) {
 // The standing wake, stored exactly the way the pane's cadence control stores it.
 const withCadence = (assistant, minutes, extra = {}) => assistant.saveProfile(PRIMARY_ASSISTANT, { wakeEveryMinutes: minutes, ...extra });
 
-// ---- 1. backoff 1.00 is today, bit for bit, and a fresh install stores nothing -----------------------------
+// ---- 1. a fresh install reads floor 30 and ceiling 180, whatever the panel's other clocks say --------------
 
-test("backoff 1.00 reproduces today's cadence exactly, and a fresh install carries none of the three", async (t) => {
-  const { assistant, profileFile } = await panel(t);
-  // A fresh install: the profile file does not exist, and the fields read as "follows today's cadence".
+test("a fresh install reads floor 30 and ceiling 180, and a fresh process runs on the floor", async (t) => {
+  // A panel whose queue window is NOT 30: the sweep's floor must not follow it any more. It used to read
+  // `wakeEveryMinutes`, else `queueIdleMinutes`, else 30, and its ceiling was always 1440 - which is how a
+  // fresh install backed off to a whole day (reader correction, row 1110).
+  const { assistant, profileFile } = await panel(t, { settings: { queueIdleMinutes: 45 } });
+  // A fresh install: the profile file does not exist, and the fields read as "not stored".
   assert.deepEqual(sweepFieldsFor(assistant.profileOf(PRIMARY_ASSISTANT)), {
     queueSweepMinMinutes: null,
     queueSweepMaxMinutes: null,
     queueSweepBackoff: null,
   });
-  // The queue's own look is today's #1 cadence: `queueIdleMinutes` (30), and the floor is that number to the minute.
-  const idle = assistant.settings.queueIdleMinutes;
-  assert.equal(idle, 30);
-  assert.deepEqual(sweepBounds({}, { today: idle }), {
+  assert.equal(assistant.settings.queueIdleMinutes, 45, "the panel's own idle window is the reader's 45");
+  assert.deepEqual(sweepBounds({}), {
     min: 30,
-    max: 1440,
+    max: 180,
     backoff: 1,
     floorFromDefault: true,
     ceilingFromDefault: true,
     backoffFromDefault: true,
   });
-  // The arithmetic is the identity, which is what "bit for bit" means: 30 multiplied by 1.00 is exactly 30.
-  assert.equal(nextSweepMinutes(30, { min: 30, max: 1440, backoff: 1 }, { started: false }), 30);
-  assert.equal(nextSweepMinutes(30, { min: 30, max: 75, backoff: 1 }, { started: false }), 30);
+  // A 1.00 backoff multiplies nothing, and the ceiling is a ceiling: the arithmetic clamps, never passes 180.
+  assert.equal(nextSweepMinutes(30, { min: 30, max: 180, backoff: 1 }, { started: false }), 30);
+  assert.equal(nextSweepMinutes(180, { min: 30, max: 180, backoff: 2 }, { started: false }), 180);
 
-  // The clock itself, on a queue that holds one queued row: 29 minutes is early, 30 is due, and the interval in
-  // force stays exactly the floor across repeated empty sweeps.
+  // The clock itself, on a queue that holds one queued row: 29 minutes is early and 30 is due - the SWEEP's
+  // floor of 30, not the panel's 45-minute idle window. The interval stays exactly the floor across empty sweeps.
   const start = assistant.bootedAt;
   const id = await t.seedRow("queued");
   assert.ok(id > 0);
@@ -140,8 +149,44 @@ test("backoff 1.00 reproduces today's cadence exactly, and a fresh install carri
   // Nothing was written by any of that: a fresh install keeps a file that does not exist.
   await assert.rejects(() => readFile(profileFile()));
   // A standing wake of 20 with an explicit 1.00 stored is the same identity, so the Director's cadence does not move.
-  withCadence(assistant, 20, { queueSweepMinMinutes: 20, queueSweepMaxMinutes: 1440, queueSweepBackoff: 1.0 });
-  assert.equal(assistant.sweepMinutesFor(PRIMARY_ASSISTANT, sweepBounds(assistant.profileOf(PRIMARY_ASSISTANT), { today: 20 })), 20);
+  withCadence(assistant, 20, { queueSweepMinMinutes: 20, queueSweepMaxMinutes: 180, queueSweepBackoff: 1.0 });
+  assert.equal(assistant.sweepMinutesFor(PRIMARY_ASSISTANT, sweepBounds(assistant.profileOf(PRIMARY_ASSISTANT))), 20);
+});
+
+// ---- 1b. a stored value wins over its default, and clearing a field removes its key -------------------------
+
+test("a stored value wins over its default, and clearing a field removes its key", async (t) => {
+  const { assistant, profileFile } = await panel(t);
+  // Two of the three stored: the floor and the ceiling read the reader's numbers, the backoff its default.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { queueSweepMinMinutes: 15, queueSweepMaxMinutes: 90 });
+  assert.deepEqual(sweepBounds(assistant.profileOf(PRIMARY_ASSISTANT)), {
+    min: 15,
+    max: 90,
+    backoff: 1,
+    floorFromDefault: false,
+    ceilingFromDefault: false,
+    backoffFromDefault: true,
+  });
+  let stored = JSON.parse(await readFile(profileFile(), "utf8"));
+  assert.equal(stored.queueSweepMinMinutes, 15);
+  assert.equal(stored.queueSweepMaxMinutes, 90);
+  // Clearing the floor removes its key: the file holds absence, never a frozen number, and the default (30)
+  // reads back in force under the stored ceiling.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { queueSweepMinMinutes: null });
+  stored = JSON.parse(await readFile(profileFile(), "utf8"));
+  assert.ok(!("queueSweepMinMinutes" in stored), "the cleared key is gone, not stored as a number");
+  assert.equal(sweepBounds(assistant.profileOf(PRIMARY_ASSISTANT)).min, 30, "and the default is in force again");
+  // An empty string is the same spelling of a clear, and the ceiling follows it out.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { queueSweepMaxMinutes: "" });
+  stored = JSON.parse(await readFile(profileFile(), "utf8"));
+  assert.ok(!("queueSweepMaxMinutes" in stored), "an empty box clears the key too");
+  const back = sweepBounds(assistant.profileOf(PRIMARY_ASSISTANT));
+  assert.deepEqual([back.min, back.max, back.backoff], [30, 180, 1], "a fully cleared read is the defaults");
+  // A stored backoff wins over 1.00, to its two decimals.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { queueSweepBackoff: 1.05 });
+  stored = JSON.parse(await readFile(profileFile(), "utf8"));
+  assert.equal(stored.queueSweepBackoff, 1.05);
+  assert.equal(sweepBounds(assistant.profileOf(PRIMARY_ASSISTANT)).backoff, 1.05);
 });
 
 // ---- 2. an empty sweep multiplies, and the next interval caps at max ---------------------------------------
@@ -197,40 +242,50 @@ test("a sweep that starts work returns the interval to the floor", async (t) => 
   assert.equal(assistant.sweepStartedSince(PRIMARY_ASSISTANT), true, "a startedAt after the mark counts as a start");
 });
 
-// ---- 4. the reader resets it, and the sweep runs behind the answer -----------------------------------------
+// ---- 4. the reader resets the window, and NOTHING runs behind the answer ------------------------------------
 
-test("a message from the reader resets the interval to the floor and schedules the sweep after the answer", async (t) => {
+test("a message from the reader resets the window to the floor and schedules nothing", async (t) => {
   const { assistant, said } = await panel(t);
   await t.seedRow("queued");
   withCadence(assistant, 30, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 2.0 });
   const start = assistant.bootedAt;
-  assistant.checkCadence(start + 30 * MINUTE);
-  assistant.checkCadence(start + 60 * MINUTE);
+  const at = (n) => start + n * MINUTE;
+  assistant.checkCadence(at(30));
+  assistant.checkCadence(at(60));
   assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 60, "the sweep had backed off to 60");
+  // The cadence looks above queued their own turns, as they always did. Let them go first, so what follows
+  // measures the reader's message and nothing else.
+  await wait(400);
+  said.length = 0;
+  assert.equal(assistant.pendingWake.length, 0, "the queue is empty before the reader speaks");
 
-  // The reader's answer is live on that thread when their message lands, so the sweep it queues is HELD.
-  const live = [{ id: "live-1", thread: assistant.assistantRecord(PRIMARY_ASSISTANT).threadId, status: "running", startedAt: new Date().toISOString(), lines: [] }];
-  assistant.jobs.list = () => live;
-  const out = assistant.readerSpoke(PRIMARY_ASSISTANT);
+  // THE READER SPEAKS. The interval goes back to the floor, and that is the whole of it.
+  const out = assistant.readerSpoke(PRIMARY_ASSISTANT, at(61));
   assert.equal(out.floorMinutes, 30);
-  assert.equal(out.queued, true, "the sweep is queued, not sent beside the answer");
-  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "and the interval is back on its floor at once");
-  await wait(400); // the coalescing timer fires and meets the live turn: held, not sent
-  assert.equal(said.length, 0, "nothing goes out while the reader's answer is still running");
-  assert.ok(
-    assistant.pendingWake.some((w) => w.rule === "queuesweep" && /\[reader\] the reader just spoke/.test(w.reason)),
-    "the sweep is waiting on the queue",
-  );
-  const status = assistant.journal.filter((j) => j.kind === "cadence").map((j) => j.text).join("\n");
-  assert.match(status, /the reader spoke - the sweep is back at its floor \(30 min\) and runs behind this answer/);
-
-  // The answer ends: the turn's own end flushes the batch, and the sweep checklist rides with it.
-  assistant.jobs.list = () => [];
+  assert.equal(out.queued, false, "nothing is queued - not even a held wake");
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "the interval is back on its floor at once");
+  assert.equal(assistant.pendingWake.length, 0, "NO wake is queued");
+  assert.equal(assistant.wakeTimer, null, "and no coalescing timer is armed");
+  // The negative the reader reported: no sweep runs behind the answer - not now, and not once a timer would
+  // have fired.
+  await wait(400);
+  assert.equal(said.length, 0, "no turn is sent behind the answer");
   await assistant.flushWake();
-  assert.equal(said.length, 1, "one turn, right after the answer");
-  assert.equal(said[0].assistantId, PRIMARY_ASSISTANT);
-  assert.match(said[0].text, /the reader just spoke/);
-  assert.match(said[0].text, /Sweep your queue now/, "the sweep's own checklist is appended");
+  assert.equal(said.length, 0, "and nothing flushes later either");
+  const status = assistant.journal.filter((j) => j.kind === "cadence").map((j) => j.text).join("\n");
+  assert.match(status, /the reader spoke - the sweep is back at its floor \(30 min\), and nothing runs behind this answer/);
+  assert.doesNotMatch(status, /and runs behind this answer/, "the old promise is gone from the record");
+
+  // The next sweep is the ordinary cadence look, exactly one floor window after the message: 29 minutes is early,
+  // 30 is due, and the interval in force is still the floor.
+  assert.equal(assistant.checkCadence(at(61 + 29)), null, "29 minutes after the message is early");
+  const next = assistant.checkCadence(at(61 + 30));
+  assert.equal(next.minutes, 30, "30 minutes after the message the queue is swept");
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "still on the floor");
+  const wake = assistant.pendingWake[assistant.pendingWake.length - 1] || null;
+  assert.ok(wake, "and that look queued its own ordinary cadence wake");
+  assert.match(String(wake.reason || ""), /^\[cadence\]/, "it is the cadence look, not a reader wake");
+  assert.doesNotMatch(String(wake.reason || ""), /reader just spoke/, "nothing mentions the reader");
 });
 
 // ---- 5. unstorable values are refused by name --------------------------------------------------------------
