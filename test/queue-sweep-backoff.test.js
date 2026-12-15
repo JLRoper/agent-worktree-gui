@@ -4,18 +4,24 @@
 // backoff multiplier (can accept 2 decimal places). The backoff multiplier applies when the queuesweep turns up
 // empty ..."
 //
-// ...and the reader's CORRECTION (queue row 1110, 2026-12-15), which this file now pins: "the user is currently
-// waking up the assistant after every time I speak... I really meant just that the queue sweep goes to the
-// minimum time window". So a message from the reader resets the interval to the floor and SCHEDULES NOTHING:
-// no wake, no sweep behind the answer, no second turn.
+// ...and the reader's TWO CORRECTIONS (queue rows 1110 and 1111, 2026-12-15). Row 1110, which this file already
+// pinned: "the user is currently waking up the assistant after every time I speak... I really meant just that
+// the queue sweep goes to the minimum time window" - a message from the reader resets the interval to the floor
+// and SCHEDULES NOTHING. Row 1111, ONE CLOCK ON SCREEN: "is it either the sweep backoff OR the cadence? why do
+// we get both settings?" - the three sweep fields ARE the clock, the wake-every field is the unconditional
+// heartbeat only, and the multiplication happens ONLY when the look found nothing to do.
 //
 // What this file is the contract for, in that order:
 //
 //   1. THE DEFAULTS ARE 30 AND 180. With none of the three stored, a fresh install reads floor 30 minutes,
 //      ceiling 180 minutes and backoff 1.00 whatever the panel's other clocks say: the read no longer follows
 //      `wakeEveryMinutes` or `queueIdleMinutes`, and a fresh install no longer backs off to a whole day.
-//   2. AN EMPTY SWEEP MULTIPLIES, AND STOPS AT THE CEILING. A sweep that found nothing to start grows the interval;
-//      the next one grows it again, and no interval ever passes the ceiling.
+//   2. ONLY A LOOK THAT FOUND NOTHING MULTIPLIES. The decision is three-valued: STARTED (a row went running)
+//      returns the interval to the floor, HANDLED (no start, but a row changed state, or a worker's question was
+//      answered) leaves the interval UNCHANGED, and only an IDLE look - the queue read clean and nothing moved -
+//      grows the interval by the backoff, clamped at the ceiling. The reader's regression is the pair the old
+//      two-valued read got wrong: a look that only settled a row, and a look that only answered a question, each
+//      widened the interval, and they must not.
 //   3. A SWEEP THAT STARTS WORK RETURNS TO THE FLOOR. One row that went running (or was linked to a run) is the
 //      signal, and the interval is back at its floor on the next look.
 //   4. THE READER RESETS THE WINDOW AND NOTHING ELSE. A message puts the interval back on the floor and queues NO
@@ -26,16 +32,23 @@
 //      deliberately stored value reads back over its default, and clearing a field removes its key rather than
 //      freezing a number.
 //   6. ALL THREE SURVIVE A RESTART. A second Assistant over the same directory reads them off the file.
+//   7. THE PANE DRAWS ONE INTERVAL CONTROL. The assistant float's "Its cadence" group draws the three sweep
+//      fields - the one clock, from a small helper of its own - and the wake-every field plainly as the
+//      unconditional heartbeat only, with the line that the sweep floor is what actually gates a look.
+//   8. A PROFILE WITH NOTHING STORED RUNS AS BEFORE. The look door (the standing wake vs the queue's own look)
+//      and the floor it runs on are exactly what they were: this change moves no behaviour for a profile that
+//      stored nothing.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
 import { addTask, setTaskState, writeQueueFile } from "../lib/assistant/queue.js";
-import { nextSweepMinutes, sweepBounds, sweepFieldsFor } from "../lib/assistant/sweep-backoff.js";
+import { nextSweepMinutes, SWEEP_OUTCOMES, sweepBounds, sweepFieldsFor } from "../lib/assistant/sweep-backoff.js";
 import { PRIMARY_ASSISTANT } from "../lib/assistants.js";
-import { post, startPanel } from "../tools/panel-testkit.mjs";
+import { post, sliceRegion, startPanel } from "../tools/panel-testkit.mjs";
 
 const MINUTE = 60_000;
 const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
@@ -54,6 +67,9 @@ async function panel(t, { dir: given = null, settings = null } = {}) {
       firstOfThread: () => null,
       create: async (body) => ({ id: `job-${said.length + 1}`, ...body }),
       stop: async () => ({ ok: true }),
+      // The real path an answered parked question takes (`Assistant#answerParked`): the gateway accepts the
+      // answer. The test drives the assistant's own method, so the alert's state moves the way production moves it.
+      answerQuestion: async () => ({ ok: true }),
     },
     getProjects: () => [],
     getRows: () => [],
@@ -97,6 +113,14 @@ async function panel(t, { dir: given = null, settings = null } = {}) {
       const moved = setTaskState(readQueueFile(file).tasks, id, "running", { by: "assistant", at });
       await writeQueueFile(file, moved.tasks);
     },
+    // The same row, SETTLED (marked done), stamped after the sweep it should be measured against: the look that
+    // did this started nothing, which is the handled case the interval must survive unchanged.
+    settleRow: async (id, at) => {
+      const file = assistant.queuePathOf(assistant.assistantRecord(who));
+      const { readQueueFile } = await import("../lib/assistant/queue.js");
+      const moved = setTaskState(readQueueFile(file).tasks, id, "done", { by: "assistant", at });
+      await writeQueueFile(file, moved.tasks);
+    },
   };
   // The cases drive the rows through the context they are handed, so the helpers ride on it as well.
   Object.assign(t, helpers);
@@ -131,6 +155,14 @@ test("a fresh install reads floor 30 and ceiling 180, and a fresh process runs o
   // A 1.00 backoff multiplies nothing, and the ceiling is a ceiling: the arithmetic clamps, never passes 180.
   assert.equal(nextSweepMinutes(30, { min: 30, max: 180, backoff: 1 }, { started: false }), 30);
   assert.equal(nextSweepMinutes(180, { min: 30, max: 180, backoff: 2 }, { started: false }), 180);
+  // The three-valued arithmetic itself: started -> floor, handled -> unchanged, idle -> multiplied. The older
+  // two-valued spelling still reads the way it always did.
+  assert.deepEqual(SWEEP_OUTCOMES, ["started", "handled", "idle"]);
+  assert.equal(nextSweepMinutes(120, { min: 30, max: 240, backoff: 2 }, { outcome: "started" }), 30);
+  assert.equal(nextSweepMinutes(120, { min: 30, max: 240, backoff: 2 }, { outcome: "handled" }), 120);
+  assert.equal(nextSweepMinutes(120, { min: 30, max: 240, backoff: 2 }, { outcome: "idle" }), 240);
+  assert.equal(nextSweepMinutes(120, { min: 30, max: 240, backoff: 2 }, { started: true }), 30);
+  assert.equal(nextSweepMinutes(120, { min: 30, max: 240, backoff: 2 }, { started: false }), 240);
 
   // The clock itself, on a queue that holds one queued row: 29 minutes is early and 30 is due - the SWEEP's
   // floor of 30, not the panel's 45-minute idle window. The interval stays exactly the floor across empty sweeps.
@@ -240,6 +272,85 @@ test("a sweep that starts work returns the interval to the floor", async (t) => 
   assistant.sweepMark.set(PRIMARY_ASSISTANT, { at: Date.now() - 5 * MINUTE, running: [] });
   await t.startRow(second, new Date(Date.now() - MINUTE));
   assert.equal(assistant.sweepStartedSince(PRIMARY_ASSISTANT), true, "a startedAt after the mark counts as a start");
+});
+
+// ---- 3a. a look that only SETTLES a row leaves the interval unchanged (the reader's regression) -------------
+
+test("a look that only settles a row leaves the interval unchanged", async (t) => {
+  const { assistant } = await panel(t);
+  const row = await t.seedRow("queued");
+  withCadence(assistant, 30, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 2.0 });
+  const start = assistant.bootedAt;
+  const at = (n) => start + n * MINUTE;
+
+  // Look 1 takes the mark: the row is open and queued, nothing is running.
+  assert.equal(assistant.checkCadence(at(30)).minutes, 30);
+  // The look behind it SETTLES the row - it is marked done - and starts nothing. That is work, not quiet.
+  await t.settleRow(row, new Date(at(31)));
+  assert.equal(assistant.sweepOutcomeSince(PRIMARY_ASSISTANT, at(60)), "handled", "a settled row is the HANDLED outcome, not idle");
+  // Look 2 runs on the interval it was left and leaves it UNCHANGED: 30 stays 30, no multiplication.
+  assert.equal(assistant.checkCadence(at(60)).minutes, 30, "the look still runs at the interval it was on");
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "handled work does not widen the interval");
+  const journal = assistant.journal.filter((j) => j.kind === "cadence").map((j) => j.text).join("\n");
+  assert.match(journal, /handled work and started nothing - the interval is unchanged \(30 min\)/);
+  // The next look is due one floor window later, still on 30 - and a look that finds NOTHING now multiplies.
+  assert.equal(assistant.checkCadence(at(90)).minutes, 30, "still the floor");
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 60, "with nothing left to handle, the backoff applies");
+});
+
+// ---- 3b. a look that only ANSWERS a question leaves the interval unchanged (the reader's regression) --------
+
+test("a look that only answers a worker's question leaves the interval unchanged", async (t) => {
+  const { assistant } = await panel(t);
+  withCadence(assistant, 30, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 2.0 });
+  // A worker's run parked on the clarify tool: the assistant's alert pane holds it as an open parked question.
+  assistant.alerts.push({
+    id: "q-1",
+    key: "question|worker-thread|job-9|parked|",
+    rule: "question",
+    severity: "warn",
+    thread: "worker-thread",
+    turnId: "job-9",
+    title: "waiting on your answer: which branch?",
+    detail: "a worker is parked on a question",
+    at: new Date(assistant.bootedAt + MINUTE).toISOString(),
+    status: "open",
+    parked: true,
+    assistantId: PRIMARY_ASSISTANT,
+  });
+  const start = assistant.bootedAt;
+  const at = (n) => start + n * MINUTE;
+
+  // Look 1 takes the mark, with the question open: the mark records it, which is how it is compared later.
+  assert.equal(assistant.checkCadence(at(30)).minutes, 30);
+  assert.deepEqual(assistant.sweepMark.get(PRIMARY_ASSISTANT).questions, ["q-1"], "the mark carries the open question");
+  // The look behind it ANSWERS the question - through the assistant's own path - and starts nothing.
+  await assistant.answerParked("q-1", "the feature branch");
+  assert.equal(assistant.sweepOutcomeSince(PRIMARY_ASSISTANT, at(60)), "handled", "an answered question is the HANDLED outcome, not idle");
+  // Look 2 runs on the interval it was left and leaves it UNCHANGED.
+  assert.equal(assistant.checkCadence(at(60)).minutes, 30, "the look still runs at the interval it was on");
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "an answered question does not widen the interval");
+  const journal = assistant.journal.filter((j) => j.kind === "cadence").map((j) => j.text).join("\n");
+  assert.match(journal, /handled work and started nothing - the interval is unchanged \(30 min\)/);
+});
+
+// ---- 3c. a look with nothing open and nothing moved MULTIPLIES ----------------------------------------------
+
+test("a look with nothing open and nothing moved multiplies the interval", async (t) => {
+  const { assistant } = await panel(t);
+  // No rows at all: the standing look still settles every time, and one that moves nothing is the idle case.
+  withCadence(assistant, 30, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 2.0 });
+  const start = assistant.bootedAt;
+  const at = (n) => start + n * MINUTE;
+  assert.equal(assistant.checkCadence(at(30)).minutes, 30);
+  assert.equal(assistant.sweepOutcomeSince(PRIMARY_ASSISTANT, at(60)), "idle", "nothing open and nothing moved is idle");
+  assert.equal(assistant.checkCadence(at(60)).minutes, 30);
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 60, "an idle look multiplies");
+  assert.equal(assistant.checkCadence(at(120)).minutes, 60);
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 120, "and the next idle look multiplies again");
+  const journal = assistant.journal.filter((j) => j.kind === "cadence").map((j) => j.text).join("\n");
+  assert.match(journal, /found nothing to start - the interval is now 60 min \(ceiling 240\)/);
+  assert.match(journal, /found nothing to start - the interval is now 120 min \(ceiling 240\)/);
 });
 
 // ---- 4. the reader resets the window, and NOTHING runs behind the answer ------------------------------------
@@ -378,4 +489,160 @@ test("the profile route stores the three and refuses an unstorable value by name
   assert.equal(after.status, 400);
   const still = await (await fetch(`${panel.base}/api/assistant`)).json();
   assert.equal(still.assistants.find((a) => a.id === PRIMARY_ASSISTANT).queueSweepBackoff, 1.5, "a refused save leaves the file alone");
+});
+
+// ---- 8. a profile with nothing stored still reads its standing wake or the queue window as before -----------
+
+test("a profile with nothing stored still reads its standing wake or the queue window as before", async (t) => {
+  // A standing wake stored and nothing else: the look DOOR is the wake's (the standing look), while the INTERVAL
+  // it runs on is the sweep floor - 30 - exactly as it was before this row (row 1110 made the fields constants;
+  // this row moves no resolution order).
+  const first = await panel(t);
+  first.assistant.saveProfile(PRIMARY_ASSISTANT, { wakeEveryMinutes: 20 });
+  await first.seedRow("queued");
+  const s1 = first.assistant.bootedAt;
+  assert.equal(first.assistant.checkCadence(s1 + 29 * MINUTE), null, "29 minutes is early: the floor is 30 whatever the wake says");
+  const standing = first.assistant.checkCadence(s1 + 30 * MINUTE);
+  assert.equal(standing.minutes, 30, "the standing look runs on the sweep floor (30), not on the wake's 20");
+  assert.equal(first.assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "still the floor");
+  const standingWake = first.assistant.pendingWake[first.assistant.pendingWake.length - 1] || null;
+  assert.ok(standingWake, "the standing look queued its wake");
+  assert.match(String(standingWake.reason || ""), /\[cadence\]/, "it is the standing cadence look");
+
+  // No standing wake: the queue's own look takes over on the same floor window, exactly as before.
+  const second = await panel(t);
+  await second.seedRow("queued");
+  const s2 = second.assistant.bootedAt;
+  assert.equal(second.assistant.checkCadence(s2 + 29 * MINUTE), null, "29 minutes is early");
+  const own = second.assistant.checkCadence(s2 + 30 * MINUTE);
+  assert.equal(own.minutes, 30, "the queue's own look runs on the floor");
+  assert.equal(second.assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "and leaves the floor in force");
+  const ownWake = second.assistant.pendingWake[second.assistant.pendingWake.length - 1] || null;
+  assert.ok(ownWake, "and it queued its own sweep wake");
+  assert.match(String(ownWake.reason || ""), /the queue's own look/, "it is the queue's look, not the standing cadence");
+});
+
+// ---- 9. the pane draws ONE interval control, and it is the sweep floor -------------------------------------
+
+// The float's settings region, sliced and run the way test/assistant-thresholds.test.js runs it, so the group
+// under test is the page's own markup rather than a copy of it.
+const assistantSrc = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
+
+function paneFor(records, id = "assistant-1") {
+  const begin = assistantSrc.indexOf("// ---- settings ---");
+  const end = assistantSrc.indexOf("// ---- talking to the server");
+  assert.ok(begin > 0 && end > begin, "the settings region is in public/assistant.js");
+  const region = `${sliceRegion(assistantSrc, "the float's two rows")}\n${assistantSrc.slice(begin, end)}`;
+  const hosts = new Map();
+  const host = () => ({ innerHTML: "", firstElementChild: null, insertBefore() {}, querySelector: () => null, querySelectorAll: () => [], dataset: {} });
+  for (const hid of ["as-settings", "as-settings-2", "as-watchdog"]) hosts.set(hid, host());
+  const document = { getElementById: (hid) => hosts.get(hid) || null, activeElement: null };
+  const state = {
+    assistant: {
+      settings: {},
+      rules: {},
+      assistantSettings: {},
+      settingScope: {},
+      escalateTo: {},
+      ruleDefs: {},
+      escalations: ["log", "alert", "wake", "act"],
+      autonomy: ["draft", "auto-safe", "auto"],
+      spawnModes: ["off", "ask", "auto"],
+      commandAuditModes: ["off", "report", "enforce"],
+      health: {},
+      aggressive: { on: false, restore: null, holds: { settings: [], rules: [] } },
+      sweeps: { lastHour: 0, limit: 4 },
+      wakePending: 0,
+      assistants: records,
+      roles: [],
+    },
+  };
+  const api = new Function(
+    "document",
+    "localStorage",
+    "state",
+    "esc",
+    "typingInside",
+    "sentryState",
+    "ModelMenu",
+    "as$",
+    "aggressiveBlock",
+    "paintAggressive",
+    "window",
+    "asPost",
+    "setErr",
+    "assistantThreadName",
+    "applyAssistant",
+    `${region}; return { renderAssistantSettings, renderWatchdog, FIRST_ASSISTANT };`,
+  )(
+    document,
+    { getItem: () => null, setItem: () => {} },
+    state,
+    esc,
+    () => false,
+    () => null,
+    { attach() {} },
+    (hid) => document.getElementById(hid),
+    () => ({ nodeType: 1 }),
+    () => {},
+    { WMApp: { queueCards: () => ({}) } },
+    async () => ({}),
+    () => {},
+    (t) => t,
+    () => {},
+  );
+  api.renderAssistantSettings(id, true);
+  return hosts.get(id === "assistant-1" ? "as-settings" : `as-settings-${id.replace(/^assistant-/, "")}`).innerHTML;
+}
+
+const esc = (v) =>
+  String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const count = (html, needle) => html.split(needle).length - 1;
+
+function groupOf(html, heading) {
+  const at = html.indexOf(`<h4>${heading}</h4>`);
+  assert.ok(at > 0, `the HTML carries a ${heading} group`);
+  const next = html.indexOf('<div class="as-group">', at + 10);
+  return html.slice(at, next > at ? next : html.length);
+}
+
+test("the pane draws one interval control - the three sweep fields - and the wake-every field is the plain heartbeat", () => {
+  const records = [
+    { id: "assistant-1", name: "Assistant #1", threadId: "panel-assistant", rules: [], wakeEveryMinutes: 0 },
+    {
+      id: "assistant-2",
+      name: "Assistant #2",
+      threadId: "panel-assistant-2",
+      rules: [],
+      wakeEveryMinutes: 45,
+      profile: { path: "assistants/assistant-2/settings.json" },
+      queueSweepMinMinutes: 30,
+      queueSweepMaxMinutes: 240,
+      queueSweepBackoff: 1.5,
+    },
+  ];
+  const own = paneFor(records, "assistant-2");
+  const cadence = groupOf(own, "Its cadence");
+  // ONE interval control, and it is the sweep floor: the three sweep fields, drawn from the small helper.
+  assert.match(cadence, /id="as-sweep-min-2"[^>]*value="30"/, "the sweep floor is drawn, on the stored number");
+  assert.match(cadence, /id="as-sweep-max-2"[^>]*value="240"/, "with its ceiling beside it");
+  assert.match(cadence, /id="as-sweep-back-2"[^>]*value="1.5"/, "and its backoff");
+  assert.match(cadence, /data-as-sweepsave="assistant-2"/, "saved through the profile route, naming the assistant");
+  assert.equal(count(cadence, "as-sweep-min-"), 1, "exactly one floor control");
+  assert.equal(count(cadence, "data-as-sweepsave="), 1, "and one save for the three");
+  // The wake-every field is drawn PLAINLY as the unconditional heartbeat only - not a second interval control.
+  assert.match(cadence, /heartbeat/, "the standing wake is labelled the heartbeat");
+  assert.match(cadence, /<input[^>]*data-as-cadfor="assistant-2"[^>]*value="45"/, "the stored heartbeat still opens in its box");
+  assert.match(cadence, /0 means no heartbeat/, "0 is explained as none");
+  assert.match(cadence, /sweep floor above is what actually gates a look/i, "and the line says what actually gates a look");
+  // No second interval phrasing: the old "wake every N minutes" knob is gone from the group.
+  assert.doesNotMatch(cadence, /wake every/i, "no interval wording is left on the heartbeat");
+  // The three are profile fields, saved through their own press - never a data-as-set knob.
+  assert.doesNotMatch(cadence, /data-as-set=/, "no sweep field is drawn as a settings knob");
+  // Assistant #1, nothing stored: empty boxes whose placeholders name the defaults, not frozen numbers.
+  const firstCadence = groupOf(paneFor(records, "assistant-1"), "Its cadence");
+  assert.match(firstCadence, /id="as-sweep-min-1"[^>]*value=""[^>]*placeholder="30"/, "an empty floor box names its default");
+  assert.match(firstCadence, /id="as-sweep-max-1"[^>]*value=""[^>]*placeholder="180"/, "and the ceiling its own");
+  assert.match(firstCadence, /id="as-sweep-back-1"[^>]*value=""[^>]*placeholder="1.00"/, "and the backoff its own");
+  assert.match(firstCadence, /<input[^>]*data-as-cadfor="assistant-1"[^>]*value="0"/, "and the heartbeat is 0: none");
 });
