@@ -8949,6 +8949,28 @@
   // server's per-assistant map, so a pane can never silently borrow #1's values — the bug this tab replaces.
   // What is deliberately NOT drawn: the pass clock, the command audit and the per-rule escalation table. The panel
   // runs ONE sentry, so those are the Watchdog tab's, and a second copy here would be two controls for one value.
+  // THE SWEEP'S ONE INTERVAL CONTROL (reader row 1111: ONE CLOCK ON SCREEN). The three fields ARE the clock that
+  // gates a look: a sweep that starts or handles work comes back to its floor, one that finds nothing multiplies
+  // by the backoff and stops at the ceiling, and a message from the reader resets the window to the floor. Drawn
+  // from this small helper of its own so the daily wake-at clock can be added beside it without rewriting the
+  // pane. An empty box means "nothing stored": the default reads back (floor 30, ceiling 180, backoff 1.00) and
+  // an emptied box clears its key rather than freezing a number.
+  function sweepCadenceFieldsHtml(id, rec) {
+    const n = String(id).replace(/^assistant-/, "");
+    const show = (v) => esc(v === null || v === undefined ? "" : String(v));
+    return `
+        <div class="as-line">
+          <label title="the shortest interval this assistant's sweep runs on, in minutes - a sweep that starts or handles work returns here, and your message resets the window here">floor
+            <input type="number" min="1" max="1440" step="1" id="as-sweep-min-${esc(n)}" data-as-sweepmin="${esc(id)}" value="${show(rec?.queueSweepMinMinutes)}" placeholder="30" title="a whole number of minutes, 1 to 1440"></label>
+          <label title="the longest interval the backoff may reach, in minutes - an idle sweep multiplies the interval and stops here">ceiling
+            <input type="number" min="1" max="1440" step="1" id="as-sweep-max-${esc(n)}" data-as-sweepmax="${esc(id)}" value="${show(rec?.queueSweepMaxMinutes)}" placeholder="180" title="a whole number of minutes, 1 to 1440, never below the floor"></label>
+          <label title="what one idle sweep multiplies the interval by, two decimals - 1.00 is no backoff at all, 10.00 is the steepest step">backoff
+            <input type="number" min="1" max="10" step="0.01" id="as-sweep-back-${esc(n)}" data-as-sweepbackoff="${esc(id)}" value="${show(rec?.queueSweepBackoff)}" placeholder="1.00" title="a number from 1.00 to 10.00 with at most two decimals"></label>
+          <button type="button" class="primary" data-as-sweepsave="${esc(id)}" title="save these three on ${esc(rec?.name || "this assistant")}'s settings file - the sentry reads them on its next pass; an empty box clears its field back to its default">Save sweep cadence</button>
+        </div>
+        <div class="as-err" id="as-sweep-err-${esc(n)}"></div>`;
+  }
+
   function renderAssistantSettings(id = activeSessionId(), force = false) {
     const host = hostFor(id, "settings");
     if (!host || !state.assistant) return;
@@ -8972,13 +8994,11 @@
     // to itself) and minus the assistants this one already names.
     const escList = ((a.escalateTo || {})[id] || []).filter((x) => x !== id);
     const escOthers = assistantIds().filter((x) => x !== id && !escList.includes(x));
-    // The standing wake the sentry reads (`wakeEveryMinutes`), and the cadence group below writes it. 0 is "no
-    // cadence", which is what an assistant that was never given a number carries.
+    // The UNCONDITIONAL HEARTBEAT (`wakeEveryMinutes`), which the cadence group below writes. 0 is "none", which
+    // is what an assistant that was never given a number carries, and the VALUE gates nothing about the sweep
+    // maths: the three sweep fields drawn below are the one interval control (reader row 1111, ONE CLOCK ON SCREEN).
+    // The heartbeat's own question is "is this assistant woken unconditionally?" - it is not the interval.
     const wake = Number(rec?.wakeEveryMinutes) || 0;
-    // THE SWEEP'S THREE ARE NOT DRAWN HERE ANY MORE (reader correction 2026-12-15, row 1110): its floor, ceiling
-    // and backoff moved to Settings > General, one row per assistant, where the settings search finds them by the
-    // words sweep, floor, ceiling and backoff. The standing wake above stayed - it is this pane's own field - and
-    // drawing the sweep here too would be two controls for one value.
     // THE ROLE THIS ASSISTANT RUNS. The list is the server's own library (`state.assistant.roles`) and the current
     // value is the RECORD's `roleId` — not a page copy, so two tabs cannot disagree about the job. This is the one
     // control that changes a role; the Role tab's picker only chooses which role's charter it shows, read-only. A
@@ -9072,22 +9092,23 @@
       </div>
       <div class="as-group">
         <h4>Its cadence</h4>
-        <div class="as-help">The interval the panel's sentry reads for THIS assistant: it wakes the assistant for its
-        own look every N minutes whether or not a queue holds anything. The number is saved in this assistant's
-        settings file beside its charter, and <b>0</b> means no standing wake - a row that needs a person still wakes
-        it on the queue's own clock. The Role tab can describe an interval, but this control is the one that sets it.</div>
+        <div class="as-help">ONE CLOCK: the interval that gates a look at THIS assistant is the sweep's own floor,
+        ceiling and backoff - the three fields below. A sweep that starts or handles work comes back to the floor, a
+        sweep that finds nothing multiplies the interval by the backoff and stops at the ceiling, and a message from
+        you resets the window to the floor without waking anything. An empty box stores nothing, so its default reads
+        back (floor 30 minutes, ceiling 180 minutes, backoff 1.00).</div>
+        ${sweepCadenceFieldsHtml(id, rec)}
         <div class="as-line">
-          <label title="minutes between the sentry's own looks at this assistant - 0 is no standing wake, and the queue's own look still fires when a row needs a person">wake every
-            <input type="number" min="0" max="1440" step="1" id="as-cad-${esc(n)}" data-as-cadfor="${esc(id)}" value="${wake}" title="a whole number of minutes, 0 to 1440"></label>
-          <button type="button" class="primary" data-as-cadsave="${esc(id)}" title="save this interval on ${esc(rec?.name || "this assistant")}'s settings file - the sentry reads it on its next pass">Save cadence</button>
-          <span class="as-hint" data-as-cadstatus="${esc(id)}">${wake > 0 ? `it wakes every ${wake} minutes` : "no standing wake - it still reads its queue when a row needs a person"}</span>
+          <label title="the unconditional heartbeat - it wakes this assistant whether or not anything needs it; 0 is none, and it does NOT set the sweep interval: the sweep floor above is what actually gates a look">heartbeat
+            <input type="number" min="0" max="1440" step="1" id="as-cad-${esc(n)}" data-as-cadfor="${esc(id)}" value="${wake}" title="a whole number of minutes, 0 to 1440 - 0 means no heartbeat"></label>
+          <button type="button" class="primary" data-as-cadsave="${esc(id)}" title="save this heartbeat on ${esc(rec?.name || "this assistant")}'s settings file - the sentry reads it on its next pass; it changes nothing about the sweep's floor, ceiling or backoff">Save heartbeat</button>
+          <span class="as-hint" data-as-cadstatus="${esc(id)}">${wake > 0 ? `an unconditional look every ${wake} minutes, on top of the sweep` : "no heartbeat - the sweep above is the only clock it runs on"}</span>
         </div>
         <div class="as-err" id="as-cad-err-${esc(n)}"></div>
-        <div class="as-help">The sweep's own clock - its <b>floor</b>, its <b>ceiling</b> and its <b>backoff</b> - is a
-        row per assistant in <b>Settings &gt; General</b>, where the settings search finds it by the words <i>sweep</i>,
-        <i>floor</i>, <i>ceiling</i> and <i>backoff</i>. It is not drawn a second time here: one setting has one owner.
-        A sweep that finds nothing to start multiplies the interval and stops at the ceiling, a sweep that starts work
-        returns to the floor, and a message from you resets the window to the floor without waking anything.</div>
+        <div class="as-help">The HEARTBEAT is not the interval: it is the unconditional standing wake this assistant
+        gets whether or not anything needs it, and <b>0</b> means none. <b>The sweep floor above is what actually
+        gates a look</b> - every row that needs a person is found on the floor/ceiling/backoff interval, with or
+        without a heartbeat.</div>
       </div>
       ${gatewayProfileGroupHtml(id)}
       <div class="as-group">
@@ -10469,9 +10490,11 @@
       return;
     }
 
-    // THE CADENCE. One number on the assistant's own settings file, saved through the profile route the escalation
-    // list uses: 0 is no standing wake, and the sentry reads the stored value on its next pass. The box is refused
-    // by name rather than silently clamped, and the server's `pickWakeEvery` is the second gate.
+    // THE HEARTBEAT. One number on the assistant's own settings file, saved through the profile route the
+    // escalation list uses: 0 is no heartbeat, and the sentry reads the stored value on its next pass. It is NOT
+    // the interval - the sweep fields above are - so this save changes nothing about the sweep's floor, ceiling
+    // or backoff. The box is refused by name rather than silently clamped, and the server's `pickWakeEvery` is
+    // the second gate.
     if (t.dataset.asCadsave) {
       const own = t.dataset.asCadsave;
       const n = String(own).replace(/^assistant-/, "");
@@ -10488,6 +10511,40 @@
         renderAssistantSettings(own, true);
       } catch (err) {
         setErr(`as-cad-err-${n}`, err.message);
+      } finally {
+        t.disabled = false;
+      }
+      return;
+    }
+
+    // THE SWEEP'S ONE INTERVAL CONTROL. Three numbers on this assistant's own settings file, through the same
+    // profile route as the heartbeat beside them, and the only control that sets the sweep's interval. Nothing
+    // here rounds or clamps: the route refuses an unstorable value BY NAME (lib/assistant/sweep-backoff.js), and
+    // that sentence is drawn in this group's own error line. An emptied box is sent as null so its key is removed
+    // and the default reads back (floor 30, ceiling 180, backoff 1.00) rather than freezing a number nobody typed.
+    if (t.dataset.asSweepsave) {
+      const own = t.dataset.asSweepsave;
+      const n = String(own).replace(/^assistant-/, "");
+      const boxValue = (which) => {
+        const raw = String(as$(`as-sweep-${which}-${n}`)?.value ?? "").trim();
+        return raw === "" ? null : Number(raw);
+      };
+      const patch = {
+        queueSweepMinMinutes: boxValue("min"),
+        queueSweepMaxMinutes: boxValue("max"),
+        queueSweepBackoff: boxValue("back"),
+      };
+      for (const [field, value] of Object.entries(patch)) {
+        if (value === null || Number.isFinite(value)) continue;
+        setErr(`as-sweep-err-${n}`, `${field} must be a number - nothing was saved`);
+        return;
+      }
+      t.disabled = true;
+      try {
+        await asPost("/api/assistant/profile", { assistantId: own, ...patch });
+        renderAssistantSettings(own, true);
+      } catch (err) {
+        setErr(`as-sweep-err-${n}`, err.message);
       } finally {
         t.disabled = false;
       }
