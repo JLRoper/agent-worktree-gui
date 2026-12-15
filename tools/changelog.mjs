@@ -52,6 +52,15 @@
 // refuses the commit: the render half is the repair, the hook half is the stop. A commit that DELETES another
 // project's report is this repo's own cleanup and stays in the changelog.
 //
+// A SALVAGE COMMIT IS NOT A RELEASE. The panel saves a reaped run's uncommitted files as `wip: row <id> salvaged
+// from run <run>`, and `wip:` is not a conventional prefix, so such a commit used to fall through to "### Other"
+// and read as a change this release ships. It is dropped from the release it fell in, beside another project's
+// report and by the one predicate in tools/changelog-scope.mjs (`isSalvageSubject`), and the commits AROUND it
+// are untouched: the drop is one commit, never the feature commit that follows it. tools/land-pr.mjs reads the
+// same predicate and folds the commit into its successor before the merge, so the subject stops reaching the
+// base at all. The lines a file already carries are the file's own history (a forward render keeps them byte for
+// byte): a full render is what rewrites an old section, and that is a deliberate, minutes-long run.
+//
 // THE LINKS COME FROM THE CLONE'S OWN REMOTES. The resolver takes the first remote whose URL is a GitHub one,
 // preferring `origin` when it exists: a clone whose GitHub remote is named otherwise is still a clone of the same
 // repository, and its changelog deserves its links. With links on — the default — and no GitHub remote to take them
@@ -65,7 +74,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { branchesHolding, compareVersions, readReleaseHistory, repoRoot } from "./release-history.mjs";
-import { foreignCommit, loadScope, sectionNamesForeignProject } from "./changelog-scope.mjs";
+import { foreignCommit, loadScope, salvageCommit, sectionNamesForeignProject } from "./changelog-scope.mjs";
 
 // The order a reader scans a release in: what is new, what was fixed, what got faster, what moved, what is
 // housekeeping. A group with no commits is not printed.
@@ -112,6 +121,10 @@ export function groupCommits(commits) {
 // and is left out of the release it fell in, and `dropped` records how many were, so the CLI can say so rather
 // than the omission being invisible. A deletion of another project's report is not a match (the file's status is
 // D), which is what keeps the commit that removed the reports in the changelog.
+//
+// A SALVAGE commit is left out whatever the scope list says, and counted apart (`salvaged`): it is machine
+// provenance with no reader, so it must not be reported as another project's report. Only the commit itself is
+// dropped - the list keeps its own order, so the feature commit written after the salvage still renders.
 export function collectReleases(versions, listCommits, { startIndex = 0, skip = null, scope = null } = {}) {
   const seen = new Set();
   const releases = [];
@@ -119,7 +132,7 @@ export function collectReleases(versions, listCommits, { startIndex = 0, skip = 
     const v = versions[i];
     const previous = i ? versions[i - 1].version : null;
     if (skip && skip(v)) {
-      releases.push({ ...v, previous, commits: [], dropped: 0 });
+      releases.push({ ...v, previous, commits: [], dropped: 0, salvaged: 0 });
       continue;
     }
     const from = i ? versions[i - 1].sha : null;
@@ -130,14 +143,19 @@ export function collectReleases(versions, listCommits, { startIndex = 0, skip = 
     });
     const commits = [];
     let dropped = 0;
+    let salvaged = 0;
     for (const c of listed) {
       if (scope && foreignCommit(c, scope)) {
         dropped += 1;
         continue;
       }
+      if (salvageCommit(c)) {
+        salvaged += 1;
+        continue;
+      }
       commits.push(c);
     }
-    releases.push({ ...v, previous, commits, dropped });
+    releases.push({ ...v, previous, commits, dropped, salvaged });
   }
   return releases;
 }
@@ -505,6 +523,7 @@ export function renderRepo({ root = process.cwd(), ref = "HEAD", mainRef = "main
         kept: forward.kept,
         rendered: forward.rendered,
         dropped: droppedOf(releases),
+        salvaged: salvagedOf(releases),
         mode: "forward",
       };
     }
@@ -520,6 +539,7 @@ export function renderRepo({ root = process.cwd(), ref = "HEAD", mainRef = "main
     kept: 0,
     rendered: releases.map((r) => r.version),
     dropped: droppedOf(releases),
+    salvaged: salvagedOf(releases),
     mode: "full",
   };
 }
@@ -528,6 +548,12 @@ export function renderRepo({ root = process.cwd(), ref = "HEAD", mainRef = "main
 // fact rather than a section that silently got shorter.
 function droppedOf(releases) {
   return releases.reduce((n, r) => n + (r.dropped || 0), 0);
+}
+
+// The salvage commits left out, counted apart from the scope's docs commits: the two are different reasons for
+// an omission, and one sentence must not claim the other's number.
+function salvagedOf(releases) {
+  return releases.reduce((n, r) => n + (r.salvaged || 0), 0);
 }
 
 function readChangelog(file) {
@@ -631,7 +657,7 @@ function main(argv) {
     console.error("changelog: package.json's history came back empty — refusing to render a changelog of nothing");
     return 2;
   }
-  const { releases, repoUrl, remote, text, releaseCount, kept, dropped, rendered: renderedVersions, mode } = rendered;
+  const { releases, repoUrl, remote, text, releaseCount, kept, dropped, salvaged, rendered: renderedVersions, mode } = rendered;
 
   if (opt.since) {
     const want = opt.since.replace(/^v/, "");
@@ -667,7 +693,8 @@ function main(argv) {
   console.log(
     `changelog: wrote ${path.relative(root, out)} — ${releaseCount} releases (${how}), ${commits} commits, ` +
       `${text.length} chars${repoUrl ? `, links from ${remote}` : ", no links: --no-links was asked for"}` +
-      (dropped ? `, ${dropped} docs commit${dropped === 1 ? "" : "s"} named another project and ${dropped === 1 ? "was" : "were"} left out` : ""),
+      (dropped ? `, ${dropped} docs commit${dropped === 1 ? "" : "s"} named another project and ${dropped === 1 ? "was" : "were"} left out` : "") +
+      (salvaged ? `, ${salvaged} salvage commit${salvaged === 1 ? "" : "s"} ${salvaged === 1 ? "was" : "were"} left out` : ""),
   );
   return 0;
 }

@@ -19,6 +19,14 @@
 //   - a subject match and a path match are the same rule, so a foreign report whose subject is neutral ("docs:
 //     name the retest evidence without machine paths") is still caught by the path it edits.
 //
+// The second exclusion here is the PANEL'S OWN SALVAGE COMMIT. lib/jobs.js writes `wip: row <id> salvaged from
+// run <run>` when it has to save the uncommitted files a reaped run left behind, so the tree can be continued
+// instead of thrown away. That message is machine provenance, not a change a reader of a release can act on, and
+// `wip:` is not one of the conventional prefixes, so it fell through to "### Other" and was published as a bullet
+// (5 of them by v2.26.0). `isSalvageSubject` is the one predicate: tools/changelog.mjs drops such a commit from a
+// release, and tools/land-pr.mjs folds it into its successor so the subject never reaches the base in the first
+// place. It is not gated on the list below - a machine commit belongs in no changelog, in any clone.
+//
 //   node tools/changelog-scope.mjs --commit-msg <msgfile>   the .githooks/commit-msg gate: exit 1, with the
 //                                                           reason, when the staged docs commit names another
 //                                                           project; 0 when it does not; 2 on a usage error
@@ -88,6 +96,23 @@ export function foreignCommit(commit, scope) {
     if (named) return { project: named, how: `in the path it adds or edits (${file.path})` };
   }
   return null;
+}
+
+// The panel's salvage subject, or a subject that names the run being salvaged. The writer (lib/jobs.js
+// `salvageMessageFor`) produces `wip: row <id> salvaged from run <run>` or `wip: salvaged from run <run>`; the two
+// halves are matched separately so a subject that begins `wip:` is caught even when it says nothing about a run,
+// and a salvage subject that does not begin `wip:` is caught by the sentence it carries.
+export function isSalvageSubject(subject) {
+  const s = String(subject || "").trim();
+  if (!s) return false;
+  return /^wip:/i.test(s) || /\bsalvaged from run\b/i.test(s);
+}
+
+// A commit is a salvage commit when its subject is one. Returns {why} or null, the same shape as foreignCommit, so
+// tools/changelog.mjs can drop it in the same loop it drops another project's report.
+export function salvageCommit(commit) {
+  if (!isSalvageSubject(commit?.subject)) return null;
+  return { why: "a reaped run's salvaged working tree, not a change this release ships" };
 }
 
 // A section CHANGELOG.md already carries, read for the bullets a foreign commit would have written. Only the
