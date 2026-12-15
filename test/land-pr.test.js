@@ -13,7 +13,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { changelogLine, landPrPlan, mergeRead, parseArgs, primaryCheckout, readPullRequest, rebaseRefused, releaseCount, verifyMergedTree } from "../tools/land-pr.mjs";
+import { changelogLine, foldSentence, landPrPlan, mergeRead, parseArgs, primaryCheckout, readPullRequest, rebaseRefused, releaseCount, rewriteParents, salvageFoldPlan, verifyMergedTree } from "../tools/land-pr.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
 const CR = String.fromCharCode(13);
@@ -192,6 +192,66 @@ test("only the refusal a branch carrying merge commits earns licenses the squash
   assert.equal(rebaseRefused(""), false);
 });
 
+// The fold, as a decision over the branch's own commits. The successor's tree already carries the salvaged files,
+// so dropping the machine commit changes no tree and leaves the successor's own message as the record of the work.
+test("a salvage commit is planned onto the commit that follows it, and one with nothing after it is left for the squash route", () => {
+  const WIP = "wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848";
+  const commits = [
+    { sha: "a".repeat(7), parents: ["base"], subject: "feat: the first capability" },
+    { sha: "b".repeat(7), parents: ["a".repeat(7)], subject: WIP },
+    { sha: "c".repeat(7), parents: ["b".repeat(7)], subject: "feat: the capability after the salvage" },
+    { sha: "d".repeat(7), parents: ["c".repeat(7)], subject: "chore: 1.1.0 - the version this landing carries" },
+  ];
+  const plan = salvageFoldPlan(commits);
+  assert.equal(plan.folds.length, 1, "one fold, into one successor");
+  assert.deepEqual(plan.folds[0].commits.map((c) => c.sha), ["b".repeat(7)]);
+  assert.equal(plan.folds[0].into.sha, "c".repeat(7));
+  assert.deepEqual(plan.alone, []);
+  assert.match(foldSentence(plan.folds), /bbbbbbb "wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848" into ccccccc "feat: the capability after the salvage"/);
+
+  // Two consecutive salvage commits are one fold, not two, and the ordinary commits around them are not touched.
+  const pair = salvageFoldPlan([
+    { sha: "1".repeat(7), parents: ["base"], subject: "chore: tidy" },
+    { sha: "2".repeat(7), parents: ["1".repeat(7)], subject: WIP },
+    { sha: "3".repeat(7), parents: ["2".repeat(7)], subject: "salvaged from run run_second" },
+    { sha: "4".repeat(7), parents: ["3".repeat(7)], subject: "fix: the work the runs left" },
+  ]);
+  assert.equal(pair.folds.length, 1);
+  assert.deepEqual(pair.folds[0].commits.map((c) => c.sha), ["2".repeat(7), "3".repeat(7)]);
+  assert.equal(pair.folds[0].into.sha, "4".repeat(7));
+
+  // A salvage commit with nothing after it cannot be folded by dropping, and a salvage MERGE would lose a parent.
+  const lone = salvageFoldPlan([{ sha: "5".repeat(7), parents: ["base"], subject: WIP }]);
+  assert.deepEqual(lone.folds, []);
+  assert.equal(lone.alone.length, 1);
+  const merge = salvageFoldPlan([{ sha: "6".repeat(7), parents: ["a".repeat(7), "b".repeat(7)], subject: WIP }, { sha: "7".repeat(7), parents: ["6".repeat(7)], subject: "feat: x" }]);
+  assert.equal(merge.folds.length, 0, "a salvage merge is never folded: dropping it would lose a parent");
+  assert.equal(merge.merges.length, 1, "and the landing reads it to choose the squash route");
+
+  // A branch with no salvage commit plans nothing at all: the landing's behaviour is unchanged.
+  assert.deepEqual(salvageFoldPlan([{ sha: "8".repeat(7), parents: ["base"], subject: "feat: ordinary" }]), { folds: [], alone: [], merges: [] });
+});
+
+test("a rewritten commit object keeps every byte but its parent lines", () => {
+  const raw = [
+    "tree 1111111111111111111111111111111111111111",
+    "parent aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "parent bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "author A U Thor <author@example.invalid> 1700000000 +0000",
+    "committer C O Mitter <committer@example.invalid> 1700000001 +0000",
+    "",
+    "feat: the capability after the salvage",
+    "",
+    "The body, with a blank line and a trailing note.",
+    "",
+  ].join("\n");
+  const out = rewriteParents(raw, ["c".repeat(40)]);
+  assert.equal(out, raw.replace(`parent ${"a".repeat(40)}\nparent ${"b".repeat(40)}`, `parent ${"c".repeat(40)}`));
+  assert.equal(out.split("\n").filter((l) => l.startsWith("parent ")).length, 1);
+  assert.match(out, /^tree 1+$/m);
+  assert.match(out, /^The body, with a blank line and a trailing note\.$/m);
+});
+
 test("primaryCheckout names the primary checkout, not the linked tree asking", () => {
   const box = sandbox();
   try {
@@ -284,6 +344,13 @@ function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
   git(work, ["commit", "-q", "-m", "feat: the first capability, so a release has something to name"]);
   git(work, ["push", "-q", "-u", "origin", "main"]);
   git(work, ["checkout", "-q", "-b", "feature"]);
+  if (extra.salvage) {
+    // The panel's salvage of a reaped run, committed on the branch before the worker's own commit: the machine
+    // subject a rebase merge would replay onto the base as its own commit.
+    writeFileSync(path.join(work, "salvaged-run.txt"), "the reaped run's uncommitted files\n", "utf8");
+    git(work, ["add", "-A"]);
+    git(work, ["commit", "-q", "-m", "wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848"]);
+  }
   const pkg = path.join(work, "package.json");
   writeFileSync(pkg, readFileSync(pkg, "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'), "utf8");
   git(work, ["commit", "-q", "-am", "feat: the capability this landing carries, and its version"]);
@@ -717,6 +784,64 @@ test("--squash lands the PR as one squash commit, with the admin bypass, and nev
     assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), branchTree, "the squash carried the branch whole");
     assert.equal(git(box.work, ["rev-list", "--parents", "-n1", merged]).split(" ").length, 2, "one parent, so a squash not a merge");
     assert.notEqual(git(box.work, ["rev-parse", "HEAD"]), before, "the primary checkout moved to the landed tip");
+  } finally {
+    box.done();
+  }
+});
+
+// The defect this file's newest half exists for: the panel commits a reaped run's files as
+// `wip: row <id> salvaged from run <run>`, and a rebase merge replays that machine subject onto main as its own
+// commit. The landing folds it into the commit that follows it, before the merge, and names the fold.
+test("a salvage commit is folded into its successor before the merge, and main carries no wip: subject", () => {
+  const box = sandbox(undefined, { salvage: true });
+  try {
+    const tree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
+    assert.match(git(box.work, ["log", "--format=%s", "feature"]), /wip: row 1112 salvaged from run run_/, "the fixture starts as the defect");
+
+    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    assert.match(
+      text,
+      /land-pr: folded [0-9a-f]{7} "wip: row 1112 salvaged from run run_[0-9a-f]+" into [0-9a-f]{7} "feat: the capability this landing carries, and its version"/,
+      "the land log names the commit folded and the commit it was folded into",
+    );
+    assert.match(text, /land-pr: the branch feature was rewritten [0-9a-f]{7} -> [0-9a-f]{7} and force-pushed to origin/);
+    assert.match(text, /the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/, "the byte-identical-tree proof still runs");
+    assert.match(text, /changelog --check reads current - 2 releases/);
+
+    // The branch the merge carried no longer has the machine commit, and no content moved: the tip's tree is the
+    // one the branch had before the fold.
+    assert.doesNotMatch(git(box.work, ["log", "--format=%s", "origin/feature"]), /wip:|salvaged from run/, "the folded branch carries no machine subject");
+    assert.equal(git(box.work, ["rev-parse", "origin/feature^{tree}"]), tree, "the fold changed no content");
+
+    // main carries the fold's successor, not the salvage commit, at the branch's own tree.
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.doesNotMatch(git(box.work, ["log", "--format=%s", "origin/main"]), /wip:|salvaged from run/, "the base never carries the salvage subject");
+    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), tree, "the landing carried the branch whole");
+
+    // And the release the landing rendered lists the feature commit, never the machine one.
+    const changelog = readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8");
+    const section = changelog.slice(changelog.indexOf("## v1.1.0 "), changelog.indexOf("## v1.0.0 "));
+    assert.match(section, /feat: the capability this landing carries, and its version/);
+    assert.doesNotMatch(section, /wip:|salvaged from run/);
+  } finally {
+    box.done();
+  }
+});
+
+// --check reports the fold the landing would make and writes nothing: the branch, the remote and the file are
+// exactly where the check found them.
+test("--check reports the fold it would make and writes nothing", () => {
+  const box = sandbox(undefined, { salvage: true });
+  try {
+    const before = git(box.linked, ["rev-parse", "HEAD"]);
+    const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    assert.match(text, /land-pr: would fold [0-9a-f]{7} "wip: row 1112 salvaged from run run_[0-9a-f]+" into [0-9a-f]{7} "feat: the capability this landing carries, and its version" so no salvage subject reaches main \(--check writes nothing\)/);
+    assert.equal(git(box.linked, ["rev-parse", "HEAD"]), before, "the check rewrote nothing");
+    assert.match(git(box.work, ["log", "--format=%s", "origin/feature"]), /wip: row 1112/, "the remote branch is untouched");
   } finally {
     box.done();
   }
