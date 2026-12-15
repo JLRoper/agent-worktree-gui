@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.25.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.26.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1069 releases from v0.1.0 (2026-10-20) to v2.25.0 (2026-12-15), 3717 commits between the tags. Every release is anchored by an
+1070 releases from v0.1.0 (2026-10-20) to v2.26.0 (2026-12-15), 3721 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.26.0 — 2026-12-15 · 4 commits
+
+[`7765ae5`](https://github.com/JLRoper/agent-worktree-gui/commit/7765ae52c3eccdbc665863b80c145b45979e399c) · [compare v2.25.0...v2.26.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.25.0...v2.26.0)
+
+### Added
+
+- feat(assistant): a daily wake clock per assistant, and one writer for the sweep fields ([`d4ff149`](https://github.com/JLRoper/agent-worktree-gui/commit/d4ff149b7930e13a4eee65594a8698e49de83fe8))
+
+### Docs & tests
+
+- docs: render the changelog - 1069 releases ([`65e0c91`](https://github.com/JLRoper/agent-worktree-gui/commit/65e0c91348b1d583ec24526c3c4e7634a38344a7))
+
+### Other
+
+- wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848 ([`8eadb8a`](https://github.com/JLRoper/agent-worktree-gui/commit/8eadb8aeaf9a217f98ac0ad88f9e7abdbf072c02))
+- chore: 2.26.0 - the version this landing carries ([`7765ae5`](https://github.com/JLRoper/agent-worktree-gui/commit/7765ae52c3eccdbc665863b80c145b45979e399c))
 
 ## v2.25.0 — 2026-12-15 · 3 commits
 
