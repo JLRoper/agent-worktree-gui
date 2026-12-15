@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.23.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.23.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1061 releases from v0.1.0 (2026-10-20) to v2.23.7 (2026-12-14), 3690 commits between the tags. Every release is anchored by an
+1062 releases from v0.1.0 (2026-10-20) to v2.23.8 (2026-12-14), 3694 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.23.8 — 2026-12-14 · 4 commits
+
+[`5394e3c`](https://github.com/JLRoper/agent-worktree-gui/commit/5394e3c7b2d80ff1c476a47feb381c2327a0abb9) · [compare v2.23.7...v2.23.8](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.7...v2.23.8)
+
+### Fixed
+
+- fix(spawn): a SPAWN line that becomes nothing wakes its author once ([`c3445ff`](https://github.com/JLRoper/agent-worktree-gui/commit/c3445ff7c0769b9b7e276b14639f3f29bb4083e6))
+
+### Docs & tests
+
+- docs(reports): name the store and the cache without this machine's drive letter ([`3fc5d14`](https://github.com/JLRoper/agent-worktree-gui/commit/3fc5d142e452de01a23eef8d872708d385a7a12f))
+- docs: render the changelog - 1061 releases ([`3ee4648`](https://github.com/JLRoper/agent-worktree-gui/commit/3ee464899d62e32625214066acc62ef80ab6e2cd))
+
+### Other
+
+- chore: 2.23.8 - the version this landing carries ([`5394e3c`](https://github.com/JLRoper/agent-worktree-gui/commit/5394e3c7b2d80ff1c476a47feb381c2327a0abb9))
 
 ## v2.23.7 — 2026-12-14 · 4 commits
 
