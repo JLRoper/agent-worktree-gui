@@ -392,22 +392,27 @@ test("a second assistant's pane draws ITS values, never Assistant #1's", () => {
   assert.doesNotMatch(first.own, /data-as-for=/, "#1's controls carry no assistantId");
 });
 
-// ROW 1020 + ROW 1111: the pane drew "It wakes every N minutes" from the record and nothing could write it. The
-// cadence is now TWO controls on the assistant's own Settings pane: the three sweep fields - the ONE interval
-// control, drawn by `sweepCadenceFieldsHtml` - and the unconditional heartbeat (`wakeEveryMinutes`), which
-// follows the profile route (`data-as-cadsave`, not a `data-as-set` knob) and does NOT set the sweep interval.
-test("the session pane draws the heartbeat beside the one sweep interval control, each with its own profile save", () => {
+// ROW 1020 + ROWS 1111/1112: the pane drew "It wakes every N minutes" from the record and nothing could write
+// it. The cadence is now TWO things on the assistant's own Settings pane: the sweep CLOCK (floor, ceiling and
+// backoff - the ONE interval control, drawn by `sweepCadenceFieldsHtml`), drawn READ-ONLY here because its one
+// writer is Settings > General's sweep row, and the unconditional heartbeat (`wakeEveryMinutes`), which follows
+// the profile route (`data-as-cadsave`, not a `data-as-set` knob) and does NOT set the sweep interval.
+test("the session pane draws the heartbeat beside the sweep clock, read-only, whose writer is the General row", () => {
   const records = [
     { id: "assistant-1", name: "Assistant #1", threadId: "panel-assistant", rules: [], wakeEveryMinutes: 0 },
     { id: "assistant-2", name: "Assistant #2", threadId: "panel-assistant-2", rules: [], wakeEveryMinutes: 45, profile: { path: "assistants/assistant-2/settings.json" }, queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 1.5 },
   ];
   const { own } = render({ second: true, assistants: records }, "assistant-2");
   const cadence = group(own, "Its cadence");
-  // The three sweep fields are the one interval control, and they open on the stored numbers.
-  assert.match(cadence, /data-as-sweepsave="assistant-2"/, "the sweep save names the assistant it writes");
-  assert.match(cadence, /id="as-sweep-min-2"[^>]*value="30"/, "the floor opens on the stored number");
-  assert.match(cadence, /id="as-sweep-max-2"[^>]*value="240"/, "the ceiling beside it");
-  assert.match(cadence, /id="as-sweep-back-2"[^>]*value="1\.5"/, "and the backoff");
+  // The sweep clock is drawn READ-ONLY, on the stored numbers, and names the pane that writes it.
+  assert.match(cadence, /data-as-sweepclock="assistant-2"/, "the clock line names the assistant it describes");
+  assert.match(cadence, /floor <b>30<\/b> min/, "the floor reads the stored number");
+  assert.match(cadence, /ceiling <b>240<\/b> min/, "the ceiling beside it");
+  assert.match(cadence, /backoff <b>1\.5<\/b>/, "and the backoff");
+  assert.match(cadence, /read-only/, "and the line says it is read-only");
+  assert.match(cadence, /edited in Settings &gt; General/, "naming the pane whose row is its one writer");
+  assert.doesNotMatch(cadence, /as-sweep-min-|as-sweep-max-|as-sweep-back-/, "no sweep input is drawn beside the heartbeat");
+  assert.doesNotMatch(cadence, /data-as-sweepsave/, "and no save for the three here");
   // The heartbeat is drawn PLAINLY: its own save, its own box, and the line that the sweep floor gates a look.
   assert.match(cadence, /data-as-cadsave="assistant-2"/, "the heartbeat save names the assistant it writes");
   assert.match(cadence, /<input[^>]*data-as-cadfor="assistant-2"[^>]*value="45"/, "the box opens on the stored heartbeat");
@@ -417,11 +422,14 @@ test("the session pane draws the heartbeat beside the one sweep interval control
   assert.doesNotMatch(cadence, /wake every/i, "the interval wording is gone from the heartbeat");
   assert.doesNotMatch(cadence, /data-as-set=/, "no knob is drawn twice: these are profile fields, not settings keys");
 
-  // Assistant #1, which was never given anything: empty sweep boxes whose placeholders name the defaults, and a
-  // heartbeat of 0 with the sentence that says the sweep is the only clock it runs on.
+  // Assistant #1, which was never given anything: the clock reads the DEFAULTS in words rather than freezing
+  // numbers, and the heartbeat is 0 with the sentence that says the sweep is the only clock it runs on.
   const first = render({ assistants: records });
   const firstCadence = group(first.own, "Its cadence");
-  assert.match(firstCadence, /id="as-sweep-min-1"[^>]*value=""[^>]*placeholder="30"/, "an empty floor names its default");
+  assert.match(firstCadence, /data-as-sweepclock="assistant-1"/, "the clock is drawn for #1 too");
+  assert.match(firstCadence, /floor <b>30 \(default\)<\/b> min/, "an unset floor names its default");
+  assert.match(firstCadence, /ceiling <b>180 \(default\)<\/b> min/, "and the ceiling its own");
+  assert.match(firstCadence, /backoff <b>1\.00 \(default\)<\/b>/, "and the backoff its own");
   assert.match(firstCadence, /<input[^>]*data-as-cadfor="assistant-1"[^>]*value="0"/);
   assert.match(firstCadence, /no heartbeat - the sweep above is the only clock it runs on/);
 });
