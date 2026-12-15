@@ -38,8 +38,9 @@
 //   GET  /api/settings/prompt-budget    the prompt's sections, caps and the three turns the Prompt tab draws.
 //   POST /api/settings/general            {threads?, worktreeSeconds?, briefingBudgetChars?} - the scan knobs.
 //   POST /api/settings/columns            {hidden} - which of the chart's columns are not drawn.
-//   POST /api/settings/looks              {projectHues?, termSize?, termWeight?, conRowSpace?, adopt?} - the panel's
-//                                         four LOOKS, and the page's one-time adoption.
+//   POST /api/settings/looks              {projectHues?, termSize?, termWeight?, conRowSpace?, addBarBright?,
+//                                         addBarTop?, cmdLook?, adopt?} - the panel's LOOKS, and the page's one-time
+//                                         adoption (per name: an adopted field the file already holds is refused).
 //
 // The seam is the live config and the composition root's own facts. `getConfig` is a FUNCTION rather than the object
 // boot handed in, because these routes both read the config and write it back (`config.agentCleanup = allowed`) and
@@ -73,7 +74,7 @@ import { chartColumnsFrom } from "../lib/chart-columns.js";
 // The panel's four LOOKS: the theme colours, the console's size and weight and its row spacing, as config.json holds
 // them. One validator and one normaliser, the same pair the boot loader uses, so a value this route stores is a value
 // the next boot reads back unchanged.
-import { LOOKS_FIELDS, looksCopy, looksField, looksFrom, describeLooks } from "../lib/looks.js";
+import { LOOKS_FIELDS, looksCopy, looksField, looksHeld, looksFrom, describeLooks } from "../lib/looks.js";
 // The live-tree caps' range and the one reading of a stored value. The same module the cut refuses through, so a
 // number this route accepts is the number the next SPAWN meets.
 import { TREE_CAP_MIN, TREE_CAP_MAX, treeCapSettingOf } from "../lib/spawn-check.js";
@@ -89,6 +90,11 @@ import { DOCK_MODES, pickDock } from "../lib/assistant/config.js";
 
 /** The prefix every path below sits under, and the row the mount table in server.js matches on. */
 export const SETTINGS_PATH = "/api/settings";
+
+// Which of the record's fields the FILE speaks about (lib/looks.js `looksHeld`). server.js keeps it on the live config
+// beside the record it completes for the page; a config that came from elsewhere (a test's, a reload's) is read from
+// the record itself.
+const heldOf = (config) => (Array.isArray(config.looksHeld) ? config.looksHeld.slice() : looksHeld(config.looks));
 
 export function createSettingsRoutes({
   getConfig,
@@ -1044,30 +1050,63 @@ export function createSettingsRoutes({
         }
         patch[field] = checked.value;
       }
-      // The adoption, and the only place it is decided: a record that exists is never overwritten by a page's guess.
+      // The adoption, and the only place it is decided: a field the record already HOLDS is never overwritten by a
+      // page's guess. The check is per NAME, not per record: a config.json written before the add-agent bar's green
+      // and the command card's numbers existed holds the first four, and this browser's saved green is still the
+      // reader's only copy of it - so that one may be adopted (once) while the four keep the values the file has.
       const adopting = body.adopt === true;
-      if (adopting && config.looks) {
-        log(`looks: this panel already carries a record (${describeLooks(config.looks)}) - this browser's values were NOT adopted`);
-        sendJson(res, 200, { ok: true, adopted: false, looks: looksCopy(config.looks), settings: settingsOut() });
+      const heldBefore = heldOf(config);
+      const missing = adopting ? asked.filter((field) => !heldBefore.includes(field)) : asked;
+      if (!missing.length) {
+        log(`looks: this panel already holds ${asked.join(", ")} - this browser's values were NOT adopted`);
+        sendJson(res, 200, {
+          ok: true,
+          adopted: false,
+          adoptedFields: [],
+          looks: looksCopy(config.looks),
+          looksHeld: heldBefore,
+          settings: settingsOut(),
+        });
         return true;
       }
       // A partial save on a panel with no record yet writes a WHOLE record: the fields nobody named are the defaults,
-      // which is what the page is drawing for them already.
-      const next = looksFrom({ ...(config.looks || {}), ...patch });
+      // which is what the page is drawing for them already. The command card's seven numbers are merged on top of
+      // the record's own, so a body that names one row keeps the other six. The three fields this row added are
+      // written only when the body named them: a name nobody has ever saved stays ABSENT in the file, which is what
+      // lets the next browser adopt its own cache for it instead of having a default painted over it. `merged` starts
+      // from the fields the FILE holds, not from the live record - the live one is complete, and starting from it
+      // would write a default for every name nobody has ever chosen.
+      const merged = {};
+      for (const field of heldBefore) merged[field] = config.looks[field];
+      for (const field of missing) {
+        merged[field] = field === "cmdLook" ? { ...(merged.cmdLook || {}), ...patch[field] } : patch[field];
+      }
+      const next = looksFrom(merged);
+      const stored = {
+        projectHues: next.projectHues,
+        termSize: next.termSize,
+        termWeight: next.termWeight,
+        conRowSpace: next.conRowSpace,
+      };
+      for (const field of ["addBarBright", "addBarTop", "cmdLook"]) {
+        if (merged[field] !== undefined) stored[field] = next[field];
+      }
       try {
-        await patchPanelConfig({ looks: next });
+        await patchPanelConfig({ looks: stored });
       } catch (e) {
         sendJson(res, 500, { error: `could not write config.json: ${String((e && e.message) || e)}`, settings: settingsOut() });
         return true;
       }
       config.looks = next;
-      log(`looks: ${adopting ? "adopted this browser's values - " : ""}${describeLooks(next)}`);
+      config.looksHeld = looksHeld(stored);
+      const heldAfter = config.looksHeld;
+      log(`looks: ${adopting ? `adopted this browser's ${missing.join(", ")} - ` : ""}${describeLooks(next)}`);
       // The record travels in every snapshot, so the caches holding the last board are dropped before the answer
       // goes out: /api/state serves the last built text while a rebuild runs behind it, and a second tab would
       // otherwise paint the values from before this save.
       dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
-      sendJson(res, 200, { ok: true, adopted: adopting, looks: looksCopy(next), settings: settingsOut() });
+      sendJson(res, 200, { ok: true, adopted: adopting, adoptedFields: adopting ? missing : [], looks: looksCopy(next), looksHeld: heldAfter, settings: settingsOut() });
       return true;
     }
 

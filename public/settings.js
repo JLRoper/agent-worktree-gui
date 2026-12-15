@@ -783,6 +783,10 @@ function applyAddBarBrightness(pct, { save = true } = {}) {
     } catch {
       /* private mode: the choice just will not persist */
     }
+    // The key above is this browser's fast first frame; the record in config.json is the panel's and every browser
+    // draws it (public/core/looks.js). The reader's green used to live here alone, so a restart that reopened the
+    // board on another origin (0.0.0.0, localhost, 127.0.0.1) painted the compiled 40% over it.
+    if (typeof wtLooks === "object" && wtLooks) wtLooks.save({ addBarBright: p });
   }
 }
 
@@ -797,6 +801,9 @@ function applyAddBarTop(on, { save = true } = {}) {
     } catch {
       /* private mode: the choice just will not persist */
     }
+    // The bar's place is a panel-wide Display value, not a browser's: it used to be the cache alone, so the restart
+    // that opened the board on another origin put the bar back at the top (public/core/looks.js).
+    if (typeof wtLooks === "object" && wtLooks) wtLooks.save({ addBarTop: top });
   }
 }
 

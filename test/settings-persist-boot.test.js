@@ -89,16 +89,23 @@ test("every settings surface survives a node restart", async (t) => {
     await expect("/api/settings/columns", { hidden: ["tip", "cherry", "pr"] });
     await expect("/api/settings/scan", { mode: "visible" });
     await expect("/api/settings/push-repo", { repo: "git.sefl.com/IT", kind: "new", value: "never", force: true });
-    // The panel's four LOOKS. These were localStorage-only until they became config.json's `looks` record, which is
-    // the half of this file that a restart used to lose: an origin change or a browser that keeps no site data took
-    // the reader's colours and console leading with it. Now they are panel state like every row above.
+    // The panel's LOOKS. The four were localStorage-only until they became config.json's `looks` record, which is the
+    // half of this file that a restart used to lose: an origin change or a browser that keeps no site data took the
+    // reader's colours and console leading with it. The add-agent bar's green and place and the command card's seven
+    // numbers were the second half - the same failure, one row later - and they are saved here with the rest so the
+    // restart below proves all three.
+    const CARD = { rows: 3, side: 18, pad: 8, padTop: 0, padBottom: 0, blank: 0, con: 14 };
     const looks = await expect("/api/settings/looks", {
       projectHues: { demo: 123 },
       termSize: 13,
       termWeight: "600",
       conRowSpace: 1.65,
+      addBarBright: 75,
+      addBarTop: false,
+      cmdLook: CARD,
     });
-    assert.deepEqual(looks.looks, { projectHues: { demo: 123 }, termSize: 13, termWeight: "600", conRowSpace: 1.65 });
+    const LOOKS = { projectHues: { demo: 123 }, termSize: 13, termWeight: "600", conRowSpace: 1.65, addBarBright: 75, addBarTop: false, cmdLook: CARD };
+    assert.deepEqual(looks.looks, LOOKS, "the answer is the whole record, the three new names included");
 
     // The project row waits for discovery: the board merges config.projects onto the repository it scanned.
     const board = await waitForState(first.base, (s) => (s.projects || []).some((p) => p.name === "demo"), "demo to be discovered");
@@ -199,9 +206,18 @@ test("every settings surface survives a node restart", async (t) => {
     assert.deepEqual(state.settings.hiddenColumns, ["tip", "cherry", "pr"], "hidden columns");
     assert.deepEqual(
       state.settings.looks,
-      { projectHues: { demo: 123 }, termSize: 13, termWeight: "600", conRowSpace: 1.65 },
-      "the panel's looks - the colours and the console's size, weight and leading",
+      {
+        projectHues: { demo: 123 },
+        termSize: 13,
+        termWeight: "600",
+        conRowSpace: 1.65,
+        addBarBright: 75,
+        addBarTop: false,
+        cmdLook: { rows: 3, side: 18, pad: 8, padTop: 0, padBottom: 0, blank: 0, con: 14 },
+      },
+      "the panel's looks - the colours, the console's size and leading, the add-agent bar, the command card",
     );
+    assert.deepEqual(state.settings.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace", "addBarBright", "addBarTop", "cmdLook"], "and the file holds all seven after the restart");
 
     // Push: the repository defaults with their force-override, and the project's own row. The project row resolves
     // on the first discovery sweep after a boot, not at the moment /api/state first answers (the board opens on the
