@@ -6446,6 +6446,12 @@ const server = createServer(async (req, res) => {
           // `saveProfile` normalises it with `pickWakeEvery`, so a stale page cannot store a negative or absurd
           // number, and a body without the key leaves the stored interval alone.
           wakeEveryMinutes: body.wakeEveryMinutes,
+          // The queue sweep's cadence: its floor, its ceiling and the multiplier a sweep that found nothing to start
+          // earns. `saveProfile` refuses an unstorable value BY NAME (never clamps, never rounds), so 0.99, 1.234
+          // and a floor above its ceiling each come back as a 400 carrying the key that was refused.
+          queueSweepMinMinutes: body.queueSweepMinMinutes,
+          queueSweepMaxMinutes: body.queueSweepMaxMinutes,
+          queueSweepBackoff: body.queueSweepBackoff,
           // The gateway profile this assistant's turns run on. The pane offers only the names the live gateway
           // publishes (lib/gateway-profile.js `servedProfiles`) and this route stores the choice; whether it is
           // served is decided at use time, so an unserved name is stored and refused later by name, never swapped
@@ -6521,7 +6527,11 @@ const server = createServer(async (req, res) => {
       if (!text) return sendJson(res, 400, { error: "text is required" });
       try {
         const job = await assistant.say(text, { assistantId: body.assistantId });
-        return sendJson(res, 202, { job, assistant: assistant.state() });
+        // THE READER SPOKE, so the queue sweep's cadence goes back to its floor and a sweep is QUEUED to run behind
+        // this answer: a wake that meets a live turn is held by lib/assistant/wakes.js, and the answered turn's own
+        // end is what flushes it. Nothing is sent beside the reader's turn - that would be two runs on one thread.
+        const sweep = assistant.readerSpoke(body.assistantId);
+        return sendJson(res, 202, { job, sweep, assistant: assistant.state() });
       } catch (e) {
         return sendJson(res, 409, { error: String((e && e.message) || e) });
       }

@@ -8971,6 +8971,13 @@
     // The standing wake the sentry reads (`wakeEveryMinutes`), and the cadence group below writes it. 0 is "no
     // cadence", which is what an assistant that was never given a number carries.
     const wake = Number(rec?.wakeEveryMinutes) || 0;
+    // THE SWEEP'S BACKOFF, drawn in the same box as the wake above because it is the same clock. `null` on the record
+    // is "follows today's cadence", and the box shows the number in force - the standing wake, else the queue's own
+    // window, else the queue module's floor - so an assistant nobody has set this for shows what it is already doing
+    // rather than a number that would freeze a cadence on save.
+    const sweepMin = rec?.queueSweepMinMinutes ?? ((wake > 0 ? wake : Number(s.queueIdleMinutes) || 0) || 30);
+    const sweepMax = rec?.queueSweepMaxMinutes ?? Math.max(Number(sweepMin) || 1, 1440);
+    const sweepBackoff = rec?.queueSweepBackoff ?? 1;
     // THE ROLE THIS ASSISTANT RUNS. The list is the server's own library (`state.assistant.roles`) and the current
     // value is the RECORD's `roleId` — not a page copy, so two tabs cannot disagree about the job. This is the one
     // control that changes a role; the Role tab's picker only chooses which role's charter it shows, read-only. A
@@ -9075,6 +9082,21 @@
           <span class="as-hint" data-as-cadstatus="${esc(id)}">${wake > 0 ? `it wakes every ${wake} minutes` : "no standing wake - it still reads its queue when a row needs a person"}</span>
         </div>
         <div class="as-err" id="as-cad-err-${esc(n)}"></div>
+        <div class="as-line">
+          <label title="the shortest interval the sweep runs on: a sweep that starts work returns here, and a message from you resets it here and runs a sweep right after the answer">floor
+            <input type="number" min="1" max="1440" step="1" id="as-sweep-min-${esc(n)}" data-as-sweepmin="${esc(id)}" value="${esc(sweepMin)}" title="a whole number of minutes, 1 to 1440"></label>
+          <label title="the longest interval the backoff may reach: a sweep that found nothing to start multiplies the interval and stops here">ceiling
+            <input type="number" min="1" max="1440" step="1" id="as-sweep-max-${esc(n)}" data-as-sweepmax="${esc(id)}" value="${esc(sweepMax)}" title="a whole number of minutes, 1 to 1440, never below the floor"></label>
+          <label title="what one empty sweep multiplies the interval by: two decimal places, 1.00 is no backoff at all, 10.00 is the steepest step">backoff
+            <input type="number" min="1" max="10" step="0.01" id="as-sweep-back-${esc(n)}" data-as-sweepbackoff="${esc(id)}" value="${esc(sweepBackoff)}" title="a number from 1.00 to 10.00 with at most two decimals"></label>
+          <button type="button" class="primary" data-as-sweepsave="${esc(id)}" title="save these three on ${esc(rec?.name || "this assistant")}'s settings file - the sentry reads them on its next pass">Save sweep backoff</button>
+        </div>
+        <div class="as-help">A sweep that finds <b>nothing to start</b> - every row parked, nothing queued, nothing startable -
+        multiplies the interval by the backoff and stops at the ceiling. A sweep that <b>starts work</b> puts it back on the
+        floor, and a <b>message from you</b> resets it to the floor and runs a sweep right after that answer. <b>1.00</b> is no
+        backoff at all: that is the cadence this assistant runs today, to the minute. A value that cannot be stored is
+        refused by name beside these boxes, never clamped and never rounded.</div>
+        <div class="as-err" id="as-sweep-err-${esc(n)}"></div>
       </div>
       ${gatewayProfileGroupHtml(id)}
       <div class="as-group">
@@ -10475,6 +10497,38 @@
         renderAssistantSettings(own, true);
       } catch (err) {
         setErr(`as-cad-err-${n}`, err.message);
+      } finally {
+        t.disabled = false;
+      }
+      return;
+    }
+
+    // THE SWEEP'S BACKOFF. Three numbers on this assistant's own settings file, through the same profile route as the
+    // cadence they sit beside. Nothing here rounds, clamps or guesses: the route refuses an unstorable value BY NAME,
+    // and that sentence is drawn in this group's own error line - so a 1.234 comes back as the text that names
+    // queueSweepBackoff rather than as a stored 1.23 the reader never asked for.
+    if (t.dataset.asSweepsave) {
+      const own = t.dataset.asSweepsave;
+      const n = String(own).replace(/^assistant-/, "");
+      const nums = {};
+      for (const [field, key] of [
+        ["queueSweepMinMinutes", "min"],
+        ["queueSweepMaxMinutes", "max"],
+        ["queueSweepBackoff", "back"],
+      ]) {
+        const raw = String(as$(`as-sweep-${key}-${n}`)?.value ?? "").trim();
+        if (raw === "") {
+          setErr(`as-sweep-err-${n}`, `${field} needs a number - nothing is saved while a box is empty`);
+          return;
+        }
+        nums[field] = Number(raw);
+      }
+      t.disabled = true;
+      try {
+        await asPost("/api/assistant/profile", { assistantId: own, ...nums });
+        renderAssistantSettings(own, true);
+      } catch (err) {
+        setErr(`as-sweep-err-${n}`, err.message);
       } finally {
         t.disabled = false;
       }
