@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.23.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.23.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1063 releases from v0.1.0 (2026-10-20) to v2.23.9 (2026-12-14), 3697 commits between the tags. Every release is anchored by an
+1064 releases from v0.1.0 (2026-10-20) to v2.23.10 (2026-12-14), 3701 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.23.10 — 2026-12-14 · 4 commits
+
+[`ace1ae1`](https://github.com/JLRoper/agent-worktree-gui/commit/ace1ae1af7f6c397d1c4cb8fd0984cb2e84d3a61) · [compare v2.23.9...v2.23.10](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.9...v2.23.10)
+
+### Fixed
+
+- fix(clarify): fold the store copy against the turn that drew it ([`a66d29f`](https://github.com/JLRoper/agent-worktree-gui/commit/a66d29f8e3f329d985da8368f6520cb376a5898f))
+
+### Docs & tests
+
+- docs: render the changelog - 1063 releases ([`dd80547`](https://github.com/JLRoper/agent-worktree-gui/commit/dd805475f4164dff9a2999ffe39a42ae2711c5db))
+- docs(reports): the clarify double draw, measured on the real records ([`3369df6`](https://github.com/JLRoper/agent-worktree-gui/commit/3369df6a13a64330f9c000b5393dc9d2f085ff76))
+
+### Other
+
+- chore: 2.23.10 - the version this landing carries ([`ace1ae1`](https://github.com/JLRoper/agent-worktree-gui/commit/ace1ae1af7f6c397d1c4cb8fd0984cb2e84d3a61))
 
 ## v2.23.9 — 2026-12-14 · 3 commits
 
