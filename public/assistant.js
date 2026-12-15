@@ -8949,26 +8949,47 @@
   // server's per-assistant map, so a pane can never silently borrow #1's values — the bug this tab replaces.
   // What is deliberately NOT drawn: the pass clock, the command audit and the per-rule escalation table. The panel
   // runs ONE sentry, so those are the Watchdog tab's, and a second copy here would be two controls for one value.
-  // THE SWEEP'S ONE INTERVAL CONTROL (reader row 1111: ONE CLOCK ON SCREEN). The three fields ARE the clock that
-  // gates a look: a sweep that starts or handles work comes back to its floor, one that finds nothing multiplies
-  // by the backoff and stops at the ceiling, and a message from the reader resets the window to the floor. Drawn
-  // from this small helper of its own so the daily wake-at clock can be added beside it without rewriting the
-  // pane. An empty box means "nothing stored": the default reads back (floor 30, ceiling 180, backoff 1.00) and
-  // an emptied box clears its key rather than freezing a number.
+  // THE SWEEP CLOCK, DRAWN READ-ONLY, AND WHERE ITS WRITER IS (reader rows 1110, 1111 and 1112). The sweep's
+  // floor, ceiling and backoff ARE the one interval control (row 1111: "why do we get both settings?"), and the
+  // ONE WRITER for them is Settings > General's sweep row - the row reader row 1110 moved them to, where the
+  // settings search finds them. This pane draws the clock those numbers make, read-only, with the line saying
+  // where they are edited, so the reader sees the values beside the heartbeat and the wake-at row without a
+  // second writer existing. The wake-at row below is this pane's own writer: the daily clock.
   function sweepCadenceFieldsHtml(id, rec) {
     const n = String(id).replace(/^assistant-/, "");
-    const show = (v) => esc(v === null || v === undefined ? "" : String(v));
+    const val = (v, d) => esc(v === null || v === undefined || v === "" ? `${d} (default)` : String(v));
+    return `
+        <div class="as-line" id="as-sweep-clock-${esc(n)}" data-as-sweepclock="${esc(id)}" title="the sweep's floor, ceiling and backoff as they read now - read-only here; the writer is Settings > General's sweep row, where the settings search finds them">
+          <span class="as-hint">the clock: floor <b>${val(rec?.queueSweepMinMinutes, 30)}</b> min, ceiling <b>${val(rec?.queueSweepMaxMinutes, 180)}</b> min, backoff <b>${val(rec?.queueSweepBackoff, "1.00")}</b> - read-only, <b>edited in Settings &gt; General</b> (search "sweep" there): its one writer. A sweep that starts or handles work returns to the floor; only a look that finds nothing to start multiplies by the backoff.</span>
+        </div>`;
+  }
+
+  // THE DAILY CLOCK (reader row 1112). Local wall-clock times, at most six, each fired once a day: at that time
+  // the assistant resets its sweep interval to its floor and looks at its queue immediately, catching up at the
+  // next sentry tick if the panel or the assistant was busy at that minute. A time input, an Add, and a Remove
+  // per time; every press posts the WHOLE list through the same profile route the settings row's save uses,
+  // because the list is one field.
+  function wakeTimesFieldsHtml(id, rec) {
+    const n = String(id).replace(/^assistant-/, "");
+    const who = esc(rec?.name || "this assistant");
+    const times = Array.isArray(rec?.wakeTimes) ? rec.wakeTimes : [];
+    const chips = times.length
+      ? times
+          .map(
+            (t) =>
+              `<span class="as-wake-at"><b>${esc(t)}</b> <button type="button" class="as-wake-remove" data-as-waketimerm="${esc(id)}" data-as-waketake="${esc(t)}" title="remove ${esc(t)} from ${who}'s daily clock">Remove</button></span>`,
+          )
+          .join(" ")
+      : `<span class="as-hint">no wake times yet - add one on the left</span>`;
     return `
         <div class="as-line">
-          <label title="the shortest interval this assistant's sweep runs on, in minutes - a sweep that starts or handles work returns here, and your message resets the window here">floor
-            <input type="number" min="1" max="1440" step="1" id="as-sweep-min-${esc(n)}" data-as-sweepmin="${esc(id)}" value="${show(rec?.queueSweepMinMinutes)}" placeholder="30" title="a whole number of minutes, 1 to 1440"></label>
-          <label title="the longest interval the backoff may reach, in minutes - an idle sweep multiplies the interval and stops here">ceiling
-            <input type="number" min="1" max="1440" step="1" id="as-sweep-max-${esc(n)}" data-as-sweepmax="${esc(id)}" value="${show(rec?.queueSweepMaxMinutes)}" placeholder="180" title="a whole number of minutes, 1 to 1440, never below the floor"></label>
-          <label title="what one idle sweep multiplies the interval by, two decimals - 1.00 is no backoff at all, 10.00 is the steepest step">backoff
-            <input type="number" min="1" max="10" step="0.01" id="as-sweep-back-${esc(n)}" data-as-sweepbackoff="${esc(id)}" value="${show(rec?.queueSweepBackoff)}" placeholder="1.00" title="a number from 1.00 to 10.00 with at most two decimals"></label>
-          <button type="button" class="primary" data-as-sweepsave="${esc(id)}" title="save these three on ${esc(rec?.name || "this assistant")}'s settings file - the sentry reads them on its next pass; an empty box clears its field back to its default">Save sweep cadence</button>
+          <label title="a LOCAL 24-hour wall-clock time, HH:MM - at this minute the assistant's sweep interval goes back to its floor and its queue is read, once a day">wake at
+            <input type="time" id="as-waketime-${esc(n)}" data-as-waketimebox="${esc(id)}" title="24-hour HH:MM, local time - the assistant resets its sweep interval to its floor and looks at its queue at this minute, once a day"></label>
+          <button type="button" data-as-waketimeadd="${esc(id)}" title="add this time to ${who}'s daily clock - saved through the profile route, at most six times per assistant">Add</button>
+          ${chips}
         </div>
-        <div class="as-err" id="as-sweep-err-${esc(n)}"></div>`;
+        <div class="as-line"><span class="as-hint" id="as-waketime-note-${esc(n)}">At this local time the assistant resets its sweep interval to its floor and looks at its queue immediately, once a day, catching up if the panel or the assistant was busy at that minute.</span></div>
+        <div class="as-err" id="as-waketime-err-${esc(n)}"></div>`;
   }
 
   function renderAssistantSettings(id = activeSessionId(), force = false) {
@@ -9093,11 +9114,13 @@
       <div class="as-group">
         <h4>Its cadence</h4>
         <div class="as-help">ONE CLOCK: the interval that gates a look at THIS assistant is the sweep's own floor,
-        ceiling and backoff - the three fields below. A sweep that starts or handles work comes back to the floor, a
-        sweep that finds nothing multiplies the interval by the backoff and stops at the ceiling, and a message from
-        you resets the window to the floor without waking anything. An empty box stores nothing, so its default reads
-        back (floor 30 minutes, ceiling 180 minutes, backoff 1.00).</div>
+        ceiling and backoff - the three values drawn below, read-only here, with their one writer on <b>Settings &gt;
+        General</b>'s sweep row, where the settings search finds them. A sweep that starts or handles work comes back
+        to the floor, a sweep that finds nothing multiplies the interval by the backoff and stops at the ceiling, and
+        a message from you resets the window to the floor without waking anything. An empty field stores nothing, so
+        its default reads back (floor 30 minutes, ceiling 180 minutes, backoff 1.00).</div>
         ${sweepCadenceFieldsHtml(id, rec)}
+        ${wakeTimesFieldsHtml(id, rec)}
         <div class="as-line">
           <label title="the unconditional heartbeat - it wakes this assistant whether or not anything needs it; 0 is none, and it does NOT set the sweep interval: the sweep floor above is what actually gates a look">heartbeat
             <input type="number" min="0" max="1440" step="1" id="as-cad-${esc(n)}" data-as-cadfor="${esc(id)}" value="${wake}" title="a whole number of minutes, 0 to 1440 - 0 means no heartbeat"></label>
@@ -10517,34 +10540,47 @@
       return;
     }
 
-    // THE SWEEP'S ONE INTERVAL CONTROL. Three numbers on this assistant's own settings file, through the same
-    // profile route as the heartbeat beside them, and the only control that sets the sweep's interval. Nothing
-    // here rounds or clamps: the route refuses an unstorable value BY NAME (lib/assistant/sweep-backoff.js), and
-    // that sentence is drawn in this group's own error line. An emptied box is sent as null so its key is removed
-    // and the default reads back (floor 30, ceiling 180, backoff 1.00) rather than freezing a number nobody typed.
-    if (t.dataset.asSweepsave) {
-      const own = t.dataset.asSweepsave;
+    // THE DAILY CLOCK (reader row 1112). Add appends the box's time, Remove takes one out; both post the WHOLE
+    // list through the same profile route the heartbeat beside them uses, because the list is one field. The
+    // server refuses a bad time or a seventh entry BY NAME (lib/assistant/wake-times.js) and that sentence is
+    // drawn in this row's own error line, never clamped and never silently repaired.
+    if (t.dataset.asWaketimeadd) {
+      const own = t.dataset.asWaketimeadd;
       const n = String(own).replace(/^assistant-/, "");
-      const boxValue = (which) => {
-        const raw = String(as$(`as-sweep-${which}-${n}`)?.value ?? "").trim();
-        return raw === "" ? null : Number(raw);
-      };
-      const patch = {
-        queueSweepMinMinutes: boxValue("min"),
-        queueSweepMaxMinutes: boxValue("max"),
-        queueSweepBackoff: boxValue("back"),
-      };
-      for (const [field, value] of Object.entries(patch)) {
-        if (value === null || Number.isFinite(value)) continue;
-        setErr(`as-sweep-err-${n}`, `${field} must be a number - nothing was saved`);
+      const box = as$(`as-waketime-${n}`);
+      const time = String(box?.value ?? "").trim();
+      if (!time) {
+        setErr(`as-waketime-err-${n}`, "pick a time first");
         return;
       }
+      const rec = sessionById(own);
+      const list = Array.isArray(rec?.wakeTimes) ? rec.wakeTimes.slice() : [];
+      if (!list.includes(time)) list.push(time);
+      list.sort();
       t.disabled = true;
       try {
-        await asPost("/api/assistant/profile", { assistantId: own, ...patch });
+        await asPost("/api/assistant/profile", { assistantId: own, wakeTimes: list });
         renderAssistantSettings(own, true);
       } catch (err) {
-        setErr(`as-sweep-err-${n}`, err.message);
+        setErr(`as-waketime-err-${n}`, err.message);
+      } finally {
+        t.disabled = false;
+      }
+      return;
+    }
+
+    if (t.dataset.asWaketimerm) {
+      const own = t.dataset.asWaketimerm;
+      const take = String(t.dataset.asWaketake || "");
+      const n = String(own).replace(/^assistant-/, "");
+      const rec = sessionById(own);
+      const list = (Array.isArray(rec?.wakeTimes) ? rec.wakeTimes : []).filter((x) => x !== take);
+      t.disabled = true;
+      try {
+        await asPost("/api/assistant/profile", { assistantId: own, wakeTimes: list });
+        renderAssistantSettings(own, true);
+      } catch (err) {
+        setErr(`as-waketime-err-${n}`, err.message);
       } finally {
         t.disabled = false;
       }

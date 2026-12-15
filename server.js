@@ -6452,6 +6452,11 @@ const server = createServer(async (req, res) => {
           queueSweepMinMinutes: body.queueSweepMinMinutes,
           queueSweepMaxMinutes: body.queueSweepMaxMinutes,
           queueSweepBackoff: body.queueSweepBackoff,
+          // The daily clock: local "HH:MM" times, at most six, that put the sweep interval back on its floor and
+          // read the queue once a day. An array (or null to clear); `saveProfile` refuses a bad time or a seventh
+          // entry BY NAME (lib/assistant/wake-times.js), so "6:5", "25:00" and "0630" each come back as a 400
+          // carrying the key that was refused.
+          wakeTimes: body.wakeTimes,
           // The gateway profile this assistant's turns run on. The pane offers only the names the live gateway
           // publishes (lib/gateway-profile.js `servedProfiles`) and this route stores the choice; whether it is
           // served is decided at use time, so an unserved name is stored and refused later by name, never swapped
