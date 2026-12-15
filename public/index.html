@@ -1869,6 +1869,13 @@
        Loaded before render-jobs.js and app.js, which call them by bare name; it declares only, so that
        order costs nothing and nothing here waits on boot. -->
   <script src="/board/stream-body.js"></script>
+  <!-- The turn's question card, cut out of app.js: questionPrompt, questionEnded, questionAnswered, questionCutNote
+       and fmtCount, with the constants and the clock they own (RECOMMENDED_RE, QUESTION_LONG_CHARS,
+       WINDOW_OVER_NOTE, fmtClock). Loaded BEFORE /board/conversation.js, which calls questionPrompt and
+       questionEnded by bare name, and before app.js; it declares only, so that order costs nothing and nothing here
+       waits on boot. It was a move, not a rewrite: tools/split-proof.mjs compares the five bodies against the app.js
+       they were cut from, byte for byte, and test/turn-question-module.test.js pins this line above the tag below. -->
+  <script src="/turn-question.js"></script>
   <!-- The card a thread draws, cut out of render-jobs.js (cut 2 of the two in
        docs/reports/module-separation-2026-11-28.html, section 15): the stuck-turn chip, conversationHtml and
        jobHtml, the unattached list, the delta's batch and the render and update path. Loaded before

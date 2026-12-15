@@ -134,7 +134,7 @@ async function rowHarness(clarifyHist) {
 /** The page's shipped answer function, with a captured transport and a captured repaint. */
 async function turnHarness() {
   const source = await pageSource();
-  const body = sliceBetween(source, "async function answerRunQuestion(", '// "21:03"');
+  const body = sliceBetween(source, "async function answerRunQuestion(", "\nasync function askOwnerQuestion(");
   const posted = [];
   const repainted = [];
   const apiFetch = async (url, opts) => {

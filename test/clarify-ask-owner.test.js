@@ -158,7 +158,7 @@ test("a card from a build before this one draws no owner row and settles as it d
 
 test("the press posts to the hand-off route, never to the answer route", async () => {
   const source = await page();
-  const body = sliceBetween(source, "async function askOwnerQuestion(", '// "21:03"');
+  const body = sliceBetween(source, "async function askOwnerQuestion(", "\nfunction landParkBlock");
   const calls = [];
   const apiFetch = async (url, opts) => {
     calls.push({ url, body: JSON.parse(opts.body) });
