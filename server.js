@@ -3380,11 +3380,12 @@ setInterval(() => {
           .join(", ")})`,
       );
     })
-    // THE TWO STEERS a live run is owed (lib/run-budget-steer.js): a row whose PR reads MERGED is steered to stop
-    // and report, and a run past its budget with no commit in the window is told once what is owed. Both go through
-    // the same steer path a person's reply uses, so the worker sees one message on its own turn and the panel never
-    // starts a second run on the same files. Its own catch, so a refused steer cannot take the compaction pass down
-    // with it.
+    // THE THREE STEERS a live run is owed (lib/run-budget-steer.js): a row whose PR reads MERGED is steered to stop
+    // and report, a run past its budget with no commit in the window is told once what is owed, and one tool call
+    // repeated three times with the same input is steered once per run and input to read it once, kill it, or run
+    // it in the foreground, then finish. All three go through the same steer path a person's reply uses, so the
+    // worker sees one message on its own turn and the panel never starts a second run on the same files. Its own
+    // catch, so a refused steer cannot take the compaction pass down with it.
     .then(() => assistant.steerLiveRuns())
     .then((steered) => {
       const landed = (Array.isArray(steered) ? steered : []).filter((s) => s && s.ok);
