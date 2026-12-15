@@ -17,7 +17,6 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8").re
 const consoleSrc = consoleSource(); // public/board/console.js and its four cuts, in page order
 // Cut 1 of render-jobs.js: the stream body and the placeholder are public/board/stream-body.js.
 const jobsSrc = `${read("public/board/stream-body.js")}\n${read("public/render-jobs.js")}`;
-const renderSrc = jobsSrc;
 
 const sliceBetween = (src, a, b) => {
   const begin = src.indexOf(a);
@@ -249,20 +248,129 @@ test("a live row carries the still-thinking mark inside the console output", () 
 });
 
 // ---- the hasLive rule, at the two writers that decide it --------------------------------------
+// The writer is RUN, not grepped. `merge` is the observable: how many times it was asked, and with which options.
+// A turn holding a preview row must be drawn from its record alone; a turn holding none must hand the store's
+// blocks to the merge, and must ask for the old one-line dim preview to be dropped only when a whole block is there.
+function loadStreamBody() {
+  const merges = [];
+  const ctx = {
+    state: { thinkCache: new Map(), codeBoxOpen: null },
+    wtStream: {
+      merge: (shown, blocks, opts) => {
+        merges.push({ shown: shown.map((l) => String(l.lid)), blocks: blocks.map((b) => b.text), opts });
+        return [...shown, ...blocks.map((b) => ({ kind: "think", lid: `store:${b.at}`, text: b.text }))];
+      },
+      pieces: (rows) => rows.map((line) => ({ line, sep: false })),
+    },
+    thinkingOn: () => true,
+    paceThinkBlock: () => {},
+    mdRunHtml: (lines) => lines.map((l) => `<md>${l.text}</md>`).join(""),
+    toolGroupHtml: () => "<group>",
+    consoleMdIsProse: () => false,
+    lineHtml: (l, live, sep) => `<row data-lid="${l.lid}" class="${sep}">${l.text}</row>`,
+    TOOL_DONE_RE: /^\s*↳\s*([^\s·]+)/,
+  };
+  vm.runInNewContext(read("public/board/stream-body.js"), ctx);
+  const turn = { id: "turn-1" };
+  const withBlocks = (blocks) => ctx.state.thinkCache.set(turn.id, { blocks, at: 0 });
+  return { ...ctx, turn, merges, withBlocks };
+}
+
 test("the stream draws a turn with previews from its record, and merges the store only without them", () => {
-  assert.match(
-    renderSrc,
-    /const previews = shown\.some\(\(l\) => l && l\.preview && l\.kind === "think"\);/,
-    "streamBodyHtml asks the hasLive question",
-  );
-  assert.match(renderSrc, /previews\s*\?\s*shown\s*:\s*W\.merge\(/, "previews win; the store is merged only when there are none");
-  assert.match(renderSrc, /hidePreviews: blocks\.length > 0/, "the old one-line dim preview is still dropped beside a whole block");
+  // 1. A preview row in the record: the record IS the body, and the store is not merged beside it.
+  const live = loadStreamBody();
+  live.withBlocks([{ at: 900, text: "first" }]);
+  const drawn = live.streamBodyHtml(live.turn, [
+    { kind: "say", lid: "say:1", text: "answer" },
+    { kind: "think", lid: "think:111", at: 111, text: "first", preview: true },
+  ]);
+  assert.equal(live.merges.length, 0, "previews win: the store is not merged beside a row that already carries the words");
+  assert.match(drawn, /data-lid="think:111"/, "the record's preview row is what the turn draws");
+  assert.match(drawn, /data-lid="say:1"/);
+  assert.doesNotMatch(drawn, /store:900/, "the same thought is not drawn twice");
+
+  // 2. No preview row and a whole store block: the store is merged, and the old one-line dim preview is dropped.
+  const settled = loadStreamBody();
+  settled.withBlocks([{ at: 900, text: "first" }]);
+  const merged = settled.streamBodyHtml(settled.turn, [{ kind: "say", lid: "say:1", text: "answer" }]);
+  assert.equal(settled.merges.length, 1, "without a preview the store's blocks are merged");
+  assert.equal(settled.merges[0].opts.hidePreviews, true, "the old one-line dim preview is dropped beside a whole block");
+  assert.match(merged, /store:900/, "and the block is drawn");
+
+  // 3. No preview row and no block: nothing to hide, so the option says so - it tracks the blocks, not the branch.
+  const empty = loadStreamBody();
+  empty.streamBodyHtml(empty.turn, [{ kind: "say", lid: "say:1", text: "answer" }]);
+  assert.equal(empty.merges.length, 1);
+  assert.equal(empty.merges[0].opts.hidePreviews, false, "no block means no dim preview to hide");
 });
 
-test("the settled read removes the preview rows from the console record", () => {
-  assert.match(consoleSrc, /function dropThoughtPreviews\(turn\)/);
-  assert.match(consoleSrc, /l\.preview && l\.kind === "think"/, "only preview think rows are taken out");
-  assert.match(consoleSrc, /if \(adopted\) \{\n\s*if \(!live\) dropThoughtPreviews\(turn\);/, "a settled read takes them out");
+// ---- the settled read, RUN against the record it edits ------------------------------------------
+// The record is the observable. A live turn holds one preview think row per block; the settled read must take
+// them out, and a live read must keep them. This is driven through loadThinking, not pattern-matched, so the
+// call being removed, or its `!live` guard being lost, is exactly what turns it red.
+function loadSettledRead({ settled = true, live = false } = {}) {
+  const region = sliceBetween(consoleSrc, "// ---- reconcile thinking ----", "// ---- end settle thoughts");
+  const state = {
+    jobLines: new Map(),
+    jobLineVersion: new Map(),
+    thinkCache: new Map(),
+    thinkLoading: new Set(),
+    thinkSettled: new Set(),
+  };
+  const painted = [];
+  const synced = [];
+  const make = new vm.Script(
+    `(function(state, document, CSS, turnLive, turnBounds, thinkingSessionFor, apiFetch, endGatewayWait, syncThoughtRows, paintStreamConsole, endLiveThought){ ${region}; return { loadThinking }; })`,
+  ).runInThisContext();
+  const api = make(
+    state,
+    { querySelector: () => null },
+    { escape: (s) => String(s) },
+    () => live,
+    () => ({ from: 0, to: 1000 }),
+    (t) => `session:${t.id}`,
+    async () => ({ ok: true, json: async () => ({ blocks: [{ at: 900, text: "first" }] }) }),
+    () => {},
+    (turn, blocks) => synced.push(blocks),
+    (turn, copy) => painted.push(copy),
+    () => {},
+  );
+  // The record a live turn actually holds: the answer, then the wire's preview row under it.
+  const turn = { id: "turn-1" };
+  state.jobLines.set(turn.id, [
+    { kind: "say", lid: "say:1", text: "answer" },
+    { kind: "think", lid: "think:111", at: 111, text: "first", live: true, preview: true },
+  ]);
+  state.thinkCache.set(turn.id, { blocks: [{ at: 111, text: "first", preview: true }], at: 0 });
+  return { ...api, state, turn, painted, synced };
+}
+
+test("the settled read removes the preview rows from the console record", async () => {
+  const t = loadSettledRead();
+  await t.loadThinking(t.turn, { settled: true });
+  assert.deepEqual(
+    t.state.jobLines.get(t.turn.id).map((l) => l.lid),
+    ["say:1"],
+    "the record keeps the answer and loses the wire's preview row",
+  );
+  assert.deepEqual(
+    t.state.thinkCache.get(t.turn.id).blocks,
+    [{ at: 900, text: "first" }],
+    "the read was adopted: the store's block is what the cache holds",
+  );
+  assert.equal(t.painted.length, 1, "the console is repainted from the record the read just changed");
+
+  // The control, in the same harness: the SAME record read while the turn still runs keeps its preview row, so
+  // the case proves the branch's `!live` guard and not merely that the call exists somewhere.
+  const live = loadSettledRead({ settled: false, live: true });
+  await live.loadThinking(live.turn);
+  assert.deepEqual(
+    live.state.jobLines.get(live.turn.id).map((l) => l.lid),
+    ["say:1", "think:111"],
+    "a running turn keeps the preview row the wire put there",
+  );
+  assert.equal(live.synced.length, 1, "and the live branch re-syncs the rows from the store instead of dropping them");
+  assert.equal(live.synced[0].length, 1, "the store's own preview block is handed to syncThoughtRows");
 });
 
 // ---- empty console "thinking…" placeholder ----------------------------------------------------
