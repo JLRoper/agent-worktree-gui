@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clarify double draw: the two records, their identities, and the fold that lets both draw</title>
+<style>
+  :root { --ink:#e8ecf3; --dim:#9aa6b8; --bg:#12161d; --card:#1a2029; --line:#2b3442; --warn:#ffb86b; --ok:#6ee7a8; --bad:#ff7b7b; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 80px; background:var(--bg); color:var(--ink); font:15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height:1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  p, li { margin: 6px 0; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background:#0d1117; border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+  pre { background:#0d1117; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; font-size:12.5px; }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 4px; font-size: 13.5px; }
+  th, td { text-align:left; vertical-align:top; padding:7px 9px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:12px 0; }
+  .bad { color:var(--bad); } .ok { color:var(--ok); } .warn { color:var(--warn); }
+  .tag { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 9px; font-size:12px; color:var(--dim); margin-right:6px; }
+  ul { padding-left: 20px; }
+  blockquote { margin:8px 0; padding:8px 12px; border-left:3px solid var(--warn); background:#1c1a16; color:var(--ink); }
+</style>
+</head>
+<body>
+<main>
+<h1>One clarify question, two dead cards: what each record holds, and the fold that lets both draw</h1>
+<p class="sub">Row assistant-3#1106, stage 1 (research). Measured 2026-12-15 on <strong>agent-worktree-gui 2.23.9</strong>, commit <span class="mono">dd805475</span>, branch <span class="mono">20261214_2100_ASSISTANT-3_oneUnansweredClarifyQuestionDrawnTwice</span>. The records are the live stores under <span class="mono">C:/Users/roper/.wag/state</span>, parsed as JSON. The renderers are sliced out of the shipped <span class="mono">public/app.js</span> by the same testkit the row's tests use. Nothing in the app was changed.</p>
+
+<h2>1. The question in the reader's screenshot</h2>
+<p>Thread <span class="mono">wtgui-read-row-1091-in-assistant-2-3b666a</span>, assistant #2, tree <span class="mono">ai-development-factory/.worktrees/stage3Analysis-e3d2c1</span>. One turn (<span class="mono">6db46226</span>), one question: which document stage 3 should be built on. Asked 18:03, the gateway's 300 second window ran out at 18:08, the run ended at 18:08:50. Two dead boxes were drawn on that one turn card.</p>
+
+<h2>2. The two records, quoted by name</h2>
+<h3>The turn record: state/jobs.json, job 6db46226</h3>
+<pre>{
+  "id": "6db46226",
+  "status": "done",
+  "endedAt": "2026-12-14T23:08:50.339Z",
+  "question": null,
+  "questionDone": {
+    "answer": "",
+    "closed": true,
+    "key": "clarify:6db46226:79e865b590",
+    "jobId": "6db46226",
+    "why": "timed out",
+    "at": "2026-12-14T23:08:18.758Z",
+    "askedAt": "2026-12-14T23:03:18.724Z",
+    "questionCut": 0,
+    "choices": [ 4 labels ],
+    "requestId": ABSENT
+  }
+}</pre>
+<p><span class="mono">question</span> is <span class="mono">null</span>: <span class="mono">closeQuestion</span> nulls it at <span class="mono">lib/jobs.js:8362</span>, in the same call that writes <span class="mono">questionDone</span>. The field that is <strong>not</strong> there is the one the comment at <span class="mono">public/app.js:2959-2961</span> calls the identity both surfaces carry: <span class="mono">questionDone</span> has no <span class="mono">requestId</span>. The gateway prompt id survives only inside the key, as its third segment. <span class="mono">closeQuestion</span> (<span class="mono">lib/jobs.js:8329-8356</span>) copies key, jobId, thread, context, why, question, questionChars, questionCut, choices, askedAt and ownerAsk, and never copies <span class="mono">requestId</span>.</p>
+
+<h3>The store record: state/clarify-history.json, seq 979</h3>
+<pre>{
+  "seq": 979,
+  "key": "clarify:6db46226:79e865b590",
+  "requestId": "79e865b590",
+  "jobId": "6db46226",
+  "thread": "wtgui-read-row-1091-in-assistant-2-3b666a",
+  "status": "closed",
+  "closedWhy": "timed out",
+  "closedAt": "2026-12-14T23:08:18.758Z",
+  "answer": "",
+  "answeredAt": null,
+  "reasks": 0
+}</pre>
+<p>One row on that thread, and one job. There is no second store row and no second turn: the double draw is not two records of two questions. It is one question, drawn by both surfaces.</p>
+
+<h2>3. The identity each record holds, side by side</h2>
+<table>
+<tr><th>what</th><th>turn record (questionDone)</th><th>store record (seq 979)</th></tr>
+<tr><td>gateway request id</td><td class="bad">absent as a field; embedded in the key as <span class="mono">79e865b590</span></td><td class="ok"><span class="mono">requestId: "79e865b590"</span></td></tr>
+<tr><td>clarify key</td><td><span class="mono">clarify:6db46226:79e865b590</span></td><td><span class="mono">clarify:6db46226:79e865b590</span></td></tr>
+<tr><td>what <span class="mono">idOf()</span> answers</td><td><span class="mono">clarify:6db46226:79e865b590</span></td><td><span class="mono">79e865b590</span></td></tr>
+<tr><td>closed reason</td><td><span class="mono">why: "timed out"</span></td><td><span class="mono">closedWhy: "timed out"</span></td></tr>
+<tr><td>closed at</td><td><span class="mono">2026-12-14T23:08:18.758Z</span></td><td><span class="mono">2026-12-14T23:08:18.758Z</span></td></tr>
+</table>
+<div class="card">
+<p><strong>The id is the same question.</strong> The two surfaces hold the same value, <span class="mono">79e865b590</span>, and the same reason, <span class="mono">timed out</span>, stamped at the same millisecond. What differs is the FORM: the store row carries the id as <span class="mono">requestId</span>, the turn's closed record carries it only inside the key. <span class="mono">idOf()</span> (<span class="mono">public/core/clarify-cards.js:18</span>) prefers <span class="mono">requestId</span> and falls back to the whole key, so the two records answer two different strings for one question.</p>
+<p>That form difference alone is not what drew two boxes. The fold never got that far.</p>
+</div>
+
+<h2>4. What each surface draws, from the shipped code</h2>
+<p>One turn cannot draw both boxes. <span class="mono">questionPrompt</span> returns nothing when <span class="mono">questionDone</span> is set (<span class="mono">public/app.js:2655</span>), and <span class="mono">questionAnswered</span> returns nothing while <span class="mono">question</span> is set (<span class="mono">public/app.js:2930</span>). With this turn (<span class="mono">questionDone</span> only, no <span class="mono">question</span>) the turn block draws exactly one box: <span class="mono">questionAnswered</span>. The second box is the STORE block at the top of the console (<span class="mono">public/board/conversation.js:349-369</span>), which the card draws for every card the store holds that no turn is counted as drawing.</p>
+<p>Measured, by running the shipped functions over these records (the store row treated as the client's card list still held it, see section 6):</p>
+<pre>from the turn      (public/app.js:2928 questionAnswered)
+  class="turn-question-done is-closed"
+  head:  the gateway's window ran out before this was answered - nothing was sent
+  when:  asked 18:03 - closed 18:08
+
+from the store block (public/board/conversation.js:363-365 -> public/app.js:2656 -> questionEnded)
+  class="turn-question-done is-closed is-ended"
+  head:  the turn ended (done) while this question was open - nothing was sent
+  when:  ended 18:08
+  control: data-qreask="clarify:6db46226:79e865b590"  (the Re-ask button)</pre>
+<p>These are the reader's two boxes, top and bottom, word for word. The upper one is not the turn's own record: it is the store copy. It says <span class="mono">(done)</span> and prints <span class="mono">ended 18:08</span> because the store block builds its body from <span class="mono">{ ...job, question: { ...c }, questionDone: null }</span> (<span class="mono">public/board/conversation.js:364</span>), so the job's <span class="mono">status: "done"</span> and <span class="mono">endedAt</span> overwrite the placeholder <span class="mono">status: "running"</span> written before the spread. <span class="mono">questionPrompt</span> then sees a turn that is not live and hands off to <span class="mono">questionEnded</span> (<span class="mono">public/app.js:2656</span>).</p>
+
+<h2>5. Verdict: the fault is the FOLD, not the renderer order</h2>
+<p>The guard that should suppress the store copy is the fold, <span class="mono">drawnIds()</span> at <span class="mono">public/core/clarify-cards.js:42-51</span>:</p>
+<pre>for (const t of turns) {
+  const q = t && t.question;
+  if (!q || t.questionDone) continue;   // &lt;- counts only a turn holding an open record
+  out.add(idOf(q));
+}</pre>
+<p>It counts a turn as drawing its card only while the turn holds <span class="mono">question</span> and no <span class="mono">questionDone</span>. The shape that produced the lower box, <span class="mono">questionDone</span> with no <span class="mono">question</span>, is a shape the turn DOES draw (<span class="mono">questionAnswered</span>), and the fold answers "not drawn". The store copy is then drawn again. Measured on the real turn: <span class="mono">drawnIds([turn 6db46226])</span> returns the empty set.</p>
+<p>So the renderer order is right, and the fold is wrong. Two things compound it, and neither is the root cause:</p>
+<ul>
+<li><strong>Identity in two forms.</strong> Even a fold that counted <span class="mono">questionDone</span> turns would add <span class="mono">clarify:6db46226:79e865b590</span> and the store card's <span class="mono">idOf</span> is <span class="mono">79e865b590</span>. A match needs the id normalized (or written onto the closed record).</li>
+<li><strong>The store block decides liveness twice.</strong> The header sentence comes from <span class="mono">c.state === "open"</span> (<span class="mono">public/board/conversation.js:357</span>, the sentence "this turn's own record does not draw this card, so it is drawn here"), and the body comes from <span class="mono">turnLive()</span> on the job-overwritten turn. Header and body can disagree, and here they did: the header said the card was drawn because the turn lost it, and the body drew a turn-ended trace with the job's own status.</li>
+</ul>
+<div class="card">
+<p><strong>Which side wins.</strong> The TURN record wins. It is the record that carries what the reader saw (the question, the choices, the cut count, the owner hand-off) and it is the one the card is about. The store row is the same question by the same key and the same prompt id, so when both exist the store copy is suppressed by name, in a comment, and the turn's card is the one drawn.</p>
+</div>
+
+<h2>6. Why the durable file cannot be replayed as it stands, and the smallest reproduction</h2>
+<p>At 02:02:16Z today <span class="mono">GET /api/clarify/history?cards=1</span> on the live panel answered <span class="mono">{"open":[],"unplaced":[],"outstanding":0}</span> for this question, and the file read agrees: <span class="mono">clarifyCards()</span> over the real store and jobs returns no card for this thread. The reason is <span class="mono">lib/clarify-history.js:372</span>: only entries whose STORED status is <span class="mono">open</span> are resolved at all, and seq 979 has been <span class="mono">closed</span> since 23:08:18.758 (the same <span class="mono">closeQuestion</span> call that wrote <span class="mono">questionDone</span> closed the store row, <span class="mono">lib/jobs.js:8357</span>).</p>
+<p>The double draw is therefore not a resting state of these two records. It is the window in which the console's card list still says the row is open while the turn record already carries <span class="mono">questionDone</span>:</p>
+<ul>
+<li>The console draws its store cards from a CLIENT list (<span class="mono">clarifyHist.cards</span>, written only by the <span class="mono">cards=1</span> read at <span class="mono">public/clarify-history.js:646-651</span>).</li>
+<li>A job frame repaints the console at once; the refresh of that list is debounced 1200 ms and the tick that backs it up is 4000 ms (<span class="mono">public/clarify-history.js:612-613</span>), and the tick does nothing while the tab is hidden.</li>
+<li>Nothing drops a store card locally when a question closes by timeout or by the run ending: only an answer does (<span class="mono">clarifyCardsAnswered</span>, <span class="mono">public/clarify-history.js:710-719</span>).</li>
+</ul>
+<p>Inside that window the two records are exactly the two rows quoted above, and the fold draws both. The smallest reproduction is one field: take seq 979 as stored and set <span class="mono">state: "open"</span> (what the client list held a moment before the refresh). The shipped renderers then produce the two heads quoted in section 4. With <span class="mono">state: "closed"</span> they produce the one lower box, which is what the panel showed before 23:08:18 and after the next refresh.</p>
+
+<h2>7. The plan for stage 2</h2>
+<h3>7.1 The key to fold on</h3>
+<p>The gateway request id, made canonical on both sides by one function:</p>
+<pre>canonical(card): requestId if present
+                 else the third segment of clarify:&lt;job&gt;:&lt;prompt id&gt; when the key has that shape
+                 else the key itself</pre>
+<p>Applied in <span class="mono">public/core/clarify-cards.js</span> <span class="mono">idOf()</span> (line 18), which is the one function both surfaces already read (<span class="mono">board/conversation.js:346-347</span>, <span class="mono">public/clarify-history.js:638-639</span>). And written at the source: <span class="mono">closeQuestion</span> adds <span class="mono">requestId: q.requestId || null</span> to the <span class="mono">questionDone</span> literal at <span class="mono">lib/jobs.js:8329</span>, so a record written from now on carries the identity as a field and the parse is only the fallback for records already on disk. <span class="mono">questionDone</span> is an additive record: one more field changes no reader.</p>
+
+<h3>7.2 The guard that makes one record suppress the other</h3>
+<p><span class="mono">drawnIds()</span> counts a card drawn when the turn draws a card for it, which is one of exactly two shapes:</p>
+<pre>turn.question &amp;&amp; !turn.questionDone   -&gt; questionPrompt draws the live box or questionEnded
+!turn.question &amp;&amp; turn.questionDone   -&gt; questionAnswered draws the answer line or the closed trace
+turn.question &amp;&amp;  turn.questionDone   -&gt; neither draws: NOT counted, the store copy still draws</pre>
+<p>Count the identity of whichever record the turn holds, canonicalized. The last line is the one that keeps the guard honest: a turn carrying both records draws nothing, so the store copy is the only thing that can put the question in front of the reader, and it must keep being drawn. That is the case <span class="mono">clarify-cards.js:36-41</span> was written for, and the fix must not swallow it.</p>
+
+<h3>7.3 The store block's liveness, decided once</h3>
+<p>In <span class="mono">public/board/conversation.js:357-365</span> the body is built from a turn literal that spreads the job over the placeholder status, and <span class="mono">turnLive()</span> then overrules the header. The fix is to build the store card's turn from the CARD, not from the job: <span class="mono">status</span> set from the card's answerability (open and late means a live box, which is what a late answer delivers), <span class="mono">endedAt</span> from the card's <span class="mono">closedAt</span> when it has one, and no spread that can overwrite either. Then the header sentence and the body cannot describe two different states of one card. The header sentence also stops claiming "this turn's own record does not draw this card" for a turn that does draw it, because after 7.2 that card is not in this list at all.</p>
+
+<h3>7.4 The cases the fix must keep green</h3>
+<p>Simulated over the shipped predicate and the proposed one, one row per case (a turn draws at most one box per question):</p>
+<table>
+<tr><th>case</th><th>boxes now</th><th>boxes after</th><th>who wins</th></tr>
+<tr><td>1. asked, then the turn ends with the record open (turn-ended card with Re-ask)</td><td>1</td><td>1</td><td>the turn, unchanged</td></tr>
+<tr><td>2. store-only timed-out trace, no turn holds it (turn trimmed or gone)</td><td>1</td><td>1</td><td>the store, unchanged</td></tr>
+<tr><td>3. both records, the id in two forms (requestId on the store, only inside the key on the turn): this row's real case</td><td class="bad">2</td><td class="ok">1</td><td>the turn, matched on the canonical id</td></tr>
+<tr><td>4. answered question (the turn carries the answer)</td><td class="bad">2</td><td class="ok">1</td><td>the turn's answered line, unchanged in wording</td></tr>
+<tr><td>5. the HOLE: one turn carries question and questionDone, so it draws neither</td><td>1</td><td>1</td><td>the store, and it must stay that way</td></tr>
+</table>
+<p>Case 4 is a second live double draw the row did not name: an answered question whose store row is still open draws the answer line and the store trace at the same time, for the same reasons as case 3. It comes out of the same guard.</p>
+<p>Read case 3 against the row's wording. The row says "both records with different ids draw ONE card naming which identity won". What the records actually show is one value in two forms, not two values. If stage 2 meets two genuinely different prompt ids on one turn (two asks in one call, one of them trimmed), those are two questions: the turn draws the one it holds and the other stays drawn by the store. The guard suppresses by identity, never by turn id alone, so a genuinely different question is never hidden. The test for case 3 must print the winning identity (<span class="mono">79e865b590</span>, canonicalized) and assert the store block is absent.</p>
+
+<h3>7.5 What stage 2 must not widen</h3>
+<ul>
+<li>No change to <span class="mono">questionPrompt</span>, <span class="mono">questionEnded</span> or <span class="mono">questionAnswered</span>. The three renderers are correct as they are; all three boxes in section 4 come out of them, correctly, from two records.</li>
+<li>No change to <span class="mono">resolveCard</span> or to the store's status filter. Making closed rows resolve open would put a card back on the console for every closed question in the store.</li>
+<li>The identity parse is one function used by both surfaces, and the writer fix is one field. Anything larger is a rewrite of the clarify store, which this defect does not justify.</li>
+</ul>
+
+<h2>8. What is proven, and what is not</h2>
+<table>
+<tr><th>claim</th><th>how it stands</th></tr>
+<tr><td>one turn, one store row, one question</td><td class="ok">proven: parsed from jobs.json and clarify-history.json; one job on the thread</td></tr>
+<tr><td>the two records carry the same prompt id, in two forms, and the same reason</td><td class="ok">proven, section 3</td></tr>
+<tr><td>the turn's closed record carries no requestId field</td><td class="ok">proven: the stored literal, and lib/jobs.js:8329-8356 writes none</td></tr>
+<tr><td>the upper box is the store block, the lower is the turn</td><td class="ok">proven by running the shipped renderers over the records: the heads match the screenshot word for word</td></tr>
+<tr><td>the fold, not the renderer order, is the fault</td><td class="ok">proven: drawnIds returns the empty set for a turn that questionAnswered draws</td></tr>
+<tr><td>the exact frame the reader photographed</td><td class="warn">not recoverable: the tab's card list is client state, never written to disk. What is proven is the window it must have been in, and that inside that window the two heads are exactly the two he saw</td></tr>
+</table>
+
+<h2>9. Line references</h2>
+<table>
+<tr><th>file:line</th><th>what it does</th></tr>
+<tr><td><span class="mono">public/app.js:2629-2648</span></td><td><span class="mono">questionEnded</span>: the ended card, with Re-ask, head from the turn's status</td></tr>
+<tr><td><span class="mono">public/app.js:2650-2656</span></td><td><span class="mono">questionPrompt</span>: returns nothing when <span class="mono">questionDone</span>; hands a dead turn to <span class="mono">questionEnded</span></td></tr>
+<tr><td><span class="mono">public/app.js:2928-2957</span></td><td><span class="mono">questionAnswered</span>: the closed trace, head from <span class="mono">done.why</span>; guard at 2930</td></tr>
+<tr><td><span class="mono">public/app.js:2959-2961</span></td><td>the comment naming the gateway request id as the identity both surfaces carry</td></tr>
+<tr><td><span class="mono">public/core/clarify-cards.js:18-20</span></td><td><span class="mono">idOf</span>: requestId, else the key</td></tr>
+<tr><td><span class="mono">public/core/clarify-cards.js:36-51</span></td><td><span class="mono">drawnIds</span>: the fold this row is about, and the hole it documents</td></tr>
+<tr><td><span class="mono">public/board/conversation.js:343-369</span></td><td>the store block: the filter, the header sentence, the job spread into the body</td></tr>
+<tr><td><span class="mono">public/clarify-history.js:612-613, 646-651</span></td><td>the client card list and its 1200 ms / 4000 ms refresh</td></tr>
+<tr><td><span class="mono">lib/jobs.js:8318-8367</span></td><td><span class="mono">closeQuestion</span>: writes <span class="mono">questionDone</span>, closes the store row, nulls <span class="mono">question</span></td></tr>
+<tr><td><span class="mono">lib/clarify-history.js:269-361, 370-381</span></td><td><span class="mono">resolveCard</span> and <span class="mono">clarifyCards</span>: the late-open branch and the stored-status filter</td></tr>
+<tr><td><span class="mono">routes/clarify-history.js:397-404</span></td><td>the <span class="mono">cards=1</span> read the console draws from</td></tr>
+<tr><td><span class="mono">lib/clarify-owner.js:251</span></td><td>the owner hand-off's own timed-out sentence, a closer this row does not change</td></tr>
+</table>
+
+<p class="sub">Measured once, on 2.23.9 as it stands at <span class="mono">dd805475</span>. A later main is a new report, never an edit to this one.</p>
+</main>
+</body>
+</html>
