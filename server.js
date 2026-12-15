@@ -87,7 +87,7 @@ import { DEFAULT_HIDDEN_COLUMNS, chartColumnsFrom } from "./lib/chart-columns.js
 // The four panel-wide LOOKS (project theme colours, the console's size and weight, the console's row spacing):
 // normalised here at load and written by routes/settings.js. lib/looks.js states why they are the server's and what
 // the page's one-time adoption is.
-import { looksFrom, looksCopy } from "./lib/looks.js";
+import { looksFrom, looksCopy, looksHeld } from "./lib/looks.js";
 import { createDescriptions } from "./lib/features/descriptions.js";
 import { TodoLists, todoSummary } from "./lib/todos.js";import { auditRepo } from "./lib/hermes-worktrees.js";
 import { REFRESH_LINES_SHOWN, RefreshJournal, liveRunIn, mergeDelta, normaliseRefreshAgent, parseCommitFiles, todoProposals } from "./lib/refresh-row.js";
@@ -640,13 +640,18 @@ async function loadConfig() {
   // means here.
   cfg.hiddenColumns = cfg.hiddenColumns == null ? DEFAULT_HIDDEN_COLUMNS.slice() : chartColumnsFrom(cfg.hiddenColumns);
   // THE PANEL'S OWN LOOKS: the project theme colours (Ctrl+click a project's title row), the console's text size and
-  // weight, and the console's row spacing. They used to live in localStorage only, which is per origin - the board
-  // reopened on 0.0.0.0, localhost or 127.0.0.1 lost them, and a browser that keeps no site data lost them every
-  // time. They are the reader's picture of the whole panel, so they live here. ABSENT stays absent: `looksFrom`
-  // answers null for a file with no `looks` key, and null is what the page reads as "the server has none, take this
-  // browser's once" (the one-time adoption in public/core/looks.js). A key that IS present is normalised, so a hand
-  // edit cannot put a size this panel cannot draw into the line the picker shows.
-  cfg.looks = looksFrom(cfg.looks);
+  // weight, the console's row spacing, the add-agent bar's green and place, and the command card's numbers. They used
+  // to live in localStorage only, which is per origin - the board reopened on 0.0.0.0, localhost or 127.0.0.1 lost
+  // them, and a browser that keeps no site data lost them every time. They are the reader's picture of the whole
+  // panel, so they live here. ABSENT stays absent: `looksFrom` answers null for a file with no `looks` key, and null
+  // is what the page reads as "the server has none, take this browser's once" (the one-time adoption in
+  // public/core/looks.js). WHICH fields the file speaks about travels beside it (`looksHeld`), because a complete
+  // record and a record that has never been asked about the bar's green are different facts: the second may be
+  // adopted from a browser's cache once, the first never. A key that IS present is normalised, so a hand edit cannot
+  // put a size this panel cannot draw into the line the picker shows.
+  const looksRaw = cfg.looks;
+  cfg.looks = looksFrom(looksRaw);
+  cfg.looksHeld = looksHeld(looksRaw);
   cfg.projects = Array.isArray(cfg.projects) ? cfg.projects : [];
   if (!cfg.defaultCwd) cfg.defaultCwd = cfg.projects[0]?.path || process.cwd();
   // "all": keep every project fresh, whether or not anyone is looking at it. "visible": the page reports which
@@ -3417,6 +3422,11 @@ setTimeout(() => {
 // values once" (public/core/looks.js). A record with no project colours is `{projectHues:{}, ...}`, because the reader
 // has been here and cleared them; the two must not look alike or a reset would be re-adopted on the next load.
 const looksOut = () => (config.looks ? looksCopy(config.looks) : null);
+// WHICH of the record's fields the FILE holds. `looksOut` always answers a complete record (the page paints one),
+// so without this a panel whose config.json was written before the add-agent bar's green and the command card's
+// numbers existed would answer the DEFAULT for them - and the reader's saved value would be painted over on the
+// first frame. The page adopts a name this list omits, once, through the route's per-name compare-and-set.
+const heldOut = () => (Array.isArray(config.looksHeld) ? config.looksHeld.slice() : looksHeld(config.looks));
 
 const settingsOut = () => ({
   version: VERSION,
@@ -3457,6 +3467,10 @@ const settingsOut = () => ({
   // browser with no site data) has no cache to paint from. null means this panel has no record yet, which is the one
   // thing the page's adoption keys on - see lib/looks.js.
   looks: looksOut(),
+  // The names the record's file is actually speaking about (lib/looks.js `looksHeld`): the four this panel has
+  // carried since the record existed, plus the add-agent bar's green and place and the command card's numbers for a
+  // file written after this row. A name NOT in this list is one the page may adopt from its own cache, once.
+  looksHeld: heldOut(),
   // The turn budget is the assistant's own knob, but the General tab paints it beside the scan numbers, so one
   // answer carries all three: the live value when the assistant exists, zero (off) before it is built.
   briefingBudgetChars: Number((assistant && assistant.settings && assistant.settings.briefingBudgetChars) || 0),

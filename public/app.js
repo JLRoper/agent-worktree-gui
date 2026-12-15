@@ -10778,6 +10778,10 @@ function applyCommandCardLook(patch = null, { save = false } = {}) {
     } catch {
       /* private mode: the look applies to this tab only */
     }
+    // The key above is this browser's fast first frame; the record in config.json is the panel's (public/core/looks.js).
+    // The card's margins are the same console in every browser, so a restart that reopened the board on another origin
+    // put them back to the stylesheet's fallbacks.
+    if (typeof wtLooks === "object" && wtLooks) wtLooks.save({ cmdLook: { ...cmdLookState } });
   }
   paintCommandCardLook();
   if (typeof requestAnimationFrame === "function") requestAnimationFrame(repaintCommandFolds);

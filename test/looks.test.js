@@ -39,6 +39,24 @@ const FONTS = (() => {
   return source.app.slice(from, to);
 })();
 
+// The add-agent bar: its green's five variables and its place. The page's appliers (public/settings.js) read these
+// two blocks, and so does public/core/looks.js when it paints a server record that holds them.
+const ADDBAR = (() => {
+  const from = source.app.indexOf("// ---- the add-agent bar's green");
+  const to = source.app.indexOf("// The grey flash says");
+  assert.ok(from > 0 && to > from, "public/app.js still carries the add-agent bar block");
+  return source.app.slice(from, to);
+})();
+
+// The command card's seven numbers: the tables, the readers, the applier and its boot init. The margin the reader
+// means by "the margin" is the card's side margin and the console text's own inset, both in here.
+const CMD_LOOK = (() => {
+  const from = source.app.indexOf("// ---- the assistant console command card's look");
+  const to = source.app.indexOf("// public/assistant.js's keydown calls this by name on window.");
+  assert.ok(from > 0 && to > from, "public/app.js still carries the command card look block");
+  return source.app.slice(from, to);
+})();
+
 // A page small enough to drive: the storage, `:root`'s style, one section per project, the control elements the
 // appliers repaint, and a recorder for the route calls. `state` is a plain object, as it is in app.js - looks.js only
 // assigns `state.projectHues` and reads it back.
@@ -54,6 +72,20 @@ function makePage({ stored = {}, answer = null } = {}) {
     "term-preview": { style: {} },
     "con-row-space": { value: "", tagName: "INPUT" },
     "con-row-space-px": { textContent: "" },
+    "addbar-bright": { value: "" },
+    "addbar-pct": { textContent: "" },
+    "addbar-top": { checked: true },
+  };
+  // The body's classes are how the add-agent bar's place is drawn (`addbar-top`), so the fake page records them.
+  const classes = new Set();
+  const body = {
+    classList: {
+      contains: (c) => classes.has(c),
+      toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+    },
+    classes,
   };
   const section = (name) => {
     if (!sections.has(name)) {
@@ -90,6 +122,7 @@ function makePage({ stored = {}, answer = null } = {}) {
     },
     document: {
       documentElement: { style: { setProperty: (k, v) => vars.set(String(k), String(v)) } },
+      body,
       activeElement: null,
       querySelector: (sel) => {
         const m = /^section\.project\[data-project="(.*)"\]$/.exec(String(sel));
@@ -97,6 +130,10 @@ function makePage({ stored = {}, answer = null } = {}) {
       },
       querySelectorAll: () => [],
       getElementById: () => null,
+    },
+    // The command card's fold is measured on the next frame; the fake page has none, so the callback is dropped.
+    requestAnimationFrame: (fn) => {
+      if (typeof fn === "function") fn();
     },
     CSS: { escape: (s) => String(s) },
     $: (id) => els[id] || null,
@@ -116,6 +153,8 @@ function makePage({ stored = {}, answer = null } = {}) {
   ctx.state = { projectHues: ctx.wtThemeHue.load("wm.projectHues") };
   vm.runInContext(source.looks, ctx);
   vm.runInContext(FONTS, ctx);
+  vm.runInContext(ADDBAR, ctx);
+  vm.runInContext(CMD_LOOK, ctx);
   vm.runInContext(source.settings, ctx);
   // A Map made in THIS realm is not `instanceof Map` inside the vm's (each context has its own intrinsics), and
   // looks.js asks that question of `state.projectHues`. So the hue map a test wants to plant is built in the
@@ -196,8 +235,8 @@ test("the one-time adoption posts the page's cache ONCE, and paints the record t
   assert.equal(page.posts[0].url, "/api/settings/looks");
   assert.deepEqual(
     page.posts[0].body,
-    { projectHues: { alpha: 250 }, termSize: 13, termWeight: "400", conRowSpace: 1.5, adopt: true },
-    "the page's own colours and console size, asking to adopt",
+    { projectHues: { alpha: 250 }, termSize: 13, adopt: true },
+    "the names this browser actually holds, asking to adopt - a name it has no cache for is not posted as a guess",
   );
   assert.equal(page.state.projectHues.get("beta"), 300, "the answer's record is painted");
   assert.equal(page.state.projectHues.has("alpha"), false, "and replaces the cache it lost to");
@@ -233,8 +272,16 @@ test("a gesture's save is the whole record, and the answer is what the page keep
   assert.equal(page.posts.length, 1);
   assert.deepEqual(
     page.posts[0].body,
-    { projectHues: { alpha: 370 }, termSize: 12, termWeight: "500", conRowSpace: 1.8 },
-    "every field is sent, so a save is self-contained",
+    {
+      projectHues: { alpha: 370 },
+      termSize: 12,
+      termWeight: "500",
+      conRowSpace: 1.8,
+      addBarBright: 40,
+      addBarTop: true,
+      cmdLook: { rows: 2, side: 0, pad: 8, padTop: 0, padBottom: 0, blank: 0, con: 10 },
+    },
+    "every field is sent, so a save is self-contained - the seven, not only the four",
   );
   assert.equal(page.state.projectHues.get("alpha"), 10, "the stored (wrapped) hue is what the page ends on");
 });

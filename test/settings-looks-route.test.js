@@ -19,11 +19,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { startPanel, post, readSource } from "../tools/panel-testkit.mjs";
-import { TERM_SIZES, TERM_WEIGHT_IDS } from "../lib/looks.js";
+import { TERM_SIZES, TERM_WEIGHT_IDS, ADDBAR_BRIGHT_DEFAULT, CMD_LOOK_DEFAULTS } from "../lib/looks.js";
 
 const readConfig = async (panel) => JSON.parse(await readFile(panel.configPath, "utf8"));
 const state = async (panel) => (await fetch(`${panel.base}/api/state`)).json();
 const config = async (panel) => (await fetch(`${panel.base}/api/config`)).json();
+// The three fields a record carries that a request did not name: the compiled defaults (lib/looks.js), which is what
+// the page is drawing for them already. Written out here rather than imported so a change to one is a red test.
+const UNNAMED = { addBarBright: ADDBAR_BRIGHT_DEFAULT, addBarTop: true, cmdLook: { ...CMD_LOOK_DEFAULTS } };
 
 test("a looks save round-trips through config.json, /api/state's settings and the live config", async (t) => {
   const panel = await startPanel();
@@ -40,17 +43,25 @@ test("a looks save round-trips through config.json, /api/state's settings and th
   const saved = await post(panel.base, "/api/settings/looks", { body: { termSize: 13, termWeight: "600", conRowSpace: 1.9 } });
   assert.equal(saved.status, 200, saved.text);
   assert.equal(saved.json.adopted, false, "a plain save is not an adoption");
-  assert.deepEqual(saved.json.looks, { projectHues: {}, termSize: 13, termWeight: "600", conRowSpace: 1.9 });
+  assert.deepEqual(saved.json.looks, { projectHues: {}, termSize: 13, termWeight: "600", conRowSpace: 1.9, ...UNNAMED });
 
-  // The durable half: a restart comes back to these numbers, because they are in the file the boot reads.
+  // The durable half: a restart comes back to these numbers, because they are in the file the boot reads. The file
+  // speaks about the four names the request named; the three this row added stay ABSENT until somebody saves them,
+  // which is what lets a browser adopt its own cached green once (lib/looks.js looksHeld).
   const file = await readConfig(panel);
-  assert.deepEqual(file.looks, { projectHues: {}, termSize: 13, termWeight: "600", conRowSpace: 1.9 }, "the record is one key in config.json");
+  assert.deepEqual(file.looks, { projectHues: {}, termSize: 13, termWeight: "600", conRowSpace: 1.9 }, "the record is one key in config.json, and it holds only the names that were sent");
   assert.equal(file.threads, before.threads, "the write left every other key where it was");
+  assert.deepEqual(saved.json.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace"], "an absent field is not a field the file holds");
 
   // The live half: /api/state and /api/config are built from the running config, and the next board frame carries it.
+  // The snapshot answers a COMPLETE record (the page always paints one), so the three names nothing has saved yet
+  // arrive as their compiled defaults while `looksHeld` says the file itself speaks about the four.
   const viaState = await state(panel);
-  assert.deepEqual(viaState.settings.looks, file.looks, "/api/state's settings carry the record");
-  assert.deepEqual((await config(panel)).looks, file.looks, "/api/config carries it too");
+  assert.deepEqual(viaState.settings.looks, { ...file.looks, ...UNNAMED }, "/api/state's settings carry the complete record");
+  assert.deepEqual(viaState.settings.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace"], "and name the fields the file holds");
+  const viaConfig = await config(panel);
+  assert.deepEqual(viaConfig.looks, { ...file.looks, ...UNNAMED }, "/api/config answers the complete record too");
+  assert.deepEqual(viaConfig.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace"], "with the file's own list of held names");
 
   // The colours, then a change of only the size: a partial save must not clear what it did not mention.
   const hues = await post(panel.base, "/api/settings/looks", { body: { projectHues: { alpha: 210, beta: 370 } } });
@@ -60,8 +71,8 @@ test("a looks save round-trips through config.json, /api/state's settings and th
 
   const size = await post(panel.base, "/api/settings/looks", { body: { termSize: 14 } });
   assert.equal(size.status, 200, size.text);
-  assert.deepEqual(size.json.looks, { projectHues: { alpha: 210, beta: 10 }, termSize: 14, termWeight: "600", conRowSpace: 1.9 }, "the colours survive a size change");
-  assert.deepEqual((await readConfig(panel)).looks, size.json.looks);
+  assert.deepEqual(size.json.looks, { projectHues: { alpha: 210, beta: 10 }, termSize: 14, termWeight: "600", conRowSpace: 1.9, ...UNNAMED }, "the colours survive a size change");
+  assert.deepEqual((await readConfig(panel)).looks, { projectHues: { alpha: 210, beta: 10 }, termSize: 14, termWeight: "600", conRowSpace: 1.9 });
 
   // Clearing every colour is a SAVE, not an absence: the record stays, so the next load does not re-adopt a stale
   // browser cache on top of the reader's deliberate reset.
@@ -110,7 +121,7 @@ test("the one-time adoption writes only while the record is absent, and hands th
   });
   assert.equal(first.status, 200, first.text);
   assert.equal(first.json.adopted, true, "the first adoption writes the record");
-  assert.deepEqual(first.json.looks, { projectHues: { alpha: 120 }, termSize: 13, termWeight: "600", conRowSpace: 1.8 });
+  assert.deepEqual(first.json.looks, { projectHues: { alpha: 120 }, termSize: 13, termWeight: "600", conRowSpace: 1.8, ...UNNAMED });
 
   // A second browser's stale cache arrives a moment later, also asking to adopt. It must NOT overwrite: the answer
   // carries the record that exists, and the page paints that instead of its own.
@@ -119,8 +130,37 @@ test("the one-time adoption writes only while the record is absent, and hands th
   });
   assert.equal(second.status, 200, second.text);
   assert.equal(second.json.adopted, false, "a record that exists is never overwritten by an adoption");
+  assert.deepEqual(second.json.adoptedFields, [], "and it names no field as adopted");
   assert.deepEqual(second.json.looks, first.json.looks, "the loser is handed the winner's record");
-  assert.deepEqual((await readConfig(panel)).looks, first.json.looks, "and the file is untouched by the loser");
+  assert.deepEqual(
+    (await readConfig(panel)).looks,
+    { projectHues: { alpha: 120 }, termSize: 13, termWeight: "600", conRowSpace: 1.8 },
+    "and the file is untouched by the loser - it holds the four names the adoption sent, not a default for the three",
+  );
+
+  // A name the record does NOT hold yet is adopted on its own, while the four the file carries keep their values: the
+  // upgrade path - a config.json written before the add-agent bar's green and the card's numbers existed.
+  const partly = await post(panel.base, "/api/settings/looks", {
+    body: { addBarBright: 85, addBarTop: false, cmdLook: { side: 30, con: 22 }, adopt: true },
+  });
+  assert.equal(partly.status, 200, partly.text);
+  assert.equal(partly.json.adopted, true, "the names the file lacks are adopted");
+  assert.deepEqual(partly.json.adoptedFields, ["addBarBright", "addBarTop", "cmdLook"]);
+  assert.deepEqual(partly.json.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace", "addBarBright", "addBarTop", "cmdLook"]);
+  assert.equal(partly.json.looks.addBarBright, 85, "the green this browser had is stored");
+  assert.equal(partly.json.looks.addBarTop, false, "and its place");
+  assert.deepEqual(partly.json.looks.cmdLook, { ...CMD_LOOK_DEFAULTS, side: 30, con: 22 }, "the card's two named rows, the other five from the record's own defaults");
+  assert.deepEqual(partly.json.looks.projectHues, { alpha: 120 }, "the colours the file already held are untouched by the adoption");
+  assert.equal(partly.json.looks.termSize, 13, "and so is the console size");
+
+  // ...and a second adopt of the same names is refused: they are held now.
+  const again = await post(panel.base, "/api/settings/looks", {
+    body: { addBarBright: 5, addBarTop: true, adopt: true },
+  });
+  assert.equal(again.status, 200, again.text);
+  assert.equal(again.json.adopted, false, "a field that is held is never overwritten by an adoption");
+  assert.equal(again.json.looks.addBarBright, 85, "the adopted green stands");
+  assert.equal(again.json.looks.addBarTop, false);
 
   // After the record exists, a plain save is still the reader's to make: the refusal above is about ADOPTION only.
   const edited = await post(panel.base, "/api/settings/looks", { body: { termSize: 12 } });
