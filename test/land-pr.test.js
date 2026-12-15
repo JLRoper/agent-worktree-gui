@@ -8,18 +8,28 @@
 // The fix is one command that does both, and the refusals are the part that has to happen FIRST: a merge that
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { describe } from "node:test";
 import { changelogLine, foldSentence, landPrPlan, mergeRead, parseArgs, primaryCheckout, readPullRequest, rebaseRefused, releaseCount, rewriteParents, salvageFoldPlan, verifyMergedTree } from "../tools/land-pr.mjs";
-import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
+import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
 const DASH = String.fromCharCode(8212); // the separator the check prints, kept out of the source on purpose
 const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus";
+
+// The bounds this file runs under. Measured 2026-12-15 on this 16-core host: one `git` spawn in a throwaway
+// repository is 100-300 ms and one landing against the stand-in host is ~30 of them, so the file's wall time is
+// the fixtures plus the landings - and it used to run all of it in one blocked event loop, which is why plain
+// `node test/land-pr.test.js` printed nothing for 560 s and read as a hang. None of these bounds is a skip: a
+// child that overruns one KILLS the test by name.
+const BUILD_TIMEOUT_MS = 30_000; // one git command while a fixture is built
+const RUN_TIMEOUT_MS = 120_000; // one landing against the stand-in gh
+const TEST_TIMEOUT_MS = 180_000; // one test, so a wedged child fails it instead of holding the file open
+const LANES = Number(process.env.LAND_PR_TEST_LANES || 10); // heavy tests in flight at once - measured best on this host
 
 // ---------- the pure half ----------
 
@@ -252,8 +262,12 @@ test("a rewritten commit object keeps every byte but its parent lines", () => {
   assert.match(out, /^The body, with a blank line and a trailing note\.$/m);
 });
 
-test("primaryCheckout names the primary checkout, not the linked tree asking", () => {
-  const box = sandbox();
+// The heavy half runs in lanes: each test owns a copy of the fixture and drives real child processes, so the file's
+// wall time is about (tests / LANES) x one test instead of the sum of seventeen. The block is left unindented on
+// purpose - re-indenting six hundred unchanged lines would bury every line this row actually changes.
+describe("the real half: a linked tree, an origin and a stand-in gh", { concurrency: LANES }, () => {
+test("primaryCheckout names the primary checkout, not the linked tree asking", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
     assert.equal(primaryCheckout(box.linked).replace(/\\/g, "/"), box.work.replace(/\\/g, "/"));
     assert.equal(primaryCheckout(box.work).replace(/\\/g, "/"), box.work.replace(/\\/g, "/"));
@@ -324,57 +338,180 @@ console.error("fake gh: unsupported " + argv.join(" "));
 process.exit(2);
 `;
 
-function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
+// ---------- the fixture: built once, copied per test ----------
+//
+// One repository with a linked tree, an origin and a stand-in gh costs sixteen `git` spawns, and on this host one
+// spawn costs 100-300 ms, so building it inside every test was 17 x ~9 s of the file's wall time. It is built
+// ONCE - the template - and each test takes a copy: a directory copy of a small repository is ~150 ms, and the
+// three files that carry an absolute path are rewritten to the copy (the work's origin, the worktree's gitdir, and
+// the linked tree's .git file). Nothing else is path-dependent: the objects, refs and worktree are the same bytes,
+// so a copy's tips are the template's tips and the stand-in host's headRefOid still names the branch.
+//
+// The two variants that change the branch's HISTORY rather than the state file - the salvage commit in the middle of
+// the branch, and a concurrent landing that took the number - are still built from scratch by buildSandbox(): both
+// are one test's fixture, and deriving them from the template would be a second fixture wearing a path rewrite.
+//
+// EVERY CHILD IS BOUNDED. This is a gate, and a gate that hangs reports nothing: the landings are spawned
+// asynchronously with their own timeout, so the event loop turns (the reporter can print), node's per-test timeout
+// can fire, and a wedged child fails the test by name instead of holding the file open forever.
+
+const FIXTURE_PATHS = ["work/.git/config", "work/.git/worktrees/linked/gitdir", "linked/.git"];
+const slashPath = (p) => String(p || "").split(String.fromCharCode(92)).join("/");
+
+// One bounded async git for the fixture build. Awaiting it (rather than execFileSync) is what lets the other lanes'
+// landings run while this one waits, and the timeout is what stops a locked repository from hanging the file.
+function gitAsync(cwd, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("git", ["-C", cwd, ...GIT_TEST_ID, ...args], {
+      env: GIT_TEST_ENV,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, BUILD_TIMEOUT_MS);
+    child.stdout.setEncoding("utf8").on("data", (d) => (out += d));
+    child.stderr.setEncoding("utf8").on("data", (d) => (err += d));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      if (timedOut) {
+        reject(new Error(`git ${args.join(" ")} in ${cwd} did not finish in ${BUILD_TIMEOUT_MS}ms and was killed`));
+        return;
+      }
+      if (status !== 0) {
+        reject(new Error(`git ${args.join(" ")} in ${cwd} failed (${status}): ${err.trim()}`));
+        return;
+      }
+      resolve(out.split(CR).join("").trim());
+    });
+  });
+}
+
+// One landing, run the way a landing agent runs it: a child process in the linked tree, its stdout and stderr
+// drained by listeners (a pipe nobody reads is the classic silent deadlock), and a timeout that kills it and
+// fails the test with the command and whatever it had said.
+function runLanding(linked, stateFile, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(linked, "tools", "land-pr.mjs"), ...args], {
+      cwd: linked,
+      env: { ...process.env, LAND_PR_FAKE: stateFile, GIT_TERMINAL_PROMPT: "0" },
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, RUN_TIMEOUT_MS);
+    child.stdout.setEncoding("utf8").on("data", (d) => (out += d));
+    child.stderr.setEncoding("utf8").on("data", (d) => (err += d));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      if (timedOut) {
+        reject(new Error(`land-pr ${args.join(" ")} did not finish in ${RUN_TIMEOUT_MS}ms and was killed - it had printed: ${`${out}${err}`.trim().slice(0, 400)}`));
+        return;
+      }
+      resolve({ status, stdout: out, stderr: err });
+    });
+  });
+}
+
+// The handle a test works with. Same shape as before this row: dir, work, linked, stateFile, log, calls, run, done.
+function boxAt(dir) {
+  const work = path.join(dir, "work");
+  const linked = path.join(dir, "linked");
+  const stateFile = path.join(dir, "gh.json");
+  const log = path.join(dir, "gh.log");
+  return {
+    dir,
+    work,
+    linked,
+    stateFile,
+    log,
+    calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
+    run: (...args) => runLanding(linked, stateFile, args),
+    // A killed child can still hold a handle in the tree for a moment; a temp directory that will not delete is
+    // not a test failure, but a test that fails on it would hide the one that matters.
+    done: () => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          rmSync(dir, { recursive: true, force: true });
+          return;
+        } catch (e) {
+          if (attempt === 4) return;
+        }
+      }
+    },
+  };
+}
+
+// The one repository every base test is a copy of. `extra` here is only the build-time kind: salvage (a machine
+// commit in the middle of the branch) and otherLanding (a concurrent landing that took the number).
+async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-land-pr-"));
   const bare = path.join(dir, "origin.git");
   const work = path.join(dir, "work");
   const linked = path.join(dir, "linked");
   mkdirSync(work, { recursive: true });
-  git(dir, ["init", "-q", "--bare", "-b", "main", bare]);
-  git(dir, ["init", "-q", "-b", "main", work]);
+  await gitAsync(dir, ["init", "-q", "--bare", "-b", "main", bare]);
+  await gitAsync(dir, ["init", "-q", "-b", "main", work]);
   configureRepo(work);
-  git(work, ["config", "core.autocrlf", "false"]);
-  git(work, ["remote", "add", "origin", bare.replace(/\\/g, "/")]);
+  await gitAsync(work, ["config", "core.autocrlf", "false"]);
+  await gitAsync(work, ["remote", "add", "origin", bare.replace(/\\/g, "/")]);
   // A GitHub remote for the render's links: the base's file carries them and changelog.mjs refuses without one.
-  git(work, ["remote", "add", "github", "git@github.com:JTest/sandbox.git"]);
+  await gitAsync(work, ["remote", "add", "github", "git@github.com:JTest/sandbox.git"]);
   copyTools(work);
   writeFileSync(path.join(work, "package.json"), `{\n  "name": "sandbox",\n  "version": "1.0.0",\n  "private": true\n}\n`, "utf8");
   writeFileSync(path.join(work, "CHANGELOG.md"), "# Changelog\n", "utf8");
-  git(work, ["add", "-A"]);
-  git(work, ["commit", "-q", "-m", "feat: the first capability, so a release has something to name"]);
-  git(work, ["push", "-q", "-u", "origin", "main"]);
-  git(work, ["checkout", "-q", "-b", "feature"]);
+  await gitAsync(work, ["add", "-A"]);
+  await gitAsync(work, ["commit", "-q", "-m", "feat: the first capability, so a release has something to name"]);
+  await gitAsync(work, ["push", "-q", "-u", "origin", "main"]);
+  await gitAsync(work, ["checkout", "-q", "-b", "feature"]);
   if (extra.salvage) {
     // The panel's salvage of a reaped run, committed on the branch before the worker's own commit: the machine
     // subject a rebase merge would replay onto the base as its own commit.
     writeFileSync(path.join(work, "salvaged-run.txt"), "the reaped run's uncommitted files\n", "utf8");
-    git(work, ["add", "-A"]);
-    git(work, ["commit", "-q", "-m", "wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848"]);
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848"]);
   }
   const pkg = path.join(work, "package.json");
   writeFileSync(pkg, readFileSync(pkg, "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'), "utf8");
-  git(work, ["commit", "-q", "-am", "feat: the capability this landing carries, and its version"]);
+  await gitAsync(work, ["commit", "-q", "-am", "feat: the capability this landing carries, and its version"]);
   // The claim `version.mjs apply` makes: an annotated v<version> on the branch's bump commit, pushed so every lane
   // reads the number as taken. A rebase merge re-creates that commit, and this is the tag it orphans.
-  git(work, ["tag", "-a", "v1.1.0", "-m", "v1.1.0"]);
-  git(work, ["push", "-q", "origin", "feature"]);
-  git(work, ["push", "-q", "origin", "refs/tags/v1.1.0"]);
+  await gitAsync(work, ["tag", "-a", "v1.1.0", "-m", "v1.1.0"]);
+  await gitAsync(work, ["push", "-q", "origin", "feature"]);
+  await gitAsync(work, ["push", "-q", "origin", "refs/tags/v1.1.0"]);
   // The primary goes back to the base before the linked tree takes the branch: the landing runs FROM a worktree
   // and renders IN the primary checkout, which is the whole shape of the command.
-  git(work, ["checkout", "-q", "main"]);
+  await gitAsync(work, ["checkout", "-q", "main"]);
   if (extra.otherLanding) {
     // A concurrent landing that took the same number: main declares 1.1.0 from a commit the branch does not carry,
     // and its claim is the one the remote's v1.1.0 names. This is the row-870 race, built from the remote's side.
     const otherPkg = path.join(work, "package.json");
     writeFileSync(otherPkg, readFileSync(otherPkg, "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'), "utf8");
     writeFileSync(path.join(work, "other-lane.txt"), "the other lane's change\n", "utf8");
-    git(work, ["add", "-A"]);
-    git(work, ["commit", "-q", "-m", "chore: 1.1.0 - the version this landing carries"]);
-    git(work, ["push", "-q", "origin", "main"]);
-    git(work, ["tag", "-f", "-a", "v1.1.0", "-m", "v1.1.0"]);
-    git(work, ["push", "-q", "--force", "origin", "refs/tags/v1.1.0"]);
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "chore: 1.1.0 - the version this landing carries"]);
+    await gitAsync(work, ["push", "-q", "origin", "main"]);
+    await gitAsync(work, ["tag", "-f", "-a", "v1.1.0", "-m", "v1.1.0"]);
+    await gitAsync(work, ["push", "-q", "--force", "origin", "refs/tags/v1.1.0"]);
   }
-  git(work, ["worktree", "add", "-q", linked, "feature"]);
+  await gitAsync(work, ["worktree", "add", "-q", linked, "feature"]);
 
   const stateFile = path.join(dir, "gh.json");
   const log = path.join(dir, "gh.log");
@@ -388,7 +525,7 @@ function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
           url: "https://github.com/JTest/sandbox/pull/7",
           baseRefName: "main",
           headRefName: "feature",
-          headRefOid: git(work, ["rev-parse", "feature"]),
+          headRefOid: await gitAsync(work, ["rev-parse", "feature"]),
           mergeable: "MERGEABLE",
           mergeStateStatus: "CLEAN",
           ...view,
@@ -403,30 +540,70 @@ function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
     "utf8",
   );
   writeFileSync(path.join(dir, "fake-gh.mjs"), FAKE_GH.trimStart(), "utf8");
-
-  return {
-    dir,
-    work,
-    linked,
-    stateFile,
-    log,
-    calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
-    run: (...args) =>
-      spawnSync(process.execPath, [path.join(linked, "tools", "land-pr.mjs"), ...args], {
-        cwd: linked,
-        encoding: "utf8",
-        env: { ...process.env, LAND_PR_FAKE: stateFile, GIT_TERMINAL_PROMPT: "0" },
-        windowsHide: true,
-      }),
-    done: () => rmSync(dir, { recursive: true, force: true }),
-  };
+  return boxAt(dir);
 }
 
-test("one run from the worktree merges, fast-forwards the primary checkout, renders there and prints the count", () => {
-  const box = sandbox();
+// The template is built by the first test that needs one, and its promise is shared so that tests starting in
+// parallel lanes all wait on the same build instead of racing to make four repositories.
+let templatePromise = null;
+function template() {
+  if (!templatePromise) {
+    templatePromise = buildSandbox().then((box) => {
+      process.on("exit", () => {
+        try {
+          rmSync(box.dir, { recursive: true, force: true });
+        } catch {
+          /* a template left in the temp directory is not worth a failed run */
+        }
+      });
+      return box.dir;
+    });
+  }
+  return templatePromise;
+}
+
+// A test's own repository: a copy of the template with the three absolute paths pointed at the copy, and a
+// stand-in host that answers for THIS copy (its own state file and its own call log).
+async function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
+  const tpl = await template();
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-land-pr-"));
+  cpSync(tpl, dir, { recursive: true });
+  for (const rel of FIXTURE_PATHS) {
+    const file = path.join(dir, rel);
+    const text = readFileSync(file, "utf8");
+    const at = slashPath(tpl);
+    if (!text.includes(at)) throw new Error(`the fixture copy did not carry ${rel} at the template path, so its remotes cannot be pointed at the copy`);
+    // The copied file keeps the template's read-only bit from git; on Windows a rename over it is what works.
+    rmSync(file, { force: true });
+    writeFileSync(file, text.split(at).join(slashPath(dir)), "utf8");
+  }
+  const stateFile = path.join(dir, "gh.json");
+  const log = path.join(dir, "gh.log");
+  writeFileSync(log, "", "utf8");
+  const state = JSON.parse(readFileSync(stateFile, "utf8"));
+  writeFileSync(
+    stateFile,
+    JSON.stringify(
+      {
+        ...state,
+        ...extra,
+        view: { ...state.view, ...view },
+        merge: { work: path.join(dir, "work"), bare: path.join(dir, "origin.git"), linked: path.join(dir, "linked"), branch: "feature" },
+        log,
+      },
+      null,
+      2,
+    ),
+    "utf8",
+  );
+  return boxAt(dir);
+}
+
+test("one run from the worktree merges, fast-forwards the primary checkout, renders there and prints the count", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
     const before = git(box.work, ["rev-parse", "main"]);
-    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
 
@@ -451,7 +628,7 @@ test("one run from the worktree merges, fast-forwards the primary checkout, rend
     assert.match(changelog, /2 releases from v1\.0\.0/);
 
     // A second run is idempotent: the PR reads MERGED, the checkout is at the tip, and nothing is committed twice.
-    const again = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const again = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const againText = `${again.stdout || ""}${again.stderr || ""}`;
     assert.equal(again.status, 0, againText);
     assert.match(againText, /already MERGED|is MERGED/);
@@ -463,11 +640,11 @@ test("one run from the worktree merges, fast-forwards the primary checkout, rend
   }
 });
 
-test("a refused landing merges nothing, and says why before it touches the tip", () => {
-  const box = sandbox({ state: "CLOSED" });
+test("a refused landing merges nothing, and says why before it touches the tip", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox({ state: "CLOSED" });
   try {
     const before = git(box.work, ["rev-parse", "origin/main"]);
-    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 1, text);
     assert.match(text, /land-pr: refused - PR #7 is CLOSED, not MERGED/);
@@ -478,11 +655,11 @@ test("a refused landing merges nothing, and says why before it touches the tip",
   }
 });
 
-test("--check judges only: it reads GitHub's mergeable answer, merges nothing and writes nothing", () => {
-  const box = sandbox();
+test("--check judges only: it reads GitHub's mergeable answer, merges nothing and writes nothing", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
     const before = git(box.work, ["rev-parse", "origin/main"]);
-    const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
     assert.match(text, /PR #7 reads OPEN, mergeable MERGEABLE, mergeStateStatus CLEAN/);
@@ -495,15 +672,15 @@ test("--check judges only: it reads GitHub's mergeable answer, merges nothing an
   }
 });
 
-test("--check refuses a CONFLICTING PR by the field it read, before any merge is attempted", () => {
+test("--check refuses a CONFLICTING PR by the field it read, before any merge is attempted", { timeout: TEST_TIMEOUT_MS }, async () => {
   for (const [mergeable, mergeStateStatus, want] of [
     ["CONFLICTING", "DIRTY", /refused - PR #7 is CONFLICTING against main \(mergeable CONFLICTING\)/],
     ["MERGEABLE", "DIRTY", /refused - PR #7 is DIRTY against main \(mergeStateStatus DIRTY\)/],
     ["UNKNOWN", "UNKNOWN", /refused - GitHub has not finished computing/],
   ]) {
-    const box = sandbox({ state: "OPEN", mergeCommit: null, mergeable, mergeStateStatus });
+    const box = await sandbox({ state: "OPEN", mergeCommit: null, mergeable, mergeStateStatus });
     try {
-      const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+      const r = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
       const text = `${r.stdout || ""}${r.stderr || ""}`;
       assert.equal(r.status, 1, text);
       assert.match(text, new RegExp(`PR #7 reads OPEN, mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}`));
@@ -515,8 +692,8 @@ test("--check refuses a CONFLICTING PR by the field it read, before any merge is
   }
 });
 
-test("a post-push step that throws reports one sentence naming it, and leaves the tree and main where the merge left them", () => {
-  const box = sandbox();
+test("a post-push step that throws reports one sentence naming it, and leaves the tree and main where the merge left them", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
     // The render step throws where nothing in tools/land.mjs catches it: a stand-in that fails on its first line,
     // committed on main so it is the tree's own state rather than an edit the landing would refuse. This is the
@@ -529,7 +706,7 @@ test("a post-push step that throws reports one sentence naming it, and leaves th
     // stand-in so the merge stays the fast-forward a rebase merge is.
     git(box.linked, ["rebase", "-q", "main"]);
     git(box.linked, ["push", "-q", "--force", "origin", "feature"]);
-    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 1, text);
 
@@ -555,15 +732,15 @@ test("a post-push step that throws reports one sentence naming it, and leaves th
   }
 });
 
-test("--check reads a freshly landed tree as done: the render the landing just pushed is current, not owed", () => {
-  const box = sandbox();
+test("--check reads a freshly landed tree as done: the render the landing just pushed is current, not owed", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
-    const landed = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const landed = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     assert.equal(landed.status, 0, `${landed.stdout}${landed.stderr}`);
     const head = git(box.work, ["rev-parse", "HEAD"]);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), head, "the landing pushed its render");
 
-    const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
     // The state every landing leaves: merged, fast-forwarded, rendered. It must read finished, with no render
@@ -581,10 +758,10 @@ test("--check reads a freshly landed tree as done: the render the landing just p
   }
 });
 
-test("--check fails a landed PR whose render is really missing, and names the render as owed", () => {
-  const box = sandbox();
+test("--check fails a landed PR whose render is really missing, and names the render as owed", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
-    const landed = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const landed = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     assert.equal(landed.status, 0, `${landed.stdout}${landed.stderr}`);
     // The damage a landing that died before its render leaves: the merge is on main, the render commit is not.
     // Dropping it from the checkout AND from the remote is what makes this a missing render rather than a
@@ -593,7 +770,7 @@ test("--check fails a landed PR whose render is really missing, and names the re
     git(box.work, ["push", "-q", "--force", "origin", "main"]);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "HEAD"]));
 
-    const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 1, text);
     assert.match(text, /the changelog is not current - CHANGELOG\.md is stale/);
@@ -604,12 +781,12 @@ test("--check fails a landed PR whose render is really missing, and names the re
   }
 });
 
-test("the primary checkout's own untracked artifacts do not stop the render, and the commit is still one file", () => {
-  const box = sandbox();
+test("the primary checkout's own untracked artifacts do not stop the render, and the commit is still one file", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
     writeFileSync(path.join(box.work, "config.7330.json"), "{}\n", "utf8");
     appendFileSync(path.join(box.work, "local-note.md"), "another run's artifact\n", "utf8");
-    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
     assert.match(text, /2 untracked files left alone/);
@@ -632,13 +809,13 @@ function peeled(box, name = "v1.1.0") {
   return line.split(/\s+/)[0] || "";
 }
 
-test("the landing moves the release tag onto the commit the rebase merge produced, with no hand step", () => {
-  const box = sandbox();
+test("the landing moves the release tag onto the commit the rebase merge produced, with no hand step", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
     const claimed = git(box.linked, ["rev-parse", "HEAD"]);
     assert.equal(peeled(box), claimed, "the fixture starts where a real branch does: the claim is on the pre-merge sha");
 
-    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
 
@@ -650,7 +827,7 @@ test("the landing moves the release tag onto the commit the rebase merge produce
 
     // The second run finds the anchor right: nothing is force-pushed, nothing is merged, nothing is committed.
     const tip = git(box.work, ["rev-parse", "HEAD"]);
-    const again = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const again = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const againText = `${again.stdout || ""}${again.stderr || ""}`;
     assert.equal(again.status, 0, againText);
     assert.match(againText, /land-pr: v1\.1\.0 is already at [0-9a-f]{10} on origin/);
@@ -665,11 +842,11 @@ test("the landing moves the release tag onto the commit the rebase merge produce
 // and GitHub refuses to REBASE such a branch - PR #956 hit it and the landing could not run at all. The content can
 // still land as one squash. These two tests drive that fallback, and the one after proves the tool refuses to call
 // the landing finished when the squash did not carry the branch.
-test("a rebase GitHub refuses falls back to squash and admin, and proves the squash carried the branch whole", () => {
-  const box = sandbox({ state: "OPEN", mergeCommit: null }, { refuseRebase: true });
+test("a rebase GitHub refuses falls back to squash and admin, and proves the squash carried the branch whole", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox({ state: "OPEN", mergeCommit: null }, { refuseRebase: true });
   try {
     const branchTree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
-    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
 
@@ -702,11 +879,11 @@ test("a rebase GitHub refuses falls back to squash and admin, and proves the squ
   }
 });
 
-test("a squash that did not carry the branch is refused before the checkout moves or anything is rendered", () => {
-  const box = sandbox({ state: "OPEN", mergeCommit: null }, { refuseRebase: true, squashDrops: true });
+test("a squash that did not carry the branch is refused before the checkout moves or anything is rendered", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox({ state: "OPEN", mergeCommit: null }, { refuseRebase: true, squashDrops: true });
   try {
     const before = git(box.work, ["rev-parse", "HEAD"]);
-    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 1, text);
     assert.match(text, /the merged tree [0-9a-f]{7} is neither the branch tip [0-9a-f]{7} nor the merge of origin\/main and it \([0-9a-f]{7}\)/);
@@ -726,17 +903,17 @@ test("a squash that did not carry the branch is refused before the checkout move
 // The landing prompt's command, run as written: a squash is the route the reader asked for, so it is asked for
 // FIRST and no rebase is tried behind it. The fake host below makes one squash commit whose tree is the branch's,
 // which is what the tool must prove before it moves the checkout or renders.
-test("a branch whose bump was taken moves the number at landing and says which number it moved to", () => {
-  const box = sandbox(undefined, { otherLanding: true });
+test("a branch whose bump was taken moves the number at landing and says which number it moved to", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { otherLanding: true });
   try {
-    const check = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const check = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const checkText = `${check.stdout || ""}${check.stderr || ""}`;
     assert.equal(check.status, 0, checkText);
     assert.match(checkText, /the branch's bump 1\.1\.0 is already carried by origin\/main \(1\.1\.0\)/, "the finding is named");
     assert.match(checkText, /the number must move to 1\.2\.0 \(--check writes nothing\)/, "and the number it would move to");
     assert.equal(JSON.parse(git(box.work, ["show", "main:package.json"])).version, "1.1.0", "--check writes nothing");
 
-    const r = box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${checkText}${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
     assert.match(text, /land-pr: the bump PR #7 carried \(1\.1\.0\) is already on origin\/main \(1\.1\.0\)/);
@@ -765,12 +942,12 @@ test("a branch whose bump was taken moves the number at landing and says which n
   }
 });
 
-test("--squash lands the PR as one squash commit, with the admin bypass, and never tries the rebase first", () => {
-  const box = sandbox();
+test("--squash lands the PR as one squash commit, with the admin bypass, and never tries the rebase first", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
   try {
     const branchTree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
     const before = git(box.work, ["rev-parse", "main"]);
-    const r = box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
 
@@ -792,13 +969,13 @@ test("--squash lands the PR as one squash commit, with the admin bypass, and nev
 // The defect this file's newest half exists for: the panel commits a reaped run's files as
 // `wip: row <id> salvaged from run <run>`, and a rebase merge replays that machine subject onto main as its own
 // commit. The landing folds it into the commit that follows it, before the merge, and names the fold.
-test("a salvage commit is folded into its successor before the merge, and main carries no wip: subject", () => {
-  const box = sandbox(undefined, { salvage: true });
+test("a salvage commit is folded into its successor before the merge, and main carries no wip: subject", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { salvage: true });
   try {
     const tree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
     assert.match(git(box.work, ["log", "--format=%s", "feature"]), /wip: row 1112 salvaged from run run_/, "the fixture starts as the defect");
 
-    const r = box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
     assert.match(
@@ -832,11 +1009,11 @@ test("a salvage commit is folded into its successor before the merge, and main c
 
 // --check reports the fold the landing would make and writes nothing: the branch, the remote and the file are
 // exactly where the check found them.
-test("--check reports the fold it would make and writes nothing", () => {
-  const box = sandbox(undefined, { salvage: true });
+test("--check reports the fold it would make and writes nothing", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { salvage: true });
   try {
     const before = git(box.linked, ["rev-parse", "HEAD"]);
-    const r = box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const r = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
     assert.match(text, /land-pr: would fold [0-9a-f]{7} "wip: row 1112 salvaged from run run_[0-9a-f]+" into [0-9a-f]{7} "feat: the capability this landing carries, and its version" so no salvage subject reaches main \(--check writes nothing\)/);
@@ -845,4 +1022,5 @@ test("--check reports the fold it would make and writes nothing", () => {
   } finally {
     box.done();
   }
+});
 });

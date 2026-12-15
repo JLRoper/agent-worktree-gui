@@ -19,7 +19,7 @@ export const GIT_TEST_ENV = {
   GIT_ASKPASS: "echo",
 };
 const DEFAULT_EMAIL = ["tester", "example.invalid"].join(String.fromCharCode(64));
-const GIT_TEST_ID = [
+export const GIT_TEST_ID = [
   "-c",
   "user.name=Test",
   "-c",
