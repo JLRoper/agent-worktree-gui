@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.26.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.26.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1074 releases from v0.1.0 (2026-10-20) to v2.26.4 (2026-12-15), 3734 commits between the tags. Every release is anchored by an
+1075 releases from v0.1.0 (2026-10-20) to v2.26.5 (2026-12-15), 3737 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.26.5 — 2026-12-15 · 3 commits
+
+[`1c1e479`](https://github.com/JLRoper/agent-worktree-gui/commit/1c1e47942d70d10e897a5dbd6f853e8c68c59c04) · [compare v2.26.4...v2.26.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.26.4...v2.26.5)
+
+### Fixed
+
+- fix(console): the call's argument reads the console's size, and the glyph cell grows with its glyph ([`41fdad9`](https://github.com/JLRoper/agent-worktree-gui/commit/41fdad9d71e7c69d668407b5aefaa70fe25db56d))
+
+### Docs & tests
+
+- docs: render the changelog - 1074 releases ([`75e093e`](https://github.com/JLRoper/agent-worktree-gui/commit/75e093e6dda90e81c976b63eca0cbffbe8cc2f54))
+
+### Other
+
+- chore: 2.26.5 - the version this landing carries ([`1c1e479`](https://github.com/JLRoper/agent-worktree-gui/commit/1c1e47942d70d10e897a5dbd6f853e8c68c59c04))
 
 ## v2.26.4 — 2026-12-15 · 3 commits
 
