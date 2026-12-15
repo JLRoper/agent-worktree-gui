@@ -10582,9 +10582,10 @@ $("btn-settings-close")?.addEventListener("click", () => toggleSettings(false));
 // panel is never filtered by a query left in the DOM.
 initSettingsTabs();
 initSettingsSearch();
-// The General tab's sweep block: a pointer row per assistant (the three fields are edited in each assistant's
-// own pane - Its cadence), painted from the assistant payload when it lands - see paintGeneralSweep. There is
-// no press to delegate any more: the block draws no inputs.
+// The General tab's sweep block: the delegated press listener is wired at load (one listener for every row's
+// Save), and the block itself is painted from the assistant payload when it lands - see paintGeneralSweep. This
+// row is the ONE WRITER for the three sweep fields; the assistant float draws the clock read-only.
+initGeneralSweep();
 paintGeneralSweep();
 // The Skills tab's own bar: wired here, with the rest of the window, so the caret Ctrl+Shift+S promises can be typed
 // into on the very first press - the bar is static markup and its one listener set costs nothing at boot.

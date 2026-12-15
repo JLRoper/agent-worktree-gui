@@ -242,36 +242,51 @@ function initSettingsTabs() {
 
 // ---- end settings tabs
 
-// ---- settings > general: where the queue sweep's cadence went, one row per assistant ----------------------
-// A POINTER, ONE LINE PER ASSISTANT (reader rows 1110 and 1111). This tab used to DRAW the sweep's floor,
-// ceiling and backoff: row 1110 moved them here from the assistant float's pane so the settings search could
-// find them, and row 1111 settled the clock question the other way - the three fields ARE the one interval
-// control, they belong beside the heartbeat they are measured against, and exactly one surface draws them. So
-// the inputs live in the assistant's own pane again ("Its cadence", public/assistant.js
-// `sweepCadenceFieldsHtml`), and this row stays behind as the search handle: it keeps the words sweep, floor,
-// ceiling and backoff on the General tab, so a reader who searches for them lands here and is told exactly
-// where the fields are.
+// ---- settings > general: the queue sweep's cadence, one row per assistant ---------------------------------
+// THE READER'S THREE FIELDS AND THEIR ONE WRITER (reader rows 1110, 1111 and 1112). The sweep's floor, ceiling
+// and backoff ARE the one interval control (row 1111: "why do we get both settings?"): a sweep that starts or
+// handles work comes back to the floor, one that finds nothing multiplies by the backoff and stops at the
+// ceiling, and a message from the reader resets the window to the floor without waking anything. Row 1110 moved
+// the three inputs HERE so the settings search finds them by the words the reader types; row 1112 settles pane
+// ownership: this row is the ONE WRITER for the three keys, and the assistant float draws the clock those
+// numbers make READ-ONLY (public/assistant.js `sweepCadenceFieldsHtml`), with its line naming this row. One key,
+// one writer - a second writer in the float fails test/assistant-sweep-settings.test.js by name.
 //
 // ONE ROW PER ASSISTANT, because the cadence is per assistant (state/assistants/<id>/settings.json) and the
-// sentry reads each assistant's own file on its own clock.
+// sentry reads each assistant's own file on its own clock. A box with nothing in it STORES nothing: an emptied
+// field is sent as null, which removes the key rather than freezing a number, so the default comes back (floor
+// 30 minutes, ceiling 180 minutes, backoff 1.00). The refusal is the route's own sentence
+// (lib/assistant/sweep-backoff.js), drawn beside the row that asked - never clamped and never rounded.
 const GENERAL_SWEEP_ID = "general-sweep";
 
 function sweepLineHtml(rec = {}) {
   const id = String(rec.id || "");
+  const n = id.replace(/^assistant-/, "");
+  const show = (v) => esc(v === null || v === undefined ? "" : String(v));
   return (
     `<div class="settings-sweep-line" data-sweep-line="${esc(id)}">` +
     `<span class="settings-sweep-name">${esc(rec.name || id)}</span>` +
-    `<span class="settings-sweep-note">The sweep's floor, ceiling and backoff - the one interval control - are edited in this assistant's own pane: open its float (the assistant button on the panel) and look under Its cadence. Nothing stored reads the defaults: floor 30 minutes, ceiling 180 minutes, backoff 1.00. A sweep that starts or handles work returns to the floor; only a look that finds nothing to start multiplies by the backoff.</span>` +
+    `<label title="the shortest interval this assistant's sweep runs on, in minutes - a sweep that starts or handles work returns here, and a message from you resets the window here">floor ` +
+    `<input type="number" min="1" max="1440" step="1" id="gsweep-min-${esc(n)}" value="${show(rec.queueSweepMinMinutes)}" placeholder="30" title="a whole number of minutes, 1 to 1440"></label>` +
+    `<label title="the longest interval the backoff may reach, in minutes - a look that finds nothing to start multiplies the interval and stops here">ceiling ` +
+    `<input type="number" min="1" max="1440" step="1" id="gsweep-max-${esc(n)}" value="${show(rec.queueSweepMaxMinutes)}" placeholder="180" title="a whole number of minutes, 1 to 1440, never below the floor"></label>` +
+    `<label title="what one look that found nothing to start multiplies the interval by, two decimals - 1.00 is no backoff at all">backoff ` +
+    `<input type="number" min="1" max="10" step="0.01" id="gsweep-backoff-${esc(n)}" value="${show(rec.queueSweepBackoff)}" placeholder="1.00" title="a number from 1.00 to 10.00 with at most two decimals"></label>` +
+    `<button type="button" data-gsweep-save="${esc(id)}" title="save these three on ${esc(rec.name || id)}'s settings file - the one writer for the sweep's clock; the sentry reads them on its next pass; an empty box clears its field back to its default">Save</button>` +
+    `<span class="settings-sweep-note" id="gsweep-note-${esc(n)}"></span>` +
     `</div>`
   );
 }
 
 // The block, painted from the assistant payload the page already holds (`state.assistant.assistants`, filled by
-// lib/assistant.js `assistantList`). Before the payload lands the static placeholder stands. There are no
-// inputs here any more, so a repaint cannot take a half-typed number with it.
-function paintGeneralSweep(data = null) {
+// lib/assistant.js `assistantList`). Before the payload lands the static placeholder stands; a repaint never
+// takes a number the reader is half-typed into, which is why the focused-box guard is here rather than at each
+// call site. `force` is the save path, which has already waited for the reader's press.
+function paintGeneralSweep(data = null, { force = false } = {}) {
   const host = document.getElementById(GENERAL_SWEEP_ID);
   if (!host) return;
+  const active = document.activeElement;
+  if (!force && active && String(active.tagName || "").toUpperCase() === "INPUT" && typeof host.contains === "function" && host.contains(active)) return;
   const payload = data && typeof data === "object" ? data : state.assistant;
   const list = payload && Array.isArray(payload.assistants) ? payload.assistants : [];
   host.innerHTML = list.length
@@ -279,7 +294,73 @@ function paintGeneralSweep(data = null) {
     : `<div class="settings-sweep-note">the assistants have not been read yet - open this tab again in a moment</div>`;
 }
 
-// ---- end settings > general: where the queue sweep's cadence went -----------------------------------------
+// One press, one POST of all three fields, ALWAYS: a box the reader emptied is sent as null so its key is
+// removed, which is what lets the default come back. The route refuses an unstorable value by name, and that
+// sentence is drawn beside the row that asked.
+async function saveGeneralSweep(assistantId) {
+  const own = String(assistantId || "");
+  const n = own.replace(/^assistant-/, "");
+  const boxValue = (boxId) => {
+    const raw = String(document.getElementById(boxId)?.value ?? "").trim();
+    return raw === "" ? null : Number(raw);
+  };
+  const patch = {
+    assistantId: own,
+    queueSweepMinMinutes: boxValue(`gsweep-min-${n}`),
+    queueSweepMaxMinutes: boxValue(`gsweep-max-${n}`),
+    queueSweepBackoff: boxValue(`gsweep-backoff-${n}`),
+  };
+  const note = document.getElementById(`gsweep-note-${n}`);
+  // A box holding something that is not a number at all is caught here, before the route: nothing is sent.
+  for (const [field, value] of Object.entries(patch)) {
+    if (field === "assistantId" || value === null || Number.isFinite(value)) continue;
+    if (note) {
+      note.className = "settings-sweep-note bad";
+      note.textContent = `${field} must be a number - nothing was saved`;
+    }
+    return;
+  }
+  if (note) {
+    note.className = "settings-sweep-note";
+    note.textContent = "saving ...";
+  }
+  try {
+    const r = await apiFetch(
+      "/api/assistant/profile",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) },
+      { timeoutMs: 10000 },
+    );
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    if (d.assistant && typeof window.applyAssistant === "function") window.applyAssistant(d.assistant);
+    paintGeneralSweep(d.assistant || null, { force: true });
+    const said = document.getElementById(`gsweep-note-${n}`);
+    if (said) {
+      said.className = "settings-sweep-note";
+      said.textContent = `saved - the sentry reads these on its next pass (floor ${patch.queueSweepMinMinutes ?? 30} min, ceiling ${patch.queueSweepMaxMinutes ?? 180} min, backoff ${patch.queueSweepBackoff ?? "1.00"})`;
+    }
+  } catch (err) {
+    const said = document.getElementById(`gsweep-note-${n}`) || note;
+    if (said) {
+      said.className = "settings-sweep-note bad";
+      said.textContent = String((err && err.message) || err);
+    }
+  }
+}
+
+function initGeneralSweep() {
+  const host = document.getElementById(GENERAL_SWEEP_ID);
+  if (!host) return;
+  // One delegated press listener for every row's Save: the rows are rebuilt on each save, so a listener per
+  // button would be a listener per repaint.
+  host.addEventListener("click", (e) => {
+    const btn = e.target && typeof e.target.closest === "function" ? e.target.closest("[data-gsweep-save]") : null;
+    if (!btn) return;
+    void saveGeneralSweep(btn.getAttribute("data-gsweep-save"));
+  });
+}
+
+// ---- end settings > general: the queue sweep's cadence -----------------------------------------------------
 
 
 // ---- settings > updates: the release notes ----------------------------------------------------------------
