@@ -15,8 +15,19 @@
 
   // A card's identity is the gateway's prompt id, with the stored key as the fallback for a record from a build
   // that kept no id. Both surfaces key on this, so the same card is one card everywhere.
+  //
+  // THE SAME VALUE HAS TWO FORMS ON DISK. A store row carries the gateway's prompt id in `requestId`; a turn's
+  // closed record written before this build carries it only as the third segment of its key,
+  // `clarify:<job>:<prompt id>` (lib/jobs.js `closeQuestion` now writes the field as well). Reading the field
+  // first and that segment second makes both forms one string, which is what lets the fold below match a store
+  // copy against the turn that drew it.
   function idOf(card) {
-    return String(card?.requestId || card?.key || "").trim();
+    const requestId = String(card?.requestId || "").trim();
+    if (requestId) return requestId;
+    const key = String(card?.key || "").trim();
+    const parts = key.split(":");
+    if (parts.length === 3 && parts[0] === "clarify" && parts[2].trim()) return parts[2].trim();
+    return key;
   }
 
   const stateOf = (card) => {
@@ -34,17 +45,26 @@
   }
 
   /**
-   * The card ids a turn list already draws. A turn draws its question only while `question` is set and
-   * `questionDone` is not: `questionPrompt` returns nothing when done is set, and `questionAnswered` returns
-   * nothing while the question is still there, so a turn carrying both draws NEITHER. That hole is why a card
-   * can be listed and undrawn, and it is counted here as undrawn.
+   * The card ids a turn list already draws. A turn draws its question in exactly two shapes:
+   *   `question` alone       questionPrompt draws the live box, or questionEnded for a turn that ended
+   *   `questionDone` alone   questionAnswered draws the answer line or the closed trace
+   * A turn carrying BOTH draws NEITHER (`questionPrompt` returns nothing once done is set, and
+   * `questionAnswered` returns nothing while the question is there), so that hole is counted as undrawn and the
+   * store copy keeps being drawn for it.
+   *
+   * WHICH RECORD WINS: the TURN record. It carries what the reader saw (the question, its choices, the cut
+   * count), and the store row is the same question by the same key and prompt id. So the turn's identity goes
+   * into the set and the store copy, matched on it here, is suppressed. A genuinely different prompt id is a
+   * different question and is never hidden: the match is by identity, never by turn id alone.
    */
   function drawnIds(turns) {
     const out = new Set();
     for (const t of Array.isArray(turns) ? turns : []) {
       const q = t && t.question;
-      if (!q || t.questionDone) continue;
-      const id = idOf(q);
+      const done = t && t.questionDone;
+      const record = q && !done ? q : !q && done ? done : null;
+      if (!record) continue;
+      const id = idOf(record);
       if (id) out.add(id);
     }
     return out;

@@ -113,6 +113,24 @@ function landingBoxChipHtml(turn) {
 }
 // ---- end the landing time box chip ------------------------------------------------------------
 
+// ---- the STORE card's turn, built from the card and nothing else -------------------------------
+// A card the store still holds but no turn above draws is drawn at the top of the console. Its liveness is the
+// CARD's, decided once by the caller: `open` means the panel still holds a turn parked on this prompt, so the body
+// is the live box and a late answer is delivered as a reply; closed means the body is a trace. The job record is
+// deliberately NOT spread in: that spread let `status: "done"` and the job's `endedAt` overwrite the placeholder
+// `running`, so a live card's body read "the turn ended (done)" under a header that called it drawn here (queue
+// row 1106). The asked time falls back to the store's `askedAt`, which is the only form the row carries.
+function storeCardTurn(card, thread, live) {
+  return {
+    id: String(card?.jobId || card?.requestId || card?.key || ""),
+    thread,
+    status: live ? "running" : "",
+    endedAt: live ? null : card?.closedAt || null,
+    question: { ...card, at: card?.at || card?.askedAt || null },
+    questionDone: null,
+  };
+}
+
 function conversationHtml(conv) {
   const { thread, turns, latest } = conv;
   // One resolver per card, computed once: every turn block below draws the same anchors for the same ids.
@@ -350,7 +368,6 @@ function conversationHtml(conv) {
     ? `<div class="turn-question-unplaced">${unplacedCards
         .map((c) => {
           const id = window.wtClarifyCards.idOf(c);
-          const job = state.jobs.get(String(c.jobId || "")) || null;
           // The store read already resolved this card against the panel's job list: `open` means a turn the panel
           // holds is parked on this prompt, even when THIS page's copy of that turn lost the question. That is why
           // the box is drawn from the store and not from the page's record.
@@ -360,9 +377,11 @@ function conversationHtml(conv) {
             : String(c.cardWhy || c.closedWhy || "the turn that asked it is no longer on this board");
           const asked = c.askedAt ? ` · asked ${relTime(c.askedAt)} ago` : "";
           const head = `${label}${asked} · ${why}`;
-          const body = live
-            ? questionPrompt({ id: String(c.jobId || id), thread: conv.thread, status: "running", ...(job || {}), question: { ...c }, questionDone: null }, "@store")
-            : questionEnded({ id: String(c.jobId || id), status: "", endedAt: null, question: { ...c } }, "@store");
+          // LIVENESS IS DECIDED ONCE, ABOVE, FROM THE CARD. The body is built by `storeCardTurn` from that one
+          // decision and the card's own fields; the job record is never spread over it, so a settled job cannot
+          // make a live card's body say "the turn ended (done)" under a header that calls it drawn here.
+          const storeTurn = storeCardTurn(c, conv.thread, live);
+          const body = live ? questionPrompt(storeTurn, "@store") : questionEnded(storeTurn, "@store");
           return `<div class="tqu-head mono" title="${esc(head)}">${esc(head)}</div><div class="tqu-card" data-question-unplaced="${esc(id)}">${body}</div>`;
         })
         .join("")}</div>`
