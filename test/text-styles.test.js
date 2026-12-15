@@ -165,6 +165,31 @@ test("the three kinds of console text compute the SAME font-size, at the default
   assert.match(src, /card\.style\.setProperty\("--term-size"/, "Ctrl+wheel writes the one size on the card");
 });
 
+// The tool call's own row. Its argument is drawn `<span class="tgrp-last mono">`, and `.mono` (utilities.css) pins
+// 12px - so the argument stopped scaling when the console was Ctrl+wheel-zoomed while the tool name and the duration
+// beside it moved. Two classes beat the single-class `.mono`; the declaration names the console's one variable
+// rather than 1em, so a wrapper that ever sets its own size cannot strand the argument. `.mono` itself stays pinned,
+// and the glyph cell beside the argument gets a floor plus room that scales, so a large emoji cannot eat the row's
+// gap and touch the tool name.
+test("the tool call's argument reads the console's one size, and the glyph cell scales with a floor", () => {
+  const decl = fontSizeOf(".tgrp-last.mono");
+  assert.equal(decl, "var(--term-size)", "the argument asks for the console's one size");
+  for (const inForce of ["11.5px", "18.5px"]) {
+    assert.equal(computedSize(decl, { "--term-size": inForce }), inForce, `and computes ${inForce} at that zoom`);
+  }
+  assert.match(read("public/utilities.css"), /\.mono\s*\{\s*font-family:\s*var\(--mono\);\s*font-size:\s*12px;\s*\}/, ".mono itself is untouched");
+  const last = css.match(/\.tgrp-last\s*\{([^}]*)\}/)[1];
+  for (const keep of ["white-space:\\s*nowrap", "overflow:\\s*hidden", "text-overflow:\\s*ellipsis"]) {
+    assert.match(last, new RegExp(keep), "the argument still truncates on one line");
+  }
+  const cell = css.match(/\.tgrp-g\s*\{([^}]*)\}/)[1];
+  assert.match(cell, /min-width:\s*15px/, "the name column keeps its 15px floor");
+  assert.match(cell, /width:\s*auto/, "the glyph cell grows with the font");
+  assert.match(cell, /margin-right:\s*(2px|\.15em)/, "the cell carries its own small, scaled gap");
+  const tools = read("public/board/console-tools.js");
+  assert.equal(tools.split('class="tgrp-last mono"').length - 1, 2, "both call rows draw the argument with both classes");
+});
+
 test("a reasoning colour sets a variable on the root, shows in its control and is remembered; defaults remove it", () => {
   const p = page();
   p.applyTextStyle("think", { save: true, color: "#ff8800" });
