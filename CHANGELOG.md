@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.26.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.26.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1070 releases from v0.1.0 (2026-10-20) to v2.26.0 (2026-12-15), 3721 commits between the tags. Every release is anchored by an
+1071 releases from v0.1.0 (2026-10-20) to v2.26.1 (2026-12-15), 3725 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.26.1 — 2026-12-15 · 4 commits
+
+[`1a1a60d`](https://github.com/JLRoper/agent-worktree-gui/commit/1a1a60d99bd2223b9f63c1236cf0875cfa5ec13f) · [compare v2.26.0...v2.26.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.26.0...v2.26.1)
+
+### Fixed
+
+- fix(changelog): a wip salvage commit is never a release entry ([`ddcbd30`](https://github.com/JLRoper/agent-worktree-gui/commit/ddcbd301488ec922ea936b664a49b528a3a6eac0))
+- fix(land-pr): fold a salvage commit into its successor before the merge ([`4084d2f`](https://github.com/JLRoper/agent-worktree-gui/commit/4084d2f879297674ad040aa1e1a8e3a0df0ceeaa))
+
+### Docs & tests
+
+- docs: render the changelog - 1070 releases ([`699654a`](https://github.com/JLRoper/agent-worktree-gui/commit/699654a2a94b3bf1533a91ce4d3481ebdd7e127a))
+
+### Other
+
+- chore: 2.26.1 - the version this landing carries ([`1a1a60d`](https://github.com/JLRoper/agent-worktree-gui/commit/1a1a60d99bd2223b9f63c1236cf0875cfa5ec13f))
 
 ## v2.26.0 — 2026-12-15 · 4 commits
 
