@@ -215,21 +215,21 @@ test("the quiet chip reads the kind's budget, so the card and the reap agree", a
 // ---------------------------------------------------------------------------------------------
 // 5. the module's own reads: the second half of the evidence, without a process table
 // ---------------------------------------------------------------------------------------------
-test("a command line names a tree in either slash form, and a short path never matches", () => {
-  assert.equal(namesTree("node C:/work/.worktrees/row-1/lib/x.js", "C:\\work\\.worktrees\\row-1"), true);
-  assert.equal(namesTree("git -C C:\\work\\.worktrees\\row-1 status", "C:/work/.worktrees/row-1/"), true);
-  assert.equal(namesTree("node C:/work/.worktrees/row-10/x.js", "C:/work/.worktrees/row-1"), true, "a prefix match is still work in a nested path");
-  assert.equal(namesTree("powershell Get-CimInstance Win32_Process", "C:/work/.worktrees/row-1"), false);
+test("a command line names a tree in either separator form, and a short path never matches", () => {
+  assert.equal(namesTree("node /work/.worktrees/row-1/lib/x.js", "/work/.worktrees/row-1"), true);
+  assert.equal(namesTree("git -C \\work\\.worktrees\\row-1 status", "/work/.worktrees/row-1/"), true);
+  assert.equal(namesTree("node /work/.worktrees/row-10/x.js", "/work/.worktrees/row-1"), true, "a prefix match is still work in a nested path");
+  assert.equal(namesTree("powershell Get-CimInstance Win32_Process", "/work/.worktrees/row-1"), false);
   assert.equal(namesTree("node server.js", "/x"), false, "a two character tree is a substring of half the machine");
 });
 
 test("the live children leave out the reader's own census call", () => {
   const rows = [
-    { pid: 10, name: "node.exe", created: null, commandLine: "node C:/t/.worktrees/r1/build.js" },
+    { pid: 10, name: "node.exe", created: null, commandLine: "node /t/.worktrees/r1/build.js" },
     { pid: 11, name: "pwsh.exe", created: null, commandLine: "pwsh -Command Get-CimInstance Win32_Process" },
     { pid: 12, name: "node.exe", created: null, commandLine: "node server.js" },
   ];
-  const live = liveChildren({ rows, tree: "C:/t/.worktrees/r1" });
+  const live = liveChildren({ rows, tree: "/t/.worktrees/r1" });
   assert.deepEqual(live.map((c) => c.pid), [10], "the tree's own child, and nothing else");
 });
 
