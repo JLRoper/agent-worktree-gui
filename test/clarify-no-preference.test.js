@@ -102,7 +102,7 @@ test("a multi-select question gets the same last answer, and a free-text one get
 
 test("pressing it posts its own value to the answer route, with no approval choice", async () => {
   const source = await page();
-  const body = sliceBetween(source, "async function answerRunQuestion(", '// "21:03"');
+  const body = sliceBetween(source, "async function answerRunQuestion(", "\nasync function askOwnerQuestion(");
   const calls = [];
   const apiFetch = async (url, opts) => {
     const sent = JSON.parse(opts.body);

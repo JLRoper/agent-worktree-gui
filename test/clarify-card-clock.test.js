@@ -90,6 +90,6 @@ test("the one label function is what both the card and the tick read", async () 
   assert.equal(clockLabel(0), "time is up", "zero is already past: the gateway has stopped waiting");
   assert.equal(clockLabel(-5_000), "time is up");
   // And the tick really calls it rather than rewording the moment itself.
-  const tick = sliceBetween(page, "function tickQuestionClocks() {", "\n// Once answered the box becomes one line");
+  const tick = sliceBetween(page, "function tickQuestionClocks() {", "\nfunction paintQuestionFlight");
   assert.match(tick, /label\.textContent = clockLabel\(left\)/);
 });
