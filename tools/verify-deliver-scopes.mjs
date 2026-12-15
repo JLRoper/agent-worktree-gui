@@ -203,6 +203,9 @@ try {
             jobId: "run-scopes-gate",
             task: key,
             agent: "the gate",
+            // The size the row's meta line prints. The store records it at harvest from the stat it already makes, so a
+            // seeded row carries it the same way a harvested one does.
+            bytes: 2048,
           },
         ],
       },
@@ -224,6 +227,19 @@ try {
     await withBrowser(
       async ({ context, page, pageErrors, consoleErrors }) => {
         await openPage(page, base, { selector: "#projects" });
+        // EVERY GET OF THE STORE THIS PAGE MAKES, so "the list re-reads the store" is a number and not a claim. The
+        // reader's defect was a list painted from a read that never happened: the card's files popup opened with no
+        // GET at all, and coming back to the tab issued none either, so a delivery that landed while the tab was in
+        // the background was in the store and in no list.
+        const storeReads = [];
+        page.on("request", (req) => {
+          try {
+            const url = new URL(req.url());
+            if (req.method() === "GET" && url.pathname === "/api/deliverables") storeReads.push(Date.now());
+          } catch {
+            /* a request with no readable URL is not the store's */
+          }
+        });
         const open = await page.evaluate(() => {
           const el = document.getElementById("assistant");
           return Boolean(el) && !el.hidden && getComputedStyle(el).display !== "none";
@@ -317,6 +333,63 @@ try {
         check("opening the wave moved the wave's mark", afterWave.json?.scopes?.["wave:wave_01"]?.seq, 3);
         check("the task's mark is where it was", afterWave.json?.scopes?.[`task:${key}`]?.seq, 3);
         check("the board's watermark is where it was", afterWave.json?.seenSeq, 0);
+
+        // ---- the header list, at board scope: the delivered file row paints, with the facts a reader finds it by ----
+        // A file in a worktree has NO URL on the panel (server.js deliverableHref answers one only under public/), so
+        // this is the row shape and the list the reader could not find the report in. Opening the list is also the
+        // board's own mark moving - which is why this section comes after the two scope sections above.
+        console.log("\n== the header list, at board scope ==");
+        const readsBeforeBoard = storeReads.length;
+        await page.click("#btn-deliver");
+        await page.waitForSelector("#deliver-pop:not([hidden])", { timeout: 10_000 });
+        await page.waitForSelector('#deliver-pop .dl-row[data-seq="3"]', { timeout: 20_000 });
+        const boardRow = await page.evaluate(() => {
+          const row = document.querySelector('#deliver-pop .dl-row[data-seq="3"]');
+          const meta = row?.querySelector(".dl-meta");
+          return {
+            rows: document.querySelectorAll("#deliver-pop .dl-row").length,
+            title: row?.querySelector(".dl-title")?.textContent.trim() || "",
+            target: row?.querySelector(".dl-target")?.textContent.trim() || "",
+            meta: meta?.textContent.trim() || "",
+            metaTitle: meta?.getAttribute("title") || "",
+            head: document.getElementById("dl-count")?.textContent.trim() || "",
+            kindsOff: window.wtDeliverKinds.isOff("file", window.deliver?.kindsOff || []),
+          };
+        });
+        check("the board list holds the one delivered file row", boardRow.rows, 1);
+        check("its name is the delivered title", boardRow.title, "The delivered report");
+        ok("it names the file", boardRow.target.endsWith("docs/reports/the-delivered-report.html"), boardRow.target);
+        ok("the file kind is switched on, so the row is not hidden by a chip", boardRow.kindsOff === false, String(boardRow.kindsOff));
+        ok(
+          "the meta line says the project, the task, the thread and the size",
+          /scopes-gate/.test(boardRow.meta) && boardRow.meta.includes(key) && /2 KB/.test(boardRow.meta),
+          boardRow.meta,
+        );
+        ok("and the whole thread rides on that line's title", boardRow.metaTitle.includes(thread), boardRow.metaTitle);
+        ok("opening the list read the store", storeReads.length > readsBeforeBoard, `${readsBeforeBoard} -> ${storeReads.length}`);
+        await shotOf(page, "the-header-list-at-board-scope", "#deliver-pop");
+        await page.click("#deliver-pop #dl-close");
+        await page.waitForFunction(() => document.getElementById("deliver-pop")?.hidden === true, { timeout: 10_000 });
+
+        // ---- and the door that makes an ALREADY-OPEN list honest when the reader comes back ----
+        console.log("\n== the reader comes back to the tab ==");
+        const readsBeforeVisible = storeReads.length;
+        await page.evaluate(() => {
+          Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await sleep(800);
+        ok(
+          "a page that becomes visible re-reads the store",
+          storeReads.length > readsBeforeVisible,
+          `${readsBeforeVisible} -> ${storeReads.length}`,
+        );
+
+        // The narrowed list the frame section measures was closed by the press outside it above; open it again, so the
+        // two halves of this gate stay one run rather than two pages.
+        await page.click(headChip);
+        await page.waitForSelector("#ds-pop:not([hidden])", { timeout: 10_000 });
+        await page.waitForSelector(`#ds-pop [data-scope-seq="3"]`, { timeout: 10_000 });
 
         console.log("\n== the frame: the head drags, the corner resizes ==");
         // Read the popup's drawn rectangle and the two style lengths the module writes. The page zoom is 1 here, so a

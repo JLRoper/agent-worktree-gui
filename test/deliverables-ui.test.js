@@ -187,3 +187,29 @@ test("the list is bounded by the store's cap, and the cap line appears only at t
   assert.match(src, /cap/, "the page reads the store's cap");
   assert.match(src, /kept\s*>=\s*.*cap|cap\s*<=\s*.*kept/, "the cap line is gated on being at the cap");
 });
+
+// THE LIST IS NEVER OLDER THAN THE STORE, which is the defect a reader hit and could not see: a delivery recorded
+// while the board's tab was in the background was in the store, was answered by GET /api/deliverables, and was in no
+// list on the page. Two doors were closed at once, both measured on the live panel 2026-12-15: a card's files popup
+// opened with NO read at all (0 GETs), and the reader coming back to the tab issued no read either (0 GETs), so the
+// header popover that was already open and the card's popup both painted `deliver.entries` as it stood before the
+// delivery. The 60 s poll is not the answer to that: it returns early on a hidden page on purpose.
+//
+// The row is therefore dropped by the INPUT every filter shares, not by a scope, a chip or a query - which is why the
+// fix is one named re-read that both doors call, and why these assertions are about who calls it rather than about a
+// filter changing.
+test("a surface about to paint from the store asks the store first: a card's popup, and the reader coming back to the tab", () => {
+  // One named door, and it is the quiet read (a "reading…" line over a list the reader is looking at is not a refresh).
+  assert.match(list, /function deliverRefresh\(\) \{\s*return deliverFetch\(\{ quiet: true \}\);\s*\}/, "deliverRefresh is the one re-read, and it is quiet");
+  // The poll keeps its rule: a hidden page polls nothing. That rule is WHY the two doors below exist.
+  assert.match(list, /function deliverPollTick\(\) \{[\s\S]{0,200}if \(document\.hidden\) return;/, "the poll still refuses a hidden page");
+  // A card's files popup asks before it paints. The call sits in the popup's own open, after the session mark.
+  const popupOpen = /markScopeSeenText\?\.\(`session:\$\{thread\}`\);([\s\S]{0,600}?)return;/.exec(app);
+  assert.ok(popupOpen, "the card's files popup open is where it was");
+  assert.match(popupOpen[1], /void deliverRefresh\(\);/, "opening a card's files popup re-reads the store");
+  // The reader coming back is the other door: one quiet read, and only when the page is visible again.
+  assert.match(wiring(), /document\.addEventListener\("visibilitychange", \(\) => \{\s*if \(!document\.hidden\) void deliverRefresh\(\);/, "coming back to the tab re-reads the store");
+  // The two lists stay one row: the header's meta line is the scopes module's, so a delivery cannot say one thing in
+  // the popover and another on a card.
+  assert.match(list, /window\.wtDeliverScopes\.metaText\(entry\)/, "the header's row draws the shared meta line");
+});

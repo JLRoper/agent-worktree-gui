@@ -131,6 +131,49 @@
     const parsed = Date.parse(String(at || ""));
     return Number.isFinite(parsed) ? parsed : 0;
   };
+
+  // ---- the META line: what the row IS, beside its name -----------------------------------------------------------
+  // A row's name is not enough to find one delivered report among two hundred. The reader looking for the report a
+  // task handed back knows three facts about it that the title does not carry: the project and task it belongs to,
+  // the conversation that delivered it, and how big it is. All three were recorded at harvest (lib/deliverables.js
+  // `record`) and none of them was drawn, so a row said `agent · project` and left the task and the thread to a
+  // tooltip. This is that line, written ONCE here because the header list's row and every narrowed list's row are the
+  // same row (public/board/deliver-rows.js asks for it by name).
+  //
+  // EVERY FIELD IS OPTIONAL AND A MISSING ONE PRINTS NOTHING. A card's merged artifact row has no task, no thread and
+  // no bytes (it was a write_file, not a delivery), and a delivery made before `task` existed has none either: the
+  // line then reads exactly as it always did rather than growing a run of separators.
+  function sizeText(bytes) {
+    // `Number(null)` is 0 and `Number("")` is 0, so a row that has no size at all (an artifact row, a delivery made
+    // before the field existed) must be refused BEFORE the cast: "0 B" would be a fact about a file nobody measured.
+    if (bytes === null || bytes === undefined || bytes === "") return "";
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n < 0) return "";
+    if (n < 1024) return `${Math.round(n)} B`;
+    if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  // A thread is long (`wtgui-read-row-1110-in-assistant-2-113ee5`) and the row is one line. The HEAD is what tells two
+  // runs of one task apart - the tail is a random suffix - so the head is kept and the whole thread rides on the
+  // meta span's title, where a row can afford the length.
+  function threadText(thread) {
+    const id = clean(thread);
+    return id.length > 30 ? `${id.slice(0, 29)}\u2026` : id;
+  }
+
+  /** The row's meta line, raw (every caller escapes it): the agent, the project, the task, the thread, the size. */
+  function metaText(row) {
+    return [
+      clean(row && row.agent),
+      clean(row && row.project),
+      clean(row && row.task),
+      threadText(row && row.thread),
+      sizeText(row && row.bytes),
+    ]
+      .filter(Boolean)
+      .join(" \u00b7 ");
+  }
   // "3m ago" - the same unit and wording the header list's rows carry (`fmtAgo` there, written here so the pure half
   // has no page dependency and the node tests can read it).
   function agoText(at, now = Date.now()) {
@@ -441,7 +484,11 @@
     const target = String((row && row.target) || "");
     const label = labelOf(row);
     const shown = kind === LINK ? linkLabel(target) : tailOf(target, 3);
-    const meta = [clean(row && row.agent), clean(row && row.project)].filter(Boolean).join(" \u00b7 ");
+    // The agent, the project, the task, the thread and the size, from the one meta line every row draws through. The
+    // whole thread rides on the span's title: the line keeps its head, and a reader who needs the rest hovers.
+    const meta = metaText(row);
+    const thread = clean(row && row.thread);
+    const metaTitle = thread ? `thread ${thread}${row && row.task ? ` \u00b7 task ${clean(row.task)}` : ""}` : "";
     const age = agoText(row && row.at);
     const gone = row && row.missingAt ? `<span class="dl-gone" title="the file was not there at ${esc(row.missingAt)}">gone</span>` : "";
     const openAttr =
@@ -460,7 +507,7 @@
         <span class="ds-main">
           <button type="button" class="ap-name ds-title${kind === LINK ? " is-url" : ""}" ${openAttr} title="${esc(openTitle)}">${esc(label)}</button>
           <span class="ds-target mono" title="${esc(target)}">${esc(shown)}</span>
-          <span class="ds-meta">${esc(meta)}${meta && age ? " \u00b7 " : ""}<span class="ds-age" data-at="${esc((row && row.at) || "")}">${esc(age)}</span></span>
+          <span class="ds-meta"${metaTitle ? ` title="${esc(metaTitle)}"` : ""}>${esc(meta)}${meta && age ? " \u00b7 " : ""}<span class="ds-age" data-at="${esc((row && row.at) || "")}">${esc(age)}</span></span>
         </span>
         ${gone}
         <button type="button" class="ap-copy mono" data-copy-path="${esc(target)}" title="copy the full ${kind === LINK ? "URL" : "path"}">copy</button>
@@ -855,6 +902,12 @@
 
   // The panel's Open: a row the store gave a URL opens a tab in the click (an await before window.open is a popup the
   // browser blocks); everything else is a file the browser cannot render and goes through the store's own route.
+  //
+  // `href` IS NULL FOR EVERY FILE THE PANEL DOES NOT SERVE, which is every file in a worktree or under a project root:
+  // server.js deliverableHref answers a URL only for a target under the panel's own PUBLIC_DIR (measured on the live
+  // panel 2026-12-15: 163 of 200 rows). So the second half of this function is not the fallback for a rare row - it is
+  // the door every delivered report goes through, POST /api/deliverables/open {seq}, which reads the path out of the
+  // store and hands it to the browser this machine uses for that file. The page never sends a path back.
   async function openRow(seq) {
     const row = rowOf(seq);
     if (!row) return false;
@@ -1188,6 +1241,9 @@
     chipHtml,
     rowHtml,
     rowsHtml,
+    metaText,
+    sizeText,
+    threadText,
     panelHead,
     panelHtml,
     panelBodyHtml,
