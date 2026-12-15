@@ -6527,9 +6527,9 @@ const server = createServer(async (req, res) => {
       if (!text) return sendJson(res, 400, { error: "text is required" });
       try {
         const job = await assistant.say(text, { assistantId: body.assistantId });
-        // THE READER SPOKE, so the queue sweep's cadence goes back to its floor and a sweep is QUEUED to run behind
-        // this answer: a wake that meets a live turn is held by lib/assistant/wakes.js, and the answered turn's own
-        // end is what flushes it. Nothing is sent beside the reader's turn - that would be two runs on one thread.
+        // THE READER SPOKE: the queue sweep's cadence goes back to its floor, and NOTHING runs behind this answer
+        // (reader correction, row 1110). The message is a reset, not a trigger - no wake is queued and no second
+        // turn is started; the next sweep is the ordinary cadence look, one floor window away.
         const sweep = assistant.readerSpoke(body.assistantId);
         return sendJson(res, 202, { job, sweep, assistant: assistant.state() });
       } catch (e) {
