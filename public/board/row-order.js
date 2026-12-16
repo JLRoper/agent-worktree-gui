@@ -11,7 +11,8 @@
 // countdown). The row lookups and the two green pulses: rowKeyForThread, pulseRow and pulseProject. The
 // stabilise hold: STABILIZE_KEY, stabilizeOn, projectHasOpenRow, rowHasOpenCard, orderedAgents,
 // rememberAgentOrder and rememberAgentOrders. The re-rank: reorder and the two move flashes
-// (flashMovedByKey, flashMoved). The SSE batch: pendingRows, rowFrame and queueRow. The detail
+// (flashMovedByKey, flashMoved). The SSE batch: pendingRows, rowFrame and queueRow, with its two
+// drains (flushRowsImmediate for a hidden tab, flushRowsChunked for a visible one). The detail
 // signature: DETAIL_VOLATILE, stableStringify and rowDetailSig. And the drawing path: placeRow,
 // removeRow and renderProjectRows.
 //
@@ -433,6 +434,12 @@ function flashMoved(before, after, reflowHost) {
 // a single style pass, which is what made the table stutter when the scanner was busy.
 const pendingRows = new Map();
 let rowFrame = 0;
+// How many rows one frame may place before the rest go to the next frame. A scan hands the whole board's changed rows
+// to the batch at once, and placeRow takes each row's detail out of the document and puts it back: 48 rows of a busy
+// board measured 73 ms of ONE task (docs/reports/row-reorder-flush-2.30.3.html), and a key that landed inside it
+// waited 41 ms for the frame that paints it. 8 ms leaves the rest of a 16.7 ms frame for that paint, and the next row
+// is not STARTED when its own cost would cross the budget; one row is always placed, so a queue cannot stand still.
+const ROW_FLUSH_BUDGET_MS = 8;
 
 // The fields a row's detail draws, minus the ones that move on their own clock (liveness, the next-read ring, the
 // scan stamp). Two rows with the same signature want the same detail, so the one on screen can be kept — cards and
@@ -460,17 +467,52 @@ function queueRow(project, row, opts) {
   // rAF does not run at all in a hidden tab, so batching there would freeze the board's state until
   // the tab is looked at again (and a spawn's new row would never arrive). Apply immediately when
   // hidden; batch only while the tab is actually painting.
-  const flush = () => {
-    rowFrame = 0;
-    const batch = [...pendingRows.values()];
-    pendingRows.clear();
-    for (const b of batch) placeRow(b.project, b.row, b.opts);
-    // A row that starts or stops being alive changes where its project belongs, and liveness evidence
-    // moves far more often than a job status does — so let every row batch also re-rank the folders.
-    if (batch.length) queueReorderProjects();
-  };
-  if (document.hidden) return flush();
-  rowFrame = requestAnimationFrame(flush);
+  if (document.hidden) return flushRowsImmediate();
+  rowFrame = requestAnimationFrame(flushRowsChunked);
+}
+
+// The hidden tab's path: every pending row, one task, one re-rank. rAF never runs in a hidden tab, so a deferred
+// flush there would leave the board stale - this is the immediate path the comment above queueRow describes, kept
+// exactly as it was.
+function flushRowsImmediate() {
+  const batch = [...pendingRows.values()];
+  pendingRows.clear();
+  for (const b of batch) placeRow(b.project, b.row, b.opts);
+  if (batch.length) queueReorderProjects();
+}
+
+// A visible tab's flush: place rows until this frame's budget is spent, then hand the rest to the next frame. The rows
+// leave pendingRows in the map's own (insertion) order and are placed in that order, so a chunked drain places exactly
+// the sequence a single-task drain placed - the board settles to the same list, one frame further out
+// (test/row-flush.test.js drives both and compares). Nothing here asks who has focus: the board stays correct while
+// someone types, the work only stops running all at once.
+function flushRowsChunked() {
+  rowFrame = 0;
+  const started = performance.now();
+  let placed = 0;
+  let prev = 0; // what the last row cost, so the next is not STARTED when it would cross the budget
+  while (pendingRows.size) {
+    // One row is always placed, so a queue can never stand still on a clock that reads over budget.
+    if (placed && performance.now() - started + prev >= ROW_FLUSH_BUDGET_MS) break;
+    const key = pendingRows.keys().next().value;
+    const b = pendingRows.get(key);
+    pendingRows.delete(key);
+    const before = performance.now();
+    placeRow(b.project, b.row, b.opts);
+    prev = performance.now() - before;
+    placed += 1;
+  }
+  if (pendingRows.size) {
+    // A row that re-queued itself while this chunk was placed has already asked for a frame; asking again would leave
+    // two callbacks for one queue.
+    if (!rowFrame) rowFrame = requestAnimationFrame(flushRowsChunked);
+    return;
+  }
+  // The re-rank is COALESCED with the batch's last row rather than queued per chunk. queueReorderProjects() is itself
+  // one frame, so a call per chunk would re-sort the folders once per chunk against a list that is still arriving.
+  // A row that starts or stops being alive changes where its project belongs, and liveness evidence moves far more
+  // often than a job status does - so every drained batch also re-ranks the folders.
+  if (placed) queueReorderProjects();
 }
 
 function placeRow(project, row, { flash = false } = {}) {

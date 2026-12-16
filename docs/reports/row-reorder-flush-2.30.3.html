@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The board's row flush, 2.30.3: one 70 ms task becomes four frames under 8 ms</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5a6672; --line:#d8dee5; --bg:#fbfcfd; --hot:#b3261e; --ok:#1b5e20; }
+  body { margin:0 auto; max-width:1060px; padding:32px 24px 64px; font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  p, li { margin:8px 0; }
+  .prov { color:var(--dim); font-size:13px; }
+  code, .mono { font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre { background:#f1f4f7; border:1px solid var(--line); padding:10px 12px; overflow:auto; font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 4px; font-size:13.5px; }
+  th, td { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+  th { background:#eef2f6; font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .verdict { background:#fff8e1; border-left:4px solid #f0a800; padding:10px 14px; margin:14px 0; }
+  .bad { color:var(--hot); font-weight:600; }
+  .good { color:var(--ok); font-weight:600; }
+  .small { font-size:13px; color:var(--dim); }
+  ul { padding-left:22px; }
+</style>
+</head>
+<body>
+
+<h1>The board's row flush, 2.30.3: one 70 ms task becomes four frames under 8 ms</h1>
+<div class="prov">
+  agent-worktree-gui 2.30.3 (the release this change lands as), measured 2026-12-16 at <code>b99876f4</code> before the
+  patch and at the same commit with the patch applied, branch
+  <code>20261216_1719_ASSISTANT-3_typingLagBoardSRowReorderFlushRuns5173Ms</code>. Instrument: headless Chromium
+  (Playwright, 1760x1000) against the panel's real <code>server.js</code> on a free port with its own store. Harness:
+  <code>tools/measure-row-reorder-flush.mjs</code> (row #1154's <code>tools/measure-composer-typing.mjs</code>, aimed at
+  this path). Fixture: 24 real git projects with three linked worktrees each (96 worktrees), one seeded thread of 60 turns
+  x 200 lines drawn in the docked assistant pane, one project section drawn open, the panel's own scans left at 5 s so one
+  lands inside every burst. 200 keys per burst, typed one at a time 32 ms apart into the composer. Raw JSON:
+  <code>docs/reports/row-reorder-flush-2.30.3/measure-before.json</code> and <code>measure-after.json</code>.
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p>
+  Row #1154 cleared the composer and named the board's rAF batch instead: with the panel's scans running every 5 s, a
+  keystroke that landed inside <code>flush</code> at <code>public/board/row-order.js:463</code> waited 51 to 73 ms for the
+  frame that paints it. This page measures that path, fixes it, and measures it again. The batch handed every pending row
+  to <code>placeRow</code> and then re-ranked the folders in <b>one task</b>: queueing the 36 rows the busy board held
+  produced <b>one 32.8 ms block</b>, and the three typed bursts contained flush tasks of <b>76.95 and 69.88 ms</b>
+  (<code>flush</code> itself 69.15 and 63.5 ms of them). A key typed as that batch started waited <b>38.83 ms</b> for its
+  paint. The flush now stops at an <b>8 ms budget</b> per frame and hands the rest to the next frame, with one row
+  always placed so a queue cannot stall, the re-rank coalesced with the batch's last row rather than per chunk, and the
+  hidden tab's immediate path untouched: the same 40 rows run in <b>four blocks of 6.3 to 7.7 ms</b>, no typed burst
+  contains a task attributable to the flush, and the key typed into the flush paints in <b>17.75 ms</b> - the blank-page
+  floor is 15.4. The 200-key p95 is <b>held</b> (16.54 / 16.07 / 16.29 after, 16.22 / 16.43 / 15.58 before, floor 15.4).
+  The rows still settle to the same order: the same-batch and the chunked drain place the identical sequence, and
+  <code>test/row-flush.test.js</code> proves it against the shipped functions.
+</p>
+
+<div class="verdict">
+  <b>Plainly:</b> the flush no longer runs as one long task. It is four short ones, each inside a frame, and the board
+  still ends up in exactly the order it ended up in before. What is left over 16 ms on the busy bus is not this path:
+  it is the section work a <code>project</code> event triggers (<code>public/core/sse.js:198</code>), named in
+  "What this does not fix" below.
+</div>
+
+<h2>What was measured, and how</h2>
+<ul>
+  <li><b>flush</b> - every row the board holds is queued through the page's own <code>queueRow</code> as one batch, and
+    <code>placeRow</code> is wrapped (a top-level function declaration is a global, so the wrapper sees the flush's own
+    call) to record each call's start and duration. Consecutive calls whose next start follows the previous one inside
+    1.5 ms are one block: no task boundary can fall between them, and a frame boundary is at least a vsync away, so the
+    split is unambiguous. This is the batch's cost, measured on the batch.</li>
+  <li><b>collide</b> - the reader's complaint made causal: queue every row as one batch, then type three keys into the
+    composer as the flush starts, and read the CDP trace's keydown to first Paint for those keys. Before the fix the key
+    could not paint until the whole batch was placed; after it, one bounded chunk is all that stands between them.</li>
+  <li><b>typing</b> - 200 keys, 32 ms apart, 3 bursts: keydown to first Paint from the CDP trace (p50/p95/max), every
+    <code>RunTask</code> over 16 ms with its largest contained functions (function, url, line), the
+    <code>PerformanceObserver('longtask')</code> list over 50 ms, and the renderer's own script/layout counters.</li>
+  <li><b>idle</b> - a window of the same length with no keys, so the panel's own clocks can be subtracted from a burst.</li>
+  <li><b>floor</b> - a blank page with a bare contenteditable, same instrument and same browser: the number a page at rest
+    reads, so a result is never read as the page's cost when it is the frame's scheduling.</li>
+</ul>
+
+<h2>The batch itself</h2>
+<table>
+  <tr><th>flush arm</th><th class="n">2.30.2, before</th><th class="n">2.30.3, after</th></tr>
+  <tr><td>rows queued through <code>queueRow</code></td><td class="n">36</td><td class="n">40</td></tr>
+  <tr><td>tasks the batch ran in</td><td class="n bad">1</td><td class="n good">4</td></tr>
+  <tr><td>largest block (one task of placeRow calls)</td><td class="n bad">32.8 ms</td><td class="n good">7.7 ms</td></tr>
+  <tr><td>blocks, in order (calls each, ms)</td><td class="n">36 calls, 32.8</td><td class="n">2/6.3, 2/6.8, 21/7.7, 15/6.6</td></tr>
+  <tr><td>first row to last row</td><td class="n">32.8 ms (one frame)</td><td class="n">56.6 ms (four frames)</td></tr>
+  <tr><td>placeRow total</td><td class="n">32.6 ms for 36 rows</td><td class="n">27.1 ms for 40 rows</td></tr>
+  <tr><td>largest single placeRow</td><td class="n">5.2 ms</td><td class="n">3.7 ms</td></tr>
+</table>
+<p class="small">
+  The same work, split: 0.91 ms per row before, 0.68 ms per row after (the two runs scanned a slightly different set of
+  rows). Nothing is skipped and nothing is deferred past the next frame - the drain finishes 56.6 ms after it starts
+  because it is four frames, where before it finished in one 32.8 ms task that a key could land inside.
+</p>
+
+<h2>A key landing inside the flush</h2>
+<table>
+  <tr><th>collide arm (3 keys typed as the batch starts)</th><th class="n">2.30.2, before</th><th class="n">2.30.3, after</th></tr>
+  <tr><td>flush blocks while the keys arrive</td><td class="n">36 calls, 27.4 ms (one block)</td><td class="n">9.2 / 8.0 / 7.9 / 1.1 ms (four blocks)</td></tr>
+  <tr><td>keydown to Paint, p50</td><td class="n">13.28 ms</td><td class="n">15.87 ms</td></tr>
+  <tr><td>keydown to Paint, p95 / max</td><td class="n bad">38.83 / 38.83 ms</td><td class="n good">17.75 / 17.75 ms</td></tr>
+  <tr><td>blank-page floor, p95</td><td class="n">14.0 ms</td><td class="n">15.4 ms</td></tr>
+</table>
+<p>
+  The before p50 is lower than the after p50 because the three keys do not all land at the same point in the batch; the
+  number that matters is the worst key, and it is <b>38.83 ms before against 17.75 ms after</b>, with the floor at 15.4.
+  A key that used to wait for a whole batch now waits at most one frame's budget.
+</p>
+
+<h2>200 keys, three bursts, scans every 5 s</h2>
+<table>
+  <tr><th rowspan="2">burst</th><th colspan="3" class="n">keydown to Paint, 2.30.2</th><th colspan="3" class="n">keydown to Paint, 2.30.3</th></tr>
+  <tr><th class="n">p50</th><th class="n">p95</th><th class="n">max</th><th class="n">p50</th><th class="n">p95</th><th class="n">max</th></tr>
+  <tr><td>typing 1</td><td class="n">5.82</td><td class="n">16.22</td><td class="n">17.60</td><td class="n">5.73</td><td class="n">16.54</td><td class="n">19.47</td></tr>
+  <tr><td>typing 2</td><td class="n">7.99</td><td class="n">16.43</td><td class="n">18.63</td><td class="n">6.52</td><td class="n">16.07</td><td class="n">17.64</td></tr>
+  <tr><td>typing 3</td><td class="n">6.24</td><td class="n">15.58</td><td class="n">17.07</td><td class="n">6.43</td><td class="n">16.29</td><td class="n">18.44</td></tr>
+  <tr><td>blank-page floor</td><td class="n">2.40</td><td class="n">14.00</td><td class="n">16.30</td><td class="n">3.80</td><td class="n">15.40</td><td class="n">17.50</td></tr>
+</table>
+<p>
+  p95 is held: +0.32, -0.36 and +0.71 ms across the three bursts, which is this host's noise (the floor itself moved from
+  14.0 to 15.4 between the two runs). The mean of the three is 16.08 before and 16.30 after.
+</p>
+
+<h3>Every task over 16 ms in those bursts, before and after</h3>
+<table>
+  <tr><th>run</th><th class="n">ms</th><th>what the trace names</th><th>largest functions inside the task</th></tr>
+  <tr><td>before 1</td><td class="n bad">76.95</td><td><code>flush</code> <code>public/board/row-order.js:463</code>, scroll</td><td><code>flush</code> 69.15 ms</td></tr>
+  <tr><td>before 1</td><td class="n">28.05</td><td><code>public/core/sse.js:135</code></td><td><code>sse.js:135</code> 16.39 ms, <code>sse.js:198</code> 6.13 ms</td></tr>
+  <tr><td>before 2</td><td class="n bad">69.88</td><td><code>flush</code> <code>public/board/row-order.js:463</code>, scroll</td><td><code>flush</code> 63.50 ms</td></tr>
+  <tr><td>before 2</td><td class="n">64.58</td><td><code>public/core/sse.js:198</code></td><td>three <code>sse.js:198</code> calls, 4.03 + 3.91 + 3.65 ms</td></tr>
+  <tr><td>before 2</td><td class="n">26.15</td><td><code>public/core/sse.js:198</code></td><td><code>sse.js:198</code> 14.56 ms, <code>sse.js:135</code> 5.23 ms</td></tr>
+  <tr><td>before 2</td><td class="n">17.27</td><td>(unattributed)</td><td>-</td></tr>
+  <tr><td>before 2</td><td class="n">16.52</td><td><code>public/core/sse.js:135</code></td><td><code>sse.js:135</code> 8.79 ms, <code>sse.js:198</code> 4.89 ms</td></tr>
+  <tr><td>before 3</td><td class="n good">none</td><td>-</td><td>-</td></tr>
+  <tr><td>after 1</td><td class="n good">none</td><td>-</td><td>-</td></tr>
+  <tr><td>after 2</td><td class="n">22.89</td><td><code>public/core/sse.js:135</code></td><td><code>sse.js:135</code> 17.32 ms, <code>sse.js:198</code> 2.13 ms</td></tr>
+  <tr><td>after 2</td><td class="n">17.20</td><td><code>public/core/sse.js:198</code></td><td><code>sse.js:198</code> 12.53 + 3.73 ms</td></tr>
+  <tr><td>after 2</td><td class="n">16.16</td><td><code>public/core/sse.js:198</code></td><td><code>sse.js:198</code> 11.25 + 4.15 ms</td></tr>
+  <tr><td>after 3</td><td class="n">58.43</td><td><code>public/core/sse.js:198</code></td><td>three <code>sse.js:198</code> calls, 3.93 + 3.32 + 3.19 ms</td></tr>
+  <tr><td>after 3</td><td class="n">32.07</td><td><code>public/core/sse.js:198</code></td><td><code>sse.js:198</code> 17.38 ms, <code>sse.js:135</code> 9.91 ms</td></tr>
+</table>
+<p>
+  <b>No task attributable to the flush appears after the fix</b>, in any of the three bursts. The one task the trace names
+  <code>flushRowsChunked</code> after the fix is in the collide arm, 16.81 ms, of which the frame's flush call is
+  <b>9.32 ms</b>; the rest of that task is the frame's other callbacks (<code>app.js:4077</code> 0.68 ms, a sweeper
+  callback 0.16 ms) and the browser's own per-frame bookkeeping. A frame task is not only its largest function.
+</p>
+
+<h2>Why the key latency is read from Paint, not from requestAnimationFrame</h2>
+<p>
+  Row #1154's instrument recorded keydown to the next animation frame. On this host and this Playwright Chromium build
+  that half of the instrument no longer measures the page: the board's own frame cadence, sampled with 24 consecutive
+  <code>requestAnimationFrame</code> callbacks, is <b>16.6 to 16.7 ms</b>, while a frame requested from inside a keydown
+  handler on the same page arrives <b>500 to 820 ms</b> later (200 keys, both runs, before and after) and the same
+  handler on a blank page reads 2.4 to 5.1 ms. The page is producing frames; a frame asked for by an input handler is
+  being scheduled into a later one. So the rAF numbers are kept in the raw JSON for comparison with the earlier report and
+  are not used as the latency number; the CDP trace's keydown to first Paint, which reads 16.07 to 16.54 ms here against
+  16.07 to 16.51 ms in row #1154's report, is what the tables above quote. The composition of every over-16 ms task is
+  printed with it, so nothing rests on the label alone.
+</p>
+
+<h2>The fix</h2>
+<p>
+  Four changes in <code>public/board/row-order.js</code>, all inside the SSE row batch:
+</p>
+<ul>
+  <li><b>A budget per frame.</b> <code>ROW_FLUSH_BUDGET_MS = 8</code> (<code>public/board/row-order.js:442</code>). The
+    budget is checked <i>before</i> the next row starts and against what the last row cost, so a chunk does not overshoot
+    by one full <code>placeRow</code>; and a chunk always places at least one row, so a queue cannot stand still on a clock
+    that reads over budget.</li>
+  <li><b>Two named drains.</b> <code>flushRowsImmediate()</code> (<code>:477</code>) is the hidden tab's path, byte for
+    byte the old body: one snapshot, one task, one re-rank. <code>flushRowsChunked()</code> (<code>:489</code>) is the
+    visible tab's: place until the budget is spent, then ask for the next frame (<code>:508</code>).</li>
+  <li><b>The re-rank coalesced.</b> <code>queueReorderProjects()</code> is queued once, when the queue is empty
+    (<code>:515</code>), not once per chunk. It was already one frame; a call per chunk would re-sort the folders once per
+    chunk against a list that is still arriving.</li>
+  <li><b>Nothing asks who has focus.</b> The flush has no <code>activeElement</code> or composer test anywhere: the board
+    stays correct while a person types, the work only stops running all at once. <code>test/row-flush.test.js</code>
+    asserts that, so a future "skip it while typing" shortcut is caught.</li>
+</ul>
+<pre>function flushRowsChunked() {
+  rowFrame = 0;
+  const started = performance.now();
+  let placed = 0;
+  let prev = 0; // what the last row cost, so the next is not STARTED when it would cross the budget
+  while (pendingRows.size) {
+    if (placed &amp;&amp; performance.now() - started + prev &gt;= ROW_FLUSH_BUDGET_MS) break;
+    const key = pendingRows.keys().next().value;
+    const b = pendingRows.get(key);
+    pendingRows.delete(key);
+    const before = performance.now();
+    placeRow(b.project, b.row, b.opts);
+    prev = performance.now() - before;
+    placed += 1;
+  }
+  if (pendingRows.size) {
+    if (!rowFrame) rowFrame = requestAnimationFrame(flushRowsChunked);
+    return;
+  }
+  if (placed) queueReorderProjects();
+}</pre>
+
+<h2>The equivalence proof</h2>
+<p>
+  Chunking changes when the rows are placed, never which rows or in what order: the loop takes
+  <code>pendingRows</code>' first entry each time, which is the map's insertion order - exactly the order the old snapshot
+  walked - and the re-rank runs once, after the last row, reading the state every <code>placeRow</code> wrote. Rows land
+  in the same slots because <code>reorder()</code> and <code>reorderProjects()</code> sort by the state and the ranking,
+  not by the order of writes.
+</p>
+<p>
+  <code>test/row-flush.test.js</code> drives the shipped functions - sliced out of
+  <code>public/board/row-order.js</code> by name, over a fake clock and a fake frame queue, with <code>placeRow</code> a
+  recorder - and asserts, 8 tests, all passing:
+</p>
+<ul>
+  <li>the budget is between 8 and 12 ms;</li>
+  <li>the same-batch drain (a zero-cost clock: one frame fits the batch) and the chunked drain (4 ms per row: several
+    frames) place <b>exactly the same sequence</b>, and both end with one re-rank;</li>
+  <li>the re-rank never runs between two chunks of one batch;</li>
+  <li>one row is always placed per frame, even when a single <code>placeRow</code> costs more than the whole budget;</li>
+  <li>a row queued while a chunk is placing leaves one frame pending, not two, and is placed once;</li>
+  <li>the hidden tab places its row before <code>queueRow</code> returns and asks for no frame at all;</li>
+  <li>a row re-queued before its frame runs is placed once, with the later payload - the map's own rule;</li>
+  <li>the flush reads no focus state.</li>
+</ul>
+<p>
+  <b>The gate on this tree:</b> <code>npm run test:changed</code> 111 tests, 0 failed (including the 8 above);
+  <code>npm run verify:row-chips</code> 143 checks, 0 failed; <code>npm run absolute-paths</code> clean over 3441 tracked
+  files.
+</p>
+
+<h2>What this does not fix</h2>
+<p>
+  Three bursts still contain work over 16 ms that is not the flush, and the same kind of task was there before the fix:
+  <code>public/core/sse.js:198</code> (the <code>project</code> event handler, up to 58.4 ms after the fix and 64.6 ms
+  before it, with the largest single function inside it at 17.4 ms) and <code>public/core/sse.js:135</code> (17.3 ms and
+  22.9 ms). They are the section work a project event triggers on a board with a project drawn open, they are unchanged by
+  this row, and they are a separate defect: a key that lands inside one of those still waits. The browser's
+  <code>PerformanceObserver</code> long-task entry that remains in the third after-burst is that same task (its own trace
+  duration 58.43 ms), not the flush. What this row guarantees is narrower and is the point of it: <b>the row flush is
+  never one task, and never a task a key has to wait a batch for</b>.
+</p>
+
+<h2>Where the numbers live</h2>
+<ul>
+  <li><code>docs/reports/row-reorder-flush-2.30.3/measure-before.json</code> - 2.30.2 at <code>b99876f4</code>, three typed
+    bursts, the flush arm and the collide arm, every task over 16 ms with its contained functions.</li>
+  <li><code>docs/reports/row-reorder-flush-2.30.3/measure-after.json</code> - the same tree with this change applied, same
+    arms, same parameters.</li>
+  <li><code>tools/measure-row-reorder-flush.mjs</code> - the harness; <code>node tools/measure-row-reorder-flush.mjs --busy</code>
+    reproduces both tables on a free port with its own store and its own fixture.</li>
+</ul>
+<p class="small">
+  A note on the instrument's own limits: the flush arm's trace window has no keydown to anchor the renderer process, so its
+  cost is read from the instrumented <code>placeRow</code> blocks and the trace attribution comes from the typed bursts,
+  where the same path is named <code>flush</code> at <code>public/board/row-order.js:463</code> before the fix and
+  <code>flushRowsChunked</code> at <code>:489</code> after it.
+</p>
+
+</body>
+</html>
