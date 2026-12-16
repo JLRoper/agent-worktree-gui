@@ -177,10 +177,10 @@ test("the card's two arrows name both gestures and say when there is nothing to 
   assert.match(last, /Ctrl\+down/);
   // The card draws these titles through the two consts above the markup, and the press path reads the plan built on
   // the same helper.
-  const hintAt = sliceBetween(assistant, "const upHint = initArrowHint(", "const orderHtml =");
+  const hintAt = sliceBetween(assistant, "const upHint = initArrowHint(", "const headActsHtml =");
   assert.match(hintAt, /initArrowHint\(\{ up: true, position, total, pinned \}\)/);
   assert.match(hintAt, /initArrowHint\(\{ up: false, position, total, pinned \}\)/);
-  const order = sliceBetween(assistant, "const orderHtml =", "const fold = (name)");
+  const order = sliceBetween(assistant, "const headActsHtml =", "const fold = (name)");
   assert.match(order, /title="\$\{esc\(upHint\)\}"/);
   assert.match(order, /title="\$\{esc\(downHint\)\}"/);
 });

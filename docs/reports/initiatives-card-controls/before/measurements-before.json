@@ -1,0 +1,502 @@
+{
+  "label": "before",
+  "root": "<a git archive of 2.27.12 under scratch>",
+  "at": "2026-12-16T08:35:25.557Z",
+  "home": "<a scratch home, removed after the run>",
+  "widths": {
+    "480": {
+      "rail": 480,
+      "cards": [
+        {
+          "id": "init_kafka",
+          "folded": true,
+          "cardW": 463,
+          "headW": 410,
+          "headRight": 1184,
+          "titleX": 774,
+          "titleW": 392,
+          "titleH": 38.8,
+          "titleLines": 2,
+          "headBtnW": 410,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_sso",
+          "folded": true,
+          "cardW": 463,
+          "headW": 410,
+          "headRight": 1184,
+          "titleX": 774,
+          "titleW": 143.9,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 410,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_sweeper",
+          "folded": true,
+          "cardW": 463,
+          "headW": 410,
+          "headRight": 1184,
+          "titleX": 774,
+          "titleW": 190.7,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 410,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_release",
+          "folded": true,
+          "cardW": 463,
+          "headW": 410,
+          "headRight": 1184,
+          "titleX": 774,
+          "titleW": 205.6,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 410,
+          "acts": null,
+          "chipsCarryStray": true
+        }
+      ],
+      "keyboard": [
+        "initCardToggle",
+        "initDown",
+        "initPin",
+        "initCardToggle",
+        "initUp"
+      ],
+      "at": "2026-12-16T08:35:27.494Z",
+      "open": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 463,
+        "headW": 410,
+        "headRight": 1184,
+        "titleX": 774,
+        "titleW": 392,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 410,
+        "acts": null,
+        "chipsCarryStray": true
+      },
+      "folded": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 463,
+        "headW": 410,
+        "headRight": 1184,
+        "titleX": 774,
+        "titleW": 392,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 410,
+        "acts": null,
+        "chipsCarryStray": true
+      },
+      "pinned": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 463,
+        "headW": 410,
+        "headRight": 1184,
+        "titleX": 774,
+        "titleW": 392,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 410,
+        "acts": null,
+        "chipsCarryStray": true
+      }
+    },
+    "660": {
+      "rail": 660,
+      "cards": [
+        {
+          "id": "init_kafka",
+          "folded": true,
+          "cardW": 643,
+          "headW": 590,
+          "headRight": 1384,
+          "titleX": 794,
+          "titleW": 572,
+          "titleH": 38.8,
+          "titleLines": 2,
+          "headBtnW": 590,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_sso",
+          "folded": true,
+          "cardW": 643,
+          "headW": 590,
+          "headRight": 1384,
+          "titleX": 794,
+          "titleW": 143.9,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 590,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_sweeper",
+          "folded": true,
+          "cardW": 643,
+          "headW": 590,
+          "headRight": 1384,
+          "titleX": 794,
+          "titleW": 190.7,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 590,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_release",
+          "folded": true,
+          "cardW": 643,
+          "headW": 590,
+          "headRight": 1384,
+          "titleX": 794,
+          "titleW": 205.6,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 590,
+          "acts": null,
+          "chipsCarryStray": true
+        }
+      ],
+      "keyboard": [
+        "initCardToggle",
+        "initDown",
+        "initPin",
+        "initCardToggle",
+        "initUp"
+      ],
+      "at": "2026-12-16T08:35:30.262Z",
+      "open": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 643,
+        "headW": 590,
+        "headRight": 1384,
+        "titleX": 794,
+        "titleW": 572,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 590,
+        "acts": null,
+        "chipsCarryStray": true
+      },
+      "folded": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 643,
+        "headW": 590,
+        "headRight": 1384,
+        "titleX": 794,
+        "titleW": 572,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 590,
+        "acts": null,
+        "chipsCarryStray": true
+      },
+      "pinned": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 643,
+        "headW": 590,
+        "headRight": 1384,
+        "titleX": 794,
+        "titleW": 572,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 590,
+        "acts": null,
+        "chipsCarryStray": true
+      }
+    },
+    "902": {
+      "rail": 902,
+      "cards": [
+        {
+          "id": "init_kafka",
+          "folded": true,
+          "cardW": 885,
+          "headW": 832,
+          "headRight": 1868,
+          "titleX": 1036,
+          "titleW": 688.4,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 832,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_sso",
+          "folded": true,
+          "cardW": 885,
+          "headW": 832,
+          "headRight": 1868,
+          "titleX": 1036,
+          "titleW": 143.9,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 832,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_sweeper",
+          "folded": true,
+          "cardW": 885,
+          "headW": 832,
+          "headRight": 1868,
+          "titleX": 1036,
+          "titleW": 190.7,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 832,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_release",
+          "folded": true,
+          "cardW": 885,
+          "headW": 832,
+          "headRight": 1868,
+          "titleX": 1036,
+          "titleW": 205.6,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 832,
+          "acts": null,
+          "chipsCarryStray": true
+        }
+      ],
+      "keyboard": [
+        "initCardToggle",
+        "initDown",
+        "initPin",
+        "initCardToggle",
+        "initUp"
+      ],
+      "at": "2026-12-16T08:35:32.893Z",
+      "open": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 885,
+        "headW": 832,
+        "headRight": 1868,
+        "titleX": 1036,
+        "titleW": 814,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 832,
+        "acts": null,
+        "chipsCarryStray": true
+      },
+      "folded": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 885,
+        "headW": 832,
+        "headRight": 1868,
+        "titleX": 1036,
+        "titleW": 814,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 832,
+        "acts": null,
+        "chipsCarryStray": true
+      },
+      "pinned": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 885,
+        "headW": 832,
+        "headRight": 1868,
+        "titleX": 1036,
+        "titleW": 814,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 832,
+        "acts": null,
+        "chipsCarryStray": true
+      }
+    },
+    "1384": {
+      "rail": 1384,
+      "cards": [
+        {
+          "id": "init_kafka",
+          "folded": true,
+          "cardW": 1367,
+          "headW": 1314,
+          "headRight": 2832,
+          "titleX": 1518,
+          "titleW": 688.4,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 1314,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_sso",
+          "folded": true,
+          "cardW": 1367,
+          "headW": 1314,
+          "headRight": 2832,
+          "titleX": 1518,
+          "titleW": 143.9,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 1314,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_sweeper",
+          "folded": true,
+          "cardW": 1367,
+          "headW": 1314,
+          "headRight": 2832,
+          "titleX": 1518,
+          "titleW": 190.7,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 1314,
+          "acts": null,
+          "chipsCarryStray": true
+        },
+        {
+          "id": "init_release",
+          "folded": true,
+          "cardW": 1367,
+          "headW": 1314,
+          "headRight": 2832,
+          "titleX": 1518,
+          "titleW": 205.6,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 1314,
+          "acts": null,
+          "chipsCarryStray": true
+        }
+      ],
+      "keyboard": [
+        "initCardToggle",
+        "initDown",
+        "initPin",
+        "initCardToggle",
+        "initUp"
+      ],
+      "at": "2026-12-16T08:35:35.781Z",
+      "open": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 1367,
+        "headW": 1314,
+        "headRight": 2832,
+        "titleX": 1518,
+        "titleW": 1296,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 1314,
+        "acts": null,
+        "chipsCarryStray": true
+      },
+      "folded": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 1367,
+        "headW": 1314,
+        "headRight": 2832,
+        "titleX": 1518,
+        "titleW": 1296,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 1314,
+        "acts": null,
+        "chipsCarryStray": true
+      },
+      "pinned": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 1367,
+        "headW": 1314,
+        "headRight": 2832,
+        "titleX": 1518,
+        "titleW": 1296,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 1314,
+        "acts": null,
+        "chipsCarryStray": true
+      }
+    }
+  },
+  "shots": [
+    {
+      "slug": "folded-480",
+      "file": "before/folded-480.png"
+    },
+    {
+      "slug": "open-480",
+      "file": "before/open-480.png"
+    },
+    {
+      "slug": "pinned-480",
+      "file": "before/pinned-480.png"
+    },
+    {
+      "slug": "folded-660",
+      "file": "before/folded-660.png"
+    },
+    {
+      "slug": "open-660",
+      "file": "before/open-660.png"
+    },
+    {
+      "slug": "pinned-660",
+      "file": "before/pinned-660.png"
+    },
+    {
+      "slug": "folded-902",
+      "file": "before/folded-902.png"
+    },
+    {
+      "slug": "open-902",
+      "file": "before/open-902.png"
+    },
+    {
+      "slug": "pinned-902",
+      "file": "before/pinned-902.png"
+    },
+    {
+      "slug": "folded-1384",
+      "file": "before/folded-1384.png"
+    },
+    {
+      "slug": "open-1384",
+      "file": "before/open-1384.png"
+    },
+    {
+      "slug": "pinned-1384",
+      "file": "before/pinned-1384.png"
+    }
+  ]
+}
