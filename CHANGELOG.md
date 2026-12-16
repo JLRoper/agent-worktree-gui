@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.27.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.27.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1087 releases from v0.1.0 (2026-10-20) to v2.27.9 (2026-12-15), 3771 commits between the tags. Every release is anchored by an
+1088 releases from v0.1.0 (2026-10-20) to v2.27.10 (2026-12-15), 3776 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.27.10 — 2026-12-15 · 5 commits
+
+[`faeb834`](https://github.com/JLRoper/agent-worktree-gui/commit/faeb834a300981e9875b0920dff7c101a4593698) · [compare v2.27.9...v2.27.10](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.9...v2.27.10)
+
+### Fixed
+
+- fix(test): the landing gate's two bounds sat below what its own landings cost (row 1136) ([`4ee50a5`](https://github.com/JLRoper/agent-worktree-gui/commit/4ee50a57d9e43a536e33a6afc4589be0c763f62e))
+
+### Docs & tests
+
+- docs(reports): measure the row at the version it lands on, and claim nothing the suite did not finish ([`74c7f95`](https://github.com/JLRoper/agent-worktree-gui/commit/74c7f9558daf5372ef40c76faa9111badfac5e87))
+- docs: render the changelog - 1087 releases ([`3ba5a32`](https://github.com/JLRoper/agent-worktree-gui/commit/3ba5a3274161fc39a612cd7a7225f3931b22a5ce))
+- docs(reports): the 8-wide numbers the landing gate's bounds now sit above (row 1136) ([`a8909da`](https://github.com/JLRoper/agent-worktree-gui/commit/a8909da9613f0b4587bc1b1cbffde8c33d1b7138))
+
+### Other
+
+- chore: 2.27.10 - the version this landing carries ([`faeb834`](https://github.com/JLRoper/agent-worktree-gui/commit/faeb834a300981e9875b0920dff7c101a4593698))
 
 ## v2.27.9 — 2026-12-15 · 3 commits
 
