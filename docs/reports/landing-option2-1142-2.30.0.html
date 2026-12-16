@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1142, option 2: what landed and what stays WIP (2.30.0)</title>
+<style>
+  :root {
+    --bg: #12151b; --panel: #182028; --ink: #dbe3ec; --dim: #93a2b4; --line: #26313d;
+    --red: #ff6b6b; --green: #57c98a; --amber: #f0b866; --blue: #7fb2ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 38px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  p { margin: 10px 0; }
+  .sub { color: var(--dim); margin: 0 0 20px; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); margin-right: 6px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #0d1117; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); }
+  .red { color: var(--red); } .green { color: var(--green); } .amber { color: var(--amber); } .dim { color: var(--dim); }
+  ul { margin: 8px 0 8px 18px; padding: 0; } li { margin: 5px 0; }
+  .cite { color: var(--dim); font-size: 13px; }
+  .k { color: var(--blue); }
+  .verdict { border-left: 3px solid var(--amber); padding-left: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1142, option 2: the small fixes land, the lane runner stays WIP</h1>
+<p class="sub">The reader picked option 2 at 16:35. This page is the landing's own record, written at
+<strong>2.30.0</strong>: every SHA taken, every SHA left, and why - so the parked tree can be read later without guessing.
+Frozen at this version; a later main is a new page, not an edit to this one.</p>
+<p class="cite">One move to declare: origin/main took 2.29.1 after this branch was first cut, so the branch was re-cut onto
+that main and the number went to 2.30.0. The two library fixes and the reaper port are byte-identical to the
+2.29.1 tree the proof below was measured on - only <code>package.json</code>'s number moved - so the before and after
+columns are the same code this landing carries.</p>
+<p>
+  <span class="tag">lib/assistant/queue-ops.js</span>
+  <span class="tag">lib/worktree-remove.js</span>
+  <span class="tag">tools/test-changed.mjs</span>
+  <span class="tag">package.json</span>
+</p>
+
+<h2>The scope, in one paragraph</h2>
+<p>
+  The source branch <code>20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</code> is eight commits ahead of
+  main and is a dead run's tree. Six of those eight are the lane engine and its isolation kit - work the reader has
+  explicitly parked, and whose one already-useful lever (the panel test kit reading a fixture git config) landed
+  separately at PR #1274. Two of them are small product fixes that main genuinely fails - a deterministic red in
+  <code>worktree-remove.js</code> and a deterministic red in the Assistant Director's cadence. Option 2 lands the second
+  pair and nothing else.
+</p>
+
+<h2>Taken</h2>
+<table>
+  <tr><th>SHA</th><th>Commit</th><th>What was taken, and how</th></tr>
+  <tr>
+    <td class="mono">9f483072</td>
+    <td>fix(panel): two reds main carried</td>
+    <td>Cherry-picked with <code>-n</code> onto main at 2.29.0. Its two library files applied as written:
+      <code>lib/assistant/queue-ops.js</code> (the standing look's window is the profile's <code>wakeEveryMinutes</code>,
+      not the sweep interval's thirty-minute floor - <code>lib/assistant/queue-ops.js:2043</code>,
+      <code>:2050</code>) and <code>lib/worktree-remove.js</code> (a tree the Recycle Bin took is pruned instead of
+      returned from, and the registration is read again rather than assumed -
+      <code>lib/worktree-remove.js:264</code>, <code>:270</code>).</td>
+  </tr>
+  <tr>
+    <td class="mono">ebcbea2b</td>
+    <td>feat(test:changed): reap the sandbox panels a killed run left</td>
+    <td>Optional in the brief, and it applies, so it was ported <strong>by hand</strong> - the 19-line panel reaper only,
+      into <code>tools/test-changed.mjs</code> (<code>tools/test-changed.mjs:111</code> through <code>:131</code>), right
+      after the existing <code>reapOrphans</code> pass. Its second half,
+      <code>docs/reports/test-changed-lanes-2.28.2.html</code>, was <strong>not</strong> taken: that page measures the lane
+      runner, which stays parked, and on main it would describe files that do not exist here.</td>
+  </tr>
+  <tr>
+    <td class="mono">own bump</td>
+    <td>chore: 2.30.0</td>
+    <td><code>package.json</code> conflicted on the cherry-pick (the commit carries 2.28.2, main carried 2.29.0). While this
+      branch was being cut, origin/main took <strong>2.29.1</strong> in between, so the branch was re-cut onto that main and
+      the number moved to <strong>2.30.0</strong> - a minor, because a <code>feat</code> lands here (docs/versioning.md: the
+      level follows the prefix), and because 2.29.1 is now a number main already declares. The parked tree's own numbers
+      (2.28.2, 2.28.3) are below both.</td>
+  </tr>
+</table>
+
+<h2>Left as WIP, by name</h2>
+<table>
+  <tr><th>SHA</th><th>Commit</th><th>Why it stays out</th></tr>
+  <tr>
+    <td class="mono">7c0c12a4</td>
+    <td>fix(testkit): a fixture repo reads a fixture git config</td>
+    <td>Part of the lane isolation kit. Its <em>lever</em> - a fixture repository running git with
+      <code>core.excludesFile</code> pointed at an empty file - already landed at PR #1274, so taking it again would
+      collide with main's own copy. This commit also deletes <code>tools/test-changed.mjs</code> outright (its 253 lines
+      show as a deletion); the re-add happens in 992235ed. It is a two-commit move, not a small fix.</td>
+  </tr>
+  <tr>
+    <td class="mono">992235ed</td>
+    <td>feat(test:changed): the set runs in lanes, each with its own port block and temp root</td>
+    <td>The lane engine itself: <code>tools/test-lanes.mjs</code>, <code>tools/test-ports.mjs</code>, 336 lines back into
+      <code>tools/test-changed.mjs</code>, plus three test files. This is what the reader parked by choosing option 2.</td>
+  </tr>
+  <tr>
+    <td class="mono">964131ef</td>
+    <td>test(lanes): fixture paths stay relative</td>
+    <td>A fix to <code>test/test-lanes.test.js</code> only. That test file arrives with 992235ed, so the commit has
+      nothing to amend on main.</td>
+  </tr>
+  <tr>
+    <td class="mono">2e90c8f9</td>
+    <td>fix(test-runner): a lane's git is a fixture's git</td>
+    <td>The lane engine's git isolation - the fourth commit of the parked set, and meaningless without the lanes it
+      configures.</td>
+  </tr>
+  <tr>
+    <td class="mono">deee0397</td>
+    <td>chore: 2.28.3 - the version this landing carries</td>
+    <td>The parked tree's own bump, behind main's 2.28.2 as well as behind this landing's 2.30.0, and it renames
+      <code>docs/reports/test-changed-lanes-2.28.2.html</code> to <code>-2.28.3.html</code> and edits it - a page that is
+      not in this landing. It also touches <code>test/assistant-profile.test.js</code>, which is the parked work's
+      business.</td>
+  </tr>
+  <tr>
+    <td class="mono">cdef092c</td>
+    <td>Merge remote-tracking branch 'origin/main' into the source branch</td>
+    <td>A merge of main at 9f042ed6 into the parked tree. A cherry-pick of a merge would either flatten it and duplicate
+      history or need <code>-m</code>; the content it brings is main's own, which this tree already has.</td>
+  </tr>
+</table>
+<p class="cite">The parked set, newest first, is 2e90c8f9, deee0397, cdef092c, ebcbea2b, 964131ef, 9f483072, 992235ed,
+7c0c12a4. Two of the eight are taken (one of them only in part); the six above stay.</p>
+
+<h2>The one place the port differs from the original</h2>
+<p>
+  The original passes <code>--quiet</code> to <code>tools/reap-test-panels.mjs</code> and then reads the count out of that
+  sweep's summary line. On this tree that pair cannot work: <code>--quiet</code> is exactly what silences the summary
+  (<code>tools/reap-test-panels.mjs:193</code>, <code>:217</code>, <code>:224</code>), so a quiet sweep reaps correctly and
+  the run has nothing to say about it. The port therefore runs the sweep <strong>without</strong> <code>--quiet</code> and
+  parses the summary out of its captured stdout - which never reaches the console, so the reader still sees one line and
+  only when there was something to reap. Checked by hand on this host: the sweep printed
+  <code>12 dead sandbox dir(s) removed (11); 2 old sandbox panel(s) left alone</code> in 6.6 s, and the
+  <code>/dead sandbox dir\(s\) removed \((\d+)\)/</code> expression reads 11 from it.
+</p>
+<p class="cite">The sweep walks one level under the temp root on this tree. The depth-three walk that follows a lane's own
+temp root lives in 992235ed and stays with it, because there are no lanes here to follow.</p>
+
+<h2>Proof</h2>
+<p>The two reds were proved the way the brief asked: the tests their own commit message names, targeted, and the
+before-run taken by stashing the two library files on this same tree - so the only difference between the two columns is
+the fix.</p>
+<table>
+  <tr><th>Test</th><th>Before (fix stashed)</th><th>After (2.30.0)</th></tr>
+  <tr>
+    <td><code>test/assistant-director.test.js</code><br><span class="cite">test/assistant-director.test.js:234</span></td>
+    <td class="red">exit 1, 2 of 18 failed.<br><span class="cite">"Expected values to be strictly deep-equal: actual
+      <code>null</code>, expected <code>{ assistantId: 'assistant-2', minutes: 20 }</code>" at
+      test/assistant-director.test.js:240 - a twenty-minute profile waited the sweep's thirty.</span></td>
+    <td class="green">exit 0, 18 pass, 0 fail (3.7 s)</td>
+  </tr>
+  <tr>
+    <td><code>test/verify-sweep.test.js</code><br><span class="cite">test/verify-sweep.test.js:107</span></td>
+    <td class="red">exit 1, 1 of 2 failed.<br><span class="cite">"AssertionError: git no longer lists the removed tree" -
+      <code>git worktree list</code> still named <code>feat/landed</code> for a folder the Recycle Bin had taken.</span></td>
+    <td class="green">exit 0, 2 pass, 0 fail (23.0 s), twice</td>
+  </tr>
+</table>
+<p>The rest of the targeted set, all on this tree at 2.30.0:</p>
+<ul>
+  <li><code>node --test test/test-changed.test.js</code> - 7 pass, 0 fail. This is the file that reads
+    <code>tools/test-changed.mjs</code> and asserts that its reap comes from the shared modules; the port did not disturb
+    it.</li>
+  <li><code>npm run verify:row-chips</code> - the project's recorded verify surface: 143 checks, 0 failed.</li>
+  <li><code>npm run test:changed -- --list</code> - the diff selects <strong>163</strong> test files (50 by name, 113 by
+    import), because the version bump alone names <code>package.json</code> to 108 tests. The brief for this row says
+    targeted only and not the full set, so the set was printed and not run; the full suite is the turnover landing's own
+    gate and belongs to the container, not to a child row's cherry-pick.</li>
+</ul>
+<div class="box verdict">
+  <strong>What is not proved here.</strong> The third red in the parked tree's measurement -
+  <code>test/reports-route.test.js</code>, a fixture repo inheriting this host's global ignore file - is not fixed by this
+  landing and was not run: its fix is 7c0c12a4, which stays parked. On a host with <code>reports/</code> in its global
+  ignore file that test is still red at 2.30.0, exactly as it was at 2.29.0.
+</div>
+
+<h2>Reading the WIP tree later</h2>
+<ul>
+  <li>The branch is <code>20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</code> in this repository. Its
+    merge base with main is 9f042ed6, and it is eight commits from there - not eight from today's main, which has moved.</li>
+  <li>The lane work resumes as one piece: 992235ed (lanes, ports, <code>--jobs</code>), 964131ef (the lane test's
+    relative paths), 2e90c8f9 (the lane's git isolation), then deee0397's bump and page rename. 7c0c12a4 is no longer
+    needed as written, because PR #1274 landed its fixture-git-config half on main - a resumed run should read main's
+    <code>tools/panel-testkit.mjs</code> before re-picking it.</li>
+  <li>This landing's two product fixes are the ones that must not be re-picked: 9f483072's library halves are on main
+    from 2.30.0, and <code>git cherry-pick</code> of it onto a later main now conflicts in
+    <code>lib/assistant/queue-ops.js</code>.</li>
+</ul>
+
+<p class="cite">Every line number on this page is a citation into the tree at 2.30.0.</p>
+</main>
+</body>
+</html>
