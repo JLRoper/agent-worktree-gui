@@ -305,6 +305,71 @@ test("a live run on the row's OWN stored thread still refuses, and the refusal n
   assert.match(out.body.reason, /row check fired: matched via a thread the row has carried/);
 });
 
+// THE MEASURED CASE (queue row 1143, reproduced from row #1142 on 2026-12-16): GET /api/assistant/spawn-check with a
+// row and its project answered ok with an empty reason and an empty remedy, and the very NEXT cut of that row was
+// refused because the row's files overlapped a LIVE tree's changes. The pre-flight asked the row check and the tree
+// checks and never the cut's own file-overlap test, so the one tool built to know a refusal BEFORE the line gave a
+// false green. The overlap is the cut's own `cutLaneCheck`, so this test compares the two answers character for
+// character rather than only asserting a refusal.
+function liveTreeHolding(p, { id = 9001, branch = "wtgui/being-written", dirtyFiles = [], commitFiles = [], thread = "t-1142", jobId = "job-1142" } = {}) {
+  p.rows.push({ id, path: p.held, branch, live: true, project: "proj", dirtyFiles, commitFiles, untrackedFiles: [] });
+  standRun(p, { id: jobId, thread, tree: p.held });
+  return { id, branch, thread, jobId };
+}
+
+test("a row whose files overlap a live tree's changes is refused before the line, in the cut's own words (queue row 1143)", async (t) => {
+  const p = fixture(t);
+  // The #1142 shape: the row claims package.json, and a live tree holds it in its uncommitted diff.
+  const row = p.assistant.queueMutate("assistant-1", "add", { title: "make test:changed deterministic", files: ["package.json"] }).task;
+  liveTreeHolding(p, { dirtyFiles: ["package.json"] });
+
+  const out = await ask(p, { task: row.id });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.ok, false, "the overlap that refuses the cut refuses the pre-flight too, not a green");
+  const check = out.body.checks.find((c) => c.code === "tree_file_busy");
+  assert.ok(check, `the cut's own overlap check fired: ${JSON.stringify(out.body.checks)}`);
+  assert.match(out.body.reason, new RegExp(`the cut #${row.id} would touch package\\.json( \\(from the row's files field\\))?, and the live tree`));
+  assert.match(out.body.reason, /already holds it \(thread t-1142 is working there\)/);
+  assert.match(out.body.remedy, /wait for thread t-1142 to end and land wtgui\/being-written first, then cut/);
+  assert.equal(out.body.task, String(row.id), "the response shape is kept");
+
+  // The SAME sentence, not a paraphrase: `spawnCheck` answers with the cut's own `cutLaneCheck` over the same row.
+  const cutRow = readQueueFile(p.assistant.queuePathOf(p.assistant.assistantRecord("assistant-1"))).tasks.find((r) => r.id === row.id);
+  const cut = await p.assistant.cutLaneCheck({ taskRow: cutRow, taskId: row.id, project: "proj" });
+  assert.equal(cut?.code, "tree_file_busy", "the cut refuses the same row and the same live tree");
+  assert.equal(out.body.reason, cut.reason, "the pre-flight's reason IS the cut's reason");
+  assert.equal(out.body.remedy, cut.remedy, "and its remedy IS the cut's remedy");
+});
+
+test("the overlap test reads a bare directory as a prefix, so `tools` covers tools/test-changed.mjs (queue row 1143)", async (t) => {
+  const p = fixture(t);
+  // A row that claims a DIRECTORY, and a live tree whose own commits change one file under it. The cut reads the
+  // directory as a prefix (lib/queue-files.js `filesIntersect`), so the check must read it the same way.
+  const row = p.assistant.queueMutate("assistant-1", "add", { title: "make the runner deterministic", files: ["tools"] }).task;
+  liveTreeHolding(p, { branch: "wtgui/live-tools", commitFiles: ["tools/test-changed.mjs"], thread: "t-tools", jobId: "job-tools" });
+
+  const out = await ask(p, { task: row.id });
+  assert.equal(out.body.ok, false, "a directory claim overlaps the file under it, exactly as it does at the cut");
+  assert.match(out.body.reason, new RegExp(`the cut #${row.id} would touch tools( \\(from the row's files field\\))?, and the live tree`));
+  assert.match(out.body.remedy, /wait for thread t-tools to end and land wtgui\/live-tools first, then cut/);
+});
+
+test("the same row reads ok once the holding tree retires (queue row 1143)", async (t) => {
+  const p = fixture(t);
+  const row = p.assistant.queueMutate("assistant-1", "add", { title: "make test:changed deterministic", files: ["package.json"] }).task;
+  const holder = liveTreeHolding(p, { dirtyFiles: ["package.json"] });
+  const held = await ask(p, { task: row.id });
+  assert.equal(held.body.ok, false, "the premise: the live tree holds the file");
+
+  // The tree retires: the run that held it has ended. The row's files still overlap what that tree wrote, but nothing
+  // is working there any more, so the cut takes the row and the pre-flight must agree.
+  p.jobs.jobs.get(holder.jobId).status = "done";
+  const free = await ask(p, { task: row.id });
+  assert.equal(free.body.ok, true, `a retired tree holds nothing: ${JSON.stringify(free.body.checks)}`);
+  assert.equal(free.body.checks.some((c) => c.code === "tree_file_busy"), false, "no overlap is reported against a settled run");
+  assert.equal(await p.assistant.cutLaneCheck({ taskRow: readQueueFile(p.assistant.queuePathOf(p.assistant.assistantRecord("assistant-1"))).tasks.find((r) => r.id === row.id), taskId: row.id, project: "proj" }), null, "the cut agrees");
+});
+
 test("a tree a live run holds is refused, naming the holder and the free tree", async (t) => {
   const p = fixture(t);
   standRun(p, { id: "job-5962", thread: "t-hold", tree: p.held });

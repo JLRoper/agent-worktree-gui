@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>spawn-check answers ok for a line the cut refuses on file overlap (row 1143)</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#8b949e; --accent:#7ee787; --bad:#ff7b72; --violet:#d2a8ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:36px 24px 80px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  p, li { color:#c9d1d9; }
+  .meta { color:var(--dim); font-size:13px; margin-bottom:22px; }
+  .meta code { color:#c9d1d9; }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:13px; }
+  code { background:#1f242c; padding:1px 5px; border-radius:4px; color:#e6edf3; }
+  pre { background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 4px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:8px 10px; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .verdict { display:inline-block; border-radius:999px; padding:1px 9px; font-size:12px; font-weight:600; }
+  .out { background:#2d1618; color:var(--bad); }
+  .in { background:#12261a; color:var(--accent); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:12px 0; }
+  ul { padding-left:20px; }
+  .note { border-left:3px solid var(--violet); padding:2px 0 2px 12px; color:#c9d1d9; margin:12px 0; }
+</style></head>
+<body><main>
+<h1>spawn-check answered ok for a line the cut refuses on file overlap</h1>
+<div class="meta">Queue row 1143 &middot; measured on 2026-12-16 against <code>origin/main 2.28.1</code>, landed as
+<code>2.28.2</code> &middot; the false green was row #1142, asked as
+<code>GET /api/assistant/spawn-check?task=1142&amp;project=agent-worktree-gui&amp;assistantId=assistant-3</code>.</div>
+
+<h2>What was measured</h2>
+<p>The pre-flight answered <code>ok: true</code> with an empty <code>reason</code> and an empty <code>remedy</code>. The
+very next <code>SPAWN KIND turnover #1142</code> was refused at the cut with
+&ldquo;the cut #1142 would touch tools, test, package.json and the live tree
+<code>.../20261216_0323_ASSISTANT-3_projectsRowChipsMergedUnmergedDirty</code>&rdquo;. The check ran the row check, the
+held-tree check, the landed check and the fitness check, and never the cut&rsquo;s file-overlap test.</p>
+
+<table>
+  <tr><th style="width:34%">The test the cut runs</th><th style="width:12%">Was it in the check?</th><th>The function</th></tr>
+  <tr><td>The row&rsquo;s own files against what each LIVE tree already holds: its branch diff and its uncommitted
+      working tree, a bare directory in the row&rsquo;s <code>files</code> read as a prefix.</td>
+      <td><span class="verdict out">NO</span></td>
+      <td><code>lib/assistant.js:1979</code> <code>cutLaneCheck</code> &rarr;
+      <code>lib/spawn-check.js:589</code> <code>liveTreeHolders</code> (over <code>touchedOf</code>,
+      <code>lib/collision-detect.js:536</code>) &rarr; <code>lib/spawn-check.js:682</code>
+      <code>treeLaneRefusal</code>, with the boundary match in <code>lib/queue-files.js:20</code>
+      <code>filesIntersect</code>.</td></tr>
+</table>
+
+<h2>The fix</h2>
+<p>The check now calls the cut&rsquo;s own method rather than a second opinion: <code>Assistant#spawnCheck</code>
+(<code>lib/assistant.js:2482</code>) loads the row it was already given and runs <code>cutLaneCheck</code> - the exact
+call <code>cutObstacleCheck</code> makes at the cut - over the row&rsquo;s <code>files</code> and the panel&rsquo;s live
+trees. The refusal is <code>treeLaneRefusal</code>&rsquo;s own sentence, so <code>ok</code>, <code>reason</code> and
+<code>remedy</code> cannot differ from the cut&rsquo;s, and a recorded <code>laneAllow</code> exception stays a note.</p>
+<div class="note">A tree named on the query is the <code>SPAWN IN</code> shape, where the cut applies no lane to a tree
+that already stands. The check asks the overlap only for a fresh cut, so it does not become stricter than the cut
+either. The cut itself is untouched: the check was the liar, not the cut.</div>
+
+<p>The answer for the #1142 shape, verbatim from the test:</p>
+<pre>the cut #1 would touch package.json (from the row's files field), and the live tree
+.../checkout/.worktrees/held-tree (wtgui/being-written) already holds it (thread t-1142 is working there)
+- a second tree there would put two workers in one file
+
+remedy: start in .../checkout/.worktrees/held-tree (SPAWN IN .../checkout/.worktrees/held-tree) if this is
+the same job, or wait for thread t-1142 to end and land wtgui/being-written first, then cut</pre>
+
+<h2>Evidence</h2>
+<table>
+  <tr><th style="width:46%">Command</th><th style="width:14%">Answer</th><th>What it proves</th></tr>
+  <tr><td><code>node --test test/spawn-check.test.js</code> before the fix</td>
+      <td><span class="verdict out">23 pass, 3 fail</span></td>
+      <td>The three new tests failed with <code>true !== false</code> - the check answered ok for the #1142 overlap.</td></tr>
+  <tr><td><code>node --test test/spawn-check.test.js</code> after the fix</td>
+      <td><span class="verdict in">26 pass, 0 fail</span></td>
+      <td>The reproduction passes, and it compares the pre-flight&rsquo;s <code>reason</code> and <code>remedy</code>
+      character for character with <code>cutLaneCheck</code>&rsquo;s for the same row and the same live tree.</td></tr>
+</table>
+
+<p>The three cases the tests pin (<code>test/spawn-check.test.js:308-368</code>):</p>
+<ul>
+  <li><code>package.json</code> claimed by the row, held in a live tree&rsquo;s uncommitted diff &rarr; refused, with the
+      live tree named and the wait-for-thread remedy.</li>
+  <li>A bare <code>tools</code> claimed by the row, <code>tools/test-changed.mjs</code> in the live tree&rsquo;s own
+      commits &rarr; refused, the directory read as a prefix exactly as the cut reads it.</li>
+  <li>The same row after the holding run retires &rarr; <code>ok: true</code>, no overlap reported, and
+      <code>cutLaneCheck</code> answers <code>null</code> for the same facts.</li>
+</ul>
+
+<p>The response shape is unchanged: <code>ok</code>, <code>reason</code>, <code>remedy</code> (plus the existing
+<code>checks</code>, <code>treeState</code>, <code>task</code>, <code>project</code>, <code>tree</code>,
+<code>resolved</code> fields). The overlap rides in <code>checks</code> as <code>tree_file_busy</code>, or
+<code>tree_file_allowed</code> when a person recorded the exception.</p>
+</main></body></html>

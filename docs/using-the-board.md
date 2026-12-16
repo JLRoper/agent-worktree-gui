@@ -299,7 +299,11 @@ forth). They hold **two trees**, one each:
 
 `GET /api/assistant/spawn-check?task=<id>&tree=<path>` answers all three before the line is written: it asks the
 runs API for the DEAD verdict, reads the board's verdict for a landed tree and recognises a coder/reviewer pair,
-so the pre-flight and the cut cannot disagree.
+so the pre-flight and the cut cannot disagree. A row asked WITHOUT a tree is a fresh cut, and the answer also runs
+the cut's own file-overlap test (queue row 1143): the row's `files` field against what each LIVE tree already holds
+(its branch diff and its working tree, a bare directory read as a prefix), answered with the cut's own reason and
+remedy - the tree, the file, and the thread to wait for. On 2026-12-16 that call answered ok for row #1142 and the
+next cut of it was refused for exactly that overlap; it cannot any more.
 
 A **named tree** is measured directly from git, not read off the board's scanned row (that row can be minutes old,
 or absent for a tree the scan has not reached). The answer carries `treeState`: `ahead` - the commits the tree

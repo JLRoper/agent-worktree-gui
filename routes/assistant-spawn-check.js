@@ -27,6 +27,11 @@
 // only at the cut, so the assistant wrote a line it could not check and the reader was told a thing that was not
 // true.
 //
+// THE TASK FORM ASKS THE CUT'S FILE-OVERLAP TEST TOO (queue row 1143). A row asked with no tree is a FRESH cut, and
+// the answer runs `cutLaneCheck` - the method `cutObstacleCheck` runs at the cut - over the row's own `files` and the
+// live trees, so `ok`, `reason` and `remedy` are the cut's own words and a recorded `laneAllow` stays a note. A tree
+// named on the query is the SPAWN IN shape, where the cut applies no lane to a tree that already stands.
+//
 // READ ONLY, by construction and on purpose: this module reads the queue file, the job store and the scanned rows,
 // and nothing else. It starts nothing, writes nothing, cuts nothing and touches no state - the same restriction the
 // digest's read route lives under. `ok` is exactly "the cut would accept this", and the checks it reports are
