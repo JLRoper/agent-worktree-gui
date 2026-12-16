@@ -14,7 +14,9 @@
 //      outside the window do not move it;
 //   2. a turn that COMPACTS gives a negative, exactly, never clamped to zero;
 //   3. a missing log, a log with no line for the turn, and a log that starts after the turn did all give nothing;
-//   4. a single call has no span, so its own prompt is its growth.
+//   4. a single call has no span INSIDE the turn, so its growth is that call's prompt minus the size the session
+//      already held (queue row 1132) - and a session's first turn, with no earlier call to measure against, has no
+//      delta at all rather than its whole prompt.
 //
 // The log is written the way Hermes writes it - LOCAL wall clock, `[<session>] agent.conversation_loop`, `in= out=
 // total= cache=` - and every window here is built from the same local instants, so the file passes on a machine in
@@ -136,21 +138,66 @@ test("a missing log, a log without the turn, and a log that starts after it all 
   }
 });
 
-test("a single call has no span, so its own prompt is its growth", () => {
+test("a single call's growth is what it added to a large session, never its whole prompt", () => {
   const start = at(13, 0);
   const end = at(13, 5);
+  // The turn behind queue row 1132: the session stood at 310,000 when the turn began, the turn's ONE model call read
+  // 315,000, and the session grew about 5,000. The prompt is the context so far plus this turn's input, so the move
+  // is the figure - drawing the prompt read "315k tok +315k" on a turn that added 5k.
   const log = logFile([
-    callLine(at(12, 30), { session: OTHER, inTokens: 70000, call: 1 }),
-    callLine(at(13, 1), { inTokens: 149000, call: 1 }),
+    callLine(at(12, 40), { inTokens: 300000, call: 3 }),
+    // Another session's line, newest of them all before the window: it must not be read as this session's size.
+    callLine(at(12, 50), { session: OTHER, inTokens: 900000, call: 1 }),
+    callLine(at(12, 58), { inTokens: 310000, call: 7 }),
+    callLine(at(13, 1), { inTokens: 315000, call: 1 }),
   ]);
   try {
     const growth = turnContextGrowth({ session: SESSION, ...window_(start, end), logFile: log.file });
     assert.ok(growth);
     assert.equal(growth.calls, 1);
     assert.equal(growth.single, true);
-    assert.equal(growth.delta, 149000, "the one call's prompt is the whole of what the turn added");
+    assert.equal(growth.last, 315000, "the prompt the turn ended at is its closing size");
+    assert.equal(growth.prev, 310000, "the size it inherited is the previous turn's own last prompt");
+    assert.equal(growth.delta, 5000, "the growth is the move, not the whole prompt");
   } finally {
     log.done();
+  }
+});
+
+test("a session's first turn has no delta, and neither does one whose earlier turn rotated out", () => {
+  const start = at(14, 0);
+  const end = at(14, 5);
+  // THE FIRST TURN of a session: the read covers the window from before it (another session wrote at 13:50), and this
+  // session's only call is the turn's own. Nothing precedes it to subtract, so there is no delta - the head draws no
+  // figure, because the call's 315,000 is the size the session arrived with, not growth.
+  const first = logFile([
+    callLine(at(13, 50), { session: OTHER, inTokens: 90000, call: 1 }),
+    callLine(at(14, 1), { inTokens: 315000, call: 1 }),
+  ]);
+  try {
+    const growth = turnContextGrowth({ session: SESSION, ...window_(start, end), logFile: first.file });
+    assert.ok(growth, "the turn's own call is in the log");
+    assert.equal(growth.single, true);
+    assert.equal(growth.hasOwnProperty("prev"), true, "a single-call turn always carries the size it inherited");
+    assert.equal(growth.prev, null);
+    assert.equal(growth.delta, null, "a first turn added nothing it can be measured against");
+  } finally {
+    first.done();
+  }
+
+  // COVERED BUT INCOMPLETE: the same shape is what a previous turn ROTATED OUT looks like - the read starts inside
+  // the session's history, holding none of its earlier calls. Unknown is null, never the whole prompt.
+  const rotated = logFile([
+    callLine(at(13, 30), { session: OTHER, inTokens: 90000, call: 1 }),
+    callLine(at(14, 1), { inTokens: 315000, call: 1 }),
+  ]);
+  try {
+    const growth = turnContextGrowth({ session: SESSION, ...window_(start, end), logFile: rotated.file });
+    assert.ok(growth, "the window is covered from its start");
+    assert.equal(growth.prev, null, "the earlier turn is not in the read");
+    assert.equal(growth.delta, null, "nothing is drawn rather than the whole prompt claimed as growth");
+  } finally {
+    rotated.done();
   }
 });
 
