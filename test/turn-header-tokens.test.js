@@ -37,6 +37,8 @@
 //   9. a SINGLE-call turn's growth is measured against the size the session already held (queue row 1132): the head
 //      reads "315k tok +5k" where the defect drew "315k tok +315k", the hover names the size it was measured from,
 //      and a session's first turn - no earlier size to subtract - draws no figure at all.
+//  10. a ONE-call turn reads "(1 call)" and two read "(2 calls)", while a capped count keeps its plus and its plural
+//      ("200+ calls") - queue row 1137, where the head drew "(1 calls)".
 //
 // The functions are the shipped ones, sliced out of public/app.js and public/turns.js and run with the page's own
 // globals (elapsed from public/core/dom-format.js, turnLive from public/board-scaffold.js), the way
@@ -234,6 +236,38 @@ test("the counter keeps counting past the cap trim, and a legacy turn at the cap
   // A turn that made NO tool calls adds no figure at all - the parenthesis names calls it actually made.
   assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolCallCount: 0 })), "");
   assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolCallCount: 3 })), "3 calls");
+});
+
+test("one call is a CALL and two are CALLS, and a capped count keeps its plus", () => {
+  const p = pageOrFail();
+  // QUEUE ROW 1137: the head drew "(1 calls)" on the turn behind the reader's screenshot. ONE is singular...
+  assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolCallCount: 1 })), "1 call");
+  const one = chipText(p.turnHead(turnWith({ contextGrowth: READER, toolCallCount: 1 }), 0, true));
+  assert.equal(one.text, "turn 1 · done · 43s · 312k tok +5.48k (1 call)");
+  assert.doesNotMatch(one.text, /\(1 calls\)/, "a single-call turn drew the plural");
+  // ...TWO is plural, so the rule is not "every small count is singular".
+  assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolCallCount: 2 })), "2 calls");
+  const two = chipText(p.turnHead(turnWith({ contextGrowth: READER, toolCallCount: 2 }), 0, true));
+  assert.equal(two.text, "turn 1 · done · 43s · 312k tok +5.48k (2 calls)");
+  // A CAPPED count keeps BOTH its plus and the plural: "1+" reads as at least one, never as exactly one, so the
+  // singular rule must not reach it.
+  assert.equal(
+    p.turnCallCount(turnWith({ contextGrowth: READER, toolTimings: timings(200), toolCallCap: 200 })),
+    "200+ calls",
+  );
+  assert.equal(
+    p.turnCallCount(turnWith({ contextGrowth: READER, toolTimings: timings(1), toolCallCap: 1 })),
+    "1+ calls",
+  );
+  const capped = chipText(
+    p.turnHead(turnWith({ contextGrowth: READER, toolTimings: timings(200), toolCallCap: 200 }), 0, true),
+  );
+  assert.equal(capped.text, "turn 1 · done · 43s · 312k tok +5.48k (200+ calls)");
+  // A LEGACY turn under the cap draws its list length, and that path is singular for one too.
+  assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolTimings: timings(1), toolCallCap: 200 })), "1 call");
+  // The hover carries the same word, so it does not say "counts 1 tool calls".
+  assert.match(one.title, /the head's parenthesis counts 1 tool call made in this turn/);
+  assert.doesNotMatch(one.title, /1 tool calls/, "the hover drew the plural for a single call");
 });
 
 test("the four edges of the new order: no calls, no closing size, a negative delta, a capped count", () => {
