@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The coloured tally bar closes the project row's chip group - row 1148, version 2.29.0</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#7c8797; --green:#7ee787; --red:#ff9c94; --blue:#9ecbff; --amber:#d29922; --mono:ui-monospace,SFMono-Regular,Consolas,monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 34px 22px 70px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  p, li { color: #cfd6df; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0 16px; }
+  .chip { border:1px solid var(--line); background:var(--panel); border-radius: 999px; padding: 2px 10px; font: 11px/1.8 var(--mono); color: var(--dim); }
+  .chip b { color: var(--text); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 12.5px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 5px 7px; vertical-align: top; }
+  th { color: var(--dimmer); font: 600 10.5px/1.5 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+  td.mono, .mono { font-family: var(--mono); }
+  .dim { color: var(--dimmer); }
+  .good { color: var(--green); }
+  .card { background: var(--panel); border:1px solid var(--line); border-radius: 9px; padding: 12px 14px; margin: 12px 0; }
+  img { width: 100%; border:1px solid var(--line); border-radius: 8px; display:block; margin: 6px 0 4px; background:#0b0d11; }
+  .cap { color: var(--dimmer); font-size: 11.5px; margin: 0 0 12px; }
+  code { font-family: var(--mono); font-size: 11.5px; color: #c9d4e2; background:#1a2029; border:1px solid #232b36; border-radius: 4px; padding: 0 4px; }
+  ul { padding-left: 20px; }
+  .note { border-left: 3px solid var(--amber); background: #1d1a12; padding: 8px 12px; border-radius: 0 6px 6px 0; color: #e6d6a8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The coloured tally bar closes the project row's chip group</h1>
+  <p class="sub">Row 1148, measured at version 2.29.0 (the version this landing carries; main was 2.28.4 when the tree was cut).</p>
+
+  <div class="chips">
+    <span class="chip">change: <b>chip order only</b></span>
+    <span class="chip">gate: <b>verify:row-chips 143 / 143</b></span>
+    <span class="chip">unit: <b>test/row-chips.test.js 18 / 18</b></span>
+    <span class="chip">files: <b>1 builder</b></span>
+  </div>
+
+  <h2>The ask</h2>
+  <p>The reader likes the coloured tally bar and asked for it as the LAST chip of a project row's group: today a row
+  read <span class="mono">[N worktrees] [N more hidden] [bar] [violet N panels - N running]</span>, and sometimes a
+  later chip (attention, reclassifying) drew to the bar's right. He wants the bar all the way on the right, the violet
+  panels chip to its left. This is a CHIP REORDER, not a redesign.</p>
+
+  <h2>What changed</h2>
+  <p>One builder: <code>chipsHtml(name)</code> in <span class="mono">public/board-scaffold.js:314</span>. The bar's push
+  moved from the third slot to the group's last statement, immediately before <code>return out.join("")</code>
+  (<span class="mono">public/board-scaffold.js:408-411</span>). Nothing else in the function changed: the violet panels
+  button keeps its <span class="mono">data-jump-panel</span> press
+  (<span class="mono">public/board-scaffold.js:390</span>), attention stays at
+  <span class="mono">:406</span>, reclassifying at <span class="mono">:407</span>, and
+  <code>tallyChipHtml</code> (<span class="mono">public/board-scaffold.js:418</span>) is byte-identical - same
+  <span class="mono">role="img"</span>, aria-label, title, segments, <span class="mono">flex-grow</span> weights and
+  hover panel. The reading in <span class="mono">public/core/project-tally.js</span> was read first and left untouched:
+  the move is order, not data.</p>
+
+  <table>
+    <thead><tr><th>Element</th><th>Before (2.28.4)</th><th>After (2.29.0)</th></tr></thead>
+    <tbody>
+      <tr><td>worktrees / more hidden</td><td class="mono">1, 2</td><td class="mono">1, 2</td></tr>
+      <tr><td>coloured tally bar</td><td class="mono">3</td><td class="mono">last</td></tr>
+      <tr><td>serving / hermes / claude</td><td class="mono">after the bar</td><td class="mono">after the bar's old slot, before panels</td></tr>
+      <tr><td>violet panels chip</td><td class="mono">after the bar</td><td class="mono">before the bar</td></tr>
+      <tr><td>attention / reclassifying</td><td class="mono">to the bar's right</td><td class="mono">to the bar's left</td></tr>
+    </tbody>
+  </table>
+
+  <p>The group's CSS is untouched: <span class="mono">.chips { display:flex; gap:6px; flex-wrap:wrap }</span>
+  (<span class="mono">public/blocks.css:71-73</span>), so spacing and the narrow-pane wrap are the same as before -
+  only which child is last in the DOM moved. The 768px assertions below hold the wrap identical.</p>
+
+  <h2>The proof, from rendered pixels</h2>
+
+  <h3>1440: panels, then the bar immediately to its right</h3>
+  <img src="chips-13-bar-last-after-panels-1440.png" alt="Project header strip: 4 worktrees, violet 1 panel - 1 running, then the coloured bar">
+  <p class="cap">The reader's own row: <span class="mono">4 worktrees</span>, the violet
+  <span class="mono">1 panel - 1 running</span> chip, then the coloured bar. Nothing is right of the bar.</p>
+
+  <h3>1440: a row where the attention chip would previously have drawn to the bar's right</h3>
+  <img src="chips-11-bar-last-with-attention-1440.png" alt="Project header strip: 4 worktrees, violet 1 panel, amber 1 waiting on you, then the coloured bar">
+  <p class="cap">The gate seeds a real approval through the page's own stores
+  (<span class="mono">tools/verify-row-chips.mjs:934</span>). Order read from the DOM:
+  <span class="mono">["4 worktrees","panels","attention","bar"]</span> - the amber chip that used to sit to the bar's
+  right now sits to its left.</p>
+
+  <h3>768: the same order at a narrow pane, strip not clipped</h3>
+  <img src="chips-12-bar-last-narrow-768.png" alt="Narrow pane header strip: 4 worktrees, violet 1 panel, amber 1 waiting on you, then the coloured bar">
+  <p class="cap">At 768x900 the strip is <span class="mono">["4 worktrees","panels","attention","bar"]</span>, the bar
+  ends inside the pane (<span class="mono">left 390 + width 78 &lt;= 768</span>) and the first capsule still paints whole.
+  The full-window capture of the same state is <span class="mono">chips-10-narrow-768x900.png</span>.</p>
+
+  <h2>The gate</h2>
+  <div class="card">
+    <p><b>verify:row-chips</b>: <span class="good">143 checks, 0 failed</span> (137 at 2.28.4). Six checks were added,
+    none deleted or weakened:</p>
+    <ul>
+      <li><span class="mono">tools/verify-row-chips.mjs:872</span> - the coloured bar is the strip's LAST element.</li>
+      <li><span class="mono">tools/verify-row-chips.mjs:873</span> - any violet panels chip draws to its LEFT.</li>
+      <li><span class="mono">tools/verify-row-chips.mjs:874</span> - no chip is drawn to its right (geometry: the bar's
+      right edge clears every other child's).</li>
+      <li><span class="mono">tools/verify-row-chips.mjs:966</span> - with the attention chip present, the strip ends
+      <span class="mono">panels, attention, bar</span>.</li>
+      <li><span class="mono">tools/verify-row-chips.mjs:1006</span> - at 768 the bar is still last, after attention.</li>
+      <li><span class="mono">tools/verify-row-chips.mjs:1027</span> - with panels and nothing waiting, the bar is last
+      with panels IMMEDIATELY to its left.</li>
+    </ul>
+    <p><b>test/row-chips.test.js</b>: <span class="good">18 / 18 pass</span>. The header test now reads the order, not
+    just the presence of the push: the tally push is the last <code>out.push</code> in the sliced function
+    (<span class="mono">test/row-chips.test.js:476</span>), nothing is pushed after it
+    (<span class="mono">:477</span>), and panels, attention and reclassifying each index before it
+    (<span class="mono">:479-481</span>).</p>
+  </div>
+
+  <div class="note">A bar left in the old third slot would still satisfy every sentence, segment and hover assertion in
+  the gate: those read the bar's content, not its position. That is why the new checks read the strip's ORDER
+  (child sequence and the bar's right edge), and why the two clip captures exist beside the window captures.</div>
+
+  <h2>Not touched</h2>
+  <ul>
+    <li>The bar's markup, segments, <span class="mono">flex-grow</span>, <span class="mono">role="img"</span>, aria-label,
+    title and hover panel - <span class="mono">tallyChipHtml</span> is unchanged.</li>
+    <li>The violet panels chip's <span class="mono">data-jump-panel</span> / <span class="mono">data-jump-running</span>
+    press and its sentence.</li>
+    <li>The attention chip's press, its surface and its sentence.</li>
+    <li>The strip's gap (6px) and its <span class="mono">flex-wrap: wrap</span>.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -317,6 +317,10 @@ function chipsHtml(name) {
   // four capsules - "N merged", "N no commits", "N unmerged", "N dirty" - and reads only the violet panels one;
   // the mix is one proportional bar, and the exact numbers, `N safe to remove` with them, are SPOKEN on its
   // aria-label, its title and the panel its hover opens instead of being drawn as four more capsules.
+  // THE BAR IS THE GROUP'S LAST ELEMENT (row 1148). It used to be pushed third, in the slot the four capsules held,
+  // so every chip after it - serving, hermes, claude, the violet panels one, attention, reclassifying - drew to its
+  // right. The reader asked for it all the way on the right, so it is the one thing emitted after every other chip;
+  // its own markup, segments, hover and aria are untouched.
   const tally = wtProjectTally.counts(rows);
   const serving = rows.filter((r) => r.signals?.ports?.on).length;
   // Every agent whose home is a row in this project. Violet while any of them is working; amber as
@@ -332,7 +336,6 @@ function chipsHtml(name) {
   const held = state.showOldProjects.has(name) ? 0 : chartTopSplit(rows).held.length;
   const out = [`<span class="chip">${rows.length} worktrees</span>`];
   if (held) out.push(`<span class="chip" title="${esc(`${held} worktree${held === 1 ? "" : "s"} below the top ${topCount} — newest activity first, then by name; the arrow at the bottom of the chart shows ${held === 1 ? "it" : "them"} in that same order`)}">${held} more hidden</span>`);
-  out.push(tallyChipHtml(tally));
   if (serving) out.push(`<span class="chip info">${serving} serving</span>`);
   // Violet in both states, like the ⧉ hermes chip: this is a Hermes-agent fact, not a warning. Amber
   // made every project with finished agents look like it wanted attention; the tooltip still says how
@@ -402,6 +405,9 @@ function chipsHtml(name) {
   });
   if (attention) out.push(attentionChipHtml(name, attention, parkedTurns.map((t) => t.approval?.id).filter(Boolean)));
   if (stale) out.push(`<span class="chip">${stale} reclassifying</span>`);
+  // LAST, ALWAYS: the coloured bar closes the group, so nothing - a chip added here later included - can draw to
+  // its right. Same markup, segments, hover and aria as before; only its place in the group moved (row 1148).
+  out.push(tallyChipHtml(tally));
   return out.join("");
 }
 
