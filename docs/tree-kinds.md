@@ -32,6 +32,11 @@ tree) are defined with one example each in [queue-row-model.md](queue-row-model.
   pushes without a per-tree grant.
 - **Turnover lands by pull request** as the container, under the project's landing policy.
 - **No rung.** A tree carries no pipeline; a task carries its stage sequence on its queue row.
+- **A PIPELINE'S STAGE TREE IS NOT A SPAWN'S.** A lane, a join or a chain stage is cut by the panel out of the driver's
+  own request (`lib/assistant/queue-ops.js` `cutPipelineTree`), not by a line a person wrote: it records NO kind (the
+  record a pinned lane cut has always written) and asks no kind question, even at pipeline start where it has no block
+  base to pin to and its cut is what supplies one. `Jobs.makeWorktree` is told this with `stageCut: true`; every other
+  cut that is not pinned to a commit is a person's SPAWN and must state a KIND.
 
 ## The SPAWN line
 
