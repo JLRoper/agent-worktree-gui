@@ -34,6 +34,9 @@
 //      for;
 //   8. the four edges of the new order pinned together: no calls, no closing size, a negative delta, and a capped
 //      call count.
+//   9. a SINGLE-call turn's growth is measured against the size the session already held (queue row 1132): the head
+//      reads "315k tok +5k" where the defect drew "315k tok +315k", the hover names the size it was measured from,
+//      and a session's first turn - no earlier size to subtract - draws no figure at all.
 //
 // The functions are the shipped ones, sliced out of public/app.js and public/turns.js and run with the page's own
 // globals (elapsed from public/core/dom-format.js, turnLive from public/board-scaffold.js), the way
@@ -235,8 +238,10 @@ test("the counter keeps counting past the cap trim, and a legacy turn at the cap
 
 test("the four edges of the new order: no calls, no closing size, a negative delta, a capped count", () => {
   const p = pageOrFail();
-  // 1. NO CALLS. The size and the growth still stand where the new order puts them, and nothing follows them: the
-  // parenthesis names calls, and this turn made none.
+  // 1. NO CALLS. The size and the growth still stand where the new order puts them, and the parenthesis is left off
+  // ON PURPOSE (queue row 1132 asked for "0 calls" or the reason it is silent): the store records no count for a turn
+  // with no tools - `toolCallCount` is created by the first call - so a drawn 0 could not be told apart from a count
+  // that was never observed. The parenthesis names calls the turn made.
   const noCalls = chipText(
     p.turnHead(turnWith({ contextGrowth: READER, toolCallCount: 0 }), 0, true),
   );
@@ -301,11 +306,21 @@ test("the hover names the size it draws first as this turn's end, and the count 
   assert.match(title, new RegExp(`${UP} 1,041,000 input tokens read`));
   assert.match(title, new RegExp(`${DOWN} 2,000 output tokens written`));
   assert.match(title, /1,043,000 tokens through the turn, every call's prompt summed/);
-  // A single call has no span: its own prompt is the growth, and the hover says so.
-  const single = { first: 149000, last: 149000, delta: 149000, calls: 1, single: true, window: 1048576 };
+  // A single call has no span INSIDE the turn, so its growth is measured from the size the session already held
+  // (queue row 1132): the head draws the move, +5k, not the call's whole 315k prompt, and the hover names the size
+  // it was measured against.
+  const single = { first: 315000, last: 315000, delta: 5000, prev: 310000, calls: 1, single: true, window: 1048576 };
   const one = chipText(p.turnHead(turnWith({ tokens: USAGE, contextGrowth: single }), 0, true));
-  assert.equal(one.text, "turn 1 · done · 43s · 149k tok +149k");
-  assert.match(one.title, /one model call, its prompt 149,000 tokens/);
+  assert.equal(one.text, "turn 1 · done · 43s · 315k tok +5k");
+  assert.doesNotMatch(one.text, /\\+315k/, "the one call's whole prompt is drawn as the turn's growth");
+  assert.match(one.title, /one model call, its prompt 315,000 tokens against the 310,000 the session already held when the turn began/);
+  // A session's FIRST turn has no earlier size to subtract: no delta, and the head draws no figure rather than
+  // claiming the whole prompt as growth.
+  const firstTurn = chipText(
+    p.turnHead(turnWith({ contextGrowth: { first: 315000, last: 315000, delta: null, prev: null, calls: 1, single: true } }), 0, true),
+  );
+  assert.equal(firstTurn.text, "turn 1 · done · 43s");
+  assert.doesNotMatch(firstTurn.title, /context grew|one model call/, "a first turn names growth it never measured");
   // A turn with no growth figure keeps a hover made of the wire's own numbers, and names no parenthesis it does not draw.
   const none = chipText(p.turnHead(turnWith({ tokens: USAGE }), 0, true));
   assert.match(none.title, new RegExp(`${UP} 1,041,000 input tokens read`));

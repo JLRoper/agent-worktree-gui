@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A one-model-call turn's growth is the move it made, not its whole prompt</title>
+<style>
+:root { --bg:#0d1117; --card:#121822; --ink:#dfe6ef; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width:1080px; margin:0 auto; padding:32px 26px 64px; }
+h1 { font-size:24px; line-height:1.3; margin:0 0 8px; letter-spacing:-.01em; }
+h2 { font-size:15.5px; margin:32px 0 10px; color:#eaf0f7; border-bottom:1px solid #1d2531; padding-bottom:6px; }
+p { margin:10px 0; color:#c6d0dc; }
+.meta { color:#8b97a6; font:12.5px/1.7 ui-monospace, Consolas, monospace; }
+.mono, code { font-family: ui-monospace, Consolas, "Liberation Mono", monospace; font-size:12.5px; }
+code { background:#18202c; border:1px solid #222c3a; border-radius:4px; padding:1px 3px; }
+table { width:100%; border-collapse:collapse; margin:12px 0 4px; font-size:12.8px; }
+th, td { text-align:left; padding:7px 9px; border-bottom:1px solid #1b2430; vertical-align:top; }
+th { color:#93a1b3; font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+td.n { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+.chip { font-family: ui-monospace, Consolas, monospace; background:#101720; border:1px solid #223047; border-radius:5px; padding:1px 6px; white-space:nowrap; }
+.bad { color:#ff9b9b; }
+.good { color:#8be9a8; }
+.note { background:#121a24; border-left:3px solid #2f4a6b; padding:10px 14px; margin:14px 0; color:#b9c5d4; }
+pre { background:#0b0f15; border:1px solid #1c2532; border-radius:6px; padding:12px 14px; overflow-x:auto; font-size:12.2px; color:#c9d4e2; }
+</style>
+</head>
+<body><main>
+<h1>A one-model-call turn's +delta is drawn as its whole prompt, so turn 20 reads "315k tok +315k" when the session grew about 5k</h1>
+<p class="meta">queue row 1132, assistant-3, project agent-worktree-gui<br>
+branch 20261215_2219_ASSISTANT-3_oneModelCallTurnSDeltaDrawnWholePromptSo, cut from origin/main 91d5753c (2.27.5)<br>
+measured 2026-12-15; the code before is 91d5753c, the code after is this branch at 2.27.6<br>
+evidence: the shipped <code>contextGrowth</code> and the shipped <code>turnHead</code> / <code>turnTokens</code>, run on both sides<br>
+script: <span class="mono">C:/Users/roper/AppData/Local/Temp/wag/6a637a79/before-after.mjs</span> (throwaway, not committed)</p>
+
+<h2>The defect, in one row</h2>
+<p>A single model call has no span <em>inside</em> its turn. The old arithmetic finished with
+<code>delta = single ? first : last - first</code>, so a one-call turn was credited with the call's whole prompt as growth.
+A prompt is the context the session already held plus this turn's input: a 315k prompt on a 310k session is 5k of
+growth and 310k of context that was already there. Every one-call turn therefore read as its session's entire size.</p>
+<p>The turn measured here: session at 310,000 when the turn opened, one model call reading 315,000, one tool call,
+window 1,048,576. Same record, both builds, same renderer (this branch's <code>turnHead</code>):</p>
+<table>
+<tr><th>build</th><th>contextGrowth</th><th>head line</th></tr>
+<tr><td>before, 2.27.5 (91d5753c)</td>
+<td class="mono">{first:315000, last:315000, delta:315000, calls:1, single:true}</td>
+<td><span class="chip bad">turn 20 - done - 43s - 315k tok <b>+315k</b> (2 calls)</span></td></tr>
+<tr><td>after, 2.27.6 (this branch)</td>
+<td class="mono">{first:315000, last:315000, delta:5000, calls:1, single:true, prev:310000}</td>
+<td><span class="chip good">turn 20 - done - 43s - 315k tok <b>+5k</b> (2 calls)</span></td></tr>
+</table>
+<p class="meta">The "(2 calls)" is the tool-call parenthesis (two tools ran in this turn), never the model-call count;
+the single model call is the <code>calls:1</code> in the record beside it.</p>
+
+<h2>The rule now</h2>
+<p><code>lib/token-cache-report.js:115-138</code>:</p>
+<table>
+<tr><th>turn</th><th>delta</th><th>why</th></tr>
+<tr><td>more than one model call</td><td class="mono">last - first</td>
+<td>unchanged. The first prompt is what the turn inherited, so the span inside the turn is the growth.</td></tr>
+<tr><td>exactly one model call</td><td class="mono">last - prev</td>
+<td><code>prev</code> is the previous turn's closing prompt in the same session: the newest call the read carries before
+this window opened. A compaction still shows its minus.</td></tr>
+<tr><td>one model call, no earlier call in the read</td><td class="mono">null</td>
+<td>the session's first turn has no size to subtract, and a previous turn that rotated out of the read is not one.
+Null is "not measured", and the head already draws nothing for a null delta.</td></tr>
+</table>
+<p>A session's first turn therefore draws no figure at all, where the old code drew its whole prompt:</p>
+<table>
+<tr><th>build</th><th>first turn of a session, one call reading 315,000</th><th>head line</th></tr>
+<tr><td>before</td><td class="mono">{delta:315000, single:true}</td><td><span class="chip bad">turn 1 - done - 43s - 315k tok +315k</span></td></tr>
+<tr><td>after</td><td class="mono">{delta:null, single:true, prev:null}</td><td><span class="chip good">turn 1 - done - 43s</span></td></tr>
+</table>
+<p>The hover names what the single-call figure was measured from, so the number is checkable rather than asserted
+(<code>public/app.js:2182-2200</code>):</p>
+<pre>context grew 5,000 tokens this turn (one model call, its prompt 315,000 tokens against the
+310,000 the session already held when the turn began) of the 1,048,576 token window; the head
+opens with 315,000 tokens - the session size THIS turn ended at ...</pre>
+
+<h2>The second half of the row: a turn with no tool calls</h2>
+<p>Decided: it stays silent, and the reason is now written down beside the code
+(<code>public/app.js:2131-2147</code>). The parenthesis is left off <em>on purpose</em>, not dropped by accident:
+<code>toolCallCount</code> is created by the first recorded call (<code>lib/jobs.js:5325</code> increments it from zero
+at the push site), so a turn that runs no tools reports <em>no count at all</em>. A drawn "0 calls" could not be told
+apart from a count that was never observed (a record from before the counter existed, or a run reaped before its first
+call), and inventing a zero is the same class of error as the +315k. The parenthesis names calls the turn made; the
+absence of it is the claim the record can support. The head's hover still carries the model-call count for every turn
+that has a figure.</p>
+<div class="note">The alternative, drawing "0 calls", would need the store to record a zero at turn start. That is a
+second change with its own migration question (every existing record would still be null and read differently from a
+new one), and it buys a parenthesis on every conversational turn. Rejected on that, not on effort.</div>
+
+<h2>Proof</h2>
+<p>Targeted tests, as the row asked, and nothing else:</p>
+<pre>node --test test/turn-context-growth.test.js test/token-cache-report.test.js
+  11 tests, 11 pass
+  - three calls of one session give the first to last delta, and nothing else moves it
+  - a compacting turn shows a negative delta and is never clamped
+  - a missing log, a log without the turn, and a log that starts after it all give nothing
+  - a single call's growth is what it added to a large session, never its whole prompt   (new)
+  - a session's first turn has no delta, and neither does one whose earlier turn rotated out   (new)
+  - the read reports the moment it starts at, and the parser carries the line's instant
+  - contextGrowth refuses a window it cannot trust rather than inventing one
+
+node --test test/turn-header-tokens.test.js
+  10 tests, 10 pass
+
+npm run test:changed
+  see the run recorded at the landing: 165 files, exit 0
+
+npm run verify:row-chips
+  101 checks, 0 failed</pre>
+<p>The renderer cases pin the line itself: <code>315k tok +5k</code> for the single-call turn (and no <code>+315k</code>
+anywhere in it), <code>turn 1 - done - 43s</code> with no figure for a session's first turn, and the hover sentence above
+byte for byte (<code>test/turn-header-tokens.test.js:304-325</code>).</p>
+
+<h2>What this does not change</h2>
+<p>Multi-call turns are byte for byte the arithmetic they were: <code>last - first</code>, negative on a compaction,
+never clamped. The head's order (size, then signed delta, then the tool-call parenthesis) is untouched. The
+<code>window</code> the caller measures against still rides on the record, and nothing reads a live session figure.</p>
+</main></body></html>

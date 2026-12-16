@@ -2107,10 +2107,12 @@ function waitNote(j) {
 //
 // The growth is the prompt of the turn's LAST model call minus its FIRST: the first prompt is the context the turn
 // inherited, so the difference is what it put in. A turn that COMPACTS falls, and the head draws the negative
-// (lib/token-cache-report.js `contextGrowth` never clamps it); a single call has no span, so its own prompt is the
-// growth. A turn whose calls are not in the log carries no delta at all, and then the head shows status and
-// duration alone - a wrong figure on a turn line is worse than a missing one. Nothing is lost when the arrows
-// leave the line: the hover still names input, output and the summed throughput.
+// (lib/token-cache-report.js `contextGrowth` never clamps it); a single call has no span INSIDE the turn, so ITS
+// growth is measured against the size the session already held before it (queue row 1132: the whole prompt read as
+// growth drew "315k tok +315k" on a turn that added about 5k), and a single-call turn with no earlier call to
+// measure against carries no delta at all. A turn whose calls are not in the log carries no delta either, and then
+// the head shows status and duration alone - a wrong figure on a turn line is worse than a missing one. Nothing is
+// lost when the arrows leave the line: the hover still names input, output and the summed throughput.
 function tokenFigure(value) {
   if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
@@ -2132,9 +2134,16 @@ function signedTok(n) {
 // rising: a 214-call turn would be drawn as a bare "200" and read as exact. `toolCallCount` is the counter the record
 // keeps instead, and it never falls for the life of the turn. A turn recorded BEFORE that counter existed carries no
 // count, so its trimmed length is used as a floor and marked with a "+" when it has reached the cap ("200+ calls") -
-// never a bare 200 that reads as exact. A turn that made no tool calls draws nothing: the parenthesis names calls the
-// turn actually made. NOT `contextGrowth.calls` - that is MODEL calls, already in the hover, and one model call can
-// run thirty tools.
+// never a bare 200 that reads as exact.
+//
+// A turn that made NO tool calls draws nothing, and that silence is a DECISION, not an omission (queue row 1132
+// asked for one or the other). The store has no count for such a turn: `toolCallCount` is created by the first
+// recorded call (lib/jobs.js increments it at the push site, from zero on that first call), so a turn with no tools
+// reports null - and a drawn "0 calls" could not be told apart from a turn whose count was never observed at all (a
+// record from before the counter existed, or a run reaped before its first call). The parenthesis names calls the
+// turn actually made, and drawing nothing is the claim the record can support. The head's hover still says what the
+// turn ran: the model-call span is there for every turn with a figure. NOT `contextGrowth.calls` - that is MODEL
+// calls, already in the hover, and one model call can run thirty tools.
 function turnCallCount(turn) {
   const counted = tokenFigure(turn?.toolCallCount);
   if (counted !== null) return counted > 0 ? `${Math.round(counted)} calls` : "";
@@ -2183,9 +2192,12 @@ function turnTokensTitle(turn) {
     const calls = tokenFigure(growth?.calls);
     const first = tokenFigure(growth?.first);
     const last = tokenFigure(growth?.last);
+    const prev = tokenFigure(growth?.prev);
     const span =
       growth?.single === true || calls === 1
-        ? `one model call, its prompt ${group(first)} tokens`
+        ? prev !== null
+          ? `one model call, its prompt ${group(last)} tokens against the ${group(prev)} the session already held when the turn began`
+          : `one model call, its prompt ${group(last)} tokens`
         : `${group(calls)} model calls, first prompt ${group(first)} tokens, last ${group(last)}`;
     const endsAt =
       last !== null && last > 0
