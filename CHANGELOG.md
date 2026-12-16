@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.27.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.27.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1082 releases from v0.1.0 (2026-10-20) to v2.27.3 (2026-12-15), 3755 commits between the tags. Every release is anchored by an
+1083 releases from v0.1.0 (2026-10-20) to v2.27.4 (2026-12-15), 3758 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.27.4 — 2026-12-15 · 3 commits
+
+[`2f4c6cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2f4c6cd1b2c111e87e83cd19c10403e61c4389b3) · [compare v2.27.3...v2.27.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.3...v2.27.4)
+
+### Fixed
+
+- fix(test): the build-http cache case stops flipping when a neighbour writes the checkout ([`8d81db1`](https://github.com/JLRoper/agent-worktree-gui/commit/8d81db1819c9ca55ea0f187a87119d42afb3ee23))
+
+### Docs & tests
+
+- docs: render the changelog - 1082 releases ([`77b3106`](https://github.com/JLRoper/agent-worktree-gui/commit/77b3106b45f7b7e39a8b0b95b4f18ccd12e593a7))
+
+### Other
+
+- chore: 2.27.4 - the version this landing carries ([`2f4c6cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2f4c6cd1b2c111e87e83cd19c10403e61c4389b3))
 
 ## v2.27.3 — 2026-12-15 · 3 commits
 
