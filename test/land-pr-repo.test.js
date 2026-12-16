@@ -25,14 +25,29 @@ const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
 const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus";
 
-// The bounds this file runs under. Measured 2026-12-15 on this 16-core host: one `git` spawn in a throwaway
-// repository is 100-300 ms and one landing against the stand-in host is ~30 of them, so the file's wall time is
-// the fixtures plus the landings - and it used to run all of it in one blocked event loop, which is why plain
-// `node test/land-pr-repo.test.js` printed nothing for 560 s and read as a hang. None of these bounds is a skip: a
-// child that overruns one KILLS the test by name.
-const BUILD_TIMEOUT_MS = 30_000; // one git command while a fixture is built
-const RUN_TIMEOUT_MS = 120_000; // one landing against the stand-in gh
-const TEST_TIMEOUT_MS = 180_000; // one test, so a wedged child fails it instead of holding the file open
+// The bounds this file runs under. One `git` spawn in a throwaway repository is 100-300 ms and one landing against
+// the stand-in host is ~30 of them, so the file's wall time is the fixtures plus the landings - and it used to run
+// all of it in one blocked event loop, which is why plain `node test/land-pr-repo.test.js` printed nothing for 560 s
+// and read as a hang.
+//
+// WHY THESE ARE THE NUMBERS THEY ARE (row 1136). They were 120 s for one landing and 180 s for one case, and that is
+// BELOW what this file's own landings cost when the host is carrying anything else. Measured 2026-12-16 on this
+// 16-core host, same tree, both runs green-or-red only by what else was in flight:
+//
+//   this file alone        12 of 16 pass - four cases killed at 120000 ms (143.2, 143.4, 143.6, 144.8 s), 185.5 s
+//   eight files at once    16 of 16 pass - file 148.6 s, slowest case 119.1 s, five cases past 100 s
+//
+// Every killed landing had already printed the merge, the tree proof, the fast-forward and the tag move, and died
+// inside the changelog render: it is progressing, not wedged, and how long it takes is how loaded the host is, not
+// how wide the batch is. A bound a progressing landing can cross is a red about the host, so the two bounds now sit
+// above the measured loaded case with margin. They stay below the runner's own per-test ceiling - `--test-timeout`
+// is 600000 in tools/test-changed.mjs:172 - so a case that is genuinely wedged is still killed and named, by this
+// file first and by the run if these are ever raised past it.
+//
+// None of these bounds is a skip: a child that overruns one KILLS the test by name.
+const BUILD_TIMEOUT_MS = 30_000; // one git command while a fixture is built (a whole 16-spawn fixture is 18-25 s)
+const RUN_TIMEOUT_MS = 300_000; // one landing against the stand-in gh - 2x the 145 s a loaded case actually needed
+const TEST_TIMEOUT_MS = 480_000; // one case: up to three child runs plus a fixture copy, under the runner's 600 s
 const LANES = Number(process.env.LAND_PR_TEST_LANES || 10); // heavy tests in flight at once - measured best on this host
 
 // The heavy half runs in lanes: each test owns a copy of the fixture and drives real child processes, so the file's
