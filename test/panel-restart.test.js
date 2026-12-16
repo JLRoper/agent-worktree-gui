@@ -16,7 +16,8 @@
 // would reach (the pid in `netstat` and `/api/health`), not about the text of a function.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -31,7 +32,7 @@ import {
   stopPid,
   waitForPidGone,
 } from "../lib/port-holder.js";
-import { boot, readSource, stopBootedPanels, waitFor } from "../tools/panel-testkit.mjs";
+import { boot, freePort, readSource, stopBootedPanels, waitFor } from "../tools/panel-testkit.mjs";
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -44,11 +45,18 @@ const SERVER = path.join(ROOT, "server.js");
 
 // ---- the helper, driven the way lib/restart.js drives it -----------------------------------------------
 
-function runHelper({ parentPid, port, dir, env = {}, graceful = false }) {
+function runHelper({ parentPid, port, dir, env = {}, graceful = false, server = SERVER, errToFile = false }) {
   const logs = path.join(dir, "logs");
   const pidFile = path.join(logs, "server.pid");
+  // A real bounce hands the helper a HANDLE ON THE ERR LOG (lib/restart-controller.js), so its own lines are in
+  // the file a reader opens. `errToFile` is that shape; the default pipes it so a case can read what it said.
+  let errFd = null;
+  if (errToFile) {
+    mkdirSync(logs, { recursive: true });
+    errFd = openSync(path.join(logs, "server.err.log"), "a");
+  }
   const out = [];
-  const argv = [HELPER, SERVER, pidFile, path.join(logs, "server.out.log"), path.join(logs, "server.err.log"), String(parentPid), String(port), "127.0.0.1"];
+  const argv = [HELPER, server, pidFile, path.join(logs, "server.out.log"), path.join(logs, "server.err.log"), String(parentPid), String(port), "127.0.0.1"];
   // The word lib/restart.js passes when the panel asked to exit: only then is there a flush window to wait out.
   if (graceful) argv.push("graceful");
   let launchedAt = null;
@@ -70,18 +78,19 @@ function runHelper({ parentPid, port, dir, env = {}, graceful = false }) {
         HERMES_PANEL_RESTART_BIND_MS: "15000",
         ...env,
       },
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["ignore", "pipe", errFd === null ? "pipe" : errFd],
       windowsHide: true,
     },
   );
+  if (errFd !== null) { try { closeSync(errFd); } catch { /* the child holds its own copy */ } }
   child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
+  if (child.stderr) child.stderr.setEncoding("utf8");
   const take = (d) => {
     out.push(d);
     if (launchedAt === null && /panel-restart: launched /.test(out.join(""))) launchedAt = Date.now();
   };
   child.stdout.on("data", take);
-  child.stderr.on("data", take);
+  if (child.stderr) child.stderr.on("data", take);
   const exited = new Promise((resolve) => child.once("exit", (code) => resolve(code)));
   return { child, pidFile, out: () => out.join(""), exited, launchedAt: () => launchedAt };
 }
@@ -127,6 +136,11 @@ test("a graceful bounce waits only its flush window, stops the panel, and the re
     assert.deepEqual(await listenerPids(old.port), [replacement], "the replacement is the only listener on the port");
     assert.match(helper.out(), /still running 1s after the restart was asked for - stopped it/, "and the log says the old pid was stopped");
     assert.match(helper.out(), new RegExp(`pid ${replacement} is serving on 127\\.0\\.0\\.1:${old.port}`), "and that the replacement took the port");
+    // The record beside the pid file is the panel's own state, and it says PROVED: the port answering is the only
+    // thing that makes a bounce a success, and the reader reads this file after the process that wrote it is gone.
+    const rec = JSON.parse(readFileSync(path.join(old.dir, "logs", "restart-handover.json"), "utf8"));
+    assert.equal(rec.state, "bound", "the handover record says bound, not launched");
+    assert.equal(rec.pid, replacement, "and names the pid that answered");
   } finally {
     if (replacement) await stopPid(replacement);
     await old.stop();
@@ -387,4 +401,43 @@ test("the one-pid kill the helper uses omits /T, and the default still takes the
   const whole = await stopPid(process.pid, { platform: "win32", exec: fake });
   assert.equal(whole.ok, true);
   assert.deepEqual(calls[1], { cmd: "taskkill", args: ["/PID", String(process.pid), "/T", "/F"] }, "the default still takes the tree");
+});
+
+// ---- a replacement that dies must say so ---------------------------------------------------------------
+// On 2026-12-16 a queued restart launched pid 57804, the panel exited, and the replacement died before it bound
+// the port: no listener, no server.js, and an EMPTY err log, because the launcher's stdio was `ignore` and
+// "launched" had been treated as "started". The two cases below are that failure and its control.
+
+test("a replacement that dies before it binds leaves a failed record naming its exit code and its stderr", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "panel-restart-dies-"));
+  const port = await freePort();
+  const dies = path.join(dir, "dies.cjs");
+  writeFileSync(dies, "process.stderr.write('no listener for you\\n'); process.exit(1);\n");
+  try {
+    const helper = runHelper({ parentPid: 0, port, dir, server: dies, errToFile: true });
+    const code = await helper.exited;
+    assert.equal(code, 1, "the helper reports the failed handover as a failure");
+    const rec = JSON.parse(readFileSync(path.join(dir, "logs", "restart-handover.json"), "utf8"));
+    assert.equal(rec.state, "failed", "the record says failed, never launched");
+    assert.equal(rec.code, 1, "and it carries the exit code, which is the one fact a dead pid cannot tell");
+    assert.match(rec.reason, new RegExp(`pid \\d+ exited \\(code 1\\) before it bound port ${port}`));
+    assert.match(rec.stderr || "", /no listener for you/, "with the tail of the err log beside it");
+    const errText = readFileSync(path.join(dir, "logs", "server.err.log"), "utf8");
+    assert.match(errText, /exited \(code 1\) before it bound port/, "and the err log a reader opens says the same");
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true }); } catch { /* the supervisor may still hold a file */ }
+  }
+});
+
+// The controller is the one link no test can drive end to end (a bounce exits the process doing the asserting).
+// Its two new obligations are pinned as source: the supervisor is TOLD a handover is coming, and the helper's
+// own stderr is a handle on the err log rather than `ignore`.
+test("the controller writes the handover request, announces it, and the helper's stderr reaches the err log", () => {
+  const src = readSource("lib/restart-controller.js");
+  assert.match(src, /writeHandover\(logs, \{[\s\S]{0,160}?state: "requested"/, "the request is a RECORD beside the pid file, written before the exit it must survive");
+  assert.match(src, /process\.send\(\{\s*handover:/, "and announced on the supervisor's IPC channel when there is one");
+  assert.match(src, /handover:[\s\S]{0,220}?port:/, "carrying the port the successor has to answer on");
+  assert.match(src, /openSync\(path\.join\(logs, "server\.err\.log"\), "a"\)/, "the helper's stderr is a real handle on the err log");
+  assert.match(src, /stdio: \["ignore", "ignore", errFd\]/, "and it is passed as the helper's stdio, never `ignore`");
+  assert.match(src, /PANEL_RESTART_ID/, "the record is written under the restart's id");
 });
