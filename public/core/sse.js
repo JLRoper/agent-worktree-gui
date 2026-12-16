@@ -11,11 +11,13 @@
 // settings change made anywhere else (another tab, or "Always allow" in the box). Three things about the rest are
 // load-bearing and moved exactly as they were:
 //
-//   * the `project` handler does its own synchronous DOM surgery — read window.scrollY, capture the caret,
-//     detach the section, put the old row nodes straight back into the fresh tbody before anything measures,
-//     restore the scroll, then renderProjectRows. The plan's warning about this (the "table vanishes for
-//     seconds" and page-clamp fixes, in the comments it carries) is why the handler moved with `connect` and
-//     did not get split out.
+//   * the `project` handler's DOM surgery is a QUEUE, one rebuild per project (queueProjectSection, below the snapshot
+//     worker): the event writes the state at once, and beginSectionRebuild/finishSectionRebuild do the surgery the
+//     handler used to do inline, in its own order - read window.scrollY, capture the caret, detach the section, put the old row nodes straight
+//     back into the fresh tbody before anything measures, restore the scroll, then renderProjectRows. The plan's
+//     warning about this (the "table vanishes for seconds" and page-clamp fixes, in the comments it carries) is why
+//     that work moved whole, order and all, and is not reordered: 2.30.4 only changed WHEN each project is rebuilt,
+//     never the order inside one rebuild (docs/reports/project-section-rebuild-2.30.4.html).
 //   * the `snapshot` handler accepts BOTH shapes — `d.data` and a bare payload (9212) — because
 //     server.js:997 writes a bare snapshot on the first connection while every later broadcast wraps it.
 //     Simplifying it to one shape would break the first frame.
@@ -30,7 +32,7 @@
 //
 // WHAT IT STILL REACHES OUT FOR (by name, at call time): state (M1), $ (core/dom-format.js), setStream's
 // targets in the DOM, ten functions in M5 (applySnapshot, noteEventLife, projectSection, queueRow,
-// refreshChips, removeRow, renderAll, renderProjectRows, reorderProjects, repaintAgentState), eight in M6
+// refreshChips, removeRow, renderAll, renderProjectRows, queueReorderProjects, repaintAgentState), eight in M6
 // (appendJobLine, beginDomMove, captureTyping, endDomMove, renderConversation, restoreAddAgent,
 // scheduleRenderJobs, updateJob), flashProjectMs (M9), renderApprovals (M11) and applyAssistant
 // (public/assistant.js, through the typeof guard).
@@ -90,6 +92,163 @@ function parseSnapshotOffThread(text) {
   } catch {
     return null;
   }
+}
+
+// THE SECTION QUEUE. Answering a `project` event used to mean rebuilding that project's whole section inside the
+// event's own task: read the page position, capture the caret, parse and swap a fresh section in, move the old rows
+// across, repaint them, fit the columns and re-sort the folders. Measured on the busy fixture that is 3 to 15 ms of
+// main thread per project, 19 to 50 projects per scan, and a single rebuild of 52.65 ms
+// (docs/reports/project-section-rebuild-2.30.4.html) - so a keystroke that landed inside one waited for it.
+//
+// It is now a queue drained the way 2.30.3 taught the row flush to drain (public/board/row-order.js's
+// flushRowsChunked): one rebuild per project - a project patched three times before its frame runs is rebuilt ONCE,
+// from the state the last patch wrote - and at most SECTION_REBUILD_BUDGET_MS of main thread a frame, the rest handed
+// to the next frame. One rebuild always runs, so the queue cannot stand still on a clock that reads over budget. The
+// re-rank is coalesced with the batch's last rebuild instead of running once per project, exactly as the flush
+// coalesces it with its last row.
+//
+// NOTHING IS SKIPPED WHILE A PERSON TYPES, and the order inside one rebuild is the order this file has always used:
+// see beginSectionRebuild, which still reads the page position and the caret before anything leaves the document.
+// Only WHEN each project is rebuilt changed, never whether, and never what the section ends up drawn as.
+const SECTION_REBUILD_BUDGET_MS = 10;
+const pendingSections = new Map(); // project name -> true, in the order each patch arrived
+let sectionFrame = 0;
+let sectionJob = null; // the project whose section is swapped and whose rows are still the next frame's
+
+function queueProjectSection(name) {
+  pendingSections.set(name, true);
+  if (sectionFrame) return;
+  // rAF never runs in a hidden tab, so a queued rebuild there would leave the section stale until the tab is looked
+  // at again. The hidden path draws every queued project in this task, exactly as the row flush's immediate drain
+  // does; so does a page with no rAF at all (the shipped test harness runs the file in a bare context).
+  if (document.hidden || typeof requestAnimationFrame !== "function") return flushProjectSectionsImmediate();
+  sectionFrame = requestAnimationFrame(flushProjectSectionsChunked);
+}
+
+function flushProjectSectionsImmediate() {
+  sectionFrame = 0;
+  // A job left between its two steps by a frame that ran before this path took over is finished here, in this task:
+  // the hidden path draws everything it owes before the patch returns.
+  if (sectionJob) {
+    finishSectionRebuild(sectionJob);
+    sectionJob = null;
+  }
+  const names = [...pendingSections.keys()];
+  pendingSections.clear();
+  for (const name of names) {
+    const job = beginSectionRebuild(name);
+    if (job) finishSectionRebuild(job);
+  }
+  if (names.length) queueReorderProjects();
+}
+
+function flushProjectSectionsChunked() {
+  sectionFrame = 0;
+  const started = performance.now();
+  let did = 0;
+  // A frame carries at most ONE section swap and at most ONE row repaint, and they are usually different projects: the
+  // project swapped last frame is repainted here, and the next project's swap is what follows it while the frame's
+  // budget lasts. That shape is not decoration. A section swap invalidates a whole section, and the browser lays it out
+  // AFTER this callback returns - the same task, past the deadline this clock can see. A frame that swapped three
+  // sections measured 38.52 ms of main thread against 9 ms of JS, so a budget alone is no bound on the work at all;
+  // one swap a frame is, and the layout then belongs to one section.
+  for (;;) {
+    if (sectionJob) {
+      // The repaint of the section swapped last frame. The layout it asked for was done during the frame in between,
+      // so this step's own reads are cheap and this frame pays for the rows it draws.
+      const job = sectionJob;
+      sectionJob = null;
+      finishSectionRebuild(job);
+      did += 1;
+      if (performance.now() - started >= SECTION_REBUILD_BUDGET_MS) break;
+    }
+    if (!pendingSections.size) break;
+    const name = pendingSections.keys().next().value;
+    pendingSections.delete(name);
+    const job = beginSectionRebuild(name);
+    did += 1;
+    if (!job) continue; // the section is gone: it asked for a full board render instead
+    sectionJob = job;
+    // The swap's layout is the browser's, after this callback returns, so this project's rows are the next frame's.
+    break;
+  }
+  if (sectionJob || pendingSections.size) {
+    // A patch that arrived while this chunk ran has already asked for a frame; asking again would leave two
+    // callbacks for one queue (the same guard queueRow keeps).
+    if (!sectionFrame) sectionFrame = requestAnimationFrame(flushProjectSectionsChunked);
+    return;
+  }
+  // COALESCED, not once per project: reorderProjects() re-sorts the folders and physically moves every section, and a
+  // call per rebuild would do that once per project against a board that is still arriving. It reads the state the
+  // rebuilds wrote, never the order they ran in, so the board settles to exactly the order it settled to before.
+  if (did) queueReorderProjects();
+}
+
+// ONE project's section, in two steps.
+//
+// beginSectionRebuild is everything that has to happen while the old section is still on screen, statement for
+// statement the handler's own order: read the page position, capture the caret, build the markup, detach the old
+// section and put its rows straight back into the fresh one between two statements that nothing measures. It returns
+// the job, or null when the project has no section (a full board render is asked for instead).
+function beginSectionRebuild(name) {
+  const sec = document.querySelector(`section.project[data-project="${CSS.escape(name)}"]`);
+  if (!sec) {
+    renderAll();
+    return null;
+  }
+  // Replace only the section's own markup, then repaint its rows: swapping the whole section used to leave an empty
+  // <tbody> behind until the next full re-render, which is what made the worktree table vanish for seconds at a time.
+  // Read the page position BEFORE anything leaves the document. Reading scrollY forces a layout, and a layout with this
+  // project's rows detached is exactly what clamps the reader upward when they are near the bottom of the page.
+  const pageY = window.scrollY;
+  // And the caret, for the same reason: this section is about to leave the page, taking the reply box the reader is
+  // typing in with it. Once it is detached there is no focus left to capture, so it is read here and handed to the row
+  // repaint below, which puts it back in the box it rebuilds.
+  const typing = captureTyping(sec);
+  // The section swap below takes every card and the inline add-agent field out of the page for an instant; bracketed so
+  // their blur does not read as the reader leaving, and both are restored by the row repaint.
+  beginDomMove();
+  const oldBody = sec.querySelector(`[data-tbody="${CSS.escape(name)}"]`);
+  const oldRows = oldBody ? [...oldBody.childNodes] : [];
+  const holder = document.createElement("div");
+  holder.innerHTML = projectSection(name);
+  const freshHolder = holder.firstElementChild;
+  // A project event replaces the whole section. If it was mid-flash (it had just moved because an agent started in it),
+  // the replacement would silently drop the highlight.
+  if (sec.classList.contains("flash")) {
+    freshHolder.classList.add("flash");
+    clearTimeout(freshHolder._flashT);
+    freshHolder._flashT = setTimeout(() => freshHolder.classList.remove("flash"), flashProjectMs() + 40);
+  }
+  sec.replaceWith(freshHolder);
+  // The fresh section arrives with an empty tbody. Put the rows that were on screen straight back into it, before
+  // anything measures, so the document never lays out with the project missing: the swap takes the section out and the
+  // rows back in between two statements, and nothing in between reads the layout.
+  const newBody = freshHolder.querySelector(`[data-tbody="${CSS.escape(name)}"]`);
+  if (oldRows.length && newBody) newBody.replaceChildren(...oldRows);
+  state.tbodyEls.set(name, newBody);
+  return { name, freshHolder, pageY, typing };
+}
+
+// finishSectionRebuild is the rest, on the next frame: the section it swapped has been laid out by then, so this step
+// pays for the rows it draws and nothing else. The page position is put back the moment the rows are in, before the
+// board re-sorts under the reader: a section whose rows really did grow or shrink moves the document, and a scroll that
+// moved under this step is the browser clamping, never the reader scrolling away.
+function finishSectionRebuild(job) {
+  const { name, freshHolder, pageY, typing } = job;
+  // A full render, or a second rebuild of this project, replaced the section between the two steps: that paint is
+  // newer than this one, so it wins and this job is simply done.
+  const tbody = state.tbodyEls.get(name);
+  if (!tbody || !tbody.isConnected || !freshHolder.isConnected) return;
+  renderProjectRows(name, { typing });
+  endDomMove();
+  restoreAddAgent(freshHolder);
+  if (window.scrollY !== pageY) {
+    const maxY = Math.max(0, document.scrollingElement.scrollHeight - window.innerHeight);
+    window.scrollTo({ top: Math.min(pageY, maxY) });
+  }
+  // The re-rank that used to run here, once per project, is the batch's: queueReorderProjects() is asked for once after
+  // the last rebuild of a batch (flushProjectSectionsChunked).
 }
 
 function connect({ waitForSnapshot = false } = {}) {
@@ -203,58 +362,10 @@ function connect({ waitForSnapshot = false } = {}) {
     const cur = known || {};
     state.projects.set(evt.project.name, { ...cur, ...evt.project });
     refreshChips(evt.project.name);
-    const sec = document.querySelector(`section.project[data-project="${CSS.escape(evt.project.name)}"]`);
-    if (!sec) {
-      renderAll();
-      return;
-    }
-    // Replace only the section's own markup, then immediately repaint its rows: swapping the
-    // whole section used to leave an empty <tbody> behind until the next full re-render,
-    // which is what made the worktree table vanish for seconds at a time.
-    // Read the page position BEFORE anything leaves the document. Reading scrollY forces a layout, and a layout with
-    // this project's rows detached is exactly what clamps the reader upward when they are near the bottom of the page.
-    const pageY = window.scrollY;
-    // And the caret, for the same reason: this section is about to leave the page, taking the reply box the reader
-    // is typing in with it. Once it is detached there is no focus left to capture, so it is read here and handed to
-    // the row repaint below, which puts it back in the box it rebuilds.
-    const typing = captureTyping(sec);
-    // The section swap below takes every card and the inline add-agent field out of the page for an instant; bracketed
-    // so their blur does not read as the reader leaving, and both are restored by the row repaint.
-    beginDomMove();
-    const oldBody = sec.querySelector(`[data-tbody="${CSS.escape(evt.project.name)}"]`);
-    const oldRows = oldBody ? [...oldBody.childNodes] : [];
-    const holder = document.createElement("div");
-    holder.innerHTML = projectSection(evt.project.name);
-    const freshHolder = holder.firstElementChild;
-    // A project event replaces the whole section. If it was mid-flash (it had just moved because an
-    // agent started in it), the replacement would silently drop the highlight.
-    if (sec.classList.contains("flash")) {
-      freshHolder.classList.add("flash");
-      clearTimeout(freshHolder._flashT);
-      freshHolder._flashT = setTimeout(() => freshHolder.classList.remove("flash"), flashProjectMs() + 40);
-    }
-    sec.replaceWith(freshHolder);
-    // The fresh section arrives with an empty tbody. Put the rows that were on screen straight back into it, before
-    // anything measures, so the document never lays out with the project missing: the swap takes the section out and
-    // the rows back in between two statements, and nothing in between reads the layout.
-    const newBody = freshHolder.querySelector(`[data-tbody="${CSS.escape(evt.project.name)}"]`);
-    if (oldRows.length && newBody) newBody.replaceChildren(...oldRows);
-    state.tbodyEls.set(evt.project.name, newBody);
-    if (window.scrollY !== pageY) {
-      const maxY = Math.max(0, document.scrollingElement.scrollHeight - window.innerHeight);
-      window.scrollTo({ top: Math.min(pageY, maxY) });
-    }
-    renderProjectRows(evt.project.name, { typing });
-    endDomMove();
-    restoreAddAgent(freshHolder);
-    // A project whose rows really did grow or shrink moves the document. This handler is one synchronous step, so a
-    // scroll that moved under it is a clamp, not the reader: put them back before the board re-sorts under them.
-    if (window.scrollY !== pageY) {
-      const maxY = Math.max(0, document.scrollingElement.scrollHeight - window.innerHeight);
-      window.scrollTo({ top: Math.min(pageY, maxY) });
-    }
-    reorderProjects();
+    // The section rebuild is QUEUED, one per project, not run in this event's task: see the queue below.
+    queueProjectSection(evt.project.name);
   });
+
   es.addEventListener("drop", (e) => {
     const evt = JSON.parse(e.data);
     removeRow(evt.project, evt.path);
