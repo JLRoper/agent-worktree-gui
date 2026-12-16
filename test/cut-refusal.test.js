@@ -165,8 +165,21 @@ test("a row's cut refused at the root leaves the refusal on the row, with no rol
   await assert.rejects(
     () => a.startSpawn({ taskId: row.id, target: "demo", project: "demo", kind: "implementation", prompt: "fix the push gate in lib/push-permissions.js" }, { source: "assistant" }),
     (e) => {
-      assert.equal(e.code, "spawn-failed", "the spawn is the failure carriers already understand");
-      assert.ok(e.message.startsWith(REFUSED_PREFIX), `the failure speaks the refusal: ${e.message}`);
+      // THE RULE'S OWN CODE, NOT `spawn-failed` (queue row 1040). `spawn-failed` was this error's code while a root
+      // refusal still arrived as a FAILED JOB RECORD: `makeWorktree` refused, `jobs.create` answered `status: failed`
+      // with no run id, and `cutForRow`'s step 7 threw the generic code over a receipt that carried the rule's own.
+      // Queue row 1053 (3cd3ecbc) put `planCut` in FRONT of `jobs.create` (the spawner's `cutPlanFor` in
+      // lib/features/spawn.js), so the refusal now travels under its own code and leaves no failed record - the shape
+      // the receipt assertion below pins, and the one test/spawn-line-dry-run.test.js pins on the keyless cut.
+      // `spawn-failed` keeps exactly one meaning, a job that could not start (lib/assistant.js `cutForRow` step 7);
+      // a rule that said no is not that, and reading it as one is what queue row 1038 undid for the kind refusal.
+      assert.equal(e.code, "implementation-at-root", "the rule's own code: a refusal is not a failed cut");
+      // THE THROWN LINE IS THE RULE'S OWN SENTENCE; THE MARKER LIVES ON THE RECEIPT. A refusal `spawnSpecPrep` makes
+      // is thrown through `refusedLine` and carries the prefix, but one the SPAWNER makes travels as lib/branch-kind.js
+      // wrote it and is marked by `journalled` and the `spawn-refused` journal line, with `refused, no tree cut:` on
+      // the row's receipt - asserted four lines below, and read the same way by the stale-tree case further down this
+      // file. What this must never do is read as a filesystem fault, which is the fact the prefix exists to carry.
+      assert.doesNotMatch(e.message, /could not create a worktree/, `the failure never reads as a filesystem fault: ${e.message}`);
       assert.match(e.message, /cannot stand at the repository root/, "with the rule's own sentence");
       return true;
     },
@@ -175,7 +188,12 @@ test("a row's cut refused at the root leaves the refusal on the row, with no rol
   assert.equal(read?.cut?.refused, true, "the row carries a refusal receipt");
   assert.equal(read.cut.code, "implementation-at-root", "named by the rule that refused it");
   assert.ok(String(read.cut.reason).startsWith(REFUSED_PREFIX), `the receipt reads as a refusal: ${read.cut.reason}`);
-  assert.match(String(read.cut.reason), /nothing was cut, so there was nothing to roll back/, "a refusal made no half-cut tree to undo");
+  // A REFUSAL MADE NO TREE, SO THERE IS NO ROLLBACK STORY TO TELL (queue row 1040). The old tail here - "nothing was
+  // cut, so there was nothing to roll back" - was written by `cutForRow` step 7, the path that ran when a refusal
+  // arrived as a FAILED JOB RECORD and a rollback had to be talked out of a tree that never existed. Since queue row
+  // 1053 the refusal is thrown before a job, so the receipt is the marker plus the rule's sentence and nothing else.
+  assert.doesNotMatch(String(read.cut.reason), /roll(ed)? back/, "a refusal made no half-cut tree, so no rollback story");
+  assert.match(String(read.cut.reason), /cannot stand at the repository root/, "the receipt carries the rule's own sentence");
   assert.equal(gw.posts.length, 0, "no run was posted");
   assert.deepEqual(cutTrees(r.dir), [], "and no tree was made");
 });

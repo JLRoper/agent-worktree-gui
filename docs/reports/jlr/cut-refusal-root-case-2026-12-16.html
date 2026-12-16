@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cut-refusal, case 1b: a row&rsquo;s cut refused at the root - which side states the contract</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161c; color: #d7dbe4;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1080px; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #f2f4f9; font-weight: 600; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f4f9; font-weight: 600;
+       border-bottom: 1px solid #2a2f3a; padding-bottom: 6px; }
+  .sub { color: #8d96a8; font-size: 13px; margin: 0 0 18px; }
+  p { margin: 10px 0; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { background: #1d212b; border: 1px solid #2a2f3a; border-radius: 4px; padding: 1px 5px; color: #cfe3ff; }
+  pre { background: #1a1e27; border: 1px solid #2a2f3a; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #c9d2e3; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid #2a2f3a; }
+  th { color: #8d96a8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .verdict { border-left: 3px solid #4f9dff; background: #182234; padding: 12px 16px; margin: 18px 0; border-radius: 0 6px 6px 0; }
+  .ok { color: #6fd68a; } .bad { color: #ff7b72; } .warn { color: #e3b341; }
+  .cite { color: #8d96a8; font-size: 12.5px; }
+  ul { margin: 8px 0 8px 18px; padding: 0; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
+         padding: 1px 7px; border-radius: 10px; border: 1px solid #2a2f3a; color: #8d96a8; }
+</style>
+</head>
+<body>
+
+<h1>cut-refusal, case 1b: a row&rsquo;s cut refused at the root</h1>
+<p class="sub">Which side states the contract, the test or the cut. Branch <code>20261216_0338_KEY-741984_panelCutRefusalRootCase</code>,
+base <code>83ae7ef</code>, version <code>2.27.12</code>, 2026-12-16. Queue row 1040. This page is frozen at that base: a later main is a new page.</p>
+
+<div class="verdict">
+<strong>Verdict: the test was the wrong side.</strong> The cut states the contract - a rule that refuses a cut travels under
+its own code (<code>implementation-at-root</code>), and <code>spawn-failed</code> means one thing only, a job that could not
+start. Case 1b was pinned to the shape the cut had before queue row 1053, when a refusal arrived as a failed job record.
+Three assertions in the case were re-pointed at the cut&rsquo;s own contract; the implementation was not touched.
+</div>
+
+<h2>The failing case, before the fix</h2>
+<table>
+  <tr><th>fact</th><th>value</th></tr>
+  <tr><td>case</td><td><code>a row&rsquo;s cut refused at the root leaves the refusal on the row, with no rollback story</code><br><span class="cite">test/cut-refusal.test.js:158</span></td></tr>
+  <tr><td>thrown code</td><td class="bad"><code>implementation-at-root</code></td></tr>
+  <tr><td>expected code (the test)</td><td class="warn"><code>spawn-failed</code> <span class="cite">test/cut-refusal.test.js:168 as it stood</span></td></tr>
+  <tr><td>assertion that failed</td><td><code>AssertionError: the spawn is the failure carriers already understand</code> - actual <code>implementation-at-root</code>, expected <code>spawn-failed</code></td></tr>
+  <tr><td>green after the fix</td><td class="ok">cut-refusal 7 of 7, spawn-kind 7 of 7 - <code>node --test test/cut-refusal.test.js test/spawn-kind.test.js</code> &rarr; <code>tests 14, pass 14, fail 0</code></td></tr>
+</table>
+
+<h2>Where the thrown code comes from</h2>
+<p>The refusal is <code>planCut</code>&rsquo;s own answer: <code>lib/branch-kind.js:334</code> returns
+<code>{ code: "implementation-at-root", message, remedy, remedies }</code>. Since queue row 1053 the spawner asks that plan
+<em>before</em> it makes a job (<code>lib/features/spawn.js:532-548</code>) and throws the plan&rsquo;s refusal with the plan&rsquo;s
+own code. <code>cutForRow</code> catches it, stamps the row&rsquo;s receipt from <code>e.reasonCode || e.code</code>, and rethrows
+the same error unchanged (<code>lib/assistant.js:2350-2375</code>). Nothing on that path renames the code.</p>
+
+<pre>// lib/features/spawn.js:532 (added by 3cd3ecbc, queue row 1053)
+if (typeof jobs.cutPlanFor === "function") {
+  const plan = await jobs.cutPlanFor({ ... });
+  if (plan &amp;&amp; plan.ok === false) {
+    throw Object.assign(new Error(plan.refusal.message), { code: plan.refusal.code, ... });
+  }
+}</pre>
+
+<p><code>spawn-failed</code> survives in exactly one place, <code>lib/assistant.js:2417</code>: step 7 of <code>cutForRow</code>, a
+job that was created and could not start, where there is a tree to roll back and <code>rolledBack</code> rides on the error. A
+rule that said no is not that event, which is the distinction <code>lib/cut-refusal.js</code> exists to make
+(<code>REFUSED_PREFIX</code> at :32, the code on the policy list at :47).</p>
+
+<h2>Why the test is the wrong side</h2>
+<ul>
+  <li><strong>The case contradicted itself.</strong> Two lines below the failing assertion, the same case requires the row&rsquo;s
+      receipt to read <code>read.cut.code === "implementation-at-root"</code> <span class="cite">test/cut-refusal.test.js:189</span>.
+      The receipt&rsquo;s code is taken from the very error the case was calling <code>spawn-failed</code>. Both assertions could
+      only be true in the old shape, where a failed job record carried the rule&rsquo;s code while the thrown error carried the
+      generic one.</li>
+  <li><strong>The same surface is read the other way elsewhere in this file.</strong> The stale-tree case asserts
+      <code>e.code === "tree_unfit"</code>, <code>e.reasonCode === "tree_stale"</code>, <code>e.errorKind === "refused"</code> on the
+      error <code>startSpawn</code> throws <span class="cite">test/cut-refusal.test.js:317-319</span>. It puts the
+      <code>refused, no tree cut:</code> marker on the receipt, not on the thrown line <span class="cite">:328</span> - the same
+      division case 1b now follows.</li>
+  <li><strong>The keyless half of the same refusal already pins the rule&rsquo;s code.</strong>
+      <code>test/spawn-line-dry-run.test.js:313</code>: <code>cut.error.code === "implementation-at-root"</code>, &ldquo;the keyless
+      cut carries the refusal&rsquo;s own code&rdquo;. The row-carrying half disagreeing was an accident of which path the refusal
+      took, not a decision.</li>
+  <li><strong>The form suite asserts the code on the thrown error</strong> for every refusal it drives through
+      <code>startSpawn</code> <span class="cite">test/spawn-forms-suite.test.js:257, :264</span>, and row 13 (implementation at the
+      root) pins the code on the receipt <span class="cite">:421</span>.</li>
+  <li><strong>The code is load-bearing.</strong> <code>lib/assistant/spawn-remedy.js:141</code> keys the two remedies -
+      <code>SPAWN FROM &lt;turnover&gt; KIND implementation</code> or <code>KIND turnover</code> - on
+      <code>case "implementation-at-root"</code>. A thrown <code>spawn-failed</code> would lose the rewritten line the reader is
+      meant to be able to paste. <code>docs/tree-kinds.md:112</code> documents the code as the panel&rsquo;s name for the refusal.</li>
+</ul>
+
+<h2>History: how the case went stale</h2>
+<table>
+  <tr><th>when</th><th>commit</th><th>what it did</th></tr>
+  <tr><td>2026-12-01</td><td><code>8ca0c35e</code></td>
+      <td>Wrote case 1b. At that commit a root refusal reached the row as a <em>failed job record</em>: <code>makeWorktree</code>
+      refused, <code>jobs.create</code> answered <code>status: failed</code> with no run id, and <code>cutForRow</code> step 7
+      threw <code>spawn-failed</code> over a receipt that still carried <code>implementation-at-root</code>. Every assertion in
+      the case was true of that shape.</td></tr>
+  <tr><td>2026-12-08</td><td><code>3cd3ecbc</code></td>
+      <td>Queue row 1053, &ldquo;planCut is asked by the spawner before jobs.create, so a root refusal leaves no failed job record&rdquo;.
+      Case 1b&rsquo;s subject changed under it; the case was not in that commit&rsquo;s file list and stayed as written. Every
+      later row that touched refusals (1038 for the kind mismatch, 1101 for <code>kind-tree</code>) moved the same way - a
+      refusal carries its own code - so the stale line was the only one facing backwards.</td></tr>
+</table>
+
+<h2>What was changed, and only in that case</h2>
+<table>
+  <tr><th>line</th><th>was</th><th>now</th><th>why</th></tr>
+  <tr><td><code>test/cut-refusal.test.js:176</code></td>
+      <td><code>e.code === "spawn-failed"</code></td>
+      <td><code>e.code === "implementation-at-root"</code></td>
+      <td>the rule&rsquo;s own code, as the receipt, the keyless cut, the form suite and the remedy lookup already require.</td></tr>
+  <tr><td><code>:182</code></td>
+      <td><code>e.message.startsWith(REFUSED_PREFIX)</code></td>
+      <td><code>doesNotMatch(e.message, /could not create a worktree/)</code> plus the existing <code>/cannot stand at the repository root/</code></td>
+      <td>a refusal <code>spawnSpecPrep</code> makes is thrown through <code>refusedLine</code> and carries the prefix; one the
+      spawner makes travels as <code>lib/branch-kind.js</code> wrote it and is marked by <code>journalled</code> and the
+      <code>spawn-refused</code> journal line. The marker is asserted on the receipt at <code>:190</code>, which is unchanged. The
+      case keeps its teeth against the one failure it exists to stop: a refusal that reads as a filesystem fault.</td></tr>
+  <tr><td><code>:195</code></td>
+      <td><code>reason</code> matches <code>/nothing was cut, so there was nothing to roll back/</code></td>
+      <td><code>reason</code> doesNotMatch <code>/roll(ed)? back/</code>, and names the rule&rsquo;s sentence</td>
+      <td>that tail was step 7&rsquo;s rollback story, written to talk a reader out of a tree that never existed. With the refusal
+      thrown before a job there is no rollback story at all, which is what the case&rsquo;s own name says.</td></tr>
+</table>
+<p>The other six cases in <code>cut-refusal.test.js</code> and all seven in <code>spawn-kind.test.js</code> were not touched. No
+implementation file changed.</p>
+
+<h2>Verification</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>node --test test/cut-refusal.test.js test/spawn-kind.test.js</code></td>
+      <td class="ok">tests 14, pass 14, fail 0 &nbsp;(cut-refusal 7, spawn-kind 7)</td></tr>
+  <tr><td><code>npm run test:changed -- --list</code></td>
+      <td>the only changed file is <code>test/cut-refusal.test.js</code>; no test names or imports it, which is a sentence, not a pass</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td>
+      <td class="ok">101 checks, 0 failed</td></tr>
+</table>
+
+<p class="cite">Sources are read at base <code>83ae7ef</code> on branch <code>20261216_0338_KEY-741984_panelCutRefusalRootCase</code>.
+Citations are <code>file:line</code> at that base, after this change.</p>
+
+</body>
+</html>
