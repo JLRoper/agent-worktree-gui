@@ -58,12 +58,26 @@ test("the turn head draws the chip between the origin note and the inline prompt
   // this test used to hold, and it went red when 6100cf45 put the gateway-profile chip in the same run of chips: the
   // claim the reader needs is the ORDER - the origin note, then "new session", then the request itself - not that no
   // other chip can ever stand between them. So the order is what is asserted, and each name must still be in the head.
+  //
+  // THE TURN'S OWN TEXT IS READ AS THE SHAPE THE HEAD EMITS (queue row 1129). This test was red on main for a needle
+  // that said `<span class="turn-text">`, because public/turns.js has carried the figures' tooltip on that span since
+  // before the row: the bare-span needle could not match a span that now opens with a conditional attribute. Two
+  // facts are pinned separately, so either one going missing fails and neither is a near enough - the title, which
+  // must be the figures' and must be guarded by tokensTitle so that a turn with no figures draws no empty title; and
+  // the text, which is the label and the state and nothing else. A match on `class="turn-text"` alone would pass with
+  // both gone, which is the loosening this assertion avoids.
+  const span = /<span class="turn-text"([^>]*)>([^<]*)<\/span>/.exec(turns);
+  assert.ok(span, "the turn head carries the turn's own text in a .turn-text span");
+  const [, attrs, text] = span;
+  assert.match(attrs, /title="\$\{esc\(tokensTitle\)\}"/, "the span carries the figures' tooltip as its title");
+  assert.match(attrs, /\$\{tokensTitle \?/, "and only when the turn has figures - never an empty title on every turn");
+  assert.equal(text, "${esc(label)} · ${esc(state_)}", "the span carries the turn's label and state, escaped");
   const at = (needle) => {
     const i = turns.indexOf(needle);
     assert.ok(i > 0, `the turn head carries ${needle}`);
     return i;
   };
-  const head = at('<span class="turn-text">${esc(label)} · ${esc(state_)}</span>');
+  const head = span.index;
   const origin = at("${originHtml(turn)}");
   const replaced = at("${sessionReplacedHtml(turn)}");
   const prompt = at("${inlinePrompt(turn, inline)}");
