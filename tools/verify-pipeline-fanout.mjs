@@ -32,6 +32,7 @@ import { parseBundle } from "../lib/pipeline-bundle.js";
 import { aggregateMessage, aggregateRecord } from "../lib/pipeline-fanout.js";
 import { DRIVE_FAULTS, driveTaskPipelines, renderDecision } from "../lib/task-pipeline-drive.js";
 import { settleStageRun } from "../lib/task-pipeline.js";
+import { fixtureGitArgs } from "./panel-testkit.mjs";
 
 const CLOCK = "2026-11-05T16:00:00.000Z";
 const LATER = "2026-11-05T16:20:00.000Z";
@@ -56,7 +57,11 @@ function is(name, actual, expected) {
 const tmp = mkdtempSync(path.join(os.tmpdir(), "wtgui-fanout-e2e-"));
 const repo = path.join(tmp, "throwaway");
 
-const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
+// A fixture repo's git is a git nobody configured (row 1145): the host carries a GLOBAL ignore file that lists
+// `reports/`, and this harness commits `reports/S1.md` in every lane. `fixtureGitArgs()` points the throwaway repo's
+// git at one empty excludes file, so the host's rules reach no fixture and the same run means the same thing here and
+// on a machine with no global ignore at all.
+const git = (cwd, args) => execFileSync("git", [...fixtureGitArgs(), ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 const write = (file, body) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -149,8 +154,12 @@ try {
   // The PANEL'S OWN LANE CUT: a stage declares how its work lands, and a fan-out lane is local-only (rule 5), so the
   // cut carries `remoteWrite: "local"` exactly as `Jobs.create` passes `opts.remoteWrite` from the driver's start. Without
   // it the cut is a plain implementation cut standing at the repository root, which the root guard refuses - correctly,
-  // because a tree that lands nothing is not landing work.
-  const cutA = await jobs.makeWorktree(repo, first.ensureTree[0].prompt, { project: "throwaway", from: first.ensureTree[0].base, remoteWrite: "local" });
+  // because a tree that lands nothing is not landing work. `stageCut: true` is the same thing the panel's own
+  // `Assistant.cutPipelineTree` passes: a stage's tree is the pipeline's workspace, not a person's SPAWN, so it records
+  // no KIND and asks no kind question - and it must not, because the FIRST lane of a fan-out that starts at a pipeline
+  // has no base to pin to (its cut supplies the block's base, asserted above), and reading that as a plain SPAWN
+  // refused it with `kind-missing` (row 1147).
+  const cutA = await jobs.makeWorktree(repo, first.ensureTree[0].prompt, { project: "throwaway", from: first.ensureTree[0].base, remoteWrite: "local", stageCut: true });
   laneA = cutA.path;
   base = cutA.startSha || base;
   ok("lane S1 is a worktree of its own, apart from the checkout", laneA !== repo && existsSync(laneA), laneA);
@@ -178,7 +187,7 @@ try {
   const askedB = drive([second]).ensureTree;
   is("the request carries the ONE base", askedB.map((r) => [r.stage, r.role, r.base]), [["S2", "lane", base]]);
 
-  const cutB = await jobs.makeWorktree(repo, askedB[0].prompt, { project: "throwaway", from: askedB[0].base });
+  const cutB = await jobs.makeWorktree(repo, askedB[0].prompt, { project: "throwaway", from: askedB[0].base, stageCut: true });
   laneB = cutB.path;
   ok("lane S2 is a third directory, not the checkout and not lane A", ![repo, laneA].includes(laneB) && existsSync(laneB), laneB);
   is("lane S2's tree starts at the block's base", cutB.startSha || git(laneB, ["rev-parse", "HEAD"]), base);
@@ -203,7 +212,7 @@ try {
   is("and is cut at the same base", settledB.ensureTree[0].base, base);
 
   // ---- 4. the aggregate: one tree, ONE commit, byte-identical reports --------------------------------------
-  const cutJoin = await jobs.makeWorktree(repo, settledB.ensureTree[0].prompt, { project: "throwaway", from: settledB.ensureTree[0].base });
+  const cutJoin = await jobs.makeWorktree(repo, settledB.ensureTree[0].prompt, { project: "throwaway", from: settledB.ensureTree[0].base, stageCut: true });
   aggregate = cutJoin.path;
   const branches = settledB.ensureTree[0].branches;
   const message = aggregateMessage({ id: pipeline.id }, { join: "S3" }, branches, base);
@@ -288,11 +297,11 @@ try {
   git(conflictRepo, ["add", "."]);
   git(conflictRepo, ["commit", "-qm", "base"]);
   const cbase = git(conflictRepo, ["rev-parse", "HEAD"]);
-  const one = await jobs.makeWorktree(conflictRepo, "write the shared report from A", { project: "throwaway", from: cbase });
-  const two = await jobs.makeWorktree(conflictRepo, "write the shared report from B", { project: "throwaway", from: cbase });
+  const one = await jobs.makeWorktree(conflictRepo, "write the shared report from A", { project: "throwaway", from: cbase, stageCut: true });
+  const two = await jobs.makeWorktree(conflictRepo, "write the shared report from B", { project: "throwaway", from: cbase, stageCut: true });
   const cone = worker(one.path, "reports/shared.md", "# one\n");
   const ctwo = worker(two.path, "reports/shared.md", "# two\n");
-  const cagg = await jobs.makeWorktree(conflictRepo, "aggregate the shared reports", { project: "throwaway", from: cbase });
+  const cagg = await jobs.makeWorktree(conflictRepo, "aggregate the shared reports", { project: "throwaway", from: cbase, stageCut: true });
   const head = git(cagg.path, ["rev-parse", "HEAD"]);
   const clash = aggregateBranches({
     tree: cagg.path,

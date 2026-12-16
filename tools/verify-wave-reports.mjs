@@ -140,7 +140,19 @@ try {
   const initiativeId = made.json?.initiative?.id;
   ok("the initiative has an id", Boolean(initiativeId), String(initiativeId || ""));
 
-  const assistant = (await GET("/api/state")).json?.assistant?.assistants?.[0];
+  // THE PANEL'S SEEDED ASSISTANT, read only once the FULL state answers. `/api/state` is deliberately two reads under
+  // one path: until the boot's first pass finishes it answers the BOARD frame (projects, rows, settings, tree list,
+  // hosts) and NO assistant pane - routes/state.js `fullReady` - and the worktree above appears in that board frame.
+  // So a read here can land mid-boot and find `assistant` empty while the panel HAS seeded one (the boot log says
+  // `assistant: seeded ... with Assistant #1`). Waiting for the assistant rather than reading once is what measures
+  // the product's own shape instead of the order two writes happened to finish in (row 1147).
+  const full = await waitForState(
+    base,
+    (s) => Boolean(s.assistant?.assistants?.[0]?.id),
+    "the panel's seeded assistant is in the full state read",
+    { timeout: 120_000 },
+  );
+  const assistant = full.assistant.assistants[0];
   ok("the panel seeded an assistant", Boolean(assistant?.id), String(assistant?.id || ""));
   const added = await post(base, "/api/assistant/queue", { body: { assistantId: assistant.id, action: "add", title: "the reports row", worktree: tree, project: "reports-gate" } });
   check("the task is filed", added.status, 200);

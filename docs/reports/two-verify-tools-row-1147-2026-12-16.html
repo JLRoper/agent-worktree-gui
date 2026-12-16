@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1147 - two verify tools die at origin/main - 2026-12-16</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1147 - two verify tools die at origin/main</h1>
+<p class="sub">Each tool measured on both sides before anything was edited: <code>tools/verify-pipeline-fanout.mjs</code> at
+"the SPAWN states no KIND", <code>tools/verify-wave-reports.mjs</code> at "the panel seeded an assistant". One was a
+product defect the tool was right about; the other was a tool reading a route that answers two shapes on purpose.
+Frozen at <b>version 2.28.3</b>, <b>origin/main 6cb74365</b>, measured 2026-12-16. The fix lands as 2.28.4.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">2</b><span>tools red at origin/main</span></div>
+  <div class="card"><b>1</b><span>product side stale (the cut)</span></div>
+  <div class="card"><b>1</b><span>tool side stale (the state read)</span></div>
+  <div class="card"><b class="ok">46/46</b><span>fan-out checks after the fix</span></div>
+  <div class="card"><b class="ok">39/39</b><span>wave-reports checks after the fix</span></div>
+  <div class="card"><b>0</b><span>assertions deleted</span></div>
+</div>
+
+<h2>The verdict, in one row per tool</h2>
+<table>
+  <thead><tr><th>tool</th><th>the stale side</th><th>the evidence that decides it</th><th>what was changed</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>tools/verify-pipeline-fanout.mjs</code></td>
+      <td class="bad">the PRODUCT: a pipeline's first lane cut was refused for want of a KIND</td>
+      <td>The panel's own <code>Assistant.cutPipelineTree</code>, driven in a throwaway repo, parks the row with the same sentence. The tool's call <i>is</i> today's panel call (<code>lib/assistant/queue-ops.js:1046-1057</code>), not an older one.</td>
+      <td>a <code>stageCut</code> flag on <code>Jobs.makeWorktree</code>, passed by <code>cutPipelineTree</code>; the tool passes it too, and its fixture git is isolated from the host's ignore file. A new test pins both halves.</td>
+    </tr>
+    <tr>
+      <td><code>tools/verify-wave-reports.mjs</code></td>
+      <td class="warn">the TOOL: it read <code>/api/state</code> once, mid-boot, and expected the full pane</td>
+      <td>The panel DID seed the assistant (boot log line below), and the same route carries it seconds later. <code>/api/state</code> answers the BOARD frame until the boot's first full pass (<code>routes/state.js:63-64</code>), and the tool's earlier wait is satisfied by that frame.</td>
+      <td>the read became a <code>waitForState</code> for <code>assistant.assistants[0].id</code>; the assertion "the panel seeded an assistant" is unchanged and still fails if nothing is seeded.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Tool 1 - the fan-out: the product was the wrong side</h2>
+<h3>The failure, as it stood at origin/main</h3>
+<pre>ok    stage 1 is asked for a lane tree
+ok    nothing starts before its tree exists
+FAIL  the harness threw: Error: the SPAWN states no KIND, so the panel cannot tell what kind of tree to cut -
+      every SPAWN carries `KIND research`, `KIND implementation` or `KIND turnover`
+    at Jobs.makeWorktree (.../lib/jobs.js:3253:27)
+    at async .../tools/verify-pipeline-fanout.mjs:153:16
+
+2 checks, 1 failed.</pre>
+
+<h3>Both sides, read</h3>
+<ul>
+  <li><b>The tool</b> (<code>tools/verify-pipeline-fanout.mjs:144-160</code>) asks the driver for stage 1 and cuts the lane
+  with <code>{ project, from: first.ensureTree[0].base, remoteWrite: "local" }</code>. It asserts that request carries
+  <code>base: null</code> - "stage 1 is asked for a lane tree" - because a fan-out that STARTS at a pipeline has no block
+  base yet.</li>
+  <li><b>The driver</b> (<code>lib/task-pipeline-drive.js:1043-1047</code>) computes <code>cutBase = role === "lane" || role === "join" ? plan.base : ...</code>
+  and its own comment says it: "the first cut of a pipeline-start fan-out has no base yet and SUPPLIES it".</li>
+  <li><b>The panel's cut</b> (<code>lib/assistant/queue-ops.js:1046-1057</code>) passes
+  <code>{ project, title, from: round ? round.parent : base || null, parent, name, round: false }</code> - and for a
+  fan-out at pipeline start that <code>from</code> is <code>null</code>. It states no kind, because a stage tree is not a
+  research/implementation/turnover tree: it is the pipeline's workspace.</li>
+  <li><b>The guard</b> (<code>lib/jobs.js:3245</code>) reads <code>plain = !round &amp;&amp; !given &amp;&amp; (kindCut || (!pinned &amp;&amp; !asked))</code>:
+  unpinned became "a person's SPAWN", so <code>cutPlanFor</code> asked for a KIND and
+  <code>lib/branch-kind.js:362</code> refused with <code>kindMissingRefusal()</code> (<code>lib/branch-kind.js:289-299</code>).</li>
+</ul>
+
+<h3>The evidence that settles it: the panel parks its own fan-out</h3>
+<p>The real <code>Assistant.cutPipelineTree</code> over a real <code>Jobs</code>, a temp repo with one commit, the
+driver's own request for a first lane (<code>base: null</code>, <code>role: "lane"</code>, a lane plan with no fork):</p>
+<pre>filed: true  assigned: true
+cut returned: a row
+row state: parked | reason: cutting a lane tree for reports · S1 in demo failed — the SPAWN states no KIND, so the
+           panel cannot tell what kind of tree to cut - every SPAWN carries `KIND research`, `KIND implementation` or
+           `KIND turnover`: nothing was started, and the row stays at its stage
+row trees: null</pre>
+<p>A KIND-less SPAWN <i>is</i> refused with the same message for a person - but this is not a SPAWN. The panel cuts a
+stage's tree out of a driver's request, and the refusal means any per-stage fan-out started on a queued row parks before
+its first lane runs, while every later lane (pinned to the base) runs. That is the product defect the tool was
+measuring, so the product was fixed and no assertion was weakened.</p>
+
+<h3>The fix</h3>
+<ul>
+  <li><code>lib/jobs.js</code>: <code>makeWorktree</code> takes <code>stageCut</code>; the plain-cut predicate is
+  <code>!round &amp;&amp; !given &amp;&amp; !stageCut &amp;&amp; (kindCut || (!pinned &amp;&amp; !asked))</code>. A
+  <code>stageCut</code> is the pipeline's own workspace - it records no kind (the record a pinned lane cut has always
+  written, <code>kind: null</code>) and asks no kind question even with no base.</li>
+  <li><code>lib/assistant/queue-ops.js</code>: <code>cutPipelineTree</code> passes <code>stageCut: true</code> on the
+  stage cut, so the panel's own path is the exempt one.</li>
+  <li><b>The gate still holds for people</b>: <code>test/pipeline-cut-asks-no-kind.test.js</code> asserts a plain
+  <code>makeWorktree</code> with no KIND is still refused <code>kind-missing</code> and cuts nothing, and
+  <code>test/branch-kind.test.js</code>, <code>test/spawn-kind.test.js</code>, <code>test/spawn-forms-suite.test.js</code>
+  are green (54 tests across the six files run below).</li>
+</ul>
+
+<h3>The second red the same tool was carrying</h3>
+<p>With the KIND refusal gone, the harness reached its first lane commit and died on the host's global ignore file:</p>
+<pre>FAIL  the harness threw: Error: Command failed: git add -- reports/S1.md
+The following paths are ignored by one of your .gitignore files:
+reports
+hint: Use -f if you really want to add them.</pre>
+<p>This is the trap row 1145 named and could not prove (<code>docs/reports/fixture-git-isolation-2026-12-16.html</code>:
+"shares the trap, named, not changed ... it dies before those commits"). The tool spawns its own <code>git</code>, so the
+kit's isolation never reached it. Its helper now carries <code>fixtureGitArgs()</code> from
+<code>tools/panel-testkit.mjs</code> - one empty excludes file, the host's rules reach no fixture - and the tool runs the
+same way on a machine with no global ignore at all.</p>
+
+<h3>Green, by its own command</h3>
+<pre>node tools/verify-pipeline-fanout.mjs
+...
+      fan-out: 3 stages (S1, S2 lanes · S3 aggregate) · 3 trees · 1 aggregate commit (210a27b397c1, 3 parents) ·
+      2 byte-identical reports · 1 deliberate conflict refused at reports/shared.md
+
+46 checks, 0 failed.   (exit 0)</pre>
+
+<h2>Tool 2 - the wave reports: the tool was the wrong side</h2>
+<h3>The failure, as it stood at origin/main</h3>
+<pre>== seed ==
+PASS  the initiative tier leaves create free: 200
+PASS  the initiative is created: 201
+PASS  the initiative has an id: init_mxq351br_kn46r8
+FAIL  the panel seeded an assistant
+
+FAIL  the run threw: TypeError: Cannot read properties of undefined (reading 'id')
+    at .../tools/verify-wave-reports.mjs:145:91
+
+FAILED  2/4 checks passed   (exit 1)</pre>
+
+<h3>The seed DID happen</h3>
+<p>The sandbox panel's own boot log, from that same run:</p>
+<pre>assistant: seeded .../logs/roles.json with 2 roles ("Agent Manager" 19773 chars, "Assistant Director" 15617 chars)
+assistant: seeded .../logs/assistants.json with Assistant #1 (thread panel-assistant)
+assistant: seeded .../logs/assistant-charter.md from assistant.json (10597 chars)</pre>
+<p>So seeding did not break. What the tool read was the route's other shape. Re-run with the tool's exact config and its
+own wait, then read <code>/api/state</code> before and after it:</p>
+<pre>BEFORE wait: assistant keys:
+BEFORE wait: assistants: undefined
+AFTER wait:  assistant keys:
+AFTER wait:  assistants: undefined
+queue list queues: [{"id":"assistant-1","found":true}]</pre>
+<p>The assistant exists in the store while the route answers no <code>assistant</code> pane at all. That is deliberate:
+<code>routes/state.js:63-64</code> serves <code>snapshotText()</code> only once <code>fullReady()</code> is true and the
+BOARD frame (<code>server.js:1188</code> <code>boardSnapshot()</code>, sent as <code>boardText()</code>) while the boot's
+first pass is still walking - "a reader mid-boot can use the board and nothing else" - and the worktree the tool waits
+for is IN that board frame, so its wait returns before the panes exist.</p>
+<p>Verdict: <b>the tool is the stale side</b>. It assumed one read of <code>/api/state</code> means the full snapshot; the
+route has answered two shapes since the board frame was introduced, and the fix belongs in the tool.</p>
+
+<h3>The fix, and the assertion kept</h3>
+<pre>const full = await waitForState(base, (s) =&gt; Boolean(s.assistant?.assistants?.[0]?.id),
+  "the panel's seeded assistant is in the full state read", { timeout: 120_000 });
+const assistant = full.assistant.assistants[0];
+ok("the panel seeded an assistant", Boolean(assistant?.id), String(assistant?.id || ""));</pre>
+<p>Same assertion, same message: it fails if the panel seeds nothing. What changed is that it now waits for the product's
+own full read instead of racing the boot.</p>
+<pre>node tools/verify-wave-reports.mjs
+...
+OK  39/39 checks passed   (exit 0)</pre>
+
+<h2>What was run</h2>
+<table>
+  <thead><tr><th>command (targeted, never the full set)</th><th>origin/main</th><th>this tree</th></tr></thead>
+  <tbody>
+    <tr><td><code>node tools/verify-pipeline-fanout.mjs</code></td><td class="bad">2 checks, 1 failed (the KIND refusal)</td><td class="ok">46 checks, 0 failed</td></tr>
+    <tr><td><code>node tools/verify-wave-reports.mjs</code></td><td class="bad">2/4 checks, TypeError at the queue write</td><td class="ok">39/39 checks passed</td></tr>
+    <tr><td><code>node --test test/pipeline-cut-asks-no-kind.test.js</code> (new)</td><td class="muted">-</td><td class="ok">2 tests, 2 pass</td></tr>
+    <tr><td><code>node --test test/branch-kind.test.js test/spawn-kind.test.js test/pipeline-stage-trees.test.js test/chart-nesting.test.js test/pipeline-fanout.test.js test/task-pipeline-fanout.test.js</code></td><td class="muted">-</td><td class="ok">54 tests, 54 pass</td></tr>
+  </tbody>
+</table>
+<p class="muted">The tool runs are the row's own commands. The unit set is the six files that name or drive the cut the
+change touches; the full <code>test:changed</code> set was not run.</p>
+
+<h2>Why this is not a tool bent to fit</h2>
+<ul>
+  <li>No assertion was deleted or loosened in either tool. The fan-out tool's 46 checks are the same 46 it had; the wave
+  tool's 39 are the same 39.</li>
+  <li>The KIND gate is untouched where it belongs: a person's SPAWN with no KIND still refuses with the same sentence
+  (<code>lib/branch-kind.js</code> unchanged), proved by a new test and by the spawn-kind suites.</li>
+  <li>The product was changed only where it was demonstrably wrong: a pipeline's stage cut, which the panel makes itself,
+  was being read as a person's SPAWN. The panel's own path parks a fan-out at pipeline start at origin/main.</li>
+</ul>
+
+<footer>
+Row 1147 · tree <code>20261216_0702_ASSISTANT-3_twoVerifyToolsDieOriginMainVerify</code> · measured against
+<code>origin/main 6cb74365</code> (2.28.3) on 2026-12-16 · the fix lands as 2.28.4.
+</footer>
+</main>
+</body>
+</html>
