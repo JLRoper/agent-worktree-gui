@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1127 - the build-http cache case no longer depends on who else writes the checkout</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1127: the build-http cache case no longer depends on who else writes the checkout</h1>
+<p class="sub">Measured on agent-worktree-gui <b>2.27.4</b>. The finding came from row 1122's landing worker (PR #1258), which saw one red in a 63 file batch and four green in the same file alone.</p>
+
+<div class="cards">
+  <div class="card"><b>1 of 4</b><span>cases red in the batch, 0 of 4 alone</span></div>
+  <div class="card"><b>0</b><span>writes to the real package.json found in a 39 file batch</span></div>
+  <div class="card"><b>2</b><span>mechanisms measured, both pinned</span></div>
+  <div class="card"><b>39 files</b><span>batch, green on this file twice</span></div>
+</div>
+
+<h2>1. What was reported</h2>
+<p>The row and the comment on PR #1258 both say the same thing: <code>npm run test:changed</code> was 63 files with exactly one failure, the case at <code>test/build-http.test.js:99</code> named "an asset under the current version is cached hard; any other URL is no-store", which <i>saw <code>no-store</code> where it expects <code>immutable</code></i>. The same file passed 4 of 4 alone, twice. The row's thesis was that a neighbour test writes <code>package.json</code> mid batch, because <code>server.js</code> reads the version once at boot while <code>/api/build</code> re-reads it per request.</p>
+
+<h2>2. What the wire actually does</h2>
+<p>A probe booted the real server through <code>tools/panel-testkit.mjs</code> and moved one file at a time. Two independent mechanisms exist, and only the second one is about <code>package.json</code>.</p>
+
+<h3>Mechanism A: the asset answer follows the bytes, not the manifest</h3>
+<p><code>lib/http/static.js:117</code> answers <code>immutable</code> only when the URL's <code>?v=</code> equals the held build version <b>and</b> the file's mtime and size still match the stamp the held bundle took (<code>lib/http/static.js:57-62</code>). The bundle watcher debounces, so a write under <code>public/</code> leaves one or more answers at <code>no-store</code> until it re-reads.</p>
+<table>
+  <tr><th>step</th><th>what moved</th><th>answer on <code>/app.js?v=&lt;version&gt;</code></th></tr>
+  <tr><td>boot</td><td>nothing</td><td class="ok">public, max-age=31536000, immutable</td></tr>
+  <tr><td>public/app.js rewritten with its own bytes</td><td>mtime only, content identical</td><td class="bad">no-store</td></tr>
+  <tr><td>after the watcher settles (400 ms)</td><td>stamps re-read</td><td class="ok">immutable again, version unchanged</td></tr>
+</table>
+<p>That is the reported red: nothing about <code>package.json</code> is needed to produce it, and the panel is right to answer <code>no-store</code> while it cannot prove the bytes. The test was asserting a steady state against whatever else was writing <code>public/</code> in the same batch.</p>
+
+<h3>Mechanism B: the manifest is read twice, on purpose</h3>
+<p><code>server.js:339</code> reads the release once at boot; <code>server.js:344</code> re-reads it on every request. A write after the boot moves only the second number:</p>
+<pre>boot: version=e236e1ed6170 semver=2.27.3 restart={semver:"2.27.3", version:"e236e1ed6170"}
+after package.json says 9.9.9-probe:
+  /api/build  semver=2.27.3  restart.semver=9.9.9-probe
+  shell meta panel-version=2.27.3
+second read  semver=2.27.3  restart.semver=9.9.9-probe</pre>
+
+<div class="note warnbox">
+<b>Correction to the row's thesis.</b> No test in this suite writes the checkout's real <code>package.json</code>. A watcher on the file ran across the whole 39 file batch and logged no change. What does write into the real tree is <code>test/static-page-roots.test.js:104-112</code>, which creates and removes a copy under the real <code>public/docs/</code> to prove that a stale copy cannot shadow the source. That fires the bundle watcher, and any write there (or any write a neighbour makes to a bundle file) is mechanism A.
+</div>
+
+<h2>3. The fix: pin both, in the fixture</h2>
+<p>Nothing in <code>server.js</code> changed. The two reads are the design, and the file now proves them instead of racing them. All citations are <code>test/build-http.test.js</code> at this version.</p>
+<table>
+  <tr><th>fixture piece</th><th>lines</th><th>what it pins</th></tr>
+  <tr><td><code>bootPin</code></td><td class="n">31-58, 121-131</td><td>the manifest read on both sides of <code>boot()</code>. Test 1 asserts the exact release only while the file can witness it (still carrying that number); otherwise it proves the design's own guarantee, that the boot value does not move between two answers.</td></tr>
+  <tr><td><code>pinnedBuild()</code></td><td class="n">64-76, 194-219</td><td>one <code>/api/build</code> answer plus the manifest read before and after it, as one pair. A write inside the pair re-takes it, up to four tries. Every <code>restart</code> and <code>since=</code> assertion reads a settled pair, so a neighbour's write costs a retry instead of a red.</td></tr>
+  <tr><td><code>cachedHard()</code></td><td class="n">78-93, 166-180</td><td>the immutable answer taken over a short settle, re-reading <code>/api/build</code> per attempt. A panel that never caches an asset answers <code>no-store</code> on every attempt and is still red; a write under <code>public/</code> costs one request.</td></tr>
+</table>
+
+<h2>4. Fails first, on the same injected write</h2>
+<p>Each pair below is the same file with one injected line, run against <code>HEAD~1</code>'s fixture and against this one.</p>
+<table>
+  <tr><th>injected write</th><th>HEAD~1 fixture</th><th>this fixture</th></tr>
+  <tr><td><code>public/app.js</code> rewritten with its own bytes, immediately before the immutable assertion</td><td class="bad">red: actual 'no-store', expected 'public, max-age=31536000, immutable' (case 28.7 ms, 3 pass 1 fail)</td><td class="ok">green: 4 of 4, case 269.5 ms (one retry)</td></tr>
+  <tr><td><code>package.json</code> version moved to 9.9.9-probe after the boot, before the semver assertion</td><td class="bad">red: actual '2.27.3', expected '9.9.9-probe' (3 pass 1 fail)</td><td class="ok">green: 4 of 4</td></tr>
+</table>
+<p>Green alone, twice: 4 of 4 pass, 0 fail, both runs (1008 ms and 1.0 s).</p>
+
+<h2>5. The batch</h2>
+<p><code>npm run test:changed</code> selects 39 files for this diff (2 changed files, every one selected by name on <code>package.json</code>), one run at 8 files at a time.</p>
+<table>
+  <tr><th>run</th><th>suite</th><th>this file</th><th>immutable case</th><th>other reds</th></tr>
+  <tr><td>1</td><td class="n">323 tests, 321 pass, 1 fail, 1 cancelled, 341.9 s</td><td class="ok">4 of 4 green</td><td class="n">163.2 ms (one retry, a real write absorbed)</td><td><code>test/harness.test.js:96</code> and a <code>land-pr-repo</code> timeout, both below</td></tr>
+  <tr><td>2</td><td class="n">323 tests, 322 pass, 1 fail, 0 cancelled, 318.8 s</td><td class="ok">4 of 4 green</td><td class="n">234.7 ms (one retry, a real write absorbed)</td><td><code>test/harness.test.js:96</code> only</td></tr>
+</table>
+<p>The case that filed this row is green in both batch runs and in both runs alone. The other red is the unwired verify tool named in section 6, which is red on main and untouched here.</p>
+
+<h2>6. Red in that batch, and not from this change</h2>
+<ul>
+  <li><code>test/harness.test.js:96</code> fails on main as it stands: <i>tools/verify-clarify-expired-card.mjs says LIVE GATE but no package.json script runs it</i>. The tool arrived with the clarify fix (<span class="sha">7aee8d04</span>) and no <code>verify:</code> script was added. Neither <code>tools/</code> nor the scripts block is touched by this change.</li>
+  <li><code>test/land-pr-repo.test.js:585</code> times out at 180 s on this host under a batch load; the file's own cases took 163 s and 169 s in the same run, and it failed the same way on a clean tree before any edit here.</li>
+</ul>
+
+<h2>7. Freeze</h2>
+<p>This page measured <b>2.27.4</b> at <span class="sha">f81b7050</span> on top of main <span class="sha">77b3106b</span> (<code>docs: render the changelog - 1082 releases</code>, release 2.27.3). A later main is a new report, never an edit to this one.</p>
+
+<footer>Row 1127, agent-worktree-gui. Evidence gathered with <code>node --test</code>, <code>tools/panel-testkit.mjs</code> boots and one instrumented probe; every figure above is copied from a run, not estimated.</footer>
+</main>
+</body>
+</html>
