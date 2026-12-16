@@ -17,11 +17,11 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ## v2.28.3 — 2026-12-16 · 2 commits
 
-[`fd8d81e`](https://github.com/JLRoper/agent-worktree-gui/commit/fd8d81e31be92003ec11aea52d8a8ceb83e627a3) · [compare v2.28.2...v2.28.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.28.2...v2.28.3)
+[`2e0331e`](https://github.com/JLRoper/agent-worktree-gui/commit/2e0331e660708b44601e5da15d4f4c3f187d3e55) · [compare v2.28.2...v2.28.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.28.2...v2.28.3)
 
 ### Fixed
 
-- fix(tests): a fixture's git is a git nobody configured (row 1145) ([`fd8d81e`](https://github.com/JLRoper/agent-worktree-gui/commit/fd8d81e31be92003ec11aea52d8a8ceb83e627a3))
+- fix(tests): a fixture's git is a git nobody configured (row 1145) ([`2e0331e`](https://github.com/JLRoper/agent-worktree-gui/commit/2e0331e660708b44601e5da15d4f4c3f187d3e55))
 
 ### Docs & tests
 
