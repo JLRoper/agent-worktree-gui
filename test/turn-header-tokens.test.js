@@ -1,15 +1,16 @@
-// WHAT THE TURN HEAD SAYS ABOUT SIZE: the context the turn ADDED, then one parenthesis carrying the session size the
-// turn ENDED at and the tool calls it made.
+// WHAT THE TURN HEAD SAYS ABOUT SIZE: the session size the turn ENDED at, then the context the turn ADDED, then one
+// parenthesis carrying the tool calls it made.
 //
 // The head read "turn 64 · done · 43s · 1.97M tok", then (queue row 1099) two figures under arrows - input and output,
 // which are the SUM of every model call's whole prompt in the turn. A seven-call turn at ~149k a call read ~1M while
 // the session's own context counter moved about 100k, because every call re-reads the transcript and 95 to 99.8% of
 // that read is served from the prompt cache (gateway lines `in=110347 cache=105856/110347` and `in=335087
-// cache=334464/335087`). Queue row 1104 drew `delta/window`, and queue row 1121 is the reader's own ask on the back of
-// a screenshot: the window says how big the ceiling is and nothing about the turn, so the "/1.05M" leaves the head and
-// a parenthesis takes its place - the session size the turn ENDED at, then the tool calls it made:
+// cache=334464/335087`). Queue row 1104 drew `delta/window`, and queue row 1121 put the session size the turn ended
+// at and its tool-call count in a parenthesis where the window had been. Queue row 1126 is the reader's own ask on the
+// back of another screenshot: he says the figure aloud as the session size FIRST, then the turn's own growth, then
+// the calls, so "+5.48k (312k tok, 27 calls)" became:
 //
-//   turn 7 · done · 1m02s · +5.48k (312k tok, 27 calls)
+//   turn 7 · done · 1m02s · 312k tok +5.48k (27 calls)
 //
 // The size is `contextGrowth.last`, the prompt of the turn's LAST model call: the turn's OWN recorded figure, never a
 // live read of the running session (a live read would put today's size on every row, which is the reader's own
@@ -17,20 +18,22 @@
 // NOT `contextGrowth.calls`, which is MODEL calls and the hover's own span sentence.
 //
 // The cases:
-//   1. the line draws the growth, then the ending size and the tool-call count in one parenthesis, and carries no
-//      arrow and no model window of its own;
-//   2. a turn with no count draws the size alone; a turn with neither draws no parenthesis and no empty brackets; a
-//      turn with no delta at all draws nothing (a wrong figure is worse than none);
-//   3. a compacting turn draws the fall with its minus (never clamped to zero), and its closing size is its own;
+//   1. the line draws the ending size, then the signed growth, then the tool-call count alone in one parenthesis, and
+//      carries no arrow and no model window of its own;
+//   2. a turn with no count draws the two figures and no parenthesis at all; a turn with no closing size draws the
+//      delta alone; a turn with no delta at all draws nothing (a wrong figure is worse than none);
+//   3. a compacting turn draws the fall with its minus (never clamped to zero), after the size it fell to;
 //   4. two turns of one transcript each show THEIR OWN closing size and call count - the case that fails the moment
 //      someone re-reads the live session instead of the turn's record;
 //   5. the counter keeps counting past the 200 cap trim, while a legacy turn whose count never existed prints
 //      "200+ calls" at the cap and never a bare 200 that reads as exact;
-//   6. the hover carries the growth in words (window, first and last prompt, model call count), says the parenthesised
-//      size is this turn's end and not today's session, names the count as TOOL calls, and then carries the
+//   6. the hover carries the growth in words (window, first and last prompt, model call count), says the size it draws
+//      first is this turn's end and not today's session, names the count as TOOL calls, and then carries the
 //      throughput the arrows used to show;
 //   7. a live turn keeps its own marks (running and its clock, no figures), and a held turn still says what it waits
-//      for.
+//      for;
+//   8. the four edges of the new order pinned together: no calls, no closing size, a negative delta, and a capped
+//      call count.
 //
 // The functions are the shipped ones, sliced out of public/app.js and public/turns.js and run with the page's own
 // globals (elapsed from public/core/dom-format.js, turnLive from public/board-scaffold.js), the way
@@ -115,7 +118,7 @@ const chipText = (html) => {
 const UP = "\u2191"; // ↑ U+2191 upwards arrow
 const DOWN = "\u2193"; // ↓ U+2193 downwards arrow
 
-test("the line draws the growth, then the size the turn ended at and its tool calls", () => {
+test("the line draws the size the turn ended at, then its growth, then its tool calls", () => {
   // The source says it first, so a red run on the base names the defect rather than a missing binding below.
   assert.match(figuresSrc, /turnTokens\(turn\)/, "the head's state text does not draw the turn's figure");
   assert.match(figuresSrc, /contextGrowth\?\.last/, "the parenthesis does not read the turn's own closing size");
@@ -124,20 +127,23 @@ test("the line draws the growth, then the size the turn ended at and its tool ca
   const { text } = chipText(
     p.turnHead(turnWith({ tokens: USAGE, contextGrowth: READER, toolCallCount: 27 }), 0, true),
   );
-  // The reader's own example, character for character (his row 1121 and the amended parenthesis).
-  assert.equal(text, "turn 1 · done · 43s · +5.48k (312k tok, 27 calls)");
+  // The reader's own example, character for character (rows 1121 and 1126, in the order he asked for).
+  assert.equal(text, "turn 1 · done · 43s · 312k tok +5.48k (27 calls)");
   // ONE figure on the line - no arrow of its own, no summed throughput, and the model window is gone from the head.
   assert.ok(!text.includes(UP) && !text.includes(DOWN), `the line still carries the arrows: ${text}`);
   assert.doesNotMatch(text, /1\.05M|1048576|token window/, "the model window is still on the line");
-  // Three significant digits through fmtTok: 312,000 is 312k, not 311.9k and not 312.4k.
-  assert.match(text, /\(312k tok, 27 calls\)$/);
+  // Three significant digits through fmtTok: 312,000 is 312k, not 311.9k and not 312.4k - and the size is the
+  // figure the line opens with, the delta after it, and the parenthesis the count alone.
+  assert.match(text, /· 312k tok \+5\.48k \(27 calls\)$/);
 });
 
-test("a turn with no count draws the size alone, and a turn with neither draws nothing", () => {
+test("a turn with no count draws no parenthesis, and a turn with neither draws nothing", () => {
   const p = pageOrFail();
-  // A turn recorded before the counter existed, and with no trimmed list either: the size, in one pair of brackets.
+  // A turn recorded before the counter existed, and with no trimmed list either: the two figures, and NO brackets -
+  // the parenthesis names calls the turn made, and this one made none.
   const alone = chipText(p.turnHead(turnWith({ contextGrowth: READER }), 0, true));
-  assert.equal(alone.text, "turn 1 · done · 43s · +5.48k (312k tok)");
+  assert.equal(alone.text, "turn 1 · done · 43s · 312k tok +5.48k");
+  assert.doesNotMatch(alone.text, /[()]/, "a turn with no calls drew brackets around figures that need none");
   // No closing size on record: no empty brackets, exactly as the head draws nothing when the delta is absent.
   const noSize = chipText(p.turnHead(turnWith({ contextGrowth: { delta: 5480, calls: 2 } }), 0, true));
   assert.equal(noSize.text, "turn 1 · done · 43s · +5.48k");
@@ -149,15 +155,15 @@ test("a turn with no count draws the size alone, and a turn with neither draws n
 
 test("a compacting turn keeps its minus, and its closing size is its own", () => {
   const p = pageOrFail();
-  // The fold took the transcript from 900k to 300k inside one turn: the fall keeps its sign, and 300k is where it
-  // ENDED - not the 900k it started from, and not the window.
+  // The fold took the transcript from 900k to 300k inside one turn: the fall keeps its sign when it follows the size,
+  // and 300k is where it ENDED - not the 900k it started from, and not the window.
   const fall = { first: 900000, last: 300000, delta: -600000, calls: 5, single: false, window: 1048576 };
   const { text, title } = chipText(p.turnHead(turnWith({ contextGrowth: fall, toolCallCount: 12 }), 0, true));
-  assert.equal(text, "turn 1 · done · 43s · -600k (300k tok, 12 calls)");
+  assert.equal(text, "turn 1 · done · 43s · 300k tok -600k (12 calls)");
   assert.match(title, /context fell 600,000 tokens/, `the hover must say the context fell: ${title}`);
   // A flat turn is still a figure, and reads as no change rather than as nothing measured.
   const flat = { first: 300000, last: 300000, delta: 0, calls: 4, single: false, window: 1048576 };
-  assert.equal(chipText(p.turnHead(turnWith({ contextGrowth: flat }), 0, true)).text, "turn 1 · done · 43s · 0 (300k tok)");
+  assert.equal(chipText(p.turnHead(turnWith({ contextGrowth: flat }), 0, true)).text, "turn 1 · done · 43s · 300k tok 0");
 });
 
 test("two turns of one transcript each show their own closing size and call count", () => {
@@ -190,8 +196,8 @@ test("two turns of one transcript each show their own closing size and call coun
       true,
     ),
   );
-  assert.equal(first.text, "turn 1 · done · 43s · +104k (253k tok, 27 calls)");
-  assert.equal(second.text, "turn 2 · done · 1m02s · +65k (318k tok, 4 calls)");
+  assert.equal(first.text, "turn 1 · done · 43s · 253k tok +104k (27 calls)");
+  assert.equal(second.text, "turn 2 · done · 1m02s · 318k tok +65k (4 calls)");
   assert.notEqual(first.text, second.text, "two turns drew one figure - something re-read the live session");
   // And in code, not just on screen: the size comes off the TURN's growth record, and nothing in this block reads a
   // live session total.
@@ -210,35 +216,86 @@ test("the counter keeps counting past the cap trim, and a legacy turn at the cap
       true,
     ),
   );
-  assert.equal(past.text, "turn 1 · done · 43s · +5.48k (312k tok, 214 calls)");
+  assert.equal(past.text, "turn 1 · done · 43s · 312k tok +5.48k (214 calls)");
   // A LEGACY turn: no counter at all, its list trimmed to exactly the cap. The length is a floor, so it is marked.
   const legacy = chipText(
     p.turnHead(turnWith({ contextGrowth: READER, toolTimings: timings(200), toolCallCap: 200 }), 0, true),
   );
-  assert.equal(legacy.text, "turn 1 · done · 43s · +5.48k (312k tok, 200+ calls)");
+  assert.equal(legacy.text, "turn 1 · done · 43s · 312k tok +5.48k (200+ calls)");
   // Under the cap the floor IS the count, and carries no plus.
   const short = chipText(p.turnHead(turnWith({ contextGrowth: READER, toolTimings: timings(27), toolCallCap: 200 }), 0, true));
-  assert.equal(short.text, "turn 1 · done · 43s · +5.48k (312k tok, 27 calls)");
+  assert.equal(short.text, "turn 1 · done · 43s · 312k tok +5.48k (27 calls)");
   // A store that never sent the cap cannot be judged against it: the count is drawn plain rather than guessed at 200.
   const noCap = chipText(p.turnHead(turnWith({ contextGrowth: READER, toolTimings: timings(200) }), 0, true));
-  assert.equal(noCap.text, "turn 1 · done · 43s · +5.48k (312k tok, 200 calls)");
+  assert.equal(noCap.text, "turn 1 · done · 43s · 312k tok +5.48k (200 calls)");
   // A turn that made NO tool calls adds no figure at all - the parenthesis names calls it actually made.
   assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolCallCount: 0 })), "");
   assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolCallCount: 3 })), "3 calls");
 });
 
-test("the hover names the parenthesised size as this turn's end, and the count as tool calls", () => {
+test("the four edges of the new order: no calls, no closing size, a negative delta, a capped count", () => {
+  const p = pageOrFail();
+  // 1. NO CALLS. The size and the growth still stand where the new order puts them, and nothing follows them: the
+  // parenthesis names calls, and this turn made none.
+  const noCalls = chipText(
+    p.turnHead(turnWith({ contextGrowth: READER, toolCallCount: 0 }), 0, true),
+  );
+  assert.equal(noCalls.text, "turn 1 · done · 43s · 312k tok +5.48k");
+  assert.doesNotMatch(noCalls.text, /\(\s*\)/, "a turn with no calls drew an empty parenthesis");
+  // 2. NO CLOSING SIZE. The delta alone, exactly as the head drew it before the size existed - no bare " tok" with
+  // nothing in front of it, and the count keeps its own parenthesis.
+  const noSize = chipText(
+    p.turnHead(turnWith({ contextGrowth: { first: 306520, delta: 5480, calls: 6 }, toolCallCount: 4 }), 0, true),
+  );
+  assert.equal(noSize.text, "turn 1 · done · 43s · +5.48k (4 calls)");
+  assert.doesNotMatch(noSize.text, / tok /, `a turn with no closing size drew a bare unit: ${noSize.text}`);
+  // Neither one: no figure at all, and no stray spaces where the figures would have been.
+  assert.equal(chipText(p.turnHead(turnWith({ contextGrowth: { calls: 6 }, toolCallCount: 4 }), 0, true)).text, "turn 1 · done · 43s");
+  // 3. A NEGATIVE DELTA keeps its sign after the size it fell to - the compaction is the figure the reader must see,
+  // and it is never absorbed into a parenthesis or clamped to zero.
+  const fell = chipText(
+    p.turnHead(
+      turnWith({
+        contextGrowth: { first: 900000, last: 300000, delta: -600000, calls: 5, single: false, window: 1048576 },
+        toolCallCount: 12,
+      }),
+      0,
+      true,
+    ),
+  );
+  assert.equal(fell.text, "turn 1 · done · 43s · 300k tok -600k (12 calls)");
+  // 4. A CAPPED COUNT says "200+" rather than a bare 200 that reads as exact, and the figures around it keep the
+  // order: size, delta, then the parenthesis.
+  const capped = chipText(
+    p.turnHead(turnWith({ contextGrowth: READER, toolTimings: timings(200), toolCallCap: 200 }), 0, true),
+  );
+  assert.equal(capped.text, "turn 1 · done · 43s · 312k tok +5.48k (200+ calls)");
+  // And in code, not only on screen: one expression writes the size, then the delta, then the parenthesis - there is
+  // no comma-joined list for the two figures to fall back into.
+  assert.ok(
+    figuresSrc.includes("${size}${signedTok(delta)}"),
+    "the head does not write the size before the signed delta",
+  );
+  assert.ok(
+    !figuresSrc.includes('inside.join(", ")'),
+    "the parenthesis still joins the size and the count with a comma",
+  );
+});
+
+test("the hover names the size it draws first as this turn's end, and the count as tool calls", () => {
   const p = pageOrFail();
   const { title } = chipText(p.turnHead(turnWith({ tokens: USAGE, contextGrowth: READER, toolCallCount: 27 }), 0, true));
   // The growth: what it was, what it did, and the window it did it in - or a 5.48k means nothing.
   assert.match(title, /context grew 5,480 tokens this turn/);
   assert.match(title, /6 model calls, first prompt 306,520 tokens, last 312,000/);
   assert.match(title, /of the 1,048,576 token window/, "the hover must name the window the head used to divide by");
-  // THE PARENTHESIS, NAMED: the size is this turn's own closing figure and not the session as it stands today...
-  assert.match(title, /the head's parenthesis says 312,000 tokens - the session size THIS turn ended at/);
+  // THE TWO FIGURES, NAMED IN THE ORDER THEY ARE DRAWN: the size the line OPENS with is this turn's own closing
+  // figure and not the session as it stands today...
+  assert.match(title, /the head opens with 312,000 tokens - the session size THIS turn ended at/);
+  assert.match(title, /before the growth it added/);
   assert.match(title, /not a live read of the session as it stands today/);
-  // ...and the count counts TOOL calls, which is not the 6 model calls the span just named.
-  assert.match(title, /27 tool calls made in this turn - not the model calls the span names/);
+  // ...and the parenthesis counts TOOL calls, which is not the 6 model calls the span just named.
+  assert.match(title, /the head's parenthesis counts 27 tool calls made in this turn - not the model calls the span names/);
   assert.match(title, /one model call can run several tools/);
   // And the bill the arrows used to carry, in full, because the head rounds to three figures.
   assert.match(title, new RegExp(`${UP} 1,041,000 input tokens read`));
@@ -247,7 +304,7 @@ test("the hover names the parenthesised size as this turn's end, and the count a
   // A single call has no span: its own prompt is the growth, and the hover says so.
   const single = { first: 149000, last: 149000, delta: 149000, calls: 1, single: true, window: 1048576 };
   const one = chipText(p.turnHead(turnWith({ tokens: USAGE, contextGrowth: single }), 0, true));
-  assert.equal(one.text, "turn 1 · done · 43s · +149k (149k tok)");
+  assert.equal(one.text, "turn 1 · done · 43s · 149k tok +149k");
   assert.match(one.title, /one model call, its prompt 149,000 tokens/);
   // A turn with no growth figure keeps a hover made of the wire's own numbers, and names no parenthesis it does not draw.
   const none = chipText(p.turnHead(turnWith({ tokens: USAGE }), 0, true));

@@ -1,9 +1,10 @@
 // test/e2e/turn-head-figures.spec.mjs - the turn head's two figures and the space before its chip, in a real browser.
 //
-// WHAT THIS IS. Queue row 1121, the reader's ask on the back of a screenshot of a board row: the head read
+// WHAT THIS IS. Queue rows 1121 and 1126, the reader's asks on the back of screenshots of a board row: the head read
 // "turn 7 · done · 1m02s · +5.48k/1.05M" with the purple wake-tag chip GLUED to the figures. The window (1.05M) is the
-// model's ceiling and says nothing about the turn, so it leaves the head; one parenthesis takes its place, carrying the
-// session size the turn ENDED at and the tool calls it made. And the chip gets one space.
+// model's ceiling and says nothing about the turn, so it leaves the head; the session size the turn ENDED at, the
+// turn's own growth and its tool-call count take its place, in that order (row 1126): "312k tok +5.48k (27 calls)".
+// And the chip gets one space.
 //
 //   RUN   node --test --test-reporter=spec test/e2e/turn-head-figures.spec.mjs
 //         TURN_HEAD_SHOTS=<dir>   where the screenshots go (default: the run's scratch dir)
@@ -14,13 +15,13 @@
 // THE FIXTURE is ONE card with two turns, arranged so the one failure the reader named is visible: if the head re-read
 // the running session instead of each turn's own record, both rows would wear the same size.
 //
-//   turn 1  a wake ("watch")  +5.48k, ended at 312k, 27 tool calls, 6 MODEL calls   -> "(312k tok, 27 calls)" + a chip
-//   turn 2  the reader typed  +65k,  ended at 318k,  4 tool calls, 3 MODEL calls   -> "(318k tok, 4 calls)", no chip
+//   turn 1  a wake ("watch")  +5.48k, ended at 312k, 27 tool calls, 6 MODEL calls   -> "312k tok +5.48k (27 calls)" + a chip
+//   turn 2  the reader typed  +65k,  ended at 318k,  4 tool calls, 3 MODEL calls   -> "318k tok +65k (4 calls)", no chip
 //
 // The model call counts differ from the tool call counts on purpose: `contextGrowth.calls` is model calls and is what
 // the hover's span names, and reading it for the tool count is the mistake this row exists to prevent.
 //
-// THE CLAIMS: each turn draws its OWN closing size and call count; the model window is gone from the line; the chip's
+// THE CLAIMS: each turn draws its OWN closing size FIRST and its call count; the model window is gone from the line; the chip's
 // space measures exactly one space in its own monospace face, and a head with no chip draws no trailing gap; the head
 // stays one line; and the hover still says what the parenthesis means.
 // A FAILING CASE IS A FAILURE, NOT A TEST TO RE-AIM.
@@ -222,13 +223,13 @@ it("each turn draws its OWN closing size and tool-call count, and the model wind
   assert.equal(seen.length, 2, `two turns drawn (saw ${seen.length})`);
   const [first, second] = seen;
   // The reader's own shape, character for character, from the browser's text (not from a fixture string).
-  assert.equal(first.text, "turn 1 · done · 43s · +5.48k (312k tok, 27 calls)");
-  assert.equal(second.text, "turn 2 · done · 1m02s · +65k (318k tok, 4 calls)");
+  assert.equal(first.text, "turn 1 · done · 43s · 312k tok +5.48k (27 calls)");
+  assert.equal(second.text, "turn 2 · done · 1m02s · 318k tok +65k (4 calls)");
   // DIFFERENT FIGURES for two turns of one transcript. A head that re-read the running session would draw one size on
   // both rows, which is the reader's own condition.
   assert.notEqual(first.text, second.text);
-  assert.match(first.text, /\(312k tok, 27 calls\)$/);
-  assert.match(second.text, /\(318k tok, 4 calls\)$/);
+  assert.match(first.text, /· 312k tok \+5\.48k \(27 calls\)$/);
+  assert.match(second.text, /· 318k tok \+65k \(4 calls\)$/);
   // The window (1.05M) is gone from the line and lives in the hover, in full.
   for (const head of seen) {
     assert.doesNotMatch(head.text, /1\.05M|1048576/);
@@ -238,11 +239,11 @@ it("each turn draws its OWN closing size and tool-call count, and the model wind
 
 it("the hover says the size is this turn's end and the count is tool calls", async () => {
   const [first] = await heads();
-  assert.match(first.title, /the head's parenthesis says 312,000 tokens - the session size THIS turn ended at/);
+  assert.match(first.title, /the head opens with 312,000 tokens - the session size THIS turn ended at/);
   assert.match(first.title, /not a live read of the session as it stands today/);
   // 27 TOOL calls beside a span that names 6 MODEL calls: the two figures are never the same number here.
   assert.match(first.title, /6 model calls, first prompt 306,520 tokens, last 312,000/);
-  assert.match(first.title, /27 tool calls made in this turn - not the model calls the span names/);
+  assert.match(first.title, /the head's parenthesis counts 27 tool calls made in this turn - not the model calls the span names/);
 });
 
 it("the chip sits exactly one space after the figures, and a head without one has no trailing gap", async () => {
