@@ -11,27 +11,21 @@ Pass that version here and read only what came after it:
 npm run changelog -- --since v0.80.0
 ```
 
-1080 releases from v0.1.0 (2026-10-20) to v2.27.1 (2026-12-15), 3752 commits between the tags. Every release is anchored by an
+1080 releases from v0.1.0 (2026-10-20) to v2.27.1 (2026-12-15), 3749 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
 
-## v2.27.1 — 2026-12-15 · 5 commits
+## v2.27.1 — 2026-12-15 · 2 commits
 
-[`d1c7dbf`](https://github.com/JLRoper/agent-worktree-gui/commit/d1c7dbfa78614ecf8f91f56c40546d01bbfbc557) · [compare v2.27.0...v2.27.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.0...v2.27.1)
+[`92d4343`](https://github.com/JLRoper/agent-worktree-gui/commit/92d4343522d9404bc65ae226bb5b970c8179760b) · [compare v2.27.0...v2.27.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.0...v2.27.1)
 
 ### Fixed
 
-- fix(console): a live clarify card is drawn inside its own turn ([`fff3e5f`](https://github.com/JLRoper/agent-worktree-gui/commit/fff3e5f04845b1de33a935a126cfdfc3aa6d1190))
+- fix(console): a live clarify card is drawn inside its own turn (row 1122) (#1258) ([`92d4343`](https://github.com/JLRoper/agent-worktree-gui/commit/92d4343522d9404bc65ae226bb5b970c8179760b))
 
 ### Docs & tests
 
 - docs: render the changelog - 1079 releases ([`590c468`](https://github.com/JLRoper/agent-worktree-gui/commit/590c46817cdbf61c1961ec5633704fda8d9d9c3f))
-- docs: the live clarify placement measurement - row 1122 ([`442c9bc`](https://github.com/JLRoper/agent-worktree-gui/commit/442c9bccc593c278070c0795de370b0e844ca8c5))
-- docs: the measurement report names the release it ships with ([`b137fdb`](https://github.com/JLRoper/agent-worktree-gui/commit/b137fdbac5410dfb150639dcd2676456d93881c9))
-
-### Other
-
-- chore: 2.27.1 - the version this landing carries ([`d1c7dbf`](https://github.com/JLRoper/agent-worktree-gui/commit/d1c7dbfa78614ecf8f91f56c40546d01bbfbc557))
 
 ## v2.27.0 — 2026-12-15 · 2 commits
 
