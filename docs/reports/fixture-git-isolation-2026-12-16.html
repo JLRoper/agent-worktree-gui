@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1145 - a fixture's git is a git nobody configured - 2026-12-16</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A fixture's git is a git nobody configured</h1>
+<p class="sub">agent-worktree-gui, measured on this host against <code>origin/main</code> <code>9f042ed6</code> (package.json <b>2.28.2</b>), fixed in this tree, landing as package.json <b>2.28.3</b>. Queue row <b>1145</b>. Every number below came from a run on 2026-12-16, in the turnover tree <code>20261216_0631_ASSISTANT-3_testAssistantQueueTestJsResearchRow</code> and in a pristine <code>git archive origin/main</code> export under this run's temp folder.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">74/75</b><span>assistant-queue.test.js at origin/main, one red</span></div>
+  <div class="card"><b class="ok">76/76</b><span>the same file in this tree</span></div>
+  <div class="card"><b class="bad">9/12</b><span>pipeline-fanout.test.js at origin/main</span></div>
+  <div class="card"><b class="ok">12/12</b><span>the same file in this tree</span></div>
+  <div class="card"><b>1</b><span>host rule that caused all of it: <code>reports/</code></span></div>
+  <div class="card"><b class="ok">137/0</b><span>verify:row-chips checks passed/failed</span></div>
+</div>
+
+<h2>What was actually wrong</h2>
+<p>This host carries a <b>global git ignore</b> for every repository on the machine: the user's <code>.config/git/ignore</code>, named by <code>core.excludesFile</code>, and it is also the file git falls back to at <code>$XDG_CONFIG_HOME/git/ignore</code>. Its lines:</p>
+<pre>*.secret.*
+jlr/
+*.secret.html
+reviews/
+reports/        &lt;- line 13, the rule behind this row</pre>
+<p>A throwaway repo inherits all of it. So inside a test fixture, <code>docs/reports/answer.html</code> is not an untracked file: it does not exist as far as <code>git status</code> and <code>git add -A</code> are concerned. Two files were red for that reason and neither was a panel defect:</p>
+<ul>
+  <li><code>test/assistant-queue.test.js:792</code> built a real repo, wrote <code>docs/reports/answer.html</code>, ran <code>git add -A</code>, and asserted a settle reason naming that page. The commit carried <code>answer.md</code> only, so the reason named <code>answer.md</code> and the assertion could never pass on this host.</li>
+  <li><code>test/pipeline-fanout.test.js</code> committed <code>reports/S1.md</code> and <code>reports/S2.md</code> into lane worktrees with <code>git add .</code>, which skips an ignored path <em>silently</em>, so the follow-up commit answered <code>nothing to commit, working tree clean</code> and the harness threw.</li>
+</ul>
+
+<div class="note warnbox">
+<p><b>The trap has a second door, and it is the one the brief's first suggestion misses.</b> Pointing <code>GIT_CONFIG_GLOBAL</code> at an empty file together with <code>GIT_CONFIG_NOSYSTEM=1</code> does <b>not</b> close it: with <code>core.excludesFile</code> unset, git falls back to its own XDG default, which on this host is the same file. Measured three ways in a probe repo, writing <code>README.md</code>, <code>docs/reports/answer.html</code> and <code>card.secret.html</code> and running <code>git add -A</code>:</p>
+</div>
+
+<table>
+  <thead><tr><th>the fixture's git</th><th>what <code>git add -A</code> staged</th><th><code>git check-ignore -v docs/reports/answer.html</code></th></tr></thead>
+  <tbody>
+    <tr><td>the host's environment, as is</td><td class="bad">README.md</td><td><code>&lt;global ignore&gt;:13:reports/</code></td></tr>
+    <tr><td>empty <code>GIT_CONFIG_GLOBAL</code> + <code>GIT_CONFIG_NOSYSTEM=1</code></td><td class="bad">README.md</td><td><code>&lt;global ignore&gt;:13:reports/</code> (the XDG fallback)</td></tr>
+    <tr><td>empty config + <code>-c core.excludesFile=&lt;empty file&gt;</code></td><td class="ok">README.md, card.secret.html, docs/reports/answer.html</td><td class="ok">nothing is ignored</td></tr>
+    <tr><td>empty config + <code>XDG_CONFIG_HOME</code> at an empty folder</td><td class="ok">README.md, card.secret.html, docs/reports/answer.html</td><td class="ok">nothing is ignored</td></tr>
+  </tbody>
+</table>
+<p>So the fix is the one setting that closes both doors, <code>core.excludesFile</code> at an empty file, and it is also the least invasive: the host's identity, <code>autocrlf</code> and <b>system</b> config are left exactly as the machine has them, so a fixture still measures the git that is installed here rather than a git stripped of everything. Two facts made it cheap to apply everywhere: git hands command-line config to its children through <code>GIT_CONFIG_PARAMETERS</code>, so <code>-c</code> reaches a hook or a subcommand; and the sandbox panel is a child process, so the same key can be given to it through its environment.</p>
+
+<h2>The fix, in three places</h2>
+<table>
+  <thead><tr><th>file</th><th>what it now does</th><th>why there and not somewhere else</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>tools/panel-testkit.mjs:31-64</code><br><code>fixtureExcludes()</code>, <code>fixtureGitArgs()</code></td>
+      <td>One empty excludes file, created on first use under <code>os.tmpdir()/wag-fixture-git</code>, and the argv pair <code>["-c", "core.excludesFile=&lt;it&gt;"]</code>.</td>
+      <td>The kit's own <code>git()</code> (<code>tools/panel-testkit.mjs:86</code>) carries it, which fixes every fixture that uses the shared helper. The exported pair is for the dozen fixtures that spawn git themselves, so the reasoning exists once rather than once per test.</td>
+    </tr>
+    <tr>
+      <td><code>tools/panel-testkit.mjs:255-262</code></td>
+      <td>The sandbox panel's child environment gets <code>GIT_CONFIG_COUNT/KEY_0/VALUE_0</code> naming the same empty file.</td>
+      <td>The panel runs git itself. A report's untracked half is <code>git status --porcelain -- docs/reports</code> (<code>routes/reports.js:259</code>), so without this the panel kept reading the host's rule and <code>test/reports-route.test.js</code> failed on a different assertion after the first one was fixed. It is the CHILD's env, never exported into the test process, so the developer's own git in the same run is untouched.</td>
+    </tr>
+    <tr>
+      <td><code>test/assistant-queue.test.js:802</code>, <code>:813-836</code>, <code>:860</code><br><code>test/pipeline-fanout.test.js:134</code></td>
+      <td>The two fixtures with their own git helpers spread <code>fixtureGitArgs()</code>.</td>
+      <td>These are the two that were red. The helper is the same bytes on every call, so a fixture cannot drift back to the host's config one call at a time.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>The isolation, proved rather than assumed</h2>
+<p>Three assertions, and the third is the one that would catch the helper being imported and then not wired:</p>
+<ol>
+  <li><b>An ignored name commits inside the fixture.</b> The research fixture now writes three paths the host's ignore file would drop: <code>docs/reports/answer.html</code> (the <code>reports/</code> rule), <code>reviews/plan.json</code> (the <code>reviews/</code> rule) and <code>card.secret.json</code> (the <code>*.secret.*</code> rule). <code>git ls-tree -r --name-only HEAD</code> is asserted to carry all five names in the commit (<code>test/assistant-queue.test.js:827-832</code>). The two extra names are deliberately <b>not</b> note extensions, so they cannot move which file the settle reason names.</li>
+  <li><b>No rule reaches the fixture at all.</b> <code>git check-ignore -v</code> on those three paths is asserted to exit 1, git's "nothing is ignored" answer (<code>test/assistant-queue.test.js:834-835</code>).</li>
+  <li><b>The isolation is load-bearing, not decoration.</b> A separate test (<code>test/assistant-queue.test.js:860</code>) reads the same three names with the git this machine installs, with every <code>GIT_CONFIG_*</code> a runner may have exported stripped, and asserts the host's own git <b>does</b> ignore them, naming <code>reports/</code>, <code>reviews/</code> and <code>secret</code>. A host with no such rule would say so in a diagnostic instead of passing the negative half in silence.</li>
+</ol>
+
+<h2>Before and after, with the command that answers it</h2>
+<table>
+  <thead><tr><th>file (targeted, never the full set)</th><th>origin/main archive</th><th>this tree</th><th>the red, in one line</th></tr></thead>
+  <tbody>
+    <tr><td><code>node --test test/assistant-queue.test.js</code></td><td class="bad">75 tests, 74 pass, 1 fail</td><td class="ok">76 tests, 76 pass</td><td><code>- note answer.md</code> where the assertion wants <code>- note docs/reports/answer.html</code></td></tr>
+    <tr><td><code>node --test test/pipeline-fanout.test.js</code></td><td class="bad">12 tests, 9 pass, 3 fail</td><td class="ok">12 tests, 12 pass</td><td><code>git commit -qm lane-a: reports/S1.md</code> answered <code>nothing to commit, working tree clean</code></td></tr>
+    <tr><td><code>node --test test/reports-route.test.js</code></td><td class="bad">died at module load</td><td class="ok">1 test, 1 pass</td><td><code>The following paths are ignored by one of your .gitignore files: docs/reports</code> at <code>test/reports-route.test.js:56</code></td></tr>
+    <tr><td><code>node --test test/reports-are-tracked.test.js</code></td><td class="ok">4 pass</td><td class="ok">4 tests, 4 pass</td><td>stays green on purpose: a repo's own <code>.git/info/exclude</code> rule still wins, which is the defect that file pins</td></tr>
+    <tr><td><code>node --test test/changelog-scope.test.js</code></td><td>-</td><td class="ok">8 tests, 8 pass</td><td>the other file in the suite that says <code>git add -A</code> in a comment about the real repo</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>-</td><td class="ok">137 checks, 0 failed</td><td>this project's recorded verify gate, run after the change</td></tr>
+  </tbody>
+</table>
+<p class="muted">The pristine side is a <code>git archive origin/main</code> export with a junction to this tree's <code>node_modules</code>; the audit-queue red was reproduced there before anything was edited, so the failure is the host's, not this tree's.</p>
+
+<h2>The sweep: 193 files spawn their own git</h2>
+<p>Every file under <code>test/</code>, <code>tools/</code> and <code>harness/</code> that runs <code>git</code> through its own <code>spawnSync</code>/<code>execFileSync</code> was scanned for a path the host's four rules could swallow (<code>reports/</code>, <code>reviews/</code>, <code>jlr/</code>, <code>*.secret.*</code>) next to a staging, commit or write. <b>193</b> files match the first test; <b>3</b> match both.</p>
+<table>
+  <thead><tr><th>fixture</th><th>verdict</th><th>evidence</th></tr></thead>
+  <tbody>
+    <tr><td><code>test/assistant-queue.test.js</code></td><td class="ok">fixed</td><td>own helper, now 76/76, with the three proofs above</td></tr>
+    <tr><td><code>test/pipeline-fanout.test.js</code></td><td class="ok">fixed</td><td>own <code>sh()</code> helper, now 12/12</td></tr>
+    <tr><td><code>tools/verify-pipeline-fanout.mjs</code></td><td class="warn">shares the trap, named, not changed</td><td>commits <code>reports/S1.md</code> through its own <code>git</code> helper. It cannot be proved today: it dies before those commits at <code>tools/verify-pipeline-fanout.mjs:154</code> with <code>the SPAWN states no KIND</code> from <code>lib/jobs.js:3253</code>, <b>identically at origin/main</b> and in this tree, so a one-line isolation change there would be unprovable. Named for the row that fixes KIND.</td></tr>
+    <tr><td><code>test/reports-route.test.js</code>, <code>tools/verify-wave-reports.mjs</code></td><td class="ok">fixed by the kit</td><td>both stage a <code>docs/reports</code> path with the kit's <code>git()</code>; reports-route now 1/1, verify-wave-reports gets past its <code>git add</code> at <code>tools/verify-wave-reports.mjs:87</code> and reaches its checks</td></tr>
+    <tr><td>6 files handing <code>GIT_TEST_ENV</code> to their own child (<code>check-env</code>, <code>land-pr-repo</code>, <code>version-bump-taken</code>, <code>version-claim</code>, <code>version-subject-dashes</code>, <code>version-tags</code>)</td><td class="ok">named clean</td><td>their children commit <code>package.json</code> and <code>CHANGELOG.md</code>, never a host-ignored name</td></tr>
+    <tr><td>5 verify tools that write <code>docs/reports</code> (<code>verify-row-chips</code>, <code>verify-review-lane</code>, <code>verify-clarify-links</code>, <code>verify-clarify-card-base</code>, <code>verify-clarify-card-links</code>)</td><td class="ok">named clean</td><td>each commits its repo FIRST and writes the report into the worktree after, so nothing ever stages it; their panels are kit-booted, so the untracked page is visible to them by the panel env change. <code>verify:row-chips</code> proves it: 137 checks, 0 failed</td></tr>
+    <tr><td>the other 183 own-git fixtures (the kit's two own helpers included, and the 8 above excluded)</td><td class="ok">named clean</td><td>no path any of the host's four rules matches, in a staging, commit or write line</td></tr>
+  </tbody>
+</table>
+
+<h2>One more pre-existing red, found by unblocking a tool</h2>
+<p><code>tools/verify-wave-reports.mjs</code> used to die at its first <code>git add</code> of a report. It now runs and answers <b>2 of 4 checks</b>: it fails at <code>the panel seeded an assistant</code>, reading <code>/api/state</code> and finding no assistant (<code>tools/verify-wave-reports.mjs:143-145</code>). That is not this row: the same two checks pass and the same one fails in the pristine <code>origin/main</code> export <b>with only <code>tools/panel-testkit.mjs</code> copied in</b>, which isolates the change from the harness. It is filed as its own item rather than patched here.</p>
+
+<h2>What to run if this ever goes red again</h2>
+<pre>node --test test/assistant-queue.test.js      # expect 76 tests, 76 pass
+node --test test/pipeline-fanout.test.js      # expect 12 tests, 12 pass
+node --test test/reports-route.test.js        # expect 1 test, 1 pass
+npm run verify:row-chips                      # expect 137 checks, 0 failed</pre>
+<p>If the first one fails with <code>- note answer.md</code>, the fixture has lost its <code>fixtureGitArgs()</code> line, and the null test at <code>test/assistant-queue.test.js:860</code> will already be saying that the host's git ignores the same names. If a NEW fixture goes red the same way, it is staging a <code>reports/</code>, <code>reviews/</code>, <code>jlr/</code> or <code>*.secret.*</code> path with its own git helper: spread <code>fixtureGitArgs()</code> and nothing else has to change.</p>
+
+<footer>
+Measured 2026-12-16 against origin/main <code>9f042ed6</code> (package.json 2.28.2), landing as 2.28.3, in worktree <code>20261216_0631_ASSISTANT-3_testAssistantQueueTestJsResearchRow</code>. Targeted runs only; the full suite was not run for this row. A later main is a new report, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
