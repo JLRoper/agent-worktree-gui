@@ -42,6 +42,8 @@
 //  13. a row whose every pair is resolved wears the OUTLINED muted diamond, and a row with an open pair the filled,
 //      accented one - and the diamond's box and the row's height are measured against each other in both states
 //  14. screenshots at 1440x900: both collapsed, one expanded, the pair card, and the muted diamond
+//  15. THE PROJECT HEADER'S CHIP GROUP ENDS WITH THE COLOURED BAR (row 1148): worktrees, panels, attention, then the
+//      bar - read as DOM order and as geometry, at 1440 and at 768, with a later chip present and without one
 //
 // NO SIDE EFFECT: nothing here presses a route that opens a file on the reader's desktop. The report anchor is
 // asserted by its attributes, not by pressing it.
@@ -798,12 +800,34 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
       };
       return {
         cells: strip ? [...strip.children].map((c) => ({ cls: c.className, text: text(c), box: box(c) })) : [],
+        // THE GROUP'S ORDER (row 1148): what each child IS, in the order it is emitted, and whether the coloured bar
+        // closes the strip. A chip to the bar's right is the defect the reader reported, so it is read as order.
+        order: strip
+          ? [...strip.children].map((c) =>
+              c.classList.contains("tally")
+                ? "bar"
+                : c.dataset && c.dataset.jumpPanel
+                  ? "panels"
+                  : c.classList.contains("chip-attention")
+                    ? "attention"
+                    : /\\breclassifying\\b/.test(text(c))
+                      ? "reclassifying"
+                      : text(c),
+            )
+          : [],
+        barLast: Boolean(strip && bar && strip.lastElementChild === bar),
+        // Nothing draws to the bar's RIGHT: the furthest right edge among the chips that are not the bar, so the
+        // geometry is compared against the bar's own right edge and not against a claim about the DOM.
+        beforeBarRight: strip
+          ? Math.round(Math.max(0, ...[...strip.children].filter((c) => c !== bar).map((c) => c.getBoundingClientRect().right)))
+          : 0,
         bar: bar
           ? {
               role: bar.getAttribute("role"),
               aria: bar.getAttribute("aria-label") || "",
               title: bar.getAttribute("title") || "",
               box: box(bar),
+              right: Math.round(bar.getBoundingClientRect().right),
               segs: [...bar.querySelectorAll(".tally-seg")].map((s) => ({ cls: s.className, grow: s.style.flexGrow, w: Math.round(s.getBoundingClientRect().width * 10) / 10 })),
             }
           : null,
@@ -842,6 +866,12 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("…and no 'N merged' / 'N no commits' / 'N unmerged' / 'N dirty' capsule is left on it", mixed.old.length === 0, JSON.stringify(mixed.old));
   ok("…nor a 'safe to remove' capsule: that count lives in the bar's sentence", !mixed.cells.some((c) => /safe to remove/i.test(c.text)), JSON.stringify(mixed.cells.map((c) => c.text)));
   ok("the tree count is still its own capsule, first in the strip", /^\d+ worktrees?$/.test(mixed.cells[0]?.text || ""), mixed.cells[0]?.text);
+  // THE BAR CLOSES THE GROUP (row 1148): the reader asked for it all the way on the right, with the violet panels
+  // chip to its left, so a chip to its right is the defect. Read as ORDER and as GEOMETRY, because a bar pushed
+  // third passes every sentence/segment check below and still is not what was asked for.
+  ok("the coloured bar is the strip's LAST element", mixed.barLast, JSON.stringify(mixed.order));
+  ok("…and any violet panels chip draws to its LEFT, never past it", !mixed.order.includes("panels") || mixed.order.indexOf("panels") < mixed.order.length - 1, JSON.stringify(mixed.order));
+  ok("…so no chip is drawn to its right", Boolean(mixed.bar) && mixed.bar.right >= mixed.beforeBarRight, JSON.stringify({ barRight: mixed.bar?.right, beforeBarRight: mixed.beforeBarRight }));
   // THE NUMBERS ARE THE PAGE'S OWN ROWS, read here from the same store the bar reads, so the sentence is checked
   // against the data rather than against itself.
   const mixedCounts = await page.evaluate(() => {
@@ -931,7 +961,11 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   }, headerSel("chip-proj"));
   eq("the waiting chip's hover opens too", [attHover.display, attHover.inside], ["block", true]);
   eq("…with the same sentence its accessible name carries", attHover.text, waiting.att?.aria);
+  // A LATER CHIP PRESENT (row 1148): this is the row that used to draw the attention chip to the bar's right. It is
+  // now panels, attention, then the bar - and the bar, which is the reader's landmark, still closes the strip.
+  ok("with the attention chip present, the bar is STILL last - panels, attention, bar", waiting.barLast && waiting.order.slice(-3).join(",") === "panels,attention,bar", JSON.stringify(waiting.order));
   await page.screenshot({ path: path.join(shots, "chips-08-attention-hover-1440x900.png") });
+  await page.locator(`${headerSel("chip-proj")}`).screenshot({ path: path.join(shots, "chips-11-bar-last-with-attention-1440.png") });
 
   // THE PRESS LANDS ON THE APPROVALS DOCK, unfolded, on the card it counted.
   await page.click(`${headerSel("chip-proj")} .chip-attention`);
@@ -967,9 +1001,31 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("…the attention chip is still there, and still a button", narrow.att?.tag === "BUTTON" && narrow.att.box.w >= 60, JSON.stringify(narrow.att?.box));
   ok("…both inside the pane, not clipped past its right edge", (narrow.bar?.box.l ?? 0) + (narrow.bar?.box.w ?? 0) <= 768 && (narrow.att?.box.l ?? 0) + (narrow.att?.box.w ?? 0) <= 768, JSON.stringify({ bar: narrow.bar?.box, att: narrow.att?.box }));
   ok("…and the strip still shows its first capsule whole", (narrow.cells[0]?.box.w ?? 0) >= 60, JSON.stringify(narrow.cells[0]?.box));
+  // AT THE NARROW PANE the wrap is unchanged, and the bar is still the last element - the attention chip stays to its
+  // left whatever line the strip wraps it onto (row 1148).
+  ok("at 768 the bar is still the strip's LAST element, after the attention chip", narrow.barLast && narrow.order.slice(-3).join(",") === "panels,attention,bar", JSON.stringify(narrow.order));
   await page.screenshot({ path: path.join(shots, "chips-10-narrow-768x900.png") });
+  await page.locator(`${headerSel("chip-proj")}`).screenshot({ path: path.join(shots, "chips-12-bar-last-narrow-768.png") });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(150);
+
+  // THE ROW THE READER DESCRIBED (row 1148): an agent card in the project (so the violet panels chip is drawn) with
+  // nothing waiting on a human, so the strip ends worktrees, panels, BAR - panels immediately to the bar's left.
+  await page.evaluate(() => {
+    const turn = state.jobs.get("gate-attn-turn");
+    if (turn) {
+      turn.status = "running";
+      delete turn.approval;
+    }
+    state.approvals.delete("ap-gate-1");
+    invalidatePanelMap();
+    repaintAgentState();
+    renderApprovals();
+  });
+  await page.waitForTimeout(300);
+  const settled = await header("chip-proj");
+  ok("with the panels chip and nothing waiting, the bar is last with panels IMMEDIATELY to its left", settled.barLast && settled.order.slice(-2).join(",") === "panels,bar", JSON.stringify(settled.order));
+  await page.locator(`${headerSel("chip-proj")}`).screenshot({ path: path.join(shots, "chips-13-bar-last-after-panels-1440.png") });
 
   // QUESTIONS ONLY: no approval left, one open clarify card for the project, and the press lands on the clarify history
   // with the project in its search - the rows this chip counted, not the whole store.

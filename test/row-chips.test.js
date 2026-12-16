@@ -17,8 +17,9 @@
 // THE PROJECT HEADER'S OWN CHIPS are pinned here too (the last two tests): the four verdict capsules are ONE
 // proportional bar whose exact numbers - `N safe to remove` among them - live on its aria-label, its title and its
 // hover, and the amber "awaiting approval" span is ONE button that appears only when a project waits on a human and
-// says which surface its press opens. Both readings are public/core/project-tally.js; the drawing is
-// public/board-scaffold.js and the press is public/app.js's delegated block.
+// says which surface its press opens. The bar is the group's LAST element (row 1148), so nothing - the violet panels
+// chip, attention, reclassifying - can draw to its right. Both readings are public/core/project-tally.js; the drawing
+// is public/board-scaffold.js and the press is public/app.js's delegated block.
 //
 // The wiring is pinned by slicing the files that draw it - the same approach test/review-lane.test.js takes, because
 // a pure function that nothing calls is not a chip.
@@ -466,6 +467,18 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   assert.match(chips, /const attention = wtProjectTally\.attention\(\{/);
   assert.match(chips, /clarifies: clarifyWaitingFor\(name\)/);
   assert.match(chips, /if \(attention\) out\.push\(attentionChipHtml\(name, attention/);
+  // THE BAR IS THE GROUP'S LAST ELEMENT (row 1148): it is the ONE push after every other chip, so nothing - the
+  // violet panels chip, attention, reclassifying, or a chip added later - can draw to its right. Read as ORDER,
+  // not as an isolated match: a bar pushed third still matches `out.push(tallyChipHtml(tally))`.
+  const tallyPush = "out.push(tallyChipHtml(tally))";
+  const tallyAt = chips.indexOf(tallyPush);
+  const lastPush = Math.max(...[...chips.matchAll(/out\.push\(/g)].map((m) => m.index));
+  assert.equal(tallyAt, lastPush, "the bar is the last chip the group emits");
+  assert.ok(!/out\.push\(/.test(chips.slice(tallyAt + tallyPush.length)), "nothing is pushed after the bar");
+  assert.match(chips.slice(tallyAt + tallyPush.length), /return out\.join\(""\);/, "the bar is pushed, then the group is joined");
+  assert.ok(chips.indexOf("data-jump-panel=") < tallyAt, "the violet panels chip is emitted before the bar");
+  assert.ok(chips.indexOf("attentionChipHtml(name, attention") < tallyAt, "the attention chip is emitted before the bar");
+  assert.ok(chips.indexOf("reclassifying</span>") < tallyAt, "the reclassifying chip is emitted before the bar");
   // THE BAR: role=img, the numbers on the accessible name AND the title, and a hover panel with the same words.
   const bar = sliceBetween(scaffold, "function tallyChipHtml(tally) {", "// The clarify half of the attention chip");
   assert.match(bar, /class="chip tally" role="img" aria-label="\$\{esc\(say\)\}" title="\$\{esc\(say\)\}"/);
