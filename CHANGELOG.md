@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.27.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.27.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1083 releases from v0.1.0 (2026-10-20) to v2.27.4 (2026-12-15), 3758 commits between the tags. Every release is anchored by an
+1084 releases from v0.1.0 (2026-10-20) to v2.27.5 (2026-12-15), 3762 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.27.5 — 2026-12-15 · 4 commits
+
+[`7041ca4`](https://github.com/JLRoper/agent-worktree-gui/commit/7041ca456259b43148b9e70046c3d371e299ac71) · [compare v2.27.4...v2.27.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.4...v2.27.5)
+
+### Fixed
+
+- fix(panel): a handover that dies is held, named and respawned, not left to the watchdog (row 1125) ([`9d03e3f`](https://github.com/JLRoper/agent-worktree-gui/commit/9d03e3fdcf4402adefba29403ca1e80f0fb699a0))
+
+### Docs & tests
+
+- docs: the build-http cache case measured order-independent at 2.27.4 ([`2b2bff7`](https://github.com/JLRoper/agent-worktree-gui/commit/2b2bff75965447e49e51545d49be48602e0a8b13))
+- docs: render the changelog - 1083 releases ([`f6e20c7`](https://github.com/JLRoper/agent-worktree-gui/commit/f6e20c726b1fab7e43f637ac26ba3b9eb44d9518))
+
+### Other
+
+- chore: 2.27.5 - the version this landing carries ([`7041ca4`](https://github.com/JLRoper/agent-worktree-gui/commit/7041ca456259b43148b9e70046c3d371e299ac71))
 
 ## v2.27.4 — 2026-12-15 · 3 commits
 
