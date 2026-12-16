@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.28.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.28.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1093 releases from v0.1.0 (2026-10-20) to v2.28.1 (2026-12-16), 3790 commits between the tags. Every release is anchored by an
+1094 releases from v0.1.0 (2026-10-20) to v2.28.2 (2026-12-16), 3793 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.28.2 — 2026-12-16 · 3 commits
+
+[`b750154`](https://github.com/JLRoper/agent-worktree-gui/commit/b75015435f64ce71eb1a57087b551fb975bbd42e) · [compare v2.28.1...v2.28.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.28.1...v2.28.2)
+
+### Fixed
+
+- fix(spawn-check): the pre-flight runs the cut's file-overlap test, so a row it refuses cannot read ok ([`e5e4aaa`](https://github.com/JLRoper/agent-worktree-gui/commit/e5e4aaaef8c0f35f32b560fbabe9d1caa58ac283))
+
+### Docs & tests
+
+- docs: render the changelog - 1093 releases ([`e9da201`](https://github.com/JLRoper/agent-worktree-gui/commit/e9da2010724ccbf8e2d01fed453a50f9181e8d9f))
+
+### Other
+
+- chore: 2.28.2 - the version this landing carries ([`b750154`](https://github.com/JLRoper/agent-worktree-gui/commit/b75015435f64ce71eb1a57087b551fb975bbd42e))
 
 ## v2.28.1 — 2026-12-16 · 2 commits
 
