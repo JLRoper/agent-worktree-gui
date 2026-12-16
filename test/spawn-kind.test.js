@@ -250,12 +250,16 @@ test("a line that states no kind is refused by name, and a row with no kind is a
 });
 
 // ---- 2b: a mismatch between the row and the line ---------------------------------------------------------------
+// The refusal, as the harvest records it. Queue row 1038 moved this line's record from `spawn-failed` to
+// `spawn-refused`: the audit reads `spawn-failed` as a cut that failed (MISSING, "no job exists"), so a line the
+// panel had already refused was reported to its author as a line that vanished, with an instruction to re-issue it.
+// The sentence itself is unchanged - it is the cut's own, and it names the row, the line and the fix.
 test("a row that states one kind and a line that states another is refused in the row's name", async (t) => {
   const p = await panel(t);
   const row = fileRow(p.assistant, { title: "read the seams", kind: "research" });
   await p.assistant.harvest({ id: "turn-kind-mismatch", thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} KIND implementation demo | change the seams`, at: Date.now(), lid: 1 }] });
   assert.equal([...p.jobs.jobs.values()].filter((j) => j.origin?.kind === "assistant-spawn").length, 0, "nothing was cut");
-  const failed = p.assistant.journal.filter((e) => e.kind === "spawn-failed");
+  const failed = p.assistant.journal.filter((e) => e.kind === "spawn-refused");
   assert.equal(failed.length, 1, `the mismatch is written down: ${JSON.stringify(p.assistant.journal.map((e) => e.kind))}`);
   assert.match(failed[0].text, new RegExp(`#${row.id} is filed as a research tree`), "the refusal names the row");
   assert.match(failed[0].text, /the SPAWN says `KIND implementation`/, "and the line");
