@@ -597,6 +597,29 @@ button.chip:active { transform: translateY(1px); }
 .chip.hermes.on { color: #c8a6ff; border-color: #3b2d5c; background: var(--violet-bg); }
 .chip.claude.on { color: #f0a878; border-color: #5c3a22; background: #2a1c12; }
 
+/* THE PROJECT'S WORKTREE MIX, AS ONE BAR. Four capsules of one kind - "17 merged", "2 no commits", "10 unmerged",
+   "1 dirty" - became this: one proportional bar in the strip the reader reads at a glance, with the numbers moved
+   into its aria-label, its title and the panel its hover opens. The widths are the counts' shares, set inline by
+   public/board-scaffold.js `tallyChipHtml`; a 3px floor keeps one dirty tree visible in a project of a hundred.
+   Green merged, grey no commits, amber unmerged, red dirty, and one neutral segment when nothing is counted. */
+.chip.tally { position: relative; display: inline-flex; align-items: center; padding: 3px 6px; }
+.tally-track { display: inline-flex; align-items: stretch; gap: 1px; width: 64px; height: 9px; border-radius: 999px; overflow: hidden; background: #1b2430; }
+.tally-seg { flex: 0 1 0; min-width: 3px; }
+.tal-merged { background: #3fb950; }
+.tal-nocommits { background: #6e7681; }
+.tal-unmerged { background: #d29922; }
+.tal-dirty { background: #f85149; }
+.tal-none { background: #30363d; flex-grow: 1; }
+/* THE HOVER. A capsule cannot hold the two counts and the sentence that says where a press goes, so the sentence
+   hangs under the chip on hover - and on :focus-visible for the button form, so a keyboard reader gets it too. It is
+   aria-hidden: the same words are already the control's own accessible name. */
+.chip-hover { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: max-content; max-width: 340px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--dim); font: 11px/1.45 var(--mono); white-space: normal; text-align: left; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.chip:hover > .chip-hover,
+.chip:focus-visible > .chip-hover { display: block; }
+/* The one chip a project wears when a human is needed: a real button, so it has to look pressable next to the
+   panels chip it sits beside. */
+.chip.chip-attention { position: relative; cursor: pointer; font-family: inherit; }
+
 /* ---- new-agent form ---- */
 .form { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 9px; }
 .form textarea, .form #job-prompt {

@@ -618,6 +618,9 @@ function setClarifyPending(n) {
   clarifyHist.pending = next;
   clarifyHist.pendingAt = Date.now();
   if (changed && typeof paintClarifyButton === "function") paintClarifyButton();
+  // The project headers count these questions too (public/board-scaffold.js `clarifyWaitingFor`): a question arriving
+  // or being answered moves the attention chip on the header it belongs to, on this read, without a board repaint.
+  if (changed && typeof repaintProjectChips === "function") repaintProjectChips();
 }
 
 /** How many clarify items are waiting. Read by the header button's painting code. */
@@ -837,6 +840,23 @@ function clarifyHistoryOpenSearch() {
 function clarifyHistoryShowAll() {
   clarifyHist.limit = clarifyHist.total || clarifyHist.kept || 0;
   paintClarifyHistory();
+}
+
+// THE ATTENTION CHIP'S LANDING. The project header's "N waiting on you" chip counts the clarify questions still
+// waiting for an answer in that project (public/board-scaffold.js `clarifyWaitingFor`), so its press has to raise this
+// popup ON THOSE ROWS: the project goes into the search box - the popup's own filter, the one the reader types into -
+// and the caret lands at its end, exactly where the Ctrl+Y opener leaves it. An open popup is not cleared first: the
+// press sets the one filter it is about.
+function clarifyHistoryOpenProject(project) {
+  const name = String(project || "").trim();
+  if (name) {
+    clarifyHist.search = name;
+    const box = clarifyHistoryPopEl().querySelector("[data-ch-search]");
+    if (box) box.value = name;
+  }
+  if (!clarifyHist.open) clarifyHistoryOpen({ focus: false });
+  else paintClarifyHistory();
+  clarifyHistoryOpenSearch();
 }
 
 // ---- keyboard --------------------------------------------------------------------------------------------------

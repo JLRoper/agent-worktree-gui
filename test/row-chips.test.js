@@ -14,6 +14,12 @@
 //   3. THE MEMORY. A control starts collapsed; only opening is remembered, per row and per card, so a repaint that
 //      rebuilds the row reads the same set and comes back open.
 //
+// THE PROJECT HEADER'S OWN CHIPS are pinned here too (the last two tests): the four verdict capsules are ONE
+// proportional bar whose exact numbers - `N safe to remove` among them - live on its aria-label, its title and its
+// hover, and the amber "awaiting approval" span is ONE button that appears only when a project waits on a human and
+// says which surface its press opens. Both readings are public/core/project-tally.js; the drawing is
+// public/board-scaffold.js and the press is public/app.js's delegated block.
+//
 // The wiring is pinned by slicing the files that draw it - the same approach test/review-lane.test.js takes, because
 // a pure function that nothing calls is not a chip.
 import assert from "node:assert/strict";
@@ -34,6 +40,8 @@ function sliceBetween(source, from, to) {
 
 await import("../public/core/row-chips.js");
 const chips = globalThis.wtRowChips;
+await import("../public/core/project-tally.js");
+const tallyBook = globalThis.wtProjectTally;
 
 const result = (over = {}) => ({ summary: "Both cards became chips; the suite is green.", at: "2026-11-20T10:00:00.000Z", report: null, next: [], reviewedAt: null, ...over });
 const pair = (over = {}) => ({ key: "k", project: "proj", state: "assistants", ruling: null, stoodDown: [], stoodByTask: [], ...over });
@@ -347,4 +355,158 @@ test("the pair card is a summary over four closed sections", () => {
   assert.match(css, /\.collision-summary \{[^}]*min-width: 0;/);
   assert.match(css, /\.collision-acc-head:focus-visible \{ outline: 2px solid #a371f7/);
   assert.ok(!/\.collision-body \{/.test(css), "the old one-paragraph body rule is gone");
+});
+
+// THE PROJECT HEADER'S COUNT CHIPS ARE ONE BAR. The reader said he reads none of the four capsules and reads only the
+// violet panels one, so the mix is now a proportional bar: no segment for a zero count, one neutral segment when the
+// project has nothing to count, and every exact number - `N safe to remove` with the rest - SPOKEN rather than drawn.
+test("the project's four verdict counts are ONE proportional bar, and zero has no segment", () => {
+  const T = tallyBook;
+  const rows = [
+    { verdict: "MERGED (2 commits)", mergeable: true },
+    { verdict: "MERGED (1 commit)" },
+    { verdict: "MERGED (squash/rebase, 3 commits)" },
+    { verdict: "UNMERGED (1 commit)", dirty: true },
+    { verdict: "UNMERGED (2 commits)" },
+    { verdict: "NO COMMITS", mergeable: true },
+    { verdict: "ON MAIN" },
+    { verdict: "RELEASED", mergeable: true },
+  ];
+  const counts = T.counts(rows);
+  assert.deepEqual(
+    [counts.rows, counts.merged, counts.noCommits, counts.unmerged, counts.dirty, counts.removable],
+    [8, 3, 1, 2, 1, 3],
+    "the four counts and the removable count, from the board's own verdict words",
+  );
+  // The bar's denominator is the four counts, which include a dirty tree once more than its verdict: ON MAIN and
+  // RELEASED are in neither the bar nor the unmerged count.
+  assert.equal(T.counted(counts), 7);
+  const segs = T.segments(counts);
+  assert.deepEqual(
+    segs.map((s) => [s.key, s.count]),
+    [["merged", 3], ["noCommits", 1], ["unmerged", 2], ["dirty", 1]],
+    "one segment per non-zero count, in the bar's order",
+  );
+  // The widths are the counts' shares: flex weights, so 3 merged in a 7-row bar is drawn three times the width of 1.
+  assert.deepEqual(segs.map((s) => s.cls), ["tal-merged", "tal-nocommits", "tal-unmerged", "tal-dirty"]);
+  // A ZERO COUNT HAS NO SEGMENT: a sliver is a mark that says nothing, and the reader asked for the mix, not the zeros.
+  const mergedOnly = T.segments(T.counts([{ verdict: "MERGED (1 commit)" }, { verdict: "MERGED (2 commits)" }]));
+  assert.deepEqual(mergedOnly.map((s) => s.key), ["merged"]);
+  assert.equal(mergedOnly[0].count, 2);
+  // NOTHING COUNTED: one neutral segment, so the strip still carries a bar rather than a gap where a chip used to be.
+  const empty = T.counts([{ verdict: "ON MAIN" }, { verdict: "RELEASED" }]);
+  assert.equal(T.counted(empty), 0);
+  assert.deepEqual(T.segments(empty).map((s) => [s.key, s.neutral]), [["none", true]]);
+  assert.deepEqual(T.segments(T.counts([])).map((s) => s.key), ["none"], "and the same for a project with no rows");
+});
+
+test("the bar says the exact numbers and 'safe to remove' on its accessible name, its title and its hover", () => {
+  const T = tallyBook;
+  const counts = T.counts([
+    { verdict: "MERGED (4 commits)", mergeable: true },
+    { verdict: "UNMERGED (1 commit)", dirty: true },
+    { verdict: "NO COMMITS" },
+  ]);
+  const say = T.barSay(counts);
+  // The four numbers in the bar's order, the tree total, and the count that used to be a fifth capsule.
+  assert.match(say, /^3 worktrees: 1 merged, 1 no commits, 1 unmerged, 1 dirty - 1 safe to remove$/);
+  assert.match(T.barNote(counts), /each count's share of the 4 counted rows/, "the denominator is stated, because dirty overlaps");
+  assert.match(T.barNote(counts), /dirty tree is also counted under its verdict/);
+  // The neutral bar says why it is neutral instead of leaving four zeros unexplained.
+  const empty = T.counts([]);
+  assert.match(T.barSay(empty), /^0 worktrees in this project - nothing counted/);
+  assert.match(T.barSay(empty), /0 safe to remove/);
+  assert.match(T.barNote(empty), /neutral until a plain tree shows up/);
+  // One worktree is one worktree: no "1 worktrees".
+  assert.match(T.barSay(T.counts([{ verdict: "MERGED (1 commit)", mergeable: true }])), /^1 worktree: 1 merged/);
+});
+
+test("ONE attention chip, only when a human is needed, and it says which surface its press opens", () => {
+  const T = tallyBook;
+  // Nobody waiting: no chip at all, so the strip cannot say "0" and the chip's presence is the signal.
+  assert.equal(T.attention({ approvals: 0, clarifies: 0, project: "proj" }), null);
+  assert.equal(T.attention({ project: "proj" }), null);
+  // An approval holds a running turn, so it wins the press: the dock is where the answer is.
+  const both = T.attention({ approvals: 2, clarifies: 1, project: "proj" });
+  assert.equal(both.total, 3);
+  assert.equal(both.surface, "approvals");
+  assert.equal(both.label, "3 waiting on you");
+  assert.match(both.say, /^3 waiting on you in proj: 2 agents parked on a permission request and 1 clarify question waiting for an answer/);
+  assert.match(both.say, /press to open the approvals dock$/);
+  // Questions only: the press lands on the clarify history, and the sentence says so rather than promising a dock.
+  const asks = T.attention({ approvals: 0, clarifies: 2, project: "proj" });
+  assert.equal(asks.surface, "clarify");
+  assert.equal(asks.label, "2 waiting on you");
+  assert.match(asks.say, /^2 waiting on you in proj: 2 clarify questions waiting for an answer - press to open the clarify history$/);
+  // One of each reads as one of each.
+  const one = T.attention({ approvals: 1, clarifies: 1, project: "proj" });
+  assert.match(one.say, /1 agent parked on a permission request and 1 clarify question waiting for an answer/);
+  // A count the caller cannot have meant is clamped, not drawn negative.
+  assert.equal(T.attention({ approvals: -2, clarifies: 0 }), null);
+});
+
+test("the header draws the bar and the one attention button, and keeps worktrees, panels and the other chips", () => {
+  const scaffold = read("public/board-scaffold.js");
+  const app = read("public/app.js");
+  const html = read("public/index.html");
+  const css = readStyleSheets();
+  const chips = sliceBetween(scaffold, "function chipsHtml(name) {", "// The mix as ONE capsule");
+  // THE FOUR CAPSULES ARE GONE FROM THE HEADER - not merely hidden: no rule may draw "N merged" / "N unmerged" again.
+  assert.ok(!/\$\{merged\} merged/.test(chips), "the merged capsule is gone");
+  assert.ok(!/\$\{noCommits\} no commits/.test(chips), "the no-commits capsule is gone");
+  assert.ok(!/\$\{unmerged\} unmerged/.test(chips), "the unmerged capsule is gone");
+  assert.ok(!/\$\{dirty\} dirty/.test(chips), "the dirty capsule is gone");
+  assert.ok(!/\$\{removable\} safe to remove/.test(chips), "safe to remove is not a capsule any more");
+  assert.ok(!/awaiting approval<\/span>/.test(chips), "the amber span that could not be pressed is gone");
+  // …and the bar took their place, from the one reading in public/core/project-tally.js.
+  assert.match(chips, /const tally = wtProjectTally\.counts\(rows\);/);
+  assert.match(chips, /out\.push\(tallyChipHtml\(tally\)\)/);
+  assert.match(chips, /\$\{rows\.length\} worktrees/, "the tree count stays a capsule of its own");
+  assert.match(chips, /data-jump-panel=/, "the violet panels chip is untouched");
+  assert.match(chips, /const attention = wtProjectTally\.attention\(\{/);
+  assert.match(chips, /clarifies: clarifyWaitingFor\(name\)/);
+  assert.match(chips, /if \(attention\) out\.push\(attentionChipHtml\(name, attention/);
+  // THE BAR: role=img, the numbers on the accessible name AND the title, and a hover panel with the same words.
+  const bar = sliceBetween(scaffold, "function tallyChipHtml(tally) {", "// The clarify half of the attention chip");
+  assert.match(bar, /class="chip tally" role="img" aria-label="\$\{esc\(say\)\}" title="\$\{esc\(say\)\}"/);
+  assert.match(bar, /<span class="tally-track">\$\{segs\}<\/span>/);
+  assert.match(bar, /class="chip-hover" aria-hidden="true"/);
+  assert.match(bar, /style="flex-grow:\$\{s\.count\}"/);
+  // THE BUTTON: a real button, with the surface and the card it lands on, and the same sentence on its hover.
+  const att = sliceBetween(scaffold, "function attentionChipHtml(name, words, approvalIds) {", "// The attention chip's press");
+  assert.match(att, /<button type="button" class="chip sig-approval chip-attention" data-jump-attention=/);
+  assert.match(att, /data-attention-surface="\$\{esc\(words\.surface\)\}"/);
+  assert.match(att, /data-attention-approval="\$\{esc\(first\)\}"/);
+  assert.match(att, /aria-label="\$\{esc\(words\.say\)\}" title="\$\{esc\(words\.say\)\}"/);
+  assert.match(att, /class="chip-hover" aria-hidden="true"/);
+  // THE PRESS is the existing data-jump pattern, in the same delegated block as the panels chip, and it lands on the
+  // two surfaces the page already owns rather than on a third invented one.
+  const jump = sliceBetween(app, 'const attentionJump = e.target.closest("[data-jump-attention]");', "// The project head's fold");
+  assert.match(jump, /jumpToProjectAttention\(attentionJump\.dataset\.jumpAttention/);
+  assert.match(jump, /e\.stopPropagation\(\);/, "a press on the chip is not also a fold of its project");
+  const gesture = sliceBetween(scaffold, "function jumpToProjectAttention(project,", "// The project headers a clarify count can change");
+  assert.match(gesture, /window\.clarifyHistoryOpenProject\(name\)/);
+  assert.match(gesture, /localStorage\.setItem\(APPROVALS_FOLDED_KEY, "0"\)/, "the dock unfolds exactly as [data-approval-jump] does");
+  assert.match(gesture, /\.approval\[data-approval="\$\{CSS\.escape\(approval\)\}"\]/);
+  assert.match(gesture, /scrollIntoView\(\{ block: "nearest", behavior: "smooth" \}\)/);
+  // The clarify landing puts the project in the popup's own search, so the press shows the rows the chip counted.
+  const clarify = read("public/clarify-history.js");
+  const landing = sliceBetween(clarify, "function clarifyHistoryOpenProject(project) {", "// ---- keyboard");
+  assert.match(landing, /clarifyHist\.search = name;/);
+  assert.match(landing, /\[data-ch-search\]/);
+  assert.match(landing, /clarifyHistoryOpenSearch\(\)/);
+  // A clarify count that moves repaints the headers on that read, not on the next board scan.
+  assert.match(clarify, /if \(changed && typeof repaintProjectChips === "function"\) repaintProjectChips\(\);/);
+  assert.match(scaffold, /function repaintProjectChips\(\)/);
+  // THE SHEET: the track, four inks, the neutral one, the floor that keeps one dirty tree visible, and the hover panel.
+  assert.match(css, /\.tally-track \{[^}]*width: 64px;/);
+  assert.match(css, /\.tal-merged \{ background: #3fb950; \}/);
+  assert.match(css, /\.tal-nocommits \{ background: #6e7681; \}/);
+  assert.match(css, /\.tal-unmerged \{ background: #d29922; \}/);
+  assert.match(css, /\.tal-dirty \{ background: #f85149; \}/);
+  assert.match(css, /\.tally-seg \{[^}]*min-width: 3px;/);
+  assert.match(css, /\.chip:hover > \.chip-hover,[\s\S]{0,120}\.chip:focus-visible > \.chip-hover \{ display: block; \}/);
+  // The reading is loaded before the file that draws with it.
+  const at = (src) => html.indexOf(src);
+  assert.ok(at("/core/project-tally.js") > 0 && at("/core/project-tally.js") < at("/board-scaffold.js"), "project-tally.js loads before board-scaffold.js");
 });
