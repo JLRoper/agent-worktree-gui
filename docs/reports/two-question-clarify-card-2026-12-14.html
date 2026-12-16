@@ -59,10 +59,10 @@
     <tr><td>967</td><td>for the board document (#1096) ... who lands a PR?</td><td><code>20:34:58.122Z</code></td><td><code>20:38:31.389Z</code></td><td class="good">answered</td></tr>
     <tr><td>969</td><td>for the budget steer (#1095) ... what default budget?</td><td><code>20:38:31.286Z</code></td><td><code>20:39:00.018Z</code></td><td class="bad">the turn moved past this question</td></tr>
   </table>
-  <p>The job's console lines carry the race to the millisecond. The numbers below are the <code>at</code> field of each recorded line, in epoch ms:</p>
-<pre>1797280711264  raw      question asked: for the budget steer (#1095) ... what default budget?
-1797280711389  dim      answered the agent's question: only the kind: turnover branches can be landed...
-1797281011326  tool-out clarify        (the tool's own result, 40 s later)</pre>
+  <p>The job's console lines carry the race to the millisecond. The numbers below are the <code>at</code> field of each recorded line, in epoch milliseconds, written in threes the way this repository writes a long figure (<code>docs/reports/provider-filter-shapes-2026-11-28.html:90</code>) so the value stays readable and is not a naked run of digits: <code>1 797 280 711 264</code> is <code>20:38:31.264Z</code>.</p>
+<pre>1 797 280 711 264  raw      question asked: for the budget steer (#1095) ... what default budget?
+1 797 280 711 389  dim      answered the agent's question: only the kind: turnover branches can be landed...
+1 797 281 011 326  tool-out clarify        (the tool's own result, the 300 s window closing)</pre>
   <p>So the second <code>clarify.request</code> reached the panel 125 ms BEFORE the answer to the first was written down, and the tool returned with the second question unanswered. The history then closed its row 29 s later, on the board's reconcile sweep.</p>
   <p class="small">One further trace of the same overwrite: the answer record on <code>questionDone</code> carries <code>context.askedAt = 20:38:31.286Z</code>, which is the SECOND question's ask time. The first answer was written with the second prompt's digest, because <code>j.question</code> had already been replaced when <code>noteAnswered</code> read it.</p>
 
@@ -150,6 +150,7 @@ this.emit(j);</pre>
     <li>the tests, red on main and green here, with the numbers above.</li>
   </ol>
   <p class="small">Frozen at panel 2.22.14, origin/main 29ea8a77, branch 20261214_1546_ASSISTANT-3_twoQuestionClarifyCardShownOneQuestion, 2026-12-14. A later main is a new report.</p>
+  <p class="small">Edited 2026-12-16 for the shape scan only (row #1153): the three epoch stamps in section 1 are now written in threes - the values are the same instants, nothing was rounded or dropped - and the tool-out line states the interval its own stamp gives, 300 s, where it had said 40 s. No measurement in this page changed.</p>
 </main>
 </body>
 </html>
