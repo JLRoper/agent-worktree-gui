@@ -75,6 +75,7 @@
     "verify:clarify-card-links": "node tools/verify-clarify-card-links.mjs",
     "verify:clarify-card-base": "node tools/verify-clarify-card-base.mjs",
     "verify:clarify-card-caret": "node tools/verify-clarify-card-caret.mjs",
+    "verify:clarify-expired-card": "node tools/verify-clarify-expired-card.mjs",
     "verify:matrix-bridge": "node tools/verify-matrix-bridge.mjs",
     "verify:child-rows": "node tools/verify-child-rows.mjs",
     "verify:round-tree-layout": "node tools/verify-round-tree-layout.mjs",

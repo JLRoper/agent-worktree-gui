@@ -1,9 +1,14 @@
 // A CLARIFY CARD THE GATEWAY HAS ALREADY LET GO MUST NOT PRINT A MACHINE CODE, AND MUST STOP ASKING.
-// HARNESS: LIVE GATE - `node tools/verify-clarify-expired-card.mjs`.
+// HARNESS: LIVE GATE - `npm run verify:clarify-expired-card`, an alias for `node tools/verify-clarify-expired-card.mjs`.
 //
-//   node tools/verify-clarify-expired-card.mjs                 # this checkout, one browser launch
+//   npm run verify:clarify-expired-card                        # this checkout, one browser launch
 //   node tools/verify-clarify-expired-card.mjs --keep          # leave the sandbox on disk
 //   node tools/verify-clarify-expired-card.mjs --shot <dir>    # where the captures go
+//
+// NEEDS ONE REAL BROWSER. It boots a throwaway panel and drives Chromium through tools/browser.mjs, so it wants a
+// Playwright where tools/browser.mjs looks for one (PANEL_PLAYWRIGHT_ROOT, this checkout, the cwd, or the global
+// `npm -g` install). With none it prints BROWSER-HALF-NOT-RUN and exits 2 rather than passing a half that never
+// ran, so a red from this gate on such a machine is the machine, not the card.
 //
 // WHAT THIS IS. Queue row assistant-3#1124, measured by the reader with a screenshot: a clarify card whose clock
 // read -1m left, a choice pressed, and the card printed the bare machine word `approval_not_pending` in red. A
