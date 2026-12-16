@@ -357,3 +357,38 @@ test("a store read keeps the receipt until the store's own record says the card 
   assert.equal(dropped[0].state, "open", "a receipt older than the window does not stand forever");
   assert.equal(stale.size, 0);
 });
+
+// ---- 8. a refusal is words, and an expiry is not a refusal ---------------------------------------------------------
+// The gateway's error envelope puts its machine code in `message` as well as in `code`
+// (api_server_authority_runs.store_error_response), so a route that forwards `error.message` hands the card
+// `approval_not_pending`. Row 1124's card drew exactly that in red, under choices that still pressed. `verdict` is the
+// one place both surfaces read a refusal, so the rule lives here: a value that reads as a code is a code, never words.
+test("a refusal never prints the gateway's machine word, and an expiry closes the card", () => {
+  const envelope = { ok: false, code: "approval_not_pending", error: "approval_not_pending" };
+  const expired = A.verdict(envelope, { now: NOW });
+  assert.equal(expired.ok, false);
+  assert.equal(expired.code, "approval_not_pending", "the code is kept for a log, never for the card");
+  assert.equal(expired.expired, true, "the wait is over, not just the press");
+  assert.equal(expired.keepsCard, false, "so no surface keeps an answerable copy of it");
+  assert.match(expired.text, / /, "the card is handed a sentence");
+  assert.doesNotMatch(expired.text, /^[a-z][a-z0-9_]*$/, "and never a bare machine word");
+  assert.match(expired.text, /window ran out before this was answered - nothing was sent/, "the panel's own words");
+
+  // A code nobody has words for still gets words: the fallback is a sentence, not the code.
+  const unknown = A.verdict({ ok: false, code: "something_new", error: "something_new" }, { now: NOW });
+  assert.equal(unknown.expired, false);
+  assert.equal(unknown.keepsCard, true, "an unknown refusal is not an expiry");
+  assert.doesNotMatch(unknown.text, /something_new/, "the reader never reads the code");
+  assert.match(unknown.text, /refused the answer/, "the fallback says what happened");
+
+  // A refusal whose route wrote whole words keeps them: the panel's own sentence is not overwritten.
+  const words = A.verdict({ ok: false, code: "answer_in_flight", error: "an answer for this question is already on its way to the gateway" }, { now: NOW });
+  assert.equal(words.text, "an answer for this question is already on its way to the gateway");
+  assert.equal(words.keepsCard, true);
+
+  // asker_gone is the one refusal that must still keep its card: nobody collects the answer yet, the wait is not over.
+  const gone = A.verdict({ ok: false, code: "asker_gone", error: "asker_gone" }, { now: NOW });
+  assert.equal(gone.askerGone, true);
+  assert.equal(gone.keepsCard, true, "the card still waits for an owner to come back");
+  assert.match(gone.text, /asker is gone/);
+});

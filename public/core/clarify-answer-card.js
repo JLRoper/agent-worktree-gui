@@ -90,10 +90,27 @@
   }
 
   /**
-   * What the answer route's reply MEANS. `ok` is an answer; anything else is a refusal, and a refusal is never an
-   * answer: the card stays answerable and the sentence is drawn under it. `askerGone` is carried through for a route
-   * that reports nobody is collecting answers any more, so a press that cannot land says so instead of pretending.
+   * What the answer route's reply MEANS. `ok` is an answer; anything else is a refusal. A refusal is never an
+   * answer, and the reader is never shown a protocol word: the gateway's error envelope puts a machine code in
+   * `message` as well as in `code` (`approval_not_pending` on a prompt it has let go, seen on row 1124's card), and
+   * forwarding that verbatim is what printed a bare `approval_not_pending` in red under a live-looking card. So a
+   * value that reads as a code is treated as one: it picks the panel's own sentence here, and an expiry also carries
+   * `expired`, which is how the card and the popup know to CLOSE rather than stay answerable.
    */
+  const WINDOW_SPENT = "the gateway's window ran out before this was answered - nothing was sent";
+  // A refusal that means "that wait is over" rather than "that press could not land".
+  const EXPIRED_CODES = new Set(["approval_not_pending", "approval_not_active", "stale_generation", "prompt_expired"]);
+  // The sentence for a refusal whose code has no expiry in it. Every one is a whole sentence: the card draws it
+  // verbatim, so a missing entry falls back to words too, never to the code.
+  const REFUSAL_WORDS = {
+    answer_in_flight: "an answer for this question is already on its way to the gateway",
+    thread_busy: "another turn on this thread is still running, so this answer has nowhere to land yet",
+    tree_busy: "this tree is held by another turn, so the answer has nowhere to land yet",
+    unknown_job: "the panel no longer has this turn, so the answer could not be delivered",
+    asker_gone: "the asker is gone - nobody is collecting answers for this question, so the card is still waiting",
+  };
+  const looksLikeCode = (v) => /^[a-z][a-z0-9_]*$/.test(clean(v));
+
   function verdict(out, { now = Date.now() } = {}) {
     const o = out && typeof out === "object" ? out : {};
     if (o.ok === true) {
@@ -107,17 +124,26 @@
         by: clean(o.by) || "the reader",
       };
     }
-    const askerGone = o.askerGone === true || clean(o.code) === "asker_gone";
+    const said = clean(o.error);
+    const code = clean(o.code) || (looksLikeCode(said) ? said : null);
+    const askerGone = o.askerGone === true || code === "asker_gone";
+    const expired = o.expired === true || EXPIRED_CODES.has(code);
+    // WORDS, NEVER THE CODE. The route's own sentence wins when it carries one (the panel writes whole sentences for
+    // every refusal it knows); a bare code, an empty error and an echo of the code all fall through to words here.
+    const text = expired
+      ? WINDOW_SPENT
+      : said && !looksLikeCode(said)
+        ? said
+        : REFUSAL_WORDS[code] || "the panel refused the answer, so the card is still waiting";
     return {
       ok: false,
       askerGone,
-      code: clean(o.code) || null,
-      keepsCard: true,
-      text:
-        clean(o.error) ||
-        (askerGone
-          ? "the asker is gone - nobody is collecting answers for this question, so the card is still waiting"
-          : "the panel refused the answer, so the card is still waiting"),
+      expired,
+      code,
+      // A card whose wait is over does not keep waiting: every surface drops it in this paint. `asker_gone` is the one
+      // refusal that must still keep its card - nobody collects the answer yet, but the wait has not ended.
+      keepsCard: !expired,
+      text,
     };
   }
 
