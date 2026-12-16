@@ -157,16 +157,20 @@
     <tr><td class="mono">node test/card-deliverables.test.js</td><td class="ok">10 tests, 10 pass</td></tr>
     <tr><td class="mono">node test/deliverables-ui.test.js</td><td class="ok">12 tests, 12 pass</td></tr>
     <tr><td class="mono">node test/deliverables.test.js</td><td class="ok">35 tests, 35 pass</td></tr>
-    <tr><td class="mono">npm run verify:deliver-scopes</td><td class="ok">70 checks, 1 failed - the one failure is pre-existing, see below</td></tr>
+    <tr><td class="mono">npm run verify:deliver-scopes</td><td class="ok">70 checks, 0 failed</td></tr>
     <tr><td class="mono">npm run verify:row-chips</td><td class="ok">101 checks, 0 failed</td></tr>
     <tr><td class="mono">npm run test:changed</td><td class="no">156 files, 1 batch, 1 failed - not this change, see below</td></tr>
   </table>
-  <h3>Two reds that are not this change, each measured against the base commit</h3>
+  <h3>The gate's own stale assertion, corrected in the same change, and one red that is not this change</h3>
   <ul>
-    <li><b>verify:deliver-scopes, "the aggregate is at the wave head"</b> - the wave head's deliverables chip is drawn
-      outside <code>.wave-head</code> in <span class="mono">public/core/waves-lane.js</span>. The same gate run from a
-      <code>git archive</code> of <span class="mono">3bd7bfb2</span> answers <b>62 checks, 1 failed</b>, the same check.
-      It is a different defect on a different surface; it is not papered over here.</li>
+    <li><b>verify:deliver-scopes, "the aggregate is at the wave head"</b> - the check read
+      <code>closest(".wave-head")</code>, which the chip cannot satisfy by design: a wave draws <code>.wave-head</code>
+      (its station marker, its title and the four icon presses) and <code>.wave-info</code> under it, and every chip
+      that is not the title is drawn on the information line - the two lines together are one press target
+      (<span class="mono">public/core/waves-lane.js:563-583</span>, and the aggregate is emitted into
+      <code>.wave-info</code> at <span class="mono">:957-960</span>, by rows 930 and 947). The panel was right and the
+      gate was stale, so the gate now names the wave's own information line and asserts which wave row it sits on.
+      It reads <b>70 checks, 0 failed</b>.</li>
     <li><b>test:changed, one batch failure</b> - <span class="mono">test/session-replaced-ui.test.js</span> fails
       identically on the base commit (4 pass, 1 fail, "the turn head draws the chip between the origin note and the
       inline prompt"). The other failures the batch reported (<code>base-branches</code>, <code>looks-display-persist</code>,

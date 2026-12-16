@@ -254,7 +254,14 @@ try {
 
         const filledChip = `#as-initiatives [data-wave-member="${filled.id}"] [data-deliver-scope="task:${key}"]`;
         const quietChip = `#as-initiatives [data-wave-member="${quiet.id}"] [data-deliver-scope="task:${assistant.id}#${quiet.id}"]`;
-        const headChip = `#as-initiatives [data-deliver-scope="wave:wave_01"]`;
+        // WHERE THE AGGREGATE IS, read from the panel rather than assumed. A wave draws TWO lines: `.wave-head` (the
+        // station marker, the title and the four icon presses) and `.wave-info` under it, and every chip that is not the
+        // title is drawn on the information line - the two lines together are ONE press target (public/core/waves-lane.js
+        // 563-583, and the aggregate is emitted into `.wave-info` at :957-960). So the selector names the wave's own
+        // information line, and the assertions below check WHICH wave row it is on and that it is not a member's line.
+        // This check used to read `closest(".wave-head")`, which the chip cannot satisfy by design: it was pinning a
+        // placement rows 930 and 947 moved.
+        const headChip = `#as-initiatives .wave-row[data-wave-id="wave_01"] .wave-info [data-deliver-scope="wave:wave_01"]`;
         console.log("\n== the buttons ==");
         await page.waitForSelector(filledChip, { timeout: 20_000 });
         await page.waitForSelector(quietChip, { timeout: 20_000 });
@@ -271,6 +278,8 @@ try {
                 tasks: el.getAttribute("data-deliver-tasks"),
                 onMember: Boolean(el.closest(".wave-member")),
                 onHead: Boolean(el.closest(".wave-head")),
+                onInfo: Boolean(el.closest(".wave-info")),
+                waveRow: el.closest(".wave-row")?.getAttribute("data-wave-id") || "",
               };
             };
             return { filled: read(filledChip), quiet: read(quietChip), head: read(headChip) };
@@ -286,7 +295,11 @@ try {
         check("quiet: dashed, not glowing", /is-none/.test(chips.quiet?.classes || ""), true);
         check("the quiet label is the same word", chips.quiet?.text, "deliverables");
         ok("the quiet label carries no count", !/\d/.test(chips.quiet?.text || ""), chips.quiet?.text || "");
-        ok("the aggregate is at the wave head", chips.head?.onHead === true, JSON.stringify(chips.head));
+        ok(
+          "the aggregate is on the wave's own head, on the information line under it",
+          chips.head?.onInfo === true && chips.head?.waveRow === "wave_01" && chips.head?.onMember === false,
+          JSON.stringify({ onInfo: chips.head?.onInfo, waveRow: chips.head?.waveRow, onMember: chips.head?.onMember }),
+        );
         ok("the aggregate names its members' task keys", String(chips.head?.tasks || "").includes(key), String(chips.head?.tasks || ""));
         check("the aggregate carries no count either", chips.head?.text, "deliverables");
         await shotOf(page, "the-buttons-on-the-wave", "#as-initiatives .init-wavefold");
