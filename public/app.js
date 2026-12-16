@@ -2144,13 +2144,30 @@ function signedTok(n) {
 // turn actually made, and drawing nothing is the claim the record can support. The head's hover still says what the
 // turn ran: the model-call span is there for every turn with a figure. NOT `contextGrowth.calls` - that is MODEL
 // calls, already in the hover, and one model call can run thirty tools.
-function turnCallCount(turn) {
+//
+// THE TALLY AND ITS WORD, IN ONE PLACE. `turnCallTally` answers how many tool calls the turn made and whether that
+// number is a FLOOR (the record's list had reached the store's cap, so the true count is at least this), or null when
+// the turn made none. `callNoun` is the word that follows a count: ONE call is a call and every other count is calls,
+// and a capped tally stays plural ("1+") because it means at least one, never exactly one.
+function turnCallTally(turn) {
   const counted = tokenFigure(turn?.toolCallCount);
-  if (counted !== null) return counted > 0 ? `${Math.round(counted)} calls` : "";
+  if (counted !== null) return counted > 0 ? { n: Math.round(counted), capped: false } : null;
   const list = Array.isArray(turn?.toolTimings) ? turn.toolTimings.length : 0;
-  if (list <= 0) return "";
+  if (list <= 0) return null;
   const cap = tokenFigure(turn?.toolCallCap);
-  return `${list}${cap !== null && cap > 0 && list >= cap ? "+" : ""} calls`;
+  return { n: list, capped: cap !== null && cap > 0 && list >= cap };
+}
+
+function callNoun(n, capped) {
+  return capped || n !== 1 ? "calls" : "call";
+}
+
+// A ONE-CALL turn reads "(1 call)" and every other count reads "(N calls)" (queue row 1137: the head drew
+// "(1 calls)" on the turn behind the reader's screenshot). The capped form keeps its plus and its plural.
+function turnCallCount(turn) {
+  const tally = turnCallTally(turn);
+  if (!tally) return "";
+  return `${tally.n}${tally.capped ? "+" : ""} ${callNoun(tally.n, tally.capped)}`;
 }
 
 // WHAT THE TURN HEAD SAYS ABOUT SIZE: the session size the turn ENDED at, then the context the turn ADDED, then one
@@ -2203,9 +2220,9 @@ function turnTokensTitle(turn) {
       last !== null && last > 0
         ? `the head opens with ${group(last)} tokens - the session size THIS turn ended at, before the ${delta < 0 ? "fall" : "growth"} it added - from this turn's own record and not a live read of the session as it stands today`
         : "";
-    const toolCalls = turnCallCount(turn);
-    const made = toolCalls
-      ? `the head's parenthesis counts ${toolCalls.replace(/ calls$/, "")} tool calls made in this turn - not the model calls the span names, because one model call can run several tools`
+    const tally = turnCallTally(turn);
+    const made = tally
+      ? `the head's parenthesis counts ${tally.n}${tally.capped ? "+" : ""} tool ${callNoun(tally.n, tally.capped)} made in this turn - not the model calls the span names, because one model call can run several tools`
       : "";
     parts.push(
       [`context ${delta < 0 ? "fell" : "grew"} ${group(Math.abs(delta))} tokens this turn (${span})` +
