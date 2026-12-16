@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.27.11 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.27.12 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1089 releases from v0.1.0 (2026-10-20) to v2.27.11 (2026-12-15), 3779 commits between the tags. Every release is anchored by an
+1090 releases from v0.1.0 (2026-10-20) to v2.27.12 (2026-12-16), 3782 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.27.12 — 2026-12-16 · 3 commits
+
+[`c466588`](https://github.com/JLRoper/agent-worktree-gui/commit/c4665884dc67028b160a5a8ac0b8d52162ad3ea6) · [compare v2.27.11...v2.27.12](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.11...v2.27.12)
+
+### Fixed
+
+- fix(panel): a row-kind mismatch refuses by name, not as a cut that found no job (row 1038) ([`cf1a0ef`](https://github.com/JLRoper/agent-worktree-gui/commit/cf1a0ef91718a791c095ffe76585fd74da92352b))
+
+### Docs & tests
+
+- docs: render the changelog - 1089 releases ([`0d09a3e`](https://github.com/JLRoper/agent-worktree-gui/commit/0d09a3eed9bc76850a249cda5c5003e924678c23))
+
+### Other
+
+- chore: 2.27.12 - the version this landing carries ([`c466588`](https://github.com/JLRoper/agent-worktree-gui/commit/c4665884dc67028b160a5a8ac0b8d52162ad3ea6))
 
 ## v2.27.11 — 2026-12-15 · 3 commits
 
