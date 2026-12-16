@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three naked digit runs the shape gate read as new, and the page they were on</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --card: #151a21;
+    --ink: #d7dde7;
+    --dim: #8b96a5;
+    --line: #262d38;
+    --accent: #7cc4ff;
+    --good: #7ee2a8;
+    --bad: #ff8b8b;
+    --warn: #ffd479;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .sub { color: var(--dim); margin: 0 0 28px; font-family: var(--mono); font-size: 13px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p { margin: 8px 0; }
+  code { font-family: var(--mono); font-size: 13px; color: #e8eef7; background: #1b222c; padding: 1px 5px; border-radius: 4px; }
+  pre { font-family: var(--mono); font-size: 12.5px; background: #12161d; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 14px 0; }
+  .rule { border-left: 3px solid var(--accent); }
+  .bad { color: var(--bad); }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td code { background: none; padding: 0; color: #cfe3f7; }
+  ul, ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .small { color: var(--dim); font-size: 13px; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Three naked digit runs the shape gate read as new, and the page they were on</h1>
+  <p class="sub">queue row #1153 - agent-worktree-gui 2.30.1 (origin/main 3a0e627c) - measured 2026-12-16 - gate <code>npm run docs:shapes:check</code> - page <code>docs/reports/two-question-clarify-card-2026-12-14.html</code></p>
+
+  <div class="card rule">
+    <p><strong>The finding.</strong> <code>docs:shapes:check</code> reported 3 new digit-run hits on a page that had been on main since 14 December and was untouched by the change that found it. Every worker after that pays for the gate being red and has to explain it away, and a reader cannot tell a new hit from one that was already there.</p>
+    <p><strong>The answer, in one sentence:</strong> the three runs are one job's epoch-millisecond console stamps, not an id, a token count or a sha fragment, so the fix belongs in the page - the numbers are now written in threes, the same integer, and the gate reads clean with nothing exempted.</p>
+  </div>
+
+  <h2>1. The measurement, before any edit</h2>
+  <p>Run on the branch as it stood at <code>3a0e627c</code>, with the page untouched (<code>package.json</code> 2.30.1). The exact lines the gate printed for it:</p>
+  <pre>docs/reports/two-question-clarify-card-2026-12-14.html  address 0  digit-run 3  credential 0  justified 0  new 3
+  line 63  digit-run  13 digits  col 6
+  line 64  digit-run  13 digits  col 1
+  line 65  digit-run  13 digits  col 1</pre>
+  <p>and its own summary line:</p>
+  <pre>scanned 652 files (647 judged, 5 not judged as generated data): 7 with hits, address 0, digit-run 30, credential 37, 67 hits total (64 justified, 3 new, 0 stale)</pre>
+  <p>The scanner never prints a hit, so the surrounding text comes from its <code>--context</code> form, which masks the hit in place and shows the rest of the line verbatim:</p>
+  <pre>  line 63  digit-run  13 digits  col 6
+    &lt;pre&gt;[masked]  raw      question asked: for the budget steer (#1095) ... what default budget?
+  line 64  digit-run  13 digits  col 1
+    [masked]  dim      answered the agent's question: only the kind: turnover branches can be landed...
+  line 65  digit-run  13 digits  col 1
+    [masked]  tool-out clarify        (the tool's own result, 40 s later)&lt;/pre&gt;</pre>
+  <p>Three runs of 13 digits, one per line of a single <code>&lt;pre&gt;</code> block, columns 6, 1 and 1. Nothing else on the page is a hit: the version numbers, the four-digit issue numbers, the eight-character commit prefix and the ISO clock stamps all stay under the rule's eleven-digit floor.</p>
+
+  <h2>2. What the digits are</h2>
+  <p>They are epoch <strong>milliseconds</strong>, the <code>at</code> field of three recorded console lines from one panel job, and the page says so itself (<code>docs/reports/two-question-clarify-card-2026-12-14.html:62</code>). Converted, they land inside the window that page measures, on 14 December 2026:</p>
+  <table>
+    <tr><th>page line</th><th>the run, in threes</th><th>instant (UTC)</th><th>what it is in the record</th></tr>
+    <tr><td>63</td><td><code>1 797 280 711 264</code></td><td><code>2026-12-14T20:38:31.264Z</code></td><td>the second <code>clarify.request</code>: the budget-steer question arriving</td></tr>
+    <tr><td>64</td><td><code>1 797 280 711 389</code></td><td><code>2026-12-14T20:38:31.389Z</code></td><td>the answer to the first question being written down, 125 ms later</td></tr>
+    <tr><td>65</td><td><code>1 797 281 011 326</code></td><td><code>2026-12-14T20:43:31.326Z</code></td><td>the clarify tool returning, 300.062 s after the ask</td></tr>
+  </table>
+  <h3>Why that naming and not a guess</h3>
+  <ul>
+    <li><strong>The page names the field.</strong> Line 62 says in as many words that the numbers below are the <code>at</code> field of each recorded line, in epoch milliseconds. The type is read off the record's own label, not inferred from the length.</li>
+    <li><strong>The arithmetic agrees with the page's own prose.</strong> Line 64 minus line 63 is exactly 125 ms, which is the interval line 66 states ("125 ms BEFORE the answer to the first was written down"). A 13-digit id, token count or sha fragment would not separate into that interval by accident.</li>
+    <li><strong>One value is byte-equal to a stamp the page quotes from the panel's history.</strong> <code>20:38:31.389Z</code> is the <code>closed</code> stamp on the first question's row (page line 59), so the run in line 64 is the same instant read through two sources.</li>
+    <li><strong>The third is the window this page already documents.</strong> 300.062 s is the 300 s clarify window the page records in section 5 (line 139), counted from the second question's ask; the 62 ms is the sweep's own slack.</li>
+  </ul>
+  <p class="small">One limit on the check, stated plainly: the job's console is no longer in the panel's job store (the <code>.wag/state/jobs.json</code> under the user's home directory): it was searched for <code>budget steer</code> and for the job's short id, both absent, the store holding 1.7 MB of later jobs. So this naming rests on the page's own label, the arithmetic and the history stamps it quotes - not on a fresh read of the original record. The values were not re-typed during the fix; only their grouping changed.</p>
+
+  <h2>3. The gate's rule, read before leaning on it</h2>
+  <p>The brief allowed a <code>&lt;code&gt;</code> block as an out only if that is the scanner's own documented exclusion, so the scanner was read first. It is not.</p>
+  <ul>
+    <li><strong>The shape.</strong> <code>digit-run</code> is <code>(?&lt;![0-9])[0-9]{11,}(?![0-9])</code> (<code>tools/docs-shape-scan.mjs:166</code>), described at the top of the file as "eleven or more digits in a row with nothing between them" (<code>:10</code>). It is matched against the file's raw text; nothing strips markup first, so a <code>&lt;pre&gt;</code> or <code>&lt;code&gt;</code> wrapper shields nothing. The hit's column 6 on line 63 is the position inside <code>&lt;pre&gt;</code>, which is what proves the tags are scanned, not skipped.</li>
+    <li><strong>The documented exclusions are exactly two.</strong> The baseline (<code>tools/docs-shape-baseline.json</code>, explained at <code>:24-30</code>), a per-hit justification with a written reason; and <code>GENERATED_DATA_RULES</code> (<code>:93-118</code>), which skips a file that is <code>docs/reports/*.json</code> <em>and</em> parses as JSON. Neither reaches an <code>.html</code> page, and the JSON rule exists for field-shaped records, not prose.</li>
+    <li><strong>So the page is judged, and the page is what is wrong.</strong> The rule is not wrong for report pages either: a report that quotes an identifier or a stamp at full length is exactly the text the provider filter refuses, which is the failure the scanner was built for after five merges died on an HTTP 403. Loosening it would trade a red gate for that.</li>
+  </ul>
+
+  <h2>4. The fix: the page, and the form this repository already uses</h2>
+  <p>The three runs are now written in threes, space separated. That is this repository's own convention for a long figure, recorded in the scrubber's rule table as "figures: threes, space separated, the ordinary thousands separator" (<code>docs/reports/provider-filter-shapes-2026-11-28.html:90</code>) and already used for two epoch stamps in an earlier report (<code>docs/reports/terminal-call-latency-2026-11-11.html:36</code>). The integer is unchanged: <code>1 797 280 711 264</code> is the same value as the run that was there, and joining the groups gets it back exactly, so the evidence is still readable and still complete.</p>
+  <p>The introducing sentence now names the form and gives one instant in the clock the reader thinks in, so the block is not a wall of unexplained groups:</p>
+  <pre>The numbers below are the at field of each recorded line, in epoch milliseconds, written in
+threes the way this repository writes a long figure (docs/reports/provider-filter-shapes-2026-11-28.html:90)
+so the value stays readable and is not a naked run of digits: 1 797 280 711 264 is 20:38:31.264Z.
+
+1 797 280 711 264  raw      question asked: for the budget steer (#1095) ... what default budget?
+1 797 280 711 389  dim      answered the agent's question: only the kind: turnover branches can be landed...
+1 797 281 011 326  tool-out clarify        (the tool's own result, the 300 s window closing)</pre>
+  <p><strong>One prose correction fell out of the measurement.</strong> The third line had said the tool returned "40 s later"; its own stamp says 300.062 s, and the page's section 5 already records a 300 s window. Testing 40 s against the stamps is what surfaced it, so the line now reads "the 300 s window closing" and the page's footer records the edit and why. That is a correction to a claim, not a change to a measurement, and it is named on the page rather than slipped in.</p>
+
+  <h2>5. Proof</h2>
+  <h3>5.1 The gate, end to end, on the whole tree</h3>
+  <pre>scanned 653 files (648 judged, 5 not judged as generated data): 6 with hits, address 0, digit-run 27, credential 37, 64 hits total (64 justified, 0 new, 0 stale)
+exit 0</pre>
+  <p>653 against the 652 of section 1, the extra file being this report, which is itself clean: <code>node tools/docs-shape-scan.mjs docs/reports/naked-digit-runs-reported-new-2026-12-16.html --check</code> answers 0 hits and exits 0. Three hits left the digit-run total (30 to 27), one file left the hit list (7 to 6), the justified count is untouched at 64 and stale is 0, so no baseline entry was invalidated by the edit. The measured page alone:</p>
+  <pre>scanned 1 files (1 judged, 0 not judged as generated data): 0 with hits, address 0, digit-run 0, credential 0, 0 hits total (0 justified, 0 new, 0 stale)</pre>
+  <h3>5.2 The gate's own test</h3>
+  <pre>node --test test/docs-shape-scan.test.js
+tests 12  pass 12  fail 0</pre>
+  <p>No test file was edited: the rule did not change, so no test needed to change with it.</p>
+  <h3>5.3 The page still renders</h3>
+  <p>Loaded in headless Chromium from the file path, not read as text. The title, the section headings and the changed block all come back:</p>
+  <pre>document.title: A two-question clarify call, and the question the card never drew
+h2 count 6: 1. What was measured | 2. Where the split is | 3. The fix, in this tree |
+            4. What the tests prove | 5. What is not changed, on purpose | 6. The row's own list
+pre count 3
+the changed block's innerText, verbatim from the rendered DOM:
+1 797 280 711 264  raw      question asked: for the budget steer (#1095) ... what default budget?
+1 797 280 711 389  dim      answered the agent's question: only the kind: turnover branches can be landed...
+1 797 281 011 326  tool-out clarify        (the tool's own result, the 300 s window closing)</pre>
+  <p>The two other <code>&lt;pre&gt;</code> blocks on the page (the origin snippets in sections 2 and 3) render unchanged, and the columns in the changed block still line up because every group of the three values has the same width.</p>
+  <h3>5.4 The project's own gates</h3>
+  <p><code>npm run test:changed</code> names the two changed files (this report and the page it measures) and reports that no test names or imports them - a sentence, not a pass, and stated as one; the change is two prose pages and no code. <code>node --test test/reports-are-tracked.test.js</code> was run beside it because this landing adds a page under <code>docs/reports</code>, which is the condition that file exists for: <strong>4 tests, 4 pass, 0 fail</strong>. That test is not decorative here - the host's global ignore file names <code>reports/</code>, so an unstaged new page is invisible to <code>git status</code>, and this landing's page needed <code>git add -f</code> to enter the index at all.</p>
+
+  <h2>6. What was deliberately not done</h2>
+  <ul>
+    <li><strong>No baseline entry.</strong> <code>tools/docs-shape-baseline.json</code> is untouched. Justifying three hits on a page whose only defect is the form of a stamp would teach the next worker that the baseline is the way past the gate.</li>
+    <li><strong>No page-wide exemption.</strong> <code>GENERATED_DATA_RULES</code> still names only <code>docs/reports/*.json</code> that parse as JSON, and no rule was added for <code>.html</code>.</li>
+    <li><strong>No hit deleted.</strong> All three values are still on the page, in the same block, at the same lines as evidence; the digits were grouped, not dropped, shortened or rounded.</li>
+    <li><strong>No loosening of the shape.</strong> The eleven-digit floor and the pattern at <code>:166</code> are as they were; a report page in this tree that quotes a bare 13-digit stamp next month should still fail.</li>
+  </ul>
+
+  <p class="small">Frozen at agent-worktree-gui 2.30.1, the version this page measured, origin/main 3a0e627c; the landing that carries it declares 2.30.2. Branch 20261216_1305_ASSISTANT-3_docsShapesCheckReports3NewDigitRunHits14, 2026-12-16. A later main is a new report.</p>
+</main>
+</body>
+</html>
