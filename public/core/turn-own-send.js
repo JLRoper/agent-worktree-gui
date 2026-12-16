@@ -2,8 +2,9 @@
 //
 // WHAT IT ANSWERS. A turn reaches a console card two ways. The reader types into the card's input box and sends it, or
 // something automated writes the turn: the watchdog, an assistant wake, an assistant message, an assistant reply, a
-// spawn, a row refresh, a held reply, a fresh clarify or a re-asked clarify. Only the first is the reader's own, and
-// only the first may move the page: page to the last page, fold every turn, open the one he just sent, follow its
+// spawn, a row refresh, a held reply, a fresh clarify, a re-asked clarify or a re-asked permission. Only the first is
+// the reader's own, and only the first may move the page: page to the last page, fold every turn, open the one he just
+// sent, follow its
 // tail. Every automated turn must leave the page index, the folds and every scrollTop exactly where he left them.
 //
 // WHY THE TRIGGER IS THE SEND PATH. Each automated writer records an `origin` with a kind, and the console's own send
@@ -27,7 +28,7 @@
   // it, and a path that does not hold it cannot move the page however the turn it drew came to exist.
   const SEND = "console-send";
 
-  // The nine kinds every automated writer records on the job. The predicate below is stricter than this list on
+  // The ten kinds every automated writer records on the job. The predicate below is stricter than this list on
   // purpose (any origin defeats the stamp), and the list is here so the test can name each one and the report can say
   // which writers were proven to leave the page alone.
   const ORIGIN_KINDS = Object.freeze([
@@ -40,6 +41,7 @@
     "held-reply",
     "clarify-fresh",
     "clarify-reask",
+    "permissions-reask",
   ]);
 
   // A job's origin, as the one word that says who wrote the turn. An object, a bare string or nothing at all.

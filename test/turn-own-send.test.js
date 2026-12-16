@@ -32,7 +32,7 @@ test("the console's own send is the reader's, and every recorded origin is not",
   assert.equal(own.isOwnSend({ path: own.SEND }), true, "the send path with no origin is the reader's own turn");
   assert.equal(own.isOwnSend({ path: own.SEND, origin: null }), true, "an explicit null origin is still no origin");
   assert.equal(own.isOwnSend({ path: own.SEND, origin: undefined }), true, "an unanswered origin field is no origin");
-  assert.equal(own.ORIGIN_KINDS.length, 9, "the nine automated kinds are named once");
+  assert.equal(own.ORIGIN_KINDS.length, 10, "the ten automated kinds are named once");
   for (const kind of own.ORIGIN_KINDS) {
     assert.equal(
       own.isOwnSend({ path: own.SEND, origin: { kind } }),

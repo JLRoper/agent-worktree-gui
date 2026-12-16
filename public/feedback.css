@@ -654,6 +654,23 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
 .ph-pop .ph-err { grid-column: 1 / -1; font: 9.5px/1.6 var(--mono); color: #ffb4ae; }
 .ph-pop .ph-err:empty { display: none; }
 .ph-pop .ph-note { grid-column: 1 / -1; font: 9.5px/1.6 var(--mono); color: var(--dim); }
+/* THE RE-ASK, on an expired row only. The row's own warning amber, because the press is an act on a request that
+   slipped: a real button (keyboard reaches it and Enter activates it) under the request text, replaced by the quiet
+   amber record once the reader has used it. It is never drawn beside a choice: an expired row has no live request. */
+.ph-pop .ph-reask {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font: 600 10px/1.6 var(--mono);
+  color: #ffe6b0;
+  background: #2a2312;
+  border: 1px solid #6b551f;
+  border-radius: 4px;
+  padding: 1px 7px;
+  cursor: pointer;
+}
+.ph-pop .ph-reask:hover, .ph-pop .ph-reask:focus-visible { color: #fff3d0; border-color: var(--amber); outline: none; }
+.ph-pop .ph-reask[disabled] { opacity: .55; cursor: progress; }
+.ph-pop .ph-reask-note { grid-column: 1 / -1; font: 9.5px/1.6 var(--mono); color: #d9b75c; }
 .ph-pop .ph-row.is-answered { background: #101419; border-left-color: #3a4150; opacity: .86; }
 .ph-pop .ph-row.is-answered:hover { background: #141a22; opacity: 1; }
 .ph-pop .ph-row.is-expired { background: #15130d; border-left-color: var(--amber); }

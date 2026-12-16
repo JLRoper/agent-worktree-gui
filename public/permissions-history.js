@@ -30,6 +30,17 @@
 // press outside closes it. It scrolls inside itself, resizes from its corner handle (and drags by its head), and the
 // size it was left at is remembered in localStorage `wtgui.permissions.rect`.
 //
+// THE PRESS ALWAYS LANDS SOMEWHERE VISIBLE. An expired request has no live run, so the assistant session is null and
+// the board may hold no card for its thread at all. A row press therefore opens the project's worktree row and the
+// agent pane (hotOpenPath), reveals the turn when this board still holds it, and when it does not SAYS SO in a banner
+// naming the request - a record that names no thread gets its own sentence. It never returns false in silence.
+//
+// THE RE-ASK. An expired row carries one more act: Re-ask, modelled on the Clarify popup's button of the same name. It
+// posts POST /api/permissions/reask with the row's seq; the panel builds the turn from the STORED request, posts it to
+// the session that asked, and records the press, so the row reads "re-asked 2m ago" and a second press is refused.
+// The button disables while it is in flight. A choice press still comes FIRST: pressing a choice never opens the agent
+// and never re-asks.
+//
 // THE CAP IS HONEST. 50 rows are drawn, and the footer says "showing 50 of 137" with the store's own total; Show all
 // draws the rest. Nothing is ever truncated without the number beside it.
 //
@@ -55,6 +66,7 @@ const permissionsHist = {
   pendingTick: null, // the slow count tick, independent of the popup being open
   pendingOnce: null, // the debounced read after a frame
   sent: new Map(),   // `${id}|${choice}` -> when it was pressed, so one press cannot send twice
+  reasking: new Set(), // the seqs whose re-ask is in flight, so a repaint under the press cannot send twice
 };
 
 // The popup's place and size: LAYOUT lengths are written as styles, but every number read back from the page
@@ -121,6 +133,13 @@ function permissionsHistoryPopEl() {
     const t = e.target;
     if (t.closest?.("#ph-close")) return permissionsHistoryClose({ focus: true });
     if (t.closest?.("#ph-more")) return permissionsHistoryShowAll();
+    // The Re-ask button is its own act, and it is NOT the row press: it asks the session to raise the permission
+    // again, and it must never also open the agent or answer anything.
+    const reask = t.closest?.("[data-ph-reask]");
+    if (reask) {
+      void permissionsReask(reask);
+      return;
+    }
     // A choice press comes FIRST: pressing a button inside a row must never also open the agent.
     const choice = t.closest?.("[data-ph-choice]");
     if (choice) {
@@ -191,6 +210,14 @@ function permissionsHistoryRowHtml(entry, index) {
     );
   }
   if (state === "expired") {
+    // A RE-ASK IS A QUIET RECORD ONCE USED. The button exists only while the request has never been re-asked; after
+    // the press the row says when it happened and which turn it started, and no button can send it a second time.
+    const reask = entry.reask && typeof entry.reask === "object" ? entry.reask : null;
+    const seq = Number(entry.seq) || 0;
+    const busy = permissionsHist.reasking.has(seq);
+    const reaskRow = reask
+      ? `<span class="ph-reask-note mono" title="the panel sent one re-ask of this request into the session that asked it; a second press sends nothing">↻ re-asked${reask.at ? ` ${phEsc(C.ageText({ askedAt: reask.at }))}` : ""}${reask.jobId ? ` · turn ${phEsc(reask.jobId)}` : ""}</span>`
+      : `<button type="button" class="ph-reask" data-ph-reask="${seq}"${busy ? " disabled" : ""} title="ask the session that asked to raise this permission again - one press sends the stored request and its choices, and a second press is refused">${busy ? "sending…" : "↻ Re-ask this request"}</button>`;
     return phRowShell(
       entry,
       index,
@@ -199,6 +226,8 @@ function permissionsHistoryRowHtml(entry, index) {
         <span class="ph-mark ph-mark-expired">✕ ${phEsc(C.closedLine(entry))}</span>
         <span class="ph-q">nobody answered, so nothing was decided here</span>
         <pre class="ph-cmd">${phEsc(C.requestLine(entry, 400))}</pre>
+        ${reaskRow}
+        <span class="ph-err mono" data-ph-err></span>
         ${phMetaHtml(entry)}`,
     );
   }
@@ -355,6 +384,68 @@ async function permissionsAnswer(id, choice, btn) {
     permissionsHist.sent.delete(phSentKey(id, choice));
     row?.querySelectorAll?.("button[data-ph-choice]").forEach((b) => (b.disabled = false));
     if (err) err.textContent = `the panel could not be reached: ${String((e && e.message) || e)}`;
+  }
+}
+
+// ---- the re-ask: one press, one turn posted into the session that asked ----------------------------------------
+/**
+ * The press on an EXPIRED row's Re-ask button, modelled on the Clarify popup's `clarifyHistoryReask`.
+ *
+ * ONE press, no second confirm: the panel builds the body from the STORED request (never from this popup's
+ * 400-character line), posts it into the thread that asked, and records the press - so this page sends only the seq
+ * and cannot choose the words. The button disables while the round trip is out; `permissionsHist.reasking` makes a
+ * second press a no-op before a request is started, and the store's own record answers the press that a repaint put
+ * back.
+ *
+ * Refusals come back as the panel's own sentence: no history, a request that is not closed, one already re-asked, a
+ * live run on the thread, or a session that is gone. The sentence is written on the row AND in the banner, so the
+ * reader is not left looking at a button that appears to do nothing.
+ */
+async function permissionsReask(btn) {
+  const seq = Number(btn?.dataset?.phReask) || 0;
+  if (!seq) return false;
+  if (permissionsHist.reasking.has(seq)) return false;
+  permissionsHist.reasking.add(seq);
+  const row = btn?.closest?.(".ph-row");
+  const err = row?.querySelector?.("[data-ph-err]");
+  const label = btn?.textContent || "↻ Re-ask this request";
+  if (err) err.textContent = "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "sending…";
+  }
+  try {
+    const res = await apiFetch("/api/permissions/reask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seq }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body?.ok !== true) {
+      const said = String(body?.error || `the re-ask was refused (HTTP ${res.status})`);
+      if (err) err.textContent = said;
+      if (typeof showBanner === "function") showBanner(said);
+      if (body?.already || body?.code === "already_reasked") void permissionsHistoryFetch();
+      return false;
+    }
+    const thread = String(body.thread || "");
+    const job = body.job && typeof body.job === "object" ? body.job : null;
+    if (typeof showNote === "function") {
+      showNote(`re-asked in ${thread || "the session that asked"}${job?.id ? ` - turn ${job.id}` : ""}: the permission will be asked again in that turn.`);
+    }
+    void permissionsHistoryFetch();
+    return true;
+  } catch (e) {
+    const said = `the re-ask did not reach the panel: ${String((e && e.message) || e)}`;
+    if (err) err.textContent = said;
+    if (typeof showBanner === "function") showBanner(said);
+    return false;
+  } finally {
+    permissionsHist.reasking.delete(seq);
+    if (btn && btn.isConnected) {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
   }
 }
 
@@ -600,42 +691,100 @@ function flashPermissionsAgent(thread) {
 }
 
 /**
+ * The board row a record belongs to. A record with a thread goes through the board's own thread-to-row lookup; a
+ * record with NO thread (the expired case this popup exists for) is matched by the tree path it was working in, then
+ * by its branch, inside the project it names. Nothing is guessed from a project alone: naming the wrong row is worse
+ * than naming none.
+ */
+function phRowForEntry(entry) {
+  const thread = String(entry.thread || "");
+  if (thread && typeof hotRowFor === "function") {
+    const row = hotRowFor(thread);
+    if (row) return row;
+  }
+  if (typeof state === "undefined" || !state?.rows || typeof state.rows.values !== "function") return null;
+  const wantPath = String(entry.treePath || "").replace(/\\/g, "/").toLowerCase();
+  const wantBranch = String(entry.tree || "").trim().toLowerCase();
+  const wantProject = String(entry.project || "").trim();
+  for (const row of state.rows.values()) {
+    if (wantProject && String(row.project || "") !== wantProject) continue;
+    const at = String(row.path || "").replace(/\\/g, "/").toLowerCase();
+    if (wantPath && at === wantPath) return row;
+    if (!wantPath && wantBranch && String(row.branch || "").toLowerCase() === wantBranch) return row;
+  }
+  return null;
+}
+
+/**
+ * Land on one record: open the assistant float when the request belongs to an assistant thread, otherwise the
+ * project's worktree row and its agent pane; reveal the turn when this board still holds it; flash the row. Returns
+ * what it found, so the caller can say the truth about a turn the board no longer holds instead of claiming a landing
+ * that did not happen.
+ */
+function phLand(entry) {
+  const thread = String(entry.thread || "");
+  const conv = thread && typeof conversations === "function" ? conversations().find((c) => c.thread === thread) : null;
+  const turns = conv ? conv.turns || [] : [];
+  const turn = turns.find((t) => t.id === entry.jobId) || null;
+  const assistant = thread && typeof assistantSessionFor === "function" ? assistantSessionFor(thread) : null;
+  let opened = false;
+  if (assistant && typeof window.__assistantShowThread === "function" && window.__assistantShowThread(thread)) {
+    if (turn && typeof wtTurnFold !== "undefined") wtTurnFold.reveal(state, thread, turns, turn.id);
+    if (typeof renderConversation === "function") renderConversation(thread);
+    opened = true;
+  } else {
+    // The project's row and the agent pane: hotOpenPath opens the path a card lives on and closes every other
+    // project, which is the same landing every header popover uses. A record with no thread has only this half.
+    const row = phRowForEntry(entry);
+    if (row && typeof hotOpenPath === "function") hotOpenPath(row);
+    if (thread && state.collapsedJobs?.has(thread)) state.collapsedJobs.delete(thread);
+    if (turn && typeof wtTurnFold !== "undefined") wtTurnFold.reveal(state, thread, turns, turn.id);
+    if (thread && typeof renderConversation === "function") renderConversation(thread);
+    opened = Boolean(row) || Boolean(turn) || Boolean(thread && document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`));
+  }
+  if (thread) flashPermissionsAgent(thread);
+  return { opened, turn, thread };
+}
+
+/**
  * A row press: open the agent that is blocked (a board row through hotOpenPath, an assistant through its own float),
- * page in the turn the request belongs to, and flash the row amber. Returns false only when the row is gone.
+ * reveal the turn the request belongs to, and flash the row amber.
+ *
+ * THE PRESS ALWAYS LANDS SOMEWHERE. An expired request is exactly the case where the run is gone: the assistant
+ * session is null and the board may hold no card for the thread, which is why this used to return false with nothing
+ * on screen. It now opens what it can and, when the turn is not held, says so in a banner that names the request. A
+ * record with no thread gets its own sentence rather than a bare false. False is returned only for a seq this page
+ * does not carry.
  */
 function permissionsHistoryOpenRow(seq) {
   const entry = permissionsHist.entries.find((e) => Number(e.seq) === Number(seq));
   if (!entry) return false;
   permissionsHistoryClose();
   const C = phCore();
-  const thread = String(entry.thread || "");
-  if (!thread) return false;
-  const conv = typeof conversations === "function" ? conversations().find((c) => c.thread === thread) : null;
-  const turns = conv ? conv.turns : [];
-  const turn = turns.find((t) => t.id === entry.jobId) || null;
-  const assistant = typeof assistantSessionFor === "function" ? assistantSessionFor(thread) : null;
-  let opened = false;
-  if (assistant) {
-    if (typeof window.__assistantShowThread === "function" && window.__assistantShowThread(thread)) {
-      if (turn && typeof wtTurnFold !== "undefined") wtTurnFold.reveal(state, thread, turns, turn.id);
-      if (typeof renderConversation === "function") renderConversation(thread);
-      opened = true;
+  const { opened, turn, thread } = phLand(entry);
+  const named = `“${phClip(C.requestLine(entry), 70)}”`;
+  const tree = String(entry.tree || entry.treePath || "").trim();
+  if (!thread) {
+    if (typeof showBanner === "function") {
+      showBanner(
+        opened
+          ? `${named} was asked with no agent thread recorded, so there is no turn to open - its tree ${tree || "(no tree named)"} is opened instead.`
+          : `${named} was asked with no agent thread recorded, and this board holds no row for it - the request is still listed here with its tree and run.`,
+      );
     }
-  } else {
-    if (typeof hotRowFor === "function" && typeof hotOpenPath === "function") {
-      const row = hotRowFor(thread);
-      if (row) hotOpenPath(row);
+    return true;
+  }
+  if (!turn) {
+    if (typeof showBanner === "function") {
+      showBanner(
+        opened
+          ? `${named} was asked in a turn this board no longer holds - the agent it was asked on is opened.`
+          : `${named} was asked in a turn this board no longer holds, and its agent row is gone too - the request is still listed here with its tree and run.`,
+      );
     }
-    if (state.collapsedJobs?.has(thread)) state.collapsedJobs.delete(thread);
-    if (turn && typeof wtTurnFold !== "undefined") wtTurnFold.reveal(state, thread, turns, turn.id);
-    if (typeof renderConversation === "function") renderConversation(thread);
-    opened = Boolean(document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`));
+    return true;
   }
-  flashPermissionsAgent(thread);
-  if (!turn && typeof showBanner === "function") {
-    showBanner(`“${phClip(C.requestLine(entry), 70)}” was asked in a turn this board no longer holds - the agent it was asked on is opened.`);
-  }
-  return opened || Boolean(turn);
+  return opened;
 }
 
 // ---- place and size, remembered ---------------------------------------------------------------------------------
