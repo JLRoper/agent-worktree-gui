@@ -1,27 +1,41 @@
-// WHAT THE TURN HEAD SAYS ABOUT TOKENS: one figure, the context the turn ADDED.
+// WHAT THE TURN HEAD SAYS ABOUT SIZE: the context the turn ADDED, then one parenthesis carrying the session size the
+// turn ENDED at and the tool calls it made.
 //
 // The head read "turn 64 · done · 43s · 1.97M tok", then (queue row 1099) two figures under arrows - input and output,
 // which are the SUM of every model call's whole prompt in the turn. A seven-call turn at ~149k a call read ~1M while
 // the session's own context counter moved about 100k, because every call re-reads the transcript and 95 to 99.8% of
 // that read is served from the prompt cache (gateway lines `in=110347 cache=105856/110347` and `in=335087
-// cache=334464/335087`). Queue row 1104 is the reader's own words: one number per turn line that says how much was
-// added to the session total out of 1M. So the line draws `delta/window` (`+104k/1.05M`) and the throughput the
-// arrows carried moves to the hover - nothing is lost, and the pair is still under its own arrows there.
+// cache=334464/335087`). Queue row 1104 drew `delta/window`, and queue row 1121 is the reader's own ask on the back of
+// a screenshot: the window says how big the ceiling is and nothing about the turn, so the "/1.05M" leaves the head and
+// a parenthesis takes its place - the session size the turn ENDED at, then the tool calls it made:
+//
+//   turn 7 · done · 1m02s · +5.48k (312k tok, 27 calls)
+//
+// The size is `contextGrowth.last`, the prompt of the turn's LAST model call: the turn's OWN recorded figure, never a
+// live read of the running session (a live read would put today's size on every row, which is the reader's own
+// condition). The count is `toolCallCount`, counted at the push site because `toolTimings` is capped at 200 - and it is
+// NOT `contextGrowth.calls`, which is MODEL calls and the hover's own span sentence.
 //
 // The cases:
-//   1. the line draws the growth against the model's window, and carries no arrow of its own;
-//   2. a compacting turn draws the fall with its minus (never clamped to zero), and the hover says "fell";
-//   3. a turn with no figure on record draws status and duration alone - a wrong figure is worse than none - while
-//      its hover still names the input, output and summed throughput the wire sent;
-//   4. the hover carries the growth in words (window, first and last prompt, call count) and then input, output and
-//      the sum of every call's prompt;
-//   5. the window rounds where a count truncates: 1,048,576 is "1.05M", because a ceiling is not a count;
-//   6. a live turn keeps its own marks (running and its clock, no figures), and a held turn still says what it waits
+//   1. the line draws the growth, then the ending size and the tool-call count in one parenthesis, and carries no
+//      arrow and no model window of its own;
+//   2. a turn with no count draws the size alone; a turn with neither draws no parenthesis and no empty brackets; a
+//      turn with no delta at all draws nothing (a wrong figure is worse than none);
+//   3. a compacting turn draws the fall with its minus (never clamped to zero), and its closing size is its own;
+//   4. two turns of one transcript each show THEIR OWN closing size and call count - the case that fails the moment
+//      someone re-reads the live session instead of the turn's record;
+//   5. the counter keeps counting past the 200 cap trim, while a legacy turn whose count never existed prints
+//      "200+ calls" at the cap and never a bare 200 that reads as exact;
+//   6. the hover carries the growth in words (window, first and last prompt, model call count), says the parenthesised
+//      size is this turn's end and not today's session, names the count as TOOL calls, and then carries the
+//      throughput the arrows used to show;
+//   7. a live turn keeps its own marks (running and its clock, no figures), and a held turn still says what it waits
 //      for.
 //
 // The functions are the shipped ones, sliced out of public/app.js and public/turns.js and run with the page's own
 // globals (elapsed from public/core/dom-format.js, turnLive from public/board-scaffold.js), the way
-// test/turn-closed-form.test.js reads its renderer with no browser.
+// test/turn-closed-form.test.js reads its renderer with no browser. The chip's space is a rendered one and is proven
+// in test/e2e/turn-head-figures.spec.mjs; here only the rule that draws it is pinned.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -30,6 +44,7 @@ import { sliceBetween } from "../tools/panel-testkit.mjs";
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const app = read("../public/app.js");
 const turns = read("../public/turns.js");
+const css = read("../public/console-turns.css");
 const domFormat = read("../public/core/dom-format.js");
 const scaffold = read("../public/board-scaffold.js");
 
@@ -49,8 +64,8 @@ const elapsedSrc = sliceBetween(domFormat, "function elapsed(j) {", "// Row orde
 const liveSrc = sliceBetween(scaffold, "const LIVE_STATUS = new Set(", "// An approval is only a question");
 
 // The page's global scope, cut to the names these functions read. Built from the shipped source only: on
-// origin/main the head has no context figure at all, so every test below fails with the sentence that says what is
-// missing rather than a bare stack trace from a module load.
+// origin/main the head has no session figure and no tool-call count, so every test below fails with the sentence that
+// says what is missing rather than a bare stack trace from a module load.
 let page = null;
 let pageError = "";
 try {
@@ -62,13 +77,13 @@ try {
     "sessionReplacedHtml",
     "gatewayProfileChipHtml",
     "inlinePrompt",
-    `${elapsedSrc}\n${liveSrc}\n${fmtTokSrc}\n${figuresSrc}\n${headSrc}\nreturn { turnHead, turnStateText, fmtTok, fmtWindow, signedTok, turnTokens, turnTokensTitle, elapsed };`,
+    `${elapsedSrc}\n${liveSrc}\n${fmtTokSrc}\n${figuresSrc}\n${headSrc}\nreturn { turnHead, turnStateText, fmtTok, signedTok, turnTokens, turnCallCount, turnTokensTitle, elapsed };`,
   )({ pinnedTurns: new Set() }, esc, (id) => id, () => "", () => "", () => "", () => "");
 } catch (err) {
   pageError = String((err && err.message) || err);
 }
 const pageOrFail = () => {
-  assert.ok(page, `the turn head cannot draw the context figure: ${pageError || "its helpers did not evaluate"}`);
+  assert.ok(page, `the turn head cannot draw the session figure: ${pageError || "its helpers did not evaluate"}`);
   return page;
 };
 
@@ -80,10 +95,15 @@ const turnWith = (over = {}) => ({
   ...over,
 });
 
-// The seven-call turn this row came from: 1,041,000 read across the calls, 2,000 written, and the context moved
-// from 149k to 253k inside the 1,048,576 token window.
+// The turn behind the reader's screenshot: the context moved 5.48k, the session stood at 312k when it finished, and the
+// turn made 27 tool calls. Its MODEL call count is different on purpose - 6 calls, 27 tools - because reading the one
+// for the other is the mistake this row exists to avoid.
+const READER = { first: 306520, last: 312000, delta: 5480, calls: 6, single: false, window: 1048576 };
+// The seven-call turn of queue row 1104: 1,041,000 read across the calls, 2,000 written, context 149k to 253k.
 const GROWN = { first: 149000, last: 253000, delta: 104000, calls: 7, single: false, window: 1048576 };
 const USAGE = { total: 1043000, input: 1041000, output: 2000 };
+// What the store hands the page: a list of per-call durations, capped by lib/jobs.js.
+const timings = (n) => Array.from({ length: n }, (_, i) => ({ tool: "terminal", ms: 10 + i, call: "", at: null, error: false, id: `c${i}` }));
 
 // The head's own chip text and its hover, read off the markup it drew.
 const chipText = (html) => {
@@ -95,81 +115,154 @@ const chipText = (html) => {
 const UP = "\u2191"; // ↑ U+2191 upwards arrow
 const DOWN = "\u2193"; // ↓ U+2193 downwards arrow
 
-test("the line draws the context the turn added, against the model's window", () => {
+test("the line draws the growth, then the size the turn ended at and its tool calls", () => {
   // The source says it first, so a red run on the base names the defect rather than a missing binding below.
   assert.match(figuresSrc, /turnTokens\(turn\)/, "the head's state text does not draw the turn's figure");
-  assert.match(figuresSrc, /contextGrowth/, "the figure is not read from the turn's context growth");
+  assert.match(figuresSrc, /contextGrowth\?\.last/, "the parenthesis does not read the turn's own closing size");
+  assert.match(figuresSrc, /toolCallCount/, "the parenthesis does not read the turn's tool-call count");
   const p = pageOrFail();
-  const { text } = chipText(p.turnHead(turnWith({ tokens: USAGE, contextGrowth: GROWN }), 0, true));
-  assert.equal(text, `turn 1 · done · 43s · +104k/1.05M`);
-  // ONE figure on the line: no arrow of its own, and no summed throughput left behind.
+  const { text } = chipText(
+    p.turnHead(turnWith({ tokens: USAGE, contextGrowth: READER, toolCallCount: 27 }), 0, true),
+  );
+  // The reader's own example, character for character (his row 1121 and the amended parenthesis).
+  assert.equal(text, "turn 1 · done · 43s · +5.48k (312k tok, 27 calls)");
+  // ONE figure on the line - no arrow of its own, no summed throughput, and the model window is gone from the head.
   assert.ok(!text.includes(UP) && !text.includes(DOWN), `the line still carries the arrows: ${text}`);
-  assert.doesNotMatch(text, /tok/i, "the line still names a unit in words");
+  assert.doesNotMatch(text, /1\.05M|1048576|token window/, "the model window is still on the line");
+  // Three significant digits through fmtTok: 312,000 is 312k, not 311.9k and not 312.4k.
+  assert.match(text, /\(312k tok, 27 calls\)$/);
 });
 
-test("a compacting turn draws the fall, and is never clamped to zero", () => {
+test("a turn with no count draws the size alone, and a turn with neither draws nothing", () => {
   const p = pageOrFail();
-  // The fold took the transcript from 900k to 300k inside one turn: that is the figure, with its minus.
+  // A turn recorded before the counter existed, and with no trimmed list either: the size, in one pair of brackets.
+  const alone = chipText(p.turnHead(turnWith({ contextGrowth: READER }), 0, true));
+  assert.equal(alone.text, "turn 1 · done · 43s · +5.48k (312k tok)");
+  // No closing size on record: no empty brackets, exactly as the head draws nothing when the delta is absent.
+  const noSize = chipText(p.turnHead(turnWith({ contextGrowth: { delta: 5480, calls: 2 } }), 0, true));
+  assert.equal(noSize.text, "turn 1 · done · 43s · +5.48k");
+  // Neither a delta nor a size: no figure at all, and no bare "()".
+  assert.equal(chipText(p.turnHead(turnWith({ tokens: USAGE }), 0, true)).text, "turn 1 · done · 43s");
+  assert.equal(p.turnTokens({ contextGrowth: {} }), "", "an empty growth is not a figure");
+  assert.equal(p.turnTokens(null), "", "no turn is not a figure");
+});
+
+test("a compacting turn keeps its minus, and its closing size is its own", () => {
+  const p = pageOrFail();
+  // The fold took the transcript from 900k to 300k inside one turn: the fall keeps its sign, and 300k is where it
+  // ENDED - not the 900k it started from, and not the window.
   const fall = { first: 900000, last: 300000, delta: -600000, calls: 5, single: false, window: 1048576 };
-  const { text, title } = chipText(p.turnHead(turnWith({ tokens: USAGE, contextGrowth: fall }), 0, true));
-  assert.equal(text, `turn 1 · done · 43s · -600k/1.05M`);
+  const { text, title } = chipText(p.turnHead(turnWith({ contextGrowth: fall, toolCallCount: 12 }), 0, true));
+  assert.equal(text, "turn 1 · done · 43s · -600k (300k tok, 12 calls)");
   assert.match(title, /context fell 600,000 tokens/, `the hover must say the context fell: ${title}`);
   // A flat turn is still a figure, and reads as no change rather than as nothing measured.
   const flat = { first: 300000, last: 300000, delta: 0, calls: 4, single: false, window: 1048576 };
-  assert.equal(chipText(p.turnHead(turnWith({ contextGrowth: flat }), 0, true)).text, "turn 1 · done · 43s · 0/1.05M");
+  assert.equal(chipText(p.turnHead(turnWith({ contextGrowth: flat }), 0, true)).text, "turn 1 · done · 43s · 0 (300k tok)");
 });
 
-test("a turn with no figure on record draws status and duration alone", () => {
+test("two turns of one transcript each show their own closing size and call count", () => {
   const p = pageOrFail();
-  // No growth at all (a turn whose calls are not in the log): nothing after the clock.
-  const none = chipText(p.turnHead(turnWith({ tokens: USAGE }), 0, true));
-  assert.equal(none.text, "turn 1 · done · 43s", "a turn with no figure gained one");
-  // But the wire's own numbers are not lost: the hover still names them.
-  assert.match(none.title, new RegExp(`${UP} 1,041,000 input tokens read`), "the hover lost the input figure");
-  assert.match(none.title, new RegExp(`${DOWN} 2,000 output tokens written`), "the hover lost the output figure");
-  assert.match(none.title, /1,043,000 tokens through the turn/, "the hover lost the summed throughput");
-  // A record with no usage and no growth keeps no hover at all, exactly as it did.
-  const bare = chipText(p.turnHead(turnWith(), 0, true));
-  assert.equal(bare.text, "turn 1 · done · 43s");
-  assert.equal(bare.title, "", "a head with no figures gained a hover that names none");
-  // `null` is the gateway's own "no figure" (lib/jobs.js copies `input_tokens ?? null`), and Number(null) is 0.
-  const nulls = chipText(
-    p.turnHead(turnWith({ tokens: { total: null, input: null, output: null }, contextGrowth: null }), 0, true),
+  // THE case (queue row 1121): the figures are the turns' own records. A head that re-read the running session would
+  // draw today's size on both rows, and the two texts would differ only in the delta.
+  const first = chipText(
+    p.turnHead(
+      turnWith({
+        id: "t1",
+        startedAt: "2026-12-14T21:00:00.000Z",
+        endedAt: "2026-12-14T21:00:43.000Z",
+        contextGrowth: { first: 149000, last: 253000, delta: 104000, calls: 7, single: false, window: 1048576 },
+        toolCallCount: 27,
+      }),
+      0,
+      true,
+    ),
   );
-  assert.equal(nulls.text, "turn 1 · done · 43s", "a null figure was read as zero");
+  const second = chipText(
+    p.turnHead(
+      turnWith({
+        id: "t2",
+        startedAt: "2026-12-14T21:05:00.000Z",
+        endedAt: "2026-12-14T21:06:02.000Z",
+        contextGrowth: { first: 253000, last: 318000, delta: 65000, calls: 3, single: false, window: 1048576 },
+        toolCallCount: 4,
+      }),
+      1,
+      true,
+    ),
+  );
+  assert.equal(first.text, "turn 1 · done · 43s · +104k (253k tok, 27 calls)");
+  assert.equal(second.text, "turn 2 · done · 1m02s · +65k (318k tok, 4 calls)");
+  assert.notEqual(first.text, second.text, "two turns drew one figure - something re-read the live session");
+  // And in code, not just on screen: the size comes off the TURN's growth record, and nothing in this block reads a
+  // live session total.
+  assert.match(figuresSrc, /tokenFigure\(turn\?\.contextGrowth\?\.last\)/);
+  assert.doesNotMatch(figuresSrc, /state\.session|liveContext|contextNow/, "the head reads a live session figure");
 });
 
-test("the hover carries the growth in words, then input, output and the summed throughput", () => {
+test("the counter keeps counting past the cap trim, and a legacy turn at the cap says 200+", () => {
   const p = pageOrFail();
-  const { title } = chipText(p.turnHead(turnWith({ tokens: USAGE, contextGrowth: GROWN }), 0, true));
-  // The growth: what it was, what it did, and the window it did it in - or a 104k means nothing.
-  assert.match(title, /context grew 104,000 tokens this turn/);
-  assert.match(title, /7 model calls, first prompt 149,000 tokens, last 253,000/);
-  assert.match(title, /of the 1,048,576 token window/, "the hover must name the window the head divided by");
-  // And the bill it replaced, in full, because the head rounds to three figures.
+  // PAST THE CAP: the list holds its last 200 entries, the counter knows the truth. 214 is drawn exactly - never "200"
+  // and never "200+", because this record's count was measured, not floored.
+  const past = chipText(
+    p.turnHead(
+      turnWith({ contextGrowth: READER, toolCallCount: 214, toolTimings: timings(200), toolCallCap: 200 }),
+      0,
+      true,
+    ),
+  );
+  assert.equal(past.text, "turn 1 · done · 43s · +5.48k (312k tok, 214 calls)");
+  // A LEGACY turn: no counter at all, its list trimmed to exactly the cap. The length is a floor, so it is marked.
+  const legacy = chipText(
+    p.turnHead(turnWith({ contextGrowth: READER, toolTimings: timings(200), toolCallCap: 200 }), 0, true),
+  );
+  assert.equal(legacy.text, "turn 1 · done · 43s · +5.48k (312k tok, 200+ calls)");
+  // Under the cap the floor IS the count, and carries no plus.
+  const short = chipText(p.turnHead(turnWith({ contextGrowth: READER, toolTimings: timings(27), toolCallCap: 200 }), 0, true));
+  assert.equal(short.text, "turn 1 · done · 43s · +5.48k (312k tok, 27 calls)");
+  // A store that never sent the cap cannot be judged against it: the count is drawn plain rather than guessed at 200.
+  const noCap = chipText(p.turnHead(turnWith({ contextGrowth: READER, toolTimings: timings(200) }), 0, true));
+  assert.equal(noCap.text, "turn 1 · done · 43s · +5.48k (312k tok, 200 calls)");
+  // A turn that made NO tool calls adds no figure at all - the parenthesis names calls it actually made.
+  assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolCallCount: 0 })), "");
+  assert.equal(p.turnCallCount(turnWith({ contextGrowth: READER, toolCallCount: 3 })), "3 calls");
+});
+
+test("the hover names the parenthesised size as this turn's end, and the count as tool calls", () => {
+  const p = pageOrFail();
+  const { title } = chipText(p.turnHead(turnWith({ tokens: USAGE, contextGrowth: READER, toolCallCount: 27 }), 0, true));
+  // The growth: what it was, what it did, and the window it did it in - or a 5.48k means nothing.
+  assert.match(title, /context grew 5,480 tokens this turn/);
+  assert.match(title, /6 model calls, first prompt 306,520 tokens, last 312,000/);
+  assert.match(title, /of the 1,048,576 token window/, "the hover must name the window the head used to divide by");
+  // THE PARENTHESIS, NAMED: the size is this turn's own closing figure and not the session as it stands today...
+  assert.match(title, /the head's parenthesis says 312,000 tokens - the session size THIS turn ended at/);
+  assert.match(title, /not a live read of the session as it stands today/);
+  // ...and the count counts TOOL calls, which is not the 6 model calls the span just named.
+  assert.match(title, /27 tool calls made in this turn - not the model calls the span names/);
+  assert.match(title, /one model call can run several tools/);
+  // And the bill the arrows used to carry, in full, because the head rounds to three figures.
   assert.match(title, new RegExp(`${UP} 1,041,000 input tokens read`));
   assert.match(title, new RegExp(`${DOWN} 2,000 output tokens written`));
   assert.match(title, /1,043,000 tokens through the turn, every call's prompt summed/);
   // A single call has no span: its own prompt is the growth, and the hover says so.
   const single = { first: 149000, last: 149000, delta: 149000, calls: 1, single: true, window: 1048576 };
   const one = chipText(p.turnHead(turnWith({ tokens: USAGE, contextGrowth: single }), 0, true));
-  assert.equal(one.text, "turn 1 · done · 43s · +149k/1.05M");
+  assert.equal(one.text, "turn 1 · done · 43s · +149k (149k tok)");
   assert.match(one.title, /one model call, its prompt 149,000 tokens/);
+  // A turn with no growth figure keeps a hover made of the wire's own numbers, and names no parenthesis it does not draw.
+  const none = chipText(p.turnHead(turnWith({ tokens: USAGE }), 0, true));
+  assert.match(none.title, new RegExp(`${UP} 1,041,000 input tokens read`));
+  assert.doesNotMatch(none.title, /parenthesis/);
+  // A record with no usage and no growth keeps no hover at all, exactly as it did.
+  assert.equal(chipText(p.turnHead(turnWith(), 0, true)).title, "");
 });
 
-test("the window rounds where a count truncates", () => {
+test("the count keeps three figures, and the model window has left the line for the hover", () => {
   const p = pageOrFail();
-  // The model's window as the catalog states it, and as a person says it. 1,048,576 is "1.05M", not "1.04M": the
-  // truncation fmtTok carries exists so a count that only grows can never appear to fall, and a ceiling is fixed.
-  assert.equal(p.fmtWindow(1048576), "1.05M");
-  assert.equal(p.fmtWindow(1000000), "1M");
-  assert.equal(p.fmtWindow(163840), "164k");
-  assert.equal(p.fmtWindow(131072), "131k");
-  assert.equal(p.fmtWindow(200000), "200k");
-  assert.equal(p.fmtWindow(0), "", "no ceiling, no denominator");
-  assert.equal(p.fmtWindow(null), "");
+  assert.equal(p.fmtTok(5480), "5.48k");
+  assert.equal(p.fmtTok(312000), "312k");
   // The sign is the figure here, so it is written rather than left to a formatter that could drop it.
-  assert.equal(p.signedTok(104000), "+104k");
+  assert.equal(p.signedTok(5480), "+5.48k");
   assert.equal(p.signedTok(-600000), "-600k");
   assert.equal(p.signedTok(0), "0");
   assert.equal(p.signedTok(null), "");
@@ -186,6 +279,17 @@ test("the window rounds where a count truncates", () => {
   }
 });
 
+test("the chip's space is drawn by one rule of its own, and only when a chip is there", () => {
+  // The head is a flex row with `gap: 0`, so the leading space a chip's markup carries is not a flex item and does not
+  // render. ONE rule draws the space, scoped to the head's own chips, `1ch` being one space in their monospace face.
+  // The pixels are proven in a real browser by test/e2e/turn-head-figures.spec.mjs; this pins the rule that makes them.
+  const rules = css.match(/^\.turn-head\s*>\s*\.turn-origin\s*\{[^}]*\}/gm) || [];
+  assert.equal(rules.length, 1, `the head's chips need exactly one spacing rule, found ${rules.length}`);
+  assert.match(rules[0], /margin-left:\s*1ch/, "the space before the chip is not one character of its own font");
+  // Nothing spaces the head's text FROM BELOW the chip: no trailing gap when a head ends without one.
+  assert.doesNotMatch(css, /\.turn-text\s*\{[^}]*margin-right/, "the text carries a trailing gap of its own");
+});
+
 test("a live turn keeps its own marks", () => {
   const p = pageOrFail();
   // Started a moment ago, so the clock is still in seconds and the figure is not a fixed fixture string.
@@ -194,6 +298,7 @@ test("a live turn keeps its own marks", () => {
       turnWith({
         tokens: USAGE,
         contextGrowth: GROWN,
+        toolCallCount: 9,
         status: "running",
         endedAt: undefined,
         startedAt: new Date(Date.now() - 12_000).toISOString(),

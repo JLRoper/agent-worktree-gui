@@ -2117,23 +2117,6 @@ function tokenFigure(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-// The model's window the way a person says it: 1,048,576 tokens is "1.05M". ROUNDED, not truncated - fmtTok cuts
-// at its third figure because a count that only grows must never appear to fall, and a ceiling is not a count.
-function fmtWindow(n) {
-  const v = tokenFigure(n);
-  if (v === null || v <= 0) return "";
-  if (v < 1e3) return String(Math.round(v));
-  const unit = v >= 1e9 ? [1e9, "B"] : v >= 1e6 ? [1e6, "M"] : [1e3, "k"];
-  const digits = v / unit[0];
-  const places = digits >= 100 ? 0 : digits >= 10 ? 1 : 2;
-  const text = (Math.round(digits * 10 ** places) / 10 ** places)
-    .toFixed(places)
-    .replace(/\.0+$/, "")
-    .replace(/(\.\d*?)0+$/, "$1")
-    .replace(/\.$/, "");
-  return `${text}${unit[1]}`;
-}
-
 // The growth with its direction in front: "+104k", "-600k", "0". The sign IS the figure (a compaction is the case
 // the reader must be able to see), so it is written here rather than left to a formatter that might drop it.
 function signedTok(n) {
@@ -2144,16 +2127,48 @@ function signedTok(n) {
   return "0";
 }
 
+// THE TURN'S TOOL CALLS, COUNTED RATHER THAN MEASURED (queue row 1121). `toolTimings` is the turn's list of completed
+// calls, but the store trims it to its own cap (lib/jobs.js TOOL_TIMING_CAP), so on a long turn its length stops
+// rising: a 214-call turn would be drawn as a bare "200" and read as exact. `toolCallCount` is the counter the record
+// keeps instead, and it never falls for the life of the turn. A turn recorded BEFORE that counter existed carries no
+// count, so its trimmed length is used as a floor and marked with a "+" when it has reached the cap ("200+ calls") -
+// never a bare 200 that reads as exact. A turn that made no tool calls draws nothing: the parenthesis names calls the
+// turn actually made. NOT `contextGrowth.calls` - that is MODEL calls, already in the hover, and one model call can
+// run thirty tools.
+function turnCallCount(turn) {
+  const counted = tokenFigure(turn?.toolCallCount);
+  if (counted !== null) return counted > 0 ? `${Math.round(counted)} calls` : "";
+  const list = Array.isArray(turn?.toolTimings) ? turn.toolTimings.length : 0;
+  if (list <= 0) return "";
+  const cap = tokenFigure(turn?.toolCallCap);
+  return `${list}${cap !== null && cap > 0 && list >= cap ? "+" : ""} calls`;
+}
+
+// WHAT THE TURN HEAD SAYS ABOUT SIZE: the context the turn ADDED, then one parenthesis carrying the session size the
+// turn ENDED at and the tool calls it made: " . +5.48k (312k tok, 27 calls)".
+//
+// The parenthesis is the reader's own ask (queue row 1121): the model's window used to ride here as "/1.05M", which
+// says how big the ceiling is and nothing about the turn that was run. `contextGrowth.last` is the prompt of the
+// turn's LAST model call - the session as it stood when the turn finished - and it is the turn's OWN recorded figure,
+// NEVER a live read of the running session: a live read would put today's size on every row of the transcript, which
+// is the one thing the reader said he did not want. A turn with no recorded closing size draws no size (and no empty
+// parentheses), exactly as a turn with no delta draws no figure at all.
 function turnTokens(turn) {
   const delta = tokenFigure(turn?.contextGrowth?.delta);
   if (delta === null) return "";
-  const window = fmtWindow(turn?.contextGrowth?.window);
-  return ` \u00b7 ${signedTok(delta)}${window ? `/${window}` : ""}`;
+  const inside = [];
+  const ended = tokenFigure(turn?.contextGrowth?.last);
+  if (ended !== null && ended > 0) inside.push(`${fmtTok(ended)} tok`);
+  const calls = turnCallCount(turn);
+  if (calls) inside.push(calls);
+  return ` \u00b7 ${signedTok(delta)}${inside.length ? ` (${inside.join(", ")})` : ""}`;
 }
 
 // Everything the head no longer draws, on its hover: the growth in words (its window, the first and last prompt, the
 // call count) and then the throughput the arrows used to carry - input read, output written, and the sum of every
-// call's prompt. Every figure is in full, because the head rounds to three.
+// call's prompt. Every figure is in full, because the head rounds to three. The head's parenthesis is NAMED here too
+// (queue row 1121): what its size is (this turn's own closing session, not today's) and what its count counts (tool
+// calls, not the model calls the span sentence already names).
 function turnTokensTitle(turn) {
   const group = (n) => Math.round(n).toLocaleString("en-US");
   const growth = turn?.contextGrowth || null;
@@ -2171,9 +2186,19 @@ function turnTokensTitle(turn) {
       growth?.single === true || calls === 1
         ? `one model call, its prompt ${group(first)} tokens`
         : `${group(calls)} model calls, first prompt ${group(first)} tokens, last ${group(last)}`;
+    const endsAt =
+      last !== null && last > 0
+        ? `the head's parenthesis says ${group(last)} tokens - the session size THIS turn ended at, from this turn's own record and not a live read of the session as it stands today`
+        : "";
+    const toolCalls = turnCallCount(turn);
+    const made = toolCalls
+      ? `${toolCalls.replace(/ calls$/, "")} tool calls made in this turn - not the model calls the span names, because one model call can run several tools`
+      : "";
     parts.push(
-      `context ${delta < 0 ? "fell" : "grew"} ${group(Math.abs(delta))} tokens this turn (${span})` +
-        `${window !== null ? ` of the ${group(window)} token window` : ""}`,
+      [`context ${delta < 0 ? "fell" : "grew"} ${group(Math.abs(delta))} tokens this turn (${span})` +
+        `${window !== null ? ` of the ${group(window)} token window` : ""}`, endsAt, made]
+        .filter(Boolean)
+        .join("; "),
     );
   }
   if (input !== null) parts.push(`\u2191 ${group(input)} input tokens read`);

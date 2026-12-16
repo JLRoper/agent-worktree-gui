@@ -10,7 +10,7 @@
 // answers) and the persisted jobs.json (what a later investigation reads).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -136,6 +136,8 @@ test("a completed tool call's measured duration lands in the summary and in jobs
   const expected = Math.round(measuredMs);
   const summary = jobs.summary(live());
   assert.equal(summary.toolTimings.length, 1, "one call, one timing");
+  assert.equal(summary.toolCallCount, 1, "one call, one on the turn's own counter (queue row 1121)");
+  assert.equal(summary.toolCallCap, 200, "the cap the page judges a legacy turn's trimmed list against");
   assert.equal(summary.toolTimings[0].tool, "terminal");
   assert.equal(summary.toolTimings[0].ms, expected, "the gateway's seconds are recorded as milliseconds");
   assert.equal(summary.toolTimings[0].call, "node -e setTimeout 250", "the record names the command, not just the tool");
@@ -156,6 +158,83 @@ test("a completed tool call's measured duration lands in the summary and in jobs
   const persisted = JSON.parse(readFileSync(path.join(dir, "jobs.json"), "utf8")).jobs.find((j) => j.id === job.id);
   assert.equal(persisted.toolTimings[0].call, "node -e setTimeout 250");
   assert.equal(persisted.toolTimings[0].ms, expected);
+  // The counter is written with the card, not re-derived on the way back: a restart that lost it would fall back to
+  // the trimmed list and shrink a long turn's figure.
+  assert.equal(persisted.toolCallCount, 1);
 
   console.log(`tool timing: recorded ${persisted.toolTimings[0].ms} ms for a real ${measuredMs.toFixed(1)} ms child process`);
+});
+
+// THE TURN'S TOOL-CALL COUNTER (queue row 1121). `toolTimings` is capped so jobs.json stays bounded, which makes its
+// length a FLOOR once a turn passes the cap; the counter is what the turn head draws, and it has to keep rising after
+// the list stops. Driven through the SAME method the run's stream calls, once per event, so what is measured here is
+// the production path and not a re-implementation of it.
+test("the tool-call counter keeps counting after the timing list is trimmed", async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "wtgui-tool-count-"));
+  const jobs = makeJobs(dir, "http://127.0.0.1:9");
+  t.after(() => {
+    jobs.dispose();
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+    } catch {
+      /* the OS temp is throwaway */
+    }
+  });
+  jobs.schedulePersist = () => {}; // this test measures the counting, not the write (the test above owns that)
+  const job = {
+    id: "count-1",
+    thread: "wtgui-count-1",
+    status: "done",
+    startedAt: new Date().toISOString(),
+    endedAt: new Date().toISOString(),
+    toolTimings: [],
+    lines: [],
+  };
+  for (let i = 0; i < 205; i += 1) {
+    Jobs.prototype.noteToolDone.call(jobs, job, { event: "tool.completed", tool: "terminal", duration: 0.01, error: false });
+  }
+  // The list held at its cap, the counter did not.
+  assert.equal(job.toolTimings.length, 200, "the timing list is capped at 200 entries");
+  assert.equal(job.toolCallCount, 205, "the counter kept counting past the trim");
+  const summary = jobs.summary(job);
+  assert.equal(summary.toolCallCount, 205, "the summary carries the count, beside contextGrowth");
+  assert.equal(summary.toolCallCap, 200);
+  assert.equal(summary.toolTimings.length, 200);
+});
+
+// A RESTART KEEPS IT (queue row 1121). The store is read back the way the panel reads it at boot, and the record it
+// restores must still carry the counter: without it the head would draw the trimmed list's "200+" over a turn that
+// really made 214 calls.
+test("a record restored from the store still carries its tool-call count", async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "wtgui-tool-count-restore-"));
+  const at = new Date().toISOString();
+  const record = {
+    id: "count-restored",
+    thread: "wtgui-count-restored",
+    turn: 7,
+    prompt: "a turn that made 214 tool calls",
+    status: "done",
+    startedAt: at,
+    endedAt: at,
+    lines: [],
+    // What the store writes for a turn past the cap: the last 200 timings, and the count that knows better.
+    toolTimings: Array.from({ length: 200 }, () => ({ tool: "terminal", ms: 20, call: "", at, error: false, id: null })),
+    toolCallCount: 214,
+  };
+  writeFileSync(path.join(dir, "jobs.json"), JSON.stringify({ savedAt: at, jobs: [record] }, null, 0), "utf8");
+  const jobs = makeJobs(dir, "http://127.0.0.1:9");
+  t.after(() => {
+    jobs.dispose();
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+    } catch {
+      /* the OS temp is throwaway */
+    }
+  });
+  const restored = jobs.jobs.get("count-restored");
+  assert.ok(restored, `the store's record was not restored: ${[...jobs.jobs.keys()].join(", ")}`);
+  assert.equal(restored.toolCallCount, 214, "the counter did not survive the restart");
+  const summary = jobs.summary(restored);
+  assert.equal(summary.toolCallCount, 214);
+  assert.equal(summary.toolCallCap, 200);
 });
