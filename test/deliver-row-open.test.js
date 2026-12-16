@@ -27,15 +27,17 @@ const esc = (value) =>
   String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 // The row the defect was reported with: a delivered HTML report in a worktree, seq 41 so a failure names a number a
-// human can look for. `href: null` is not a fixture convenience - it is what the route answers for this target.
+// human can look for. `href: null` is not a fixture convenience - it is what the route answers for this target. The
+// path is a POSIX one on purpose: no folder on this machine is named in a committed file, and the row code only ever
+// reads the tail of it.
 const FILE_ROW = {
   seq: 41,
   kind: "file",
-  target: "C:/ProjectDevelopment/ai-development-factory/.worktrees/20261215_1739_ASSISTANT-2_adfJavaRunReal/docs/reports/java-pack-real-run-2026-12-15.html",
+  target: "/srv/projects/ai-development-factory/docs/reports/java-pack-real-run-2026-12-15.html",
   title: "The run report: S400 writes the .profile block, G80 accepts, S401 refuses",
   at: "2026-12-15T23:06:02.889Z",
   project: "ai-development-factory",
-  treePath: "C:/ProjectDevelopment/ai-development-factory/.worktrees/20261215_1739_ASSISTANT-2_adfJavaRunReal",
+  treePath: "/srv/projects/ai-development-factory",
   branch: "20261215_1739_ASSISTANT-2_adfJavaRunReal",
   jobId: "46941a0f",
   task: "assistant-2#1110",
@@ -106,7 +108,7 @@ test("Open posts the seq for a null-href row and opens a tab only when the store
 
   // The served-file half, unchanged: a target under the panel's public/ has an href and opens as a tab, with no
   // request at all (an await before window.open is a popup the browser blocks).
-  const served = { ...FILE_ROW, seq: 42, target: "C:/ProjectDevelopment/agent-worktree-gui/public/report.html", href: "/report.html" };
+  const served = { ...FILE_ROW, seq: 42, target: "/srv/panel/public/report.html", href: "/report.html" };
   scopes.setList({ entries: [served], seenSeq: 42, scopes: {} });
   assert.equal(await scopes.openRow(42), true);
   assert.deepEqual(calls.tabs, [{ url: "/report.html", target: "_blank" }], "the store's URL, in the click");
