@@ -1,0 +1,430 @@
+{
+  "base": "http://127.0.0.1:64919",
+  "version": "2.30.2",
+  "head": "b99876f4",
+  "keys": 200,
+  "keyDelay": 32,
+  "busy": true,
+  "page": {
+    "projects": 24,
+    "rows": 36,
+    "domRows": 4,
+    "turns": 5,
+    "nodes": 5058,
+    "paused": false,
+    "visibility": "visible",
+    "cadence": {
+      "median": 16.6,
+      "max": 17.4,
+      "focus": true
+    }
+  },
+  "runs": [
+    {
+      "label": "typing 1",
+      "keys": 200,
+      "rAF": {
+        "n": 200,
+        "p50": 500,
+        "p95": 1530,
+        "max": 1700
+      },
+      "trace": {
+        "paint": {
+          "n": 200,
+          "p50": 5.82,
+          "p95": 16.22,
+          "max": 17.6
+        },
+        "paintEnd": {
+          "n": 200,
+          "p50": 6.79,
+          "p95": 17.4,
+          "max": 19.41
+        },
+        "keydowns": 200,
+        "tasks": [
+          {
+            "ms": 76.95,
+            "fn": "flush",
+            "url": "/board/row-order.js?v=2ef829bd3e63",
+            "line": 463,
+            "event": "scroll",
+            "inside": [
+              {
+                "ms": 69.15,
+                "fn": "flush",
+                "url": "/board/row-order.js?v=2ef829bd3e63",
+                "line": 463
+              },
+              {
+                "ms": 0.75,
+                "fn": "(anonymous)",
+                "url": "/board/console-rows.js?v=2ef829bd3e63",
+                "line": 1366
+              },
+              {
+                "ms": 0.42,
+                "fn": "(anonymous)",
+                "url": "/board/columns.js?v=2ef829bd3e63",
+                "line": 362
+              }
+            ]
+          },
+          {
+            "ms": 28.05,
+            "fn": null,
+            "url": "/core/sse.js?v=2ef829bd3e63",
+            "line": 135,
+            "event": null,
+            "inside": [
+              {
+                "ms": 16.39,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 135
+              },
+              {
+                "ms": 6.13,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 198
+              },
+              {
+                "ms": 0.3,
+                "fn": "(anonymous)",
+                "url": "/board/console-rows.js?v=2ef829bd3e63",
+                "line": 1366
+              }
+            ]
+          }
+        ],
+        "over16": 2,
+        "over50": 1
+      },
+      "longTasks": {
+        "count": 1,
+        "list": [
+          7600
+        ],
+        "max": 7600
+      },
+      "nodes": 5090,
+      "renderer": {
+        "scriptMs": 300,
+        "taskMs": 1460,
+        "layouts": 323,
+        "layoutMs": 110,
+        "styleRecalcs": 570,
+        "styleMs": 80
+      }
+    },
+    {
+      "label": "typing 2",
+      "keys": 200,
+      "rAF": {
+        "n": 200,
+        "p50": 730,
+        "p95": 1570,
+        "max": 1790
+      },
+      "trace": {
+        "paint": {
+          "n": 200,
+          "p50": 7.99,
+          "p95": 16.43,
+          "max": 18.63
+        },
+        "paintEnd": {
+          "n": 200,
+          "p50": 9.05,
+          "p95": 17.5,
+          "max": 19.74
+        },
+        "keydowns": 200,
+        "tasks": [
+          {
+            "ms": 69.88,
+            "fn": "flush",
+            "url": "/board/row-order.js?v=2ef829bd3e63",
+            "line": 463,
+            "event": "scroll",
+            "inside": [
+              {
+                "ms": 63.5,
+                "fn": "flush",
+                "url": "/board/row-order.js?v=2ef829bd3e63",
+                "line": 463
+              },
+              {
+                "ms": 0.56,
+                "fn": "(anonymous)",
+                "url": "/app.js?v=2ef829bd3e63",
+                "line": 5091
+              },
+              {
+                "ms": 0.44,
+                "fn": "(anonymous)",
+                "url": "/board/columns.js?v=2ef829bd3e63",
+                "line": 362
+              }
+            ]
+          },
+          {
+            "ms": 64.58,
+            "fn": null,
+            "url": "/core/sse.js?v=2ef829bd3e63",
+            "line": 198,
+            "event": null,
+            "inside": [
+              {
+                "ms": 4.03,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 198
+              },
+              {
+                "ms": 3.91,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 198
+              },
+              {
+                "ms": 3.65,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 198
+              }
+            ]
+          },
+          {
+            "ms": 26.15,
+            "fn": null,
+            "url": "/core/sse.js?v=2ef829bd3e63",
+            "line": 198,
+            "event": null,
+            "inside": [
+              {
+                "ms": 14.56,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 198
+              },
+              {
+                "ms": 5.23,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 135
+              },
+              {
+                "ms": 4.94,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 342
+              }
+            ]
+          },
+          {
+            "ms": 17.27,
+            "fn": null,
+            "url": "",
+            "line": null,
+            "event": null,
+            "inside": []
+          },
+          {
+            "ms": 16.52,
+            "fn": null,
+            "url": "/core/sse.js?v=2ef829bd3e63",
+            "line": 135,
+            "event": null,
+            "inside": [
+              {
+                "ms": 8.79,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 135
+              },
+              {
+                "ms": 4.89,
+                "fn": "(anonymous)",
+                "url": "/core/sse.js?v=2ef829bd3e63",
+                "line": 198
+              },
+              {
+                "ms": 0.15,
+                "fn": "(anonymous)",
+                "url": "/board/console-rows.js?v=2ef829bd3e63",
+                "line": 1366
+              }
+            ]
+          }
+        ],
+        "over16": 5,
+        "over50": 2
+      },
+      "longTasks": {
+        "count": 2,
+        "list": [
+          6900,
+          6400
+        ],
+        "max": 6900
+      },
+      "nodes": 5130,
+      "renderer": {
+        "scriptMs": 360,
+        "taskMs": 1580,
+        "layouts": 354,
+        "layoutMs": 110,
+        "styleRecalcs": 630,
+        "styleMs": 100
+      }
+    },
+    {
+      "label": "typing 3",
+      "keys": 200,
+      "rAF": {
+        "n": 200,
+        "p50": 540,
+        "p95": 1490,
+        "max": 1650
+      },
+      "trace": {
+        "paint": {
+          "n": 200,
+          "p50": 6.24,
+          "p95": 15.58,
+          "max": 17.07
+        },
+        "paintEnd": {
+          "n": 200,
+          "p50": 7.28,
+          "p95": 16.81,
+          "max": 19.39
+        },
+        "keydowns": 200,
+        "tasks": [],
+        "over16": 0,
+        "over50": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "list": [],
+        "max": null
+      },
+      "nodes": 5130,
+      "renderer": {
+        "scriptMs": 260,
+        "taskMs": 1660,
+        "layouts": 246,
+        "layoutMs": 90,
+        "styleRecalcs": 598,
+        "styleMs": 100
+      }
+    }
+  ],
+  "flush": [
+    {
+      "label": "flush, every row on the board",
+      "queued": 36,
+      "calls": 36,
+      "totalMs": 32.6,
+      "maxCallMs": 5.2,
+      "drainMs": 32.8,
+      "blocks": [
+        {
+          "calls": 36,
+          "ms": 32.8
+        }
+      ],
+      "maxBlockMs": 32.8,
+      "trace": {
+        "tasks": [],
+        "over16": 0,
+        "over50": 0
+      }
+    }
+  ],
+  "idle": {
+    "label": "idle 6400 ms",
+    "keys": 0,
+    "longTasks": {
+      "count": 0,
+      "list": [],
+      "max": null
+    },
+    "nodes": 5131
+  },
+  "errors": [],
+  "fixture": {
+    "projects": 24,
+    "turns": 60,
+    "lines": 200
+  },
+  "collide": {
+    "label": "key inside the flush",
+    "queued": 36,
+    "blocks": [
+      {
+        "calls": 36,
+        "ms": 27.4
+      }
+    ],
+    "maxBlockMs": 27.4,
+    "drainMs": 27.4,
+    "paint": {
+      "n": 3,
+      "p50": 13.28,
+      "p95": 38.83,
+      "max": 38.83
+    },
+    "paintEnd": {
+      "n": 3,
+      "p50": 14.97,
+      "p95": 39.59,
+      "max": 39.59
+    },
+    "keydowns": 3,
+    "tasks": [
+      {
+        "ms": 31.63,
+        "fn": "flush",
+        "url": "/board/row-order.js?v=2ef829bd3e63",
+        "line": 463,
+        "event": null,
+        "inside": [
+          {
+            "ms": 27.46,
+            "fn": "flush",
+            "url": "/board/row-order.js?v=2ef829bd3e63",
+            "line": 463
+          },
+          {
+            "ms": 0.45,
+            "fn": "(anonymous)",
+            "url": "/app.js?v=2ef829bd3e63",
+            "line": 4077
+          },
+          {
+            "ms": 0.07,
+            "fn": "(anonymous)",
+            "url": "/board/anchor.js?v=2ef829bd3e63",
+            "line": 901
+          }
+        ]
+      }
+    ],
+    "over16": 1
+  },
+  "floor": {
+    "rAF": {
+      "n": 120,
+      "p50": 2.4,
+      "p95": 14,
+      "max": 16.3
+    },
+    "nodes": 4,
+    "keys": 120
+  }
+}
