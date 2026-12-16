@@ -13,7 +13,7 @@ import vm from "node:vm";
 const src = readFileSync(new URL("../public/core/sse.js", import.meta.url), "utf8");
 
 function board() {
-  const calls = { refreshChips: 0, renderAll: 0, projectSection: 0, renderProjectRows: 0, reorderProjects: 0 };
+  const calls = { refreshChips: 0, renderAll: 0, projectSection: 0, renderProjectRows: 0, reorderProjects: 0, reorderQueued: 0 };
   const listeners = new Map();
   class FakeEventSource {
     constructor(url) {
@@ -27,7 +27,8 @@ function board() {
   const ctx = {
     state: { projects: new Map(), es: null, events: 0 },
     EventSource: FakeEventSource,
-    // No section on the page, so an event that goes on is seen to: it asks for a full render.
+    // No section on the page, so an event that goes on is seen to: it asks for a full render. No rAF either, which is
+    // the queue's immediate path: a dashboard with no frame clock (this harness) still draws in the event's own task.
     document: { querySelector: () => null },
     CSS: { escape: (s) => String(s) },
     refreshChips: () => (calls.refreshChips += 1),
@@ -37,6 +38,8 @@ function board() {
       return "";
     },
     renderProjectRows: () => (calls.renderProjectRows += 1),
+    // The re-rank is the queue's, once per batch; the direct call is kept here so a per-event reorder would be seen.
+    queueReorderProjects: () => (calls.reorderQueued += 1),
     reorderProjects: () => (calls.reorderProjects += 1),
     $: () => ({ textContent: "", className: "" }),
   };
@@ -55,6 +58,8 @@ test("a project the page has never seen is drawn (control)", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.state.projects.get("alpha"))), { name: "alpha", summary: { rows: 1, dirty: 0 } });
   assert.equal(calls.refreshChips, 1);
   assert.equal(calls.renderAll, 1, "it went on to draw the project");
+  assert.equal(calls.reorderQueued, 1, "the re-rank is asked for once for the batch");
+  assert.equal(calls.reorderProjects, 0, "and never run inside the event's own task");
 });
 
 test("the same event again stops before anything is rebuilt", () => {
