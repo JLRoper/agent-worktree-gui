@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The landing gate's two bounds sat below what its own landings cost, so which run was red was a coin toss about the host</title>
+<style>
+:root { --bg:#0d1117; --card:#121822; --ink:#dfe6ef; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width:1080px; margin:0 auto; padding:32px 26px 64px; }
+h1 { font-size:24px; line-height:1.3; margin:0 0 8px; letter-spacing:-.01em; }
+h2 { font-size:15.5px; margin:32px 0 10px; color:#eaf0f7; border-bottom:1px solid #1d2531; padding-bottom:6px; }
+p { margin:10px 0; color:#c6d0dc; }
+.meta { color:#8b97a6; font:12.5px/1.7 ui-monospace, Consolas, monospace; }
+.mono, code { font-family: ui-monospace, Consolas, "Liberation Mono", monospace; font-size:12.5px; }
+code { background:#18202c; border:1px solid #222c3a; border-radius:4px; padding:1px 3px; }
+table { width:100%; border-collapse:collapse; margin:12px 0 4px; font-size:12.8px; }
+th, td { text-align:left; padding:7px 9px; border-bottom:1px solid #1b2430; vertical-align:top; }
+th { color:#93a1b3; font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+td.n { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+.chip { font-family: ui-monospace, Consolas, monospace; background:#101720; border:1px solid #223047; border-radius:5px; padding:1px 6px; white-space:nowrap; }
+.bad { color:#ff9b9b; font-weight:600; }
+.warn { color:#e3c07b; }
+.good { color:#8be9a8; }
+.note { background:#121a24; border-left:3px solid #2f4a6b; padding:10px 14px; margin:14px 0; color:#b9c5d4; }
+pre { background:#0b0f15; border:1px solid #1c2532; border-radius:6px; padding:12px 14px; overflow-x:auto; font-size:12.2px; color:#c9d4e2; }
+</style>
+</head>
+<body><main>
+<h1>The landing gate's two bounds sat below what its own landings cost, so which run was red was a coin toss about the host</h1>
+<p class="meta">queue row 1136, assistant-3, project agent-worktree-gui<br>
+branch 20261215_2259_ASSISTANT-3_landPrTestJsRealHalfCasesTimeOut120180s, cut from origin/main 3ba5a327 (2.27.9)<br>
+measured 2026-12-16 on this 16-core host; this lands as 2.27.10<br>
+evidence: <code>test/land-pr-repo.test.js:28-51</code> (the bounds), <code>tools/test-changed.mjs:172</code> (the runner's own ceiling)<br>
+harness: <code>node --test --test-concurrency=8 --test-timeout=600000 --test-force-exit</code>, eight of the landing batch's own files in the batch's own order, and then the real <code>npm run test:changed</code></p>
+
+<h2>The defect, in one row</h2>
+<p>The real half of <code>test/land-pr-repo.test.js</code> drives 16 cases. Each builds a real repository with a linked
+worktree and a stand-in gh, and each runs one to three real landings; one landing is about 30 git spawns plus a node
+child and a changelog render. So a case's wall time is the host's, and the file bounded it at 120 s for one landing and
+180 s for one case. Three landing workers reported the red and it never reproduced the same way twice, because both
+bounds were below the cost: the bounds decided which run was red and the host decided the bound.</p>
+<p>The same command four times, then the real gate, all on this tree:</p>
+<table>
+<tr><th>run</th><th>result</th><th class="n">whole run</th><th class="n">slowest real-half case</th><th class="n">cases past 120 s</th></tr>
+<tr><td>this file alone, before the fix</td><td><span class="chip bad">12 of 16, four killed at 120000 ms</span></td><td class="n">185.5 s</td><td class="n">169.0 s</td><td class="n">7</td></tr>
+<tr><td>eight files wide, before the fix</td><td><span class="chip good">16 of 16</span></td><td class="n">149.2 s</td><td class="n">119.1 s</td><td class="n">0</td></tr>
+<tr><td>eight files wide, run 1 after the fix</td><td><span class="chip good">16 of 16</span></td><td class="n">147.7 s</td><td class="n">137.3 s</td><td class="n">4</td></tr>
+<tr><td>eight files wide, run 2 after the fix</td><td><span class="chip good">16 of 16</span></td><td class="n">175.9 s</td><td class="n">168.9 s</td><td class="n">5</td></tr>
+<tr><td>the real gate, <code>npm run test:changed</code> (39 files, 8-wide), after the fix</td><td><span class="chip good">323 of 323</span></td><td class="n">453.1 s</td><td class="n">260.3 s</td><td class="n">10</td></tr>
+</table>
+<p>The batch was not the variable: the run with NO other file beside it was the slowest of the three small runs and the
+only red one. What moved the numbers was what else the host carried. The next landing a turn behind these is the red
+the row carries, and no change under test produced it.</p>
+
+<h2>What a killed landing had printed</h2>
+<p>Every one of the four reds in the alone run was killed by the child bound after it had already done the work, inside
+the changelog render. This is the whole message, one of the four, verbatim:</p>
+<pre>Error: land-pr 7 --gh-script C:...\wtgui-land-pr-IAZQYi\fake-gh.mjs did not finish in 120000ms and was killed - it had printed:
+land-pr: PR #7 is MERGED - merge commit 2aaed07
+land-pr: the merged tree 9213660 is byte-identical to the branch tip 8c35462
+land-pr: C:...\wtgui-land-pr-IAZQYi\work fast-forwarded 2cb90af -> 2aaed07
+land-pr: moved 8c35462f0b -> 2aaed0763b on origin (--force) - the commit that first declared 1.1.0
+  land: committed 1c8a562 - docs: render the changelog - 2 releases (CHANGELOG.md)</pre>
+<p>The merge landed, the tree proof passed, the primary checkout fast-forwarded, the release tag moved, the render
+commit was made. Nothing was wedged; the last push and the closing check simply had not been paid for yet. A bound that
+a progressing landing crosses reports the host, not the change.</p>
+
+<h2>The rule now</h2>
+<table>
+<tr><th>bound</th><th class="n">was</th><th class="n">now</th><th>why this number</th></tr>
+<tr><td><code>RUN_TIMEOUT_MS</code> <span class="mono">test/land-pr-repo.test.js:49</span></td><td class="n">120 000</td><td class="n">300 000</td>
+<td>one landing. 2x the 145 s a loaded case actually needed before it was killed, 5x the 60 s a landing costs in a
+quiet eight-wide run. Still a kill by name, with the command and what the child had printed.</td></tr>
+<tr><td><code>TEST_TIMEOUT_MS</code> <span class="mono">test/land-pr-repo.test.js:50</span></td><td class="n">180 000</td><td class="n">480 000</td>
+<td>one case: up to three child runs plus a fixture copy. 2.8x the worst measured case (169.0 s alone, 168.9 s eight
+files wide), and under the runner's own 600 000 per-test ceiling (<code>tools/test-changed.mjs:172</code>) so a
+genuinely wedged case is named by the file before the run has to name it.</td></tr>
+<tr><td><code>BUILD_TIMEOUT_MS</code> <span class="mono">test/land-pr-repo.test.js:48</span></td><td class="n">30 000</td><td class="n">30 000</td>
+<td>one git command while a fixture is built. Unchanged: a whole 16-spawn fixture measured 18-25 s under the same load,
+so one spawn is nowhere near this bound.</td></tr>
+</table>
+<p>The comment above the three constants carries the same measurement and the reason
+(<code>test/land-pr-repo.test.js:28-47</code>), because the next reader of a timeout has to be able to tell a budget from
+a guess.</p>
+<div class="note">The row offered a second route: make the fixture concurrency-safe. It already is. Every case copies the
+one template into its own temp directory and rewrites the three files that carry an absolute path
+(<code>test/land-pr-repo.test.js:340-373</code>), and the template is built once behind a shared promise
+(<code>:321-336</code>). The reds came from cost, not from two cases sharing a path, so the bounds are the fix the
+evidence supports and the fixture was left alone.</div>
+
+<h2>Proof</h2>
+<p>The row's own proof first: that file eight files wide, twice, green both times. Both runs are the landing batch's
+first forced wave in its own order, so <code>test/land-pr-repo.test.js</code> shares the host with seven files that each
+boot a git sandbox or a panel:</p>
+<table>
+<tr><th>run</th><th>tests</th><th class="n">real-half block</th><th class="n">slowest case</th><th class="n">cases past the old 120 s bound</th></tr>
+<tr><td>run 1</td><td><span class="chip good">57 pass, 0 fail - the file 16 of 16</span></td><td class="n">147.3 s</td><td class="n">137.3 s</td><td class="n">4</td></tr>
+<tr><td>run 2</td><td><span class="chip good">57 pass, 0 fail - the file 16 of 16</span></td><td class="n">175.3 s</td><td class="n">168.9 s</td><td class="n">5</td></tr>
+</table>
+<p>Run 2 is the one that settles it: five of its cases sat at 149.1, 157.7, 160.7, 163.9 and 168.9 s. Every one of them
+is past the old child bound and none is past the new one, so the old file would have reddened that run and this one
+does not.</p>
+
+<h2>The real gate</h2>
+<p>Then the command a landing actually runs, <code>npm run test:changed</code>, on this tree's own diff: 39 files that
+name <code>package.json</code>, eight at a time, the same 8-wide bound. It passes whole, and its real half is the load
+the row was carrying:</p>
+<pre>test:changed - 39 file(s), 1 batch, 453.1s, exit 0
+  323 tests, 323 pass, 0 fail
+  the real half of test/land-pr-repo.test.js: 16 of 16, the block at 278.9 s
+  slowest cases: 260.3, 246.2, 235.6, 224.8 s - four past the old 180 s case bound
+  ten of the sixteen past the old 120 s child bound</pre>
+<p>That is the red the row describes, in the gate that reports it: four of these cases would have been killed by their
+own case bound and ten of them would have been at risk from the child bound. With the new bounds none is, and the gate
+answers about the change under test instead of about the host.</p>
+
+<h2>Per case, seconds</h2>
+<p>In the order the file declares them, in seconds. Red is a case the old bound actually killed, amber a case past 120 s that still passed:</p>
+<table>
+<tr><th>case</th><th class="n">alone</th><th class="n">8-wide before</th><th class="n">8-wide run 1</th><th class="n">8-wide run 2</th></tr>
+<tr><td>primaryCheckout names the primary checkout</td><td class="n">24.6</td><td class="n">18.3</td><td class="n">20.5</td><td class="n">31.4</td></tr>
+<tr><td>one run from the worktree merges, fast-forwards, renders and prints the count</td><td class="n warn">169.0</td><td class="n">109.3</td><td class="n warn">129.8</td><td class="n warn">163.9</td></tr>
+<tr><td>a refused landing merges nothing</td><td class="n">31.5</td><td class="n">22.5</td><td class="n">23.9</td><td class="n">44.5</td></tr>
+<tr><td>--check judges only</td><td class="n">38.2</td><td class="n">29.5</td><td class="n">33.5</td><td class="n">71.5</td></tr>
+<tr><td>--check refuses a CONFLICTING PR by the field it read</td><td class="n">100.3</td><td class="n">43.9</td><td class="n">60.5</td><td class="n">102.4</td></tr>
+<tr><td>a post-push step that throws reports one sentence</td><td class="n">108.5</td><td class="n">52.8</td><td class="n">70.3</td><td class="n">101.3</td></tr>
+<tr><td>--check reads a freshly landed tree as done</td><td class="n bad">143.2</td><td class="n">104.8</td><td class="n warn">120.5</td><td class="n warn">160.7</td></tr>
+<tr><td>--check fails a landed PR whose render is missing</td><td class="n bad">143.4</td><td class="n">102.1</td><td class="n warn">125.6</td><td class="n warn">157.7</td></tr>
+<tr><td>the primary checkout&#x27;s untracked artifacts do not stop the render</td><td class="n bad">143.6</td><td class="n">89.2</td><td class="n">100.5</td><td class="n warn">149.1</td></tr>
+<tr><td>the landing moves the release tag onto the merged commit</td><td class="n bad">144.8</td><td class="n">114.3</td><td class="n warn">137.3</td><td class="n warn">168.9</td></tr>
+<tr><td>a rebase GitHub refuses falls back to squash</td><td class="n warn">124.0</td><td class="n">73.4</td><td class="n">89.5</td><td class="n">117.0</td></tr>
+<tr><td>a squash that did not carry the branch is refused</td><td class="n">61.6</td><td class="n">24.3</td><td class="n">34.7</td><td class="n">58.4</td></tr>
+<tr><td>a branch whose bump was taken moves the number</td><td class="n warn">145.2</td><td class="n">119.1</td><td class="n">113.8</td><td class="n">103.8</td></tr>
+<tr><td>--squash lands the PR as one squash commit</td><td class="n">75.2</td><td class="n">62.4</td><td class="n">70.7</td><td class="n">60.3</td></tr>
+<tr><td>a salvage commit is folded into its successor</td><td class="n">81.8</td><td class="n">92.2</td><td class="n">84.3</td><td class="n">70.6</td></tr>
+<tr><td>--check reports the fold it would make</td><td class="n">48.5</td><td class="n">46.0</td><td class="n">48.9</td><td class="n">46.9</td></tr>
+</table>
+<p class="meta">Red is a case the run actually killed: the alone column's 143.2, 143.4, 143.6 and 144.8 s,
+each killed at 120 000 ms after its landing had done all but the final push. Amber is a case past 120 s that still
+passed - the 169.0 s case ran two landings, each inside the old child bound, with the case 11 s inside its own 180 s
+bound. What the colours are for is the margin: four green figures in the 8-wide runs sat 0.9 to 6 s under a bound that
+a busier minute crossed.</p>
+
+<h2>What this does not change</h2>
+<p>No production code, no fixture and no assertion. <code>LANES</code> stays at 10 and every case still copies its own
+repository, so the file's own concurrency is exactly what it was; the pure half (<code>test/land-pr.test.js</code>) is
+untouched. The only behaviour that changes is what happens when a landing takes longer than it used to: it is allowed
+to finish, and a landing that is genuinely stuck is still killed, by name, with what it had printed.</p>
+</main></body></html>
