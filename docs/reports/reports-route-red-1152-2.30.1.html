@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1152 - test/reports-route.test.js at 2.30.0: the red is already closed, and the mechanism</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #0f1115; color: #d7dae0;
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 1100px; }
+  h1 { font-size: 22px; line-height: 1.3; margin: 0 0 6px; color: #f2f4f8; font-weight: 600; }
+  h2 { font-size: 16px; margin: 34px 0 10px; color: #f2f4f8; font-weight: 600;
+       border-bottom: 1px solid #262b35; padding-bottom: 6px; }
+  p { margin: 10px 0; }
+  .meta { color: #8b93a1; font-size: 13px; margin-bottom: 22px; }
+  .verdict { border-left: 3px solid #4f9d69; background: #141b17; padding: 14px 18px; margin: 18px 0 8px;
+             border-radius: 3px; }
+  .verdict b { color: #8fd6a5; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { background: #1a1f27; padding: 1px 5px; border-radius: 3px; color: #cfd6e4; }
+  pre { background: #14181f; border: 1px solid #232935; border-radius: 4px; padding: 12px 14px;
+        overflow-x: auto; color: #c6cddb; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid #232935; }
+  th { color: #9aa3b2; font-weight: 600; background: #14181f; }
+  td.green { color: #8fd6a5; }
+  td.red { color: #e08c8c; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 9px;
+         border: 1px solid #333b49; color: #9aa3b2; }
+  .tag.ok { border-color: #35654a; color: #8fd6a5; }
+  .tag.no { border-color: #6b3a3a; color: #e08c8c; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 5px 0; }
+  .small { color: #8b93a1; font-size: 13px; }
+  footer { margin-top: 38px; padding-top: 14px; border-top: 1px solid #232935; color: #8b93a1; font-size: 12.5px; }
+</style>
+</head>
+<body>
+
+<h1>Row 1152: <code>test/reports-route.test.js</code> at 2.30.0 - the red is already closed, and the mechanism behind it</h1>
+<div class="meta">Measured on <code>20261216_1243_ASSISTANT-3_testReportsRouteTestJsRedHostBecause</code>, whose tree is 2.30.0
+(<code>66dee9e7</code>) plus documentation commits. Every citation into source is into that tree. This page was committed
+at 2.30.1, so the number on the page is the number it measured, not the number it landed under.</div>
+
+<div class="verdict">
+<b>Verdict.</b> The file is green on this host at 2.30.0 - 1 test, 1 pass, 0 fail, 7.2 s - by its own command and again
+beside the two sibling fixtures. The mechanism the row asked me to name is real and is the first of the three it offered:
+the machine's global ignore file names <code>reports/</code> for every repository, so the fixture's explicit
+<code>git add</code> under <code>docs/reports/</code> is refused by any git that was not given the kit's argv. The lever
+that closes it, <code>-c core.excludesFile=&lt;empty file&gt;</code>, is on main already: it landed as <code>2e0331e6</code>
+(PR #1274), and that commit's own message records this exact file going from "died at module load" to "1 pass". No
+assertion was changed, no lane rewrite was resurrected, and <code>7c0c12a4</code> was not taken whole.
+</div>
+
+<h2>The two worker statements the row carried, and what each one measured</h2>
+<table>
+  <tr><th style="width:22%">Statement</th><th style="width:16%">Its source</th><th>What it got right, and what it got wrong</th></tr>
+  <tr>
+    <td>"died at module load to 1/1"</td>
+    <td>row 1145's worker</td>
+    <td>A true measurement of the red, taken <i>before</i> the fix landed. The landing that carried the fix,
+      <code>2e0331e6</code>, records the after-state in its own commit message: "test/reports-route.test.js died at
+      module load -&gt; 1 pass". So the red's life ends at that commit, not after it.</td>
+  </tr>
+  <tr>
+    <td>"test/reports-route.test.js stays red on a host with reports/ in its global ignore file - its fix is 7c0c12a4,
+      parked"</td>
+    <td>row 1149's worker, closing at 2.30.0</td>
+    <td>Not a measurement at 2.30.0. The landing record that same worker wrote
+      (<code>docs/reports/landing-option2-1142-2.30.0.html</code>) says of this file: "is not fixed by this landing and
+      <b>was not run</b>". The sentence is the parked tree's older measurement carried forward. The same page also says
+      <code>7c0c12a4</code> "is no longer needed as written, because PR #1274 landed its fixture-git-config half on main" -
+      which contradicts the first sentence and is the one that measurement supports.</td>
+  </tr>
+</table>
+<p class="small">That is the whole of the row's premise: a red named twice, never re-run between the two namings. A fix row
+whose claim came from an earlier run is a claim, so the first thing this run did was run the file.</p>
+
+<h2>The three mechanisms the row offered, and the verdict on each</h2>
+<table>
+  <tr><th style="width:36%">Mechanism</th><th style="width:12%">Verdict</th><th>Evidence</th></tr>
+  <tr>
+    <td>its own fixture repo built without the kit's args</td>
+    <td class="green">this one</td>
+    <td>The fixture builds its repo at module scope through the kit's <code>git()</code>
+      (<code>test/reports-route.test.js:44-57</code>), and that helper carries the lever
+      (<code>tools/panel-testkit.mjs:77-95</code>, lever built at <code>:64</code>). It is built <i>with</i> the args now, which
+      is why the file is green. Strip the lever from the same argv and the red returns exactly as reported - probe below.</td>
+  </tr>
+  <tr>
+    <td>a <code>git add</code> of a path under <code>reports/</code> that never stages</td>
+    <td class="red">not this file's shape</td>
+    <td>An explicit path under an ignored directory is refused <b>loudly</b> - <code>git add</code> exits 1 with "The
+      following paths are ignored by one of your .gitignore files". The silent form (<code>git add -A</code> staging
+      nothing, then a commit that says "nothing to commit") is the sibling fixtures' shape, which
+      <code>2e0331e6</code> fixed for <code>test/assistant-queue.test.js</code> and
+      <code>test/pipeline-fanout.test.js</code>. This file fails at the add, and at module load.</td>
+  </tr>
+  <tr>
+    <td>some other read of the host ignore</td>
+    <td class="green">one exists, and it is closed</td>
+    <td>The panel reads the ignore itself: <code>routes/reports.js:259</code> runs
+      <code>git status --porcelain --untracked-files=all</code> for a report's untracked half. <code>boot()</code> hands the
+      sandbox panel the same key in its child environment (<code>tools/panel-testkit.mjs:260-262</code>), so the route's own git
+      is isolated too. Without that, the fixture's untracked report would never be listed.</td>
+  </tr>
+</table>
+
+<h2>The mechanism, measured in five steps</h2>
+<p>Steps 1 to 3 run in a throwaway repo under the scratch directory, so nothing in the tree is involved. Step 4 is the
+single-variable probe: a scratch copy of the tracked fixture whose imports are rewritten to absolute URLs and whose only
+change is a <code>git()</code> that keeps the kit's identity and environment but drops
+<code>-c core.excludesFile</code>. Step 5 is the tracked file, untouched.</p>
+<table>
+  <tr><th style="width:6%">#</th><th style="width:44%">Command</th><th>What it answered</th></tr>
+  <tr><td>1</td><td><code>git check-ignore -v docs/reports/page.html</code></td>
+      <td class="green">exit 0, naming the host rule: <code>~/.config/git/ignore:13: reports/  docs/reports/page.html</code>
+        (the home path is abbreviated here because the repo's absolute-path gate refuses a machine path in a tracked file;
+        the line and the glob are the machine's)</td></tr>
+  <tr><td>2</td><td><code>git add docs/reports/page.html</code></td>
+      <td class="red">exit 1 - "The following paths are ignored by one of your .gitignore files: docs/reports / Use -f if you
+        really want to add them"</td></tr>
+  <tr><td>3</td><td><code>git -c core.excludesFile=&lt;empty file&gt; add docs/reports/page.html</code></td>
+      <td class="green">exit 0, the file staged</td></tr>
+  <tr><td>4</td><td><code>node --test</code> over the probe copy (kit argv minus the lever)</td>
+      <td class="red">exit 1 - <code>tests 1 / pass 0 / fail 1</code>, the file-level failure, with the throw the fixture
+        makes: <code>git -C ... report-tree ... add docs/reports/fresh-2026-11-20.html</code> then "The following paths are
+        ignored by one of your .gitignore files". This is the row's "died at module load to 1/1", reproduced on demand.</td></tr>
+  <tr><td>5</td><td><code>node --test test/reports-route.test.js</code></td>
+      <td class="green">exit 0 - <code>tests 1 / pass 1 / fail 0</code>, 7.2 s; the single case 2143 ms</td></tr>
+</table>
+<p>The pair in steps 4 and 5 is the proof the lever is load-bearing for <i>this</i> fixture and not only for its siblings:
+one variable changed, red to green.</p>
+
+<h2>The guard the row asked for: the sibling fixtures, through the same kit</h2>
+<pre>reports-route    EXIT=0 | tests 1  pass 1  fail 0
+assistant-queue  EXIT=0 | tests 76 pass 76 fail 0
+pipeline-fanout  EXIT=0 | tests 12 pass 12 fail 0
+npm run verify:row-chips   EXIT=0 | 143 checks, 0 failed</pre>
+<p class="small">Three files, each run alone with its own log and its own tally, in sequence rather than beside each other,
+so no case was starved by another runner. These are the same tallies <code>2e0331e6</code> recorded for the same three
+files, which is what "the kit's coverage did not regress" looks like.</p>
+
+<h2>Why this fixture cannot be fixed a second time</h2>
+<ul>
+  <li>The repo it builds is built by the kit's helper, so the argv already carries the lever. A second
+    <code>-c core.excludesFile</code> on the fixture's own calls would be the same flag twice.</li>
+  <li><code>git add -f</code> per call is the one-off accommodation the gate exists to replace, and it would leave the
+    panel's own <code>git status</code> still reading the host ignore - so it would fix the setup and leave the assertion
+    about the untracked report measuring the host.</li>
+  <li><code>7c0c12a4</code> is two changes in one commit: the kit half (now <code>2e0331e6</code> on main, functionally
+    identical) and 253 deleted lines of <code>tools/test-changed.mjs</code> - the lane rewrite this row forbids. Taking it
+    whole would land the lane rewrite; taking its kit half would be a no-op against main.</li>
+</ul>
+
+<h2>What this landing changed</h2>
+<ul>
+  <li><b>The fixture, by comment only.</b> A note in the file's header naming the host rule, the refusal sentence, the
+    module-scope consequence, and the two kit locations that carry the lever. No assertion added, removed, loosened or
+    reordered; the test's behaviour is byte-identical.</li>
+  <li><b>This page</b>, committed so the next worker who reads "reports-route stays red" finds the measurement that says
+    otherwise, with the commands to re-take it.</li>
+  <li><b>The patch bump to 2.30.1</b>, above main's 2.30.0, as the landing's own anchor.</li>
+</ul>
+
+<h2>What was not done</h2>
+<ul>
+  <li>No assertion was deleted or widened to go green - the file was already green with every assertion intact.</li>
+  <li><code>7c0c12a4</code> was not taken whole, and the lane rewrite in its other half was not resurrected.</li>
+  <li>The full suite was not run: this row says targeted tests only, and the turnover container owns the full-suite gate.
+    <code>npm run test:changed</code> was not run for the same reason - the row's named files are its gate.</li>
+  <li>No test was added to pin the kit's isolation for this file: a case that asserts the kit is not the fixture's subject,
+    and the failure mode it would guard against is loud (the file dies at module load, by name, in one run).</li>
+</ul>
+
+<h2>Re-taking the measurement</h2>
+<pre>node --test test/reports-route.test.js
+node --test test/assistant-queue.test.js
+node --test test/pipeline-fanout.test.js
+# and the host face, in any throwaway repo:
+git init -q probe &amp;&amp; cd probe &amp;&amp; mkdir -p docs/reports &amp;&amp; printf 'x\n' &gt; docs/reports/p.html
+git check-ignore -v docs/reports/p.html      # names the host rule, line and glob
+git add docs/reports/p.html                  # exit 1, "paths are ignored"
+git -c core.excludesFile=/dev/null add docs/reports/p.html   # exit 0</pre>
+
+<footer>
+Measured at 2.30.0 on 2026-12-16 on this host, where the machine's global ignore names <code>reports/</code> at line 13.
+Row 1152. The fix that closes it is <code>2e0331e6</code> (PR #1274), on main since before the cut.
+</footer>
+
+</body>
+</html>
