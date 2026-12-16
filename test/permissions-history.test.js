@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { PermissionsHistory, PERMISSIONS_HISTORY_KEEP, permissionsHistoryEntry, waitedMs } from "../lib/permissions-history.js";
+import { PERMISSION_REASK_LINE, PermissionsHistory, PERMISSIONS_HISTORY_KEEP, permissionReaskQuoteCheck, permissionReaskText, permissionsHistoryEntry, waitedMs } from "../lib/permissions-history.js";
 import { createPermissionsHistoryRoutes } from "../routes/permissions-history.js";
 import "../public/core/permissions-history.js";
 
@@ -202,7 +202,7 @@ test("the store is bounded by its own cap, and keeps the newest", () => {
 });
 
 // ---- the route ---------------------------------------------------------------------------------------------------
-function routeHarness({ live = [], now = Date.UTC(2026, 0, 1, 2) } = {}) {
+function routeHarness({ live = [], now = Date.UTC(2026, 0, 1, 2), jobs = null, sendReask = null, authorised = null, config = {} } = {}) {
   const store = new PermissionsHistory({});
   const calls = [];
   const approvals = { list: () => live };
@@ -211,12 +211,34 @@ function routeHarness({ live = [], now = Date.UTC(2026, 0, 1, 2) } = {}) {
     permissions: store,
     describe: (thread) => (thread === "thread-1" ? { runId: "run-1", jobId: "job-1", agent: "the agent", tree: "branch-1" } : {}),
     nameForAssistant: (id) => (id === "assistant-1" ? "Assistant One" : null),
+    jobs,
+    sendReask,
+    readBody: async (req) => (typeof req.body === "string" ? JSON.parse(req.body) : req.body || {}),
+    authorised,
+    config,
     sendJson: (res, status, body) => calls.push({ status, body }),
     now: () => now,
   });
   const get = (query = "") =>
     handler({ method: "GET", url: `/api/permissions/history${query}` }, {}, "/api/permissions/history", new URL(`http://x/api/permissions/history${query}`));
-  return { store, calls, get, handler };
+  const post = (body, { token = "" } = {}) =>
+    handler(
+      { method: "POST", url: "/api/permissions/reask", body: JSON.stringify(body), headers: token ? { "x-panel-token": token } : {} },
+      {},
+      "/api/permissions/reask",
+      new URL("http://x/api/permissions/reask"),
+    );
+  return { store, calls, get, post, handler };
+}
+
+// The job store the re-ask guards read: one thread the panel still holds, and a busyFor the test can switch.
+function reaskJobs({ held = false, threads = ["thread-1"], running = [] } = {}) {
+  return {
+    list: () => [],
+    firstOfThread: (t) => (threads.includes(String(t)) ? { thread: String(t) } : null),
+    busyFor: (t) => (held ? { held: true, by: running.length ? running : [{ id: "job-live", status: "running" }], where: "thread" } : { held: false }),
+    onLog: () => {},
+  };
 }
 
 test("the route counts only requests the panel can still answer, and settles the rest", () => {
@@ -355,6 +377,341 @@ test("the route refuses anything but GET", async () => {
   await h.handler({ method: "POST", url: "/api/permissions/history" }, {}, "/api/permissions/history", new URL("http://x/api/permissions/history"));
   assert.equal(h.calls.at(-1).status, 405);
 });
+
+// ---- the re-ask: the store's one-send record --------------------------------------------------------------------
+test("the re-ask body quotes the stored request and every choice, byte for byte", () => {
+  const entry = {
+    seq: 1,
+    command: "git push origin branch-1\nwith a second line and `a fence`",
+    choices: ["once", "deny"],
+  };
+  const text = permissionReaskText(entry);
+  assert.ok(text.startsWith(PERMISSION_REASK_LINE), "the reader's line opens the body");
+  assert.ok(text.includes(entry.command), "the request is carried byte for byte, newline and all");
+  assert.ok(text.includes("- once") && text.includes("- deny"), "the choices the host offered are carried");
+  assert.deepEqual(permissionReaskQuoteCheck(entry, text), { ok: true, missing: [] });
+  // A display line that folded the newline away is NOT a quote: the check names what it lost.
+  const folded = text.replace(entry.command, entry.command.replace(/\n/g, " "));
+  assert.equal(permissionReaskQuoteCheck(entry, folded).ok, false);
+  assert.equal(permissionReaskText({ command: "  " }), "", "a record with no request text has nothing to send");
+});
+
+test("a re-ask is claimed once, recorded on the request, and survives a restart", () => {
+  const tmp = tempFile();
+  try {
+    const s = new PermissionsHistory({ file: tmp.file });
+    ask(s, 1);
+    s.expired("req-1", { why: "timed out", at: iso(Date.UTC(2026, 0, 1, 0, 10)) });
+    const entry = s.find("req-1");
+    assert.equal(entry.reask, null, "a fresh record carries no re-ask");
+
+    assert.deepEqual(s.beginReask(entry), { ok: true });
+    // A second press while the first is still in flight is refused by the claim, not by a round trip.
+    assert.equal(s.beginReask(entry).ok, false);
+    assert.equal(s.beginReask(entry).pending, true);
+    // A send that was refused releases the claim and records nothing.
+    s.abandonReask(entry);
+    assert.equal(entry.reask, null);
+    assert.equal(s.beginReask(entry).ok, true);
+
+    const at = iso(Date.UTC(2026, 0, 1, 0, 12));
+    const rec = s.finishReask(entry, { at, jobId: "job-2", thread: "thread-1", text: "the body" });
+    assert.equal(rec.at, at);
+    assert.equal(rec.jobId, "job-2");
+    assert.equal(rec.chars, 8);
+    assert.equal(rec.sha256.length, 64);
+    // The durable record is the one-send rule: no later press may send again.
+    assert.equal(s.beginReask(entry).ok, false);
+    assert.equal(s.beginReask(entry).reask.jobId, "job-2");
+
+    // The restart re-reads the record, so a press after it is still refused.
+    const second = new PermissionsHistory({ file: tmp.file });
+    const back = second.find("req-1");
+    assert.equal(back.reask.at, at);
+    assert.equal(back.reask.jobId, "job-2");
+    assert.equal(second.beginReask(back).ok, false);
+  } finally {
+    tmp.done();
+  }
+});
+
+// ---- the route's re-ask: each refusal has its own sentence, and the success sends once -------------------------
+function reaskHarness({ status = "expired", thread = "thread-1", jobs = null, send = null, store = null } = {}) {
+  const sent = [];
+  const h = routeHarness({
+    jobs: jobs || reaskJobs(),
+    sendReask:
+      send ||
+      (async (payload) => {
+        sent.push(payload);
+        return { ok: true, job: { id: "job-2" }, at: iso(Date.UTC(2026, 0, 1, 2, 0, 1)) };
+      }),
+  });
+  const s = store || h.store;
+  if (store && store !== h.store) h.store.entries = s.entries;
+  ask(s, 1, { thread, jobId: "job-1", choices: ["once", "deny"] });
+  if (status === "expired") s.expired("req-1", { why: "timed out", at: iso(Date.UTC(2026, 0, 1, 0, 10)) });
+  if (status === "answered") s.answered("req-1", { choice: "once", by: "reader", at: iso(Date.UTC(2026, 0, 1, 0, 10)) });
+  return { h, store: s, sent };
+}
+
+test("the re-ask success posts one turn into the asking session and records the press", async () => {
+  const { h, store, sent } = reaskHarness();
+  await h.post({ seq: 1 });
+  const { status, body } = h.calls.at(-1);
+  assert.equal(status, 202);
+  assert.equal(body.ok, true);
+  assert.equal(body.thread, "thread-1");
+  assert.equal(body.job.id, "job-2");
+  assert.equal(sent.length, 1, "exactly one turn was posted");
+  assert.ok(sent[0].text.includes("git push origin branch-1"), "the body quotes the STORED request");
+  assert.ok(sent[0].text.includes(PERMISSION_REASK_LINE));
+  const entry = store.find("req-1");
+  assert.equal(entry.reask.jobId, "job-2");
+  assert.equal(entry.reask.thread, "thread-1");
+
+  // A second press is refused in its own words and sends nothing again.
+  await h.post({ seq: 1 });
+  assert.equal(h.calls.at(-1).status, 409);
+  assert.equal(h.calls.at(-1).body.code, "already_reasked");
+  assert.equal(sent.length, 1, "one press, one send");
+});
+
+test("the re-ask refuses a panel with no history, in its own sentence", async () => {
+  const h = routeHarness({ jobs: reaskJobs(), sendReask: async () => ({ ok: true }) });
+  await h.post({ seq: 1 });
+  assert.equal(h.calls.at(-1).status, 404);
+  assert.equal(h.calls.at(-1).body.code, "no_history");
+  assert.match(h.calls.at(-1).body.error, /keeps no permission history/);
+});
+
+test("the re-ask refuses a record that is not closed: still waiting and already answered say different things", async () => {
+  const open = reaskHarness({ status: "open" });
+  await open.h.post({ seq: 1 });
+  assert.equal(open.h.calls.at(-1).status, 400);
+  assert.equal(open.h.calls.at(-1).body.code, "still_open");
+  assert.match(open.h.calls.at(-1).body.error, /still waiting/);
+  assert.equal(open.sent.length, 0);
+
+  const answered = reaskHarness({ status: "answered" });
+  await answered.h.post({ seq: 1 });
+  assert.equal(answered.h.calls.at(-1).status, 400);
+  assert.equal(answered.h.calls.at(-1).body.code, "answered");
+  assert.match(answered.h.calls.at(-1).body.error, /a choice was pressed/);
+  assert.equal(answered.sent.length, 0);
+});
+
+test("the re-ask refuses a record this panel no longer holds", async () => {
+  const { h } = reaskHarness();
+  await h.post({ seq: 99 });
+  assert.equal(h.calls.at(-1).status, 404);
+  assert.equal(h.calls.at(-1).body.code, "no_record");
+  assert.match(h.calls.at(-1).body.error, /no longer in the permissions history/);
+});
+
+test("the re-ask refuses while a run is live on the asking thread, and the press is not burned", async () => {
+  const { h, store, sent } = reaskHarness({ jobs: reaskJobs({ held: true, running: [{ id: "job-live", status: "running" }] }) });
+  await h.post({ seq: 1 });
+  assert.equal(h.calls.at(-1).status, 409);
+  assert.equal(h.calls.at(-1).body.code, "thread_busy");
+  assert.match(h.calls.at(-1).body.error, /run is live/);
+  assert.match(h.calls.at(-1).body.error, /job-live/);
+  assert.equal(sent.length, 0, "nothing was sent into a live thread");
+  assert.equal(store.find("req-1").reask, null, "the refusal released the claim");
+  // The same press works once the run ends: the refusal did not spend the one send.
+  const idle = routeHarness({ jobs: reaskJobs(), sendReask: async () => ({ ok: true, job: { id: "job-3" } }) });
+  ask(idle.store, 1, { thread: "thread-1" });
+  idle.store.expired("req-1", { why: "timed out" });
+  await idle.post({ seq: 1 });
+  assert.equal(idle.calls.at(-1).status, 202);
+  assert.equal(idle.store.find("req-1").reask.jobId, "job-3");
+});
+
+test("the re-ask refuses a session the board no longer holds, and a record that names no thread", async () => {
+  const gone = reaskHarness({ jobs: reaskJobs({ threads: [] }) });
+  await gone.h.post({ seq: 1 });
+  assert.equal(gone.h.calls.at(-1).status, 404);
+  assert.equal(gone.h.calls.at(-1).body.code, "unknown_thread");
+  assert.match(gone.h.calls.at(-1).body.error, /no longer on this board/);
+  assert.equal(gone.sent.length, 0);
+
+  const bare = reaskHarness({ thread: null });
+  await bare.h.post({ seq: 1 });
+  assert.equal(bare.h.calls.at(-1).status, 404);
+  assert.equal(bare.h.calls.at(-1).body.code, "unknown_thread");
+  assert.match(bare.h.calls.at(-1).body.error, /names no thread/);
+});
+
+test("the re-ask refuses a record with no request text, and anything but POST", async () => {
+  const { h, store } = reaskHarness();
+  store.find("req-1").command = "";
+  await h.post({ seq: 1 });
+  assert.equal(h.calls.at(-1).status, 400);
+  assert.equal(h.calls.at(-1).body.code, "no_request");
+  assert.match(h.calls.at(-1).body.error, /without a usable quote/);
+
+  await h.handler({ method: "GET", url: "/api/permissions/reask" }, {}, "/api/permissions/reask", new URL("http://x/api/permissions/reask"));
+  assert.equal(h.calls.at(-1).status, 405);
+});
+
+test("the re-ask checks the panel token when one is configured", async () => {
+  const h = routeHarness({
+    jobs: reaskJobs(),
+    sendReask: async () => ({ ok: true }),
+    authorised: (req, token) => String(req.headers?.["x-panel-token"] || "") === String(token || ""),
+    config: { token: "secret" },
+  });
+  ask(h.store, 1, { thread: "thread-1" });
+  h.store.expired("req-1", { why: "timed out" });
+  await h.post({ seq: 1 });
+  assert.equal(h.calls.at(-1).status, 403);
+  await h.post({ seq: 1 }, { token: "secret" });
+  assert.equal(h.calls.at(-1).status, 202);
+});
+
+// ---- the page's press: the landing, and the re-ask button -------------------------------------------------------
+function fakeEl(over = {}) {
+  return {
+    style: {},
+    dataset: {},
+    hidden: false,
+    isConnected: true,
+    tabIndex: -1,
+    offsetWidth: 1,
+    offsetHeight: 1,
+    textContent: "",
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    addEventListener() {},
+    removeEventListener() {},
+    setAttribute() {},
+    getAttribute: () => null,
+    append() {},
+    appendChild() {},
+    focus() {},
+    blur() {},
+    click() {},
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+    ...over,
+  };
+}
+
+// A page that carries the SHIPPED permissions files, with the board, the banner and the DOM the press reads.
+function landingPage({ turns = [], row = null, card = false } = {}) {
+  const shown = [];
+  const opened = [];
+  const revealed = [];
+  const convs = turns.length ? [{ thread: "thread-1", turns }] : [];
+  const rows = new Map(row ? [["proj::C:/tree-1", row]] : []);
+  const jobNode = card ? fakeEl() : null;
+  const context = vm.createContext({
+    console,
+    window: { addEventListener() {} },
+    document: {
+      addEventListener() {},
+      hidden: false,
+      body: fakeEl(),
+      getElementById: () => null,
+      createElement: () => fakeEl(),
+      querySelector: (sel) => (String(sel).includes(".job[data-thread=") ? jobNode : null),
+      querySelectorAll: () => [],
+    },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    CSS: { escape: (s) => String(s).replace(/["\\]/g, (c) => `\\${c}`) },
+    setInterval: () => 0,
+    clearInterval: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    state: { rows, collapsedJobs: new Set(), expanded: new Set(), expandedProjects: new Set(), collapsedRoots: new Set(), pinnedTurns: new Set() },
+    conversations: () => convs,
+    assistantSessionFor: () => null,
+    hotRowFor: (thread) => (row && row.agentThread === thread ? row : null),
+    hotOpenPath: (r) => opened.push(r),
+    keyOf: (p, at) => `${p}::${at}`,
+    flashRowMs: () => 10,
+    showBanner: (m) => shown.push(m),
+    showNote: () => {},
+    renderConversation: () => {},
+    apiFetch: async () => ({ ok: true, status: 202, json: async () => ({ ok: true }) }),
+    wtTurnFold: { reveal: (...args) => revealed.push(args), PIN: "*" },
+  });
+  vm.runInContext(read("public/core/permissions-history.js"), context, { filename: "public/core/permissions-history.js" });
+  vm.runInContext(
+    `${read("public/permissions-history.js")}
+globalThis.__ph = {
+  setEntries(list) { permissionsHist.entries = list; },
+  setApiFetch(fn) { apiFetch = fn; },
+  openRow: permissionsHistoryOpenRow,
+  rowHtml: permissionsHistoryRowHtml,
+  reask: permissionsReask,
+  reasking: () => permissionsHist.reasking,
+};`,
+    context,
+    { filename: "public/permissions-history.js" },
+  );
+  return { page: context.__ph, shown, opened, revealed };
+}
+
+test("an expired press lands on the agent and the turn when this board still holds them", () => {
+  const row = { project: "proj", path: "C:/tree-1", agentThread: "thread-1", branch: "branch-1" };
+  const { page, shown, opened, revealed } = landingPage({ turns: [{ id: "turn-1" }], row, card: true });
+  page.setEntries([{ seq: 1, status: "expired", thread: "thread-1", jobId: "turn-1", command: "git push origin branch-1", project: "proj", treePath: "C:/tree-1" }]);
+  assert.equal(page.openRow(1), true, "the press reached a landing");
+  assert.equal(opened.length, 1, "the project's worktree row was opened");
+  assert.equal(revealed.length, 1, "the turn the request belongs to was revealed");
+  assert.equal(shown.length, 0, "nothing was said about a turn the board holds");
+});
+
+test("an expired press says so in a banner when the board no longer holds the turn", () => {
+  const { page, shown, opened } = landingPage({ turns: [], row: null, card: false });
+  const command = "git push origin branch-1";
+  page.setEntries([{ seq: 1, status: "expired", thread: "thread-1", jobId: "turn-1", command, project: "proj", treePath: "C:/tree-1" }]);
+  assert.equal(page.openRow(1), true, "the press must not return false in silence");
+  assert.equal(opened.length, 0, "there was no row to open");
+  assert.equal(shown.length, 1, "the reader was told");
+  assert.ok(shown[0].includes("git push origin branch-1"), "the banner names the request");
+  assert.match(shown[0], /no longer holds/);
+  assert.match(shown[0], /agent row is gone too/);
+});
+
+test("a record with no thread gets its own sentence, and still opens the tree it names", () => {
+  const row = { project: "proj", path: "C:/tree-1", branch: "branch-1" };
+  const { page, shown, opened } = landingPage({ turns: [], row, card: false });
+  page.setEntries([{ seq: 1, status: "expired", thread: null, command: "git push origin branch-1", project: "proj", tree: "branch-1", treePath: "C:/tree-1" }]);
+  assert.equal(page.openRow(1), true);
+  assert.equal(opened.length, 1, "the tree the record names is opened instead of nothing");
+  assert.equal(shown.length, 1);
+  assert.match(shown[0], /no agent thread recorded/);
+  assert.match(shown[0], /branch-1/);
+});
+
+test("an expired row draws one Re-ask button, and a re-asked row draws the record instead", () => {
+  const { page } = landingPage();
+  const asked = Date.now() - 120_000;
+  const at = new Date(asked).toISOString();
+  const fresh = page.rowHtml({ seq: 4, status: "expired", command: "git push x", askedAt: at, closedAt: new Date(asked + 60_000).toISOString() }, 0);
+  assert.match(fresh, /data-ph-reask="4"/, "the expired row carries the button");
+  assert.match(fresh, /Re-ask this request/);
+  const used = page.rowHtml({ seq: 4, status: "expired", command: "git push x", askedAt: at, reask: { at: new Date(Date.now() - 60_000).toISOString(), jobId: "job-2" } }, 0);
+  assert.doesNotMatch(used, /data-ph-reask/, "a re-asked row offers no second send");
+  assert.match(used, /re-asked/);
+  assert.match(used, /turn job-2/);
+});
+
+test("the Re-ask button disables in flight, and a second press sends nothing", async () => {
+  const { page } = landingPage();
+  page.setApiFetch(() => new Promise(() => {}));
+  const btn = fakeEl({ dataset: { phReask: "7" }, textContent: "↻ Re-ask this request" });
+  const inFlight = page.reask(btn);
+  assert.equal(btn.disabled, true, "the button is disabled at the press");
+  assert.equal(btn.textContent, "sending…");
+  assert.equal(page.reasking().has(7), true);
+  assert.equal(await page.reask(btn), false, "a second press while the first is out is a no-op");
+  void inFlight;
+});
+
 
 // ---- the page's pure half ----------------------------------------------------------------------------------------
 test("the page reads the three states, and an unknown status is never an answer", () => {

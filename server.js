@@ -238,7 +238,7 @@ import { CLARIFY_PATH, createClarifyHistoryRoutes } from "./routes/clarify-histo
 // The header's Permissions popup: every permission request the panel has held, the ones still waiting, and how each
 // one ended (routes/permissions-history.js). The store is this file's own and the live queue is lib/approvals.js, so
 // both travel in; the module owns the page shape, the honest total and the live count.
-import { PERMISSIONS_HISTORY_PATH, createPermissionsHistoryRoutes } from "./routes/permissions-history.js";
+import { PERMISSIONS_HISTORY_PATH, PERMISSIONS_REASK_PATH, createPermissionsHistoryRoutes } from "./routes/permissions-history.js";
 // The state read's prefix, cut into routes/ beside the queue and the delete control: one module for /api/state and
 // its /api/audit alias, and one table row each because the alias shares no prefix with the path the board polls.
 import { STATE_PATH, AUDIT_PATH, BOARD_PATH, createStateRoutes } from "./routes/state.js";
@@ -3015,6 +3015,30 @@ async function readWaveEvidence({ tasks = [], rowFor = () => null, paths = [], c
 // THE INITIATIVES READ'S MEMO, DROPPED BY A LINK WRITE. The board-wide links registry and the Initiatives tab draw the
 // same records, and the tab's read is a memo (routes/initiatives.js cachedView). The handler is held here so the links
 // route's onChange can drop it; it is assigned the moment the prefix table exists, before any request can arrive.
+// THE PERMISSIONS POPUP'S TWO PATHS, ONE HANDLER. The read (GET /api/permissions/history) and the one write
+// (POST /api/permissions/reask) share the store, the same live feeds and the same refusals, so the handler is built
+// once and mounted under both prefixes - the table keys on a prefix, and /api/permissions/reask shares none with the
+// read. The send is `sendPermissionsReask` below, the same two thread-send doors a clarify re-ask uses.
+const permissionsHistoryRoutes = createPermissionsHistoryRoutes({
+  approvals,
+  // The second feed: a run's own approval is not on the transport's queue, and the popup's pending list and the
+  // button's count must carry both (lib/run-permissions.js).
+  runApprovals: () => runApprovals.live(),
+  // The third: a card the panel's own permission box parked (a push from a local-only tree, a new turnover branch, a
+  // merge, an initiative move). It was never on the CLI transport's queue either, so the popup and the button missed
+  // it (lib/remote-writes.js `list`).
+  cardApprovals: () => remoteWrites.list(),
+  permissions: permissionsHistory,
+  describe: approvalWhere,
+  nameForAssistant: (id) => jobs.assistantNameFor?.(id) || null,
+  jobs,
+  sendReask: sendPermissionsReask,
+  readBody,
+  authorised,
+  config,
+  sendJson,
+});
+
 let dropInitiativesView = () => {};
 const PREFIX_MOUNTS = [
   // Storage & cleanup (routes/maintenance.js): the one read beside the Settings tab, and the one bounded clean. Its
@@ -3076,23 +3100,9 @@ const PREFIX_MOUNTS = [
   // The header's Permissions popup (routes/permissions-history.js): one read over every permission request the panel
   // has held, plus the live ones the popup may answer. The store and the live queue are both this file's, and the
   // thread-to-run lookup is the same one that records the ask, so the popup's rows and the record cannot disagree.
-  {
-    prefix: PERMISSIONS_HISTORY_PATH,
-    handles: createPermissionsHistoryRoutes({
-      approvals,
-      // The second feed: a run's own approval is not on the transport's queue, and the popup's pending list and the
-      // button's count must carry both (lib/run-permissions.js).
-      runApprovals: () => runApprovals.live(),
-      // The third: a card the panel's own permission box parked (a push from a local-only tree, a new turnover
-      // branch, a merge, an initiative move). It was never on the CLI transport's queue either, so the popup and the
-      // button missed it (lib/remote-writes.js `list`).
-      cardApprovals: () => remoteWrites.list(),
-      permissions: permissionsHistory,
-      describe: approvalWhere,
-      nameForAssistant: (id) => jobs.assistantNameFor?.(id) || null,
-      sendJson,
-    }),
-  },
+  // Its read and its one write are two prefixes over ONE handler (built above the table).
+  { prefix: PERMISSIONS_HISTORY_PATH, handles: permissionsHistoryRoutes },
+  { prefix: PERMISSIONS_REASK_PATH, handles: permissionsHistoryRoutes },
   // The state read (routes/state.js), which is the snapshot and nothing else: the store, the registry, the jobs and
   // the assistants are this file's own, so the assembled snapshot stays here and travels in as a function.
   { prefix: STATE_PATH, handles: stateRoutes },
@@ -3260,7 +3270,7 @@ const PREFIX_MOUNTS = [
 ];
 // The initiatives handler is the one place the links route's onChange reaches: its memo is dropped whenever a link is
 // written, so the Initiatives tab's own Links sections answer from the registry as it is now, not as it was folded.
-dropInitiativesView = PREFIX_MOUNTS.find((mount) => mount.prefix === INITIATIVES_PATH)?.handles?.dropView || (() => {});
+    dropInitiativesView = PREFIX_MOUNTS.find((mount) => mount.prefix === INITIATIVES_PATH)?.handles?.dropView || (() => {});
 // The reset's route: the gateway client, the store path and the single-flight map live in that module; this file only
 // hands the same transport helpers to it and mounts it below.
 const resetRoutes = createResetRoutes({ assistant, config, sendJson, readBody, authorised });
@@ -3884,6 +3894,39 @@ async function sendClarifyReask({ entry = null, text = "", thread = "" } = {}) {
     kind: "clarify-reask",
     by: "reader",
     clarifyKey: entry?.key ? String(entry.key) : null,
+    seq: Number(entry?.seq) || null,
+  };
+  if (assistant && typeof assistant.isAssistantThread === "function" && assistant.isAssistantThread(on)) {
+    try {
+      const job = await assistant.say(said, { assistantId: entry?.assistantId || undefined, origin });
+      return { ok: true, job, at: new Date().toISOString() };
+    } catch (e) {
+      return { ok: false, code: (e && e.code) || null, error: String((e && e.message) || e) };
+    }
+  }
+  const out = await startThreadReply({ thread: on, text: said, origin });
+  if (out.status >= 200 && out.status < 300) return { ok: true, job: out.body?.job || null, at: new Date().toISOString() };
+  return {
+    ok: false,
+    status: out.status,
+    code: out.body?.code || null,
+    error: String(out.body?.error || `the panel answered HTTP ${out.status}`),
+  };
+}
+
+// The Permissions popup's re-ask: ONE turn into the session that asked, through the SAME two doors a clarify re-ask
+// uses - the assistant's own route for its thread, `startThreadReply` for a board agent - so nothing here starts a
+// turn by a second path. The body is built by the route from the STORED request (lib/permissions-history.js
+// `permissionReaskText`), never from the popup's display line. The origin names the record, so the turn is on the
+// record as a re-ask rather than as the reader's own send.
+async function sendPermissionsReask({ entry = null, text = "", thread = "" } = {}) {
+  const said = String(text || "");
+  const on = String(thread || entry?.thread || "").trim();
+  if (!said || !on) return { ok: false, code: "nothing_to_send", error: "there was nothing to send" };
+  const origin = {
+    kind: "permissions-reask",
+    by: "reader",
+    permissionKey: entry?.key ? String(entry.key) : null,
     seq: Number(entry?.seq) || null,
   };
   if (assistant && typeof assistant.isAssistantThread === "function" && assistant.isAssistantThread(on)) {
