@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A KIND mismatch that refused by name - and was reported as a line that vanished</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #1b1f27; color: #d7dbe3;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 23px; margin: 0 0 4px; color: #f2f4f8; font-weight: 620; }
+  h2 { font-size: 16px; margin: 34px 0 10px; color: #9fd3ff; font-weight: 600;
+       border-bottom: 1px solid #2c3340; padding-bottom: 6px; }
+  p, li { color: #c3c9d4; }
+  code { font-family: Consolas, ui-monospace, monospace; font-size: 13px; color: #ffd9a0;
+         background: #232936; padding: 1px 4px; border-radius: 3px; }
+  .meta { color: #8a93a3; font-size: 13px; margin: 0 0 22px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0 4px; }
+  .box { border: 1px solid #343c4b; border-radius: 6px; padding: 12px 14px; background: #202632; }
+  .box h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #8a93a3; }
+  .box.bad { border-left: 3px solid #d9534f; }
+  .box.good { border-left: 3px solid #4a9d5f; }
+  .box blockquote { margin: 0; color: #e6e9ef; font-family: Consolas, ui-monospace, monospace; font-size: 13px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #2c3340; vertical-align: top; }
+  th { color: #8a93a3; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  .ok { color: #7ec98a; } .no { color: #e2777a; }
+  .note { background: #232936; border-left: 3px solid #5a7fb0; padding: 10px 14px; border-radius: 4px; margin: 14px 0; }
+</style>
+</head>
+<body>
+<h1>A KIND mismatch that refused by name - and was reported as a line that vanished</h1>
+<p class="meta">Queue row 1038. Measured against agent-worktree-gui <strong>2.27.11</strong>, tree HEAD <code>0d09a3ee</code>
+(the commit this fix is applied on). Every message quoted below is copied from a real run of the harvest, the real
+spawner, the real <code>Jobs</code>/<code>ParentBook</code> and the real command audit, in a fixture repository - not
+written by hand.</p>
+
+<h2>1. The defect</h2>
+<p>A SPAWN whose <code>KIND</code> disagrees with the kind its queue row is filed as <em>is</em> refused, and the refusal
+sentence has always named the row, the line and the fix. What went wrong is where that sentence went: it was thrown
+from <code>startSpawn</code> before the spawner was ever called, so it never reached the cut's own policy-refusal
+catch, and it landed in the harvest's generic <code>spawn-failed</code> bucket. The command audit reads
+<code>spawn-failed</code> as <em>the cut failed</em> - which is MISSING, not refused - so the reader was told the line
+found no job and was advised to write it again. Writing it again refuses identically, every time.</p>
+
+<div class="pair">
+  <div class="box bad">
+    <h3>The cut's own sentence (journal ring, <code>spawn-failed</code>)</h3>
+    <blockquote>refused, no tree cut: #1 is filed as a research tree, but the SPAWN says `KIND implementation` - the line
+    governs, so the row is refused by name rather than cut as a tree the row does not describe. Change the line to
+    `KIND research`, or re-file the row as implementation</blockquote>
+  </div>
+  <div class="box bad">
+    <h3>What the reader was shown (command audit)</h3>
+    <blockquote>state: MISSING<br>field: job.cwd<br>showed: no job exists for the demo this line cut<br><br>
+    digest: your turn wrote SPAWN #1 KIND implementation demo | change the seams and no job exists for the demo this
+    line cut - re-issue it or correct it</blockquote>
+  </div>
+</div>
+<p>Two messages, one event: a refusal that reads as an absence, and an instruction to repeat a line that cannot
+succeed.</p>
+
+<h2>2. Where the cut validates the line against the row</h2>
+<table>
+  <tr><th>Place</th><th>What it decides</th></tr>
+  <tr><td><code>lib/assistant.js:7020-7065</code> (<code>spawnSpecPrep</code>)</td>
+      <td>the one comparison of the ROW's <code>kind</code> against the LINE's <code>KIND</code>. A row with no kind is
+      advisory; a stated kind that disagrees returns <code>{code: "kind-mismatch", reason, remedy}</code> before
+      anything is cut (line 7048). This function is also the dry run's, so a writer can ask before writing.</td></tr>
+  <tr><td><code>lib/assistant.js:7140-7172</code> (<code>startSpawn</code>)</td>
+      <td>where that refusal used to be thrown as a bare error, and now is written as a refusal.</td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:347-384</code> (<code>refusalFor</code>)</td>
+      <td>the audit's reading of the journal: <code>spawn</code>/<code>spawnIn</code> answer from
+      <code>spawn-refused</code>, and <code>spawn-failed</code> is deliberately not a refusal kind. That is why the
+      mismatch read as a lost line.</td></tr>
+  <tr><td><code>lib/assistant/apply.js:1581</code> (<code>carry("spawn-failed", ...)</code>)</td>
+      <td>the catch that turned the thrown refusal into the generic failed-cut line, unless the error says
+      <code>journalled</code>.</td></tr>
+</table>
+
+<h2>3. The fix</h2>
+<p>The refusal now leaves <code>startSpawn</code> the way every other refusal on this board leaves it: a
+<code>spawn-refused</code> journal line carrying the cut's own sentence and the words <em>nothing was cut</em>, a
+<code>spawn-refused</code> card carrying the reason and the remedy (rewritten to the line to write instead), and an
+error marked <code>journalled</code> so the harvest does not write the same refusal a second time as a generic
+failure. The composer of the line's own description moved into one function,
+<code>spawnWhatOf</code> (<code>lib/assistant.js:474</code>), because the audit matches a refusal's journal line to the
+line it came from - two spellings of one line would be two lines.</p>
+<p>The phrase refusal (<code>plain</code>) keeps its historical shape: thrown without the prefix and without a card.</p>
+
+<div class="pair">
+  <div class="box good">
+    <h3>What the reader is shown now (command audit)</h3>
+    <blockquote>state: refused<br><br>reason: #1 is filed as a research tree, but the SPAWN says `KIND implementation` -
+    the line governs, so the row is refused by name rather than cut as a tree the row does not describe. Change the
+    line to `KIND research`, or re-file the row as implementation</blockquote>
+  </div>
+  <div class="box good">
+    <h3>And on the card / the digest</h3>
+    <blockquote>card: SPAWN refused: SPAWN #1 demo<br>detail: &hellip; - the fix: SPAWN KIND research #1 demo |
+    change the seams<br><br>digest: &hellip; the panel refused it: &hellip; - write instead: SPAWN KIND research #1 demo
+    | change the seams</blockquote>
+  </div>
+</div>
+
+<h2>4. What was verified, and how</h2>
+<table>
+  <tr><th>Claim</th><th>Proof</th></tr>
+  <tr><td>the mismatch is refused, and nothing is cut</td>
+      <td>real harvest of <code>SPAWN #1 KIND implementation demo</code> against a row filed <code>research</code>:
+      0 jobs, no directory under <code>.worktrees</code></td></tr>
+  <tr><td>one refusal line, not a generic failure</td>
+      <td>journal holds exactly one <code>spawn-refused</code> and no <code>spawn-failed</code></td></tr>
+  <tr><td>the reader has a card, named by the rule and carrying the fix</td>
+      <td><code>rule: spawn-refused</code>, <code>code: kind-mismatch</code>, detail carries
+      <em>the fix: </em></td></tr>
+  <tr><td>the audit answers <code>refused</code>, with the cut's sentence</td>
+      <td><code>state: refused</code>, <code>reason</code> holds <em>is filed as a research tree</em>, and
+      <code>showed</code> never contains <em>no job exists</em></td></tr>
+  <tr><td>the neighbouring refusals are unchanged</td>
+      <td><code>test/spawn-kind.test.js</code>, <code>test/spawn-row-token.test.js</code>,
+      <code>test/queue-row-budget.test.js</code>, <code>test/spawn-phrase.test.js</code>,
+      <code>test/spawn-in-applied.test.js</code>, <code>test/spawn-from.test.js</code>,
+      <code>test/spawn-line-dry-run.test.js</code>, <code>test/spawn-check.test.js</code> - all green</td></tr>
+  <tr><td>the project's own gate</td>
+      <td><code>npm run verify:row-chips</code>: 101 checks, 0 failed</td></tr>
+</table>
+
+<div class="note">
+<p><strong>Two reds that are not this change.</strong> (1) <code>test/cut-refusal.test.js</code> "a row's cut refused
+at the root leaves the refusal on the row" fails on the untouched tree too: it expects <code>e.code ===
+"spawn-failed"</code> while the cut now throws <code>implementation-at-root</code>. Reproduced with the pristine
+<code>lib/assistant.js</code>. (2) Running eight spawn-heavy test files in one <code>node --test</code> call fails one
+or two different tests on each run, on the untouched tree as well - load flakiness, not a regression; each file is
+green on its own.</p>
+</div>
+
+<h2>5. The regression test</h2>
+<p><code>test/cut-refusal.test.js:243</code> - "a row-kind mismatch reads as a refusal on the journal, the card and the
+audit - never as a cut that found no job": the same fixture as the neighbouring cut tests, driven through the real
+harvest, asserting the one journal line, the one card, and the audit verdict with the cut's own sentence.
+<code>test/spawn-kind.test.js:253</code> moved its record from <code>spawn-failed</code> to
+<code>spawn-refused</code>, which is the shape this report is about.</p>
+</body>
+</html>

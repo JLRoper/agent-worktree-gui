@@ -28,7 +28,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { Jobs } from "../lib/jobs.js";
-import { Assistant } from "../lib/assistant.js";
+import { Assistant, ASSISTANT_THREAD } from "../lib/assistant.js";
 import { ParentBook } from "../lib/parents.js";
 import { createSpawn } from "../lib/features/spawn.js";
 import { readQueueFile } from "../lib/assistant/queue.js";
@@ -229,6 +229,47 @@ test("a row kind and a line kind that disagree are refused as a refusal, and not
   );
   assert.equal(jobs.jobs.size, 0, "no run was made");
   assert.deepEqual(cutTrees(r.dir), [], "and no tree");
+});
+
+// ---- 2b: the same mismatch, read by the audit that talks to the author (queue row 1038) --------------------------
+//
+// The refusal is decided in `startSpawn` (`spawnSpecPrep`), before the spawner is called - so it never reaches the
+// cut's own policy-refusal catch. Thrown from there it landed in `carry` as the generic `spawn-failed`, and the
+// command audit reads that kind as "the cut failed" (MISSING), not as a refusal: the line was reported as
+// `no job exists for the demo this line cut`, with an instruction to re-issue a line that refuses identically
+// every time, while the sentence naming the row and the fix sat in the journal ring nobody reads. What is pinned
+// here is the READING of one refusal - one journal line, one card, one audit verdict - so the two messages can
+// never drift apart again.
+test("a row-kind mismatch reads as a refusal on the journal, the card and the audit - never as a cut that found no job", async (t) => {
+  const r = repo(t);
+  const gw = await stubGateway();
+  t.after(() => gw.close());
+  const jobs = jobsAt(r.dir, { apiServer: { url: gw.url } });
+  const a = await assistantAt(t, r, jobs, gw.url);
+  const row = fileRow(a, { title: "read the seams", kind: "research" });
+  const turnId = "turn-mismatch-reads-as-refusal";
+  await a.harvest({ id: turnId, thread: ASSISTANT_THREAD, lines: [{ kind: "text", text: `SPAWN #${row.id} KIND implementation demo | change the seams`, at: Date.now(), lid: 1 }] });
+
+  assert.equal(jobs.jobs.size, 0, "nothing was cut");
+  assert.deepEqual(cutTrees(r.dir), [], "and no tree was made");
+  const refused = a.journal.filter((e) => e.kind === "spawn-refused");
+  assert.equal(refused.length, 1, `one refusal line, not a generic failure: ${JSON.stringify(a.journal.map((e) => e.kind))}`);
+  assert.match(refused[0].text, new RegExp(`#${row.id} is filed as a research tree`), "it names the row");
+  assert.match(refused[0].text, /the SPAWN says `KIND implementation`/, "and the line");
+  assert.match(refused[0].text, /Change the line to `KIND research`/, "and the fix");
+  assert.match(refused[0].text, /nothing was cut/, "and that nothing was cut");
+  assert.equal(a.journal.filter((e) => e.kind === "spawn-failed").length, 0, "a refusal is not a failed cut");
+
+  const card = a.alerts.find((x) => x.rule === "spawn-refused" && x.status === "open");
+  assert.ok(card, "the reader has a card where the board shows refusals");
+  assert.equal(card.code, "kind-mismatch", "named by the rule that refused it");
+  assert.match(card.detail, /the fix: /, "and carrying the remedy beside the reason");
+
+  const [entry] = a.commandAudit.forTurn(turnId);
+  assert.ok(entry, "the line has an audit entry");
+  assert.equal(entry.state, "refused", `the audit reads a refusal, not a lost line: ${entry.state}`);
+  assert.match(String(entry.reason), /is filed as a research tree/, "with the refusal's own sentence");
+  assert.doesNotMatch(String(entry.showed), /no job exists/, "never the 'no job exists' report a dropped line gets");
 });
 
 // ---- 3: a stale tree, and the dirty answer that is no longer a refusal -----------------------------------------
