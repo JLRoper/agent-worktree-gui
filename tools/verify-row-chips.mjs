@@ -119,6 +119,9 @@ const git = (args, cwd = repo) =>
 mkdirSync(repo, { recursive: true });
 git(["init", "-b", "main"]);
 writeFileSync(path.join(repo, "README.md"), "# chips fixture\n");
+// The linked trees live INSIDE the repo here, so the main checkout must ignore them: an untracked .worktrees/ would
+// make that row dirty and muddy every count the project's bar draws.
+writeFileSync(path.join(repo, ".gitignore"), ".worktrees/\n");
 mkdirSync(path.join(repo, "lib"), { recursive: true });
 writeFileSync(path.join(repo, "lib", "shared.js"), "export const shared = 1;\n");
 git(["add", "-A"]);
@@ -135,6 +138,23 @@ writeFileSync(path.join(TWO, "lib", "shared.js"), "export const shared = 'two';\
 // The report the first delivery names: a real file inside the worktree, so the anchor's route would find it.
 mkdirSync(path.join(ONE, "docs", "reports"), { recursive: true });
 writeFileSync(path.join(ONE, "docs", "reports", "row-chips.html"), "<!doctype html><h1>the row chips report</h1>\n");
+
+// ---- a SECOND project whose one tree is MERGED and clean: the project tally bar in its quiet shape ---------------
+// The header's bar is drawn from the rows' verdicts, so a bar with nothing but green needs a project that really has
+// nothing else: one worktree, its commit on main, and a clean tree. Built here rather than faked in the page.
+const cleanRepo = path.join(repos, "chip-clean");
+mkdirSync(cleanRepo, { recursive: true });
+git(["init", "-b", "main"], cleanRepo);
+writeFileSync(path.join(cleanRepo, "README.md"), "# clean chips fixture\n");
+writeFileSync(path.join(cleanRepo, ".gitignore"), ".worktrees/\n");
+git(["add", "-A"], cleanRepo);
+git(["commit", "-m", "clean fixture"], cleanRepo);
+const CLEAN = path.join(cleanRepo, ".worktrees", "chip-done-dddd").replace(/\\/g, "/");
+git(["worktree", "add", "-b", "wtgui/chip-done", CLEAN], cleanRepo);
+writeFileSync(path.join(CLEAN, "done.txt"), "landed\n");
+git(["add", "-A"], CLEAN);
+git(["commit", "-m", "the one commit this tree carries"], CLEAN);
+git(["merge", "--no-ff", "wtgui/chip-done", "-m", "merge the done tree"], cleanRepo);
 
 // ---- the result side: two deliveries through the REAL settle seam ----------------------------------------------
 const REVIEW_STORE = path.join(dir, "logs", "reviews.json");
@@ -761,6 +781,233 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("the two states are the SAME SIZE, so a state change does not shift the row", quietDiamond.box && Math.abs(quietDiamond.box.w - 24) <= 1 && Math.abs(quietDiamond.box.h - 24) <= 1, JSON.stringify(quietDiamond.box));
   ok("…and the resolved row is exactly as tall as the open one", Math.abs(quietDiamond.rowHeight - liveDiamond.rowHeight) <= 0.5, `${quietDiamond.rowHeight} vs ${liveDiamond.rowHeight}`);
   await page.screenshot({ path: path.join(shots, "row-chips-05-muted-diamond-1440x900.png") });
+
+  // ---- 11. THE PROJECT HEADER: one proportional bar, and ONE attention chip ------------------------------------
+  section("11. the project header: one proportional bar with the numbers in its hover, and ONE attention chip");
+  const headerSel = (project) => `section.project[data-project="${project}"] [data-chips]`;
+  const header = (project) =>
+    page.evaluate((name) => {
+      const sec = document.querySelector(`section.project[data-project="${name}"]`);
+      const strip = sec?.querySelector("[data-chips]");
+      const bar = strip?.querySelector(".chip.tally");
+      const att = strip?.querySelector(".chip-attention");
+      const text = (el) => (el?.textContent || "").replace(/\s+/g, " ").trim();
+      const box = (el) => {
+        const r = el?.getBoundingClientRect();
+        return r ? { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, t: Math.round(r.top), l: Math.round(r.left) } : null;
+      };
+      return {
+        cells: strip ? [...strip.children].map((c) => ({ cls: c.className, text: text(c), box: box(c) })) : [],
+        bar: bar
+          ? {
+              role: bar.getAttribute("role"),
+              aria: bar.getAttribute("aria-label") || "",
+              title: bar.getAttribute("title") || "",
+              box: box(bar),
+              segs: [...bar.querySelectorAll(".tally-seg")].map((s) => ({ cls: s.className, grow: s.style.flexGrow, w: Math.round(s.getBoundingClientRect().width * 10) / 10 })),
+            }
+          : null,
+        att: att
+          ? {
+              tag: att.tagName,
+              text: text(att),
+              aria: att.getAttribute("aria-label") || "",
+              title: att.getAttribute("title") || "",
+              surface: att.dataset.attentionSurface || "",
+              approval: att.dataset.attentionApproval || "",
+              jump: att.dataset.jumpAttention || "",
+              box: box(att),
+            }
+          : null,
+        // The capsules this row used to wear, read by their words: any of them still drawn fails the section.
+        old: strip ? [...strip.children].filter((c) => /^(\d+ (merged|no commits|unmerged|dirty)|.*safe to remove)$/.test(text(c))).map((c) => text(c)) : [],
+      };
+    }, project);
+
+  const verdictsOf = () =>
+    page.evaluate(() => {
+      const rows = [...state.rows.values()];
+      const of = (p) => rows.filter((r) => r.project === p).map((r) => String(r.verdict || ""));
+      return { proj: of("chip-proj"), clean: of("chip-clean"), projects: [...state.projects.keys()].filter((n) => /^chip-/.test(n)) };
+    });
+  let seen = await verdictsOf();
+  const answered = (list, n) => list.length >= n && list.every((v) => Boolean(v) && v !== "\u2026");
+  for (let i = 0; i < 45 && !(answered(seen.proj, 4) && answered(seen.clean, 2)); i += 1) {
+    await page.waitForTimeout(1000);
+    seen = await verdictsOf();
+  }
+  console.log(`      verdicts: chip-proj ${JSON.stringify(seen.proj)} | chip-clean ${JSON.stringify(seen.clean)} | projects ${JSON.stringify(seen.projects)}`);
+  const mixed = await header("chip-proj");
+  ok("the header draws ONE tally bar, a role=img capsule, where four count capsules used to be", mixed.bar?.role === "img", JSON.stringify(mixed.bar?.box));
+  ok("…and no 'N merged' / 'N no commits' / 'N unmerged' / 'N dirty' capsule is left on it", mixed.old.length === 0, JSON.stringify(mixed.old));
+  ok("…nor a 'safe to remove' capsule: that count lives in the bar's sentence", !mixed.cells.some((c) => /safe to remove/i.test(c.text)), JSON.stringify(mixed.cells.map((c) => c.text)));
+  ok("the tree count is still its own capsule, first in the strip", /^\d+ worktrees?$/.test(mixed.cells[0]?.text || ""), mixed.cells[0]?.text);
+  // THE NUMBERS ARE THE PAGE'S OWN ROWS, read here from the same store the bar reads, so the sentence is checked
+  // against the data rather than against itself.
+  const mixedCounts = await page.evaluate(() => {
+    const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
+    const v = (r) => String(r.verdict || "");
+    const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
+    return {
+      rows: rows.length,
+      merged: rows.filter((r) => v(r).startsWith("MERGED")).length,
+      noCommits: rows.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
+      unmerged: rows.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
+      dirty: rows.filter((r) => r.dirty || r.untracked).length,
+      removable: rows.filter((r) => r.mergeable).length,
+    };
+  });
+  const mixedNumbers = `${mixedCounts.merged} merged, ${mixedCounts.noCommits} no commits, ${mixedCounts.unmerged} unmerged, ${mixedCounts.dirty} dirty`;
+  ok("the bar's accessible name carries the exact four counts", mixed.bar?.aria.includes(mixedNumbers), `want "${mixedNumbers}" in "${mixed.bar?.aria}"`);
+  ok("…and the safe-to-remove count, which used to be a capsule of its own", mixed.bar?.aria.includes(`${mixedCounts.removable} safe to remove`), mixed.bar?.aria);
+  ok("the title repeats that sentence, so a pointer reader gets the numbers too", mixed.bar?.aria === mixed.bar?.title, JSON.stringify([mixed.bar?.title]));
+  const nonZero = [["tal-merged", mixedCounts.merged], ["tal-nocommits", mixedCounts.noCommits], ["tal-unmerged", mixedCounts.unmerged], ["tal-dirty", mixedCounts.dirty]].filter(([, n]) => n > 0);
+  eq("one segment per non-zero count, and none for a zero", mixed.bar?.segs.map((s) => s.cls.trim().split(/\s+/).pop()), nonZero.map(([cls]) => cls));
+  ok("…each weighted by its count, so the widths are proportional", JSON.stringify(mixed.bar?.segs.map((s) => s.grow)) === JSON.stringify(nonZero.map(([, n]) => String(n))), JSON.stringify(mixed.bar?.segs.map((s) => s.grow)));
+  ok("the widest count owns the widest segment", mixed.bar?.segs.every((s) => s.w >= 2), JSON.stringify(mixed.bar?.segs.map((s) => s.w)));
+  // THE HOVER: a capsule cannot hold the sentence, so it hangs under the chip - and this is the capture of it.
+  await page.hover(`${headerSel("chip-proj")} .chip.tally`);
+  const barHover = await page.evaluate((sel) => {
+    const bar = document.querySelector(`${sel} .chip.tally`);
+    const h = bar?.querySelector(".chip-hover");
+    const r = h?.getBoundingClientRect();
+    return { display: h ? getComputedStyle(h).display : "", text: (h?.textContent || "").trim(), inside: Boolean(r) && r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5 };
+  }, headerSel("chip-proj"));
+  eq("the bar's hover opens its panel", [barHover.display, barHover.inside], ["block", true]);
+  ok("…and the panel says how to read the bar, denominator and all", /each count's share of the \d+ counted rows?/.test(barHover.text) && /dirty tree is also counted under its verdict/.test(barHover.text), barHover.text);
+  await page.screenshot({ path: path.join(shots, "chips-06-mixed-bar-hover-1440x900.png") });
+  await page.mouse.move(4, 4);
+
+  // A CLEAN BAR: the second fixture project is one merged, clean tree, so the bar has one green segment and nothing else.
+  const clean = await header("chip-clean");
+  ok("a project whose every tree is merged draws ONE green segment", clean.bar?.segs.length === 1 && /tal-merged/.test(clean.bar.segs[0].cls), JSON.stringify(clean.bar?.segs));
+  ok("…with every exact number on its accessible name, zeros included", /^\d+ worktrees?: 1 merged, 0 no commits, 0 unmerged, 0 dirty - \d+ safe to remove$/.test(clean.bar?.aria || ""), clean.bar?.aria);
+  ok("…and the segment fills its track, so a clean project reads green at a glance", clean.bar?.segs[0].w >= 55, `${clean.bar?.segs[0].w}px of a 64px track`);
+  ok("…and it wears no attention chip at all: nothing there waits on a human", !clean.att, JSON.stringify(clean.att));
+  // The capture is of the CLEAN row itself: chip-proj sits above it, so the pane is put on chip-clean first.
+  await page.evaluate(() => {
+    document.querySelector('section.project[data-project="chip-clean"]')?.scrollIntoView({ block: "center" });
+  });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(shots, "chips-07-clean-bar-1440x900.png") });
+  await page.evaluate(() => {
+    document.querySelector('section.project[data-project="chip-proj"]')?.scrollIntoView({ block: "start" });
+  });
+  await page.waitForTimeout(200);
+
+  // THE ATTENTION CHIP: one button, only while a human is needed. The park is seeded on the page's own stores (a job
+  // turn and the dock's approval record), which is where a real one arrives, and the chip is painted by the page's
+  // own repaint path.
+  await page.evaluate(() => {
+    const row = [...state.rows.values()].find((r) => String(r.path || "").toLowerCase().endsWith("chip-one-aaaa"));
+    const deadline = Date.now() + 600_000;
+    state.jobs.set("gate-attn-turn", {
+      id: "gate-attn-turn",
+      thread: "gate-attn-thread",
+      ownerPath: row.path,
+      cwd: row.path,
+      project: "chip-proj",
+      status: "waiting_for_approval",
+      startedAt: new Date(Date.now() - 60_000).toISOString(),
+      approval: { id: "ap-gate-1", requestId: "req-gate-1", command: "rm -rf build", deadline, choices: ["once", "deny"] },
+    });
+    state.approvals.set("ap-gate-1", { id: "ap-gate-1", thread: "gate-attn-thread", surface: "exec", command: "rm -rf build", deadline, choices: ["once", "deny"] });
+    invalidatePanelMap();
+    repaintAgentState();
+  });
+  await page.waitForSelector(`${headerSel("chip-proj")} .chip-attention`, { timeout: 10_000 }).catch(() => {});
+  const waiting = await header("chip-proj");
+  eq("a project with an agent parked on a permission request wears ONE attention button", waiting.att?.tag, "BUTTON");
+  ok("…it says how many are waiting on you, and never '0'", (waiting.att?.text || "").startsWith("\u26a0 1 waiting on you"), waiting.att?.text);
+  ok("…its accessible name names both counts and the surface its press opens", /^1 waiting on you in chip-proj: 1 agent parked on a permission request - press to open the approvals dock$/.test(waiting.att?.aria || ""), waiting.att?.aria);
+  eq("the press is the page's data-jump pattern, carrying the project", waiting.att?.jump, "chip-proj");
+  eq("…and the surface it will open, plus the card it will land on", [waiting.att?.surface, waiting.att?.approval], ["approvals", "ap-gate-1"]);
+  await page.hover(`${headerSel("chip-proj")} .chip-attention`);
+  const attHover = await page.evaluate((sel) => {
+    const b = document.querySelector(`${sel} .chip-attention`);
+    const h = b?.querySelector(".chip-hover");
+    const r = h?.getBoundingClientRect();
+    return { display: h ? getComputedStyle(h).display : "", text: (h?.textContent || "").trim(), inside: Boolean(r) && r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5 };
+  }, headerSel("chip-proj"));
+  eq("the waiting chip's hover opens too", [attHover.display, attHover.inside], ["block", true]);
+  eq("…with the same sentence its accessible name carries", attHover.text, waiting.att?.aria);
+  await page.screenshot({ path: path.join(shots, "chips-08-attention-hover-1440x900.png") });
+
+  // THE PRESS LANDS ON THE APPROVALS DOCK, unfolded, on the card it counted.
+  await page.click(`${headerSel("chip-proj")} .chip-attention`);
+  const landed = await page.evaluate(() => {
+    const dock = document.getElementById("approvals");
+    const card = document.querySelector('.approval[data-approval="ap-gate-1"]');
+    const r = card?.getBoundingClientRect();
+    return {
+      dock: Boolean(dock),
+      folded: dock ? dock.classList.contains("is-folded") : null,
+      stored: localStorage.getItem("wtgui.approvalsFolded"),
+      card: Boolean(card),
+      askId: card?.dataset.askId || "",
+      inView: Boolean(r) && r.top >= 0 && r.bottom <= window.innerHeight + 0.5 && r.left >= 0 && r.right <= window.innerWidth + 0.5,
+      foldedProjects: document.querySelectorAll('section.project[data-project="chip-proj"][class*="is-collapsed"]').length,
+    };
+  });
+  ok("the press unfolds the approvals dock", landed.dock && landed.folded === false && landed.stored === "0", JSON.stringify(landed));
+  ok("…and the card it counted is drawn and in view", landed.card && landed.inView, JSON.stringify({ card: landed.card, inView: landed.inView, askId: landed.askId }));
+  ok("…without folding the project the chip sits in", landed.foldedProjects === 0, String(landed.foldedProjects));
+  await page.screenshot({ path: path.join(shots, "chips-09-attention-lands-on-dock-1440x900.png") });
+
+  // THE SAME ROW AT A NARROW PANE: the bar and the chip keep their place in the strip instead of collapsing to nothing.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.waitForTimeout(250);
+  // The capture is of the ROW, so the row is put in the middle of the pane first: at 768 the New agent card fills the top.
+  await page.evaluate(() => {
+    document.querySelector('section.project[data-project="chip-proj"]')?.scrollIntoView({ block: "center" });
+  });
+  await page.waitForTimeout(250);
+  const narrow = await header("chip-proj");
+  ok("at 768 the tally bar is still drawn, at its own width", Boolean(narrow.bar) && narrow.bar.box.w >= 60 && narrow.bar.box.h >= 9, JSON.stringify(narrow.bar?.box));
+  ok("…the attention chip is still there, and still a button", narrow.att?.tag === "BUTTON" && narrow.att.box.w >= 60, JSON.stringify(narrow.att?.box));
+  ok("…both inside the pane, not clipped past its right edge", (narrow.bar?.box.l ?? 0) + (narrow.bar?.box.w ?? 0) <= 768 && (narrow.att?.box.l ?? 0) + (narrow.att?.box.w ?? 0) <= 768, JSON.stringify({ bar: narrow.bar?.box, att: narrow.att?.box }));
+  ok("…and the strip still shows its first capsule whole", (narrow.cells[0]?.box.w ?? 0) >= 60, JSON.stringify(narrow.cells[0]?.box));
+  await page.screenshot({ path: path.join(shots, "chips-10-narrow-768x900.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(150);
+
+  // QUESTIONS ONLY: no approval left, one open clarify card for the project, and the press lands on the clarify history
+  // with the project in its search - the rows this chip counted, not the whole store.
+  await page.evaluate(() => {
+    state.jobs.delete("gate-attn-turn");
+    state.approvals.delete("ap-gate-1");
+    invalidatePanelMap();
+    clarifyHist.cards = {
+      open: [{ requestId: "ch-gate-1", project: "chip-proj", thread: "gate-thread", question: "Which way does the export go?", state: "open" }],
+      unplaced: [],
+      at: Date.now(),
+    };
+    repaintAgentState();
+    renderApprovals();
+  });
+  await page.waitForSelector(`${headerSel("chip-proj")} .chip-attention`, { timeout: 10_000 }).catch(() => {});
+  const askOnly = await header("chip-proj");
+  ok("a clarify question alone still earns the chip", (askOnly.att?.text || "").startsWith("\u26a0 1 waiting on you"), askOnly.att?.text);
+  eq("…and the press is pointed at the other surface", askOnly.att?.surface, "clarify");
+  ok("…which its sentence says, rather than promising a dock", /1 clarify question waiting for an answer - press to open the clarify history$/.test(askOnly.att?.aria || ""), askOnly.att?.aria);
+  await page.click(`${headerSel("chip-proj")} .chip-attention`);
+  const clarifyLanding = await page.evaluate(() => {
+    const btn = document.getElementById("btn-clarify");
+    const box = document.querySelector("[data-ch-search]");
+    return {
+      btnExpanded: btn?.getAttribute("aria-expanded") || "",
+      // The popup's own element, whichever id the sheet gives it: the search box is inside it.
+      popupUp: Boolean(box) && !box.closest("[hidden]"),
+      search: box?.value ?? "",
+      focused: document.activeElement === box,
+    };
+  });
+  ok("the press opens the clarify history", clarifyLanding.btnExpanded === "true" && clarifyLanding.popupUp, JSON.stringify(clarifyLanding));
+  eq("…with the project in its search, so the rows are the ones the chip counted", clarifyLanding.search, "chip-proj");
+  ok("…and the caret in that box, where the reader's next word goes", clarifyLanding.focused, JSON.stringify(clarifyLanding));
+  await page.evaluate(() => {
+    if (typeof clarifyHistoryClose === "function") clarifyHistoryClose();
+  });
 
   eq("no page error was raised while driving the board", pageErrors.length, 0, pageErrors.slice(0, 3).join(" | "));
   return { checks, failures, shots };

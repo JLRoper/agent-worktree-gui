@@ -190,7 +190,7 @@ window.WMApp.scaffold = {
   panelMapCache, panelMap, invalidatePanelMap, agentsByPathCache, threadRowKeyCache, agentsByPath, agentsFor,
   knownThreads, LIVE_STATUS, TERMINAL_STATUS, turnLive, approvalLive, convLive, agentsRunning, isAgentRunning, panelFor, isRowLive,
   hermesTitle, sigChips, paintRowChips, livenessLines, agentBadgeHtml, repaintAgentState,
-  headTitle, chipsHtml, hostChipHtml, hostPanelHtml, repaintHostPanel, proposeHostMapping, saveHostMapping,
+  headTitle, chipsHtml, tallyChipHtml, clarifyWaitingFor, attentionChipHtml, jumpToProjectAttention, repaintProjectChips, hostChipHtml, hostPanelHtml, repaintHostPanel, proposeHostMapping, saveHostMapping,
   RULES_FALLBACK_CAPS, rulesCaps, rulesFor, rulesBarOpen, rulesChipSig, rulesChipHtml, refreshRulesChip,
   TURNOVER_FALLBACK_MAX, turnoverMaxChars, turnoverFor, turnoverEntries, turnoverListing, turnoverEntrySay,
   turnoverEntryRowHtml, addTurnoverRow, dropTurnoverRow, turnoverRowsTyped,
@@ -6972,6 +6972,19 @@ document.addEventListener("click", async (e) => {
     e.preventDefault();
     e.stopPropagation();
     jumpToPanelAgent(panelJump.dataset.jumpPanel, { running: panelJump.dataset.jumpRunning === "1" });
+    return;
+  }
+  // The project's attention chip: the ONE control that says a human is needed here, and the only one that lands on the
+  // surface holding the wait - the approvals dock while an approval is waiting, the clarify history otherwise. Same
+  // delegated shape as the panels chip above; the gesture itself is board-scaffold.js `jumpToProjectAttention`.
+  const attentionJump = e.target.closest("[data-jump-attention]");
+  if (attentionJump) {
+    e.preventDefault();
+    e.stopPropagation();
+    jumpToProjectAttention(attentionJump.dataset.jumpAttention, {
+      surface: attentionJump.dataset.attentionSurface || "",
+      approval: attentionJump.dataset.attentionApproval || "",
+    });
     return;
   }
   // The project head's fold, with its own guard: a press inside the top bar is the header's double-click gesture,

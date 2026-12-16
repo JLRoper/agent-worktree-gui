@@ -1901,6 +1901,12 @@
        before board-scaffold.js, which draws the button and presses it by the names published on
        window.wtCleanupDropAll. -->
   <script src="/core/cleanup-drop-all.js"></script>
+  <!-- A project's worktree MIX as one proportional bar (merged, no commits, unmerged, dirty), the exact numbers
+       that bar speaks instead of drawing, and the one "waiting on you" chip a project wears when an agent is
+       parked on a permission request or a clarify question is still unanswered. ONE reading, so the bar's widths,
+       its hover and the attention chip's counts cannot disagree. Published on globalThis as `wtProjectTally`;
+       test/row-chips.test.js imports this same file. Loaded before board-scaffold.js, which draws with it. -->
+  <script src="/core/project-tally.js"></script>
   <!-- The board's shared scaffolding, cut out of app.js (item 2 of "The remaining lane" in
        docs/reports/module-map-2026-11-08.html): the panel map and the liveness reads, the row's chip strip and its
        badge with the painters that keep them current, the project header's counts and its host strip, the row's

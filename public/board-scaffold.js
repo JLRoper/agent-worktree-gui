@@ -313,21 +313,12 @@ function headTitle(name) {
 
 function chipsHtml(name) {
   const rows = [...state.rows.values()].filter((r) => r.project === name);
-  const merged = rows.filter((r) => String(r.verdict || "").startsWith("MERGED")).length;
-  const noCommits = rows.filter((r) => {
-    const v = String(r.verdict || "");
-    return v.startsWith("NO COMMITS") || v.startsWith("EMPTY REPO");
-  }).length;
-  const unmerged = rows.filter((r) => {
-    const v = String(r.verdict || "");
-    // A RELEASED row is a folder left behind, not work waiting to merge: it is counted in the tree total only. A STALE
-    // row is a tree gone from disk, kept so its cards stay under it - also not work waiting to merge (lib/store.js
-    // markStale).
-    return !v.startsWith("MERGED") && !v.startsWith("NO COMMITS") && v !== "ON MAIN" && v !== "ON BASE" && v !== "RELEASED" && v !== "STALE";
-  }).length;
-  const dirty = rows.filter((r) => r.dirty || r.untracked).length;
+  // THE FOUR VERDICT COUNTS ARE ONE BAR NOW (public/core/project-tally.js). The reader said he reads none of the
+  // four capsules - "N merged", "N no commits", "N unmerged", "N dirty" - and reads only the violet panels one;
+  // the mix is one proportional bar, and the exact numbers, `N safe to remove` with them, are SPOKEN on its
+  // aria-label, its title and the panel its hover opens instead of being drawn as four more capsules.
+  const tally = wtProjectTally.counts(rows);
   const serving = rows.filter((r) => r.signals?.ports?.on).length;
-  const removable = rows.filter((r) => r.mergeable).length;
   // Every agent whose home is a row in this project. Violet while any of them is working; amber as
   // soon as they are all idle, because "a live panel" is only true when something is actually running.
   const panelAgents = rows.flatMap((r) => agentsFor(r));
@@ -341,10 +332,7 @@ function chipsHtml(name) {
   const held = state.showOldProjects.has(name) ? 0 : chartTopSplit(rows).held.length;
   const out = [`<span class="chip">${rows.length} worktrees</span>`];
   if (held) out.push(`<span class="chip" title="${esc(`${held} worktree${held === 1 ? "" : "s"} below the top ${topCount} — newest activity first, then by name; the arrow at the bottom of the chart shows ${held === 1 ? "it" : "them"} in that same order`)}">${held} more hidden</span>`);
-  if (merged) out.push(`<span class="chip good">${merged} merged</span>`);
-  if (noCommits) out.push(`<span class="chip">${noCommits} no commits</span>`);
-  if (unmerged) out.push(`<span class="chip bad">${unmerged} unmerged</span>`);
-  if (dirty) out.push(`<span class="chip warn">${dirty} dirty</span>`);
+  out.push(tallyChipHtml(tally));
   if (serving) out.push(`<span class="chip info">${serving} serving</span>`);
   // Violet in both states, like the ⧉ hermes chip: this is a Hermes-agent fact, not a warning. Amber
   // made every project with finished agents look like it wanted attention; the tooltip still says how
@@ -399,20 +387,98 @@ function chipsHtml(name) {
       `<button type="button" class="${cls}" data-jump-panel="${esc(name)}" data-jump-running="${busy ? "1" : "0"}" title="${esc(title)} — ${hint}">${body}</button>`,
     );
   }
-  // Amber and loud: an agent parked on a permission request is the one thing here that is waiting for
-  // a human, and it must be visible with the project collapsed.
-  // Same rule as the row badge: the park on the card is the signal, not the record of an earlier answer.
-  const panelWaiting = panelAgents.filter((c) =>
-    (c.turns || []).some((t) => approvalLive(t.approval) && turnLive(t)),
-  ).length;
-  if (panelWaiting) {
-    out.push(
-      `<span class="chip sig-approval" title="an agent in this project is parked on a permission request — open the row to answer it">\u26a0 ${panelWaiting} awaiting approval</span>`,
-    );
-  }
-  if (removable) out.push(`<span class="chip info">${removable} safe to remove</span>`);
+  // ONE CHIP FOR EVERYTHING WAITING ON A HUMAN. It used to be an amber span that could not be pressed; it is a real
+  // button now, counting the agents parked on a permission request (the same rule as the row's badge: the park on the
+  // card is the signal, not the record of an earlier answer) PLUS the clarify questions this project is still waiting
+  // on. It exists only when that sum is above zero, and its press lands where the wait is - the approvals dock while
+  // an approval is waiting, the clarify history otherwise (app.js's delegated press, `data-jump-attention`).
+  const parkedTurns = panelAgents
+    .flatMap((c) => (c.turns || []).filter((t) => approvalLive(t.approval) && turnLive(t)))
+    .filter(Boolean);
+  const attention = wtProjectTally.attention({
+    approvals: panelAgents.filter((c) => (c.turns || []).some((t) => approvalLive(t.approval) && turnLive(t))).length,
+    clarifies: clarifyWaitingFor(name),
+    project: name,
+  });
+  if (attention) out.push(attentionChipHtml(name, attention, parkedTurns.map((t) => t.approval?.id).filter(Boolean)));
   if (stale) out.push(`<span class="chip">${stale} reclassifying</span>`);
   return out.join("");
+}
+
+// The mix as ONE capsule: a proportional bar of the project's merged / no-commits / unmerged / dirty rows. No number
+// is drawn - the exact counts and `N safe to remove` are the chip's accessible name, its title and the panel its
+// hover opens (`.chip-hover`) - so the strip spends one capsule where it spent five. The segments come from
+// public/core/project-tally.js, which also says why a dirty tree counts twice.
+function tallyChipHtml(tally) {
+  const say = wtProjectTally.barSay(tally);
+  const note = wtProjectTally.barNote(tally);
+  const segs = wtProjectTally
+    .segments(tally)
+    .map((s) => `<span class="tally-seg ${s.cls}" style="flex-grow:${s.count}"></span>`)
+    .join("");
+  return (
+    `<span class="chip tally" role="img" aria-label="${esc(say)}" title="${esc(say)}">` +
+    `<span class="tally-track">${segs}</span>` +
+    `<span class="chip-hover" aria-hidden="true">${esc(note)}</span>` +
+    `</span>`
+  );
+}
+
+// The clarify half of the attention chip: the questions this project is still waiting on. The source is the page's own
+// live read of /api/clarify/history?cards=1 (public/clarify-history.js) - every open card carries the `project` it was
+// asked from, written at ask time by lib/jobs.js - so this reads a list the page already keeps current (a 4 s tick and
+// every job frame) and never fires a second fetch of its own.
+function clarifyWaitingFor(name) {
+  const cards = typeof clarifyHist !== "undefined" ? clarifyHist?.cards?.open : null;
+  if (!Array.isArray(cards)) return 0;
+  const want = String(name || "");
+  return cards.filter((c) => String(c?.project || "") === want).length;
+}
+
+// The one chip that says a human is needed here, and where pressing it goes. `words.surface` is what the press opens;
+// `approvalIds` is the first card to scroll to, so the dock opens ON the question rather than at its top.
+function attentionChipHtml(name, words, approvalIds) {
+  const first = (approvalIds || [])[0] || "";
+  return (
+    `<button type="button" class="chip sig-approval chip-attention" data-jump-attention="${esc(name)}" data-attention-surface="${esc(words.surface)}"${first ? ` data-attention-approval="${esc(first)}"` : ""}` +
+    ` aria-label="${esc(words.say)}" title="${esc(words.say)}">\u26a0 ${esc(words.label)}` +
+    `<span class="chip-hover" aria-hidden="true">${esc(words.say)}</span></button>`
+  );
+}
+
+// The attention chip's press, in app.js's delegated block beside the violet panels chip's. It reuses the two gestures
+// the page already owns rather than inventing a third: the dock's unfold is the same one `[data-approval-jump]` makes
+// (unfold, then scroll its own list - scrollIntoView on a fixed dock only moves the page), and the clarify history is
+// opened by its own opener, with the project put in its search so the rows are the ones this chip counted.
+function jumpToProjectAttention(project, { surface = "", approval = "" } = {}) {
+  const name = String(project || "");
+  if (surface !== "approvals") {
+    if (typeof window.clarifyHistoryOpenProject === "function") window.clarifyHistoryOpenProject(name);
+    else if (typeof window.clarifyHistoryOpenSearch === "function") window.clarifyHistoryOpenSearch();
+    return true;
+  }
+  const dock = document.getElementById("approvals");
+  try {
+    localStorage.setItem(APPROVALS_FOLDED_KEY, "0"); // a jump always unfolds: the cards live inside
+  } catch {
+    /* the jump still happens */
+  }
+  if (typeof applyApprovalsFold === "function") applyApprovalsFold(dock);
+  // A record that arrived after the dock's last paint is drawn now: the press is on the card it counted.
+  if (typeof renderApprovals === "function") renderApprovals();
+  const card = approval ? document.querySelector(`.approval[data-approval="${CSS.escape(approval)}"]`) : null;
+  if (card) {
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    card.classList.add("jump");
+    setTimeout(() => card.classList.remove("jump"), 1600);
+  }
+  return true;
+}
+
+// The project headers a clarify count can change: the same strip `repaintAgentState` refreshes, narrowed to the
+// headers, so a question arriving (or being answered) moves the attention chip without a board repaint.
+function repaintProjectChips() {
+  for (const name of state.projects.keys()) if (typeof refreshChips === "function") refreshChips(name);
 }
 
 // Where a project's branches and PRs live: the header's chip and its Discover strip.

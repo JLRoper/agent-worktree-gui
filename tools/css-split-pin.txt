@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3591, split sheets 19, split rules 3500
+# sheets 21, rules 3602, split sheets 19, split rules 3511
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -587,11 +587,15 @@
 |.btn-start-turnover:disabled|cursor:progress;opacity:.5;
 |.btn-start-turnover:hover|background:#16211d;border-color:#2f4a3f;color:#8fe0bd;opacity:1;
 |.btn-start-turnover|border:1px solid var(--line);background:#15181e;color:var(--dim);border-radius:4px;font:11px/1.4 var(--term);padding:0 6px;cursor:pointer;opacity:.8;
+|.chip-hover|display:none;position:absolute;top:calc(100%+6px);right:0;z-index:40;width:max-content;max-width:340px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--dim);font:11px/1.45 var(--mono);white-space:normal;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.45);
 |.chip.agents|color:#ecd9ff;border-color:#55407a;background:#2a2044;
+|.chip.chip-attention|position:relative;cursor:pointer;font-family:inherit;
 |.chip.claude.on|color:#f0a878;border-color:#5c3a22;background:#2a1c12;
 |.chip.hermes.on|color:#c8a6ff;border-color:#3b2d5c;background:var(--violet-bg);
 |.chip.live|color:#c8a6ff;border-color:#3b2d5c;background:var(--violet-bg);
 |.chip.scan|color:#a7d8c9;border-color:#21453b;background:#101f1b;
+|.chip.tally|position:relative;display:inline-flex;align-items:center;padding:3px 6px;
+|.chip:hover>.chip-hover,.chip:focus-visible>.chip-hover|display:block;
 |.chip|font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--dim);font-family:var(--mono);white-space:nowrap;
 |.cleanup-form .cleanup-actions>button|align-self:flex-start;
 |.cleanup-form .cleanup-actions|display:flex;gap:6px;
@@ -987,6 +991,13 @@
 |.sig-panel|color:#ecd9ff;border-color:#55407a;background:#2a2044;font-weight:700;
 |.sig-question,.chip.sig-question|color:#ecd9ff;border-color:#55407a;background:#2a2044;font-weight:700;
 |.sig|display:inline-block;font-size:10px;font-family:var(--mono);padding:1px 5px;margin:2px 3px 0 0;border-radius:4px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;
+|.tal-dirty|background:#f85149;
+|.tal-merged|background:#3fb950;
+|.tal-nocommits|background:#6e7681;
+|.tal-none|background:#30363d;flex-grow:1;
+|.tal-unmerged|background:#d29922;
+|.tally-seg|flex:0 1 0;min-width:3px;
+|.tally-track|display:inline-flex;align-items:stretch;gap:1px;width:64px;height:9px;border-radius:999px;overflow:hidden;background:#1b2430;
 |.todo-add|margin-top:2px;display:flex;gap:6px;align-items:baseline;
 |.todo-block.collapsed .todo-body|display:none;
 |.todo-block:not(.collapsed) .todo-head .todo-first|display:none;
