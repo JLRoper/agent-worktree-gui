@@ -108,6 +108,29 @@ if (reaped.killed.length) {
   console.log(`test:changed - reaped ${reaped.killed.length} orphaned test process(es) from an earlier killed run`);
 }
 
+// ...AND THE PANELS THOSE RUNNERS STARTED. `reapOrphans` takes test runners, not the `server.js` children they started,
+// and a sandbox panel keeps a port, a temp board and a share of the CPU for as long as it lives. `test:full` has always
+// reaped them first; a focused run did not, and row 1142's measurement found sixty-nine dead sandbox directories and
+// their survivors on this host with one run of the suite. The reaper only kills what it can prove (an old
+// sandbox.json, a dead pid, and a live process whose own port and start time agree), so a run beside this one is not a
+// candidate.
+//
+// NOT `--quiet`. That flag silences the sweep's own summary line, and the summary is the only place the count appears,
+// so a quiet sweep would reap correctly and the run would have nothing to say about it. Its stdout is captured here and
+// never reaches the console; this line is the one the reader sees.
+const PANEL_REAPER = path.join(root, "tools", "reap-test-panels.mjs");
+if (!process.env.WTGUI_TEST_SKIP_REAP) {
+  try {
+    const out = String(
+      execFileSync(process.execPath, [PANEL_REAPER], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120_000 }),
+    ).trim();
+    const removed = /dead sandbox dir\(s\) removed \((\d+)\)/.exec(out);
+    if (removed && Number(removed[1]) > 0) console.log(`test:changed - reaped ${removed[1]} dead sandbox(es) a killed run left behind`);
+  } catch {
+    /* a sweep that cannot answer reaps nothing, and is never the run's red */
+  }
+}
+
 if (all) {
   const tests = readdirSync(path.join(root, "test")).filter((f) => f.endsWith(".test.js")).sort();
   await run(tests.map((f) => path.join(root, "test", f)));
