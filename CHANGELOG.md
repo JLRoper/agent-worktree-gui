@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.27.10 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.27.11 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1088 releases from v0.1.0 (2026-10-20) to v2.27.10 (2026-12-15), 3776 commits between the tags. Every release is anchored by an
+1089 releases from v0.1.0 (2026-10-20) to v2.27.11 (2026-12-15), 3779 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.27.11 — 2026-12-15 · 3 commits
+
+[`24caf17`](https://github.com/JLRoper/agent-worktree-gui/commit/24caf17113ce384243d9641830dc528b6d8d33eb) · [compare v2.27.10...v2.27.11](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.10...v2.27.11)
+
+### Fixed
+
+- fix(panel): a one-call turn's head says "(1 call)", not "(1 calls)" (row 1137) ([`17fbc51`](https://github.com/JLRoper/agent-worktree-gui/commit/17fbc5189eb9950a58273d0f6997f3c2643385b5))
+
+### Docs & tests
+
+- docs: render the changelog - 1088 releases ([`691183b`](https://github.com/JLRoper/agent-worktree-gui/commit/691183bd09d5ba935505545bbe7ee734342d1566))
+
+### Other
+
+- chore: 2.27.11 - the version this landing carries ([`24caf17`](https://github.com/JLRoper/agent-worktree-gui/commit/24caf17113ce384243d9641830dc528b6d8d33eb))
 
 ## v2.27.10 — 2026-12-15 · 5 commits
 
