@@ -84,6 +84,12 @@
           label: labelOf(entry),
           at: millisAt(entry.at),
           href: entry.href || null,
+          // The three facts the row's meta line draws (public/core/deliver-scopes.js `metaText`): the task and the
+          // thread a delivery was made for, and the size on disk. A card's merged row is the same row the header list
+          // draws, so a null here is what makes an artifact row print the line it always did.
+          task: entry.task || null,
+          thread: entry.thread || null,
+          bytes: Number.isFinite(Number(entry.bytes)) ? Number(entry.bytes) : null,
         });
       }
     }

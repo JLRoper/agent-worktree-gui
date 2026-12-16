@@ -6366,6 +6366,11 @@ document.addEventListener("click", async (e) => {
         // Opening IS seeing, for THIS conversation only: the session mark moves, the board's watermark and every
         // wave's glow stay exactly where they were.
         void window.wtDeliverScopes?.markScopeSeenText?.(`session:${thread}`);
+        // AND THE POPUP PAINTS THE STORE, not the page's last read. This list is built with the card and redrawn only
+        // when the store's list changes, so a delivery recorded while this tab was in the background is missing from
+        // it; the header popover re-reads when IT opens, and this is the same door for a card (measured on the live
+        // panel 2026-12-15: opening this popup issued no GET /api/deliverables at all).
+        void deliverRefresh();
       }
     }
     return;
@@ -9822,6 +9827,15 @@ if (deliverBtn) deliverBtn.dataset.wired = "1";
 paintDeliverBadge(); // the label a screen reader reads before the first response lands
 void deliverFetch({ quiet: true });
 setInterval(deliverPollTick, DELIVER_POLL_MS);
+
+// A HIDDEN PAGE POLLS NOTHING, on purpose: a background board is not an inbox, and deliverPollTick returns early
+// there. That leaves exactly one window in which every list on this page - the header popover that is already open, a
+// card's files popup, every scope's rows - can be older than the store by the whole time the reader was away: a
+// delivery that landed while they were reading in another tab. The reader coming BACK is the moment to close it, so
+// one quiet read here is what puts that row into the list they are looking at instead of up to a minute later.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) void deliverRefresh();
+});
 
 // THE SCOPED LISTS' panel. One floating list per open scope, installed once: a press on any quiet "deliverables"
 // button on a wave's task line or wave head opens it, opening marks THAT scope seen (never the board's mark), and

@@ -195,6 +195,21 @@ function deliverPollTick() {
   void deliverFetch({ quiet: true });
 }
 
+// THE ONE RE-READ A SURFACE ASKS FOR when it is about to paint from the STORE rather than from its own memory, and
+// the door the page's visibility hook uses. It exists because `deliver.entries` is the input to every list and every
+// filter, and `deliverFetch` is the only function that ever reassigns it: the load, the 60 s tick - which returns
+// early on a hidden page, on purpose, because a background board is not an inbox - the stream's frame, and the
+// header popover's own open. So a card's files popup, which is built with the card, painted whatever the page last
+// read; and a delivery that landed while the reader was reading in another tab was in no list at all until the next
+// VISIBLE tick, which is up to a minute after they came back. The predicate that hid the row was therefore not a
+// scope, a chip or a query - it was a stale `deliver.entries` at the input of all three.
+//
+// Quiet: it paints what it finds, repaints every card through deliverFetch's own change test, and never puts a
+// "reading…" line over a list the reader is looking at.
+function deliverRefresh() {
+  return deliverFetch({ quiet: true });
+}
+
 // One SSE frame per delivery, so a list open in this tab (or another) gains its row without a reload. Attached to
 // the EventSource app.js already holds; EventSource reconnects on the same object, so one listener outlives a
 // dropped stream. The frame carries a summary only — the list is re-read from the store.
@@ -353,7 +368,13 @@ function deliverRowHtml(entry) {
   const glyph = kind === "image" ? "🖼" : kind === "link" ? "🔗" : "📄";
   const target = String(entry.target || "");
   const shown = kind === "link" ? deliverLinkLabel(target) : tailPath(target, 3);
-  const meta = [entry.agent, entry.project].filter(Boolean).map((v) => esc(v)).join(" · ");
+  // The agent, the project, the task, the thread and the size - ONE line, written by public/core/deliver-scopes.js so
+  // the header's row and a narrowed list's row cannot say different things about one delivery. The fallback is the
+  // line this row drew before that module existed, for a page whose scripts load in another order.
+  const meta =
+    (window.wtDeliverScopes && typeof window.wtDeliverScopes.metaText === "function" ? window.wtDeliverScopes.metaText(entry) : "") ||
+    [entry.agent, entry.project].filter(Boolean).join(" \u00b7 ");
+  const metaTitle = entry.thread ? `thread ${entry.thread}${entry.task ? ` \u00b7 task ${entry.task}` : ""}` : "";
   const age = fmtAgo(entry.at);
   const lastSeen = entry.missingAt
     ? `last seen ${new Date(entry.missingAt).toLocaleString()} — delivered by ${entry.agent || "an agent"}`
@@ -382,7 +403,7 @@ function deliverRowHtml(entry) {
       <span class="dl-main">
         <button type="button" class="dl-name${entry.missingAt ? " is-gone" : ""}" data-dl-open="${esc(entry.seq)}" title="${esc(`${how}\n${target}`)}"><span class="dl-title">${esc(entry.title || "(untitled)")}</span></button>
         <span class="dl-target mono" title="${esc(target)}">${esc(shown)}</span>
-        <span class="dl-meta">${meta}${meta ? " · " : ""}<span class="dl-age" data-at="${esc(entry.at || "")}">${esc(age)}</span></span>
+        <span class="dl-meta"${metaTitle ? ` title="${esc(metaTitle)}"` : ""}>${esc(meta)}${meta ? " \u00b7 " : ""}<span class="dl-age" data-at="${esc(entry.at || "")}">${esc(age)}</span></span>
         ${whyLine}
         ${openedLine}
       </span>

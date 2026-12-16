@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The delivered report that never showed: a file row, the list, and the read that never happened</title>
+<style>
+  :root { --ink:#e8eaf0; --dim:#9aa3b5; --line:#2b3040; --bg:#12141a; --card:#181b23; --accent:#6aa6ff; --good:#54c08a; --bad:#e0716d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 27px; line-height:1.25; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; color:var(--accent); }
+  p, li { color: var(--ink); }
+  .sub { color: var(--dim); font-size: 13px; margin-bottom: 22px; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background:#20242e; padding:1px 5px; border-radius:4px; }
+  .verdict { border:1px solid var(--line); border-left:4px solid var(--accent); background:var(--card); padding:14px 16px; border-radius:6px; margin:18px 0; }
+  .verdict b { color: var(--accent); }
+  table { width:100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 13px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num { font-family: ui-monospace, Consolas, monospace; white-space:nowrap; }
+  .ok { color: var(--good); } .no { color: var(--bad); }
+  figure { margin: 18px 0 22px; }
+  figure img { max-width: 100%; border:1px solid var(--line); border-radius:6px; display:block; }
+  figcaption { color: var(--dim); font-size: 12.5px; margin-top: 6px; }
+  ul { padding-left: 20px; }
+  .cols { display:grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  .small { font-size: 12.5px; color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The delivered report that never showed: a file row, the list, and the read that never happened</h1>
+  <p class="sub">agent-worktree-gui 2.26.5 at <span class="mono">3bd7bfb2</span> &middot; measured 2026-12-15 &middot; row assistant-3#1119 &middot; branch <span class="mono">20261215_1820_ASSISTANT-3_deliveredReportNeverShowsDeliverables</span></p>
+
+  <div class="verdict">
+    <b>The predicate is not a scope, a chip or a query.</b> Every list on the page - the header popover, a card's
+    files popup, each narrowed scope - filters <code>deliver.entries</code>, and <code>deliverFetch</code>
+    (<span class="mono">public/board/deliver-rows.js:231</span>) is the only function that ever reassigns it. The page
+    re-read the store at load, on the stream's frame, on the header popover's <em>open</em>, and on a 60&nbsp;s tick that
+    returns early on a hidden page (<span class="mono">public/board/deliver-rows.js:194</span>). It did <em>not</em>
+    re-read when a card's files popup opened (measured: <b>0 GETs</b>), and it did not re-read when the reader came
+    back to the tab (measured: <b>0 GETs</b>). A delivery that landed while the board's tab was in the background -
+    the reader reading the report in another tab is the ordinary case - was therefore in the store, in
+    <code>GET /api/deliverables</code>, and in no list on the page until the next visible tick, which is up to a minute
+    after they came back. An already-painted popup stayed older than the store by exactly the time they were away.
+  </div>
+
+  <h2>1. What was measured, on the live panel, before any change</h2>
+  <p>The row the row reported: <code>seq 3928</code>, kind <code>file</code>, the target being the run report it wrote in
+    its worktree (<code>docs/reports/java-pack-real-run-2026-12-15.html</code>),
+    task <code>assistant-2#1110</code>, thread <code>wtgui-read-row-1110-in-assistant-2-113ee5</code>,
+    <code>href: null</code>. The store and the route were never in doubt, and this page confirms both:</p>
+  <table>
+    <tr><th>read</th><th>answer</th></tr>
+    <tr><td>the store's file, <span class="mono">~/.wag/state/deliverables.json</span></td><td class="num">200 entries, seq 3928 and 3929 present, <code>task</code> and <code>thread</code> set</td></tr>
+    <tr><td><code>GET /api/deliverables</code></td><td class="num">200 rows, 3928 present, <code>href: null</code>, <code>unseen</code>, correctly scoped</td></tr>
+    <tr><td>rows whose <code>href</code> is null</td><td class="num">163 of 200 - every file the panel does not serve</td></tr>
+    <tr><td>rows whose <code>project</code> is null after the read</td><td class="num">62 of 200 - the store records <code>project: null</code>, the read re-resolves it against the trees on the board</td></tr>
+  </table>
+  <p>Then the page, in the browser the reader uses (port 7331), counting <code>GET /api/deliverables</code> through
+    <code>performance.getEntriesByType("resource")</code>:</p>
+  <table>
+    <tr><th>door</th><th>what it did</th><th>GET /api/deliverables</th></tr>
+    <tr><td>page load</td><td><code>deliverFetch({quiet:true})</code>, wired at <span class="mono">public/app.js:9829</span></td><td class="num">1</td></tr>
+    <tr><td>header popover opens</td><td><code>openDeliverPop</code> re-reads - measured, 1 GET</td><td class="num ok">1</td></tr>
+    <tr><td>a card's files popup opens</td><td>paints <code>deliver.entries</code>, asks nothing</td><td class="num no">0</td></tr>
+    <tr><td><code>visibilitychange</code>, page visible</td><td>no listener for the store exists</td><td class="num no">0</td></tr>
+    <tr><td><code>deliverPollTick</code> with <code>document.hidden</code> true</td><td>returns early on purpose - a background board is not an inbox</td><td class="num no">0</td></tr>
+  </table>
+  <p>The reader's own screenshot, taken at 23:16 with the delivery recorded at 23:06, is that second row: the card's
+    files popup lists the two recorded <code>write_file</code> artifacts and neither delivered row.</p>
+  <figure>
+    <img src="deliverables-file-row-2026-12-15/card-popup-before.png" alt="The reader's screenshot: a card's files popup listing README.md and pr-body.md only, with the delivered report absent">
+    <figcaption>The reported state: the card's files popup, opened at 23:16 over a turn whose DELIVER lines were
+      harvested at 23:06, shows only the two write_file artifacts. Its rows came from the page's last read.</figcaption>
+  </figure>
+  <p class="small">What this page does NOT claim: that the header popover dropped the row on the current build. It does
+    not. Opened fresh at 23:22 with no query and every chip on, it painted all 200 rows and seq 3928 was among the
+    first five, openable. A popover that was ALREADY open across the delivery is the stale case, and that is what the
+    fix below closes.</p>
+
+  <h2>2. The one thing that was missing, named by file and line</h2>
+  <div class="cols">
+    <div>
+      <h3>before</h3>
+      <ul>
+        <li><span class="mono">deliver.entries</span> is the input to <code>deliverList()</code> (kind chips + text),
+          <code>rowsFor()</code> (scope), and <code>cardDeliverableSplit()</code> (a card's popup).</li>
+        <li>Only <code>deliverFetch</code> writes it: the load, the SSE frame, the header popover's open, the 60 s tick.</li>
+        <li>The tick skips a hidden page; no visibility hook existed for the store.</li>
+        <li>A card's files popup opened without a read at all.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>after</h3>
+      <ul>
+        <li><code>deliverRefresh()</code> (<span class="mono">public/board/deliver-rows.js:209</span>) - one named quiet
+          re-read.</li>
+        <li>the card's files popup calls it on open (<span class="mono">public/app.js:6373</span>).</li>
+        <li>the page calls it on <code>visibilitychange</code> when visible (<span class="mono">public/app.js:9835</span>).</li>
+        <li>the poll keeps its rule: a hidden page still polls nothing.</li>
+      </ul>
+    </div>
+  </div>
+  <p>This is the difference between "the list is a filter of a fresh answer" and "the list is a filter of an answer the
+    page happened to have". Every narrowing was already correct; the input was not.</p>
+
+  <h2>3. The row, painted and openable, proved in a real browser</h2>
+  <p>The gate <span class="mono">tools/verify-deliver-scopes.mjs</span> now seeds one delivered file inside a worktree
+    (<code>href: null</code>, task key, thread, 2 KB) and drives the real page. Its board-scope section is new, and it
+    is the proof the row wanted:</p>
+  <figure>
+    <img src="deliverables-file-row-2026-12-15/board-scope-row-after.png" alt="The header Deliverables popover showing one row: The delivered report, its path, and the meta line the gate, scopes-gate, assistant-1#1, scopes-gate-thread, 2 KB">
+    <figcaption>The header Deliverables popover at board scope: the delivered file row with its title, its path, and
+      the meta line <span class="mono">the gate &middot; scopes-gate &middot; assistant-1#1 &middot; scopes-gate-thread &middot; 2 KB</span>.
+      Selector: <span class="mono">#deliver-pop .dl-row[data-seq="3"] .dl-title</span>.</figcaption>
+  </figure>
+  <figure>
+    <img src="deliverables-file-row-2026-12-15/task-scope-list-after.png" alt="The task-scope deliverables list showing the same delivered report row">
+    <figcaption>The same row at its task's own scope (<span class="mono">#ds-pop [data-scope-seq="3"]</span>), opened
+      from the task line's quiet "deliverables" button.</figcaption>
+  </figure>
+  <p>And the Open path, which is the half the row asked to be sure of. <code>deliverableHref</code>
+    (<span class="mono">server.js:4629-4650</span>) answers a URL only for a target under the panel's own
+    <code>PUBLIC_DIR</code>; every file in a worktree or under a project root comes back <code>href: null</code> - 163
+    of the 200 rows measured. The row's one Open control therefore never opens through an href for those rows: it posts
+    <code>{seq}</code> to <code>/api/deliverables/open</code> (<span class="mono">server.js:8719</span>), the route that
+    reads the path out of the store and hands it to the browser this machine uses for that file. That route already
+    existed and already worked; what was missing was a test that says so, and a comment that names it as the ordinary
+    path rather than a fallback. Both are in this change.</p>
+
+  <h2>4. What changed</h2>
+  <table>
+    <tr><th>file</th><th>change</th></tr>
+    <tr><td class="mono">public/board/deliver-rows.js</td><td><code>deliverRefresh()</code>: the one named quiet re-read; the header row's meta line now comes from <code>wtDeliverScopes.metaText</code></td></tr>
+    <tr><td class="mono">public/app.js</td><td>a card's files popup re-reads on open; a visible page re-reads on <code>visibilitychange</code></td></tr>
+    <tr><td class="mono">public/core/deliver-scopes.js</td><td><code>metaText</code>/<code>sizeText</code>/<code>threadText</code>: title, project, task, thread and size on every row; <code>openRow</code>'s null-href rule written down</td></tr>
+    <tr><td class="mono">public/core/card-deliverables.js</td><td>the merge carries <code>task</code>, <code>thread</code> and <code>bytes</code> through, so a card's row and the header's row say the same thing</td></tr>
+    <tr><td class="mono">test/deliver-row-open.test.js</td><td>new: the null-href openable row, the open in both directions, the meta line, every narrowing</td></tr>
+    <tr><td class="mono">test/deliverables-ui.test.js</td><td>the two re-read doors pinned, and the poll's hidden rule kept</td></tr>
+    <tr><td class="mono">tools/verify-deliver-scopes.mjs</td><td>the board-scope section, the read counter, the visibility re-read check</td></tr>
+  </table>
+  <p><code>PUBLIC_DIR</code> is not widened, no route changed severity, and the link and image kinds keep their own
+    controls: a link still opens its URL in a tab in the click, an image still goes to the OS viewer.</p>
+
+  <h2>5. What was run, and what it answered</h2>
+  <table>
+    <tr><th>command</th><th>answer</th></tr>
+    <tr><td class="mono">node test/deliver-row-open.test.js</td><td class="ok">4 tests, 4 pass</td></tr>
+    <tr><td class="mono">node test/deliver-scopes.test.js</td><td class="ok">9 tests, 9 pass</td></tr>
+    <tr><td class="mono">node test/deliver-kinds.test.js</td><td class="ok">8 tests, 8 pass</td></tr>
+    <tr><td class="mono">node test/card-deliverables.test.js</td><td class="ok">10 tests, 10 pass</td></tr>
+    <tr><td class="mono">node test/deliverables-ui.test.js</td><td class="ok">12 tests, 12 pass</td></tr>
+    <tr><td class="mono">node test/deliverables.test.js</td><td class="ok">35 tests, 35 pass</td></tr>
+    <tr><td class="mono">npm run verify:deliver-scopes</td><td class="ok">70 checks, 0 failed</td></tr>
+    <tr><td class="mono">npm run verify:row-chips</td><td class="ok">101 checks, 0 failed</td></tr>
+    <tr><td class="mono">npm run test:changed</td><td class="no">156 files, 1 batch, 1 failed - not this change, see below</td></tr>
+  </table>
+  <h3>The gate's own stale assertion, corrected in the same change, and one red that is not this change</h3>
+  <ul>
+    <li><b>verify:deliver-scopes, "the aggregate is at the wave head"</b> - the check read
+      <code>closest(".wave-head")</code>, which the chip cannot satisfy by design: a wave draws <code>.wave-head</code>
+      (its station marker, its title and the four icon presses) and <code>.wave-info</code> under it, and every chip
+      that is not the title is drawn on the information line - the two lines together are one press target
+      (<span class="mono">public/core/waves-lane.js:563-583</span>, and the aggregate is emitted into
+      <code>.wave-info</code> at <span class="mono">:957-960</span>, by rows 930 and 947). The panel was right and the
+      gate was stale, so the gate now names the wave's own information line and asserts which wave row it sits on.
+      It reads <b>70 checks, 0 failed</b>.</li>
+    <li><b>test:changed, one batch failure</b> - <span class="mono">test/session-replaced-ui.test.js</span> fails
+      identically on the base commit (4 pass, 1 fail, "the turn head draws the chip between the origin note and the
+      inline prompt"). The other failures the batch reported (<code>base-branches</code>, <code>looks-display-persist</code>,
+      <code>placed-nodes</code>, <code>scan-roots</code>) are the batch's own environment: a sandbox panel exiting with
+      <span class="mono">0xC0000142</span>, a crashed browser page, and a temp-repo git handle. Each passes when run
+      directly on this tree or on the base archive.</li>
+  </ul>
+
+  <h2>6. Boundaries</h2>
+  <ul>
+    <li>No route was added, widened or re-graded. The open still reads the path out of the store by <code>seq</code>
+      and never accepts a path from the page.</li>
+    <li>The scope list has no board-scope button of its own: board scope is the header popover, whose rows are the same
+      row component. The module's board scope is exercised by tests, not by a control.</li>
+    <li>A delivery whose task could not be joined at harvest (1 of 200 rows measured) still lives in the board list
+      only. That is the store's stated rule, not a view defect.</li>
+    <li>The refresh is one quiet GET on open and one on return. It is not a poll of a hidden page: that rule stays.</li>
+  </ul>
+
+  <h2>7. Reproduce</h2>
+  <pre class="mono" style="background:#181b23;border:1px solid var(--line);border-radius:6px;padding:12px;overflow:auto">node test/deliver-row-open.test.js
+npm run verify:deliver-scopes -- --shots &lt;dir&gt;
+curl -s http://127.0.0.1:7331/api/deliverables | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log(j.entries.filter(e=>!e.href).length+' of '+j.entries.length+' rows carry href:null')})"</pre>
+  <p class="small">The live-panel numbers in section 1 were read from port 7331 on this machine at 2026-12-15 23:22
+    local, against <span class="mono">3bd7bfb2</span>; the browser-gate numbers in section 5 come from a sandbox panel
+    started by the gate itself (its own state directory, its own port), never from ~/.wag.</p>
+</main>
+</body>
+</html>
