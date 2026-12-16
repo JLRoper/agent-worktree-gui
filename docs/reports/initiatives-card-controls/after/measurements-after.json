@@ -1,0 +1,1799 @@
+{
+  "label": "after",
+  "root": "<the tree under test>",
+  "at": "2026-12-16T09:01:19.144Z",
+  "home": "<a scratch home, removed after the run>",
+  "widths": {
+    "480": {
+      "rail": 480,
+      "cards": [
+        {
+          "id": "init_kafka",
+          "folded": true,
+          "cardW": 463,
+          "headW": 410,
+          "headRight": 1184,
+          "titleX": 774,
+          "titleW": 392,
+          "titleH": 38.8,
+          "titleLines": 2,
+          "headBtnW": 410,
+          "acts": {
+            "x": 774,
+            "right": 1184,
+            "w": 410,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1078,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": true,
+                "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+                "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+                "svg": true,
+                "x": 1106,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1134,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1162,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_sso",
+          "folded": true,
+          "cardW": 463,
+          "headW": 410,
+          "headRight": 1184,
+          "titleX": 774,
+          "titleW": 143.9,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 410,
+          "acts": {
+            "x": 774,
+            "right": 1184,
+            "w": 410,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1078,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Menu SSO migration one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1106,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Menu SSO migration one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1134,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1162,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_sweeper",
+          "folded": true,
+          "cardW": 463,
+          "headW": 410,
+          "headRight": 1184,
+          "titleX": 774,
+          "titleW": 190.7,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 410,
+          "acts": {
+            "x": 774,
+            "right": 1184,
+            "w": 410,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1078,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Batch sweeper retry budget one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1106,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Batch sweeper retry budget one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1134,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1162,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_release",
+          "folded": true,
+          "cardW": 463,
+          "headW": 410,
+          "headRight": 1184,
+          "titleX": 774,
+          "titleW": 205.6,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 410,
+          "acts": {
+            "x": 774,
+            "right": 1184,
+            "w": 410,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1078,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Quarter-end release readiness one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1106,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": true,
+                "label": "move Quarter-end release readiness one place down, or to the bottom with Ctrl",
+                "title": "already the last active initiative - plain down and Ctrl+down (to the bottom) would both do nothing here",
+                "svg": true,
+                "x": 1134,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1162,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        }
+      ],
+      "keyboard": [
+        "initCardToggle",
+        "initEdit",
+        "initUp",
+        "initDown",
+        "initArchive"
+      ],
+      "at": "2026-12-16T09:01:24.008Z",
+      "open": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 463,
+        "headW": 410,
+        "headRight": 1184,
+        "titleX": 774,
+        "titleW": 392,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 410,
+        "acts": {
+          "x": 774,
+          "right": 1184,
+          "w": 410,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1078,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+              "svg": true,
+              "x": 1106,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": false,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+              "svg": true,
+              "x": 1134,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1162,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      },
+      "folded": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 463,
+        "headW": 410,
+        "headRight": 1184,
+        "titleX": 774,
+        "titleW": 392,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 410,
+        "acts": {
+          "x": 774,
+          "right": 1184,
+          "w": 410,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1078,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+              "svg": true,
+              "x": 1106,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": false,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+              "svg": true,
+              "x": 1134,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1162,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      },
+      "pinned": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 463,
+        "headW": 410,
+        "headRight": 1184,
+        "titleX": 774,
+        "titleW": 392,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 410,
+        "acts": {
+          "x": 774,
+          "right": 1184,
+          "w": 410,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1078,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again",
+              "svg": true,
+              "x": 1106,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again",
+              "svg": true,
+              "x": 1134,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1162,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      }
+    },
+    "660": {
+      "rail": 660,
+      "cards": [
+        {
+          "id": "init_kafka",
+          "folded": true,
+          "cardW": 643,
+          "headW": 590,
+          "headRight": 1384,
+          "titleX": 794,
+          "titleW": 454,
+          "titleH": 38.8,
+          "titleLines": 2,
+          "headBtnW": 472,
+          "acts": {
+            "x": 1278,
+            "right": 1384,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1278,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": true,
+                "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+                "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+                "svg": true,
+                "x": 1306,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1334,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1362,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_sso",
+          "folded": true,
+          "cardW": 643,
+          "headW": 590,
+          "headRight": 1384,
+          "titleX": 794,
+          "titleW": 143.9,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 472,
+          "acts": {
+            "x": 1278,
+            "right": 1384,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1278,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Menu SSO migration one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1306,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Menu SSO migration one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1334,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1362,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_sweeper",
+          "folded": true,
+          "cardW": 643,
+          "headW": 590,
+          "headRight": 1384,
+          "titleX": 794,
+          "titleW": 190.7,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 472,
+          "acts": {
+            "x": 1278,
+            "right": 1384,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1278,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Batch sweeper retry budget one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1306,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Batch sweeper retry budget one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1334,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1362,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_release",
+          "folded": true,
+          "cardW": 643,
+          "headW": 590,
+          "headRight": 1384,
+          "titleX": 794,
+          "titleW": 205.6,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 472,
+          "acts": {
+            "x": 1278,
+            "right": 1384,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1278,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Quarter-end release readiness one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1306,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": true,
+                "label": "move Quarter-end release readiness one place down, or to the bottom with Ctrl",
+                "title": "already the last active initiative - plain down and Ctrl+down (to the bottom) would both do nothing here",
+                "svg": true,
+                "x": 1334,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1362,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        }
+      ],
+      "keyboard": [
+        "initCardToggle",
+        "initEdit",
+        "initUp",
+        "initDown",
+        "initArchive"
+      ],
+      "at": "2026-12-16T09:01:30.288Z",
+      "open": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 643,
+        "headW": 590,
+        "headRight": 1384,
+        "titleX": 794,
+        "titleW": 454,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 472,
+        "acts": {
+          "x": 1278,
+          "right": 1384,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1278,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+              "svg": true,
+              "x": 1306,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": false,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+              "svg": true,
+              "x": 1334,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1362,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      },
+      "folded": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 643,
+        "headW": 590,
+        "headRight": 1384,
+        "titleX": 794,
+        "titleW": 454,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 472,
+        "acts": {
+          "x": 1278,
+          "right": 1384,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1278,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+              "svg": true,
+              "x": 1306,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": false,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+              "svg": true,
+              "x": 1334,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1362,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      },
+      "pinned": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 643,
+        "headW": 590,
+        "headRight": 1384,
+        "titleX": 794,
+        "titleW": 454,
+        "titleH": 38.8,
+        "titleLines": 2,
+        "headBtnW": 472,
+        "acts": {
+          "x": 1278,
+          "right": 1384,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1278,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again",
+              "svg": true,
+              "x": 1306,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again",
+              "svg": true,
+              "x": 1334,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1362,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      }
+    },
+    "902": {
+      "rail": 902,
+      "cards": [
+        {
+          "id": "init_kafka",
+          "folded": true,
+          "cardW": 885,
+          "headW": 832,
+          "headRight": 1868,
+          "titleX": 1036,
+          "titleW": 688.4,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 714,
+          "acts": {
+            "x": 1762,
+            "right": 1868,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1762,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": true,
+                "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+                "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+                "svg": true,
+                "x": 1790,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1818,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1846,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_sso",
+          "folded": true,
+          "cardW": 885,
+          "headW": 832,
+          "headRight": 1868,
+          "titleX": 1036,
+          "titleW": 143.9,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 714,
+          "acts": {
+            "x": 1762,
+            "right": 1868,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1762,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Menu SSO migration one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1790,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Menu SSO migration one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1818,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1846,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_sweeper",
+          "folded": true,
+          "cardW": 885,
+          "headW": 832,
+          "headRight": 1868,
+          "titleX": 1036,
+          "titleW": 190.7,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 714,
+          "acts": {
+            "x": 1762,
+            "right": 1868,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1762,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Batch sweeper retry budget one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1790,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Batch sweeper retry budget one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1818,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1846,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_release",
+          "folded": true,
+          "cardW": 885,
+          "headW": 832,
+          "headRight": 1868,
+          "titleX": 1036,
+          "titleW": 205.6,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 714,
+          "acts": {
+            "x": 1762,
+            "right": 1868,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 1762,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Quarter-end release readiness one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 1790,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": true,
+                "label": "move Quarter-end release readiness one place down, or to the bottom with Ctrl",
+                "title": "already the last active initiative - plain down and Ctrl+down (to the bottom) would both do nothing here",
+                "svg": true,
+                "x": 1818,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 1846,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        }
+      ],
+      "keyboard": [
+        "initCardToggle",
+        "initEdit",
+        "initUp",
+        "initDown",
+        "initArchive"
+      ],
+      "at": "2026-12-16T09:01:42.250Z",
+      "open": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 885,
+        "headW": 832,
+        "headRight": 1868,
+        "titleX": 1036,
+        "titleW": 696,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 714,
+        "acts": {
+          "x": 1762,
+          "right": 1868,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1762,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+              "svg": true,
+              "x": 1790,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": false,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+              "svg": true,
+              "x": 1818,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1846,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      },
+      "folded": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 885,
+        "headW": 832,
+        "headRight": 1868,
+        "titleX": 1036,
+        "titleW": 696,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 714,
+        "acts": {
+          "x": 1762,
+          "right": 1868,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1762,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+              "svg": true,
+              "x": 1790,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": false,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+              "svg": true,
+              "x": 1818,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1846,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      },
+      "pinned": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 885,
+        "headW": 832,
+        "headRight": 1868,
+        "titleX": 1036,
+        "titleW": 696,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 714,
+        "acts": {
+          "x": 1762,
+          "right": 1868,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 1762,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again",
+              "svg": true,
+              "x": 1790,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again",
+              "svg": true,
+              "x": 1818,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 1846,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      }
+    },
+    "1384": {
+      "rail": 1384,
+      "cards": [
+        {
+          "id": "init_kafka",
+          "folded": true,
+          "cardW": 1367,
+          "headW": 1314,
+          "headRight": 2832,
+          "titleX": 1518,
+          "titleW": 688.4,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 1196,
+          "acts": {
+            "x": 2726,
+            "right": 2832,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 2726,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": true,
+                "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+                "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+                "svg": true,
+                "x": 2754,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 2782,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 2810,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_sso",
+          "folded": true,
+          "cardW": 1367,
+          "headW": 1314,
+          "headRight": 2832,
+          "titleX": 1518,
+          "titleW": 143.9,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 1196,
+          "acts": {
+            "x": 2726,
+            "right": 2832,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 2726,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Menu SSO migration one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 2754,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Menu SSO migration one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 2782,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 2810,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_sweeper",
+          "folded": true,
+          "cardW": 1367,
+          "headW": 1314,
+          "headRight": 2832,
+          "titleX": 1518,
+          "titleW": 190.7,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 1196,
+          "acts": {
+            "x": 2726,
+            "right": 2832,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 2726,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Batch sweeper retry budget one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 2754,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": false,
+                "label": "move Batch sweeper retry budget one place down, or to the bottom with Ctrl",
+                "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 2782,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 2810,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        },
+        {
+          "id": "init_release",
+          "folded": true,
+          "cardW": 1367,
+          "headW": 1314,
+          "headRight": 2832,
+          "titleX": 1518,
+          "titleW": 205.6,
+          "titleH": 19.4,
+          "titleLines": 1,
+          "headBtnW": 1196,
+          "acts": {
+            "x": 2726,
+            "right": 2832,
+            "w": 106,
+            "buttons": [
+              {
+                "key": "initEdit",
+                "text": "",
+                "disabled": false,
+                "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+                "svg": true,
+                "x": 2726,
+                "w": 22
+              },
+              {
+                "key": "initUp",
+                "text": "",
+                "disabled": false,
+                "label": "move Quarter-end release readiness one place up, or to the top with Ctrl",
+                "title": "plain press: one place up; Ctrl+press: to the TOP of the list - archived initiatives are never counted in either move",
+                "svg": true,
+                "x": 2754,
+                "w": 22
+              },
+              {
+                "key": "initDown",
+                "text": "",
+                "disabled": true,
+                "label": "move Quarter-end release readiness one place down, or to the bottom with Ctrl",
+                "title": "already the last active initiative - plain down and Ctrl+down (to the bottom) would both do nothing here",
+                "svg": true,
+                "x": 2782,
+                "w": 22
+              },
+              {
+                "key": "initArchive",
+                "text": "",
+                "disabled": false,
+                "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+                "svg": true,
+                "x": 2810,
+                "w": 22
+              }
+            ]
+          },
+          "chipsCarryStray": false
+        }
+      ],
+      "keyboard": [
+        "initCardToggle",
+        "initEdit",
+        "initUp",
+        "initDown",
+        "initArchive"
+      ],
+      "at": "2026-12-16T09:01:52.027Z",
+      "open": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 1367,
+        "headW": 1314,
+        "headRight": 2832,
+        "titleX": 1518,
+        "titleW": 1178,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 1196,
+        "acts": {
+          "x": 2726,
+          "right": 2832,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 2726,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+              "svg": true,
+              "x": 2754,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": false,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+              "svg": true,
+              "x": 2782,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 2810,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      },
+      "folded": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 1367,
+        "headW": 1314,
+        "headRight": 2832,
+        "titleX": 1518,
+        "titleW": 1178,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 1196,
+        "acts": {
+          "x": 2726,
+          "right": 2832,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 2726,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "already the first active initiative - plain up and Ctrl+up (to the top) would both do nothing here",
+              "svg": true,
+              "x": 2754,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": false,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "plain press: one place down; Ctrl+press: to the BOTTOM of the list - archived initiatives are never counted in either move",
+              "svg": true,
+              "x": 2782,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 2810,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      },
+      "pinned": {
+        "id": "init_kafka",
+        "folded": false,
+        "cardW": 1367,
+        "headW": 1314,
+        "headRight": 2832,
+        "titleX": 1518,
+        "titleW": 1178,
+        "titleH": 19.4,
+        "titleLines": 1,
+        "headBtnW": 1196,
+        "acts": {
+          "x": 2726,
+          "right": 2832,
+          "w": 106,
+          "buttons": [
+            {
+              "key": "initEdit",
+              "text": "",
+              "disabled": false,
+              "label": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "title": "edit the title and the description - the words are free to change, unlike who is behind the work",
+              "svg": true,
+              "x": 2726,
+              "w": 22
+            },
+            {
+              "key": "initUp",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place up, or to the top with Ctrl",
+              "title": "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again",
+              "svg": true,
+              "x": 2754,
+              "w": 22
+            },
+            {
+              "key": "initDown",
+              "text": "",
+              "disabled": true,
+              "label": "move Kafka rating pipeline hardening across the consumer, the retry topic and the DBA-signed verify pack one place down, or to the bottom with Ctrl",
+              "title": "pinned - a pinned card keeps its place at the top and never reorders; Unpin returns it to the place it held, and its arrows work again",
+              "svg": true,
+              "x": 2782,
+              "w": 22
+            },
+            {
+              "key": "initArchive",
+              "text": "",
+              "disabled": false,
+              "label": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "title": "put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes",
+              "svg": true,
+              "x": 2810,
+              "w": 22
+            }
+          ]
+        },
+        "chipsCarryStray": false
+      }
+    }
+  },
+  "shots": [
+    {
+      "slug": "folded-480",
+      "file": "after/folded-480.png"
+    },
+    {
+      "slug": "open-480",
+      "file": "after/open-480.png"
+    },
+    {
+      "slug": "pinned-480",
+      "file": "after/pinned-480.png"
+    },
+    {
+      "slug": "folded-660",
+      "file": "after/folded-660.png"
+    },
+    {
+      "slug": "open-660",
+      "file": "after/open-660.png"
+    },
+    {
+      "slug": "pinned-660",
+      "file": "after/pinned-660.png"
+    },
+    {
+      "slug": "folded-902",
+      "file": "after/folded-902.png"
+    },
+    {
+      "slug": "open-902",
+      "file": "after/open-902.png"
+    },
+    {
+      "slug": "pinned-902",
+      "file": "after/pinned-902.png"
+    },
+    {
+      "slug": "folded-1384",
+      "file": "after/folded-1384.png"
+    },
+    {
+      "slug": "open-1384",
+      "file": "after/open-1384.png"
+    },
+    {
+      "slug": "pinned-1384",
+      "file": "after/pinned-1384.png"
+    },
+    {
+      "slug": "ctrl-jump",
+      "file": "after/ctrl-jump.png"
+    }
+  ],
+  "ctrl": {
+    "card": "init_release",
+    "from": 4,
+    "to": 1
+  }
+}

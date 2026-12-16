@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3581, split sheets 19, split rules 3490
+# sheets 21, rules 3591, split sheets 19, split rules 3500
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -101,6 +101,7 @@
 @container promptdoc (min-width:620px)|.prompt-diagram-body|grid-template-columns:minmax(0,1.5fr) minmax(180px,1fr);align-items:start;
 @container promptdoc (min-width:620px)|.prompt-key-notes|grid-template-columns:minmax(0,1fr) minmax(0,1fr);
 @container promptdoc (min-width:620px)|.prompt-key|grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+|#general-sweep-row|flex-wrap:wrap;align-items:flex-start;
 |#matrix-log|white-space:pre-wrap;overflow-wrap:anywhere;max-height:168px;overflow:auto;font:11px/1.5 var(--mono);color:var(--dim);
 |#matrix-script|overflow-wrap:anywhere;
 |#restart-row #btn-reset-assistant|flex:0 1 auto;
@@ -318,6 +319,13 @@
 |.settings-row:hover .settings-info|color:var(--dim);
 |.settings-row|display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--dim);
 |.settings-sep|height:1px;margin:14px 0 12px;background:var(--line);
+|.settings-sweep-line input[type="number"]|width:62px;
+|.settings-sweep-line label|display:inline-flex;align-items:center;gap:4px;color:var(--dim);
+|.settings-sweep-line|display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:11.5px;
+|.settings-sweep-name|min-width:78px;font-weight:600;color:var(--text);
+|.settings-sweep-note.bad|color:#ff9c94;
+|.settings-sweep-note|font-size:11px;color:var(--dimmer);overflow-wrap:anywhere;
+|.settings-sweep|display:flex;flex-direction:column;gap:6px;flex-basis:100%;margin-top:2px;min-width:0;
 |.settings-tab-count[hidden]|display:none;
 |.settings-tab-count|font-size:10.5px;letter-spacing:0;color:#46505f;
 |.settings-tab:focus-visible|outline:1px solid #3b4757;outline-offset:1px;
@@ -1527,8 +1535,9 @@
 |.tgrp-call>.tgrp-row|padding:0 2px;
 |.tgrp-flat>.tgrp-body|margin-top:0;padding-top:0;border-top:0;
 |.tgrp-flat>.tgrp-calls|display:flex;flex-direction:column;gap:1px;padding:4px 0;
-|.tgrp-g|flex:none;width:15px;
+|.tgrp-g|flex:none;width:auto;min-width:15px;margin-right:.15em;
 |.tgrp-head|display:flex;flex-direction:column;gap:1px;
+|.tgrp-last.mono|font-size:var(--term-size);
 |.tgrp-last|flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);
 |.tgrp-more.is-open|color:var(--text);
 |.tgrp-more:hover|color:var(--text);border-color:#3b4757;
@@ -1856,6 +1865,7 @@
 |.turn-head:hover .chev|color:var(--text);
 |.turn-head:hover .turn-prompt-inline|color:#e6e9ef;
 |.turn-head:hover|color:var(--text);
+|.turn-head>.turn-origin|margin-left:1ch;
 |.turn-head|display:flex;align-items:baseline;gap:0;
 |.turn-head|margin:8px 0 2px 18px;padding-top:6px;border-top:1px solid #1d222b;font-size:11px;letter-spacing:.04em;cursor:pointer;user-select:none;
 |.turn-origin.gateway-chip|color:#8fb8d8;background:#16222c;border-color:#24404f;
@@ -2496,6 +2506,8 @@
 @container (max-width:430px)|#as-initiatives .init-lbl-density|display:none;
 @container (max-width:430px)|#as-initiatives .init-lbl-sm|display:inline;
 @container (max-width:430px)|#as-initiatives .init-shell .as-actions button|padding:0 6px;
+@container (max-width:559px)|#as-initiatives .init-acts|order:-1;width:100%;justify-content:flex-end;
+@container (max-width:559px)|#as-initiatives .init-head|flex-wrap:wrap;row-gap:var(--tab-s1);
 @container (max-width:820px)|#as-initiatives .wave-field-title,#as-initiatives .wave-field-template,#as-initiatives .wave-form-error|grid-column:1 / -1;
 @container (max-width:820px)|#as-initiatives .wave-form|grid-template-columns:minmax(0,1fr) minmax(0,1fr);
 @container (max-width:980px)|#as-initiatives .wave-lanes[data-lane-drawing="table"] .wave-manifest-head|display:none;
@@ -2533,13 +2545,13 @@
 |#as-initiatives .init-about .as-help|margin:0;max-width:68ch;font-size:var(--tab-fs-meta);line-height:1.55;color:var(--tab-ink-2);
 |#as-initiatives .init-about|margin:0 0 var(--tab-s3);padding:var(--tab-s3) var(--tab-s4);border:1px solid var(--tab-line);border-left:2px solid var(--tab-line-strong);border-radius:0 var(--tab-r2) var(--tab-r2) 0;background:var(--tab-sunken);
 |#as-initiatives .init-actions|flex:0 1 auto;min-width:0;margin:0;flex-wrap:nowrap;
+|#as-initiatives .init-acts .init-mini .wave-icon|display:block;width:13px;height:13px;
+|#as-initiatives .init-acts .init-mini[disabled]|opacity:.4;
+|#as-initiatives .init-acts .init-mini|display:inline-flex;align-items:center;justify-content:center;width:22px;min-width:22px;height:22px;padding:0;
+|#as-initiatives .init-acts|display:inline-flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;gap:6px;
 |#as-initiatives .init-addrow|margin-top:var(--tab-s2);
 |#as-initiatives .init-arch-title|margin:0;font-family:var(--tab-font-ui);font-size:var(--tab-fs-display);font-weight:600;line-height:var(--tab-lh-tight);color:var(--tab-ink);text-transform:none;letter-spacing:-0.01em;overflow-wrap:anywhere;
 |#as-initiatives .init-arch-when|flex:0 0 auto;margin-left:auto;font-size:var(--tab-fs-meta);color:var(--tab-ink-3);white-space:nowrap;
-|#as-initiatives .init-arrow:active|transform:none;background:var(--tab-sunken);color:var(--tab-ink);
-|#as-initiatives .init-arrow:hover|background:var(--tab-raised);border-color:var(--tab-line-strong);color:var(--tab-ink);
-|#as-initiatives .init-arrow[disabled]|opacity:.4;cursor:not-allowed;
-|#as-initiatives .init-arrow|width:22px;min-width:22px;height:var(--tab-control);padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--tab-line);border-radius:var(--tab-r2);background:transparent;color:var(--tab-ink-2);font-family:var(--tab-font-ui);font-size:9px;line-height:1;cursor:pointer;
 |#as-initiatives .init-assist .init-counts|flex:1 0 100%;
 |#as-initiatives .init-assist .init-proj.init-assist-fold|width:auto;flex:0 0 auto;min-height:28px;padding:var(--tab-s1) 6px;gap:var(--tab-s1);
 |#as-initiatives .init-assist+.init-assist|border-top:1px solid var(--tab-line);padding-top:var(--tab-s1);
@@ -2562,10 +2574,10 @@
 |#as-initiatives .init-card.is-flash|animation:initcardflash var(--flash-ring,1400ms) ease-out;
 |#as-initiatives .init-card.is-pinned.is-titlecard|box-shadow:inset 2px 0 0 var(--tab-accent);
 |#as-initiatives .init-card.is-pinned|box-shadow:inset 2px 0 0 var(--tab-accent),var(--tab-e1);
-|#as-initiatives .init-card.is-titlecard .init-caret|position:absolute;right:var(--tab-s2);top:calc(var(--init-row-top)+2px);font-size:11px;line-height:1;
+|#as-initiatives .init-card.is-titlecard .init-caret|position:absolute;right:0;top:2px;font-size:11px;line-height:1;
 |#as-initiatives .init-card.is-titlecard .init-chips|margin-bottom:0;
 |#as-initiatives .init-card.is-titlecard .init-desc|margin:0 0 var(--tab-s1);color:var(--tab-ink-2);
-|#as-initiatives .init-card.is-titlecard .init-head-btn|padding-right:18px;
+|#as-initiatives .init-card.is-titlecard .init-head-btn|position:relative;padding-right:18px;
 |#as-initiatives .init-card.is-titlecard .init-head|margin-bottom:var(--tab-s1);align-items:center;
 |#as-initiatives .init-card.is-titlecard.has-init-hue:hover|background:hsl(var(--init-hue) 26% 13%);
 |#as-initiatives .init-card.is-titlecard.has-init-hue|border-bottom-color:hsl(var(--init-hue) 32% 26%);
@@ -2575,7 +2587,7 @@
 |#as-initiatives .init-card.is-titlecard|padding:var(--init-row-top) var(--tab-s2) var(--tab-s3) var(--init-title-gutter);border:0;border-bottom:1px solid var(--tab-line);border-radius:0;background:transparent;box-shadow:none;margin:0;
 |#as-initiatives .init-card.is-titlecard|position:relative;
 |#as-initiatives .init-card:not(.is-titlecard) .init-head-btn .init-caret|position:absolute;right:0;top:2px;margin-left:0;padding-left:0;
-|#as-initiatives .init-card:not(.is-titlecard) .init-head-btn|padding-right:18px;
+|#as-initiatives .init-card:not(.is-titlecard) .init-head-btn|position:relative;padding-right:18px;
 |#as-initiatives .init-card:not(.is-titlecard) .init-head|position:relative;margin-right:calc(var(--tab-s2) - var(--tab-s4) - 1px);
 |#as-initiatives .init-card:not(.is-titlecard) .init-title|flex:1 1 auto;display:block;-webkit-line-clamp:unset;overflow:visible;
 |#as-initiatives .init-card:not(.is-titlecard)|padding:var(--tab-s4) var(--tab-s4) var(--tab-s4) calc(var(--init-title-gutter) - 1px);margin:var(--tab-s2) 0 var(--tab-s3);background:var(--tab-surface);border-color:var(--tab-line);
@@ -2585,7 +2597,6 @@
 |#as-initiatives .init-chips .chip+.chip::before|content:"\00b7";margin:0 7px;color:var(--tab-ink-3);
 |#as-initiatives .init-chips .chip.is-zero|color:var(--tab-ink-3);border:0;background:transparent;
 |#as-initiatives .init-chips .chip|height:auto;padding:0;border:0;border-radius:0;background:transparent;color:var(--tab-ink-3);font-family:var(--tab-font-ui);font-size:var(--tab-fs-meta);line-height:1.5;white-space:normal;
-|#as-initiatives .init-chips .init-edit|margin-left:var(--tab-s2);
 |#as-initiatives .init-chips .init-meta|flex:0 0 auto;margin-left:auto;font-size:var(--tab-fs-meta);line-height:1.5;color:var(--tab-ink-3);
 |#as-initiatives .init-chips .init-status|margin-left:var(--tab-s2);margin-right:0;
 |#as-initiatives .init-chips>.init-tag:first-of-type|margin-left:var(--tab-s2);
@@ -2757,7 +2768,6 @@
 |#as-initiatives .init-orderline|display:block;
 |#as-initiatives .init-ordernote|display:block;margin-top:var(--tab-s1);
 |#as-initiatives .init-orderseg|margin-left:auto;
-|#as-initiatives .init-order|display:inline-flex;flex:0 0 auto;align-items:center;gap:2px;margin-right:var(--tab-s2);
 |#as-initiatives .init-page-pos .as-hint|margin-left:var(--tab-s2);
 |#as-initiatives .init-page-pos|flex:1 1 auto;text-align:center;font-size:var(--tab-fs-meta);color:var(--tab-ink-2);font-variant-numeric:tabular-nums;
 |#as-initiatives .init-pager .init-page:active|transform:none;background:var(--tab-sunken);color:var(--tab-ink);

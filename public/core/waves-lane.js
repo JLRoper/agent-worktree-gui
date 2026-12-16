@@ -495,6 +495,10 @@
   const WAVE_ICON_UP = `<svg class="wave-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.3L8 5.8l4.5 4.5"/></svg>`;
   const WAVE_ICON_DOWN = `<svg class="wave-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.7L8 10.2l4.5-4.5"/></svg>`;
   const WAVE_ICON_TRASH = `<svg class="wave-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.3h10.4"/><path d="M6.4 4.3V2.7h3.2v1.6"/><path d="M4.3 4.3l.55 8.2a1.05 1.05 0 0 0 1.05 1h4.2a1.05 1.05 0 0 0 1.05-1l.55-8.2"/><path d="M6.7 7v4"/><path d="M9.3 7v4"/></svg>`;
+  // THE ARCHIVE GLYPH (row 1138): the initiative card's fourth control, drawn here so the card's four symbols and the
+  // wave rows' four are one family. A BOX WITH A LID and a slot, not the trash can: the press puts the record away and
+  // Restore brings it back, and the two acts must not read as the same icon.
+  const WAVE_ICON_ARCHIVE = `<svg class="wave-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.4h10.8V3.6a.7.7 0 0 0-.7-.7H3.3a.7.7 0 0 0-.7.7z"/><path d="M3.7 5.4v6.9a.9.9 0 0 0 .9.9h6.8a.9.9 0 0 0 .9-.9V5.4"/><path d="M6.3 7.8h3.4"/></svg>`;
 
   /**
    * The station's own controls: edit the record, move it one place, delete it. The same mini-button language the
@@ -1338,6 +1342,13 @@
     laneCellHtml,
     laneTableHtml,
     waveActionsHtml,
+    // THE ICON FAMILY, published (row 1138): the initiative card draws its four head controls with the same pencil,
+    // chevrons and archive box the wave rows use, so the two surfaces cannot drift into two icon languages.
+    WAVE_ICON_PENCIL,
+    WAVE_ICON_UP,
+    WAVE_ICON_DOWN,
+    WAVE_ICON_TRASH,
+    WAVE_ICON_ARCHIVE,
     gateFieldHtml,
     waveFormHtml,
     // The wave's own fold (row 921): the boxes its aria-controls names, the press decision its summary makes, the

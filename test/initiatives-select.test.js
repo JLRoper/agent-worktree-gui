@@ -96,8 +96,8 @@ test("the pane the rule names is the pane the page draws, and it holds every nam
   const lane = readFileSync(new URL("../public/core/waves-lane.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const source = `${assistant}\n${lane}`;
   for (const [name, needle] of [
-    ["Edit", 'class="init-mini init-edit" data-init-edit='],
-    ["Archive", 'class="init-mini init-archive" data-init-archive='],
+    ["Edit", 'class="init-mini init-act init-edit" data-init-edit='],
+    ["Archive", 'class="init-mini init-act init-archive" data-init-archive='],
     ["+ Add a worktree", 'class="init-mini init-add" data-init-add='],
     ["deliverables", 'class="chip wave-deliver'],
     ["reports", 'class="chip wave-reports'],

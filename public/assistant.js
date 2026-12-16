@@ -4909,25 +4909,33 @@
     const assistantsOpen = initAssistOpen.has(init.id);
     const historyOpen = initHistoryOpen.has(init.id);
     const history = Array.isArray(init.history) ? init.history : [];
-    // THE ORDER ARROWS (row 297, answer 1). One pair on EVERY active card, at every position, and the arrow at an end
-    // is DISABLED rather than missing so a card keeps its height as it moves up and down the list. `position` is the
-    // server's own 1-based place in the list it answered with (routes/initiatives.js), so the disabled ends and the
-    // target the press sends are the same facts the store holds. Each press is a write on its own - no Save button, no
-    // drag, no batched "apply" that could leave the tab and the store disagreeing.
+    // THE FOUR CARD CONTROLS LIVE IN THE CARD'S HEAD (row 1138). One group at the head's right edge, drawn on EVERY
+    // card, open or folded, in the order edit, up, down, archive, and as SYMBOLS only: the wave rows already draw a
+    // pencil, two chevrons and a delete can (public/core/waves-lane.js), so the card borrows that family and takes an
+    // archive box for its fourth, because archiving is not deleting. The words came off the face, not out of the page:
+    // every button keeps its data-* routing key, its aria-label and its title. `position` is the server's own 1-based
+    // place in the list it answered with (routes/initiatives.js), so the disabled ends and the target the press sends
+    // are the same facts the store holds. Each press is a write on its own - no Save button, no drag, no batched
+    // "apply" that could leave the tab and the store disagreeing.
     const position = Number(init.position) > 0 ? Number(init.position) : at + 1;
     const total = Math.max(1, Number(count) || 1);
     // A PINNED CARD KEEPS ITS PLACE AND NEVER REORDERS (the reader's ask), so its two arrows are drawn disabled with
     // the sentence that says why: a press would write a positional move the pinned block never shows. `pinned` is the
     // record's own flag, and Unpin is the one control that gives the arrows back.
     const pinned = init.pinned === true;
-    // BOTH GESTURES ARE ON THE TITLE (row 887): a plain press is one place, Ctrl+press is the top or the bottom of the
+    // BOTH GESTURES ARE ON THE ARROWS (row 887): a plain press is one place, Ctrl+press is the top or the bottom of the
     // active list, and the sentence at an end says the press would do nothing rather than leaving a dead arrow. The
     // same helper the press reads, so the card's promise and the write cannot drift apart.
     const upHint = initArrowHint({ up: true, position, total, pinned });
     const downHint = initArrowHint({ up: false, position, total, pinned });
-    const orderHtml = `<span class="init-order" role="group" aria-label="move this initiative in the list - a plain press is one place, Ctrl+press is the top or the bottom">
-          <button type="button" class="init-arrow" data-init-up="${esc(init.id)}"${blocked || pinned || position <= 1 ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place up, or to the top with Ctrl`)}" title="${esc(upHint)}">▲</button>
-          <button type="button" class="init-arrow" data-init-down="${esc(init.id)}"${blocked || pinned || position >= total ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place down, or to the bottom with Ctrl`)}" title="${esc(downHint)}">▼</button>
+    // The icons travel in from the lane module rather than being copied here: one pencil and one pair of chevrons for
+    // both surfaces (public/core/waves-lane.js exports them), and the archive box is that family's fourth member.
+    const icon = (name) => String(wtWavesLane[name] || "");
+    const headActsHtml = `<span class="init-acts" role="group" aria-label="the controls for this initiative - edit its words, move it one place, or archive it">
+          <button type="button" class="init-mini init-act init-edit" data-init-edit="${esc(init.id)}"${blocked || editing ? " disabled" : ""} aria-label="edit the title and the description - the words are free to change, unlike who is behind the work" title="edit the title and the description - the words are free to change, unlike who is behind the work">${icon("WAVE_ICON_PENCIL")}</button>
+          <button type="button" class="init-mini init-act init-up" data-init-up="${esc(init.id)}"${blocked || pinned || position <= 1 ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place up, or to the top with Ctrl`)}" title="${esc(upHint)}">${icon("WAVE_ICON_UP")}</button>
+          <button type="button" class="init-mini init-act init-down" data-init-down="${esc(init.id)}"${blocked || pinned || position >= total ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place down, or to the bottom with Ctrl`)}" title="${esc(downHint)}">${icon("WAVE_ICON_DOWN")}</button>
+          <button type="button" class="init-mini init-act init-archive" data-init-archive="${esc(init.id)}"${blocked ? " disabled" : ""} aria-label="put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes" title="put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes">${icon("WAVE_ICON_ARCHIVE")}</button>
         </span>`;
     const fold = (name) => initFolds.has(`${init.id}::${name}`);
     const projectsHtml = projects.length
@@ -5009,20 +5017,23 @@
     // own colours because their colours ARE each wave's state.
     const initHue = initHues.get(String(init.id));
     return `<article class="as-group init-card${open ? "" : " is-titlecard"}${pinned ? " is-pinned" : ""}${!open && route.dots.length ? " has-route" : ""}${initHue == null ? "" : " has-init-hue"}" data-init-card="${esc(init.id)}"${initHue == null ? "" : ` style="--init-hue:${Number(initHue)}"`}>
-      <!-- THE NAME'S ROW (row 295, ask 3): at a wide pane this row spans BOTH columns and sits above them, and nothing
-           else is in its flow - a control beside the title would take width from it and break the words one place
-           earlier than the folded row does. Edit therefore rides the facts row below. -->
+      <!-- THE NAME'S ROW (row 295, ask 3): at a wide pane this row spans BOTH columns and sits above them. Row 1138 put
+           the four card controls back INTO it, at its right edge, because the reader overruled the decision this
+           comment used to record: the old rule was that nothing may sit beside the title, since a control in its flow
+           takes width from it. The group is therefore sized to the wave rows' own 22px control and the title button
+           keeps its flex: 1 1 auto and min-width: 0, so the symbols cost the title their width once and never again; the
+           same head is drawn open and folded, so the title's break does not move when the card is unfolded. -->
       <div class="init-head">
         <button type="button" class="init-head-btn" data-init-card-toggle="${esc(init.id)}" aria-expanded="${open ? "true" : "false"}" title="this initiative ${open ? "is open - a press folds it back to its title card" : "is folded to its title card - a press unfolds it, and one open state is kept per initiative while the tab is open"}">
           ${glyphHtml}
           <span class="init-title">${esc(init.title)}</span>
           ${open ? `<span class="init-caret is-open" aria-hidden="true">▾</span>` : `<span class="init-caret" aria-hidden="true">▸</span>`}
         </button>
+        ${headActsHtml}
       </div>
       ${descHtml}
       <div class="init-chips">
         ${pinned ? `<span class="chip init-pinbadge" data-init-pinbadge="${esc(init.id)}" title="pinned - it stays above the unpinned cards in the order the pins were made, and it never reorders; Unpin returns it to the place it held">pinned</span>` : ""}
-        ${orderHtml}
         <button type="button" class="init-mini init-pin${pinned ? " is-pinned" : ""}" data-init-pin="${esc(init.id)}" aria-pressed="${pinned ? "true" : "false"}"${blocked ? " disabled" : ""} title="${esc(pinned ? "take the pin off - the card returns to the place it held in the list, and its arrows work again" : "pin this initiative - it draws above the other cards, keeps the order the pins were made in, and never reorders")}">${pinned ? "Unpin" : "Pin"}</button>
         <span class="chip" title="${init.projectCount} project${init.projectCount === 1 ? "" : "s"} this initiative spans">${init.projectCount} project${init.projectCount === 1 ? "" : "s"}</span>
         <span class="chip" title="${init.treeCount} worktree${init.treeCount === 1 ? "" : "s"} behind this piece of work">${init.treeCount} worktree${init.treeCount === 1 ? "" : "s"}</span>
@@ -5031,8 +5042,6 @@
         ${statusHtml}
         ${initTagChipsHtml(init, open)}
         ${init.updatedAt ? `<span class="as-hint init-meta">edited ${esc(relTime(init.updatedAt))} ago${init.updatedBy && init.updatedBy !== "reader" ? ` by ${esc(init.updatedBy)}` : ""}</span>` : ""}
-        ${open ? `<button type="button" class="init-mini init-edit" data-init-edit="${esc(init.id)}"${blocked || editing ? " disabled" : ""} title="edit the title and the description - the words are free to change, unlike who is behind the work">Edit</button>` : ""}
-        ${open ? `<button type="button" class="init-mini init-archive" data-init-archive="${esc(init.id)}"${blocked ? " disabled" : ""} title="put this initiative away - refused while a wave or a task under it is still open, and nothing is detached, lost or renumbered when it goes">Archive</button>` : ""}
       </div>
       ${open
         ? `${editHtml}
@@ -7273,6 +7282,10 @@
       if (el.dataset.initEdit) {
         const init = initById(String(el.dataset.initEdit));
         if (!init) return;
+        // A FOLDED CARD OPENS WITH ITS FORM (row 1138). The pencil is drawn on the title card too, and the form is a
+        // row of the open plate - so the press opens the card it is about to edit, or the press would set a state
+        // nothing on screen shows.
+        initOpen.add(init.id);
         initEditId = init.id;
         initAddId = "";
         initDraft.editTitle = init.title;

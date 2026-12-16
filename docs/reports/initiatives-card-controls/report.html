@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Row 1138 - the four card controls move to the head</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 28px 32px 60px; background: #0d1117; color: #d7dde7;
+  font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 1180px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; color: #f2f6fc; }
+h2 { font-size: 16px; letter-spacing: .02em; margin: 34px 0 10px; color: #f2f6fc; }
+p, li { color: #b9c2d0; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: #161d27; padding: 1px 5px; border-radius: 4px; color: #cfe3ff; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 4px; font-size: 13px; }
+th, td { border-bottom: 1px solid #222b38; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: #8fa0b8; font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.ok { color: #69d98a; } .warn { color: #e3c65b; }
+figure { margin: 14px 0 6px; } img { max-width: 100%; border: 1px solid #222b38; border-radius: 6px; display: block; }
+figcaption { margin-top: 6px; font-size: 12.5px; color: #8fa0b8; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.note { border-left: 2px solid #3d6ea8; background: #111823; padding: 10px 14px; margin: 12px 0; font-size: 13.5px; }
+</style></head><body>
+<h1>Row 1138: the four card controls move to the card's head</h1>
+<p><b>Version measured:</b> 2.27.13 (after) against 2.27.12 (before, the tip of main this tree was cut from).
+Captured by <code>tools/capture-initiatives-card-controls.mjs</code> through the fixture panel
+(<code>tools/initiatives-fixture.mjs</code>) in headless Chromium.</p>
+
+<h2>What moved</h2>
+<p>Edit, up, down and archive were three separate places on an initiative card: the arrow pair at the front of the
+facts row (<code>public/assistant.js:4928-4931</code> before this change), and the words <b>Edit</b> and <b>Archive</b> at
+the row's right end (<code>public/assistant.js:5034-5035</code>). They are now one group in the card's top row,
+right-justified, in the order edit, up, down, archive, as symbols only (<code>public/assistant.js:4933-4940</code>,
+drawn at <code>public/assistant.js:5032</code>). The pencil and the two chevrons are the wave rows' own glyphs
+(<code>public/core/waves-lane.js:494-497</code>, exported at <code>public/core/waves-lane.js:1345-1351</code>); the fourth is
+an archive box drawn beside them (<code>public/core/waves-lane.js:498-501</code>), not the wave rows' trash can, because
+archiving is not deleting.</p>
+<p>Every <code>data-*</code> key, disabled rule and Ctrl+press is untouched: the arrows still send the place they
+should end at, Ctrl still jumps to the top or the bottom (<code>public/assistant.js:6793-6813</code>). The words left the
+face, not the page: each button keeps its <code>aria-label</code> and its <code>title</code>.</p>
+<p>The comment at the old <code>public/assistant.js:5012-5014</code> recorded the decision the reader has now overruled
+("nothing else is in its flow"); it is rewritten at <code>public/assistant.js:5020-5025</code> to record the override and
+what protects the title in its place.</p>
+
+<h2>The measurements</h2>
+<p>The group is a fixed 106px at every pane where it sits on the title's line, and its right edge is the head's right
+edge to the pixel. The title's box shrinks by exactly that and no more. Line counts are the whole point, so they are
+the table's subject: <b>no card's title gains a line at any of the four panes</b>.</p>
+<table>
+<tr><th>pane</th><th>rail painted</th><th>title box before</th><th>title box after</th><th>folded lines before / after</th><th>open lines before / after</th><th>open long title before / after</th><th>group</th></tr>
+<tr><td>480</td><td>480</td><td>410</td><td>410</td><td>392 / 2</td><td>392 / 2</td><td>2 / 2</td><td>410px, right 1184 vs 1184</td></tr>
+<tr><td>660</td><td>660</td><td>590</td><td>472</td><td>572 / 2</td><td>454 / 2</td><td>2 / 2</td><td>106px, right 1384 vs 1384</td></tr>
+<tr><td>902</td><td>902</td><td>832</td><td>714</td><td>688.4 / 1</td><td>688.4 / 1</td><td>1 / 1</td><td>106px, right 1868 vs 1868</td></tr>
+<tr><td>1384</td><td>1384</td><td>1314</td><td>1196</td><td>688.4 / 1</td><td>688.4 / 1</td><td>1 / 1</td><td>106px, right 2832 vs 2832</td></tr>
+</table>
+<p class="note">At 480px - the rail a reader who never touches the dock reads - the group would have cost the longest
+fixture title its second line (2 lines to 3, and the folded card clamps at 2). So below 560px of pane the head wraps
+and the four symbols take a line of their own above the title, right-justified
+(<code>public/initiatives.css:766-776</code>): the title keeps every pixel it had, and the table's 480 row is identical
+before and after. `order: -1` moves the paint only; the DOM order, and so the tab order, is unchanged.</p>
+
+<h2>Wide pane (1384px, the two-column plate)</h2>
+<figure><img src="after/folded-1384.png" alt="folded card, wide"><figcaption>after: the four symbols at the head's right edge, the title on one line</figcaption></figure>
+<figure><img src="after/open-1384.png" alt="open card, wide"><figcaption>after: open card, controls in the head, facts row free of them</figcaption></figure>
+<figure><img src="before/open-902.png" alt="before, open card"><figcaption>before: the arrow pair at the front of the facts row and the words Edit and Archive at its end (open card, 902px pane)</figcaption></figure>
+
+<h2>Medium pane (902px)</h2>
+<div class="two">
+<figure><img src="after/folded-902.png" alt="folded, 902"><figcaption>after: folded card</figcaption></figure>
+<figure><img src="before/folded-902.png" alt="before, folded, 902"><figcaption>before: no control in the head at all; the arrows sat on the facts row</figcaption></figure>
+</div>
+<figure><img src="after/open-902.png" alt="open, 902"><figcaption>after: open card with the group at the top right</figcaption></figure>
+
+<h2>Narrow pane (480px): the wrap</h2>
+<div class="two">
+<figure><img src="after/folded-480.png" alt="folded, 480"><figcaption>after: the group takes the top line, the title keeps both its lines</figcaption></figure>
+<figure><img src="after/pinned-480.png" alt="pinned, 480"><figcaption>after: a pinned card disables both arrows (a real Pin press, not a fixture class)</figcaption></figure>
+</div>
+
+<h2>Keyboard and disabled states (read from the same paint)</h2>
+<ul>
+<li>Tab from the title button: <code>edit, up, down, archive</code>, in that order, on a card whose arrows are both live.</li>
+<li>A disabled arrow leaves the tab order entirely: on the last card Tab goes <code>edit, up, archive</code>.</li>
+<li>The first card's up and the last card's down are disabled at every pane; a pinned card disables both
+(<code>after/pinned-*.png</code>).</li>
+<li>Every button's text content is empty and it draws a <code>svg.wave-icon</code>: symbols only, at every pane, open and folded.</li>
+</ul>
+<p><span class="ok">Capture verdict: 108 checks, 0 failed</span> (<code>after/measurements-after.json</code>). The
+before run is the same file photographed through <code>git archive</code> of 2.27.12, so the pair differs by this change
+and nothing else.</p>
+<p>Gates run for this landing: <code>npm run test:changed</code>, <code>npm run verify:row-chips</code> (101 checks, 0 failed),
+<code>npm run verify:initiatives-order</code> (32 of 32).</p>
+</body></html>

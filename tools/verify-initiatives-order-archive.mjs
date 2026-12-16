@@ -151,7 +151,7 @@ try {
       await page.click('#as-tabs [data-as-tab="initiatives"]');
       await page.waitForSelector("#as-initiatives:not(.hidden)", { timeout: 20_000 });
       await waitCards(4, "the four cards");
-      await page.waitForSelector("#as-initiatives [data-init-card] .init-order", { timeout: 20_000 });
+      await page.waitForSelector("#as-initiatives [data-init-card] .init-acts", { timeout: 20_000 });
 
       // ---- 1. both arrows, disabled at the ends ---------------------------------------------------------------
       console.log("\n== the arrows ==");
@@ -189,13 +189,13 @@ try {
       const arrowBoxes = await page.evaluate(() => {
         const cards = [...document.querySelectorAll("#as-initiatives [data-init-card]")];
         const box = (card) => {
-          const el = card.querySelector(".init-order");
+          const el = card.querySelector(".init-acts");
           const r = el.getBoundingClientRect();
           return [Math.round(r.width), Math.round(r.height)];
         };
         return { first: box(cards[0]), last: box(cards[cards.length - 1]) };
       });
-      check("the arrow group is the same size on the first and the last card", arrowBoxes.first, arrowBoxes.last);
+      check("the control group is the same size on the first and the last card", arrowBoxes.first, arrowBoxes.last);
       const untouchedId = arrows[3].id;
       const untouchedHeight = arrows[3].height;
       const orderNow = async () => (await GET("/api/initiatives")).body.initiatives.map((i) => i.id);

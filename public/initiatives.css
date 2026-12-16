@@ -325,13 +325,13 @@
 /* THE OPEN HEAD IS THE FOLDED ROW'S GEOMETRY, DOWN TO THE PIXEL (row 295, ask 3). The name's row spans the card - the
    grid below gives it both columns - and it pays the LEDGER ROW's insets, not the plate's: the folded row ends its
    text box 8px from the card's right edge (--tab-s2, no border) while the plate's padding is 16px plus its 1px border,
-   so the row is given a negative right margin of exactly that difference. Same left edge, same right edge, same 18px
-   caret column and the same glyph slot and gap follow, so the title's AVAILABLE WIDTH is identical open and closed and
-   the same words break in both drawings. The Edit control lives on the facts row now: anything in this row's flow
-   shortens the title, and a title that wraps one word earlier on the open card is the defect this row is here to
-   remove. */
+   so the row is given a negative right margin of exactly that difference. Same left edge, same right edge, the same
+   18px caret column, the same glyph slot and gap follow, so the title's AVAILABLE WIDTH is identical open and closed
+   and the same words break in both drawings. The four controls (row 1138) end this row now, which is why the row is
+   the only thing on the card that is allowed to sit beside the title: the group is a fixed 100px and the title button
+   keeps every other pixel. */
 #as-initiatives .init-card:not(.is-titlecard) .init-head { position: relative; margin-right: calc(var(--tab-s2) - var(--tab-s4) - 1px); }
-#as-initiatives .init-card:not(.is-titlecard) .init-head-btn { padding-right: 18px; }
+#as-initiatives .init-card:not(.is-titlecard) .init-head-btn { position: relative; padding-right: 18px; }
 #as-initiatives .init-card:not(.is-titlecard) .init-head-btn .init-caret { position: absolute; right: 0; top: 2px; margin-left: 0; padding-left: 0; }
 #as-initiatives .init-title {
   flex: 0 1 auto;
@@ -436,14 +436,16 @@
 #as-initiatives .init-status.is-idle { color: var(--tab-idle); border-color: var(--tab-idle-line); }
 #as-initiatives .init-caret { flex: 0 0 auto; width: 14px; color: var(--tab-ink-3); font-size: 9px; line-height: 1.4; text-align: center; }
 #as-initiatives .init-head-btn .init-caret { width: 12px; padding-top: 0; line-height: inherit; }
-/* A folded row's chevron is a disclosure column at the row's right edge, not the end of the title's last line: the
-   title box is as wide as the row, so a flowing chevron lands mid-row on a two-line title. */
-#as-initiatives .init-card.is-titlecard .init-head-btn { padding-right: 18px; }
-#as-initiatives .init-card.is-titlecard .init-caret { position: absolute; right: var(--tab-s2); top: calc(var(--init-row-top) + 2px); font-size: 11px; line-height: 1; }
+/* A folded row's chevron is a disclosure column just left of the controls, not the end of the title's last line: the
+   title box is as wide as the row, so a flowing chevron lands mid-row on a two-line title. It is anchored to the
+   BUTTON now (row 1138 put the four controls at the head's right edge), so the column travels with the title that
+   ends it instead of being pinned to the card's edge where the group now sits. */
+#as-initiatives .init-card.is-titlecard .init-head-btn { position: relative; padding-right: 18px; }
+#as-initiatives .init-card.is-titlecard .init-caret { position: absolute; right: 0; top: 2px; font-size: 11px; line-height: 1; }
 /* THE OPEN CARET IS A REAL GLYPH. A folded row ends its head with ▸ in the disclosure column; the open plate used to
    end with nothing at all, so the only evidence of the open state was the absence of the folded mark (and the test
-   could only assert "not ▸ at the end"). The plate's head now draws ▾ at its own right edge, just before Edit, so the
-   state has a mark as well as aria-expanded - and the gate asserts that mark, not its absence. */
+   could only assert "not ▸ at the end"). The plate's head now draws ▾ at its own right edge, just before the control
+   group, so the state has a mark as well as aria-expanded - and the gate asserts that mark, not its absence. */
 #as-initiatives .init-head-btn .init-caret.is-open { margin-left: auto; padding-left: 2px; font-size: 11px; line-height: 1.2; color: var(--tab-ink-3); }
 
 /* THE DESCRIPTION: body at a reading size, 68ch, and its fold re-measures because the line height is unitless. */
@@ -505,9 +507,9 @@
 #as-initiatives .init-chips .chip + .chip::before { content: "\00b7"; margin: 0 7px; color: var(--tab-ink-3); }
 #as-initiatives .init-chips .chip.is-zero { color: var(--tab-ink-3); border: 0; background: transparent; }
 #as-initiatives .init-chips .init-meta { flex: 0 0 auto; margin-left: auto; font-size: var(--tab-fs-meta); line-height: 1.5; color: var(--tab-ink-3); }
-/* EDIT RIDES THE FACTS ROW (row 295, ask 3): the name's row is the folded row's geometry and owes it every pixel of
-   the title's width, so the one control that used to sit beside the title moved here, at the row's right end. */
-#as-initiatives .init-chips .init-edit { margin-left: var(--tab-s2); }
+/* THE FACTS ROW CARRIES NO CARD CONTROL ANY MORE (row 1138): the four - edit, up, down, archive - moved to the
+   head's right edge (the `.init-acts` block below), so the row is the pin, the counts, the status, the tags and the
+   provenance, and the right end of the row belongs to the edited-ago hint again. */
 /* THE COUNTS STEP UP ON THE HOVER FILL. The row's hover raises the ground under the counts from --tab-row (#171c24)
    to --tab-hover (#1c2330), and ink-3 on that fill measures 4.50:1 - the AA floor and two steps below the preview
    beside it. Rest is left alone (ink-3 is the counts' own role); on hover the counts and the provenance take ink-2, so
@@ -747,33 +749,30 @@
 #as-initiatives .init-mini:hover { background: var(--tab-raised); border-color: var(--tab-line-strong); color: var(--tab-ink); }
 #as-initiatives .init-mini:active { transform: none; background: var(--tab-sunken); color: var(--tab-ink); }
 #as-initiatives .init-mini[disabled] { opacity: .55; cursor: not-allowed; }
-/* ---- THE ORDER ARROWS (row 297, answer 1) -------------------------------------------------------- */
-/* ONE PAIR ON EVERY ACTIVE CARD, drawn on every card at every position and DISABLED at the ends rather than
-   omitted: an arrow that disappears at the top would change the card's height as it moved, which is the jump the
-   reader asked to be spared. The pair rides the front of the facts row - the one row drawn open AND folded - and
-   never the title's row, whose width is the title's own (row 295, ask 3). The press saves at once, so the control
-   carries no "apply" state of its own. */
-#as-initiatives .init-order { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 2px; margin-right: var(--tab-s2); }
-#as-initiatives .init-arrow {
-  width: 22px;
-  min-width: 22px;
-  height: var(--tab-control);
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--tab-line);
-  border-radius: var(--tab-r2);
-  background: transparent;
-  color: var(--tab-ink-2);
-  font-family: var(--tab-font-ui);
-  font-size: 9px;
-  line-height: 1;
-  cursor: pointer;
+/* ---- THE CARD'S FOUR CONTROLS (row 1138) --------------------------------------------------------- */
+/* ONE GROUP AT THE HEAD'S RIGHT EDGE: edit, up, down, archive, as symbols, on every card open or folded. The reader
+   circled the old arrangement (an arrow pair at the front of the facts row, the words Edit and Archive at its end) and
+   asked for the wave rows' language instead: public/core/waves-lane.js draws the same pencil and the same two chevrons,
+   and public/assistant.js borrows them so the two surfaces cannot drift into two icon languages. `flex: 0 0 auto` is
+   what keeps the promise the title needs: the group never shrinks, the title button (flex: 1 1 auto, min-width: 0)
+   takes the free width, and the group therefore costs the title ONE fixed number of pixels instead of eating into it
+   at every pane. The 22px button is the wave row's own control, not a larger one, because every pixel here is a pixel
+   of title. Up and Down are DISABLED at the ends rather than missing, so a card keeps its height as it moves up and
+   down the list, and a pinned card disables both. Every press is one write, so the group carries no "apply" state. */
+#as-initiatives .init-acts { display: inline-flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 6px; }
+#as-initiatives .init-acts .init-mini { display: inline-flex; align-items: center; justify-content: center; width: 22px; min-width: 22px; height: 22px; padding: 0; }
+#as-initiatives .init-acts .init-mini .wave-icon { display: block; width: 13px; height: 13px; }
+#as-initiatives .init-acts .init-mini[disabled] { opacity: .4; }
+/* THE NARROW PANE GIVES THE TITLE ITS WIDTH BACK (row 1138, measured). At the default 480px rail the group is 118px
+   of a 463px card, and the fixture's longest title needs a third line the 2-line clamp then hides - the exact defect
+   row 295 removed, at the pane a reader who never touches the dock actually reads. So below 560px of pane the head
+   WRAPS and the group takes the top line on its own, right-justified: the symbols are still the card's top-right, the
+   title still starts at the same edge on the line below in both drawings, and it keeps every pixel it has today.
+   `order: -1` moves the group's PAINT above the title and leaves the DOM - and so the tab order - alone. */
+@container (max-width: 559px) {
+  #as-initiatives .init-head { flex-wrap: wrap; row-gap: var(--tab-s1); }
+  #as-initiatives .init-acts { order: -1; width: 100%; justify-content: flex-end; }
 }
-#as-initiatives .init-arrow:hover { background: var(--tab-raised); border-color: var(--tab-line-strong); color: var(--tab-ink); }
-#as-initiatives .init-arrow:active { transform: none; background: var(--tab-sunken); color: var(--tab-ink); }
-#as-initiatives .init-arrow[disabled] { opacity: .4; cursor: not-allowed; }
 /* ---- THE VIEW SWITCH AND THE ARCHIVED SEARCH (row 297, answer 2) --------------------------------- */
 /* Two lists, one tab. The switch sits under the toolbar and above the store line, so it reads as the tab's frame
    rather than as one of the reader's verbs; the search takes the rest of the row and is drawn only in the archived
