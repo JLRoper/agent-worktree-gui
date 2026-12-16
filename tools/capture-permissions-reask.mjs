@@ -1,7 +1,7 @@
 // tools/capture-permissions-reask.mjs - the rendered proof for the permissions popup's expired row and its landing.
 //
 //   node tools/capture-permissions-reask.mjs
-//   node tools/capture-permissions-reask.mjs --out C:/ProjectDevelopment/agent-worktree-gui/.shots/permissions-reask
+//   node tools/capture-permissions-reask.mjs --out <dir>      (a directory, absolute or relative to the cwd)
 //
 // WHAT IT PHOTOGRAPHS, on a seeded SANDBOX panel (never the live board):
 //   expired-row-reask.png  the popup with two EXPIRED requests: the first names a thread this board no longer holds,
@@ -15,6 +15,7 @@
 // the popup draws what the route answers rather than a fixture invented in the page. The run asserts what it shot:
 // the button's text, the absence of a second one after a re-ask record, the banner's own sentence, no page errors.
 // It writes no state back: nothing is pressed that answers or re-asks anything.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -27,8 +28,17 @@ const opt = (name, dflt) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
 };
 // The PRIMARY clone's .shots, not this worktree's: the tree is removed once its PR reads MERGED and a deliverable
-// inside it would die with the directory.
-const OUT = path.resolve(opt("--out", "C:/ProjectDevelopment/agent-worktree-gui/.shots/permissions-reask"));
+// inside it would die with the directory. The clone is derived from the shared git dir, so the source names no
+// machine path and the tool works from any worktree of this repo.
+const primary = (() => {
+  try {
+    const common = execFileSync("git", ["rev-parse", "--git-common-dir"], { encoding: "utf8" }).trim();
+    return path.dirname(path.resolve(process.cwd(), common));
+  } catch {
+    return process.cwd();
+  }
+})();
+const OUT = path.resolve(opt("--out", path.join(primary, ".shots", "permissions-reask")));
 const KEEP = argv.includes("--keep");
 
 let failures = 0;

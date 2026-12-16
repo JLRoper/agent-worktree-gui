@@ -604,7 +604,7 @@ function landingPage({ turns = [], row = null, card = false } = {}) {
   const opened = [];
   const revealed = [];
   const convs = turns.length ? [{ thread: "thread-1", turns }] : [];
-  const rows = new Map(row ? [["proj::C:/tree-1", row]] : []);
+  const rows = new Map(row ? [["proj::worktrees/tree-1", row]] : []);
   const jobNode = card ? fakeEl() : null;
   const context = vm.createContext({
     console,
@@ -655,9 +655,9 @@ globalThis.__ph = {
 }
 
 test("an expired press lands on the agent and the turn when this board still holds them", () => {
-  const row = { project: "proj", path: "C:/tree-1", agentThread: "thread-1", branch: "branch-1" };
+  const row = { project: "proj", path: "worktrees/tree-1", agentThread: "thread-1", branch: "branch-1" };
   const { page, shown, opened, revealed } = landingPage({ turns: [{ id: "turn-1" }], row, card: true });
-  page.setEntries([{ seq: 1, status: "expired", thread: "thread-1", jobId: "turn-1", command: "git push origin branch-1", project: "proj", treePath: "C:/tree-1" }]);
+  page.setEntries([{ seq: 1, status: "expired", thread: "thread-1", jobId: "turn-1", command: "git push origin branch-1", project: "proj", treePath: "worktrees/tree-1" }]);
   assert.equal(page.openRow(1), true, "the press reached a landing");
   assert.equal(opened.length, 1, "the project's worktree row was opened");
   assert.equal(revealed.length, 1, "the turn the request belongs to was revealed");
@@ -667,7 +667,7 @@ test("an expired press lands on the agent and the turn when this board still hol
 test("an expired press says so in a banner when the board no longer holds the turn", () => {
   const { page, shown, opened } = landingPage({ turns: [], row: null, card: false });
   const command = "git push origin branch-1";
-  page.setEntries([{ seq: 1, status: "expired", thread: "thread-1", jobId: "turn-1", command, project: "proj", treePath: "C:/tree-1" }]);
+  page.setEntries([{ seq: 1, status: "expired", thread: "thread-1", jobId: "turn-1", command, project: "proj", treePath: "worktrees/tree-1" }]);
   assert.equal(page.openRow(1), true, "the press must not return false in silence");
   assert.equal(opened.length, 0, "there was no row to open");
   assert.equal(shown.length, 1, "the reader was told");
@@ -677,9 +677,9 @@ test("an expired press says so in a banner when the board no longer holds the tu
 });
 
 test("a record with no thread gets its own sentence, and still opens the tree it names", () => {
-  const row = { project: "proj", path: "C:/tree-1", branch: "branch-1" };
+  const row = { project: "proj", path: "worktrees/tree-1", branch: "branch-1" };
   const { page, shown, opened } = landingPage({ turns: [], row, card: false });
-  page.setEntries([{ seq: 1, status: "expired", thread: null, command: "git push origin branch-1", project: "proj", tree: "branch-1", treePath: "C:/tree-1" }]);
+  page.setEntries([{ seq: 1, status: "expired", thread: null, command: "git push origin branch-1", project: "proj", tree: "branch-1", treePath: "worktrees/tree-1" }]);
   assert.equal(page.openRow(1), true);
   assert.equal(opened.length, 1, "the tree the record names is opened instead of nothing");
   assert.equal(shown.length, 1);
