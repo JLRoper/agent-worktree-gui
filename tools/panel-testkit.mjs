@@ -1,7 +1,7 @@
 // Boots the real server.js against a throwaway config, so a test can assert what a route does
 // rather than what its source says. No dependencies: child_process + fetch are both built in.
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
@@ -28,9 +28,45 @@ export const GIT_TEST_ID = [
   "commit.gpgsign=false",
 ];
 
+// ---- A FIXTURE REPO'S GIT IS A GIT NOBODY CONFIGURED ----------------------------------------------
+//
+// The host this suite runs on carries a GLOBAL ignore file - `core.excludesFile`, and git's own default
+// `$XDG_CONFIG_HOME/git/ignore` when that key is unset - holding `reports/`, `reviews/`, `jlr/` and `*.secret.*` for
+// EVERY repository on the machine. A throwaway repo inherits all of it, so `git add -A` inside a fixture silently
+// stages nothing under a `reports/` directory: test/assistant-queue.test.js asserted a reason naming
+// `docs/reports/answer.html`, a file its own fixture could never commit, and test/pipeline-fanout.test.js's lane
+// commits died with "nothing to commit" for the same reason. Neither was a code defect; both read the host's ignore
+// file as if it were the panel's behaviour.
+//
+// MEASURED, and it is why this is `-c core.excludesFile` and not an empty GIT_CONFIG_GLOBAL: pointing
+// GIT_CONFIG_GLOBAL at an empty file with GIT_CONFIG_NOSYSTEM=1 STILL ignores `docs/reports/answer.html` on this
+// host, because with core.excludesFile unset git falls back to its own XDG default, which is the same file. Naming an
+// empty excludes file is the one setting that closes both doors, and it is the least invasive: the host's identity,
+// autocrlf and system config stay exactly as the machine has them, so a fixture still measures the git installed here
+// rather than a git stripped of everything.
+//
+// `-c` reaches more than the one command: git hands command-line config to its children through
+// GIT_CONFIG_PARAMETERS, so a hook, or the git a `worktree add` starts, sees the same empty excludes file.
+const FIXTURE_GIT_HOME = path.join(os.tmpdir(), "wag-fixture-git");
+let fixtureExcludesPath = null;
+
+/** The empty excludes file a fixture's git is pointed at. Created on first use, then reused for the whole process. */
+export function fixtureExcludes() {
+  if (fixtureExcludesPath) return fixtureExcludesPath;
+  mkdirSync(FIXTURE_GIT_HOME, { recursive: true });
+  const file = path.join(FIXTURE_GIT_HOME, "empty-excludes");
+  if (!existsSync(file)) writeFileSync(file, "", "utf8");
+  return (fixtureExcludesPath = file);
+}
+
+// The argv a fixture's OWN git helper carries, in the same place GIT_TEST_ID goes: ahead of the subcommand. A test
+// that spawns git itself gets the same isolation the helper below has, instead of a second copy of this reasoning.
+export const fixtureGitArgs = () => ["-c", `core.excludesFile=${fixtureExcludes()}`];
+
 // One synchronous git helper for test and verify fixtures. Accepts either `git(cwd, ["status"])` or
 // `git(cwd, "status")` and supplies a non-interactive environment plus commit identity flags so a
 // throwaway repo does not need three `git config` subprocesses before its first commit.
+// It supplies the empty excludes file above too, so no host ignore rule reaches a fixture repository.
 //
 // IT DOES NOT DATE THE COMMIT FOR YOU. A commit made at seed time is a wall clock the panel reads into the same
 // `lastEdit` as the file mtimes (lib/scan.js), so a fixture that must repeat itself passes GIT_AUTHOR_DATE and
@@ -47,7 +83,7 @@ export function git(cwd, ...rest) {
       env = { ...GIT_TEST_ENV, ...(rest[1].env || rest[1]) };
     }
   }
-  return execFileSync("git", ["-C", cwd, ...GIT_TEST_ID, ...args], {
+  return execFileSync("git", ["-C", cwd, ...GIT_TEST_ID, ...fixtureGitArgs(), ...args], {
     encoding: "utf8",
     env,
     windowsHide: true,
@@ -216,6 +252,14 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
       GIT_TERMINAL_PROMPT: "0",
       GCM_INTERACTIVE: "never",
       GIT_ASKPASS: "echo",
+      // THE SANDBOX'S GIT IS A FIXTURE'S GIT TOO. The panel runs git itself - a report's untracked half is
+      // `git status --porcelain` in routes/reports.js - so an empty excludes file only on the KIT's own calls would
+      // leave the panel reading this host's global ignore, and a fixture that writes an untracked report would
+      // measure the host's rule instead of the route. GIT_CONFIG_COUNT goes on the CHILD's environment only, never
+      // exported into this process, so the developer's own git in the same run is untouched.
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "core.excludesFile",
+      GIT_CONFIG_VALUE_0: fixtureExcludes(),
       // The write token comes from the environment and nowhere else: loadConfig() ignores a "token" key
       // in config.json (loudly), so a sandbox that needs one sets PANEL_TOKEN for the child instead.
       ...(token ? { PANEL_TOKEN: token } : {}),

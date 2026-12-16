@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { fixtureGitArgs } from "../tools/panel-testkit.mjs";
 import { BUNDLE_FAULTS, parseBundle } from "../lib/pipeline-bundle.js";
 import { AGGREGATE_FAULTS, aggregateBranches, parseMergeTree, preflightMerge } from "../lib/pipeline-aggregate.js";
 import {
@@ -130,7 +131,7 @@ test("a graph this version cannot run flat is refused BY NAME, and the row runs 
 
 // ---- the aggregate ----------------------------------------------------------------------------------------------
 const sh = (args, cwd) =>
-  execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
+  execFileSync("git", [...fixtureGitArgs(), ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
 
 function repo(t) {
   const dir = mkdtempSync(path.join(tmpdir(), "wag-fanout-"));

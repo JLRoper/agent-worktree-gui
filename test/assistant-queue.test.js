@@ -48,6 +48,7 @@ import {
   settleTasks,
   writeQueueFile,
 } from "../lib/assistant/queue.js";
+import { fixtureGitArgs } from "../tools/panel-testkit.mjs";
 
 const at = (iso) => new Date(iso);
 const TREE = "C:/ProjectDevelopment/Menu/.worktrees/put-the-project-name-5efc0d";
@@ -798,7 +799,7 @@ test("the sweep closes a research row through the real landed.js read, with no r
   const tree = path.join(dir, "tree");
   mkdirSync(tree);
   const git = (...args) => {
-    const r = spawnSync("git", ["-C", tree, ...args], { encoding: "utf8" });
+    const r = spawnSync("git", ["-C", tree, ...fixtureGitArgs(), ...args], { encoding: "utf8" });
     if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr || r.stdout}`);
     return String(r.stdout || "").trim();
   };
@@ -812,9 +813,26 @@ test("the sweep closes a research row through the real landed.js read, with no r
   writeFileSync(path.join(tree, "answer.md"), "the answer\n", "utf8");
   mkdirSync(path.join(tree, "docs", "reports"), { recursive: true });
   writeFileSync(path.join(tree, "docs", "reports", "answer.html"), "<p>the answer</p>\n", "utf8");
+  // ...AND TWO NAMES THIS HOST'S GLOBAL IGNORE WOULD DROP, so the commit below is hermetic rather than lucky. The
+  // host's ignore file carries `reviews/` and `*.secret.*` beside `reports/`; neither of these is a note extension,
+  // so neither can move which file the reason at the end names.
+  mkdirSync(path.join(tree, "reviews"), { recursive: true });
+  writeFileSync(path.join(tree, "reviews", "plan.json"), "{}\n", "utf8");
+  writeFileSync(path.join(tree, "card.secret.json"), "{}\n", "utf8");
   git("add", "-A");
   git("commit", "-q", "-m", "the answer");
   const sha = git("rev-parse", "HEAD");
+  // THE ISOLATION, PROVED: all five names are in the commit, and no ignore rule reaches this repo. Without
+  // `fixtureGitArgs()` a bare `git add -A` stages only `answer.md` here, and the assertion at the end of this test
+  // would name a report the commit never carried.
+  const committed = git("ls-tree", "-r", "--name-only", "HEAD").split("\n").filter(Boolean).sort();
+  assert.deepEqual(
+    committed,
+    ["README.md", "answer.md", "card.secret.json", "docs/reports/answer.html", "reviews/plan.json"],
+    "the fixture commits every name this host's global ignore would drop",
+  );
+  const ignored = spawnSync("git", ["-C", tree, ...fixtureGitArgs(), "check-ignore", "-v", "docs/reports/answer.html", "reviews/plan.json", "card.secret.json"], { encoding: "utf8" });
+  assert.equal(ignored.status, 1, `no ignore rule reaches the fixture (check-ignore named: ${ignored.stdout.trim() || "nothing"})`);
 
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
@@ -836,6 +854,40 @@ test("the sweep closes a research row through the real landed.js read, with no r
   assert.equal(view.reason, `local commit only (research) ${sha} - note docs/reports/answer.html`, "the reason names the sha and the note the commit wrote");
   const onDisk = JSON.parse(readFileSync(path.join(dir, "assistants", "assistant-1", "queue.json"), "utf8"));
   assert.equal(onDisk.tasks[0].state, "done", "the file agrees with the view");
+});
+
+// ---- the null test for the isolation ---------------------------------------------------------------------
+test("the fixture's isolation is load-bearing: the git this host installs ignores the same names", async (t) => {
+  // WHY THIS IS A SECOND TEST. The one above proves the fixture's commit is REAL. This one proves the REASON that
+  // needed a helper call at all - the assertion that would catch `fixtureGitArgs` being imported and then not wired
+  // - by reading the same three names with the git this machine installs, nothing configured on top. A host that
+  // carries no such rule says so in a diagnostic instead of passing the negative half silently.
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-ignore-null-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const repo = path.join(dir, "repo");
+  mkdirSync(path.join(repo, "docs", "reports"), { recursive: true });
+  mkdirSync(path.join(repo, "reviews"), { recursive: true });
+  writeFileSync(path.join(repo, "docs", "reports", "answer.html"), "<p>the answer</p>\n", "utf8");
+  writeFileSync(path.join(repo, "reviews", "plan.json"), "{}\n", "utf8");
+  writeFileSync(path.join(repo, "card.secret.json"), "{}\n", "utf8");
+  const NAMES = ["docs/reports/answer.html", "reviews/plan.json", "card.secret.json"];
+  const identity = ["-c", "user.name=ignore null", "-c", "user.email=ignore@example.invalid"];
+  // The HOST's git: whatever GIT_CONFIG_* a runner exported is stripped, so this is the git a reader gets in a plain
+  // shell on this machine - which is the git the fixture used to get, and the reason the assertion above was red.
+  const bare = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_CONFIG_/.test(k) && k !== "XDG_CONFIG_HOME"));
+  const hostGit = (...args) => spawnSync("git", ["-C", repo, ...identity, ...args], { encoding: "utf8", env: bare });
+  assert.equal(hostGit("init", "-q", "-b", "main").status, 0, "the null fixture repo initialises");
+  // The fixture's own reading of the same repo: nothing is ignored, whatever the host says.
+  const fixtureIgnored = spawnSync("git", ["-C", repo, ...fixtureGitArgs(), "check-ignore", "-v", ...NAMES], { encoding: "utf8" });
+  assert.equal(fixtureIgnored.status, 1, `the fixture's git names no rule (it named: ${fixtureIgnored.stdout.trim() || "nothing"})`);
+  const hostIgnored = hostGit("check-ignore", "-v", ...NAMES);
+  if (hostIgnored.status !== 0) {
+    t.diagnostic("this host's git ignores none of the three names, so there is no host rule to isolate; the fixture assertion above still holds");
+    return;
+  }
+  assert.match(hostIgnored.stdout, /reports\//, `the host's own git ignores the report: ${hostIgnored.stdout.trim()}`);
+  assert.match(hostIgnored.stdout, /reviews\//, "and the review folder");
+  assert.match(hostIgnored.stdout, /secret/, "and the name carrying .secret.");
 });
 
 test("settleTasks leaves a live thread, a thread-less task and a parked task alone", () => {
