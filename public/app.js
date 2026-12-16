@@ -2144,11 +2144,12 @@ function turnCallCount(turn) {
   return `${list}${cap !== null && cap > 0 && list >= cap ? "+" : ""} calls`;
 }
 
-// WHAT THE TURN HEAD SAYS ABOUT SIZE: the context the turn ADDED, then one parenthesis carrying the session size the
-// turn ENDED at and the tool calls it made: " . +5.48k (312k tok, 27 calls)".
+// WHAT THE TURN HEAD SAYS ABOUT SIZE: the session size the turn ENDED at, then the context the turn ADDED, then one
+// parenthesis carrying the tool calls it made: " . 312k tok +5.48k (27 calls)".
 //
-// The parenthesis is the reader's own ask (queue row 1121): the model's window used to ride here as "/1.05M", which
-// says how big the ceiling is and nothing about the turn that was run. `contextGrowth.last` is the prompt of the
+// The SIZE comes first (queue row 1126, the reader's own ask on a screenshot): "187k tok +2.97k (4 calls)" reads the
+// way he says the figure out loud - the session as it stood, then what this turn put on top of it. The parenthesis
+// carries ONLY the count now, and the two token figures stand on their own. `contextGrowth.last` is the prompt of the
 // turn's LAST model call - the session as it stood when the turn finished - and it is the turn's OWN recorded figure,
 // NEVER a live read of the running session: a live read would put today's size on every row of the transcript, which
 // is the one thing the reader said he did not want. A turn with no recorded closing size draws no size (and no empty
@@ -2156,19 +2157,19 @@ function turnCallCount(turn) {
 function turnTokens(turn) {
   const delta = tokenFigure(turn?.contextGrowth?.delta);
   if (delta === null) return "";
-  const inside = [];
   const ended = tokenFigure(turn?.contextGrowth?.last);
-  if (ended !== null && ended > 0) inside.push(`${fmtTok(ended)} tok`);
+  // The size is its own word, then the signed delta, then the count alone in the parenthesis - in that order, so the
+  // space that joins them lives in `size` and is drawn only when a size is there.
+  const size = ended !== null && ended > 0 ? `${fmtTok(ended)} tok ` : "";
   const calls = turnCallCount(turn);
-  if (calls) inside.push(calls);
-  return ` \u00b7 ${signedTok(delta)}${inside.length ? ` (${inside.join(", ")})` : ""}`;
+  return ` \u00b7 ${size}${signedTok(delta)}${calls ? ` (${calls})` : ""}`;
 }
 
 // Everything the head no longer draws, on its hover: the growth in words (its window, the first and last prompt, the
 // call count) and then the throughput the arrows used to carry - input read, output written, and the sum of every
-// call's prompt. Every figure is in full, because the head rounds to three. The head's parenthesis is NAMED here too
-// (queue row 1121): what its size is (this turn's own closing session, not today's) and what its count counts (tool
-// calls, not the model calls the span sentence already names).
+// call's prompt. Every figure is in full, because the head rounds to three. The head's figures are NAMED here in the
+// order it draws them (queue rows 1121 and 1126): first what its size is (this turn's own closing session, not
+// today's), then what its parenthesis counts (tool calls, not the model calls the span sentence already names).
 function turnTokensTitle(turn) {
   const group = (n) => Math.round(n).toLocaleString("en-US");
   const growth = turn?.contextGrowth || null;
@@ -2188,11 +2189,11 @@ function turnTokensTitle(turn) {
         : `${group(calls)} model calls, first prompt ${group(first)} tokens, last ${group(last)}`;
     const endsAt =
       last !== null && last > 0
-        ? `the head's parenthesis says ${group(last)} tokens - the session size THIS turn ended at, from this turn's own record and not a live read of the session as it stands today`
+        ? `the head opens with ${group(last)} tokens - the session size THIS turn ended at, before the ${delta < 0 ? "fall" : "growth"} it added - from this turn's own record and not a live read of the session as it stands today`
         : "";
     const toolCalls = turnCallCount(turn);
     const made = toolCalls
-      ? `${toolCalls.replace(/ calls$/, "")} tool calls made in this turn - not the model calls the span names, because one model call can run several tools`
+      ? `the head's parenthesis counts ${toolCalls.replace(/ calls$/, "")} tool calls made in this turn - not the model calls the span names, because one model call can run several tools`
       : "";
     parts.push(
       [`context ${delta < 0 ? "fell" : "grew"} ${group(Math.abs(delta))} tokens this turn (${span})` +
