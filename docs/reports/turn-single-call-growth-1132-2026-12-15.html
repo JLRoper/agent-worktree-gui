@@ -29,9 +29,9 @@ pre { background:#0b0f15; border:1px solid #1c2532; border-radius:6px; padding:1
 <h1>A one-model-call turn's +delta is drawn as its whole prompt, so turn 20 reads "315k tok +315k" when the session grew about 5k</h1>
 <p class="meta">queue row 1132, assistant-3, project agent-worktree-gui<br>
 branch 20261215_2219_ASSISTANT-3_oneModelCallTurnSDeltaDrawnWholePromptSo, cut from origin/main 91d5753c (2.27.5)<br>
-measured 2026-12-15; the code before is 91d5753c, the code after is this branch at 2.27.6<br>
+measured 2026-12-15; the code before is 91d5753c, the code after is this branch at 2.27.9, rebased onto origin/main a1a5a517 (2.27.8)<br>
 evidence: the shipped <code>contextGrowth</code> and the shipped <code>turnHead</code> / <code>turnTokens</code>, run on both sides<br>
-script: <span class="mono">C:/Users/roper/AppData/Local/Temp/wag/6a637a79/before-after.mjs</span> (throwaway, not committed)</p>
+harness: a throwaway script the run wrote outside the tree, driving each build's own functions over one record</p>
 
 <h2>The defect, in one row</h2>
 <p>A single model call has no span <em>inside</em> its turn. The old arithmetic finished with
@@ -106,7 +106,9 @@ node --test test/turn-header-tokens.test.js
   10 tests, 10 pass
 
 npm run test:changed
-  see the run recorded at the landing: 165 files, exit 0
+  the changed set is 165 files, because lib/jobs.js is imported almost everywhere; the run
+  passed 18 minutes without finishing and was cancelled under the row's 20 minute cap, so
+  this page claims no result from it
 
 npm run verify:row-chips
   101 checks, 0 failed</pre>
