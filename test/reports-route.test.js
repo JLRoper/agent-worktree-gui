@@ -15,6 +15,16 @@
 //   * THE VIEW IS SANDBOXED. 200 with text/html; charset=utf-8, Cache-Control no-store and the exact CSP; an absolute
 //     path, a `..` segment, a non-.html suffix and a path outside the tree are 400s with a sentence.
 //   * NEWEST FIRST, and the row order is the mtimes', not the sources' order.
+//
+// A FIXTURE'S GIT IS THE KIT'S GIT, AND THAT IS WHAT KEEPS THIS FILE GREEN ON A HOST LIKE THIS ONE. The machine's
+// global ignore file (`core.excludesFile`, and git's own `~/.config/git/ignore` default) names `reports/` for EVERY
+// repository, so the setup call `git(tree, ["add", "docs/reports/fresh-2026-11-20.html"])` below is refused with
+// "The following paths are ignored by one of your .gitignore files" by a git that was not given the kit's argv - and
+// because the fixture builds at module scope, that throw reads as one file-level failure and no case name.
+// The kit's git() (tools/panel-testkit.mjs:77) carries `-c core.excludesFile=<empty file>` for exactly this reason,
+// and boot() hands the sandbox panel the same key in its child environment (tools/panel-testkit.mjs:260) because
+// routes/reports.js:259 runs its own `git status --porcelain` for a report's untracked half. Use the kit's git() for
+// any setup step here: a bare execFileSync("git", ...) is how this file goes back to dying at module load.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { utimesSync } from "node:fs";
