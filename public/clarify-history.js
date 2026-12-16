@@ -1123,7 +1123,32 @@ async function clarifyHistoryAnswer(seq, value) {
     // `paintQuestionFlight` already greys every copy the console is drawing.
     const out = await answerRunQuestion(body.id, body.answer, body.requestId, null);
     const verdict = A.verdict(out);
-    if (!verdict.ok) return refuse(verdict.text);
+    if (!verdict.ok) {
+      // THE WAIT IS OVER, NOT THE PRESS. An expired card is closed here in the same paint the turn's copy is closed
+      // by: a refusal sentence under live buttons would be the second answerable copy this row exists to stop. Every
+      // other refusal keeps its card, exactly as before.
+      if (verdict.expired) {
+        const i = clarifyHist.entries.findIndex((e) => Number(e.seq) === at);
+        if (i >= 0) {
+          clarifyHist.entries[i] = {
+            ...clarifyHist.entries[i],
+            state: "closed",
+            status: "closed",
+            closedWhy: "timed out",
+            closedAt: new Date().toISOString(),
+          };
+        }
+        if (A.idOf(entry)) {
+          try {
+            clarifyCardsAnswered(A.idOf(entry));
+          } catch {
+            /* the next poll moves the count */
+          }
+        }
+        return false;
+      }
+      return refuse(verdict.text);
+    }
     // A route that says ok without echoing the answer (an older build) still gets a receipt: the value that was sent,
     // joined the way the store joins a multi-select answer.
     if (!verdict.answer) verdict.answer = Array.isArray(sent) ? sent.join(" · ") : String(sent);

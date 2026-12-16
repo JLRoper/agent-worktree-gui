@@ -109,7 +109,7 @@ window.WMApp.turns = {
 // module that would rather reach it than a page global.
 window.WMApp.settings = {
   applyFixedCollapse, applyRootCollapse, applyRootFilter, applyProjectCollapse,
-  applyApprovalAnswered, applyQLook, applyQuestionAnswered,
+  applyApprovalAnswered, applyQLook, applyQuestionAnswered, applyQuestionClosed,
   applyPreviousTurnPlan, applyPrevTurnMode,
   applyApprovalsFold, applyRemoteWrites, applyPendingFocus, applyRowRank,
   applyProjectHue, applyFlashTime,
@@ -2802,7 +2802,19 @@ async function answerRunQuestion(turnId, answer, requestId, box) {
     });
     const out = await res.json().catch(() => ({}));
     if (!res.ok || !out.ok) {
-      const text = out.error || `could not answer (HTTP ${res.status})`;
+      // WHAT THE REFUSAL MEANS, not what the gateway called it. public/core/clarify-answer-card.js `verdict` turns the
+      // route's reply into words and knows the one refusal that ends the wait (`expired`); the popup reads the same
+      // function, so the two surfaces cannot disagree about the same body.
+      const V = typeof wtClarifyAnswerCard !== "undefined" && wtClarifyAnswerCard ? wtClarifyAnswerCard : null;
+      const v = V && typeof V.verdict === "function" ? V.verdict(out) : null;
+      const text = v ? v.text : out.error || `could not answer (HTTP ${res.status})`;
+      if (v && v.expired) {
+        // THE WAIT IS OVER: close every copy of the card here and now, as an answer does. Leaving it drawn with the
+        // sentence under it is the second press the reader was able to make on a question nobody is waiting for.
+        forgetQuestionScratch(turnId);
+        applyQuestionClosed(turnId, requestId, "timed out");
+        return { ...out, ok: false, expired: true, code: v.code, error: text };
+      }
       paintQuestionFlight(turnId, requestId, "error", text);
       if (!questionCardsFor(turnId, requestId).size && card) showBanner(`answer: ${text}`);
       return { ...out, ok: false, error: text };

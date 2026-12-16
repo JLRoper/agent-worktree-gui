@@ -192,6 +192,44 @@ function applyQuestionAnswered(turnId, requestId, answer) {
   }
 }
 
+// THE WAIT IS OVER AND NOTHING WAS SENT: the gateway answered the press with `approval_not_pending`, so the card has
+// to stop being answerable in the same paint, not at the next snapshot. The job records are closed HERE (the same
+// shape lib/jobs.js `closeQuestion` writes) and every surface is redrawn, so the box becomes the closed trace with the
+// question, its choices and the reason instead of staying a live card with a red protocol word under it.
+function applyQuestionClosed(turnId, requestId, why = "timed out") {
+  const rid = String(requestId || "").trim();
+  const threads = new Set();
+  for (const j of state.jobs.values()) {
+    const q = j.question;
+    const same = rid ? q && String(q.requestId || "") === rid : j.id === turnId;
+    if (!same) continue;
+    j.questionDone = {
+      ...(j.questionDone || {}),
+      key: q.key || null,
+      requestId: q.requestId || rid || null,
+      jobId: String(j.id || "") || null,
+      thread: j.thread || null,
+      answer: "",
+      closed: true,
+      why: String(why || "timed out"),
+      at: new Date().toISOString(),
+      question: String(q.question || ""),
+      questionChars: Math.max(0, Number(q.questionChars) || String(q.question || "").length),
+      questionCut: Math.max(0, Number(q.questionCut) || 0),
+      choices: (Array.isArray(q.choices) ? q.choices : []).map(String),
+      askedAt: q.at || null,
+    };
+    j.question = null;
+    threads.add(j.thread || j.id);
+  }
+  if (!threads.size && turnId) threads.add(turnId);
+  if (typeof clarifyCardsAnswered === "function") clarifyCardsAnswered(rid);
+  for (const thread of threads) {
+    renderConversation(thread);
+    if (assistantSessionFor(thread) && typeof window.__assistantRenderChat === "function") window.__assistantRenderChat(thread);
+  }
+}
+
 function applyPreviousTurnPlan(plan) {
   for (const op of plan) {
     // `undefined` is the plan's own "leave that flag alone": "leave as is" is one of the answers, so a mode must be
