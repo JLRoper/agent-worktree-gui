@@ -83,9 +83,14 @@ test("every declared harness is wired the way its own header says", async () => 
   const live = declared.filter((x) => x.state === "LIVE GATE");
   const frozen = declared.filter((x) => x.state === "FROZEN EVIDENCE");
 
-  // The two members this contract was written for, by name. A rename or a dropped header fails here rather than
-  // quietly turning a gate back into a rumour.
-  for (const name of ["tools/verify-action-harvest.mjs", "tools/verify-restart-line-harvest.mjs"]) {
+  // The members this contract was written for, by name. A rename or a dropped header fails here rather than
+  // quietly turning a gate back into a rumour - and it is the reason a red from this test cannot be cleared by
+  // deleting the offending `HARNESS:` line: the gate is named in package.json, the file and here, three places.
+  for (const name of [
+    "tools/verify-action-harvest.mjs",
+    "tools/verify-restart-line-harvest.mjs",
+    "tools/verify-clarify-expired-card.mjs",
+  ]) {
     assert.ok(
       live.some((x) => x.rel === name),
       `${name} must declare \`// HARNESS: LIVE GATE\` in its header — it is the live gate for a rule main still has to keep`,
