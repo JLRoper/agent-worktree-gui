@@ -343,20 +343,12 @@ function conversationHtml(conv) {
   const pageTurns = turns.slice(blocks.start, blocks.end);
   const pageIds = new Set(pageTurns.map((t) => t.id));
   const pinnedIds = new Set(pinned.map((t) => t.id));
-  const askFor = (t, copy = "") => questionPrompt(t, copy) + questionAnswered(t);
-  const away = turns.filter((t) => t.question && !t.questionDone && !pageIds.has(t.id) && !pinnedIds.has(t.id));
-  const awayHtml = away.length
-    ? `<div class="turn-question-away">${away
-        .map((t) => `<div class="tqa-head mono" title="this turn is on another page of this thread - the question is drawn here until it is answered">turn ${turnSeqOf(t)} of this thread · not on the page you are reading</div>${questionPrompt(t, "away")}`)
-        .join("")}</div>`
-    : "";
   // ---- the cards the STORE holds that no turn here draws -----------------------------------------------------------
   // ONE SOURCE, TWO SURFACES. The Clarify popup lists the persisted store; this card draws the job records. They can
   // disagree (a turn trimmed by a restart, a run that raised two prompts where the record keeps only the last, a
   // settle that left both `question` and `questionDone`), and the reader is then shown a waiting card with nowhere
-  // to answer it. Every card the store still holds for this thread which no turn above draws is drawn here, at the
-  // top of the console, keyed by the gateway's prompt id: live when the job is still parked on it, dead with the
-  // turn named when the turn it came from is gone. The list is the same one the popup counts (public/clarify-history.js
+  // to answer it. Every card the store still holds for this thread which no turn above draws is taken from here,
+  // keyed by the gateway's prompt id. The list is the same one the popup counts (public/clarify-history.js
   // `clarifyOpenCards`/`clarifyUnplacedCards`, fed by routes/clarify-history.js), so the two read one answer.
   const unplacedCards = (() => {
     if (typeof clarifyOpenCards !== "function" || !window.wtClarifyCards) return [];
@@ -364,22 +356,48 @@ function conversationHtml(conv) {
     const drawn = window.wtClarifyCards.drawnIds(turns);
     return held.filter((c) => !drawn.has(window.wtClarifyCards.idOf(c)));
   })();
-  const unplacedHtml = unplacedCards.length
-    ? `<div class="turn-question-unplaced">${unplacedCards
+  // WHERE each of those cards is drawn, by the turn its `jobId` names. A card whose turn is ON this board belongs
+  // in that turn, even when the page's own copy of the turn lost the ask: a job record restored from disk carries
+  // `questionDone` and not `question`, and a copy the page has not refreshed yet carries neither. Only a card whose
+  // turn is NOT on the board keeps the fallback box at the top, with the turn named as gone - the cases that box was
+  // built for. The reader's complaint (queue row 1122) is exactly the other case: a live ask drawn at the top of the
+  // console while its own turn sat three lines below with nothing in it.
+  const storePlace = (() => {
+    if (typeof window.wtClarifyCards?.byTurn !== "function") return { placed: new Map(), gone: unplacedCards };
+    return window.wtClarifyCards.byTurn(unplacedCards, turns);
+  })();
+  const storeAskFor = (t, copy = "") =>
+    (storePlace.placed.get(String(t.id)) || [])
+      .map((c) => {
+        // LIVENESS IS DECIDED ONCE, HERE, FROM THE CARD. The body is built by `storeCardTurn` from that one decision
+        // and the card's own fields; the job record is never spread over it, so a settled job cannot make a live
+        // card's body say "the turn ended (done)" under a live header.
+        const live = String(c.state || "") === "open";
+        const storeTurn = storeCardTurn(c, conv.thread, live);
+        return live ? questionPrompt(storeTurn, `${copy}@turn`) : questionEnded(storeTurn, `${copy}@turn`);
+      })
+      .join("");
+  const askFor = (t, copy = "") => questionPrompt(t, copy) + questionAnswered(t) + storeAskFor(t, copy);
+  const away = turns.filter(
+    (t) => !pageIds.has(t.id) && !pinnedIds.has(t.id) && ((t.question && !t.questionDone) || storePlace.placed.has(String(t.id))),
+  );
+  const awayHtml = away.length
+    ? `<div class="turn-question-away">${away
+        .map((t) => `<div class="tqa-head mono" title="this turn is on another page of this thread - the question is drawn here until it is answered">turn ${turnSeqOf(t)} of this thread · not on the page you are reading</div>${questionPrompt(t, "away")}${storeAskFor(t, "away")}`)
+        .join("")}</div>`
+    : "";
+  const unplacedHtml = storePlace.gone.length
+    ? `<div class="turn-question-unplaced">${storePlace.gone
         .map((c) => {
           const id = window.wtClarifyCards.idOf(c);
-          // The store read already resolved this card against the panel's job list: `open` means a turn the panel
-          // holds is parked on this prompt, even when THIS page's copy of that turn lost the question. That is why
-          // the box is drawn from the store and not from the page's record.
+          // No turn on this board holds this card: the turn that asked it was trimmed by a restart, or the reader's
+          // card was cleared and the job with it. That is the one case this box is for, and the sentence says so.
           const live = String(c.state || "") === "open";
           const label = window.wtClarifyCards.turnLabel(c, turns);
-          const why = live ? "this turn's own record does not draw this card, so it is drawn here"
+          const why = live ? "the turn that asked it is no longer on this board"
             : String(c.cardWhy || c.closedWhy || "the turn that asked it is no longer on this board");
           const asked = c.askedAt ? ` · asked ${relTime(c.askedAt)} ago` : "";
           const head = `${label}${asked} · ${why}`;
-          // LIVENESS IS DECIDED ONCE, ABOVE, FROM THE CARD. The body is built by `storeCardTurn` from that one
-          // decision and the card's own fields; the job record is never spread over it, so a settled job cannot
-          // make a live card's body say "the turn ended (done)" under a header that calls it drawn here.
           const storeTurn = storeCardTurn(c, conv.thread, live);
           const body = live ? questionPrompt(storeTurn, "@store") : questionEnded(storeTurn, "@store");
           return `<div class="tqu-head mono" title="${esc(head)}">${esc(head)}</div><div class="tqu-card" data-question-unplaced="${esc(id)}">${body}</div>`;

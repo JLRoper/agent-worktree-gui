@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A live clarify card is drawn inside its own turn - row assistant-3#1122</title>
+<style>
+  :root { --ink:#1d2129; --dim:#5a6472; --line:#d8dee7; --bg:#fbfcfe; --panel:#fff; --violet:#6d4bc7; --green:#1f7a4d; --red:#a4302a; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 40px 64px; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI",system-ui,sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size:25px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:18px; margin:34px 0 10px; padding-bottom:5px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:20px 0 6px; }
+  p, li { margin:8px 0; }
+  .sub { color:var(--dim); font-size:13.5px; }
+  code, .mono { font-family: Consolas,"Cascadia Mono",monospace; font-size:13px; }
+  code { background:#eef1f6; padding:1px 4px; border-radius:3px; }
+  table { width:100%; border-collapse:collapse; margin:12px 0 4px; background:var(--panel); font-size:13.5px; }
+  th, td { text-align:left; padding:7px 9px; border:1px solid var(--line); vertical-align:top; }
+  th { background:#f1f4f9; font-weight:600; }
+  .ok { color:var(--green); font-weight:600; }
+  .bad { color:var(--red); font-weight:600; }
+  pre { background:#0f1720; color:#dfe7f2; padding:12px 14px; border-radius:6px; overflow:auto; font-size:12.5px; line-height:1.45; }
+  .shot { width:100%; border:1px solid var(--line); border-radius:6px; display:block; margin:10px 0 4px; }
+  .cap { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  .note { border-left:4px solid var(--violet); background:#f5f2fd; padding:10px 14px; margin:14px 0; border-radius:0 6px 6px 0; }
+  .tag { display:inline-block; font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--violet); border:1px solid #cabcf0; border-radius:10px; padding:1px 8px; margin-right:6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A live clarify card is drawn inside its own turn, not in the box at the top of the console</h1>
+  <p class="sub">Queue row assistant-3#1122. Measured on agent-worktree-gui <strong>2.26.7</strong> (base commit <code>17b621c9</code>) and on the branch that carries the fix, landed as <strong>2.27.1</strong>, the release this page ships with. The records are the panel's own live state files
+    (<code>clarify-history.json</code>, <code>jobs.json</code>) and a sandbox panel driven over a stub Runs API. A later main is a new report, never an edit to this one.</p>
+
+  <h2>1. What the reader saw</h2>
+  <p>An agent's console drew the live clarify card in a box at the <strong>top</strong> of the card, under the head
+    <code>turn 3 of this thread &middot; asked 50s ago &middot; this turn's own record does not draw this card, so it is drawn here</code>,
+    while turn 3 sat a few lines below, running, with no question in it. The ask was answerable in the top box only.</p>
+  <p>The design has always been one card drawn once, by the turn that asked
+    (<code>public/board/conversation.js:335-352</code>). The top box is the fallback for a card that <em>no turn on the page draws</em>:
+    a turn trimmed by a restart, a run that raised two prompts where the record keeps only the last, a settle that left both
+    <code>question</code> and <code>questionDone</code> (<code>public/core/clarify-cards.js:47-71</code>). It was never meant to be the
+    place a live ask is answered.</p>
+
+  <h2>2. The two records, side by side</h2>
+  <p>The card the reader saw is a store row; the turn is a job record. Read from the live stores for that thread:</p>
+  <table>
+    <tr><th>field</th><th>store card (<code>clarify-history.json</code> seq 1045)</th><th>page turn object (<code>jobs.json</code> job <code>4c0ed47e</code>)</th></tr>
+    <tr><td>turn</td><td><code>jobId: 4c0ed47e</code></td><td><code>id: 4c0ed47e</code>, <code>status: done</code> after the run ended</td></tr>
+    <tr><td>question live on the page</td><td><code>state: open</code> in the window (asked 23:53:57)</td><td class="bad"><code>question: null</code></td></tr>
+    <tr><td>identity</td><td><code>requestId: 955df2892f</code>, <code>key: clarify:4c0ed47e:955df2892f</code></td><td><code>questionDone.key: clarify:4c0ed47e:955df2892f</code>, no <code>requestId</code> field</td></tr>
+    <tr><td>what answers</td><td><code>idOf() = 955df2892f</code></td><td><code>idOf() = 955df2892f</code> (parsed from the key)</td></tr>
+    <tr><td>answer</td><td>answered 23:54:46.848Z</td><td><code>questionDone.answer</code> at 23:54:46.848Z</td></tr>
+  </table>
+  <p class="note"><span class="tag">which cause</span> This is the row's <strong>cause 1</strong>, measured: <em>the page's turn object for a live turn is not the record that carries the ask</em>. It is not cause 2: the two identities are one value in two forms, and the fold matches them (measured below, and again by the case 6 test). The fold was answering correctly about the record it was given.</p>
+
+  <h2>3. The measurement, before and after</h2>
+  <p>A sandbox panel (<code>node server.js</code> on its own <code>PANEL_CONFIG</code>) over a stub <code>POST /v1/runs</code> + SSE Runs API.
+    A turn is started, then the stub publishes <code>clarify.request</code> with a prompt id. The real page is opened in headless Chromium at 1440x1000.
+    Two states are measured on the same page:</p>
+  <ul>
+    <li><strong>A</strong> - the live turn carries its ask (a fresh job frame).</li>
+    <li><strong>B</strong> - the same page with the page's copy of that turn stripped of the ask (<code>question: null</code>, <code>questionDone: null</code>), which is the state a restored job record and a not-yet-refreshed copy both have. This is the reader's state.</li>
+  </ul>
+  <table>
+    <tr><th>build</th><th>state</th><th>cards at the top</th><th>cards inside the turn</th><th>away block</th></tr>
+    <tr><td>2.26.7 (before)</td><td>A</td><td class="ok">0</td><td class="ok">1</td><td>0</td></tr>
+    <tr><td>2.26.7 (before)</td><td>B - the reader's state</td><td class="bad">1</td><td class="bad">0</td><td>0</td></tr>
+    <tr><td>branch (after)</td><td>A</td><td class="ok">0</td><td class="ok">1</td><td>0</td></tr>
+    <tr><td>branch (after)</td><td>B - the reader's state</td><td class="ok">0</td><td class="ok">1</td><td>0</td></tr>
+  </table>
+  <p>The before head in state B is the reader's sentence, word for word:
+    <code>turn 2 of this thread &middot; asked 6s ago &middot; this turn's own record does not draw this card, so it is drawn here</code>.
+    After the change the same state draws the card inside turn 2, with its options and <code>data-qrequest="p-1122-shot"</code>, and no head at the top.</p>
+  <img class="shot" src="clarify-live-card-in-turn-2.26.9.png" alt="The agent console with the live clarify card drawn inside turn 2">
+  <p class="cap">After: the live ask is inside turn 2, under the turn's own transcript, with its choices and its answer row. Nothing is drawn above the turns.</p>
+
+  <h2>4. The rule now</h2>
+  <p>The fold still decides whether a card is already drawn, by the gateway prompt id (<code>public/core/clarify-cards.js:60-71</code>,
+    <code>idOf</code> at <code>:24-31</code>). What is new is a second question, asked only of the cards the fold left unplaced:
+    <em>which turn does this card name?</em> <code>wtClarifyCards.byTurn(cards, turns)</code> (<code>public/core/clarify-cards.js:112-137</code>)
+    groups them by <code>jobId</code> and returns <code>{ placed, gone }</code>.</p>
+  <ul>
+    <li><strong>placed</strong> - the card's turn is on the thread. It is drawn in that turn's block (<code>public/board/conversation.js:369-382</code>),
+      in the pinned copy when the reader pinned the turn, or in the away block when the turn is on another page (<code>:384-387</code>).
+      The body is built from the card alone (<code>storeCardTurn</code>), so liveness stays the card's own fact.</li>
+    <li><strong>gone</strong> - no turn on the board holds it. That, and only that, is the top box (<code>:389-404</code>), and its sentence now
+      says so: <em>the turn that asked it is no longer on this board</em>.</li>
+  </ul>
+  <p>Placement never hides a card: a turn's own record wins first, by prompt id. And a card placed in its turn keeps the gateway
+    request id on every control, so answering it from there is the same POST as before.</p>
+
+  <h2>5. Tests</h2>
+  <p><code>test/clarify-card-in-turn.test.js</code> drives the shipped <code>byTurn</code>, <code>drawnIds</code>, <code>idOf</code>,
+    the shipped renderers sliced from <code>public/app.js</code> and the shipped store body sliced from <code>public/board/conversation.js</code>:</p>
+  <table>
+    <tr><th>case</th><th>what it pins</th></tr>
+    <tr><td>1</td><td>a live turn carrying its ask draws the card inside the turn, and nothing at the top</td></tr>
+    <tr><td>2</td><td>the reader's state: a live store card whose turn copied no ask is still drawn inside that turn, answerable</td></tr>
+    <tr><td>3</td><td>a card whose turn is gone gets the top box, and the old "drawn here" sentence is gone from the source</td></tr>
+    <tr><td>4</td><td>an answered question draws once, in its turn, even while the store row still says open</td></tr>
+    <tr><td>5</td><td>an off-page turn's live card is drawn in the away block, not the top box</td></tr>
+    <tr><td>6</td><td>placement matches by <code>jobId</code>; the fold matches the prompt id given as <code>requestId</code> or inside the key</td></tr>
+  </table>
+  <p>The earlier suite for the same block is unchanged and still green: <code>test/clarify-double-draw.test.js</code> (6 cases),
+    <code>test/clarify-cards.test.js</code>. <code>npm run test:changed</code> answers 224 passing tests across 22 files;
+    <code>npm run verify:row-chips</code> answers 101 checks, 0 failed.</p>
+
+  <h2>6. Found on the way, not fixed here</h2>
+  <ul>
+    <li><strong>A parked ask does not survive a panel restart.</strong> Measured on a sandbox panel: the ask is in <code>GET /api/jobs</code> as
+      <code>question</code> before the bounce; <code>lib/jobs/persist.js:133</code> writes <code>questionDone</code> and not <code>question</code>; after the
+      restart the restored job carries <code>question: null</code> and <code>questionDone: null</code>, and the boot reconcile closes the store row
+      (<code>outstanding: 0</code>). The run is then parked at the gateway with no card anywhere on the board. That is a separate defect and is filed as a
+      TODO on this row's list, not fixed in this change.</li>
+    <li><strong>The answer path still writes <code>questionDone</code> without a <code>requestId</code> field</strong>
+      (<code>lib/jobs.js:8512-8573</code>), while <code>closeQuestion</code> writes one (<code>lib/jobs.js:8455</code>). The fold reads it from the
+      key, which is why this is not a defect today, but one of the two writers should stop being different. Filed with the note above.</li>
+  </ul>
+
+  <h2>7. Line references</h2>
+  <table>
+    <tr><th>where</th><th>what it does</th></tr>
+    <tr><td><code>public/core/clarify-cards.js:24-31</code></td><td><code>idOf</code>: the prompt id as <code>requestId</code>, else the third segment of the key</td></tr>
+    <tr><td><code>public/core/clarify-cards.js:60-71</code></td><td><code>drawnIds</code>: which card ids a turn list already draws</td></tr>
+    <tr><td><code>public/core/clarify-cards.js:112-137</code></td><td><code>byTurn</code>: the turn each unplaced card belongs to, by <code>jobId</code></td></tr>
+    <tr><td><code>public/board/conversation.js:353-363</code></td><td>the cards the store holds that no turn draws</td></tr>
+    <tr><td><code>public/board/conversation.js:365-382</code></td><td>placement, and the store body drawn inside the turn</td></tr>
+    <tr><td><code>public/board/conversation.js:384-404</code></td><td>the away block, and the top box for cards whose turn is gone</td></tr>
+    <tr><td><code>lib/jobs/persist.js:133</code></td><td>the persisted record: <code>questionDone</code>, never <code>question</code></td></tr>
+    <tr><td><code>lib/jobs.js:8437-8491</code></td><td><code>closeQuestion</code>, which writes <code>requestId</code> onto the closed record</td></tr>
+    <tr><td><code>test/clarify-card-in-turn.test.js</code></td><td>the six cases above</td></tr>
+  </table>
+</main>
+</body>
+</html>

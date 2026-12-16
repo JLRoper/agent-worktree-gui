@@ -95,5 +95,41 @@
     return Boolean(id) && (Array.isArray(turns) ? turns : []).some((t) => String(t?.id || "") === id);
   }
 
-  root.wtClarifyCards = { idOf, openCards, drawnIds, unplaced, turnLabel, hasTurn };
+  /**
+   * WHERE EACH STORE CARD IS DRAWN, by the turn it names. The fold above answers "does a turn already draw this
+   * card"; this answers "which turn block does a card the fold left unplaced belong to".
+   *
+   * THE TURN IS NAMED BY jobId, not by the prompt id. Both records carry the asking turn's id (the store row writes
+   * it at the ask, `questionDone` keeps it), so a card whose turn is ON THE PAGE is placed in that turn even when the
+   * page's own copy of the turn lost the ask - a job record restored from disk carries `questionDone` and not
+   * `question` (lib/jobs/persist.js), and a copy the page has not refreshed yet carries neither. The fallback box at
+   * the top of the console was only ever for a card whose turn is NOT on the board: a turn trimmed by a restart, a
+   * turn the reader's card no longer holds. Drawing such a card in its own turn is what the reader asked for.
+   *
+   * Returns `{ placed, gone }`: `placed` is turnId -> the cards that turn draws, `gone` is every card no turn on the
+   * board holds (the top box, with the turn named as gone).
+   */
+  function byTurn(cards, turns) {
+    const onBoard = new Map();
+    for (const t of Array.isArray(turns) ? turns : []) {
+      const id = String(t?.id || "").trim();
+      if (id) onBoard.set(id, t);
+    }
+    const placed = new Map();
+    const gone = [];
+    for (const c of Array.isArray(cards) ? cards : []) {
+      if (!c || typeof c !== "object") continue;
+      const id = String(c.jobId || "").trim();
+      if (!id || !onBoard.has(id)) {
+        gone.push(c);
+        continue;
+      }
+      const list = placed.get(id) || [];
+      list.push(c);
+      placed.set(id, list);
+    }
+    return { placed, gone };
+  }
+
+  root.wtClarifyCards = { idOf, openCards, drawnIds, unplaced, turnLabel, hasTurn, byTurn };
 })(typeof window !== "undefined" ? window : globalThis);
