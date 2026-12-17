@@ -7,8 +7,8 @@
 //
 // What it proves (docs/steer-refusal.md §1.4, §2.2/§2.4):
 //
-//   parked    a turn parked on an approval draws its approval box and NO Steer control; Ctrl+Enter holds the text
-//             as a queued reply instead of spending a gateway request
+//   parked    a turn parked on an approval draws its approval box and NO Steer control; Ctrl+Enter is the newline
+//             row 934 gave a card with no Steer offered - it holds nothing and spends no gateway request
 //   second    answering a first approval and then receiving a SECOND request draws the second box — the stale
 //             `approvalDone` used to hide it — and the card still offers no Steer control
 //   past      the gateway's genuine 409 (`steer_not_accepted` on a run it still calls running) is HELD as a queued
@@ -400,9 +400,11 @@ async function drive(pw, stub) {
       await page.locator(boxSel(TH_PARK)).focus();
       await page.keyboard.press("Control+Enter");
       await page.waitForTimeout(400);
-      check("Ctrl+Enter held the text as a queued reply", await ghostCount(TH_PARK), 1);
+      // No Steer control is drawn for a parked run, so the chord is the newline row 934 gave it: it holds nothing,
+      // adds one line at the caret, and never spends a gateway request on a steer the route would refuse.
+      check("Ctrl+Enter on a card with no Steer control held nothing", await ghostCount(TH_PARK), 0);
+      ok("…it added one line at the caret instead", /\n$/.test(await boxText(TH_PARK)), JSON.stringify(await boxText(TH_PARK)));
       check("…and the parked run was never asked to steer", stub.steersFor(RUN_PARK).length, 0);
-      check("…the box is empty (held, not left to send twice)", await boxText(TH_PARK), "");
 
       // ── second: answering #1 must not hide #2 ────────────────────────────────────────────────────────
       console.log("\n== a second approval.request brings its box back ==");

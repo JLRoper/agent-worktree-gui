@@ -334,11 +334,12 @@ test("one steer press greys the box and the button before the gateway answers, a
   assert.match(page.warn.textContent, /^steer refused — /);
 });
 
-test("a steer from Enter greys the same pair, and an accepted steer keeps it greyed and wipes the box", async () => {
+test("a steer from the chord greys the same pair, and an accepted steer keeps it greyed and wipes the box", async () => {
   const thread = "wtgui-steer-press-2";
   const press = steerPage(thread, { text: "come left ten degrees" });
   const { page, run } = press;
-  // The Enter path's own call: the box is the element that was pressed, and the live turn is already in hand.
+  // The chord's own call (steerFromBox passes the box as `pressed`): the box is the element that was pressed, and
+  // the live turn is already in hand.
   const going = run.steerTurn(thread, "run_steer", page.box.text, page.box);
   assert.equal(page.box.classList.contains("steer-pending"), true, "the box greys from Enter as it does from the button");
   assert.equal(page.btn.disabled, true, "…and the button beside it greys with it");
@@ -359,8 +360,13 @@ test("both press paths hand the element that was pressed to the turn", () => {
     /await steerFromBox\(steerBtn\.closest\("\.job"\)\?\.dataset\.thread \|\| "", steerBtn\.dataset\.steer, steerBtn\);/,
   );
   assert.match(src, /await steerTurn\(thread, running\.id, text, box\);/);
-  // Row 934 moved the composer's Ctrl+Enter off the steer: the box handler accepts a newline, and no keystroke
-  // posts a steer on its own.
+  // Row 1165 put the chord back on the button's own path: Ctrl/Cmd+Enter with a Steer offered IS that press, from
+  // the box, and the box is what steerTurn greys before its POST is dispatched.
+  assert.match(src, /const chord = e\.key === "Enter" && \(e\.ctrlKey \|\| e\.metaKey\);/);
+  assert.match(src, /if \(chord && !steerOfferedFor\(box\)\) \{/, "the chord asks the card's own predicate for the fallback");
+  assert.match(src, /void steerFromBox\(box\.dataset\.reply, null, box\);/, "and the steer is the same call the button makes");
+  // One steer body and one route: the chord adds no request of its own.
+  assert.equal((src.match(/\/api\/jobs\/steer/g) || []).length, 1, "one steer route, in steerTurn");
+  // The newline is still the press it kept: Shift+Enter, and Ctrl/Cmd+Enter with no steer offered.
   assert.match(src, /acceptReplyNewline\(box\);/);
-  assert.ok(!/void steerFromBox\(box\.dataset\.reply/.test(src), "the box no longer steers from a keystroke");
 });
