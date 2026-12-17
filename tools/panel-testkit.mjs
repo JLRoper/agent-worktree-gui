@@ -7,6 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pidAlive, processInfo, stopPid, waitForPidGone } from "../lib/port-holder.js";
 import { LIVE_AGE_MS, freezeSeedTimes, readFixtureClock, writeFixtureClock } from "./fixture-clock.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -148,6 +149,60 @@ export function freePort() {
       srv.close(() => resolve(port));
     });
   });
+}
+
+// Kill the processes a sandbox panel left behind, not just the direct child `startPanel()` spawned. A panel that
+// restarted itself (lib/panel-restart.cjs) hands the sandbox to a detached supervisor whose pid is the owner in
+// `logs/.server-log-lock/owner`, and whose current child is named by `logs/server.pid`. Stopping only the original
+// child leaves that supervisor respawning replacements forever: on 2026-12-17, panel-restart.test.js's cleanup did
+// exactly that and 15 abandoned supervisor+server pairs held 1.2 GB. The lock owner (a supervisor) is stopped first
+// with its tree, so it cannot revive the child, then the pid-file child if it is still alive. Both are proven by
+// their command line (the sandbox path, or `server.js`) before anything is signalled.
+const normPath = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
+async function sandboxProcessProof(pid, dir) {
+  if (!pidAlive(pid)) return false;
+  try {
+    const info = await processInfo(pid);
+    const command = normPath(info.command);
+    if (!command) return false;
+    if (command.includes(normPath(dir))) return true;
+    return /(^|[/\s"'=])server\.js(\s|"|'|$)/.test(command);
+  } catch {
+    return false;
+  }
+}
+
+export async function stopSandboxPanelProcesses(dir) {
+  const logs = path.join(dir, "logs");
+  const pidIn = (rel) => {
+    try {
+      const n = Number(String(readFileSync(path.join(logs, rel), "utf8")).trim());
+      return Number.isInteger(n) && n > 0 ? n : 0;
+    } catch {
+      return 0;
+    }
+  };
+  const targets = [];
+  for (const pid of [pidIn(".server-log-lock/owner"), pidIn("server.pid")]) {
+    if (!pid || targets.includes(pid)) continue;
+    if (await sandboxProcessProof(pid, dir)) targets.push(pid);
+  }
+  for (const pid of targets) {
+    try {
+      await stopPid(pid);
+    } catch {
+      /* already gone */
+    }
+  }
+  for (const pid of targets) {
+    try {
+      await waitForPidGone(pid, { timeoutMs: 5000, stepMs: 50 });
+    } catch {
+      /* best effort: the dir removal below retries */
+    }
+  }
+  return targets;
 }
 
 // A panel with no projects, no gateway key and its own HERMES_HOME: it can answer HTTP but
@@ -337,6 +392,7 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
       child.stdin?.destroy();
       child.stdout?.destroy();
       child.stderr?.destroy();
+      await stopSandboxPanelProcesses(dir);
       if (!keep) await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     },
   };

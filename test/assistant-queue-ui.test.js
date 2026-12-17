@@ -292,6 +292,32 @@ test("a two-thread row gives each line its own run and state, and the run id to 
   assert.match(html, /class="as-task-state is-running"[^>]*>running</, "the row badge is still driven by the live run");
 });
 
+test("the card a person presses names the thread its run is on, and a done row the attempt it finished", () => {
+  const { queueTaskHtml } = build();
+  // A RUNNING row whose newest link is a cancelled duplicate: the body's press must open the live attempt, not the
+  // duplicate. `runThread` is the store's answer, and it wins over "the last thread in the list" (queue row 1189).
+  const running = queueTaskHtml(
+    "assistant-1",
+    { id: 42, title: "open the live one", state: "running", files: [], threads: ["T-live", "T-duplicate"], runId: "run_live", runThread: "T-live", runBy: "run", runStatus: "running" },
+    jobs([
+      ["T-live", { id: "run_live", runId: "run_live", status: "running" }],
+      ["T-duplicate", { id: "run_cancelled", runId: "run_cancelled", status: "cancelled" }],
+    ]),
+  );
+  assert.ok(running.includes('data-as-qthread="T-live"'), "the body opens the thread the row's run is on");
+  // A DONE row has no run to read: it keeps the newest attempt, which is the one that finished - and a record whose
+  // legacy `thread` is the last entry (the field names the current attempt now) draws the same answer.
+  const done = queueTaskHtml(
+    "assistant-1",
+    { id: 43, title: "finished", state: "done", files: [], thread: "T-second", threads: ["T-dead", "T-second"] },
+    jobs([]),
+  );
+  assert.ok(done.includes('data-as-qthread="T-second"'), "a done row opens the attempt that finished");
+  // A record written before `threads` existed still draws its one agent, from the legacy field.
+  const legacy = queueTaskHtml("assistant-1", { id: 44, title: "old record", state: "queued", files: [], thread: "T-only" }, jobs([]));
+  assert.ok(legacy.includes('data-as-qthread="T-only"'), "a one-thread record still draws from `thread`");
+});
+
 test("a payload with no runThread places the row's run by the job that carries its id", () => {
   const { queueTaskHtml } = build();
   // A page served before `runThread` existed: the store's record for the row's run is what says which line it is on.

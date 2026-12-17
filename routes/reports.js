@@ -288,6 +288,12 @@ function branchOfTask(task) {
  */
 async function listReports({ task, tree, roots, deliverables, log }) {
   const thread = String(task?.thread || "").trim();
+  // EVERY THREAD THE ROW HAS CARRIED, not only the legacy field. `thread` names the attempt the row is on NOW (queue
+  // row 1189), and a report an earlier attempt delivered is still this row's report: the deliverables join tests the
+  // whole list, so a re-issued row neither loses the first attempt's report nor misses the live one's.
+  const threads = new Set(
+    [thread, ...(Array.isArray(task?.threads) ? task.threads : [])].map((t) => String(t || "").trim()).filter(Boolean),
+  );
   const rows = [];
   const seen = new Set();
   const skipped = [];
@@ -302,7 +308,7 @@ async function listReports({ task, tree, roots, deliverables, log }) {
     }
     for (const entry of Array.isArray(listed?.entries) ? listed.entries : []) {
       if (!entry || entry.kind === "link") continue;
-      const sameThread = thread && String(entry.thread || "").trim() === thread;
+      const sameThread = threads.size > 0 && threads.has(String(entry.thread || "").trim());
       const sameRun = task?.runId && entry.jobId && String(entry.jobId) === String(task.runId);
       if (!sameThread && !sameRun) continue;
       if (!REPORT_SUFFIX.test(String(entry.target || ""))) continue;

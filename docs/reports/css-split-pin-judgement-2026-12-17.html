@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The css split pin's four losses and six additions, judged - 2026-12-17 (row 1187)</title>
+<style>
+  body { background:#0f1216; color:#d7dde5; font:14px/1.55 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1080px; }
+  h1 { font-size:21px; margin:0 0 4px; letter-spacing:.01em; }
+  h2 { font-size:15px; margin:30px 0 8px; color:#9fb3c8; text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
+  .lede { color:#9aa7b4; margin:0 0 18px; }
+  .verdict { border-left:3px solid #4d8ff0; background:#151b22; padding:12px 16px; margin:18px 0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13px; }
+  th,td { text-align:left; padding:6px 10px; border-bottom:1px solid #232c36; vertical-align:top; }
+  th { color:#8fa2b5; font-weight:600; }
+  td.n { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code { background:#1a222b; padding:1px 5px; border-radius:4px; font-size:12.5px; color:#cfd8e3; }
+  .good { color:#63c58a; } .bad { color:#e2856f; } .dim { color:#8b98a6; }
+  ul { margin:6px 0 6px 20px; } li { margin:3px 0; }
+  .rule { font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#c9d4e0; }
+  .foot { margin-top:30px; color:#78848f; font-size:12px; border-top:1px solid #232c36; padding-top:12px; }
+</style>
+</head>
+<body>
+<h1>The css split pin's four losses and six additions, judged</h1>
+<p class="lede">Row 1187, measured 2026-12-17 on <code>origin/main</code> at <code>8deaa2bc</code>, version <code>3.4.0</code>.
+The file is <code>tools/css-split-pin.txt</code>; the gate is <code>tools/verify-css-split.mjs</code> HALF A. The question:
+row 1175's re-pin folded in a drift of 4 pin lines gone and 6 present that the pin did not hold. Were any of the four a lost
+gate, and what does each of the six belong to?</p>
+
+<div class="verdict">
+  <b>No rule was lost by accident, so nothing is restored.</b> All four losses and all six additions are one landing's intended
+  rework: <code>b888c6ba</code> (row 1172) moved the row's rename button and worktree padlock into the actions strip, edited
+  four <code>board-table.css</code> rules in place and added two. Every one of the four selectors is still in that sheet with its
+  new declaration block, and each change is named in the commit's own message. What failed was the re-pin: <code>b888c6ba</code>
+  changed a pinned sheet and did not run <code>--pin</code>, so main's pin read <b>4 lost / 6 added</b> for the 14 commits until
+  row 1175 folded it in. A seventh addition, <code>.as-qpane .as-qrefresh</code>, landed from <code>8d214cc0</code> (row 1174)
+  before the row-1175 rebase; it is judged here too, and it is why the re-pin added one more line than the brief names.
+  <b>Re-pin result: no content change.</b> <code>--pin</code> on the tip writes the same 3,624 rules the committed file already
+  holds, and <code>test/css-split-pin.test.js</code> passes 5 of 5. The gate's PIN half passes at the tip. Its ORIGIN half is red
+  on six different rules <code>3a777700</code> (row 1138) deleted; that finding is named below and is not absorbed into this row's pin.
+</div>
+
+<h2>1. The reading, and the brief checked against the tree</h2>
+<p>The brief's numbers are exactly right for the landing that moved the rules. They stop being the whole count four hours later,
+when a later main commit added one more rule the branch's pin had not seen. Each checkpoint below is the gate's own
+<code>parsePin</code>, <code>measureSheetSet</code> and <code>comparePin</code> run against a <code>git show</code> export of that
+revision's <code>public/</code> sheets and its pin, not a quoted line.</p>
+<table>
+  <tr><th>revision</th><th>what it is</th><th>pin rules</th><th>sheet rules</th><th>pin delta</th></tr>
+  <tr><td class="n"><code>b888c6ba^</code></td><td>main just before row 1172</td><td class="n">3,616</td><td class="n">3,616</td><td class="good">0 lost, 0 added</td></tr>
+  <tr><td class="n"><code>b888c6ba</code></td><td>row 1172 lands, pin untouched</td><td class="n">3,616</td><td class="n">3,618</td><td class="bad">4 lost, 6 added (the brief's numbers)</td></tr>
+  <tr><td class="n"><code>8d214cc0</code></td><td>row 1174 adds <code>.as-qrefresh</code></td><td class="n">3,616</td><td class="n">3,619</td><td class="bad">4 lost, 7 added</td></tr>
+  <tr><td class="n"><code>07cb4fc7</code></td><td>row 1175's feature commit, pin hand-updated</td><td class="n">3,623</td><td class="n">3,624</td><td class="bad">0 lost, 1 added</td></tr>
+  <tr><td class="n"><code>87f189cd</code></td><td>row 1175's re-pin</td><td class="n">3,624</td><td class="n">3,624</td><td class="good">0 lost, 0 added</td></tr>
+  <tr><td class="n"><code>8deaa2bc</code></td><td>today's <code>origin/main</code></td><td class="n">3,624</td><td class="n">3,624</td><td class="good">0 lost, 0 added</td></tr>
+</table>
+<p class="dim">The 4 + 6 is the landing at <code>b888c6ba</code> itself. The seventh addition is not a second defect: it is
+<code>8d214cc0</code>'s single queue rule, which landed at 09:42, between the branch's cut and its rebase. Row 1175's message
+quotes the cut's reading, "main was already 4 lost / 6 added before this branch", and the re-pin's own commit then added the
+seventh line. The brief repeats the cut's count, so this page quotes both: 6 at the landing, 7 at the base the pin was measured on.</p>
+
+<h2>2. The four losses, judged one by one</h2>
+<p>"Lost" in the pin's arithmetic means a rule key the pin held that the sheet no longer holds. It does not by itself mean the
+selector went. Each of the four is an edited rule: the old key is gone and a new key with the same selector is one of the six
+additions. The commit that moved all four is <code>b888c6ba</code>, and its message describes each change.</p>
+<table>
+  <tr><th>#</th><th>rule the pin lost</th><th>moved by</th><th>where the selector is today</th><th>verdict</th></tr>
+  <tr>
+    <td class="n">L1</td>
+    <td class="rule">.btn-row-rename:hover { background:#232b3a; border-color:var(--line); color:var(--fg); opacity:1 }</td>
+    <td><code>b888c6ba</code><br><span class="dim">row 1172</span></td>
+    <td><code>board-table.css:781</code>, hover border now <code>#3b4757</code></td>
+    <td class="good">Intended. The button is a strip control now; its hover ink matches the strip's other buttons (<code>.btn-artifacts:hover</code> at <code>board-table.css:693</code>). Selector kept, one declaration changed.</td>
+  </tr>
+  <tr>
+    <td class="n">L2</td>
+    <td class="rule">.btn-row-rename { border:1px solid transparent; background:none; padding:0 4px; margin-left:2px; vertical-align:1px; ... }</td>
+    <td><code>b888c6ba</code><br><span class="dim">row 1172</span></td>
+    <td><code>board-table.css:770-780</code>, bordered strip box, <code>padding:0 5px</code>, <code>margin-right:3px</code></td>
+    <td class="good">Intended. The pencil left the name line and joined the actions strip, so it takes that strip's border, glyph size and lead. <code>vertical-align</code> was a name-line baseline fix and is not needed in a table cell of buttons.</td>
+  </tr>
+  <tr>
+    <td class="n">L3</td>
+    <td class="rule">.row-actions { width:74px; text-align:center; white-space:nowrap }</td>
+    <td><code>b888c6ba</code><br><span class="dim">row 1172</span></td>
+    <td><code>board-table.css:698</code>, <code>width:136px</code>; the chart's column floor is <code>public/charts.js:347-352</code>, <code>min:136</code></td>
+    <td class="good">Intended. Five controls in the strip, measured at 134px of content by <code>tools/verify-worktree-row-actions.mjs</code>, plus the cell's insets, is 136. The old 74 was the three-control strip.</td>
+  </tr>
+  <tr>
+    <td class="n">L4</td>
+    <td class="rule">td.name .btn-row-agent, td.name .btn-row-rename, td.name .sig { flex:none }</td>
+    <td><code>b888c6ba</code><br><span class="dim">row 1172</span></td>
+    <td><code>board-table.css:2052</code>, the list is <code>td.name .btn-row-agent, td.name .sig</code></td>
+    <td class="good">Intended. The rename button is no longer a child of <code>td.name</code>; <code>public/board/project-row.js:961</code> renders it inside <code>td.row-actions</code>. A flex rule for an element that left the cell would be dead text.</td>
+  </tr>
+</table>
+<p>None of the four is a lost gate: a selector still exists in the sheet, so no styled element lost its rule. What went missing was
+the pin's account of the edits, not the styling.</p>
+
+<h2>3. The six additions, judged one by one</h2>
+<p>Four of the six are the new keys of L1 to L4; two are new rules for the padlock that moved with the pencil. All six are in
+<code>board-table.css</code>, the sheet that owns the worktree row. Their placement is the sheet's own: the lock rules sit directly
+after the branch lock's base rule at <code>board-table.css:827</code>, and the <code>td.row-actions</code> scope is what keeps the
+branch cell's padlock on its own numbers.</p>
+<table>
+  <tr><th>#</th><th>rule the pin gained</th><th>moved by</th><th>where it is</th><th>verdict</th></tr>
+  <tr><td class="n">A1</td><td class="rule">.row-actions { width:136px; ... }</td><td><code>b888c6ba</code></td><td><code>board-table.css:698</code></td><td class="good">Intended; the replacement of L3.</td></tr>
+  <tr><td class="n">A2</td><td class="rule">.btn-row-rename { border:1px solid var(--line); background:#15181e; ... }</td><td><code>b888c6ba</code></td><td><code>board-table.css:770-780</code></td><td class="good">Intended; the replacement of L2.</td></tr>
+  <tr><td class="n">A3</td><td class="rule">.btn-row-rename:hover { border-color:#3b4757; ... }</td><td><code>b888c6ba</code></td><td><code>board-table.css:781</code></td><td class="good">Intended; the replacement of L1.</td></tr>
+  <tr><td class="n">A4</td><td class="rule">td.row-actions .btn-row-lock { border:1px solid var(--line); background:#15181e; font:10px/1.5 ... }</td><td><code>b888c6ba</code></td><td><code>board-table.css:853-864</code></td><td class="good">Intended new rule; the tree lock is rendered in <code>td.row-actions</code> (<code>project-row.js:961</code>), and the <code>td.row-actions</code> scope leaves the branch lock at <code>project-row.js:943</code> on its own base rule at <code>board-table.css:827</code>.</td></tr>
+  <tr><td class="n">A5</td><td class="rule">td.row-actions .btn-row-lock.is-locked { opacity:1; filter:none }</td><td><code>b888c6ba</code></td><td><code>board-table.css:865</code></td><td class="good">Intended new rule; the locked state of the moved padlock, scoped the same way.</td></tr>
+  <tr><td class="n">A6</td><td class="rule">td.name .btn-row-agent, td.name .sig { flex:none }</td><td><code>b888c6ba</code></td><td><code>board-table.css:2052</code></td><td class="good">Intended; the replacement of L4, narrowed to the two controls still in the name cell.</td></tr>
+</table>
+
+<h2>4. The seventh addition, outside the brief's six</h2>
+<table>
+  <tr><th>rule</th><th>moved by</th><th>where it is</th><th>verdict</th></tr>
+  <tr>
+    <td class="rule">.as-qpane .as-qrefresh { flex:none; font-size:10px; ... opacity:.9 }</td>
+    <td><code>8d214cc0</code><br><span class="dim">row 1174, PR #1303</span></td>
+    <td><code>queue.css:25</code>; drawn by <code>public/board/queue-detail.js:667</code> while a cached list is refreshed</td>
+    <td class="good">Intended. It is the queue pane's own "refreshing" chip, in the sheet that owns that pane. It landed after the row-1175 branch was cut and before its rebase, so the branch's first pin update missed it; <code>87f189cd</code> measured it and pinned it. Correctly placed, nothing to restore.</td>
+  </tr>
+</table>
+
+<h2>5. What the file holds today, and the re-pin</h2>
+<p>The header at <code>tools/css-split-pin.txt:5</code> reads <code>sheets 21, rules 3624, split sheets 19, split rules 3533</code>,
+and the gate's page line says the same. Running <code>node tools/verify-css-split.mjs --pin</code> on this tip writes the same
+3,624 rules: the blob's id is <code>edd31d01</code> before and after, and <code>git diff</code> is empty (the tool writes LF into a
+worktree that holds the file as CRLF; the content is identical and the CRLF checkout was restored). So there is no re-pin to land:
+row 1175's <code>87f189cd</code> already is the measured pin, and this row's judgement confirms it rather than changing it.
+<code>test/css-split-pin.test.js</code> passes 5 of 5, including the byte-for-byte case that refuses a hand-edited pin.</p>
+
+<h2>6. The gate's other half, named and not absorbed</h2>
+<p><code>node tools/verify-css-split.mjs --stream</code> at <code>8deaa2bc</code> prints <span class="good">PASS</span> for the pin
+and <span class="bad">FAIL</span> for the origin claim. The six origin losses are not the four above and not this pin's:
+<code>3a777700</code> (row 1138, "the four card controls move into the card's head") deleted them from
+<code>public/initiatives.css</code> and recorded no removal allowance in <code>tools/verify-css-split.mjs</code>:</p>
+<ul>
+  <li><code>#as-initiatives .init-chips .init-edit</code></li>
+  <li><code>#as-initiatives .init-order</code></li>
+  <li><code>#as-initiatives .init-arrow</code></li>
+  <li><code>#as-initiatives .init-arrow:hover</code></li>
+  <li><code>#as-initiatives .init-arrow:active</code></li>
+  <li><code>#as-initiatives .init-arrow[disabled]</code></li>
+</ul>
+<p>The run's own arithmetic names the gap: <code>3283 - 20 moved - 37 removed + 247 borrowed + 443 added = 3916 selector entries,
+the 3910 the sheets hold</code>. The difference is those six. The same run reads the same way on the base this row was cut from, so
+the red predates the row; a pin row does not quietly turn another landing's deletion into an accepted removal. It needs its own
+accounting row, one allowance per rule with <code>by: 3a777700</code>.</p>
+
+<h2>7. Why main was red for fourteen commits</h2>
+<p><code>b888c6ba</code> landed at 04:39 on 2026-12-17 and the next commit that touched the pin is row 1175's own
+<code>07cb4fc7</code>; <code>db49e4d7</code>, the base row 1175 was cut from, is at 09:43. In that window
+<code>git rev-list --count b888c6ba..07cb4fc7^</code> is 14 commits and <code>git log b888c6ba..07cb4fc7^ -- tools/css-split-pin.txt</code>
+is empty. The pin half of the gate was therefore red on main for those 14 commits. The gate did its job at the first commit; the
+landing that changed the sheet did not run the tool that would have told it so. Row 1175 measured the drift and pinned it, which
+made the pin true but left the four-and-six question unanswered until this page.</p>
+
+<h2>8. Reproduce each number</h2>
+<ul>
+  <li>The pin half at the tip: <code>node tools/verify-css-split.mjs --stream</code> (PASS on the pin, 0 lost / 0 added).</li>
+  <li>The pin's own tests: <code>node --test test/css-split-pin.test.js</code> (5 pass).</li>
+  <li>The 4 + 6 at the landing: export <code>b888c6ba^</code>'s <code>public/</code> and pin, then <code>b888c6ba</code>'s, and compare
+      with the gate's <code>parsePin</code>, <code>measureSheetSet</code> and <code>comparePin</code>; the delta is 4 lost, 6 added.</li>
+  <li>The seventh: <code>git log -S 'as-qrefresh' -- public/queue.css</code> names <code>8d214cc0</code>; <code>git show 8d214cc0 -- public/queue.css</code> is the one rule.</li>
+  <li>The moves: <code>git show b888c6ba -- public/board-table.css public/board/project-row.js public/charts.js</code>.</li>
+</ul>
+
+<p class="foot">Row 1187, report of the css pin judgement. Base <code>origin/main</code> <code>8deaa2bc</code>, version 3.4.0.
+Measured in the row's own worktree; the numbers above are the gate's own exports, not a transcription of its capped print, which
+shows only the first eight pin entries and the first five origin losses.</p>
+</body>
+</html>

@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import panelLog from "../lib/panel-log.cjs";
-import { freePort } from "../tools/panel-testkit.mjs";
+import { freePort, stopSandboxPanelProcesses } from "../tools/panel-testkit.mjs";
 
 const { RotatingPanelLog, acquire, launchSupervisor, validatePaths, readPid, MAX_BYTES } = panelLog;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -188,7 +188,10 @@ test("Windows background launcher preserves existing logs and writes the listeni
   assert.equal(code, 0, output);
   const pid = Number(readFileSync(path.join(logs, "server.pid"), "utf8"));
   const owner = Number(readFileSync(path.join(logs, ".server-log-lock", "owner"), "utf8"));
-  t.after(() => { try { process.kill(pid); } catch {} });
+  t.after(async () => {
+    await stopSandboxPanelProcesses(dir);
+    try { process.kill(pid); } catch {}
+  });
   assert.match(output, new RegExp(`started PID ${pid}\\b`));
   await waitFor(() => names(logs).some((n) => readFileSync(path.join(logs, n), "utf8").includes("previous stderr")));
   assert.match(contents(logs), /previous stdout/);

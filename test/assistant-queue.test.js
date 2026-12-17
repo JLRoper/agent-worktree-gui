@@ -1161,9 +1161,10 @@ test("an old queue file that knows only `thread` reads as a one-agent record", (
   const old = pickTask({ id: 1, title: "from before threads[]", state: "running", thread: "T-old" });
   assert.deepEqual(old.threads, ["T-old"]);
   assert.equal(old.thread, "T-old");
-  // …and the other direction: a hand-edited file with a list and no legacy field still yields both.
+  // …and the other direction: a hand-edited file with a list and no legacy field still yields both, the legacy field
+  // naming the CURRENT attempt - the last one - because that is what a reader that knows only `thread` must be handed.
   const hand = pickTask({ id: 2, title: "list only", threads: ["T-a", "T-b"] });
-  assert.equal(hand.thread, "T-a");
+  assert.equal(hand.thread, "T-b");
   assert.deepEqual(hand.threads, ["T-a", "T-b"]);
 });
 
@@ -1171,12 +1172,14 @@ test("a second run APPENDS its thread: the first agent stays on the record, and 
   const { tasks } = addTask([], { title: "carried twice", thread: "T1" });
   const second = editTask(tasks, 1, { thread: "T2" });
   assert.deepEqual(second.task.threads, ["T1", "T2"], "both agents are on the record");
-  assert.equal(second.task.thread, "T1", "the legacy field keeps the FIRST agent");
+  assert.equal(second.task.thread, "T2", "the legacy field follows the current agent (row 1189)");
   assert.equal(currentThread(second.task), "T2", "the current run is the newest agent");
   const again = editTask(second.tasks, 1, { thread: "T2" });
   assert.deepEqual(again.task.threads, ["T1", "T2"], "re-setting the same thread does not grow the list");
+  assert.equal(again.task.thread, "T2", "and the field does not move back");
   const blank = editTask(again.tasks, 1, { thread: "  " });
   assert.deepEqual(blank.task.threads, ["T1", "T2"], "an empty edit cannot un-happen a run");
+  assert.equal(blank.task.thread, "T2", "nor move the field off the current agent");
 });
 
 // The cap is a cap on HISTORY, never on the run carrying the row. A 24-stage pipeline starts 24 workers on one row,
@@ -1187,15 +1190,16 @@ test("the threads cap keeps the newest run: `currentThread` is the last agent, n
   const many = Array.from({ length: 24 }, (_, i) => `loop-${i + 1}`);
   const task = pickTask({ id: 1, title: "24 stages", state: "running", thread: many[0], threads: many });
   assert.equal(task.threads.length, 20, "the list is still capped");
-  assert.equal(task.thread, "loop-1", "the legacy first entry stays first");
+  assert.equal(task.thread, "loop-24", "the legacy field names the run carrying the row, not the first one");
   assert.equal(currentThread(task), "loop-24", "the run carrying the row is the LAST one recorded");
   assert.equal(task.threads.at(-1), "loop-24");
+  assert.equal(task.threads[0], "loop-1", "the first entry - the thread the row was cut on - stays first");
   assert.equal(task.threads.includes("loop-2"), false, "the oldest of the later entries is the one the cap drops");
   // A row already at the cap still takes the next run, and keeps naming it.
   const linked = linkTaskRun([task], 1, { thread: "loop-25" });
   assert.equal(currentThread(linked.task), "loop-25");
   assert.equal(linked.task.threads.length, 20);
-  assert.equal(linked.task.thread, "loop-1", "the legacy field never moves");
+  assert.equal(linked.task.thread, "loop-25", "the legacy field follows the newest link");
 });
 
 test("a task with two agents is live while its CURRENT run is, even with the first one long gone", () => {
@@ -1229,6 +1233,56 @@ test("the settle follows the current agent, not the first one", () => {
   assert.equal(kept.changed.length, 0);
 });
 
+// ---- the legacy field names the attempt the row is on, not the first one that ran (queue row 1189) ----------
+// MEASURED on row #1184: it carried `state: running`, `runId: 91b77253` and `threads: [fa6bb2, ae0a49]`. `fa6bb2` was
+// the attempt that died in the gateway outage and `ae0a49` the live re-issue, but the legacy `thread` field read
+// `fa6bb2` - and a manager reading that one field concluded the row was still carrying the dead attempt. The digest
+// and the pane were right because they read `threads` + `runId`; every reader of the raw field was wrong. The rule
+// now: `thread` names the attempt the row is on NOW - the newest entry of `threads` - and the queue read corrects it
+// from the run the row names when the store can answer.
+
+test("a re-issued row names its LIVE second thread in the legacy field, and a done row the attempt that finished", () => {
+  const { tasks } = addTask([], { title: "re-issued", thread: "T-dead", worktree: TREE });
+  const { tasks: two } = editTask(tasks, 1, { thread: "T-live" });
+  const { tasks: running } = setTaskState(two, 1, "running");
+  const jobs = [
+    { id: "job-dead", runId: "run_dead", thread: "T-dead", status: "failed", startedAt: "2026-12-17T13:40:00.000Z", endedAt: "2026-12-17T13:44:00.000Z" },
+    { id: "job-live", runId: "run_live", thread: "T-live", status: "running", startedAt: "2026-12-17T15:47:00.000Z" },
+  ];
+  const linked = linkTaskRun(running, 1, { thread: "T-live", runId: "run_live", worktree: TREE });
+  assert.equal(linked.task.thread, "T-live", "the stored field moves to the attempt the row was handed");
+  const [row] = decorateTasks(linked.tasks, { isLive: (th) => th === "T-live", jobs });
+  assert.equal(row.thread, "T-live", "and the read a person gets names the LIVE thread");
+  assert.equal(row.runThread, "T-live");
+  assert.equal(row.stale, undefined, "the row is live, not stale");
+  const line = queueDigest(linked.tasks, { isLive: (th) => th === "T-live", jobs }).find((l) => l.includes("re-issued"));
+  assert.match(line, /thread T-live \(\+1 earlier\)/, line);
+  // A DONE row keeps naming the attempt that finished: the second one, never the first one that died.
+  const { tasks: done } = setTaskState(linked.tasks, 1, "done", { by: "panel", reason: "its PR reads MERGED" });
+  assert.equal(done[0].thread, "T-live", "the done row still names the attempt that finished");
+  assert.equal(currentThread(done[0]), "T-live");
+  assert.deepEqual(done[0].threads, ["T-dead", "T-live"], "the history keeps both attempts, first first");
+});
+
+test("a cancelled duplicate linked after a live run cannot take the legacy field from the live thread", () => {
+  // The one shape where "newest link" is not the live attempt: the run is on the FIRST thread and a cancelled
+  // duplicate is linked after it. The store answers for the run the row names, so the read hands a person the live
+  // thread even though the record's newest link is the dead duplicate.
+  const { tasks } = addTask([], { title: "duplicate after live", thread: "T-live", worktree: TREE });
+  const { tasks: running } = setTaskState(tasks, 1, "running");
+  const linked = linkTaskRun(running, 1, { thread: "T-live", runId: "run_live", worktree: TREE });
+  const { tasks: duplicated } = editTask(linked.tasks, 1, { thread: "T-dup" });
+  assert.equal(duplicated[0].thread, "T-dup", "the writer follows the newest link it was handed");
+  const jobs = [
+    { id: "job-live", runId: "run_live", thread: "T-live", status: "running", startedAt: "2026-12-17T15:47:00.000Z" },
+    { id: "job-dup", runId: "run_dup", thread: "T-dup", status: "cancelled", startedAt: "2026-12-17T15:48:00.000Z", endedAt: "2026-12-17T15:49:00.000Z" },
+  ];
+  const [row] = decorateTasks(duplicated, { isLive: (th) => th === "T-live", jobs });
+  assert.equal(row.runThread, "T-live", "the store says which thread the row's run is on");
+  assert.equal(row.thread, "T-live", "and the read a person gets names that thread, not the duplicate");
+  assert.deepEqual(row.threads, ["T-live", "T-dup"], "the list keeps both, first first");
+});
+
 test("the digest names the current agent and counts the ones before it", () => {
   const { tasks } = addTask([], { title: "digest me", thread: "T1", worktree: "C:/wt" });
   const { tasks: two } = editTask(tasks, 1, { thread: "T2" });
@@ -1244,7 +1298,7 @@ test("a Move carries every agent across to the target queue", () => {
   const { tasks: two } = editTask(tasks, 1, { thread: "T2" });
   const adopted = adoptTask([], two[0]);
   assert.deepEqual(adopted.task.threads, ["T1", "T2"], "the whole run history travels with the record");
-  assert.equal(adopted.task.thread, "T1");
+  assert.equal(adopted.task.thread, "T2", "and the legacy field still names the attempt the row is on");
 });
 
 // ---- the resume write half: a new run on a thread a row already names --------------------------------
