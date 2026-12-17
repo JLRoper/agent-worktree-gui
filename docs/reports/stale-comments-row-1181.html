@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1181 - three stale comments corrected - agent-worktree-gui 3.2.0 to 3.2.1</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1040px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:22px 0 6px; color:var(--ink); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; table-layout:fixed; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; overflow-wrap:normal; }
+  td{ overflow-wrap:anywhere; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .dim{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  @media print{ html,body{ background:#fff; color:#111; } main{ max-width:none; } .card{ border-color:#ccc; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1181 - three stale comments corrected</h1>
+<p class="sub">Measured on this turnover tree at package version <b>3.2.0</b>, branch
+<code>20261217_0455_KEY-741984_staleCommentSweep</code>, tip <code>830bc528</code> plus this row's own commit; the landing
+this report belongs to carries <b>3.2.1</b>. Comments only: <code>public/app.js</code> (two comments) and
+<code>public/board-scaffold.js</code> (one comment). No colour, selector or behaviour changed.</p>
+
+<div class="cards">
+  <div class="card"><b>3</b><span>stale comments corrected</span></div>
+  <div class="card"><b>0</b><span>behaviour changes</span></div>
+  <div class="card"><b>0</b><span>live dead-path references</span></div>
+  <div class="card"><b>163</b><span>checks in the row-chips gate</span></div>
+  <div class="card"><b>0</b><span>of them failed</span></div>
+  <div class="card"><b>1</b><span>frozen report quotes the old wording</span></div>
+</div>
+
+<h2>1. The three corrections</h2>
+<table>
+  <thead><tr><th style="width:22%">where</th><th style="width:38%">was</th><th>is now</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>public/app.js:8510-8511</code></td>
+      <td>the keydown-target probe was cited to <code>docs/reports/input-keystroke-audit.html</code> section 11, a page that no longer exists</td>
+      <td>cited to <code>docs/reports/console-input-path-2.0.0.html</code>, the audit that replaced it (row 1173 named the replacement at landing)</td>
+    </tr>
+    <tr>
+      <td><code>public/app.js:9590</code></td>
+      <td>"purple for Clarify, <span class="dim">violet</span> for Collisions, amber for Permissions"</td>
+      <td>"purple for Clarify, red for Collisions, amber for Permissions"</td>
+    </tr>
+    <tr>
+      <td><code>public/board-scaffold.js:3561-3562</code></td>
+      <td>"an open pair with both assistants is the calmer <span class="dim">violet</span>"</td>
+      <td>"an open pair with both assistants is the calmer red (#ff8f87)"</td>
+    </tr>
+  </tbody>
+</table>
+<p>Each sentence still describes the rule it described before: the probe is silent unless a chord is lost, the header's
+counting buttons share one painter and differ only by the caller's class, and the collision diamond changes shape
+only when the pair is resolved. Only the colour and the path named were corrected.</p>
+
+<h2>2. Why the new wording is true</h2>
+<ul>
+  <li><b>The page exists.</b> <code>docs/reports/console-input-path-2.0.0.html</code> is in the tree; the old
+      <code>input-keystroke-audit.html</code> was replaced by the 2.0.0 audit (row 1173 corrected the same pointer in
+      <code>tools/verify-console-input-path.mjs:21</code>).</li>
+  <li><b>Collisions are red.</b> The header button and its badge are red in
+      <code>public/feedback.css:381-408</code>: <code>#btn-collisions</code> wears <code>#ff8f87</code> on
+      <code>#1c1113</code>, its badge is <code>var(--red)</code>, and the sheet's own comment says it "never reads as
+      Clarify's violet" (<code>:385</code>).</li>
+  <li><b>The diamond's open state is red.</b> <code>public/board-table.css:2486-2488</code> pins
+      <code>.collision-diamond.is-waiting</code> to <code>#ffb4ae</code>, <code>.is-open</code> to
+      <code>#ff8f87</code> and <code>.is-resolved</code> to the muted grey. The row comment now names the open ink,
+      <code>#ff8f87</code>, instead of a violet that no rule paints.</li>
+  <li><b>The rule is unchanged.</b> <code>collisionDiamondHtml</code> still chooses
+      <code>is-waiting</code> / <code>is-open</code> / <code>is-resolved</code> from
+      <code>counts.open</code> and <code>waiting</code> (<code>public/board-scaffold.js:3564-3565</code>); only the
+      comment above it moved.</li>
+</ul>
+
+<h2>3. The grep</h2>
+<pre>$ grep -rn "console-input-path-2.0.0.html\|red for Collisions\|calmer red" public/app.js public/board-scaffold.js
+public/app.js:8511:// docs/reports/console-input-path-2.0.0.html lives here too, and it is SILENT unless a chord is actually
+public/app.js:9590: * that says something is waiting. Only the colour is the caller's - purple for Clarify, red for Collisions, amber
+public/board-scaffold.js:3562:  // assistants is the calmer red (#ff8f87). Both are filled diamonds - the fill is what "something is open" means -
+
+$ grep -rn "input-keystroke-audit" public docs tools
+(no output)</pre>
+<p>The first grep finds the three corrected lines. The second finds nothing at all. A third grep, for the old collision
+wording, finds exactly one match under <code>docs/</code>: <code>docs/reports/collision-red.html:196</code>, where the
+frozen row-1170 report quotes it in its "out of lane, left alone and named" note.</p>
+<p><span class="ok">No live occurrence of either stale string remains in <code>public/</code> or <code>tools/</code>.</span>
+The one remaining match under <code>docs/</code> is the row-1170 report, frozen at 2.35.0 and explicitly marked
+"out of lane, left alone and named" (<code>docs/reports/collision-red.html:194-201</code>). It quotes the defect it
+found so the later pass could be checked against it; editing that page would rewrite what it measured, so this row
+leaves it frozen. Its instruction - "the one-line correction belongs to a later row" - is what this row did.</p>
+
+<h2>4. The gate</h2>
+<table>
+  <thead><tr><th style="width:30%">command</th><th style="width:12%">answer</th><th>what it covered</th></tr></thead>
+  <tbody>
+    <tr><td><code>npm run verify:row-chips</code></td><td class="ok">PASS</td><td>163 checks, 0 failed; the collision diamond's inks and states, the row chips and the board</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td class="warn">1 pre-existing red</td><td>156 files, 307.0 s, exit 1: <code>test/queued-reply-attachments.test.js</code> fails with <code>ReferenceError: heldRecordId is not defined</code>, and the same file fails identically in a pristine <code>git archive origin/main</code> export of <code>830bc528</code></td></tr>
+  </tbody>
+</table>
+<p>The diff is four comment lines in two files, so nothing in the tests can reach a changed statement; the run is the
+row's gate, not a behaviour claim. The one red is a harness gap the branch already carries - the test's
+<code>APP_NAMES</code> list omits <code>heldRecordId</code>, which <code>public/board/replies.js:289</code> calls - and
+it is named here rather than folded into this row.</p>
+
+<h2>5. What this row does not touch</h2>
+<ul>
+  <li>No colour, selector, class name or declaration changed: <code>public/feedback.css</code>,
+      <code>public/board-table.css</code> and <code>public/chart.css</code> are untouched.</li>
+  <li><code>public/core/row-chips.js:81</code> still says a pair counted open would "keep a row violet for work that is
+      over". That is the same stale colour class, but the file is outside this row's <code>files</code> lane
+      (<code>public/app.js</code>, <code>public/board-scaffold.js</code>), so it is named here and left for a row that
+      owns it.</li>
+</ul>
+
+<footer>Row 1181, turnover tree <code>20261217_0455_KEY-741984_staleCommentSweep</code>. Measured at 3.2.0
+(<code>830bc528</code> plus this row's commit); the landing carries 3.2.1. A later main is a new report.</footer>
+
+</main>
+</body>
+</html>
