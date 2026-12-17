@@ -140,6 +140,8 @@ function toggleTurn(key) {
 //                       is the source: "cadence", "sweep", "watch", "question", "watchdog". A bracket this page does
 //                       not know reads "assistant", which is true, rather than a guessed word.
 //   assistant-message   another assistant's message started the turn: the sender's own name (Director, Assistant #2).
+//   assistant-to        another assistant's TO line delivered a turn here: the SEAT that sent it, "assistant #2" for
+//                       assistant-2 (queue row 1171). The body is the sender's own words and keeps its opener.
 //   assistant-reply     by "reader" is a turn the reader typed, and it is left bare; by the assistant reads "assistant".
 //   assistant-spawn     the assistant cut a tree and started the turn: "assistant", with the tree in the tooltip.
 //   row-refresh         the refresh press on a worktree row: "assistant", with what it found in the tooltip.
@@ -193,6 +195,15 @@ function messagePromptText(text, turn) {
 // WHAT THE HEAD SHOULD SAY about where this turn came from, or null when it should say nothing. This is the only
 // reader of `turn.origin` that draws a chip; the record's kinds and the word each draws are listed at the top of
 // this section, and an unrecognised kind is treated as no record at all rather than guessed at.
+// THE SEAT THAT SENT IT (queue row 1171). A TO line from another assistant starts a turn here, and the sender's own
+// words open the body, so the head needs one short word for WHO: the seat number, built from the recorded id
+// ("assistant-2" -> "assistant #2"), which is the reader's own spelling of it. An id in any other shape falls back to
+// the name the sender wrote under, then to the id - never to a guessed number, and never to "the assistant".
+function senderSeatWord(o) {
+  const id = String(o.from || o.id || "").trim();
+  const seat = /^assistant[-_ ]?(\d+)$/i.exec(id);
+  return seat ? `assistant #${seat[1]}` : String(o.name || id || "assistant");
+}
 function turnSource(turn) {
   const o = turn && turn.origin;
   if (!o || !o.kind) return null;
@@ -211,6 +222,17 @@ function turnSource(turn) {
     const thread = String(o.thread || turn.thread || "");
     const title = `started by a message from ${name}${id && id !== name ? ` (${id})` : ""}${thread ? ` on thread ${thread}` : ""}`;
     return { word: name, title };
+  }
+  if (o.kind === "assistant-to") {
+    // The sender's own words are the body, so the chip is the only place the head says who delivered this: the seat
+    // ("assistant #2"), with the name it writes under and the thread it sent from in the tooltip. Nothing is stripped
+    // from the request - see `senderSeatWord` above.
+    const word = senderSeatWord(o);
+    const name = String(o.name || "").trim();
+    const thread = String(o.thread || "").trim();
+    const named = name && name !== word ? ` (${name})` : "";
+    const title = `delivered by a TO line from ${word}${named}${thread ? ` on thread ${thread}` : ""} - the request below is that message's own words`;
+    return { word, title };
   }
   if (o.kind === "assistant-reply") {
     // A turn the reader typed is bare: the reader knows it was his, and a chip on it would only be noise.
@@ -243,11 +265,15 @@ function turnSource(turn) {
 // is not a reply in the conversation, and the colour says so before the word is read.
 function sourceChipHtml(source) {
   if (!source) return "";
-  return ` <span class="turn-origin${source.dark ? " is-watchdog" : ""} mono" title="${esc(source.title)}">${esc(source.word)}</span>`;
+  const kind = source.kind ? ` data-origin-kind="${esc(source.kind)}"` : "";
+  return ` <span class="turn-origin${source.dark ? " is-watchdog" : ""} mono"${kind} title="${esc(source.title)}">${esc(source.word)}</span>`;
 }
 // The head's chip: exactly one, from turnSource, or nothing at all.
 function originHtml(turn) {
-  return sourceChipHtml(turnSource(turn));
+  const source = turnSource(turn);
+  // The kind rides the markup as a hook, so a proof (and a future sheet) can select a chip by what it IS and not by
+  // the words it happens to draw. It changes nothing about the word or the box.
+  return source ? sourceChipHtml({ ...source, kind: String((turn && turn.origin && turn.origin.kind) || "") }) : "";
 }
 // ---- end turn origin -----------------------------------------------------------------------
 
