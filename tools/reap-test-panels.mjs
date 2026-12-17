@@ -12,6 +12,13 @@
 // recycled PID is therefore not enough: the port and the start time are re-checked against the live process. On POSIX
 // the process's own cwd must still be the sandbox. Anything unproven is left alone and said so.
 //
+// A RECORDED PID THAT DIED IS NOT THE END OF THE SANDBOX. On 2026-12-17 a test bounced a sandbox panel through
+// lib/panel-restart.cjs; the original child exited and a detached supervisor, whose command line carries the
+// sandbox's own log paths, took over and respawned a replacement `server.js` on the sandbox port. `sandbox.json`
+// still named the dead first child, so this sweep read it as a dead directory and left 15 supervisor+server pairs
+// (1.2 GB) running. Proof now also covers a supervisor whose command line names the sandbox directory, and the
+// `server.js` children of that supervisor — the respawned replacement included.
+//
 // Run it as test:full's first step:
 //
 //   node tools/reap-test-panels.mjs            # report and kill
@@ -32,6 +39,14 @@ const CREATION_SLACK_MS = 5 * 60_000;
 // not a sandbox, and is never a candidate.
 const SANDBOX_PREFIXES = ["wtgui-test-", "wag-"];
 const SKIP_NAMES = new Set(["wag"]);
+
+const normPath = (p) => {
+  try {
+    return path.resolve(String(p)).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  } catch {
+    return "";
+  }
+};
 
 const samePath = (a, b) => {
   const norm = (p) => {
@@ -74,6 +89,40 @@ export function ownedByProof(sandbox, proof) {
   const created = Date.parse(String(proof.creationDate || ""));
   if (!Number.isFinite(created)) return false;
   return Math.abs(created - sandbox.startedAtMs) <= CREATION_SLACK_MS;
+}
+
+// The processes a sandbox still owns beyond the PID written in its sandbox.json. A panel-log-supervisor is proven by
+// the sandbox directory in its command line (its argv carries `<dir>/logs/server.pid` and the log paths); a
+// `server.js` is proven by being that supervisor's child (a respawned replacement), or — as before — by listening on
+// the sandbox port with a creation time near the sandbox's own start. Supervisors come first so a kill tree takes
+// the child down before it can be revived. The rows are the shape either process probe returns.
+export function ownersByProof(sandbox, rows) {
+  const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
+  if (!sandbox) return [];
+  const dir = normPath(sandbox.dir);
+  const supervisors = list.filter((row) => {
+    const cmd = normPath(row.commandLine);
+    return Boolean(dir) && /panel-log-supervisor/i.test(cmd) && cmd.includes(dir);
+  });
+  const supervisorPids = new Set(supervisors.map((r) => Number(r.pid)));
+  const servers = list.filter((row) => {
+    const cmd = String(row.commandLine || "");
+    if (!/server\.js/i.test(cmd)) return false;
+    if (supervisorPids.has(Number(row.ppid))) return true;
+    const ports = (Array.isArray(row.ports) ? row.ports : []).map(Number);
+    if (!ports.includes(Number(sandbox.port))) return false;
+    const created = Date.parse(String(row.creationDate || ""));
+    return Number.isFinite(created) && Math.abs(created - sandbox.startedAtMs) <= CREATION_SLACK_MS;
+  });
+  const out = [];
+  const seen = new Set();
+  for (const row of [...supervisors, ...servers]) {
+    const pid = Number(row.pid);
+    if (!Number.isInteger(pid) || pid <= 0 || seen.has(pid)) continue;
+    seen.add(pid);
+    out.push(pid);
+  }
+  return out;
 }
 
 // The pure selection: old enough, alive, and proven. `alive` and `owns` are injectable so the rule can be tested
@@ -127,15 +176,21 @@ const isAlive = (pid) => {
   }
 };
 
-function probeWindows(pids) {
-  const list = pids.join(",");
+// Every node process on the machine, with its ports on Windows and its cwd on POSIX: one query for the whole sweep.
+// The old probe asked only about the pids in sandbox.json, which is the blind spot a respawned replacement hid in.
+function probeWindowsAll() {
   const script = [
-    `$ids = @(${list});`,
+    "$listen = @{};",
+    "Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object {",
+    "  $k = [int]$_.OwningProcess;",
+    "  if (-not $listen.ContainsKey($k)) { $listen[$k] = @() }",
+    "  $listen[$k] = @($listen[$k]) + @([int]$_.LocalPort)",
+    "}",
     "$rows = @();",
-    "Get-CimInstance Win32_Process -Filter \"name='node.exe'\" | Where-Object { $ids -contains $_.ProcessId } | ForEach-Object {",
-    "  $p = $_;",
-    "  $ports = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $p.ProcessId } | ForEach-Object { $_.LocalPort });",
-    "  $rows += [pscustomobject]@{ pid = $p.ProcessId; commandLine = $p.CommandLine; creationDate = $p.CreationDate.ToString('o'); ports = $ports }",
+    "Get-CimInstance Win32_Process -Filter \"name='node.exe'\" | ForEach-Object {",
+    "  $p = $_; $open = @();",
+    "  if ($listen.ContainsKey([int]$p.ProcessId)) { $open = @($listen[[int]$p.ProcessId] | Select-Object -Unique) }",
+    "  $rows += [pscustomobject]@{ pid = [int]$p.ProcessId; ppid = [int]$p.ParentProcessId; commandLine = $p.CommandLine; creationDate = $p.CreationDate.ToString('o'); ports = @($open) }",
     "}",
     "$rows | ConvertTo-Json -Compress -Depth 4",
   ].join("\n");
@@ -147,31 +202,51 @@ function probeWindows(pids) {
       timeout: 20_000,
     });
   } catch {
-    return new Map();
+    return [];
   }
-  let rows = [];
   try {
     const parsed = JSON.parse(String(text || "[]").trim() || "[]");
-    rows = Array.isArray(parsed) ? parsed : [parsed];
+    const rows = Array.isArray(parsed) ? parsed : [parsed];
+    return rows.filter((r) => r && r.pid);
   } catch {
-    return new Map();
+    return [];
   }
-  return new Map(rows.filter((r) => r && r.pid).map((r) => [Number(r.pid), r]));
 }
 
-function probePosix(pids) {
-  const out = new Map();
-  for (const pid of pids) {
+function probePosixAll() {
+  const rows = [];
+  let names = [];
+  try {
+    names = readdirSync("/proc");
+  } catch {
+    return rows;
+  }
+  for (const name of names) {
+    if (!/^\d+$/.test(name)) continue;
+    const pid = Number(name);
     try {
-      out.set(pid, {
-        commandLine: readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " "),
-        cwd: realpathSync(`/proc/${pid}/cwd`),
-      });
+      const commandLine = readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " ").trim();
+      if (!/node/.test(commandLine)) continue;
+      let ppid = null;
+      try {
+        const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+        const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+        ppid = Number(fields[1]);
+      } catch {
+        /* no stat: ownership can still come from the command line or cwd */
+      }
+      let cwd = "";
+      try {
+        cwd = realpathSync(`/proc/${pid}/cwd`);
+      } catch {
+        /* unreadable cwd: unproven by cwd, as before */
+      }
+      rows.push({ pid, ppid, commandLine, cwd });
     } catch {
-      /* no /proc entry: unknown, so unproven */
+      /* /proc entry vanished: not a candidate */
     }
   }
-  return out;
+  return rows;
 }
 
 function killTree(pid) {
@@ -194,9 +269,31 @@ function main(argv = process.argv.slice(2)) {
     return;
   }
 
+  const rows = process.platform === "win32" ? probeWindowsAll() : probePosixAll();
+  const rowByPid = new Map(rows.map((r) => [Number(r.pid), r]));
+  const due = [];
+  const dead = [];
+  const unknown = [];
+  for (const s of old) {
+    const recordedAlive = isAlive(s.pid);
+    const recordedProven = recordedAlive && ownedByProof(s, rowByPid.get(Number(s.pid)));
+    const owners = ownersByProof(s, rows);
+    if (recordedProven || owners.length) {
+      const pids = [];
+      for (const pid of [...owners, recordedProven ? s.pid : 0]) {
+        const n = Number(pid);
+        if (n > 0 && !pids.includes(n)) pids.push(n);
+      }
+      due.push({ sandbox: s, pids });
+    } else if (!recordedAlive) {
+      dead.push(s);
+    } else {
+      unknown.push(s);
+    }
+  }
+
   // A dead sandbox has no process to prove and no runner left to stop: its directory is the testkit's own, old, and
   // nothing can be writing to it. Remove it. A recycled pid is alive and goes down the unproven path below instead.
-  const dead = selectDead(old, { now, alive: isAlive });
   let removed = 0;
   for (const s of dead) {
     if (dryRun) {
@@ -212,37 +309,44 @@ function main(argv = process.argv.slice(2)) {
     }
   }
 
-  const alive = old.filter((s) => isAlive(s.pid));
-  if (!alive.length) {
-    if (!quiet) console.log(`reap-test-panels: ${dead.length ? `${dead.length} dead sandbox dir(s) ${dryRun ? "would be removed" : `removed (${removed})`}; ` : ""}no live sandbox older than ${Math.round(DEFAULT_MAX_AGE_MS / 60000)} min`);
-    return;
-  }
-  const proof = process.platform === "win32" ? probeWindows(alive.map((s) => s.pid)) : probePosix(alive.map((s) => s.pid));
-  const due = selectDue(alive, { now, alive: isAlive, owns: (s) => ownedByProof(s, proof.get(s.pid)) });
-  const unknown = alive.filter((s) => !due.includes(s));
-  if (!due.length) {
-    if (!quiet) console.log(`reap-test-panels: ${dead.length ? `${dead.length} dead sandbox dir(s) ${dryRun ? "would be removed" : `removed (${removed})`}; ` : ""}${unknown.length} old sandbox panel(s) left alone — the live process did not prove it was one`);
-    return;
-  }
-  for (const s of due) {
+  let reaped = 0;
+  for (const entry of due) {
+    const s = entry.sandbox;
     if (dryRun) {
-      console.log(`would reap pid ${s.pid} port ${s.port} ${s.dir}`);
+      console.log(`would reap pid ${entry.pids.join(",")} port ${s.port} ${s.dir}`);
       continue;
     }
-    try {
-      killTree(s.pid);
-      console.log(`reaped pid ${s.pid} port ${s.port} ${s.dir}`);
-    } catch (e) {
-      console.log(`could not reap pid ${s.pid} ${s.dir} (${String((e && e.message) || e)})`);
+    for (const pid of entry.pids) {
+      try {
+        killTree(pid);
+      } catch {
+        /* already gone is the outcome we wanted; the liveness check below decides */
+      }
+    }
+    const survivors = entry.pids.filter(isAlive);
+    if (survivors.length) {
+      console.log(`could not reap pid ${survivors.join(",")} port ${s.port} ${s.dir}`);
       continue;
     }
+    reaped += 1;
+    console.log(`reaped pid ${entry.pids.join(",")} port ${s.port} ${s.dir}`);
     try {
       rmSync(s.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     } catch {
       /* the process is gone; a temp folder the OS will clear is not worth a failure */
     }
   }
-  if (unknown.length && !quiet) console.log(`reap-test-panels: left ${unknown.length} old sandbox(es) that did not prove ownership`);
+
+  if (!quiet) {
+    const deadPart = dead.length ? `${dead.length} dead sandbox dir(s) ${dryRun ? "would be removed" : `removed (${removed})`}; ` : "";
+    if (!due.length && !unknown.length) {
+      console.log(`reap-test-panels: ${deadPart}no live sandbox older than ${Math.round(DEFAULT_MAX_AGE_MS / 60000)} min`);
+    } else {
+      const duePart = due.length ? `${due.length} live sandbox panel(s) ${dryRun ? "would be reaped" : `reaped (${reaped})`}; ` : "";
+      const unknownPart = unknown.length ? `left ${unknown.length} old sandbox(es) that did not prove ownership` : "";
+      console.log(`reap-test-panels: ${deadPart}${duePart}${unknownPart}`.trim());
+    }
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

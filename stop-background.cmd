@@ -16,11 +16,15 @@ if not defined PIDFILE (
   exit /b 0
 )
 set /p PID=<"%PIDFILE%"
+rem Delete the pid file BEFORE the kill: the supervisor respawns a killed child on a 1 s ladder and checks this
+rem file for a replacement. A taskkill that takes longer than that (loaded host, /T walking a tree) lets the
+rem supervisor revive the panel while the file is still there; with the file gone the guard reads nothing and
+rem the supervisor exits instead of respawning.
+del "%PIDFILE%" >nul 2>nul
 taskkill /PID %PID% /T /F >nul 2>nul
 if errorlevel 1 (
   echo PID %PID% was not running.
 ) else (
   echo Stopped PID %PID%.
 )
-del "%PIDFILE%" >nul 2>nul
 exit /b 0

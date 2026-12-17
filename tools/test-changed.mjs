@@ -126,6 +126,8 @@ if (!process.env.WTGUI_TEST_SKIP_REAP) {
     ).trim();
     const removed = /dead sandbox dir\(s\) removed \((\d+)\)/.exec(out);
     if (removed && Number(removed[1]) > 0) console.log(`test:changed - reaped ${removed[1]} dead sandbox(es) a killed run left behind`);
+    const reapedPanels = (out.match(/^reaped pid /gm) || []).length;
+    if (reapedPanels > 0) console.log(`test:changed - reaped ${reapedPanels} sandbox panel(s) a killed run left behind`);
   } catch {
     /* a sweep that cannot answer reaps nothing, and is never the run's red */
   }
