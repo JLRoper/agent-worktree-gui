@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1200 - test:module carried the batch gate's argv ceiling, and now packs under it</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1200 - test:module carried the batch gate's argv ceiling, and now packs under it</h1>
+<p class="sub">agent-worktree-gui <b>3.5.11</b>, measured 2026-12-17 17:20 to 17:40 EST in the tree at
+<code>.worktrees/20261217_1724_KEY-741984_moduleArgv6</code> (an 88-character root), cut from <code>origin/main</code>
+<span class="sha">38126698</span> (3.5.10), Node v26.3.0 on Windows 11 with 16 logical cores. Every number here is from
+a command run in that tree, and the command is named beside it. The page is frozen at the version it measured.</p>
+
+<div class="cards">
+  <div class="card"><b class="warn">31,352</b><span>the widest set's command line before, in characters: 261 files at an 88-character root</span></div>
+  <div class="card"><b class="bad">1,415</b><span>characters between that line and Windows' 32,767 CreateProcess ceiling</span></div>
+  <div class="card"><b class="bad">32,918</b><span>the same line six root characters deeper; spawnSync refuses it with ENAMETOOLONG and nothing runs</span></div>
+  <div class="card"><b class="ok">8,123</b><span>the same set after: repo-relative arguments, one run</span></div>
+  <div class="card"><b class="ok">3 runs</b><span>a deliberately tiny 40-character budget, three tests run, exit 0</span></div>
+  <div class="card"><b class="ok">11 / 11</b><span>the tool's own tests, including the two this row's acceptance names</span></div>
+</div>
+
+<h2>The row</h2>
+<p>Row 1199's worker named this as its own remaining exposure: <code>tools/test-module.mjs</code> built every file
+argument with <code>path.join(root, file)</code> and had no packer, so it carried the same Windows argv ceiling the
+batch runner had just lost, one tool over. The row's own words: "Its widest set fits today, which is exactly the
+shape that turns into a mystery exit 1 later." Both halves of that sentence were checked here.</p>
+
+<h2>What was measured before the change</h2>
+<p>The widest set this tree has is <code>lib/jobs.js</code>: <b>261</b> test files name or import it
+(<code>node tools/test-module.mjs lib/jobs.js --list</code>). The old tool spawned
+<code>node --test --test-concurrency=8</code> with every one of those files as an absolute path. A probe built the old
+argument list from that set and counted the whole line - the node executable, both flags, every path and one space
+between each:</p>
+<table>
+  <tr><th>root length</th><th>files</th><th>whole command line</th><th>against the 32,767 ceiling</th></tr>
+  <tr><td class="n">88 (this tree)</td><td class="n">261</td><td class="n warn">31,352</td><td>fits, by 1,415 characters</td></tr>
+  <tr><td class="n">94 (six characters deeper)</td><td class="n">261</td><td class="n bad">32,918</td><td class="bad">refused: <code>spawnSync</code> returns ENAMETOOLONG, status null, nothing run</td></tr>
+  <tr><td class="n">88, relative arguments</td><td class="n">261</td><td class="n ok">8,123</td><td>fits with 24,644 to spare, and the root's length is no longer a term</td></tr>
+</table>
+<p>The probe (<code>spawnSync</code> with the 261 absolute paths under a root six characters deeper than this tree)
+returned <code>spawnError.code: "ENAMETOOLONG"</code> and <code>status: null</code> - the platform refused the line
+before node started. The ceiling is a property of the whole command line, so it costs 261 characters per extra root
+character for this set: the 1,415-character margin is six characters of directory name. A tree nested one level
+deeper than this one turns the same command into <code>0.0 s, exit 1</code> with no reason on the line, which is the
+shape row 1199 recorded for the batches.</p>
+
+<h2>The three changes</h2>
+<h3>1. Repo-relative arguments, cwd the repo root</h3>
+<p>The file arguments are the repo-relative names the selector already holds (<code>test/foo.test.js</code>), and the
+spawn sets <code>cwd</code> to the root (<code>tools/test-module.mjs:65</code>, <code>tools/test-module.mjs:77</code>).
+A test path now costs 15 to 40 characters whatever the worktree is called, so the root's length cannot reach the
+command line at all - proved by running the same plan under this tree's root and under one 400+ characters deep.</p>
+
+<h3>2. Packed under the budget, by the rule that already exists</h3>
+<p>The set is packed into as many <code>node --test</code> runs as the budget needs, using
+<code>tools/test-runs.mjs</code>'s <code>planRuns</code> (<code>tools/test-runs.mjs:26</code>) - the same rule
+<code>test:changed</code> and the four batches pack with - rather than a second copy of the ceiling
+(<code>tools/test-module.mjs:65</code>). <code>--argv-limit</code> makes the budget an argument, so a split can be
+proved instead of imagined. Relative paths made the packer unnecessary for today's 261 files (one run of 8,123
+characters); it is kept so that a wider set, a longer test name or a deeper tree cannot put the overrun back.</p>
+
+<h3>3. The number is printed, and a spawn that cannot start says why</h3>
+<p>The plan line carries the set's argv length, the budget and the run count
+(<code>tools/test-module.mjs:138</code>), each run is announced with its own length when the set needed more than one,
+the summary line repeats the total (<code>tools/test-module.mjs:146</code>), and a <code>spawnSync</code> that
+returns an error prints the platform's own code (<code>tools/test-module.mjs:86</code>) instead of a bare exit 1. The
+exit code is the set's: a failing run is not hidden by a later green one.</p>
+
+<h2>Before and after, the widest set in this tree</h2>
+<table>
+  <tr><th>measure</th><th>before</th><th>after</th><th>how it was read</th></tr>
+  <tr><td>a file argument</td><td><code>&lt;the worktree root&gt;\test\assistant-alerts-owners.test.js</code></td><td><code>test/assistant-alerts-owners.test.js</code></td><td>the old argument construction, and the tool's own plan line after the change</td></tr>
+  <tr><td>whole command line</td><td class="n warn">31,352</td><td class="n ok">8,123</td><td>executable, flags and every path - the number the ceiling is measured against</td></tr>
+  <tr><td>characters per file</td><td class="n">120.1</td><td class="n">31.1</td><td>whole line divided by 261</td></tr>
+  <tr><td>runs</td><td class="n">1 (over the ceiling six root characters deeper)</td><td class="n">1 of a 30,000 budget</td><td><code>node tools/test-module.mjs lib/jobs.js --list</code></td></tr>
+  <tr><td>what a deep tree does</td><td class="n bad">ENAMETOOLONG, nothing run</td><td class="n ok">same 8,123 characters at any depth</td><td>the probe above, and <code>moduleCommand</code> under a 400+ character root</td></tr>
+</table>
+
+<h2>The proof runs</h2>
+<h3>A real module run from this deep tree</h3>
+<pre>node tools/test-module.mjs tools/test-module.mjs
+test:module - tools/test-module.mjs: 4 test files name or import it.
+  test/project-gate.test.js  (names tools/test-module.mjs)
+  test/test-module.test.js  (names tools/test-module.mjs)
+  test/test-processes.test.js  (names tools/test-module.mjs)
+  test/testing-brief.test.js  (names tools/test-module.mjs)
+test:module - the set is 167 argv chars in 1 run within 30000, relative paths from the repo root
+<span class="ok">...38 tests run...</span>
+test:module - 4 file(s), 167 argv chars, 1 run, 16.0s, exit 0</pre>
+
+<h3>A deliberately tiny budget splits, and every run starts</h3>
+<p>From <code>test/test-module.test.js</code>'s own fixture (three test files naming one module) at
+<code>--argv-limit 40</code>:</p>
+<pre>test:module - lib/wide.js: 3 test files name or import it.
+test:module - the set is 251 argv chars in 3 runs within 40, relative paths from the repo root
+test:module - run 1/3: 1 file(s), 83 argv chars
+<span class="ok">...wide one ran...</span>
+test:module - run 2/3: 1 file(s), 85 argv chars
+<span class="ok">...wide three ran...</span>
+test:module - run 3/3: 1 file(s), 83 argv chars
+<span class="ok">...wide two ran...</span>
+test:module - 3 file(s), 251 argv chars, 3 runs, 1.1s, exit 0</pre>
+<p>Each run's argv is longer than the 40-character path budget on purpose: the budget is what the paths are packed
+against, and the flags and the node executable are the headroom <code>tools/test-runs.mjs</code> keeps on top of it.
+Before this change the same command had no budget to split on at all.</p>
+
+<h3>The tests that pin it</h3>
+<ul>
+  <li><code>test/test-module.test.js:156</code> - for the real 261-file set, every file argument is relative, the
+    run's <code>cwd</code> is the repo root, and every run fits the <code>ARGV_LIMIT</code> budget.</li>
+  <li><code>test/test-module.test.js:172</code> - a root 400+ characters deep produces the same arguments and the
+    same argv length as this tree's.</li>
+  <li><code>test/test-module.test.js:182</code> - a set past the budget is packed into more than one run, in its own
+    order, with no file dropped or reordered.</li>
+  <li><code>test/test-module.test.js:191</code> - a module run from a deep worktree path starts, prints the same
+    argv length as the shallow run, and runs its tests.</li>
+  <li><code>test/test-module.test.js:209</code> - a deliberately tiny budget splits into runs instead of failing:
+    three runs announced, all three tests run, exit 0.</li>
+</ul>
+
+<h2>What the checks answer</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>node --test --test-concurrency=1 test/test-module.test.js</code></td><td class="ok">11 tests, 11 pass, 0 fail</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td class="ok">4 file(s), 38 tests, pass 38, fail 0, exit 0</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">163 checks, 0 failed, exit 0</td></tr>
+</table>
+<p class="sub">The full suite is not claimed here: the recorded gate for a turnover landing is
+<code>npm run test:full</code>, and its answer is reported in the final message for this landing, not invented on this
+page.</p>
+
+<h2>What this page does not say</h2>
+<div class="note warnbox">
+<p><b>The set is still the whole set.</b> <code>test:module lib/jobs.js</code> runs 261 test files because 261 tests
+name or import that module, and nothing here makes that set smaller - the change is that it now starts, at any
+depth, and says what it costs. A module whose set is genuinely too wide is the argument for naming a narrower file,
+not a defect of this tool.</p>
+<p><b>A single file longer than the budget is not dropped.</b> <code>planRuns</code> gives it a run of its own, and a
+run the platform refuses is reported by its own error name rather than hidden, which is the other half of the row's
+acceptance.</p>
+</div>
+
+<h2>Reproduce it</h2>
+<pre>cd &lt;the landing's worktree&gt;            # the directory this row was cut into
+node tools/test-module.mjs lib/jobs.js --list              # 261 files, 8,123 argv chars, 1 run
+node tools/test-module.mjs lib/jobs.js --argv-limit 60 --list   # the same set packed to a tiny budget
+node tools/test-module.mjs tools/test-module.mjs           # its own tests, exit 0
+node --test test/test-module.test.js                       # the 11 tests that pin the halves</pre>
+
+<footer>
+Row 1200, agent-worktree-gui 3.5.11, 2026-12-17. Files: <code>tools/test-module.mjs</code>,
+<code>test/test-module.test.js</code>. Measured in <code>.worktrees/20261217_1724_KEY-741984_moduleArgv6</code> on base
+<code>origin/main</code> <span class="sha">38126698</span>. A later main is a new page, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
