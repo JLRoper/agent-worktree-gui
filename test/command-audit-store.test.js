@@ -74,17 +74,24 @@ test("a queue add that answered ok and dropped the thread is MISSING with the fi
 });
 
 test("every verb is MISSING when its store holds no change, and each names its own field", () => {
+  // A SPAWN-FAMILY LINE IS JUDGED ON THE CUT'S CLOCK (queue row 1177): inside the window a cut is known to take it
+  // reads `unresolved` (its own case below), so these two are dated past the window - the store has been read and
+  // the cut had its six minutes, which is exactly when MISSING becomes the true word.
+  const OLD = "2026-12-14T21:59:28.000Z";
+  const LATER = Date.parse("2026-12-14T22:10:00.000Z");
   const cases = [
     {
       verb: "spawn",
       parsed: { target: "demo", existing: false, phrase: "auditDemo", prompt: "write it" },
-      read: { jobs: () => [], alerts: () => [] },
+      at: OLD,
+      read: { jobs: () => [], alerts: () => [], now: () => LATER },
       field: "job.cwd",
     },
     {
       verb: "spawnIn",
       parsed: { target: "C:/trees/existing", existing: true, prompt: "tidy it" },
-      read: { jobs: () => [], alerts: () => [] },
+      at: OLD,
+      read: { jobs: () => [], alerts: () => [], now: () => LATER },
       field: "job.cwd",
     },
     {
@@ -156,12 +163,36 @@ test("every verb is MISSING when its store holds no change, and each names its o
     },
   ];
   for (const one of cases) {
-    const entry = entryFor({ verb: one.verb, parsed: one.parsed, baseline: one.baseline || {}, raw: `${one.verb.toUpperCase()} the line` });
+    const entry = entryFor({ verb: one.verb, parsed: one.parsed, baseline: one.baseline || {}, raw: `${one.verb.toUpperCase()} the line`, ...(one.at ? { at: one.at } : {}) });
     const out = reconcileEntry(entry, one.read);
     assert.equal(out.state, "MISSING", `${one.verb} is missing when its store holds nothing`);
     assert.equal(out.field, one.field, `${one.verb} names the field that disagreed`);
     assert.match(warningLine({ ...entry, ...out }), / - re-issue it or correct it$/);
   }
+});
+
+// THE CUT'S OWN CLOCK (queue row 1177): a SPAWN's job registers two to several minutes after its turn. A store read
+// inside that window must NOT call the line dropped, and it must say "not yet resolved" rather than "not carried
+// out" - the second word tells a careful author to write the line again, which is a second worker on one row.
+test("a SPAWN inside the cut window is not yet resolved, not MISSING, and asks for nothing", () => {
+  const AT = "2026-12-14T21:59:28.000Z";
+  const now = Date.parse(AT) + 60_000; // a minute in: the read the panel actually makes
+  const entry = entryFor({
+    verb: "spawn",
+    raw: "SPAWN KIND research demo | cut it",
+    parsed: { target: "demo", existing: false, phrase: "auditDemo", prompt: "cut it" },
+    at: AT,
+  });
+  const out = reconcileEntry(entry, { jobs: () => [], alerts: () => [], journal: () => [], now: () => now });
+  assert.equal(out.state, "unresolved", "a store that has not filled yet is not a verdict about the line");
+  assert.equal(out.cutReads, 1, "the first read is counted");
+  assert.ok(out.cutReadAt, "and its time recorded");
+  assert.match(out.showed, /not yet resolved/, `the answer says what is true: ${out.showed}`);
+  assert.doesNotMatch(out.showed, /nothing was started/, "and never says nothing was started");
+  const asked = warningLine({ ...entry, ...out, cutReads: out.cutReads });
+  assert.match(asked, /NOT YET RESOLVED/, `one formatter, its own voice: ${asked}`);
+  assert.match(asked, /nothing is re-issued/, "nothing is asked of the author while the window is open");
+  assert.doesNotMatch(asked, /re-issue it or correct it/, "the MISSING instruction is not printed for it");
 });
 
 test("a refusal the panel wrote is refused, with the panel's own words, not MISSING", () => {
