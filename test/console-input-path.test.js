@@ -1,24 +1,28 @@
-// The agent console's input path: the keystroke handler does the local minimum, Ctrl+Enter lands a newline on the
-// FIRST press, and the autosize measure is scheduled into one animation frame instead of run per key.
+// The agent console's input path: the keystroke handler does the local minimum, Ctrl+Enter is the Steer turn
+// button's press while the card offers one (and a newline when it does not), and the autosize measure is scheduled
+// into one animation frame instead of run per key.
 //
-// The defect this file pins (row 934): Ctrl+Enter in a reply box was the Steer gesture. When a steer was offered the
-// press posted to the gateway and inserted nothing until the round trip came back; when it was not, the press fell
-// through and SENT. Either way the reader asking for the next line got no newline, and a press that did not land had
-// to be repeated. Typing cost a forced reflow per key as well: growReplyBox did getComputedStyle + scrollHeight +
-// getBoundingClientRect, and the anchor's touch handler read six more boxes, all inside the input event.
+// The chord's history, both halves pinned here. Row 934 demoted Ctrl+Enter to a newline: as the Steer gesture it
+// posted to the gateway and inserted nothing until the round trip came back, and with no steer offered it fell
+// through and SENT. Row 1165 brought the steer back on the button's own path - steerFromBox -> steerTurn, asked of
+// the same markup the renderer drew the button from - and kept row 934's newline for the card that offers no steer,
+// because a chord that sometimes sends a turn is worse than a line. Shift+Enter is a newline either way, and Enter
+// is still the Queue reply press (or Send).
 //
 // The page's OWN functions are run over a small DOM model (the pattern queue-single-press.test.js uses). The
 // browser-level proof - 200 real keystrokes, 20 real Ctrl+Enter presses, a 5,000 character paste - is
-// tools/measure-input-path.mjs and tools/verify-console-input-path.mjs against a live panel.
+// tools/measure-input-path.mjs and tools/verify-console-input-path.mjs against a live panel; the gesture matrix
+// itself, with real key events and a live turn on a fabricated card, is tools/verify-reply-queue-keys.mjs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { createDom } from "./fixtures/mini-dom.js";
 
-const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").split(String.fromCharCode(13)).join("");
 const app = page("public/app.js");
 const chips = page("public/board/paste-chips.js");
+const replies = page("public/board/replies.js");
 
 // One top-level function from a classic script, by name. `async` is part of some of them, so the prefix is optional.
 function grab(src, name) {
@@ -30,7 +34,11 @@ function grab(src, name) {
   return src.slice(start, end + 3);
 }
 
+// The handler, and the two predicates and the press it calls by bare name. steerOfferedFor/queueOfferedFor/
+// steerFromBox are the shipped ones from board/replies.js, so the test asks the CARD's markup the same question
+// the renderer asked when it drew its buttons - not a flag the test invented.
 const NAMES = ["onReplyBoxKey", "acceptReplyNewline", "bindReplyBoxKeys", "scheduleGrowBox"];
+const PREDICATES = ["steerOfferedFor", "queueOfferedFor", "steerFromBox"];
 const framesDecl = /const boxGrowFrames = new WeakMap\(\);/.exec(app);
 assert.ok(framesDecl, "the page declares the per-box frame map");
 // The line pad is written by the press, and it lives in board/paste-chips.js beside the one reader: the press
@@ -42,6 +50,7 @@ assert.ok(padConst, "the page declares the line pad's data key");
 const source =
   `${padConst[0]}\n${framesDecl[0]}\n` +
   `${NAMES.map((n) => grab(app, n)).join("\n")}\n` +
+  `${PREDICATES.map((n) => grab(replies, n)).join("\n")}\n` +
   PAD_NAMES.map((n) => grab(chips, n)).join("\n");
 
 // ---- a DOM small enough to see -----------------------------------------------------------------------------------
@@ -52,8 +61,25 @@ class Node {
   }
 }
 
+// The card's markup, as far as the two predicates read it: `.reply` and the buttons it drew. `steer` and `queue`
+// are the two answers the renderer gives once - a Steer turn button while a turn is live and steerable, a Queue
+// reply button while there is something to wait for.
+function cardMarkup({ steer = false, queue = false } = {}) {
+  const steerBtn = { dataset: { steer: "turn-under-test" }, disabled: false };
+  const queueBtn = { dataset: { queueReply: "thread-under-test" }, disabled: false };
+  return {
+    steerBtn,
+    queueBtn,
+    querySelector(sel) {
+      if (sel === "[data-steer]") return steer ? steerBtn : null;
+      if (sel === "[data-queue-reply]") return queue ? queueBtn : null;
+      return null;
+    },
+  };
+}
+
 class Box {
-  constructor(thread, text = "") {
+  constructor(thread, text = "", reply = null) {
     this.tagName = "DIV";
     this.dataset = { reply: thread, chipbox: `reply:${thread}` };
     this.isConnected = true;
@@ -61,9 +87,13 @@ class Box {
     this.value = text;
     this.selection = { at: text.length };
     this.childNodes = [];
+    this.reply = reply;
   }
   get lastChild() {
     return this.childNodes[this.childNodes.length - 1] || null;
+  }
+  closest(sel) {
+    return sel === ".reply" ? this.reply : null;
   }
   appendChild(node) {
     node.parentNode = this;
@@ -99,13 +129,16 @@ class Box {
   }
 }
 
-function harness({ text = "line one", queueOffers = false, busy = false } = {}) {
+// `steerOffers` and `queueOffers` are the two buttons the card draws. `inFlight` is a Queue press still landing,
+// which is the one state the guard closes the box to.
+function harness({ text = "line one", steerOffers = false, queueOffers = false, busy = false, inFlight = false } = {}) {
   const inserted = [];
   const sent = [];
   const steered = [];
   const frames = [];
   const grown = [];
-  const box = new Box("thread-under-test", text);
+  const reply = cardMarkup({ steer: steerOffers, queue: queueOffers });
+  const box = new Box("thread-under-test", text, reply);
   const ctx = {
     document: {
       createTextNode: (t) => new Node(t),
@@ -119,7 +152,15 @@ function harness({ text = "line one", queueOffers = false, busy = false } = {}) 
       }),
       querySelector: () => box,
     },
-    state: { replyDrafts: {}, replyNav: new Map(), justSent: new Map(), jobs: new Map() },
+    // One live turn on the box's own thread, found by the same predicate the card drew its button from.
+    state: {
+      replyDrafts: {},
+      replyNav: new Map(),
+      justSent: new Map(),
+      jobs: new Map([
+        ["turn-under-test", { id: "turn-under-test", thread: "thread-under-test", status: "running", steerable: { ok: true } }],
+      ]),
+    },
     Map,
     Set,
     WeakMap,
@@ -129,15 +170,17 @@ function harness({ text = "line one", queueOffers = false, busy = false } = {}) 
     Number,
     Object,
     Promise,
-    queuePressInFlight: () => false,
+    // steerFromBox looks the box up by its own selector, so the page's escape is part of the path under test.
+    CSS: { escape: (s) => String(s) },
+    queuePressInFlight: () => inFlight,
     readBox: (el) => (el ? String(el.value) : ""),
     caretOffset: (el) => (el && el.selection ? el.selection.at : 0),
     recallReply: () => {},
-    queueOfferedFor: () => queueOffers,
     threadBusy: () => busy,
-    turnLive: () => false,
+    turnLive: (j) => Boolean(j) && j.status === "running",
     steerTurn: async (thread, id, t) => {
       steered.push({ thread, id, text: t });
+      return true;
     },
     queueReplyFromBox: async (thread) => {
       sent.push({ thread, queued: true });
@@ -161,14 +204,49 @@ function harness({ text = "line one", queueOffers = false, busy = false } = {}) 
     __frames: frames,
     __grown: grown,
     __box: box,
+    __reply: reply,
   };
   vm.createContext(ctx);
   vm.runInContext(source, ctx);
   return ctx;
 }
 
-// ---- (a) Ctrl+Enter lands exactly one newline, every press --------------------------------------------------------
-test("(a) Ctrl+Enter inserts exactly one newline on the FIRST press, 20 presses in a row", async () => {
+// ---- (a1) Ctrl+Enter with a Steer offered: the button's press, once, and nothing else -----------------------------
+test("(a1) Ctrl+Enter with a Steer offered steers the live turn exactly once, and adds no line", async () => {
+  const h = harness({ text: "come left ten degrees", steerOffers: true, queueOffers: true, busy: true });
+  h.bindReplyBoxKeys(h.__box);
+
+  const prevented = h.__box.fireKey("Enter", { ctrlKey: true });
+  assert.equal(prevented, true, "the chord claims the key");
+  assert.deepEqual(
+    h.__steered,
+    [{ thread: "thread-under-test", id: "turn-under-test", text: "come left ten degrees" }],
+    "one steer, naming the live turn the card drew its button for, carrying what the box held",
+  );
+  assert.equal(h.__inserted.length, 0, "the chord inserted no newline");
+  assert.equal(h.__box.value, "come left ten degrees", "the words stay the steer's (steerTurn clears the box on acceptance)");
+  assert.equal(h.__sent.length, 0, "the chord took neither the Enter/Queue path nor the Send path");
+});
+
+test("(a2) the command-key spelling is the same press, and each press is one steer", async () => {
+  const h = harness({ text: "steer once", steerOffers: true, busy: true });
+  h.bindReplyBoxKeys(h.__box);
+
+  assert.equal(h.__box.fireKey("Enter", { metaKey: true }), true, "the command key claims the key");
+  h.__box.value = "and again";
+  assert.equal(h.__box.fireKey("Enter", { ctrlKey: true }), true);
+  assert.equal(h.__steered.length, 2, "two presses, two steers - and never a third for one press");
+  assert.deepEqual(
+    h.__steered.map((s) => s.text),
+    ["steer once", "and again"],
+    "each press carried the box's own words, in order",
+  );
+  assert.equal(h.__inserted.length, 0, "no press added a line");
+  assert.equal(h.__sent.length, 0, "and nothing was queued or sent");
+});
+
+// ---- (a3) the fallback: no steer offered, so the chord is the newline row 934 gave it -----------------------------
+test("(a3) Ctrl+Enter with no Steer offered inserts exactly one newline on the FIRST press, 20 presses in a row", async () => {
   const h = harness({ text: "line one", queueOffers: true, busy: true });
   h.bindReplyBoxKeys(h.__box);
 
@@ -181,7 +259,7 @@ test("(a) Ctrl+Enter inserts exactly one newline on the FIRST press, 20 presses 
     assert.equal(h.__box.value.length, before + 1, `press ${i} adds exactly one character`);
   }
   assert.equal(h.__sent.length, 0, "no press sent or queued a reply");
-  assert.equal(h.__steered.length, 0, "no press steered a turn");
+  assert.equal(h.__steered.length, 0, "no press steered a turn: the card offered none");
   assert.equal(h.__frames.length, 1, "20 presses coalesce into ONE growth frame for the box");
   // Every press inserted a newline at the END of the draft, so the box carries the one line pad the caret needs
   // there (settleLinePad): the first press writes it and the remaining presses find it already last.
@@ -189,6 +267,59 @@ test("(a) Ctrl+Enter inserts exactly one newline on the FIRST press, 20 presses 
   assert.equal(pads.length, 1, "the press writes ONE line pad after the trailing newline");
   h.__frames[0]();
   assert.equal(h.__grown.length, 1, "and that one frame measures the box once");
+});
+
+// ---- (a4) Shift+Enter is the reader's own line, whatever the card offers ----------------------------------------
+test("(a4) Shift+Enter adds one newline even while a Steer is offered, and steers nothing", async () => {
+  const h = harness({ text: "a line", steerOffers: true, busy: true });
+  h.bindReplyBoxKeys(h.__box);
+
+  assert.equal(h.__box.fireKey("Enter", { shiftKey: true }), true, "the press claims the key");
+  assert.equal(h.__box.fireKey("Enter", { ctrlKey: true, shiftKey: true }), true, "Ctrl+Shift+Enter claims it too");
+  assert.equal(h.__inserted.length, 2, "two presses, two newlines");
+  assert.equal(h.__steered.length, 0, "and no steer: shift decides first");
+  assert.equal(h.__sent.length, 0, "and nothing was queued or sent");
+});
+
+// ---- (a5) plain Enter keeps the two paths it owns -----------------------------------------------------------------
+test("(a5) Enter is the Queue reply press while that button is offered, and Send when it is not", async () => {
+  const held = harness({ text: "hold this", queueOffers: true, busy: true });
+  held.bindReplyBoxKeys(held.__box);
+  assert.equal(held.__box.fireKey("Enter"), true);
+  assert.deepEqual(held.__sent, [{ thread: "thread-under-test", queued: true }], "the Queue reply button's press");
+  assert.equal(held.__steered.length, 0, "Enter never steers");
+
+  const idle = harness({ text: "send this", busy: false });
+  idle.bindReplyBoxKeys(idle.__box);
+  assert.equal(idle.__box.fireKey("Enter"), true);
+  assert.deepEqual(idle.__sent, [{ thread: "thread-under-test", queued: false }], "with nothing to wait for, Enter sends");
+});
+
+// ---- (a6) the press-in-flight guard is unchanged, and every posting key is behind it ------------------------------
+test("(a6) a Queue press in flight still closes the box to the chord, and the steer branch sits below the guard", async () => {
+  const closed = harness({ text: "not yet", steerOffers: true, busy: true, inFlight: true });
+  closed.bindReplyBoxKeys(closed.__box);
+  assert.equal(closed.__box.fireKey("Enter", { ctrlKey: true }), false, "the chord is not claimed");
+  assert.equal(closed.__steered.length, 0, "a box with a press landing steers nothing");
+  assert.equal(closed.__inserted.length, 0, "and adds no line");
+
+  // The newline half is ABOVE the guard (it posts nothing, so it must never be dropped for a flight), the steer half
+  // BELOW it, and the guard is the one line both reach. Read off the shipped handler.
+  const handler = grab(app, "onReplyBoxKey");
+  const at = (needle) => {
+    const i = handler.indexOf(needle);
+    assert.ok(i > 0, `the handler carries: ${needle}`);
+    return i;
+  };
+  const shift = at('if (e.key === "Enter" && e.shiftKey)');
+  const newline = at("if (chord && !steerOfferedFor(box))");
+  const guard = at("if (queuePressInFlight(box.dataset.reply)) return;");
+  const steer = at("void steerFromBox(box.dataset.reply, null, box)");
+  const plainEnter = at("if (queueOfferedFor(box))");
+  assert.ok(shift < newline, "Shift+Enter decides first");
+  assert.ok(newline < guard, "the newline half of the chord is above the press-in-flight guard");
+  assert.ok(guard < steer, "the steer is below it, with every other posting key");
+  assert.ok(steer < plainEnter, "and the steer is decided before the plain-Enter branch");
 });
 
 // ---- (b) the same press on a rebuilt box -----------------------------------------------------------------------
@@ -218,6 +349,13 @@ test("(c) the document keydown handler skips a box that answers its own keys", (
   assert.ok(handler.includes('const box = e.target.closest && e.target.closest(".reply-box");'), "it finds the reply box");
   assert.ok(handler.includes("if (box.__replyKeysBound) return;"), "and returns for a box that is bound");
   assert.ok(handler.includes("void onReplyBoxKey(e, box);"), "otherwise it is the fallback for an unbound box");
+});
+
+// ---- (c2) the lost-caret net posts nothing, even now that the chord in a box steers ---------------------------------
+test("(c2) the net for a chord pressed outside the box is one newline, never a steer", () => {
+  const net = app.slice(app.indexOf("function acceptRememberedReplyNewline(box)"), app.indexOf("// A keystroke in a composer."));
+  assert.ok(net.includes("acceptReplyNewline(box);"), "the net inserts the line");
+  assert.ok(!net.includes("steerFromBox("), "and never steers: a caret off the box is not a press on its button");
 });
 
 // ---- (d) an ordinary key does not walk the box -------------------------------------------------------------------

@@ -188,8 +188,8 @@ function conversationHtml(conv) {
         ? "this turn is parked on an approval — Enter holds yours for the next turn"
         : "this turn cannot take a steer right now — Enter holds yours for the next turn"
       : inDelegate
-        ? "a subagent is out — a steer lands when delegate_task returns; Enter holds yours for the next turn"
-        : "a turn is running - Enter holds yours for the next turn; Ctrl+Enter adds a line"
+        ? "a subagent is out — a steer lands when delegate_task returns; Ctrl+Enter steers it, Enter holds yours for the next turn"
+        : "a turn is running - Enter holds yours for the next turn; Ctrl+Enter steers it"
     : childrenStillOut
       ? "this thread's subagents are still out - Enter holds yours until they finish"
       : "Reply to this agent - continues the same Hermes thread, Enter sends, Ctrl+Enter adds a line";
@@ -521,7 +521,7 @@ function conversationHtml(conv) {
             data-ph="${esc(queueInFlight ? queueWaitPhrase() : idlePh)}" data-ph-idle="${esc(idlePh)}"></div>
           <div class="reply-actions">
             ${canSteer
-              ? `<button class="btn-reply btn-steer-primary" data-steer="${esc(steerTurnFor.id)}" type="button" title="${inDelegate ? "send this into the running turn - it waits for delegate_task to return, and if the turn ends first it comes back to this box unsent" : "send this into the running turn - the agent reads it at its next tool boundary and the turn carries on"}">Steer turn</button>`
+              ? `<button class="btn-reply btn-steer-primary" data-steer="${esc(steerTurnFor.id)}" type="button" title="${inDelegate ? "send this into the running turn (Ctrl+Enter) - it waits for delegate_task to return, and if the turn ends first it comes back to this box unsent" : "send this into the running turn (Ctrl+Enter) - the agent reads it at its next tool boundary and the turn carries on"}">Steer turn</button>`
               : running
                 // A live turn the gateway will not take a steer for right now — parked on an approval, past its last
                 // tool boundary, or a run the gateway no longer has. No press at all: Queue reply holds text for the

@@ -8502,7 +8502,9 @@ document.addEventListener("keydown", async (e) => {
 // longer edit), or a stray focus took it. The box's own handler only ever sees a press whose target is the box, so
 // those presses did nothing at all. A capture listener on the document cannot be unbound by a repaint.
 //
-// Nothing is posted: the chord is one newline, never a send. The keydown-target probe of
+// Nothing is posted: the chord is one newline, never a send, and a press whose caret is not in a box is not a press
+// on that card's Steer button - the box's own handler is the one place the chord steers (row 1165). This net exists
+// for a caret that was lost, never as a second way to send a turn. The keydown-target probe of
 // docs/reports/input-keystroke-audit.html section 11 lives here too, and it is SILENT unless a chord is actually
 // lost: a press this listener answers writes nothing, and the line names the arm the press fell in for the one
 // press it cannot answer. The cap keeps a broken state from filling the client log.
@@ -8581,12 +8583,23 @@ document.addEventListener(
 // presses, which are the reader asking for a turn and not a keystroke the box has to show.
 async function onReplyBoxKey(e, box) {
   if (!box) return;
-  // A NEWLINE COMES FIRST, ABOVE THE PRESS-IN-FLIGHT GUARD. Shift+Enter and Ctrl/Cmd+Enter add one line to the
-  // box and post nothing, so the line cannot race a Queue press the way a Send, Queue or Steer can; the guard
-  // below used to drop the chord for the one task a press was in flight, and the reader lost the press. Ctrl+Enter
-  // is the reader's newline: it used to steer a live turn, which meant a press did nothing until a network round
-  // trip came back. A newline is local, so it lands on the first press, and the Steer button is still the gesture.
-  if (e.key === "Enter" && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+  // SHIFT+ENTER IS ONE NEWLINE, ABOVE EVERYTHING. It is the reader's own line and no gesture of the card: it posts
+  // nothing, so it cannot race a Queue or Steer press, and it lands on the first press with no round trip.
+  if (e.key === "Enter" && e.shiftKey) {
+    e.preventDefault();
+    acceptReplyNewline(box);
+    return;
+  }
+  // CTRL/CMD+ENTER IS THE STEER TURN BUTTON'S PRESS WHEN THE CARD OFFERS ONE, and one newline when it does not.
+  // Row 1165 asked for the steer back: the chord runs the SAME function the button's click runs (replies.js
+  // steerFromBox -> steerTurn) and asks the page the same question the renderer asked when it drew the button
+  // (steerOfferedFor), so the two cannot drift apart. Nothing live, or a turn the gateway will not take a steer for,
+  // keeps the newline row 934 gave it - a chord that sometimes sends a turn would be worse than a line.
+  //
+  // The newline half stays ABOVE the press-in-flight guard, where row 934 put it: it posts nothing, so it must never
+  // be dropped for a press that is landing. The steer half sits BELOW that guard, with every other posting key.
+  const chord = e.key === "Enter" && (e.ctrlKey || e.metaKey);
+  if (chord && !steerOfferedFor(box)) {
     e.preventDefault();
     acceptReplyNewline(box);
     return;
@@ -8596,6 +8609,15 @@ async function onReplyBoxKey(e, box) {
   // the box - the next message is typed there and held as its own entry - so only the press's own flight can put a
   // keystroke out of reach.
   if (queuePressInFlight(box.dataset.reply)) return;
+  // THE STEER, in the same tick as the press: steerTurn writes the history and greys the box and the Steer control
+  // before its POST is dispatched, so the press is on screen on the FIRST press - the reason the chord was demoted
+  // was a steer that showed nothing until the round trip returned. The box is the element that was pressed, so
+  // steerTurn greys the pair the reader is looking at. One body, one route, exactly as the button.
+  if (chord) {
+    e.preventDefault();
+    void steerFromBox(box.dataset.reply, null, box);
+    return;
+  }
   // Up/Down walk the thread's previous prompts, shell style: only from the very start (Up) or the very end
   // (Down) of the text, so the arrows still move the caret inside a multi-line reply. The text AND the caret
   // are measured the way readBox measures them, so a chip counts as the text it swallowed and the arrows
