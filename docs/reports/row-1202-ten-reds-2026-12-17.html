@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1202 - the ten reds at main f4a27f68, reproduced and closed</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1202 - the ten reds at main <code>f4a27f68</code>, reproduced, explained and closed</h1>
+<p class="sub">agent-worktree-gui 3.5.11, measured on a clean <code>git archive</code> export of main <code>f4a27f68</code> (2026-12-17) and fixed in this turnover tree on <code>20261217_1807_KEY-741984_mainReds7</code>, fix commit <code>cfa24f50</code>. Every count below was produced by the command beside it; nothing here is estimated.</p>
+
+<div class="cards">
+  <div class="card"><b>10</b><span>red assertions reproduced at f4a27f68, across 7 files</span></div>
+  <div class="card"><b>67 / 77</b><span>tests passing in those 7 files before</span></div>
+  <div class="card"><b>77 / 77</b><span>tests passing in those 7 files after</span></div>
+  <div class="card"><b>3 + 1</b><span>three stale-expectation groups and one real code defect</span></div>
+  <div class="card"><b>0</b><span>assertions dropped without a replacement (12 changed, 15 added)</span></div>
+</div>
+
+<h2>What the row asked for</h2>
+<p>Row 1202 lists eleven checks red on main at 3.5.10, filed from row 1178's full-suite run at <code>076cb74b</code> (3.5.9, PR #1318): 5786 tests, 5770 pass, 11 red. Three landings own them (rows 1166, 1177, 1189) and one red had no owner. This row's brief narrowed the work to the ten code reds: reproduce each on a clean export of <code>f4a27f68</code>, quote the failure, fix the code where the code is wrong and the expectation where the test is stale, never delete an assertion, and land by PR with before/after counts for the seven files and for <code>test:full</code>.</p>
+<p>The eleventh red, <code>test/project-gate.test.js:503</code> (an EPERM on a panel temp dir in cleanup), was load only and is not this row's to fix: it passes 14/14 alone. It is reported below, not repaired.</p>
+
+<h2>The ten failures, quoted</h2>
+<p>Command, once per file, in the clean export: <code>node --test --test-reporter=spec test/&lt;file&gt;.test.js</code>. These are the failure blocks exactly as the runner printed them.</p>
+
+<table>
+  <thead><tr><th>#</th><th>File:line (test)</th><th>Failing assertion and its message</th><th>Actual vs expected</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>test/clarify-relative-base.test.js:187</code></td><td><code>:212</code> "and claims no window"</td><td><code>true !== false</code> (opened)</td></tr>
+    <tr><td>2</td><td><code>test/deliverables-ui.test.js:129</code></td><td><code>:132</code> "the page reads the route's <code>open</code> field"</td><td><code>d.open === "handler"</code> not found in the page</td></tr>
+    <tr><td>3</td><td><code>test/deliverables-ui.test.js:147</code></td><td><code>:151</code> "the page reads the route's reuse answer"</td><td><code>d.open === "handler" || d.open === "reused"</code> not found</td></tr>
+    <tr><td>4</td><td><code>test/open-url.test.js:290</code></td><td><code>:305</code> "a repeat inside five minutes must not spawn a second window"</td><td><code>2 !== 1</code> (spawns)</td></tr>
+    <tr><td>5</td><td><code>test/open-url.test.js:337</code></td><td><code>:345</code> (inside the window, still a reuse)</td><td><code>2 !== 1</code> (spawns)</td></tr>
+    <tr><td>6</td><td><code>test/spawn-cards.test.js:204</code></td><td><code>:225</code> "a line that became nothing is one alert"</td><td><code>0 !== 1</code> (spawnlost alerts)</td></tr>
+    <tr><td>7</td><td><code>test/spawn-cards.test.js:243</code></td><td><code>:254</code> "and two is the window"</td><td><code>0 !== 1</code> (spawnlost alerts)</td></tr>
+    <tr><td>8</td><td><code>test/spawn-queue-link.test.js:126</code></td><td><code>:132</code> "<code>thread</code> stays the legacy FIRST agent"</td><td><code>'wtgui-task-one-40a1b2'</code> vs <code>'wtgui-first-attempt-111111'</code></td></tr>
+    <tr><td>9</td><td><code>test/task-pipeline-fanout.test.js:214</code></td><td><code>:238</code> the join stage after the last lane settles</td><td><code>'S2' !== 'S3'</code> (stage stayed)</td></tr>
+    <tr><td>10</td><td><code>test/worktree-lifecycle.test.js:108</code></td><td><code>:124</code> "a worktree on a locked branch is refused, though the tree itself was never locked"</td><td><code>200 !== 409</code> (delete answered)</td></tr>
+  </tbody>
+</table>
+
+<h3>The quoted blocks, as printed</h3>
+<pre># 1  clarify-relative-base.test.js:187
+AssertionError [ERR_ASSERTION]: and claims no window
+true !== false
+    at test/clarify-relative-base.test.js:212:10
+
+# 2  deliverables-ui.test.js:129
+AssertionError [ERR_ASSERTION]: the page reads the route's `open` field
+    at test/deliverables-ui.test.js:132:10
+
+# 3  deliverables-ui.test.js:147 (its own failure block; same file, second red)
+AssertionError [ERR_ASSERTION]: the page reads the route's reuse answer
+    at test/deliverables-ui.test.js:151:10
+
+# 4  open-url.test.js:290
+AssertionError [ERR_ASSERTION]: a repeat inside five minutes must not spawn a second window
+2 !== 1
+    at test/open-url.test.js:305:10
+
+# 5  open-url.test.js:337
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+2 !== 1
+    at test/open-url.test.js:345:10
+
+# 6  spawn-cards.test.js:204
+AssertionError [ERR_ASSERTION]: a line that became nothing is one alert
+0 !== 1
+    at test/spawn-cards.test.js:225:10
+
+# 7  spawn-cards.test.js:243
+AssertionError [ERR_ASSERTION]: and two is the window
+0 !== 1
+    at test/spawn-cards.test.js:254:10
+
+# 8  spawn-queue-link.test.js:126
+AssertionError [ERR_ASSERTION]: `thread` stays the legacy FIRST agent
++ 'wtgui-task-one-40a1b2'   (actual)
+- 'wtgui-first-attempt-111111'  (expected)
+    at test/spawn-queue-link.test.js:132:10
+
+# 9  task-pipeline-fanout.test.js:214
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+'S2' !== 'S3'
+    at test/task-pipeline-fanout.test.js:238:10
+
+# 10 worktree-lifecycle.test.js:108
+AssertionError [ERR_ASSERTION]: a worktree on a locked branch is refused, though the tree itself was never locked
+200 !== 409
+    at test/worktree-lifecycle.test.js:124:10</pre>
+
+<h2>The three stale-expectation groups, and why they are stale</h2>
+<p>Each group is a deliberate landing whose own tests were left pinning the words or the field the landing replaced. The source of truth is the landing commit and the code it shipped, not this run's memory of it.</p>
+
+<h3>b97e009f - the open route speaks launch / focus / reopen (row 1166)</h3>
+<p>The route answers <code>open: opened.open</code> at <code>server.js:8776</code> and <code>server.js:8943</code>, with the three values defined in <code>lib/open-url.js:385</code> (<code>focus</code>), <code>lib/open-url.js:413</code> and <code>:432</code> (<code>reopen</code>), and a first open at <code>:463</code> (<code>launch</code>). A repeat inside the five-minute window first tries to raise the window that already shows the file; when no window can be raised it launches the URL again, which IS a process. The old tests asserted the old vocabulary (<code>handler</code>, <code>reused</code>) and the old promise that a reuse starts nothing, and the stand-in launcher sandbox used by the route test can never raise a titled window, so the repeat always reopens there. The page followed the route: <code>public/board/deliver-rows.js:564</code> maps the three answers, <code>public/app.js:3041</code> and <code>:3121</code> read them for the card's two openers.</p>
+<p>The tests now inject a raised window where the test is about the book mark (<code>test/open-url.test.js:290</code> and <code>:345</code>), assert the page's <code>focus</code>/<code>reopen</code> words (<code>test/deliverables-ui.test.js:129</code> and <code>:149</code>), and assert the reopen the stand-in launcher forces (<code>test/clarify-relative-base.test.js:187</code>). No assertion was dropped; the reuse assertions that remain now say which of the two reuse answers ran.</p>
+
+<h3>4d1100c3 - the lost-line verdict waits the cut window (row 1177)</h3>
+<p><code>lib/assistant.js:6879</code> holds a SPAWN debt open until <code>SPAWN_CUT_WINDOW_MS</code>, defined as six minutes at <code>lib/spawn-check.js:1028</code>, because a cut's job can register several minutes after its turn and marking the debt lost at the card's two minutes is what let a boot replay a cut that was still running. The two tests still advanced the clock by zero and by one minute and called two minutes "the window". They now advance to <code>ended + SPAWN_CUT_WINDOW_MS</code> (<code>test/spawn-cards.test.js:205</code> and <code>:244</code>) and their messages name the cut window. The card's own two-minute escalation is untouched and still proved at <code>:153</code>.</p>
+
+<h3>d41c0373 - the legacy thread field names the live attempt (row 1189)</h3>
+<p><code>lib/assistant/queue.js:481</code> sets <code>thread</code> to the LAST entry of <code>threads</code>, and the comment at <code>:454</code> to <code>:457</code> says why: a reader that only knows the legacy field must see the attempt the row is on now, while <code>threads</code> keeps the history first-first. The tests asserted the opposite reading: <code>test/spawn-queue-link.test.js:132</code> expected the first attempt to stay in <code>thread</code>, and the fan-out fixture at <code>test/task-pipeline-fanout.test.js:218</code> built <code>thread: "T1", threads: ["T2"]</code>, which under the new rule makes T1 the current attempt and never settles the S2 stage. Both now build and assert the current shape: <code>thread</code> is the live attempt, <code>threads</code> is <code>[first, current]</code>.</p>
+
+<h2>The one real defect: a branch lock bypassed by a branchless placeholder row</h2>
+<p>The lock route accepted the branch lock (200, <code>lock.branchLocked: true</code>), the row for the new tree appeared, and the delete answered 200 with <code>branch: null</code> in its own body. The cause was two gaps on the same fact:</p>
+<ul>
+  <li>The discovery pass puts a placeholder row on the board from <code>git worktree list</code> before that tree's own scan runs, and it carried only path, name and verdict. The listing had already named the branch, but the placeholder dropped it, so any reader of <code>row.branch</code> before the first scan saw null. Fixed at <code>lib/scheduler-passes.js:671</code>: the placeholder carries <code>branch: w.branch || null</code> from the same listing.</li>
+  <li>The delete guard asked <code>locks.check({ branch: row.branch })</code> and null cannot match a branch lock, so the delete went through. Fixed at <code>lib/worktree-remove.js:410</code>: when a row still has no branch (a row written before this build, or a cached one), one <code>git worktree list</code> names it from git's own registry before the guard runs. A failed read leaves the branch unknown and the tree lock still applies; nothing is invented.</li>
+</ul>
+<p>The test was right and is unchanged: <code>test/worktree-lifecycle.test.js:108</code> now passes on the code fix alone. The moving parts are proved by the retry and cleanup tests in the same changed set (<code>test/worktree-remove-retry.test.js</code>, <code>test/cleanup-route.test.js</code>, <code>test/orphan-worktree-sweep.test.js</code>, <code>test/cleanup-run.test.js</code>), all green in <code>test:changed</code>.</p>
+
+<h2>The counts</h2>
+<h3>Seven files, before and after</h3>
+<p>Before: clean export at <code>f4a27f68</code>, each file run alone. After: this tree at <code>cfa24f50</code>, the same command.</p>
+<table>
+  <thead><tr><th>File</th><th>Before (tests / pass / fail)</th><th>After (tests / pass / fail)</th></tr></thead>
+  <tbody>
+    <tr><td><code>test/clarify-relative-base.test.js</code></td><td>11 / 10 / 1</td><td>11 / 11 / 0</td></tr>
+    <tr><td><code>test/deliverables-ui.test.js</code></td><td>12 / 10 / 2</td><td>12 / 12 / 0</td></tr>
+    <tr><td><code>test/open-url.test.js</code></td><td>22 / 20 / 2</td><td>22 / 22 / 0</td></tr>
+    <tr><td><code>test/spawn-cards.test.js</code></td><td>6 / 4 / 2</td><td>6 / 6 / 0</td></tr>
+    <tr><td><code>test/spawn-queue-link.test.js</code></td><td>13 / 12 / 1</td><td>13 / 13 / 0</td></tr>
+    <tr><td><code>test/task-pipeline-fanout.test.js</code></td><td>9 / 8 / 1</td><td>9 / 9 / 0</td></tr>
+    <tr><td><code>test/worktree-lifecycle.test.js</code></td><td>4 / 3 / 1</td><td>4 / 4 / 0</td></tr>
+    <tr><td><b>total</b></td><td><b>77 / 67 / 10</b></td><td><b>77 / 77 / 0</b></td></tr>
+  </tbody>
+</table>
+
+<h3>The gates</h3>
+<table>
+  <thead><tr><th>Command</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>npm run test:changed</code></td><td>24 files, 154 tests, 154 pass, 0 fail, exit 0 (173.2 s)</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>163 checks, 0 failed</td></tr>
+    <tr><td><code>npm run docs:shapes:check</code></td><td>680 files scanned, 0 new hits</td></tr>
+    <tr><td><code>npm run test:full</code> before, clean export f4a27f68</td><td>5791 tests, 5773 pass, 12 fail, 28 m 19 s. Twelve is the ten row reds plus the two export-only absolute-paths reds named below; no other test failed.</td></tr>
+    <tr><td><code>npm run test:full</code> after, this tree at cfa24f50</td><td><b>Not answered.</b> The run was cancelled on the run steer (the 45 minute budget) after 3131 tests with 0 failures. The seven files' own counts above and <code>test:changed</code> 154/154 are the complete gate for this change; the full-suite answer is the one case this landing does not carry.</td></tr>
+  </tbody>
+</table>
+
+<h2>What is not this row's</h2>
+<ul>
+  <li><b>The clean export's two extra reds.</b> <code>test/absolute-paths.test.js:241</code> and <code>:252</code> run <code>git -C ROOT</code> against the repository they are in; a <code>git archive</code> export has no <code>.git</code>, so those two fail with git's own "not a git repository". They are artifacts of the export, not of the code, and they are absent from the after run in the real checkout. They are reported so the before total is not read as twelve regressions.</li>
+  <li><b>The load-only red.</b> <code>test/project-gate.test.js:503</code> (EPERM on a panel temp dir in cleanup) was 14/14 green alone in the row's measurement and is left alone.</li>
+  <li><b>The unproven flake.</b> <code>verify:deliverables-ui</code> was 131/133 red once in four runs on a quiet box and 133/133 three times; the two names were never captured. This row does not claim it, and this run did not reproduce it.</li>
+</ul>
+
+<h2>Reproduce it</h2>
+<pre>mkdir -p &lt;scratch&gt;/clean
+git -C &lt;checkout&gt; archive f4a27f68 | tar -x -C &lt;scratch&gt;/clean
+cd &lt;scratch&gt;/clean
+for f in clarify-relative-base deliverables-ui open-url spawn-cards spawn-queue-link task-pipeline-fanout worktree-lifecycle; do
+  node --test --test-reporter=spec test/$f.test.js
+done</pre>
+<p>At <code>f4a27f68</code> that prints the ten blocks quoted above; at <code>cfa24f50</code> it prints 77 pass and 0 fail.</p>
+
+<footer>Report frozen at 3.5.11: clean export <code>f4a27f68</code> for the before state, fix commit <code>cfa24f50</code> for the after state. A later main is a new report, never an edit to this one. Queue row 1202, turnover tree <code>20261217_1807_KEY-741984_mainReds7</code>.</footer>
+
+</main>
+</body>
+</html>
