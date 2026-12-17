@@ -12,7 +12,7 @@
 //      would never expire).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -103,4 +103,42 @@ test("a record written before the tip field is resolved once more to earn it", a
   assert.equal(rec.tip, tipOf(r.git, "dmr-1-child"), "the old record earned a tip");
   assert.equal(rec.checkedAt, T0);
   assert.equal(rec.parent, "dmr-1-turnover");
+});
+
+// THE BOOK FORGETS (queue row 1161). A record is a lookup for a branch that exists, not a history: its own refresh
+// is where the drop belongs, because the file the panel rewrites is the file this map writes. Three facts have to
+// hold at once, and each one is a row a reader can check:
+//   - a branch that is gone, and left no tree on disk, loses its record;
+//   - a record whose tree still exists on disk is KEPT - a renamed branch is not a tree that went away;
+//   - a parent whose child is still a live branch SURVIVES its own deleted branch, because that child lands into it.
+test("refresh forgets a record whose branch is gone, keeps one whose tree still stands, and keeps a parent of a kept child", async (t) => {
+  const r = repo(t);
+  const standing = path.join(path.dirname(r.dir), "standing");
+  mkdirSync(standing, { recursive: true });
+  r.git("branch", "dmr-3-gone", "main");
+  r.git("branch", "dmr-3-parent", "main");
+  r.git("branch", "dmr-3-child", "dmr-3-parent");
+  // The shape `record()` writes at a cut: a path on disk and a parentRef of main, which is never a roll-up parent.
+  r.book.record({ project: "demo", branch: "dmr-3-renamed", path: standing, startRef: "main" });
+  await r.book.refresh({ project: "demo", repoDir: r.dir, mainBranch: "main", now: T0 });
+  assert.ok(r.book.get("demo", "dmr-3-gone"), "the branch exists, so its record does");
+  assert.ok(r.book.get("demo", "dmr-3-parent"), "the parent exists, so its record does");
+  assert.equal(r.book.get("demo", "dmr-3-child").parent, "dmr-3-parent", "the child was cut from the parent");
+
+  // The work landed and the branches were deleted. The child is still a branch; the other two are gone.
+  r.git("branch", "-D", "dmr-3-gone");
+  r.git("branch", "-D", "dmr-3-parent");
+  const out = await r.book.refresh({ project: "demo", repoDir: r.dir, mainBranch: "main", now: T0 + 1_000 });
+
+  assert.equal(r.book.get("demo", "dmr-3-gone"), null, "a branch that is gone and left no tree on disk is forgotten");
+  assert.equal(out.forgotten, 1, "the pass reports the one record it dropped");
+  assert.ok(r.book.get("demo", "dmr-3-child"), "the kept child keeps its record");
+  assert.equal(r.book.get("demo", "dmr-3-child").parent, "dmr-3-parent");
+  assert.ok(r.book.get("demo", "dmr-3-parent"), "a parent a kept child lands into survives its own deleted branch");
+  assert.ok(r.book.get("demo", "dmr-3-renamed"), "a record whose tree still exists on disk is kept when its branch is gone");
+
+  // The forgotten record is gone from the FILE too, not only from memory: a restart must not bring it back.
+  const saved = new ParentBook({ file: r.book.file });
+  assert.equal(saved.get("demo", "dmr-3-gone"), null);
+  assert.ok(saved.get("demo", "dmr-3-parent"));
 });
