@@ -1,25 +1,37 @@
 #!/usr/bin/env node
-// VERIFY: the agent console's input path is lag free, and Ctrl+Enter lands a newline on the first press.
+// VERIFY: the agent console's input path is lag free, and Shift+Enter lands a newline on the first press.
 //
 //   node tools/verify-console-input-path.mjs                       # the panel at 127.0.0.1:7331
 //   node tools/verify-console-input-path.mjs --serve .             # THIS checkout's public/, live data
 //   node tools/verify-console-input-path.mjs --url http://127.0.0.1:7331 --json <file>
 //
-// WHY. The reader reported that typing in an agent's input box was laggy and that Ctrl+Enter often took several
-// presses before it landed. The input path used to read layout per keystroke (getComputedStyle + scrollHeight +
-// getBoundingClientRect, plus six more boxes from the anchor's touch handler), and Ctrl+Enter was the Steer gesture:
-// a press posted to the gateway and inserted nothing until the round trip came back. This tool drives the real reply
-// box in the assistant chat pane, traces the renderer, and prints PASS/FAIL for the four claims:
+// WHY. The reader reported that typing in an agent's input box was laggy and that a newline took several presses
+// before it landed. The input path used to read layout per keystroke (getComputedStyle + scrollHeight +
+// getBoundingClientRect, plus six more boxes from the anchor's touch handler), and the newline gesture has moved
+// twice since: row 934 made Ctrl+Enter a newline, and row 1165 (PR #1292) put the steer back on that chord for a
+// card that DRAWS the Steer turn button - one press runs the button's own path, steerFromBox -> steerTurn. On a
+// card with no Steer offered Ctrl+Enter keeps row 934's newline, and Shift+Enter is always the reader's own line.
+// This tool drives the real reply box in the assistant chat pane, traces the renderer, and prints PASS/FAIL for the
+// claims:
 //
 //   (a) 200 keystrokes, p95 keydown-to-paint under 16 ms;
-//   (b) Ctrl+Enter inserts exactly one newline on the FIRST press, 20 times in a row;
+//   (b) Shift+Enter inserts exactly one newline on the FIRST press, 20 times in a row;
 //   (c) a 5,000 character paste does not block over 100 ms;
 //   (d) every key reaches the box (200 input events), and no main-thread task over 50 ms runs inside the typing;
-//   (e) the three arms docs/reports/input-keystroke-audit.html names - the caret on body, a Queue press holding the
-//       thread, and a card rebuilt before the press - each add exactly one newline and start no POST;
-//   (f) the reader's own sequence with real key events: type a word, ONE Ctrl+Enter with no pause, type another -
+//   (e) the three states docs/reports/console-input-path-2.0.0.html names - the caret on body, a Queue press holding
+//       the thread, and a card rebuilt before the press. The two where the press does NOT reach the box (the caret
+//       is on body, or the box is read-only mid-press) are the DOCUMENT-LEVEL NET, which row 934 made and row 1165
+//       kept as Ctrl/Cmd+Enter-only: from outside the box the chord is always a line and never a second way to
+//       steer, so those two arms press Ctrl+Enter and assert it started nothing. The arm where the box does answer
+//       its own keys (the rebuilt card) is the reader's newline and presses Shift+Enter;
+//   (f) the reader's own sequence with real key events: type a word, ONE Shift+Enter with no pause, type another -
 //       the press leaves a caret LINE below the first, the second word lands on that line, and the caret sits at
-//       the end, every round.
+//       the end, every round;
+//   (g) the chord matrix on the shipped page, on cards the renderer drew: Enter holds the reply while a Queue reply
+//       is offered and sends when it is not, Ctrl+Enter steers when the card offers a Steer turn and adds exactly one
+//       newline when it does not. Driven in a context of its own (the stream's `jobs` broadcast replaces state.jobs
+//       wholesale, so a card fabricated on the live page can be deleted by a broadcast that has nothing to do with
+//       this check), with every route that could send, hold or steer held and recorded.
 //
 // The panel's own background work is paused for the window (Settings > Pause, the page's own control): a board
 // reorder or a streaming turn landing inside a burst is a different row's cost. POSTs that would send, queue or
@@ -130,7 +142,7 @@ async function trace(session, fn) {
   return events;
 }
 
-const verdict = await withBrowser(async ({ page, context }) => {
+const verdict = await withBrowser(async ({ page, context, withPage }) => {
   const posts = [];
   page.on("request", (r) => {
     if (r.method() === "POST") posts.push(r.url().replace(BASE, ""));
@@ -252,20 +264,22 @@ const verdict = await withBrowser(async ({ page, context }) => {
   const slow = burst.tasks.filter((t) => t.ms > 50);
   check(slow.length === 0, "no long task over 50 ms during typing", slow.length ? slow.map((t) => `${t.ms} ms ${t.event || t.fn || ""} ${t.url}:${t.line}`).join("; ") : "0 tasks over 50 ms");
 
-  // (b): Ctrl+Enter twenty times, one newline each, nothing sent.
+  // (b): Shift+Enter twenty times, one newline each, nothing sent. Shift+Enter is the reader's own line in every
+  // state the card can be in, which is why the newline instrument is this key and never Ctrl+Enter: the chord is
+  // the Steer turn button's press on a card that offers one (arm (g) proves that half).
   await clear();
   await page.keyboard.type("line one", { delay: 0 });
   await page.waitForTimeout(100);
   const beforeNl = (await text()).split("\n").length - 1;
   let deltaTotal = 0;
   let pressesOk = 0;
-  const ctrlPostsBefore = posts.length;
+  const shiftPostsBefore = posts.length;
   for (let i = 0; i < PRESSES; i += 1) {
     const at = await findBox();
     if (!at) break;
     await page.mouse.click(at.x, at.y);
     const beforeLen = (await text()).length;
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("Shift+Enter");
     await page.waitForTimeout(60);
     const after = await text();
     const delta = after.length - beforeLen;
@@ -274,21 +288,30 @@ const verdict = await withBrowser(async ({ page, context }) => {
       deltaTotal += 1;
     }
   }
-  const ctrlPosts = posts.length - ctrlPostsBefore;
-  result.ctrlEnter = { presses: PRESSES, pressesOk, deltaTotal, newlines: (await text()).split("\n").length - 1 - beforeNl, posts: ctrlPosts };
-  check(pressesOk === PRESSES, `Ctrl+Enter inserts exactly one newline on the FIRST press, ${PRESSES} times in a row`, `${pressesOk}/${PRESSES} presses added exactly one newline`);
-  check(ctrlPosts === 0, "Ctrl+Enter sends nothing", `${ctrlPosts} POSTs started`);
+  const shiftPosts = posts.length - shiftPostsBefore;
+  result.shiftEnter = { presses: PRESSES, pressesOk, deltaTotal, newlines: (await text()).split("\n").length - 1 - beforeNl, posts: shiftPosts };
+  check(pressesOk === PRESSES, `Shift+Enter inserts exactly one newline on the FIRST press, ${PRESSES} times in a row`, `${pressesOk}/${PRESSES} presses added exactly one newline`);
+  check(shiftPosts === 0, "Shift+Enter sends nothing", `${shiftPosts} POSTs started`);
 
-  // (e): the three arms the keystroke audit names (docs/reports/input-keystroke-audit.html section 8). A press whose
-  // target is not the box used to do nothing at all; each arm here must add exactly one newline and start no POST.
-  const armPress = async (setup) => {
+  // (e): the three states the 2.0.0 audit names (docs/reports/console-input-path-2.0.0.html). A press whose target is
+  // not the box used to do nothing at all. (a) and (b) are that document-level net - row 1165 keeps it a chord of
+  // Ctrl/Cmd+Enter only, so it is the key those two press, and it must add exactly one line and start no POST even
+  // when the card offers a Steer. (c) is a box that answers its own keys, so it is the reader's line: Shift+Enter.
+  const armPress = async (setup, combo) => {
     await clear();
     await page.keyboard.type("arm", { delay: 0 });
     await page.waitForTimeout(80);
     const before = await text();
     const postsBefore = posts.length;
     const armed = await setup();
-    await page.keyboard.press("Control+Enter");
+    // Whether the card this box belongs to offers a Steer right now: the net's own claim is that the chord is never
+    // a second way to steer, so an arm run while one WAS offered is the sharper reading, and the detail says which.
+    armed.steerOffered = await page.evaluate((r) => {
+      const all = [...document.querySelectorAll(".reply-box[data-reply]")].filter((b) => b.dataset.reply === r);
+      const box = all.find((x) => x.getBoundingClientRect().width > 40) || all[0];
+      return Boolean(box && box.closest(".reply")?.querySelector("[data-steer]"));
+    }, reply);
+    await page.keyboard.press(combo);
     await page.waitForTimeout(150);
     const after = await text();
     return {
@@ -301,27 +324,31 @@ const verdict = await withBrowser(async ({ page, context }) => {
   };
 
   // (e1) the caret on body and the text still in the box: the case a human hits.
-  const armCaret = await armPress(() =>
-    page.evaluate(() => {
-      if (document.activeElement?.blur) document.activeElement.blur();
-      const at = document.activeElement;
-      return { away: !(at && at.closest && at.closest(".reply-box")) };
-    }),
+  const armCaret = await armPress(
+    () =>
+      page.evaluate(() => {
+        if (document.activeElement?.blur) document.activeElement.blur();
+        const at = document.activeElement;
+        return { away: !(at && at.closest && at.closest(".reply-box")) };
+      }),
+    "Control+Enter",
   );
   check(
     armCaret.added === 1 && armCaret.newlines === 1 && armCaret.started === 0 && armCaret.away === true,
-    "arm (a): Ctrl+Enter with the caret on body adds exactly one newline and starts no POST",
-    `${armCaret.added} chars, ${armCaret.newlines} newlines, ${armCaret.started} POSTs, caret on ${armCaret.active}`,
+    "arm (a): the document-level net - Ctrl+Enter with the caret on body adds exactly one newline and starts no POST",
+    `${armCaret.added} chars, ${armCaret.newlines} newlines, ${armCaret.started} POSTs, caret on ${armCaret.active}, steer offered ${armCaret.steerOffered}`,
   );
 
   // (e2) a Queue press in flight: the box is drawn read-only and the guard used to drop every key.
-  const armFlight = await armPress(() =>
-    page.evaluate((r) => {
-      state.replyPress.set(r, true);
-      paintQueueWait(r);
-      const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(r)}"]`);
-      return { readOnly: box?.getAttribute("contenteditable") === "false" };
-    }, reply),
+  const armFlight = await armPress(
+    () =>
+      page.evaluate((r) => {
+        state.replyPress.set(r, true);
+        paintQueueWait(r);
+        const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(r)}"]`);
+        return { readOnly: box?.getAttribute("contenteditable") === "false" };
+      }, reply),
+    "Control+Enter",
   );
   await page.evaluate((r) => {
     state.replyPress.delete(r);
@@ -329,38 +356,40 @@ const verdict = await withBrowser(async ({ page, context }) => {
   }, reply);
   check(
     armFlight.added === 1 && armFlight.newlines === 1 && armFlight.started === 0 && armFlight.readOnly === true,
-    "arm (b): Ctrl+Enter while a Queue press holds the thread adds exactly one newline and starts no POST",
-    `${armFlight.added} chars, ${armFlight.newlines} newlines, ${armFlight.started} POSTs, read-only ${armFlight.readOnly}, caret on ${armFlight.active}`,
+    "arm (b): the newline half sits ABOVE the press guard - Ctrl+Enter while a Queue press holds the thread adds exactly one newline and starts no POST",
+    `${armFlight.added} chars, ${armFlight.newlines} newlines, ${armFlight.started} POSTs, read-only ${armFlight.readOnly}, caret on ${armFlight.active}, steer offered ${armFlight.steerOffered}`,
   );
 
   // (e3) the card rebuilt between the keystroke and the press: one newline, and the node really was replaced.
-  const armRebuild = await armPress(() =>
-    page.evaluate((r) => {
-      const sel = `.reply-box[data-reply="${CSS.escape(r)}"]`;
-      // The pane draws one host per session, and only the visible one is the card the reader is in.
-      const hosts = [...document.querySelectorAll('#assistant [data-subpane="chat"]')];
-      const host =
-        hosts.find((h) => {
-          const b = h.querySelector(sel);
-          return b && b.getBoundingClientRect().width > 40;
-        }) || hosts.find((h) => h.querySelector(sel));
-      const before = host && host.querySelector(sel);
-      const card = before && before.closest(".job");
-      if (card) delete card.dataset.sig;
-      if (typeof window.__assistantRenderChat === "function") window.__assistantRenderChat(r);
-      else renderConversation(r);
-      const after = host && host.querySelector(sel);
-      return { rebuilt: Boolean(before && after && before !== after) };
-    }, reply),
+  const armRebuild = await armPress(
+    () =>
+      page.evaluate((r) => {
+        const sel = `.reply-box[data-reply="${CSS.escape(r)}"]`;
+        // The pane draws one host per session, and only the visible one is the card the reader is in.
+        const hosts = [...document.querySelectorAll('#assistant [data-subpane="chat"]')];
+        const host =
+          hosts.find((h) => {
+            const b = h.querySelector(sel);
+            return b && b.getBoundingClientRect().width > 40;
+          }) || hosts.find((h) => h.querySelector(sel));
+        const before = host && host.querySelector(sel);
+        const card = before && before.closest(".job");
+        if (card) delete card.dataset.sig;
+        if (typeof window.__assistantRenderChat === "function") window.__assistantRenderChat(r);
+        else renderConversation(r);
+        const after = host && host.querySelector(sel);
+        return { rebuilt: Boolean(before && after && before !== after) };
+      }, reply),
+    "Shift+Enter",
   );
   check(
     armRebuild.added === 1 && armRebuild.newlines === 1 && armRebuild.started === 0 && armRebuild.rebuilt === true,
-    "arm (c): Ctrl+Enter after a card rebuild adds exactly one newline and starts no POST",
+    "arm (c): Shift+Enter after a card rebuild adds exactly one newline and starts no POST",
     `${armRebuild.added} chars, ${armRebuild.newlines} newlines, ${armRebuild.started} POSTs, rebuilt ${armRebuild.rebuilt}, caret on ${armRebuild.active}`,
   );
   result.arms = { caret: armCaret, flight: armFlight, rebuild: armRebuild };
 
-  // (f): THE READER'S OWN SEQUENCE with real keyboard events: type a word, ONE Ctrl+Enter with NO pause, type
+  // (f): THE READER'S OWN SEQUENCE with real keyboard events: type a word, ONE Shift+Enter with NO pause, type
   // another word. The second word belongs on the new line, and the caret belongs at the end. Measured on 2.21.7
   // (served bundle 4bf33c2d0feb) in Assistant #2's reply box: "abc" + one press read "abc\n" with the caret at 4,
   // then "def" made the text "abcdef\n" with the caret reading 6 - the typing landed at offset 3, BEFORE the
@@ -407,7 +436,7 @@ const verdict = await withBrowser(async ({ page, context }) => {
   for (let i = 0; i < TYPING_ROUNDS; i += 1) {
     await clear();
     await page.keyboard.type("abc", { delay: 0 });
-    await page.keyboard.press("Control+Enter"); // no pause between the typing and the press
+    await page.keyboard.press("Shift+Enter"); // no pause between the typing and the press
     const pressed = await boxState();
     await page.keyboard.type("def", { delay: 0 }); // no pause between the press and the next word
     typing.push({ pressed, typed: await boxState() });
@@ -437,7 +466,7 @@ const verdict = await withBrowser(async ({ page, context }) => {
   result.typing = { rounds: TYPING_ROUNDS, cases: typing, posts: typingPosts };
   check(
     typingOk,
-    `type, one Ctrl+Enter leaves a caret line below, and the next word lands on it (${TYPING_ROUNDS} rounds)`,
+    `type, one Shift+Enter leaves a caret line below, and the next word lands on it (${TYPING_ROUNDS} rounds)`,
     typingOk
       ? `${typing.length}/${TYPING_ROUNDS} rounds read "abc\\ndef" with the caret at 7 on the second line ` +
         `(line box ${typing[0].pressed.lastLineTop} vs first line bottom ${typing[0].pressed.firstBottom}), ${typingPosts} POSTs`
@@ -446,6 +475,161 @@ const verdict = await withBrowser(async ({ page, context }) => {
           .join("; "),
   );
   check(typingPosts === 0, "the typing rounds send nothing", `${typingPosts} POSTs started`);
+
+  // (g): THE CHORD MATRIX on the shipped page. Ctrl/Cmd+Enter is the Steer turn button's press while the card
+  // DRAWS that button (row 1165: steerFromBox -> steerTurn, the function the click runs) and exactly one newline
+  // when it does not; Enter is the Queue reply button's press while the card offers it and Send when it does not.
+  // The cards are fabricated in the page's own state.jobs and drawn by the shipped renderJobs, in a context of
+  // their own: the stream's `jobs` broadcast replaces state.jobs wholesale, so a card fabricated on the live page
+  // can be deleted by a broadcast that has nothing to do with this check. Nothing here reaches a gateway: every
+  // route that could send, hold or steer is held by the harness, and the POSTs are recorded.
+  const CHORD_THREAD = "verify-chord-matrix-7c1d2e";
+  const chords = await withPage(
+    async ({ page: mp }) => {
+      const mposts = [];
+      mp.on("request", (r) => {
+        if (r.method() === "POST") mposts.push(r.url().replace(BASE, ""));
+      });
+      for (const p of ["**/api/agents/reply", "**/api/assistant/say", "**/api/jobs/steer", "**/api/held-replies"]) {
+        await mp.route(p, async (route) => {
+          await new Promise((r) => setTimeout(r, 60));
+          return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "held by verify-console-input-path" }) });
+        });
+      }
+      const merrors = [];
+      mp.on("pageerror", (e) => merrors.push(String((e && e.message) || e)));
+      const opened = await mp
+        .goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 45_000 })
+        .then(() => mp.waitForFunction(() => typeof window.renderJobs === "function" && Boolean(state.lastSnapshotAt), null, { timeout: 60_000 }))
+        .then(() => true)
+        .catch(() => false);
+      if (!opened) return { ready: false, errors: merrors };
+      // One card at a time, in the page's own model. The node goes with the state: a focused host is restored from
+      // its own typing snapshot by the render, which would carry the previous state's text into this one.
+      const card = (spec) =>
+        mp.evaluate((s) => {
+          document.activeElement?.blur?.();
+          state.jobs.clear();
+          state.replyQueue.delete(s.thread);
+          state.replyDrafts[s.thread] = "";
+          state.boxModels?.delete?.(`reply:${s.thread}`);
+          state.jobs.set(s.id, {
+            id: s.id,
+            thread: s.thread,
+            turn: 1,
+            status: s.status,
+            prompt: "chord matrix - the state under test",
+            displayPrompt: "chord matrix - the state under test",
+            cwd: null,
+            worktree: false,
+            worktreePath: null,
+            projectPath: null,
+            ownerPath: null,
+            branch: null,
+            runId: s.status === "running" ? "run_chord_probe" : null,
+            startedAt: new Date(Date.now() - 90_000).toISOString(),
+            endedAt: s.status === "running" ? null : new Date(Date.now() - 30_000).toISOString(),
+            model: "probe/model",
+            // The steer verdict the store's summary carries on every turn (lib/jobs.js `summary()`): the renderer
+            // asks THIS before it draws a Steer turn button, so a fixture that omits it is a card that draws none.
+            steerable: s.steerable ? { ok: true, why: null, text: null } : { ok: false, why: "parked", text: null },
+            lines: [],
+            artifacts: [],
+            attachments: [],
+            subagents: s.subagents || [],
+          });
+          renderJobs();
+          const node = document.querySelector(`.job[data-thread="${CSS.escape(s.thread)}"]`);
+          // A fresh page starts with the fixed cards FOLDED, and a card inside one is a real card the reader cannot
+          // see. Opening the section is placement, not behaviour: every check drives the box and the real handler.
+          node?.closest("section.project")?.classList.remove("fixed-collapsed");
+          node?.scrollIntoView({ block: "center" });
+          const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(s.thread)}"]`);
+          box?.focus();
+          return { box: Boolean(box), steer: Boolean(node?.querySelector("[data-steer]")), queue: Boolean(node?.querySelector("[data-queue-reply]")) };
+        }, spec);
+      const type = async (text) => {
+        await mp.locator(`.reply-box[data-reply="${CHORD_THREAD}"]`).fill(text);
+        await mp.waitForTimeout(60);
+      };
+      const press = async (combo) => {
+        await mp.keyboard.press(combo);
+        await mp.waitForTimeout(220);
+      };
+      const read = () =>
+        mp.evaluate((t) => {
+          const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(t)}"]`);
+          return { text: box ? window.WMApp.board.pasteChips.readBox(box) : null, held: (state.replyQueue.get(t) || []).map((q) => q.text) };
+        }, CHORD_THREAD);
+      const since = (n, frag) => mposts.slice(n).filter((u) => u.includes(frag)).length;
+
+      // (g1) a live turn the store calls steerable: the card draws the Steer turn button, and the chord is that
+      // button's press - one POST /api/jobs/steer, nothing held, and no line added to the box.
+      const live = await card({ id: "chord-live", thread: CHORD_THREAD, status: "running", steerable: true });
+      await type("arm");
+      const liveAt = mposts.length;
+      await press("Control+Enter");
+      const liveRead = await read();
+      const liveSteers = since(liveAt, "/api/jobs/steer");
+      const liveHeld = since(liveAt, "/api/held-replies");
+      check(live.box === true && live.steer === true, "chord (g1): the live card is drawn with the Steer turn button the chord stands for", JSON.stringify(live));
+      check(liveSteers === 1, "chord (g1): Ctrl+Enter steers the live turn - one POST /api/jobs/steer", `${liveSteers} steer POSTs`);
+      check(liveHeld === 0 && liveRead.text === "arm" && liveRead.held.length === 0, "chord (g1): the steer adds no line and holds nothing", JSON.stringify({ held: liveHeld, text: liveRead.text, queued: liveRead.held }));
+
+      // (g2) Enter while the card offers Queue reply: the Queue reply button's press - the reply is held on the
+      // card, no turn starts and nothing is steered.
+      await type("hold this for the next turn");
+      const queueAt = mposts.length;
+      await press("Enter");
+      const queueRead = await read();
+      const queueHeld = since(queueAt, "/api/held-replies");
+      const queueTurns = since(queueAt, "/api/agents/reply") + since(queueAt, "/api/jobs/steer");
+      check(queueHeld === 1 && queueTurns === 0, "chord (g2): Enter holds the reply - one POST to the held-replies store, no turn and no steer", JSON.stringify({ held: queueHeld, turns: queueTurns }));
+      check(queueRead.text === "" && queueRead.held.includes("hold this for the next turn"), "chord (g2): ...the box is empty and the entry is on the card", JSON.stringify(queueRead));
+
+      // (g3) a live turn the store refuses a steer for (parked): the card draws NO Steer, so the chord is row
+      // 934's newline - exactly one line, and no POST at all.
+      const parked = await card({ id: "chord-parked", thread: CHORD_THREAD, status: "running", steerable: false });
+      await type("arm");
+      const parkedAt = mposts.length;
+      await press("Control+Enter");
+      const parkedRead = await read();
+      const parkedPosts = mposts.length - parkedAt;
+      check(parked.box === true && parked.steer === false, "chord (g3): the parked card is drawn with no Steer turn button", JSON.stringify(parked));
+      check(parkedPosts === 0 && parkedRead.text === "arm\n", "chord (g3): Ctrl+Enter with no Steer offered adds exactly one newline and starts no POST", JSON.stringify({ posts: parkedPosts, text: parkedRead.text }));
+
+      // (g4) a finished turn with nothing waiting: no Steer and no Queue reply, so Enter is Send - one POST
+      // /api/agents/reply.
+      const idle = await card({ id: "chord-idle", thread: CHORD_THREAD, status: "done", steerable: false });
+      await type("send this now");
+      const idleAt = mposts.length;
+      await press("Enter");
+      const idleRead = await read();
+      const idleSends = since(idleAt, "/api/agents/reply");
+      check(idle.box === true && idle.steer === false && idle.queue === false, "chord (g4): the idle card is drawn with neither a Steer nor a Queue reply", JSON.stringify(idle));
+      check(idleSends === 1, "chord (g4): Enter sends - one POST /api/agents/reply", `${idleSends} reply POSTs`);
+
+      check(merrors.length === 0, "chord (g): the matrix page raised no error", merrors.slice(0, 3).join("; ") || "0 page errors");
+      return {
+        ready: true,
+        live: { fixture: live, steers: liveSteers, held: liveHeld, text: liveRead.text },
+        queue: { held: queueHeld, turns: queueTurns, text: queueRead.text, queued: queueRead.held },
+        parked: { fixture: parked, posts: parkedPosts, text: parkedRead.text },
+        idle: { fixture: idle, sends: idleSends, text: idleRead.text },
+        errors: merrors,
+      };
+    },
+    { viewport: { width: 1500, height: 1000 } },
+  );
+  result.chords = chords;
+  // The four branches the acceptance names, read off the matrix's own numbers: Enter holds (g2) and sends (g4),
+  // Shift+Enter is the line ((b), (e) and (f)), Ctrl+Enter steers (g1) and is a line with no Steer (g3).
+  const c = chords || {};
+  check(
+    c.live?.steers === 1 && c.queue?.held === 1 && c.parked?.posts === 0 && c.idle?.sends === 1,
+    "the four chord branches hold on the shipped page: Enter holds or sends, Shift+Enter is a line, Ctrl+Enter steers or is a line",
+    JSON.stringify({ enterHolds: c.queue?.held, enterSends: c.idle?.sends, ctrlSteers: c.live?.steers, ctrlLinePosts: c.parked?.posts }),
+  );
 
   // (c): a 5,000 character paste through the real paste handler.
   await clear();
