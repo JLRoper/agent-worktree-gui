@@ -442,10 +442,17 @@ The title line carries:
 
 - **The green +** — aim the spawn card at this project (see above).
 - **The path.**
-- **Chips**: `N worktrees` · `N merged` · `N no commits` · `N unmerged` · `N dirty` · `N serving` (a dev server
+- **Chips**: `N worktrees` · the **worktree mix bar** (the project's merged / no commits / unmerged / dirty trees as
+  proportional segments, with a clear **pending** share for the rows whose verdict is still being computed - the card
+  shows through it, so an all-pending project is a hollow pill inside a hairline outline; the exact numbers,
+  `N still classifying` and `N safe to remove` among them, are on its aria-label, its title and the panel its hover
+  opens, and a dirty tree is counted under its verdict too) · `N serving` (a dev server
   declared in a worktree's `.env` is listening) · `N hermes` (Hermes sessions from outside this panel, with `N
   running` when one is executing) · `⧉ N panels` (this panel's own agent cards, with a running count) · `⚠ N awaiting
-  approval` · `N safe to remove` · `N reclassifying` (verdict still being computed).
+  approval` (with the clarify questions still open beside it).
+
+A row whose verdict is still being computed is the bar's clear last share, not a chip of its own and not unmerged
+work: the old `N reclassifying` chip is gone, and a never-classified row no longer paints amber.
 
 The line beneath it says where local `main` is against the remote (`0 behind / 0 ahead of remote`), any live `.agentboard`
 PID, the remote tip with its subject and age, and when the project was last fetched.

@@ -16,10 +16,12 @@
 //
 // THE PROJECT HEADER'S OWN CHIPS are pinned here too (the last two tests): the four verdict capsules are ONE
 // proportional bar whose exact numbers - `N safe to remove` among them - live on its aria-label, its title and its
-// hover, and the amber "awaiting approval" span is ONE button that appears only when a project waits on a human and
-// says which surface its press opens. The bar is the group's LAST element (row 1148), so nothing - the violet panels
-// chip, attention, reclassifying - can draw to its right. Both readings are public/core/project-tally.js; the drawing
-// is public/board-scaffold.js and the press is public/app.js's delegated block.
+// hover, and a row whose verdict is still being computed is the bar's OWN last segment (a clear share inside a
+// hairline capsule) rather than a separate "N reclassifying" chip. The amber "awaiting approval" span is ONE button
+// that appears only when a project waits on a human and says which surface its press opens. The bar is the group's
+// LAST element (row 1148), so nothing - the violet panels chip, attention - can draw to its right. Both readings are
+// public/core/project-tally.js; the drawing is public/board-scaffold.js and the press is public/app.js's delegated
+// block.
 //
 // The wiring is pinned by slicing the files that draw it - the same approach test/review-lane.test.js takes, because
 // a pure function that nothing calls is not a chip.
@@ -375,9 +377,9 @@ test("the project's four verdict counts are ONE proportional bar, and zero has n
   ];
   const counts = T.counts(rows);
   assert.deepEqual(
-    [counts.rows, counts.merged, counts.noCommits, counts.unmerged, counts.dirty, counts.removable],
-    [8, 3, 1, 2, 1, 3],
-    "the four counts and the removable count, from the board's own verdict words",
+    [counts.rows, counts.merged, counts.noCommits, counts.unmerged, counts.dirty, counts.pending, counts.removable],
+    [8, 3, 1, 2, 1, 0, 3],
+    "the four counts, the pending count and the removable count, from the board's own verdict words",
   );
   // The bar's denominator is the four counts, which include a dirty tree once more than its verdict: ON MAIN and
   // RELEASED are in neither the bar nor the unmerged count.
@@ -394,11 +396,52 @@ test("the project's four verdict counts are ONE proportional bar, and zero has n
   const mergedOnly = T.segments(T.counts([{ verdict: "MERGED (1 commit)" }, { verdict: "MERGED (2 commits)" }]));
   assert.deepEqual(mergedOnly.map((s) => s.key), ["merged"]);
   assert.equal(mergedOnly[0].count, 2);
-  // NOTHING COUNTED: one neutral segment, so the strip still carries a bar rather than a gap where a chip used to be.
+  // Nothing counted: one neutral segment, so the strip still carries a bar rather than a gap where a chip used to be.
   const empty = T.counts([{ verdict: "ON MAIN" }, { verdict: "RELEASED" }]);
   assert.equal(T.counted(empty), 0);
   assert.deepEqual(T.segments(empty).map((s) => [s.key, s.neutral]), [["none", true]]);
   assert.deepEqual(T.segments(T.counts([])).map((s) => s.key), ["none"], "and the same for a project with no rows");
+});
+
+// A VERDICT STILL BEING COMPUTED IS ITS OWN SEGMENT (row 1159). It used to be a separate "N reclassifying" chip, and
+// the row itself fell through `isUnmerged` - so a never-classified "…" painted AMBER, the one ink that says work is
+// waiting to merge. It is the bar's last, CLEAR share now, and none of the four counts owns it.
+test("a verdict still being computed is the bar's last clear share, in none of the four counts", () => {
+  const T = tallyBook;
+  const pending = { verdict: "…", verdictStale: true };
+  // The tree cache's PLACEHOLDER: lib/store.js `seedCached` gives it verdict "…" plus cached: true, and putRow's fast
+  // branch marks it `verdictStale`, so it was ALWAYS inside the set the removed chip counted. Nothing was widened.
+  const cachedPlaceholder = { verdict: "…", verdictStale: true, cached: true };
+  const counts = T.counts([{ verdict: "MERGED (2 commits)" }, { verdict: "UNMERGED (1 commit)" }, pending, cachedPlaceholder]);
+  assert.deepEqual(
+    [counts.merged, counts.noCommits, counts.unmerged, counts.dirty, counts.pending],
+    [1, 0, 1, 0, 2],
+    "the pending rows are counted ONCE, as pending - never as unmerged work",
+  );
+  // The flag is the set, not the word and not the cache: a cached row that is not stale is not pending.
+  assert.equal(T.isPending(cachedPlaceholder), true);
+  assert.equal(T.isPending({ verdict: "…", cached: true }), false, "verdictStale is the flag; \"…\" alone and cached alone are not");
+  // A never-classified row is in no verdict count at all - the amber fallthrough is what this test exists to stop.
+  assert.equal(T.isUnmerged(pending), false, "a pending row is not unmerged: nobody has classified it yet");
+  assert.equal(T.isMerged(pending), false);
+  assert.equal(T.isNoCommits(pending), false);
+  assert.equal(T.isUnmerged({ verdict: "…" }), true, "the old fallthrough is still there for an unflagged \"…\", which is why the flag is read first");
+  // LAST, weighted by the pending count, and included in the denominator the hover states.
+  const segs = T.segments(counts);
+  assert.deepEqual(
+    segs.map((s) => [s.key, s.cls, s.count]),
+    [["merged", "tal-merged", 1], ["unmerged", "tal-unmerged", 1], ["pending", "tal-pending", 2]],
+    "the pending share is drawn last and weighted by its count",
+  );
+  assert.equal(T.counted(counts), 4, "the pending rows are part of the bar's denominator");
+  // AN ALL-PENDING PROJECT IS A HOLLOW PILL: one pending segment, no verdict segment, and no neutral one either.
+  const allPending = T.counts([pending, cachedPlaceholder]);
+  assert.deepEqual(T.segments(allPending).map((s) => s.key), ["pending"]);
+  assert.equal(T.segments(allPending)[0].count, 2);
+  assert.equal(T.counted(allPending), 2);
+  // DIRT IS NOT A VERDICT: a pending row that is dirty is counted twice - pending and dirty - as a merged dirty row is.
+  const dirtyPending = T.counts([{ ...pending, dirty: true }]);
+  assert.deepEqual([dirtyPending.pending, dirtyPending.dirty, T.counted(dirtyPending)], [1, 1, 2]);
 });
 
 test("the bar says the exact numbers and 'safe to remove' on its accessible name, its title and its hover", () => {
@@ -409,10 +452,16 @@ test("the bar says the exact numbers and 'safe to remove' on its accessible name
     { verdict: "NO COMMITS" },
   ]);
   const say = T.barSay(counts);
-  // The four numbers in the bar's order, the tree total, and the count that used to be a fifth capsule.
-  assert.match(say, /^3 worktrees: 1 merged, 1 no commits, 1 unmerged, 1 dirty - 1 safe to remove$/);
+  // The five numbers in the bar's order, the tree total, and the count that used to be a fifth capsule.
+  assert.match(say, /^3 worktrees: 1 merged, 1 no commits, 1 unmerged, 1 dirty, 0 still classifying - 1 safe to remove$/);
   assert.match(T.barNote(counts), /each count's share of the 4 counted rows/, "the denominator is stated, because dirty overlaps");
   assert.match(T.barNote(counts), /dirty tree is also counted under its verdict/);
+  // THE REMOVED "N RECLASSIFYING" CHIP'S COUNT IS IN THESE TWO SENTENCES (row 1159): the aria-label and title carry
+  // `N still classifying`, and the hover states the denominator with the pending share named inside it.
+  const somePending = T.counts([{ verdict: "MERGED (4 commits)", mergeable: true }, { verdict: "…", verdictStale: true }]);
+  assert.match(T.barSay(somePending), /^2 worktrees: 1 merged, 0 no commits, 0 unmerged, 0 dirty, 1 still classifying - 1 safe to remove$/);
+  assert.match(T.barNote(somePending), /each count's share of the 2 counted rows, 1 still classifying/);
+  assert.match(T.barNote(somePending), /a pending row is its own share rather than any verdict/);
   // The neutral bar says why it is neutral instead of leaving four zeros unexplained.
   const empty = T.counts([]);
   assert.match(T.barSay(empty), /^0 worktrees in this project - nothing counted/);
@@ -468,7 +517,7 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   assert.match(chips, /clarifies: clarifyWaitingFor\(name\)/);
   assert.match(chips, /if \(attention\) out\.push\(attentionChipHtml\(name, attention/);
   // THE BAR IS THE GROUP'S LAST ELEMENT (row 1148): it is the ONE push after every other chip, so nothing - the
-  // violet panels chip, attention, reclassifying, or a chip added later - can draw to its right. Read as ORDER,
+  // violet panels chip, attention, or a chip added later - can draw to its right. Read as ORDER,
   // not as an isolated match: a bar pushed third still matches `out.push(tallyChipHtml(tally))`.
   const tallyPush = "out.push(tallyChipHtml(tally))";
   const tallyAt = chips.indexOf(tallyPush);
@@ -478,7 +527,26 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   assert.match(chips.slice(tallyAt + tallyPush.length), /return out\.join\(""\);/, "the bar is pushed, then the group is joined");
   assert.ok(chips.indexOf("data-jump-panel=") < tallyAt, "the violet panels chip is emitted before the bar");
   assert.ok(chips.indexOf("attentionChipHtml(name, attention") < tallyAt, "the attention chip is emitted before the bar");
-  assert.ok(chips.indexOf("reclassifying</span>") < tallyAt, "the reclassifying chip is emitted before the bar");
+  // NO "N RECLASSIFYING" CHIP (row 1159): the count is the bar's own pending share now, so the chip group may not
+  // count a stale verdict again - not as the span that used to sit here, and not as a span added later under another
+  // name. Asserted as the ABSENCE of both the word and the field, because a chip reading `N stale` is the same chip.
+  assert.ok(!/reclassifying/.test(chips), "the reclassifying chip is gone from the header");
+  assert.ok(!/verdictStale/.test(chips), "and the header no longer counts stale verdicts itself: the bar does");
+  // …its count is the bar's LAST segment, weighted by the pending rows, and a never-classified row is kept out of the
+  // unmerged count it used to fall into.
+  const pendingRows = [
+    { verdict: "MERGED (1 commit)" },
+    { verdict: "…", verdictStale: true },
+    { verdict: "…", verdictStale: true, cached: true },
+  ];
+  const pendingCounts = tallyBook.counts(pendingRows);
+  assert.equal(pendingCounts.unmerged, 0, "a never-classified row is not unmerged, so it cannot paint amber");
+  assert.deepEqual(
+    tallyBook.segments(pendingCounts).map((s) => [s.key, s.cls, s.count]),
+    [["merged", "tal-merged", 1], ["pending", "tal-pending", 2]],
+    "the pending share is drawn last and weighted by the pending count",
+  );
+  assert.equal(tallyBook.counted(pendingCounts), 3, "and it is in the bar's denominator");
   // THE BAR: role=img, the numbers on the accessible name AND the title, and a hover panel with the same words.
   const bar = sliceBetween(scaffold, "function tallyChipHtml(tally) {", "// The clarify half of the attention chip");
   assert.match(bar, /class="chip tally" role="img" aria-label="\$\{esc\(say\)\}" title="\$\{esc\(say\)\}"/);
@@ -511,12 +579,17 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   // A clarify count that moves repaints the headers on that read, not on the next board scan.
   assert.match(clarify, /if \(changed && typeof repaintProjectChips === "function"\) repaintProjectChips\(\);/);
   assert.match(scaffold, /function repaintProjectChips\(\)/);
-  // THE SHEET: the track, four inks, the neutral one, the floor that keeps one dirty tree visible, and the hover panel.
+  // THE SHEET: a CLEAR track with a hairline capsule drawn over it, four inks, the clear pending share, the neutral
+  // one, the floor that keeps one dirty tree visible, and the hover panel.
   assert.match(css, /\.tally-track \{[^}]*width: 64px;/);
+  assert.match(css, /\.tally-track \{[^}]*background: transparent;/, "the track is clear, so the card shows through a pending share");
+  assert.ok(!/\.tally-track \{[^}]*background: #1b2430/.test(css), "the dark trough is gone: the gap between segments may not be a dark line");
+  assert.match(css, /\.tally-track::after \{[^}]*box-shadow: inset 0 0 0 1px var\(--line\)/, "a hairline capsule outline closes the bar over whatever ink is inside it");
   assert.match(css, /\.tal-merged \{ background: #3fb950; \}/);
   assert.match(css, /\.tal-nocommits \{ background: #6e7681; \}/);
   assert.match(css, /\.tal-unmerged \{ background: #d29922; \}/);
   assert.match(css, /\.tal-dirty \{ background: #f85149; \}/);
+  assert.match(css, /\.tal-pending \{ background: transparent; \}/, "the pending share paints nothing, so an all-pending pill is hollow");
   assert.match(css, /\.tally-seg \{[^}]*min-width: 3px;/);
   assert.match(css, /\.chip:hover > \.chip-hover,[\s\S]{0,120}\.chip:focus-visible > \.chip-hover \{ display: block; \}/);
   // The reading is loaded before the file that draws with it.

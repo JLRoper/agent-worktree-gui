@@ -317,8 +317,12 @@ function chipsHtml(name) {
   // four capsules - "N merged", "N no commits", "N unmerged", "N dirty" - and reads only the violet panels one;
   // the mix is one proportional bar, and the exact numbers, `N safe to remove` with them, are SPOKEN on its
   // aria-label, its title and the panel its hover opens instead of being drawn as four more capsules.
+  // THE "N RECLASSIFYING" CHIP IS INSIDE THAT BAR (row 1159): a row whose verdict is still being computed is the
+  // bar's OWN last segment, a clear share with the card showing through it, so the count that used to be a separate
+  // capsule is `N still classifying` on that same aria-label, title and hover. Nothing counts it twice and no chip
+  // counts it separately, because a stale verdict is painted instead of counted as one.
   // THE BAR IS THE GROUP'S LAST ELEMENT (row 1148). It used to be pushed third, in the slot the four capsules held,
-  // so every chip after it - serving, hermes, claude, the violet panels one, attention, reclassifying - drew to its
+  // so every chip after it - serving, hermes, claude, the violet panels one, attention - drew to its
   // right. The reader asked for it all the way on the right, so it is the one thing emitted after every other chip;
   // its own markup, segments, hover and aria are untouched.
   const tally = wtProjectTally.counts(rows);
@@ -328,7 +332,6 @@ function chipsHtml(name) {
   const panelAgents = rows.flatMap((r) => agentsFor(r));
   const panelAgentCount = panelAgents.length;
   const panelRunningCount = panelAgents.filter(convLive).length;
-  const stale = rows.filter((r) => r.verdictStale).length;
   // What the chart is holding back, so a collapsed project cannot silently under-report its trees: the count is of
   // rows below this project's top N (chartTopOrder: newest activity first, then by name), and it goes away the moment
   // that chart is asked for everything.
@@ -404,7 +407,6 @@ function chipsHtml(name) {
     project: name,
   });
   if (attention) out.push(attentionChipHtml(name, attention, parkedTurns.map((t) => t.approval?.id).filter(Boolean)));
-  if (stale) out.push(`<span class="chip">${stale} reclassifying</span>`);
   // LAST, ALWAYS: the coloured bar closes the group, so nothing - a chip added here later included - can draw to
   // its right. Same markup, segments, hover and aria as before; only its place in the group moved (row 1148).
   out.push(tallyChipHtml(tally));
