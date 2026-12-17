@@ -44,6 +44,9 @@
 //  14. screenshots at 1440x900: both collapsed, one expanded, the pair card, and the muted diamond
 //  15. THE PROJECT HEADER'S CHIP GROUP ENDS WITH THE COLOURED BAR (row 1148): worktrees, panels, attention, then the
 //      bar - read as DOM order and as geometry, at 1440 and at 768, with a later chip present and without one
+//  16. A VERDICT STILL BEING COMPUTED IS THE BAR'S CLEAR PENDING SHARE (row 1159): no "N reclassifying" chip, a
+//      pending segment drawn last and weighted by its count, a never-classified row in NO verdict count, the card's
+//      own pixel inside that share, and an all-pending project as a hollow pill with a working hover
 //
 // NO SIDE EFFECT: nothing here presses a route that opens a file on the reader's desktop. The report anchor is
 // asserted by its attributes, not by pressing it.
@@ -52,6 +55,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 import { loadPlaywright, withBrowser, openPage } from "./browser.mjs";
 import { startPanel } from "./panel-testkit.mjs";
 import { Jobs } from "../lib/jobs.js";
@@ -93,6 +97,75 @@ const contrast = (a, b) => {
   const [la, lb] = [relLum(a), relLum(b)];
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 };
+
+// ---- one pixel, with no dependency -------------------------------------------------------------------------------
+// Chromium writes an 8-bit, non-interlaced PNG. This reads pixels out of a small clip, so "the card shows through the
+// pending share" is a MEASUREMENT of the rendered page and not a reading of its stylesheet: the share's own pixel is
+// compared with the card's pixel beside the capsule. Filters are undone row by row because each one reads the row
+// above it.
+function openPng(buffer) {
+  if (buffer.length < 8 || buffer.readUInt32BE(0) !== 0x89504e47) throw new Error("not a PNG");
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let colourType = 0;
+  const idat = [];
+  while (pos + 8 <= buffer.length) {
+    const len = buffer.readUInt32BE(pos);
+    const type = buffer.toString("latin1", pos + 4, pos + 8);
+    const data = buffer.subarray(pos + 8, pos + 8 + len);
+    pos += 12 + len;
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      if (data[8] !== 8 || data[12] !== 0) throw new Error("only 8-bit, non-interlaced PNGs are read here");
+      colourType = data[9];
+    } else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+  }
+  const channels = colourType === 6 ? 4 : colourType === 2 ? 3 : 0;
+  if (!channels) throw new Error(`PNG colour type ${colourType}: unsupported`);
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const rows = [];
+  let prev = Buffer.alloc(stride);
+  let off = 0;
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[off];
+    off += 1;
+    const line = Buffer.from(raw.subarray(off, off + stride));
+    off += stride;
+    for (let i = 0; i < stride; i += 1) {
+      const a = i >= channels ? line[i - channels] : 0;
+      const b = prev[i];
+      const c = i >= channels ? prev[i - channels] : 0;
+      const v = line[i];
+      if (filter === 1) line[i] = (v + a) & 255;
+      else if (filter === 2) line[i] = (v + b) & 255;
+      else if (filter === 3) line[i] = (v + ((a + b) >> 1)) & 255;
+      else if (filter === 4) {
+        const pr = a + b - c;
+        const pa = Math.abs(pr - a);
+        const pb = Math.abs(pr - b);
+        const pc = Math.abs(pr - c);
+        line[i] = (v + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+      } else if (filter !== 0) throw new Error(`PNG filter ${filter}: unsupported`);
+    }
+    rows.push(line);
+    prev = line;
+  }
+  return {
+    width,
+    height,
+    pixel: (x, y) => {
+      const row = rows[y];
+      const i = x * channels;
+      return [row[i], row[i + 1], row[i + 2]];
+    },
+  };
+}
+const near = (a, b, tolerance = 3) => a.every((v, i) => Math.abs(v - b[i]) <= tolerance);
+const rgb = (p) => `rgb(${p.join(", ")})`;
 
 const playwright = loadPlaywright({ root: path.join(HERE, "..") });
 if (!playwright) {
@@ -810,9 +883,7 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
                   ? "panels"
                   : c.classList.contains("chip-attention")
                     ? "attention"
-                    : /\\breclassifying\\b/.test(text(c))
-                      ? "reclassifying"
-                      : text(c),
+                    : text(c),
             )
           : [],
         barLast: Boolean(strip && bar && strip.lastElementChild === bar),
@@ -829,6 +900,8 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
               box: box(bar),
               right: Math.round(bar.getBoundingClientRect().right),
               segs: [...bar.querySelectorAll(".tally-seg")].map((s) => ({ cls: s.className, grow: s.style.flexGrow, w: Math.round(s.getBoundingClientRect().width * 10) / 10 })),
+              // The capsule outline is drawn by the track's own ::after, over whatever ink is inside it.
+              ring: (() => { const t = bar.querySelector(".tally-track"); return t ? getComputedStyle(t, "::after").boxShadow : ""; })(),
             }
           : null,
         att: att
@@ -865,6 +938,9 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("the header draws ONE tally bar, a role=img capsule, where four count capsules used to be", mixed.bar?.role === "img", JSON.stringify(mixed.bar?.box));
   ok("…and no 'N merged' / 'N no commits' / 'N unmerged' / 'N dirty' capsule is left on it", mixed.old.length === 0, JSON.stringify(mixed.old));
   ok("…nor a 'safe to remove' capsule: that count lives in the bar's sentence", !mixed.cells.some((c) => /safe to remove/i.test(c.text)), JSON.stringify(mixed.cells.map((c) => c.text)));
+  // …AND NO "N RECLASSIFYING" CAPSULE (row 1159): the count is the bar's own pending share, so the word may not
+  // appear on the strip at all - a chip that counts stale verdicts beside the bar is the defect this row removed.
+  ok("…and no 'N reclassifying' capsule is left beside the bar", !mixed.cells.some((c) => /reclassifying|still classifying/i.test(c.text)), JSON.stringify(mixed.cells.map((c) => c.text)));
   ok("the tree count is still its own capsule, first in the strip", /^\d+ worktrees?$/.test(mixed.cells[0]?.text || ""), mixed.cells[0]?.text);
   // THE BAR CLOSES THE GROUP (row 1148): the reader asked for it all the way on the right, with the violet panels
   // chip to its left, so a chip to its right is the defect. Read as ORDER and as GEOMETRY, because a bar pushed
@@ -878,20 +954,22 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
     const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
     const v = (r) => String(r.verdict || "");
     const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
+    const live = rows.filter((r) => !r.verdictStale);
     return {
       rows: rows.length,
-      merged: rows.filter((r) => v(r).startsWith("MERGED")).length,
-      noCommits: rows.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
-      unmerged: rows.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
+      merged: live.filter((r) => v(r).startsWith("MERGED")).length,
+      noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
+      unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
       dirty: rows.filter((r) => r.dirty || r.untracked).length,
+      pending: rows.filter((r) => r.verdictStale).length,
       removable: rows.filter((r) => r.mergeable).length,
     };
   });
-  const mixedNumbers = `${mixedCounts.merged} merged, ${mixedCounts.noCommits} no commits, ${mixedCounts.unmerged} unmerged, ${mixedCounts.dirty} dirty`;
-  ok("the bar's accessible name carries the exact four counts", mixed.bar?.aria.includes(mixedNumbers), `want "${mixedNumbers}" in "${mixed.bar?.aria}"`);
+  const mixedNumbers = `${mixedCounts.merged} merged, ${mixedCounts.noCommits} no commits, ${mixedCounts.unmerged} unmerged, ${mixedCounts.dirty} dirty, ${mixedCounts.pending} still classifying`;
+  ok("the bar's accessible name carries the exact five counts, the pending share among them", mixed.bar?.aria.includes(mixedNumbers), `want "${mixedNumbers}" in "${mixed.bar?.aria}"`);
   ok("…and the safe-to-remove count, which used to be a capsule of its own", mixed.bar?.aria.includes(`${mixedCounts.removable} safe to remove`), mixed.bar?.aria);
   ok("the title repeats that sentence, so a pointer reader gets the numbers too", mixed.bar?.aria === mixed.bar?.title, JSON.stringify([mixed.bar?.title]));
-  const nonZero = [["tal-merged", mixedCounts.merged], ["tal-nocommits", mixedCounts.noCommits], ["tal-unmerged", mixedCounts.unmerged], ["tal-dirty", mixedCounts.dirty]].filter(([, n]) => n > 0);
+  const nonZero = [["tal-merged", mixedCounts.merged], ["tal-nocommits", mixedCounts.noCommits], ["tal-unmerged", mixedCounts.unmerged], ["tal-dirty", mixedCounts.dirty], ["tal-pending", mixedCounts.pending]].filter(([, n]) => n > 0);
   eq("one segment per non-zero count, and none for a zero", mixed.bar?.segs.map((s) => s.cls.trim().split(/\s+/).pop()), nonZero.map(([cls]) => cls));
   ok("…each weighted by its count, so the widths are proportional", JSON.stringify(mixed.bar?.segs.map((s) => s.grow)) === JSON.stringify(nonZero.map(([, n]) => String(n))), JSON.stringify(mixed.bar?.segs.map((s) => s.grow)));
   ok("the widest count owns the widest segment", mixed.bar?.segs.every((s) => s.w >= 2), JSON.stringify(mixed.bar?.segs.map((s) => s.w)));
@@ -911,7 +989,7 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   // A CLEAN BAR: the second fixture project is one merged, clean tree, so the bar has one green segment and nothing else.
   const clean = await header("chip-clean");
   ok("a project whose every tree is merged draws ONE green segment", clean.bar?.segs.length === 1 && /tal-merged/.test(clean.bar.segs[0].cls), JSON.stringify(clean.bar?.segs));
-  ok("…with every exact number on its accessible name, zeros included", /^\d+ worktrees?: 1 merged, 0 no commits, 0 unmerged, 0 dirty - \d+ safe to remove$/.test(clean.bar?.aria || ""), clean.bar?.aria);
+  ok("…with every exact number on its accessible name, zeros included", /^\d+ worktrees?: 1 merged, 0 no commits, 0 unmerged, 0 dirty, 0 still classifying - \d+ safe to remove$/.test(clean.bar?.aria || ""), clean.bar?.aria);
   ok("…and the segment fills its track, so a clean project reads green at a glance", clean.bar?.segs[0].w >= 55, `${clean.bar?.segs[0].w}px of a 64px track`);
   ok("…and it wears no attention chip at all: nothing there waits on a human", !clean.att, JSON.stringify(clean.att));
   // The capture is of the CLEAN row itself: chip-proj sits above it, so the pane is put on chip-clean first.
@@ -1064,6 +1142,129 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   await page.evaluate(() => {
     if (typeof clarifyHistoryClose === "function") clarifyHistoryClose();
   });
+
+  // ---- 16. A ROW STILL BEING CLASSIFIED IS THE BAR'S CLEAR SHARE, NOT A CHIP ------------------------------------
+  section("16. a verdict still being computed is the bar's clear pending share, never an 'N reclassifying' chip");
+  // THE DEFECT THIS ROW REMOVES, measured: a never-classified row used to fall through the unmerged predicate and paint
+  // AMBER, and its count was a separate capsule beside the bar. The rows here are the page's OWN, given the two fields
+  // lib/store.js writes together (`verdict: "\u2026"` and `verdictStale: true`) and repainted by the page's own
+  // `repaintProjectChips`, so what is measured is the chip group the page really builds.
+  const verdictCountsOf = () =>
+    page.evaluate(() => {
+      const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
+      const v = (r) => String(r.verdict || "");
+      const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
+      const live = rows.filter((r) => !r.verdictStale);
+      return {
+        merged: live.filter((r) => v(r).startsWith("MERGED")).length,
+        noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
+        unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
+      };
+    });
+  const verdictCountsBefore = await verdictCountsOf();
+  const flipped = await page.evaluate(() => {
+    const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
+    const picked = rows.filter((r) => /chip-(one-aaaa|two-bbbb)$/i.test(String(r.path || "")));
+    for (const r of picked) {
+      r.verdict = "\u2026";
+      r.verdictStale = true;
+    }
+    repaintProjectChips();
+    return picked.length;
+  });
+  eq("two of the project's trees were made pending, the way the store makes one", flipped, 2);
+  const pendingHeader = await header("chip-proj");
+  const pendingCounts = await page.evaluate(() => {
+    const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
+    const v = (r) => String(r.verdict || "");
+    const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
+    const live = rows.filter((r) => !r.verdictStale);
+    return {
+      rows: rows.length,
+      merged: live.filter((r) => v(r).startsWith("MERGED")).length,
+      noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
+      unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
+      dirty: rows.filter((r) => r.dirty || r.untracked).length,
+      pending: rows.filter((r) => r.verdictStale).length,
+      removable: rows.filter((r) => r.mergeable).length,
+    };
+  });
+  const pendingNumbers = `${pendingCounts.merged} merged, ${pendingCounts.noCommits} no commits, ${pendingCounts.unmerged} unmerged, ${pendingCounts.dirty} dirty, ${pendingCounts.pending} still classifying`;
+  // THE OLD BUG, named: both flipped rows read "\u2026", which matched NONE of the skip words, so `isUnmerged` swept them
+  // into the amber count. They are in no verdict count now - the three fell by exactly the two rows - and unmerged does
+  // not grow a single row for a tree nobody has classified.
+  ok(
+    "a never-classified row is in NO verdict count: the three counts fell by the two flipped rows",
+    pendingCounts.merged + pendingCounts.noCommits + pendingCounts.unmerged === verdictCountsBefore.merged + verdictCountsBefore.noCommits + verdictCountsBefore.unmerged - 2 && pendingCounts.pending === 2,
+    `${JSON.stringify(verdictCountsBefore)} -> ${JSON.stringify({ merged: pendingCounts.merged, noCommits: pendingCounts.noCommits, unmerged: pendingCounts.unmerged, pending: pendingCounts.pending })}`,
+  );
+  ok(
+    "…so two trees reading \u2026 add nothing to the amber unmerged count",
+    pendingCounts.unmerged === verdictCountsBefore.unmerged,
+    `unmerged ${verdictCountsBefore.unmerged} -> ${pendingCounts.unmerged} with ${pendingCounts.pending} pending`,
+  );
+  ok("the bar's accessible name carries the pending count where the removed chip's count used to be", pendingHeader.bar?.aria.includes(pendingNumbers), `want "${pendingNumbers}" in "${pendingHeader.bar?.aria}"`);
+  ok("…and the title repeats it, so a pointer reader gets the count too", pendingHeader.bar?.aria === pendingHeader.bar?.title, pendingHeader.bar?.title);
+  const pendingSegs = pendingHeader.bar?.segs || [];
+  const lastSeg = pendingSegs[pendingSegs.length - 1];
+  ok("the pending share is the bar's LAST segment, weighted by its count", /tal-pending/.test(lastSeg?.cls || "") && lastSeg?.grow === String(pendingCounts.pending), JSON.stringify(pendingSegs));
+  ok("…and it is drawn at a real width, so a partly pending bar keeps its shape", Number(lastSeg?.w) >= 3, JSON.stringify(pendingSegs.map((s) => s.w)));
+
+  // THE CARD SHOWS THROUGH THAT SHARE: nothing paints it, and the pixel inside it is the pixel beside the capsule.
+  const clear = await page.evaluate((sel) => {
+    const chip = document.querySelector(`${sel} .chip.tally`);
+    const track = chip?.querySelector(".tally-track");
+    const seg = track?.querySelector(".tal-pending");
+    const t = track?.getBoundingClientRect();
+    const s = seg?.getBoundingClientRect();
+    const bg = (el) => (el ? getComputedStyle(el).backgroundColor : "");
+    return { chipBg: bg(chip), trackBg: bg(track), segBg: bg(seg), track: t ? { x: t.x, y: t.y, w: t.width, h: t.height } : null, share: s ? { x: s.x, w: s.width } : null };
+  }, headerSel("chip-proj"));
+  eq("the pending share, its track and its chip paint nothing at all", [clear.chipBg, clear.trackBg, clear.segBg], ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
+  ok("…and the capsule still has its hairline outline, drawn over the bar", /inset/.test(pendingHeader.bar?.ring || "") && /1px/.test(pendingHeader.bar?.ring || ""), pendingHeader.bar?.ring);
+  const clip = { x: Math.round(clear.track.x) - 4, y: Math.round(clear.track.y) - 2, width: Math.round(clear.track.w) + 8, height: Math.round(clear.track.h) + 4 };
+  const shot = await page.screenshot({ clip });
+  const png = openPng(shot);
+  const sx = png.width / clip.width;
+  const sy = png.height / clip.height;
+  const px = (x, y) => png.pixel(Math.max(0, Math.min(png.width - 1, Math.round(x * sx))), Math.max(0, Math.min(png.height - 1, Math.round(y * sy))));
+  const sharePixel = px(clear.share.x - clear.track.x + 4 + clear.share.w / 2, 2 + clear.track.h / 2);
+  const besidePixel = px(1, 2 + clear.track.h / 2);
+  ok("the pixel inside the pending share is the card's own pixel, so the card shows through it", near(sharePixel, besidePixel), `${rgb(sharePixel)} inside vs ${rgb(besidePixel)} beside`);
+  ok("…and it is none of the inks the bar draws with, nor the dark trough it used to be", ![[63, 185, 80], [110, 118, 129], [210, 153, 34], [248, 81, 73], [27, 36, 48]].some((ink) => near(sharePixel, ink)), rgb(sharePixel));
+  await page.screenshot({ path: path.join(shots, "chips-14-partly-pending-bar-1440x900.png") });
+
+  // AN ALL-PENDING PROJECT IS A HOLLOW PILL: chip-clean's only counted tree is made pending, so the bar is one clear
+  // share and no verdict ink at all - the shape that used to be no chip over the bar and nothing in it.
+  const cleanFlipped = await page.evaluate(() => {
+    const rows = [...state.rows.values()].filter((r) => r.project === "chip-clean");
+    const picked = rows.filter((r) => /chip-done-dddd$/i.test(String(r.path || "")));
+    for (const r of picked) {
+      r.verdict = "\u2026";
+      r.verdictStale = true;
+    }
+    repaintProjectChips();
+    return picked.length;
+  });
+  eq("the clean project's counted tree was made pending", cleanFlipped, 1);
+  const hollow = await header("chip-clean");
+  ok("an all-pending project draws ONE clear segment and no verdict ink", hollow.bar?.segs.length === 1 && /tal-pending/.test(hollow.bar.segs[0].cls), JSON.stringify(hollow.bar?.segs));
+  ok("…weighted to fill the capsule, so the pill keeps its width", Number(hollow.bar?.segs[0]?.w) >= 55, `${hollow.bar?.segs[0]?.w}px`);
+  ok("…its cut is still a capsule outline, not nothing", /inset/.test(hollow.bar?.ring || ""), hollow.bar?.ring);
+  ok("…and its accessible name says the count the removed chip used to", /, 1 still classifying - /.test(hollow.bar?.aria || ""), hollow.bar?.aria);
+  await page.hover(`${headerSel("chip-clean")} .chip.tally`);
+  const hollowHover = await page.evaluate((sel) => {
+    const bar = document.querySelector(`${sel} .chip.tally`);
+    const h = bar?.querySelector(".chip-hover");
+    const r = h?.getBoundingClientRect();
+    return { display: h ? getComputedStyle(h).display : "", text: (h?.textContent || "").trim(), inside: Boolean(r) && r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5 };
+  }, headerSel("chip-clean"));
+  eq("…its hover opens on a hollow pill", [hollowHover.display, hollowHover.inside], ["block", true]);
+  ok("…and states the denominator with the pending count inside it", /each count's share of the 1 counted row, 1 still classifying/.test(hollowHover.text), hollowHover.text);
+  ok("…where the removed chip's words went: a pending row is its own share, not a verdict", /pending row is its own share rather than any verdict/.test(hollowHover.text), hollowHover.text);
+  await page.screenshot({ path: path.join(shots, "chips-15-hollow-pill-hover-1440x900.png") });
+  await page.locator(`${headerSel("chip-clean")}`).screenshot({ path: path.join(shots, "chips-16-hollow-pill-1440.png") });
+  await page.mouse.move(4, 4);
 
   eq("no page error was raised while driving the board", pageErrors.length, 0, pageErrors.slice(0, 3).join(" | "));
   return { checks, failures, shots };

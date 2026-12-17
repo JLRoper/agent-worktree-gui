@@ -601,14 +601,22 @@ button.chip:active { transform: translateY(1px); }
    "1 dirty" - became this: one proportional bar in the strip the reader reads at a glance, with the numbers moved
    into its aria-label, its title and the panel its hover opens. The widths are the counts' shares, set inline by
    public/board-scaffold.js `tallyChipHtml`; a 3px floor keeps one dirty tree visible in a project of a hundred.
-   Green merged, grey no commits, amber unmerged, red dirty, and one neutral segment when nothing is counted. */
+   Green merged, grey no commits, amber unmerged, red dirty, and one neutral segment when nothing is counted.
+   THE TRACK IS CLEAR AND THE CAPSULE IS AN OUTLINED SHAPE (row 1159): a row whose verdict is still being computed
+   is drawn as a transparent share, so the project being classified shows the CARD through its pending segment
+   rather than a dark trough, and an all-pending project is a hollow pill rather than nothing at all. The hairline
+   is drawn over the segments by ::after, so it closes the capsule whatever ink is inside it, and the 1px gap
+   between segments shows the card too - never the dark track line this used to be. */
 .chip.tally { position: relative; display: inline-flex; align-items: center; padding: 3px 6px; }
-.tally-track { display: inline-flex; align-items: stretch; gap: 1px; width: 64px; height: 9px; border-radius: 999px; overflow: hidden; background: #1b2430; }
+.tally-track { position: relative; display: inline-flex; align-items: stretch; gap: 1px; width: 64px; height: 9px; border-radius: 999px; overflow: hidden; background: transparent; }
+.tally-track::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
 .tally-seg { flex: 0 1 0; min-width: 3px; }
 .tal-merged { background: #3fb950; }
 .tal-nocommits { background: #6e7681; }
 .tal-unmerged { background: #d29922; }
 .tal-dirty { background: #f85149; }
+/* A verdict still being computed: NO ink at all, so its share is the card showing through the bar. */
+.tal-pending { background: transparent; }
 .tal-none { background: #30363d; flex-grow: 1; }
 /* THE HOVER. A capsule cannot hold the two counts and the sentence that says where a press goes, so the sentence
    hangs under the chip on hover - and on :focus-visible for the button form, so a keyboard reader gets it too. It is
