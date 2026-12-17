@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ctrl+Enter steers again, on the button's own path (row 1165, panel 3.0.0)</title>
+<style>
+  :root { --ink:#e8edf5; --dim:#9aa6b8; --bg:#12161d; --card:#1a2029; --line:#2b3442; --ok:#5ad18a; --warn:#e7c14a; --bad:#e7695f; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; line-height:1.25; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .sub { color: var(--dim); margin: 0 0 26px; }
+  code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  pre { background: var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 6px; }
+  th, td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:8px 10px; }
+  th { color: var(--dim); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .card { background: var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; }
+  ul { margin: 8px 0 8px 18px; padding:0; } li { margin: 4px 0; }
+  .cite { color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ctrl+Enter steers the live turn again, and lands on the first press</h1>
+  <p class="sub">Row 1165 · panel version <strong>3.0.0</strong> · branch <code>20261217_0142_KEY-741984_ctrlEnterSteer</code> ·
+  measured 17 Dec 2026 against the tree at this commit.</p>
+
+  <div class="card">
+    <strong>The change in one line.</strong> In a reply box whose card offers the <em>Steer turn</em> button, Ctrl/Cmd+Enter
+    now runs that button's own press (<code>steerFromBox</code> → <code>steerTurn</code>); with no steer offered it is the
+    newline row 934 gave it. Shift+Enter is always a newline, and Enter still holds (Queue reply) or sends.
+  </div>
+
+  <h2>1. What the chord does now, in the order the handler decides it</h2>
+  <table>
+    <tr><th>Key</th><th>Card offers Steer turn</th><th>No steer offered</th></tr>
+    <tr><td><code>Shift+Enter</code></td><td class="ok">one newline</td><td class="ok">one newline</td></tr>
+    <tr><td><code>Ctrl/Cmd+Enter</code></td><td class="ok">the Steer button's press: <code>steerFromBox(thread, null, box)</code></td><td class="ok">one newline</td></tr>
+    <tr><td><code>Ctrl/Cmd+Shift+Enter</code></td><td class="ok">one newline (shift decides first)</td><td class="ok">one newline</td></tr>
+    <tr><td><code>Enter</code></td><td class="ok">Queue reply</td><td class="ok">Send reply</td></tr>
+  </table>
+  <p class="cite">public/app.js <code>onReplyBoxKey</code>: the newline half of the chord is above the press-in-flight guard
+  (<code>queuePressInFlight</code>), the steer half below it, and the steer is decided before the plain-Enter branch.
+  The predicate is the card's own markup (<code>steerOfferedFor</code>, public/board/replies.js), the same question the
+  renderer asked when it drew the button, so the chord and the button cannot disagree.</p>
+
+  <h2>2. Why this is a major, not a patch</h2>
+  <p>docs/versioning.md names this exact chord as its example of a major: <em>"a gesture is swapped - muscle memory is a
+  contract too"</em>. Row 934 demoted Ctrl+Enter to a newline and landed as 2.0.0 (commit <code>5dc9b3d9</code>, version commit
+  <code>916df67a</code>). This row puts the steer back, so the same scale applies in the other direction: <strong>3.0.0</strong>.
+  Nobody loses a gesture: the newline is still Shift+Enter, and it is still Ctrl+Enter on every card that offers no steer.</p>
+
+  <h2>3. Evidence</h2>
+  <table>
+    <tr><th>What</th><th>How it was proved</th><th>Result</th></tr>
+    <tr>
+      <td>The keyboard matrix</td>
+      <td><code>node --test test/console-input-path.test.js</code> - the page's shipped handler and predicates over a small
+      DOM, four branches plus the guard</td>
+      <td class="ok">13/13 pass</td>
+    </tr>
+    <tr>
+      <td>The steer paths and their paint</td>
+      <td><code>node --test test/steerable.test.js</code> - the shipped <code>steerTurn</code>/<code>steerFromBox</code>
+      over a gated <code>apiFetch</code>, plus the source-shape assertions (one route, two call sites)</td>
+      <td class="ok">8/8 pass</td>
+    </tr>
+    <tr>
+      <td>Real key events on a real card</td>
+      <td><code>node tools/verify-reply-queue-keys.mjs</code> - sandbox panel of this checkout, headless Chromium, real
+      <code>keydown</code> through CDP, every write stubbed and recorded</td>
+      <td class="ok">114 checks, 0 failed</td>
+    </tr>
+    <tr>
+      <td>The instant</td>
+      <td>The same run holds the steer POST open and reads the card <em>before</em> the answer arrives</td>
+      <td class="ok">button disabled, box greyed, words still in it, one request, queued list unchanged</td>
+    </tr>
+  </table>
+
+  <h3>The four readings the row asked for</h3>
+  <pre>PASS  (2) Ctrl+Enter posts one steer, and nothing else: 1
+PASS  (2) the steer names the running turn (the job the card shows as live): "probe-a"
+PASS  (2) and carries the typed text: "steer this into the live turn"
+PASS  (2) Ctrl+Enter held nothing: []
+PASS  (2) the box is empty after the steer: ""
+PASS  (2) the Steer POST is still open, so this is the before-the-answer frame: {"held":true,...}
+PASS  (2) the Steer button is greyed before the answer: true
+PASS  (2) the box is greyed with it, before the answer: true
+PASS  (2) the queued list did not grow: []
+PASS  (3) Ctrl+Enter with no Steer offered holds nothing: []
+PASS  (3) it added one line instead: "ctrl+enter with nothing to steer\n"
+PASS  (4) Ctrl+Enter with nothing to steer sends nothing: []
+PASS  (5) Ctrl+Shift+Enter held nothing / and steered nothing
+PASS  (5) an empty box with Ctrl+Enter steers nothing, and the card says: type what the agent should do instead</pre>
+
+  <h2>4. What is NOT proved here</h2>
+  <ul>
+    <li><strong>tools/verify-steerable.mjs</strong> was updated for the new fallback (a parked card has no Steer control, so
+    Ctrl+Enter is a newline there) but could not be run to green on this host: its own fixture step, <em>"the card for
+    probe-park rendered"</em>, fails before it reaches that arm. That is the harness setup, not this change - the same
+    setup fails on the base - and it is named in the pull request.</li>
+    <li><strong>tools/verify-console-input-path.mjs</strong> still measures Ctrl+Enter as its newline instrument against a
+    live panel. On a card that offers a steer the chord is no longer a newline, so that tool's (b), (e) and (f) arms
+    need the Shift+Enter switch. Filed as follow-up work, not done in this row.</li>
+    <li>No steer was driven at a real gateway: the route and the paint are proved, the network round trip is stubbed by
+    the harness on purpose (no worker and no run leaves the page).</li>
+  </ul>
+
+  <h2>5. Files</h2>
+  <ul>
+    <li><code>public/app.js</code> - <code>onReplyBoxKey</code>: the chord split into its newline half and its steer half,
+    the net for a lost caret left as a newline (it is never a second way to steer).</li>
+    <li><code>public/board/conversation.js</code> - the placeholder and the Steer button's title name the chord again.</li>
+    <li><code>test/console-input-path.test.js</code>, <code>test/steerable.test.js</code> - the four branches, the guard,
+    one route, two call sites.</li>
+    <li><code>tools/verify-reply-queue-keys.mjs</code> - the matrix re-derived, with the held-POST reading for the instant.</li>
+    <li><code>docs/using-the-board.md</code>, <code>README.md</code> - the keyboard table and the reply-box prose.</li>
+  </ul>
+</main>
+</body>
+</html>

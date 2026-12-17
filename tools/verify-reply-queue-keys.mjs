@@ -1,22 +1,28 @@
-// The reply box's two gestures — Enter holds the reply, Ctrl/Cmd+Enter steers the live turn — proved by driving a
+// The reply box's two chords — Enter holds the reply, Ctrl/Cmd+Enter steers the live turn — proved by driving a
 // panel of its own, and a real browser over it, with real keydown events.
 //
 //   node tools/verify-reply-queue-keys.mjs                       boot a sandbox panel from THIS checkout
 //   PANEL_URL=http://127.0.0.1:7331 node tools/verify-reply-queue-keys.mjs    drive a panel already running
 //
-// A card offers at most one of the two reply buttons: **Steer turn** while a turn is live, **Queue reply** while
-// there is something to wait for (a turn running, or a finished turn whose subagents are still out), and **Send
-// reply** when there is neither. Each keystroke is the button it stands for, and nothing else:
+// A card offers at most one of the two reply buttons: **Steer turn** while a turn is live and the gateway will take a
+// steer, **Queue reply** while there is something to wait for (a turn running, or a finished turn whose subagents are
+// still out), and **Send reply** when there is neither. Ctrl/Cmd+Enter is the Steer turn button's press ONLY while
+// that button is offered (row 1165 put it back, on the button's own path); with no Steer offered it is the newline row
+// 934 gave it. Each keystroke is the button it stands for, and nothing else:
 //
 //   (1) Enter is the Queue reply button's press: no request, the box empties, the queued entry is on the card with
 //       its "sends when the current turn finishes" line, and the button is still the only other control that does it
-//   (2) Ctrl/Cmd+Enter is the Steer turn button's press: one POST /api/jobs/steer naming the live turn, nothing held
-//   (3) the same while the button is offered for the other reason — a finished turn whose subagents are out: Enter
-//       holds it, and with no live turn to steer Ctrl+Enter means what Enter means
-//   (4) with no turn running and no subagent out there is nothing to hold and nothing to steer, so BOTH send, and
-//       the request each makes is identical
-//   (5) Shift+Enter still inserts a newline, Ctrl+Shift+Enter is a newline and never a gesture, an empty box is
-//       ignored without an error, and the add-agent field, the model picker and the settings boxes are untouched
+//   (2) Ctrl/Cmd+Enter with a Steer offered is that button's press: one POST /api/jobs/steer naming the live turn,
+//       nothing held, the queued list unchanged, and the pair greyed BEFORE the gateway answers (the POST is held
+//       open on purpose for that reading - the press has to land on the first press, which is why it was demoted)
+//   (3) a card that offers no Steer button - a finished turn whose subagents are out, or nothing running at all -
+//       keeps Ctrl/Cmd+Enter as a newline: nothing held, nothing posted, and Enter is the gesture that holds or sends
+//   (4) with no turn running and no subagent out there is nothing to hold and nothing to steer: Enter sends, and
+//       Ctrl+Enter is a newline (a turn that is live but NOT steerable - parked, past its boundary - draws no Steer
+//       button either, and that state is driven by tools/verify-steerable.mjs)
+//   (5) Shift+Enter is always a newline, Ctrl+Shift+Enter is a newline and never a gesture, an empty box with the
+//       steer offered is the steer's own refusal (never a line), and the add-agent field, the model picker and the
+//       settings boxes are untouched
 //   (6) the placeholder and both buttons' titles name the gesture each of them owns, in each state
 //
 // WHAT IS DRIVEN, AND WHAT IS ONLY INSPECTED
@@ -26,8 +32,9 @@
 //              "send" or a "steer" is recorded instead of reaching a gateway
 //   driven     the three card states, fabricated in the PAGE's own state (state.jobs + renderJobs) so a running
 //              turn, a finished turn with subagents out and an idle thread are real renders of the shipped code
-//   inspected  that each branch sits behind the `.reply-box` guard, and that each button's click path and its
-//              keystroke call the SAME function — read off public/app.js, not measured here
+//   inspected  that each branch sits behind the `.reply-box` guard, that the chord's newline half is above the
+//              press-in-flight guard and its steer half below it, and that each button's click path and its
+//              keystroke call the SAME function — read off public/app.js and public/board/replies.js
 //
 // The browser half needs a Playwright install. Point the script at one with PANEL_PLAYWRIGHT_ROOT (a directory
 // holding node_modules/playwright, or the package itself); without one the script says BROWSER-HALF-NOT-RUN and
@@ -208,6 +215,18 @@ async function browserPhase(pw) {
         }
         const body = opts && opts.body ? JSON.parse(String(opts.body)) : null;
         probe.posts.push({ url: u, body });
+        // A steer POST held open on request: the reader's instant is the frame between the keypress and the
+        // answer, and the only way to read it is to keep the answer from coming. One hold at a time.
+        if (u.includes("/api/jobs/steer") && probe.holdSteerOnce) {
+          probe.holdSteerOnce = false;
+          probe.holdOpen = true;
+          await new Promise((resolve) => {
+            probe.releaseSteer = () => {
+              probe.holdOpen = false;
+              resolve();
+            };
+          });
+        }
         if (u.includes("/api/agents/reply")) {
           return json({
             job: {
@@ -249,6 +268,10 @@ async function browserPhase(pw) {
         startedAt: new Date(Date.now() - 90_000).toISOString(),
         endedAt: o.status === "running" ? null : new Date(Date.now() - 30_000).toISOString(),
         model: "probe/model",
+        // The steer verdict the store's summary carries on every turn (lib/jobs.js `summary()`): the card asks THIS,
+        // not the status word, before it draws a Steer turn button. A fabricated summary that omits it is a card
+        // that draws no button - which is exactly the "this turn cannot take a steer right now" state.
+        steerable: o.status === "running" ? { ok: true, why: null, text: null } : { ok: false, why: "not_running", text: null },
         lines: [],
         artifacts: [],
         attachments: [],
@@ -266,6 +289,12 @@ async function browserPhase(pw) {
         document.querySelector(`.job[data-thread="${thread}"]`)?.remove();
         for (const t of turns) state.jobs.set(t.id, job(t));
         renderJobs();
+        // A fresh page starts with its project sections FOLDED, and a fabricated card inside a folded section is a
+        // real card the reader cannot see: Playwright calls its box "not visible" and no check ever reaches it.
+        // `section.project.fixed-collapsed > *:not(.project-head)` is the fold (public/board-table.css), so the
+        // fixture opens the section the card landed in before the box is looked up. This is placement, not
+        // behaviour: every check below drives the box, its buttons and the real keydown handler.
+        document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`)?.closest("section.project")?.classList.remove("fixed-collapsed");
         const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
         if (box) box.focus();
         return Boolean(box);
@@ -290,6 +319,31 @@ async function browserPhase(pw) {
         return [...(card?.querySelectorAll(".ghost-turn") || [])].map((g) => g.innerText.replace(/\s+/g, " ").trim());
       };
       probe.cardCount = () => document.querySelectorAll(`.job[data-thread="${CSS.escape(thread)}"]`).length;
+      // The press-in-flight frame: what the reader sees between the keypress and the gateway's answer.
+      probe.setHold = () => {
+        probe.holdSteerOnce = true;
+      };
+      probe.release = () => {
+        const r = probe.releaseSteer;
+        probe.releaseSteer = null;
+        if (r) r();
+      };
+      probe.steerFrame = () => {
+        const card = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
+        const btn = card?.querySelector("[data-steer]");
+        const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
+        return {
+          held: Boolean(probe.holdOpen),
+          disabled: btn ? btn.disabled : null,
+          pending: box ? box.classList.contains("steer-pending") : null,
+          text: box ? window.WMApp.board.pasteChips.readBox(box) : null,
+          steers: probe.posts.filter((p) => String(p.url).includes("/api/jobs/steer")).length,
+        };
+      };
+      probe.warn = () => {
+        const w = document.querySelector(`[data-reply-warn="${thread}"]`);
+        return w ? w.textContent : null;
+      };
     },
     { snapshot: realSnapshot, thread: THREAD },
   );
@@ -320,6 +374,7 @@ async function browserPhase(pw) {
   const titles = () => page.evaluate(() => window.__probe.titles());
   const placeholder = () => page.evaluate(() => window.__probe.placeholder());
   const boxValue = () => page.evaluate(() => window.__probe.boxValue());
+  const warn = () => page.evaluate(() => window.__probe.warn());
   const card = async (turns) => {
     const made = await page.evaluate((t) => window.__probe.card(t), turns);
     await page.waitForTimeout(120);
@@ -342,13 +397,16 @@ async function browserPhase(pw) {
   ok("(6) the Steer turn button's title names its gesture", /\(Ctrl\+Enter\)/.test(titlesA.steer), titlesA.steer);
   ok("(6) the Queue reply button's title names its gesture", /\(Enter\)/.test(titlesA.queue), titlesA.queue);
 
-  // (1) Enter holds the reply — no request at all, the box empties, the ghost entry is on the card.
+  // (1) Enter holds the reply — it starts no turn and steers nothing, the box empties, the ghost entry is on the card.
+  // The held reply itself is written to the panel's held-replies store (POST /api/held-replies), which is how a hold
+  // survives a restart: what Enter must never do is send the thread or steer the live run.
+  const startsTurn = (list) => list.filter((p) => p.url.includes("/api/agents/reply") || p.url.includes("/api/jobs/steer"));
   await clearPosts();
   await type("hold this for the next turn");
   await press("Enter");
   const keyEnter = await lastKey();
   ok("(1) the key the page saw was a real Enter with no modifiers", keyEnter && keyEnter.key === "Enter" && !keyEnter.ctrl && !keyEnter.meta && !keyEnter.shift, JSON.stringify(keyEnter));
-  check("(1) Enter made no request at all", await posts(), []);
+  check("(1) Enter sent no turn and steered nothing", startsTurn(await posts()), []);
   check("(1) the reply is held", await queueOf(), ["hold this for the next turn"]);
   check("(1) the box is empty", await boxValue(), "");
   const ghostsA = await ghosts();
@@ -361,7 +419,7 @@ async function browserPhase(pw) {
   await page.locator(queueBtnSel).click();
   await page.waitForTimeout(200);
   check("(1) the Queue reply button holds it the same way", await queueOf(), ["hold this for the next turn", "and this one from the button"]);
-  check("(1) still no request from either press", await posts(), []);
+  check("(1) still no turn started or steered by either press", startsTurn(await posts()), []);
 
   // (2) Ctrl+Enter steers the live turn — one POST, nothing held.
   await page.evaluate(() => { state.replyQueue.delete("wtgui-probe-reply-keys-4e71aa"); renderConversation("wtgui-probe-reply-keys-4e71aa"); });
@@ -376,7 +434,10 @@ async function browserPhase(pw) {
   check("(2) and carries the typed text", steered[0]?.body?.text, "steer this into the live turn");
   check("(2) Ctrl+Enter held nothing", await queueOf(), []);
   check("(2) the box is empty after the steer", await boxValue(), "");
-  // the Steer turn button and the keystroke are one action.
+  // the Steer turn button and the keystroke are one action. A real card repaints from the gateway's answer; this
+  // stub has no frame to send, so the card is drawn again first - the button stays greyed until a repaint, which is
+  // the shipped behaviour an accepted steer has.
+  await card([{ id: "probe-a", status: "running" }]);
   await clearPosts();
   await type("and this one from the button");
   await page.locator(steerBtnSel).click();
@@ -384,6 +445,28 @@ async function browserPhase(pw) {
   const steeredByButton = await steerPosts();
   check("(2) the Steer turn button steers the same way", steeredByButton[0]?.body?.text, "and this one from the button");
   check("(2) and holds nothing either", await queueOf(), []);
+
+  // (2) THE INSTANT: the press lands on screen BEFORE the gateway answers. The steer POST is held open, so this is
+  // the frame the reader sees at the keypress - one request asked, nothing answered, the pair already grey, the
+  // queues untouched. The demotion this row undoes was a chord that did nothing until the round trip came back.
+  await card([{ id: "probe-a", status: "running" }]);
+  await clearPosts();
+  check("(2) the Steer button is live before the press", await page.locator(steerBtnSel).isDisabled(), false);
+  await page.evaluate(() => window.__probe.setHold());
+  await type("steer on the very first press");
+  await page.locator(boxSel).focus();
+  await page.keyboard.press("Control+Enter");
+  const frame = await page.evaluate(() => window.__probe.steerFrame());
+  check("(2) the press reached the route", frame.steers, 1);
+  ok("(2) the steer POST is still open, so this is the before-the-answer frame", frame.held === true, JSON.stringify(frame));
+  check("(2) the Steer button is greyed before the answer", frame.disabled, true);
+  check("(2) the box is greyed with it, before the answer", frame.pending, true);
+  check("(2) and it still holds the words the steer is carrying", frame.text, "steer on the very first press");
+  check("(2) the queued list did not grow", await queueOf(), []);
+  await page.evaluate(() => window.__probe.release());
+  await page.waitForTimeout(250);
+  check("(2) once accepted, the box is empty", await boxValue(), "");
+  check("(2) and the queued list is still empty", await queueOf(), []);
 
   // (5) Shift+Enter is still a newline, Ctrl+Shift+Enter is still a newline and never a gesture.
   await clearPosts();
@@ -412,6 +495,11 @@ async function browserPhase(pw) {
   await press("Control+Enter");
   check("(5) an empty box with Ctrl+Enter steers nothing", await queueOf(), []);
   check("(5) and posts nothing", await posts(), []);
+  // The chord is the button's press here, so an empty box is answered by the steer's own sentence - and NOT by a
+  // newline: the reader asked for a steer, and the one thing the chord must never do is fall through to a line.
+  const emptyWarn = await warn();
+  ok("(5) the card says what the steer wanted instead", /type what the agent should do instead/.test(String(emptyWarn || "")), String(emptyWarn));
+  check("(5) and the box is still empty: no newline was added", await boxValue(), "");
 
   // ⌘+Enter: the Mac spelling of the steer gesture.
   await clearPosts();
@@ -450,16 +538,18 @@ async function browserPhase(pw) {
   await type("wait for the children, then this");
   await press("Enter");
   check("(3) Enter holds the reply while the subagents are out", await queueOf(), ["wait for the children, then this"]);
-  check("(3) with no request at all", await posts(), []);
+  check("(3) with no turn started and nothing steered", startsTurn(await posts()), []);
   const ghostsB = await ghosts();
   ok("(3) and the queued entry is on the card", ghostsB.length === 1 && /wait for the children, then this/.test(ghostsB[0]), JSON.stringify(ghostsB));
-  // No live turn to steer: Ctrl+Enter means what Enter means here.
+  // No Steer button on this card (no turn is live), so Ctrl+Enter keeps row 934's newline: it holds nothing and
+  // posts nothing. Enter is the gesture that holds.
   await page.evaluate(() => { state.replyQueue.delete("wtgui-probe-reply-keys-4e71aa"); renderConversation("wtgui-probe-reply-keys-4e71aa"); });
   await clearPosts();
   await type("ctrl+enter with nothing to steer");
   await press("Control+Enter");
-  check("(3) Ctrl+Enter with no live turn holds it too", await queueOf(), ["ctrl+enter with nothing to steer"]);
+  check("(3) Ctrl+Enter with no Steer offered holds nothing", await queueOf(), []);
   check("(3) and still makes no request", await posts(), []);
+  ok("(3) it added one line instead", /\n$/.test(String(await boxValue())), JSON.stringify(await boxValue()));
 
   // ================= state C: nothing running, no subagent out =======================================
   console.log("\n== state C: nothing is running and no subagent is out — nothing to hold, nothing to steer ==");
@@ -469,8 +559,8 @@ async function browserPhase(pw) {
   check("the primary button is Send reply", (await titles()).primaryLabel, "Send reply");
   const placeholderC = await placeholder();
   const titlesC = await titles();
-  ok("(6) the placeholder says what this state does, and promises no hold", /Enter or Ctrl\+Enter to send/.test(placeholderC), placeholderC);
-  ok("(6) and the Send reply button's title names both gestures", /\(Enter or Ctrl\+Enter\)/.test(titlesC.primary), titlesC.primary);
+  ok("(6) the placeholder says what this state does, and promises no hold", /Enter sends, Ctrl\+Enter adds a line/.test(placeholderC), placeholderC);
+  ok("(6) and the Send reply button's title names Enter only, because no key steers here", /\(Enter\)/.test(titlesC.primary) && !/Ctrl\+Enter/.test(titlesC.primary), titlesC.primary);
   await clearPosts();
   await type("this is the next turn");
   await press("Enter");
@@ -481,16 +571,14 @@ async function browserPhase(pw) {
   check("(4) and held nothing", await queueOf(), []);
   check("(4) the box is empty after the send", await boxValue(), "");
   const afterEnter = await posts();
-  // Same state again before the comparison: a sent reply paints a new running turn on the card (that is what the
-  // stubbed answer says a real one does), and comparing the two gestures has to start from the state the brief
-  // names - nothing running, nothing held.
   await card([{ id: "probe-c", status: "done" }]);
   await clearPosts();
   await type("this is the next turn");
   await press("Control+Enter");
-  const afterCtrl = await posts();
-  check("(4) Ctrl+Enter makes the same request, character for character", JSON.stringify(afterCtrl), JSON.stringify(afterEnter));
-  ok("(4) so both gestures are one behaviour where there is nothing to wait for", afterCtrl.length === 1 && afterCtrl[0].url.includes("/api/agents/reply"), JSON.stringify(afterCtrl.map((p) => p.url)));
+  check("(4) Ctrl+Enter with nothing to steer sends nothing", await posts(), []);
+  check("(4) and holds nothing", await queueOf(), []);
+  ok("(4) it adds one newline instead: the card offers no Steer, so the chord is the line", /\n$/.test(String(await boxValue())), JSON.stringify(await boxValue()));
+  check("(4) so Enter is the only key that sends where there is nothing to steer", replyPostsEnter.length, 1);
 
   // ================= (5) the other boxes on the page are untouched ===================================
   console.log("\n== the gestures are scoped to the reply box ==");
@@ -555,34 +643,49 @@ async function browserPhase(pw) {
 
 // ---- what can only be read off the source --------------------------------------------------------
 function sourceChecks() {
-  const src = readFileSync(path.join(ROOT, "public", "app.js"), "utf8");
-  const lines = src.split(/\r?\n/);
-  const at = (needle) => lines.findIndex((l) => l.includes(needle));
-  const guard = at('const box = e.target.closest && e.target.closest(".reply-box");');
-  const shiftBranch = at('if (e.key === "Enter" && e.shiftKey) {');
-  const ctrlBranch = at("&& steerOfferedFor(box)) {");
-  const plainBranch = at('if (e.key === "Enter" && !e.shiftKey) {');
-  ok("inspected: both branches sit inside the `.reply-box` handler", guard > 0 && ctrlBranch > guard && plainBranch > guard, `guard line ${guard + 1}, Ctrl branch ${ctrlBranch + 1}, Enter branch ${plainBranch + 1}`);
-  ok("inspected: and after the Shift+Enter newline branch", shiftBranch > 0 && ctrlBranch > shiftBranch && plainBranch > shiftBranch, `shift line ${shiftBranch + 1}`);
-  ok("inspected: the Ctrl/Cmd branch is the steer one, and comes first", ctrlBranch > 0 && plainBranch > ctrlBranch, `steer at ${ctrlBranch + 1}, hold at ${plainBranch + 1}`);
-  const defs = lines.filter((l) => l.includes("function queueReplyFromBox(")).length;
-  const calls = lines.filter((l) => /queueReplyFromBox\(/.test(l) && !l.includes("function queueReplyFromBox(")).length;
-  check("inspected: queueReplyFromBox is defined once", defs, 1);
-  check("inspected: and called from exactly two places — the button and the Enter branch", calls, 2);
-  const steerDefs = lines.filter((l) => l.includes("function steerFromBox(")).length;
-  const steerCalls = lines.filter((l) => /steerFromBox\(/.test(l) && !l.includes("function steerFromBox(")).length;
-  check("inspected: steerFromBox is defined once", steerDefs, 1);
-  check("inspected: and called from exactly two places — the button and the Ctrl/Cmd branch", steerCalls, 2);
-  const clickAt = lines.findIndex((l) => l.includes('const queueBtn = e.target.closest("[data-queue-reply]");'));
-  const clickCall = lines.findIndex((l, i) => i > clickAt && clickAt > 0 && l.includes("queueReplyFromBox(queueBtn.dataset.queueReply)"));
+  const lines = (rel) => readFileSync(path.join(ROOT, ...rel), "utf8").split(String.fromCharCode(10));
+  const appLines = lines(["public", "app.js"]);
+  const replyLines = lines(["public", "board", "replies.js"]);
+  const at = (src, needle) => src.findIndex((l) => l.includes(needle));
+  // The branch ordering is only meaningful INSIDE the keystroke handler: Shift+Enter and plain Enter are handled
+  // by other boxes on the page too, and a whole-file search for them finds the spawn prompt's copy.
+  const handlerStart = at(appLines, "async function onReplyBoxKey(");
+  const handlerEnd = appLines.findIndex((l, i) => i > handlerStart && handlerStart > 0 && l.startsWith("}"));
+  const body = handlerStart > 0 && handlerEnd > handlerStart ? appLines.slice(handlerStart, handlerEnd + 1) : [];
+  ok("inspected: the keystroke handler is one top-level function", body.length > 0, `lines ${handlerStart + 1}..${handlerEnd + 1}`);
+  // A branch that is missing must fail the ordering checks rather than sort as line -1.
+  const need = (needle, what) => {
+    const i = at(body, needle);
+    ok(`inspected: ${what}`, i > 0, i > 0 ? `handler line ${i + 1}` : "not found");
+    return i > 0 ? i : Number.MAX_SAFE_INTEGER;
+  };
+  const shiftBranch = need('if (e.key === "Enter" && e.shiftKey) {', "Shift+Enter is decided first, as its own branch");
+  const newlineBranch = need("if (chord && !steerOfferedFor(box)) {", "the chord's newline half is the card's own predicate");
+  const flightGuard = need("if (queuePressInFlight(box.dataset.reply)) return;", "the press-in-flight guard is one line, unchanged");
+  const steerBranch = need("void steerFromBox(box.dataset.reply, null, box);", "the chord's steer half is that same call, from the box");
+  const plainBranch = need('if (e.key !== "Enter") return;', "the plain-Enter path is still below all of it");
+  ok("inspected: the chord's NEWLINE half is above the press-in-flight guard", shiftBranch < newlineBranch && newlineBranch < flightGuard, `newline ${newlineBranch + 1}, guard ${flightGuard + 1}`);
+  ok("inspected: the chord's STEER half is below it, before the plain-Enter path", flightGuard < steerBranch && steerBranch < plainBranch, `guard ${flightGuard + 1}, steer ${steerBranch + 1}, Enter ${plainBranch + 1}`);
+  ok("inspected: and a bound box is still reached through the `.reply-box` guard", at(appLines, 'const box = e.target.closest && e.target.closest(".reply-box");') > 0, "the document handler's fallback");
+  const count = (src, re, skip) => src.filter((l) => re.test(l) && !l.includes(skip)).length;
+  check("inspected: queueReplyFromBox is defined once", replyLines.filter((l) => l.includes("function queueReplyFromBox(")).length, 1);
+  check("inspected: and called from exactly two places — the button and the Enter branch", count(appLines, /queueReplyFromBox\(/, "function queueReplyFromBox("), 2);
+  check("inspected: steerFromBox is defined once", replyLines.filter((l) => l.includes("function steerFromBox(")).length, 1);
+  check("inspected: and called from exactly two places — the button and the Ctrl/Cmd branch", count(appLines, /steerFromBox\(/, "function steerFromBox("), 2);
+  check("inspected: one steer route, in steerTurn, so the chord adds no request of its own", [...appLines, ...replyLines].join("\n").match(/\/api\/jobs\/steer/g)?.length || 0, 1);
+  const clickAt = appLines.findIndex((l) => l.includes('const queueBtn = e.target.closest("[data-queue-reply]");'));
+  const clickCall = appLines.findIndex((l, i) => i > clickAt && clickAt > 0 && l.includes("queueReplyFromBox(queueBtn.dataset.queueReply)"));
   ok("inspected: the Queue reply button's click path is that same call, with no body of its own", clickAt > 0 && clickCall > clickAt, `click path line ${clickAt + 1}, the call at ${clickCall + 1}`);
-  const steerClickAt = lines.findIndex((l) => l.includes('const steerBtn = e.target.closest("[data-steer]");'));
-  const steerClickCall = lines.findIndex((l, i) => i > steerClickAt && steerClickAt > 0 && l.includes("await steerFromBox("));
+  const steerClickAt = appLines.findIndex((l) => l.includes('const steerBtn = e.target.closest("[data-steer]");'));
+  const steerClickCall = appLines.findIndex((l, i) => i > steerClickAt && steerClickAt > 0 && l.includes("await steerFromBox("));
   ok("inspected: the Steer turn button's click path is that same call too", steerClickAt > 0 && steerClickCall > steerClickAt, `click path line ${steerClickAt + 1}, the call at ${steerClickCall + 1}`);
-  const oldQueueBody = lines.some((l) => l.includes("// Clear the draft first: queueReply rebuilds the card"));
+  const oldQueueBody = appLines.some((l) => l.includes("// Clear the draft first: queueReply rebuilds the card"));
   check("inspected: the Queue reply button's old inline body is gone", oldQueueBody, false);
-  const oldSteerBody = lines.some((l) => l.includes("await steerTurn(thread, steerBtn.dataset.steer"));
+  const oldSteerBody = appLines.some((l) => l.includes("await steerTurn(thread, steerBtn.dataset.steer"));
   check("inspected: the Steer turn button's old inline body is gone", oldSteerBody, false);
+  // The net for a chord pressed with the caret off the box stays a newline: it is never a second way to steer.
+  const net = appLines.slice(at(appLines, "function acceptRememberedReplyNewline("), at(appLines, "// A keystroke in a composer."));
+  ok("inspected: the lost-caret net inserts the line and never steers", net.some((l) => l.includes("acceptReplyNewline(box);")) && !net.some((l) => l.includes("steerFromBox(")), `${net.length} lines`);
 }
 
 // ---- run -----------------------------------------------------------------------------------------
@@ -617,14 +720,16 @@ try {
 
   console.log("\n== summary ==");
   console.log(`${checks} checks, ${failures} failed`);
-  console.log("\nWHAT WAS DRIVEN: a panel of this checkout (or PANEL_URL) plus headless Chromium over it, with real");
+  console.log("WHAT WAS DRIVEN: a panel of this checkout (or PANEL_URL) plus headless Chromium over it, with real");
   console.log("key presses through CDP; the three card states built in the page's own state.jobs and rendered by the");
   console.log("shipped renderJobs/conversationHtml; every request the page would have made recorded by a stubbed fetch");
-  console.log("(so no worker, no run and no steer ever left the page), and the keydowns themselves read back with their");
-  console.log("modifiers to prove each branch was reached by a real Ctrl+Enter or Enter.");
-  console.log("WHAT WAS INSPECTED, NOT DRIVEN: that both branches sit behind the .reply-box guard, that the steer branch");
-  console.log("precedes the hold branch, and that each button's click path and its keystroke call one shared function —");
-  console.log("read off public/app.js.");
+  console.log("(so no worker, no run and no steer ever left the page), the steer POST held open for one reading so the");
+  console.log("before-the-answer frame is measured rather than assumed, and the keydowns read back with their modifiers");
+  console.log("to prove each branch was reached by a real Ctrl+Enter, Shift+Enter or Enter.");
+  console.log("WHAT WAS INSPECTED, NOT DRIVEN: that both halves of the chord sit inside the .reply-box handler with the");
+  console.log("newline above the press-in-flight guard and the steer below it, that steerFromBox is called from exactly");
+  console.log("the button and the chord (one route, one body), and that the lost-caret net never steers - read off");
+  console.log("public/app.js and public/board/replies.js.");
   if (!failures) console.log("REPLY-QUEUE-KEYS-OK");
 } catch (err) {
   failures += 1;

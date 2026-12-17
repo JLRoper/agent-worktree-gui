@@ -686,12 +686,13 @@ run's `session_id`, so a reply continues the same Hermes session:
     run 2+  POST /v1/runs {input: <reply>,  session_id: wtgui-...-abc123, cwd: <same tree>}
 
 While a turn is **still running** the reply box's primary button is **Steer turn** — `Ctrl+Enter`
-(`⌘+Enter` on a Mac) does the same. The text goes into the LIVE run and is read at the agent's next tool
+(`⌘+Enter` on a Mac) is that button's press. The text goes into the LIVE run and is read at the agent's next tool
 boundary, so the turn changes course instead of queueing behind it. **Queue reply** is the explicit "send
 this when the current turn finishes" path — and `Enter` is that same press from the box, so a reply can be
-held for the next turn without leaving the keyboard. Where there is nothing to wait for (no turn running,
-no subagent out) `Enter` and `Ctrl+Enter` both send. A steer that arrives after the last tool boundary comes back as
-`pending_steer`, and the panel replays it as the next turn rather than dropping it.
+held for the next turn without leaving the keyboard. Where the card offers no steer — nothing running, or a turn
+the gateway will not take one for — `Ctrl+Enter` adds a line at the caret instead, and `Shift+Enter` is always a
+line. A steer that arrives after the last tool boundary comes back as
+`pending_steer`, and the panel puts it back in the reply box, unsent, rather than dropping it.
 
 When nothing is running the button is **Send reply**: it starts the next turn on the same session, in
 the same directory. Replies inherit the first turn's model; threads are real Hermes sessions, so they

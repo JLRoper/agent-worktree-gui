@@ -1239,8 +1239,9 @@ a row of zeros. Token counts read in three significant digits, truncated (`636k 
 - **Queue reply** holds the text and sends it when the current turn finishes; queued replies show as ghost turns
   (`queued · sends when the current turn finishes`). While subagents are out, queueing also waits for them. `Enter`
   is that button's press: while the card offers it, `Enter` holds the reply instead of sending it.
-  `Ctrl+Enter` (`⌘+Enter` on a Mac) adds a line at the caret, locally and at once: it never sends, never steers, and
-  never waits on the network.
+  `Ctrl+Enter` (`⌘+Enter` on a Mac) is **Steer turn**'s press while the card offers that button, and one newline at
+  the caret when it does not - a card with nothing live, or a turn the gateway will not take a steer for, gets the
+  line and never a surprise send. `Shift+Enter` is always the reader's own line.
 - **Click a held reply to edit it.** The held text becomes a textarea in place - `Tab` to the line and press `Enter`, or
   click it. `Enter` saves, `Shift+Enter` adds a line, `Escape` or **Cancel** puts the entry back exactly as it was, and a
   click anywhere outside the editor means the same one thing every time - what `Escape` means. A save writes back to
@@ -1437,7 +1438,7 @@ does not price; no press can re-fetch it — `python tools/openrouter-prices.py`
 | `Shift+Enter` | Spawn prompt, reply box, question answer | A newline instead of sending. |
 | `Up` / `Down` | Spawn prompt, reply box | Walk earlier prompts for this thread/board. |
 | `Enter` | Reply box | **Queue reply** while the card offers that button (a turn is running, or a finished turn's subagents are still out); otherwise send the next turn. |
-| `Ctrl+Enter` (⌘+Enter) | Reply box | Add one newline at the caret, locally and at once. It never sends and never steers; **Steer turn** is the button's own press. |
+| `Ctrl+Enter` (⌘+Enter) | Reply box | While the card offers **Steer turn**, that button's own press: the text goes into the live run and is read at the agent's next tool boundary. With no steer offered it adds one newline at the caret. It never sends. |
 | `Alt+Shift+A` | Anywhere | Switch the assistant's aggressive profile on or off. |
 | `Ctrl+,` | Anywhere | Settings. |
 | `Ctrl+Shift+S` | Anywhere the caret is not in a field | Settings → **Skills**, with the caret in the tab's own search bar. Does nothing while the caret is in an input, textarea or contenteditable - a capital `S` typed in a composer stays in the composer. |
