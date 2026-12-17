@@ -188,6 +188,7 @@
     "verify:fixed-card-default": "node tools/verify-fixed-card-default.mjs",
     "verify:active-button-toggle": "node tools/verify-active-button-toggle.mjs",
     "verify:turn-fold": "node tools/verify-turn-fold.mjs",
+    "verify:tier-fold": "node tools/verify-tier-fold-agree.mjs",
     "verify:turn-peek": "node tools/verify-turn-peek.mjs",
     "verify:clarify-history": "node tools/verify-clarify-history.mjs",
     "verify:clarify-hotkey": "node tools/verify-clarify-hotkey.mjs",

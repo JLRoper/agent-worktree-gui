@@ -72,10 +72,12 @@ landed a turn took the card and pushed the reader's own request up the page. The
   the reader leaves; `reveal` still puts a turn in front of him when the panel jumps to one; the folded turn's peek
   keeps repainting as lines arrive; and a default writes no entry, because it is a rule and not a book.
 
-A follow-up this change deliberately leaves open: `app.js`'s `tierHasOpen` for the Ctrl+[ turns tier reads "the newest
-turn has no entry, so it is painted open", which is now wrong for a card whose newest turn is a wake. `public/app.js`
-was held by another live row while this landed and the brief forbids touching it; the fix belongs there, beside that
-comment.
+- **The Ctrl+[ turns tier asks the same question.** `tierHasOpen` (public/app.js) used to answer the turns tier with
+  the old default - "a card whose newest turn has no entry is painted open" - so a board whose only body was a woken
+  newest turn read as a tier still open: the press folded a tier that was already shut, while the card under it drew
+  the peek. The tier now asks `wtTurnFold.isOpen(state, latest, latest.id)` - the same predicate the card asks, which
+  asks `turnSource` through `ownTurn` - so a woken newest turn reads folded in the tier too and the press moves up to
+  the cards, and the reader's own newest turn reads open on both surfaces.
 
 ## The closed turn, and its one shape
 
@@ -128,7 +130,24 @@ The base fails on exactly the rule this adds: the wake's turn is open (`open: tk
 drawn open, the page counts it as the turn that moved, and the click meant to open it closes it. The pager checks pass
 on both sides, because the gesture was the earlier change and this one only moves which turn a card opens on.
 
-The unit side is `test/turn-fold.test.js` (13 cases: the keys, the defaults, the arithmetic, both directions of the
-gesture, the pin's exemption, `reveal`, `foldAll`, `prune`, the wake rule and the one derivation it asks, and the
-one-owner source gates). The wake cases bite: with `isOpen` put back to `return id === latestId;` the file answers
-11 pass / 2 fail, and the same with `ownTurn` forced to true, so neither half of the rule is untested.
+A second browser gate is the tier's own: `tools/verify-tier-fold-agree.mjs` seeds one board thread whose NEWEST turn
+is a wake, opens the unattached list the way the reader does, and reads the tier and the card against each other -
+the wake folded on the card with its peek, `nextCollapseTier` answering the cards tier, and a real Ctrl+[ then
+folding the cards and writing not one turn fold; then the reader's own send (origin null, landed through the page's
+`updateJob`) open on its card, the tier answering the turns tier, and a second Ctrl+[ folding every turn and no card.
+
+```
+node tools/verify-tier-fold-agree.mjs --shots <dir>                    # this checkout: RESULT: ALL PASS (16 checks)
+node tools/verify-tier-fold-agree.mjs --root <archive of origin/main>  # the base: RESULT: 3/16 FAILED
+```
+
+The base fails on exactly this rule: with the wake folded on its card, the tier still answers "turns" and the press
+writes `tkfold-old:closed, tkfold-woke:closed` over a tier nobody could see, while the cards stay open.
+
+The unit side is `test/turn-fold.test.js` (14 cases: the keys, the defaults, the arithmetic, both directions of the
+gesture, the pin's exemption, `reveal`, `foldAll`, `prune`, the wake rule and the one derivation it asks, the tier
+and the fold answering both origins the same way, and the one-owner source gates). The wake cases bite: with `isOpen`
+put back to `return id === latestId;` the file answers 11 pass / 2 fail, and the same with `ownTurn` forced to true,
+so neither half of the rule is untested. The tier case bites too: with `tierHasOpen` put back to
+`state.turnOpen.get(turnKey(latest)) !== false` it fails on "so the turns tier is shut, and the press moves up to the
+cards".
