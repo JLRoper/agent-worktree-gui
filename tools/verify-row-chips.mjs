@@ -835,8 +835,10 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("the fully resolved row draws ONE diamond, with no number in it", quietDiamond.diamonds === 1 && /^\u25c7$/.test(quietDiamond.text), JSON.stringify([quietDiamond.diamonds, quietDiamond.text]));
   ok("…its sentence still carries both numbers in words", /^1 collision, resolved/.test(quietDiamond.aria), quietDiamond.aria);
   ok("…in the QUIET state, never the open one", /is-resolved/.test(quietDiamond.cls) && !/is-open|is-waiting/.test(quietDiamond.cls), quietDiamond.cls);
-  eq("…drawn in the muted ink", quietDiamond.colour, "rgb(139, 122, 168)");
-  ok("…so the state is in the SHAPE and the ink, not the ink alone", quietDiamond.glyph === "\u25c7" && quietDiamond.border === "rgb(44, 55, 68)", `${quietDiamond.glyph} ${quietDiamond.border}`);
+  // Row 1170 moved the collision inks off violet onto the panel's danger reds: the resolved state keeps the quiet
+  // warm grey #9a8f8c, the open pair #ff8f87 and a pair waiting on the reader #ffb4ae.
+  eq("…drawn in the muted ink", quietDiamond.colour, "rgb(154, 143, 140)");
+  ok("…so the state is in the SHAPE and the ink, not the ink alone", quietDiamond.glyph === "\u25c7" && quietDiamond.border === "rgb(44, 52, 55)", `${quietDiamond.glyph} ${quietDiamond.border}`);
   ok("…and it is still a 24x24 control", quietDiamond.box && quietDiamond.box.w >= 24 && quietDiamond.box.h >= 24, JSON.stringify(quietDiamond.box));
   const liveDiamond = await page.evaluate((key) => {
     const tr = document.querySelector(`tr.row[data-key="${key}"]`);
@@ -849,9 +851,9 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
     };
   }, keyOfTree(TWO));
   ok("a row with a pair still open keeps the FILLED diamond", /is-open|is-waiting/.test(liveDiamond.cls) && liveDiamond.glyph === "\u25c6", `${liveDiamond.cls} ${liveDiamond.glyph}`);
-  // Two violet inks, one meaning: the base violet for a pair with the assistants, the brighter one for a pair waiting
-  // on the reader. Both are the OPEN pair's; the muted #8b7aa8 is the resolved one's alone.
-  ok("…in a violet ink, not the muted resolved one", ["rgb(201, 160, 255)", "rgb(228, 200, 255)"].includes(liveDiamond.colour), liveDiamond.colour);
+  // Two red inks, one meaning: the base red for a pair with the assistants, the brighter one for a pair waiting on the
+  // reader. Both are the OPEN pair's; the muted #9a8f8c is the resolved one's alone.
+  ok("…in a red ink, not the muted resolved one", ["rgb(255, 143, 135)", "rgb(255, 180, 174)"].includes(liveDiamond.colour), liveDiamond.colour);
   // NO REFLOW, both states: the two diamonds measure the same and neither row is taller than the other.
   ok("the two states are the SAME SIZE, so a state change does not shift the row", quietDiamond.box && Math.abs(quietDiamond.box.w - 24) <= 1 && Math.abs(quietDiamond.box.h - 24) <= 1, JSON.stringify(quietDiamond.box));
   ok("…and the resolved row is exactly as tall as the open one", Math.abs(quietDiamond.rowHeight - liveDiamond.rowHeight) <= 0.5, `${quietDiamond.rowHeight} vs ${liveDiamond.rowHeight}`);
