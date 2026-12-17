@@ -212,7 +212,10 @@ test("the whitelists are gone from the profile, the payloads, the page and the r
   for (const key of ["whitelistMatches", "parseWhitelist", "whitelistText", "describeList", "WHITELIST_ALL", "WHITELIST_MAX"]) {
     assert.ok(!(key in profile), `${key} is not exported any more`);
   }
-  assert.deepEqual(EMPTY_PROFILE, { settings: {}, rules: {}, prompt: "", escalateTo: [], wakeEveryMinutes: 0, gatewayProfile: "" });
+  // `wakeTimes` is the daily clock beside the standing wake (queue row 1112): `pickProfile` ALWAYS returns it as an
+  // array, so an assistant with no file has an empty list rather than an absent key - `test/wake-times.test.js`
+  // pins that field end to end (save, refusal by name, the pane row), and this literal is the same shape.
+  assert.deepEqual(EMPTY_PROFILE, { settings: {}, rules: {}, prompt: "", escalateTo: [], wakeEveryMinutes: 0, wakeTimes: [], gatewayProfile: "" });
   // A profile file written by the older build still reads: the retired key is dropped, not carried.
   assert.deepEqual(pickProfile({ prompt: "hello", whitelists: { projects: ["alpha"], worktrees: ["*"] } }), {
     settings: {},
@@ -220,6 +223,7 @@ test("the whitelists are gone from the profile, the payloads, the page and the r
     prompt: "hello",
     escalateTo: [],
     wakeEveryMinutes: 0,
+    wakeTimes: [],
     gatewayProfile: "",
   });
   // The route's body no longer carries them: a caller that posts them anyway writes no such key.
