@@ -149,10 +149,11 @@ test("against this repo it answers for a real module", (t) => {
 // THE ARGV HALF. The batches lost this ceiling first (row 1199): a file argument built with path.join(root, file)
 // spent the worktree's own path length on every file, so a deep tree pushed the whole line past Windows' 32,767
 // CreateProcess ceiling and spawnSync refused the spawn with nothing run. `test:module` had the same shape one tool
-// over. Measured on this tree's own root (88 characters): the widest set here is 261 files, which is 31,352
-// characters of executable, flags and absolute paths - inside the ceiling by 1,415 characters, the margin that
-// turns into a mystery exit 1 one directory deeper. The arguments are repo-relative now with cwd at the root, and a
-// set is packed by tools/test-runs.mjs into as many runs as its budget needs.
+// over. Measured on this tree's own root (88 characters): the set used below (lib/jobs.js, 261 files) is 31,352
+// characters of executable, flags and absolute paths - inside the ceiling by 1,415, and 32,918 (refused) six root
+// characters deeper; the tree's widest set (tools/panel-testkit.mjs, 265 files) is 31,724, over the ceiling five
+// characters deeper. The arguments are repo-relative now with cwd at the root, and a set is packed by
+// tools/test-runs.mjs into as many runs as its budget needs.
 test("a file argument is relative to the repo root, and every run fits the argv budget", () => {
   const chosen = moduleSet(HERE, "lib/jobs.js");
   assert.ok(!chosen.error, chosen.error);
