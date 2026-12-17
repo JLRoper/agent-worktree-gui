@@ -4,16 +4,48 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.3.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.4.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1126 releases from v0.1.0 (2026-10-20) to v3.3.2 (2026-12-17), 3884 commits between the tags. Every release is anchored by an
+1128 releases from v0.1.0 (2026-10-20) to v3.4.2 (2026-12-17), 3890 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.4.2 — 2026-12-17 · 3 commits
+
+[`0cc83a1`](https://github.com/JLRoper/agent-worktree-gui/commit/0cc83a1c98c9a690cb8cceded74a5d05918da530) · [compare v3.4.0...v3.4.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.4.0...v3.4.2)
+
+### Fixed
+
+- fix(test): reap leaked sandbox panels and stop their supervisors cleanly ([`7dc32ef`](https://github.com/JLRoper/agent-worktree-gui/commit/7dc32efabad3f5dc52ca079ac0b38d46d99ebb09))
+
+### Docs & tests
+
+- test(deliverables): the gate waits for the browser window, and the report carries the second run (row 1166) ([`8deaa2b`](https://github.com/JLRoper/agent-worktree-gui/commit/8deaa2bc0777ed3ecf52687089b9541b5b7e6844))
+
+### Other
+
+- chore: 3.4.2 - the version this landing carries ([`0cc83a1`](https://github.com/JLRoper/agent-worktree-gui/commit/0cc83a1c98c9a690cb8cceded74a5d05918da530))
+
+## v3.4.0 — 2026-12-17 · 3 commits
+
+[`8233996`](https://github.com/JLRoper/agent-worktree-gui/commit/8233996985e97e0aa26aa394f2ecaa41696f3487) · [compare v3.3.2...v3.4.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.3.2...v3.4.0)
+
+### Added
+
+- feat(deliverables): Open raises the window that already shows the file, and a space in the filter is an AND (row 1166) ([`b97e009`](https://github.com/JLRoper/agent-worktree-gui/commit/b97e009fbd0b93daf469932aebefa550c3506ac0))
+
+### Docs & tests
+
+- docs: render the changelog - 1126 releases ([`51a4aef`](https://github.com/JLRoper/agent-worktree-gui/commit/51a4aef1938f528259f3046402c062ee9761a4ec))
+
+### Other
+
+- chore: 3.4.0 - the version this landing carries ([`8233996`](https://github.com/JLRoper/agent-worktree-gui/commit/8233996985e97e0aa26aa394f2ecaa41696f3487))
 
 ## v3.3.2 — 2026-12-17 · 4 commits
 
