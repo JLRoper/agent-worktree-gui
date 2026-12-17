@@ -8507,8 +8507,8 @@ document.addEventListener("keydown", async (e) => {
 //
 // Nothing is posted: the chord is one newline, never a send, and a press whose caret is not in a box is not a press
 // on that card's Steer button - the box's own handler is the one place the chord steers (row 1165). This net exists
-// for a caret that was lost, never as a second way to send a turn. The keydown-target probe of
-// docs/reports/input-keystroke-audit.html section 11 lives here too, and it is SILENT unless a chord is actually
+// for a caret that was lost, never as a second way to send a turn. The keydown-target probe from the audit at
+// docs/reports/console-input-path-2.0.0.html lives here too, and it is SILENT unless a chord is actually
 // lost: a press this listener answers writes nothing, and the line names the arm the press fell in for the one
 // press it cannot answer. The cap keeps a broken state from filling the client log.
 const REPLY_KEY_PROBE_MAX = 20;
@@ -9587,7 +9587,7 @@ document.addEventListener("click", async (e) => {
 /**
  * ONE PAINTING CODE for the header's counting buttons. Every one of them says the same thing the same way: the badge
  * carries the number and is hidden at ZERO (a quiet button, never a broken-looking one), and a class is the highlight
- * that says something is waiting. Only the colour is the caller's - purple for Clarify, violet for Collisions, amber
+ * that says something is waiting. Only the colour is the caller's - purple for Clarify, red for Collisions, amber
  * for Permissions - because the
  * colour is the meaning and the shape is not. Returns the number painted, so a caller can word its title from the same
  * count it just drew.
