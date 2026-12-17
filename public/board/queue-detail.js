@@ -230,6 +230,17 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     return n ? `Assistant #${n[1]}` : by;
   }
 
+  // THE AGENT THE CARD OPENS, and the one a compact card names. `threads[]` is the record's whole history and its LAST
+  // entry is the newest LINK; `runThread` is the server's own answer for the thread the row's run is on, and it is
+  // present on a DONE row too, where the attempt that finished is the only attempt there is to name (queue row 1193).
+  // So the rule is the run's thread on ANY row, with the newest link as the fallback for a record that names no run -
+  // not only on a running row, where the old rule left a finished row pointing at a cancelled duplicate.
+  function cardRunThread(t, list) {
+    const onRun = String(t?.runThread || "").trim();
+    if (onRun) return onRun;
+    return Array.isArray(list) && list.length ? String(list[list.length - 1] || "") : "";
+  }
+
   // One row, read in this order: WHAT the row is (its title), its STATE in a word, and WHAT IT IS WAITING ON — a
   // lane head, a hold, a question, a skipped file, a stopped run. Those are the head, on one line, at full contrast;
   // the marker is the accent beside them, never the only word for the state. The agents, project and PR follow on
@@ -264,12 +275,12 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // of a blue marker contradicting the amber sentence underneath it.
     const stateWord = t.stale ? "stale" : state;
     // `threads` is the record's whole history and `thread` its legacy field, which names the attempt the row is on
-    // NOW (a queue file written before the list existed still draws one agent row). The CURRENT run is the last one,
-    // and that is what a click on the body (rather than on a sub-row) opens - except on a running row whose store
-    // answered for its run (`runThread`): the newest LINK can be a cancelled duplicate linked after the live run, and
-    // the body's press must open the attempt that is working, not the one that is not (queue row 1189).
+    // NOW (a queue file written before the list existed still draws one agent row). The CURRENT run is what a click on
+    // the body (rather than on a sub-row) opens, and `cardRunThread` is that decision: the newest link, unless the
+    // server said which thread the row's run is on (`runThread`) - which is the live attempt on a running row and the
+    // attempt that FINISHED on a done one, where the newest link can be a cancelled duplicate (queue rows 1189, 1193).
     const list = Array.isArray(t.threads) && t.threads.length ? t.threads.filter(Boolean) : t.thread ? [t.thread] : [];
-    const current = (t.state === "running" && String(t.runThread || "").trim()) || (list.length ? list[list.length - 1] : "");
+    const current = cardRunThread(t, list);
     // THE HEAD, one piece of markup for both modes: the marker, the id and the state in a word. The FULL card stops
     // there - the title has its own line under it and every chip has moved to the meta line (queue row 978, the
     // 2.6.3 audit's T1.1: the title lost eighty percent of its width to the chips on the head). The COMPACT card
