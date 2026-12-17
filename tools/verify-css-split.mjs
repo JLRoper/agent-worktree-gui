@@ -692,6 +692,20 @@ const ACCEPTED_EDITS = [
   // these two allowances name "0%" and "100%" and their declarations carry the whole change.
   { sel: "0%", was: "box-shadow:inset 0 0 0 2px #b98cff,0 0 0 1px #8a63d255;background:#241a38;", now: "box-shadow:inset 0 0 0 2px #e5534b,0 0 0 1px #a13c3655;background:#2a1618;", by: "2.35.0, row 1170 - the collisions surface reads red" },
   { sel: "100%", was: "box-shadow:inset 0 0 0 0 rgba(185,140,255,0),0 0 0 0 rgba(138,99,210,0);", now: "box-shadow:inset 0 0 0 0 rgba(229,83,75,0),0 0 0 0 rgba(161,60,54,0);", by: "2.35.0, row 1170 - the collisions surface reads red" },
+  // NINE EDITS THE LANDINGS BELOW MADE WITHOUT A RECEIPT (row 1195). Each selector is still in its sheet with the
+  // declarations the pin holds; what was missing is the origin half's record of the rewrite, which is the same
+  // "lost and added" pair the gate prints when a rule changes. Nothing is restored: every one of the nine was a
+  // measured fix in the landing named in `by`, and putting the old block back would undo it. Read at the tip with
+  // `--stream`, this list plus the six removals below is what turns the origin half green.
+  { sel: "main", was: "padding:14px 16px 40px;overflow-x:auto;", now: "padding:14px 16px 40px;", by: "2.19.1, bdaac3ac - the chart's header pins under the card's measured head, so main is no longer the board's scroll container (PR 1196)" },
+  { sel: ".root-body", was: "padding:14px 14px 0;", now: "padding:18px 14px 0;", by: "2.17.3, 59aac1a0 - the first project starts on the card's 18px gap" },
+  { sel: ".tgrp-g", was: "flex:none;width:15px;", now: "flex:none;width:auto;min-width:15px;margin-right:.15em;", by: "2.26.4, row 1117 (41fdad9d) - the console's glyph cell grows with its glyph" },
+  { sel: ".row-actions", was: "width:74px;text-align:center;white-space:nowrap;", now: "width:136px;text-align:center;white-space:nowrap;", by: "3.1.5, row 1172 (b888c6ba) - the row's rename and lock join the actions strip" },
+  { sel: ".btn-row-rename", was: "border:1px solid transparent;background:none;color:var(--dim);border-radius:4px;font:11px/1.4 var(--term);padding:0 4px;margin-left:2px;cursor:pointer;opacity:.55;vertical-align:1px;", now: "border:1px solid var(--line);background:#15181e;color:var(--dim);border-radius:4px;font:11px/1.4 var(--term);padding:0 5px;margin-right:3px;cursor:pointer;opacity:.55;", by: "3.1.5, row 1172 (b888c6ba) - the row's rename and lock join the actions strip" },
+  { sel: ".btn-row-rename:hover", was: "background:#232b3a;border-color:var(--line);color:var(--fg);opacity:1;", now: "background:#232b3a;border-color:#3b4757;color:var(--fg);opacity:1;", by: "3.1.5, row 1172 (b888c6ba) - the row's rename and lock join the actions strip" },
+  { sel: "#as-initiatives .init-card:not(.is-titlecard) .init-head-btn", was: "padding-right:18px;", now: "position:relative;padding-right:18px;", by: "2.27.13, row 1138 (3a777700) - the caret is anchored to the title button, now that the four controls end the head" },
+  { sel: "#as-initiatives .init-card.is-titlecard .init-head-btn", was: "padding-right:18px;", now: "position:relative;padding-right:18px;", by: "2.27.13, row 1138 (3a777700) - the caret is anchored to the title button, now that the four controls end the head" },
+  { sel: "#as-initiatives .init-card.is-titlecard .init-caret", was: "position:absolute;right:var(--tab-s2);top:calc(var(--init-row-top)+2px);font-size:11px;line-height:1;", now: "position:absolute;right:0;top:2px;font-size:11px;line-height:1;", by: "2.27.13, row 1138 (3a777700) - the folded caret rides the title button's right edge instead of the card's" },
 ];
 
 // REMOVALS that landed AFTER the split and are accepted by name, with the landing that made them. A rule a later
@@ -923,6 +937,51 @@ const ACCEPTED_REMOVALS = [
     sel: ".turn-compact .tc-line",
     decls: "font:inherit;",
     by: "2.15.2, row 1039 - a closed turn is the peek, so the compact block is removed",
+  },
+  // ROW 1138 moved the initiative card's four controls (edit, up, down, archive) out of the facts row and into the
+  // card's head as one symbol group, `.init-acts` (public/assistant.js, the head's own markup). The six rules below are
+  // the whole of what that move deleted: the facts-row Edit rule, the `.init-order` wrapper that held the arrow pair,
+  // and the `.init-arrow` family with its three states. The classes left the markup with the rules - a rendered read of
+  // the initiatives tab (four cards) matches none of the three base selectors - and the replacement family carries the
+  // same geometry and the same three states: `.init-acts .init-mini` is the 22px square, `.init-mini:hover` and
+  // `.init-mini:active` paint raised and sunken, and `.init-acts .init-mini[disabled]` keeps the arrows' .4 opacity at
+  // the ends. Nothing is restored: no element that wants these selectors exists, and a rule restored for an element
+  // that is gone would be dead text in the sheet. Row 1195 records these; row 1187 named the gap and did not absorb it.
+  {
+    // The facts-row Edit is a head control now. The rule pushed it off the row's right end with a left margin; the head
+    // group spaces it with `gap`. The `.init-edit` class is still drawn, one per card, under `.init-acts`.
+    sel: "#as-initiatives .init-chips .init-edit",
+    decls: "margin-left:var(--tab-s2);",
+    by: "2.27.13, row 1138 (3a777700) - the four card controls move into the card's head",
+  },
+  {
+    // The arrow pair's wrapper: `.init-acts` is the group now, so its inline-flex and its gap live under that selector,
+    // and it takes no right margin because the head's own geometry spaces it.
+    sel: "#as-initiatives .init-order",
+    decls: "display:inline-flex;flex:0 0 auto;align-items:center;gap:2px;margin-right:var(--tab-s2);",
+    by: "2.27.13, row 1138 (3a777700) - the order arrows' wrapper is the head's .init-acts group",
+  },
+  {
+    // The arrow button itself: `.init-acts .init-mini` is the 22px square, and the base `.init-mini` carries the
+    // border, radius, transparent ground, ink-2 ink and pointer that this block carried.
+    sel: "#as-initiatives .init-arrow",
+    decls: "width:22px;min-width:22px;height:var(--tab-control);padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--tab-line);border-radius:var(--tab-r2);background:transparent;color:var(--tab-ink-2);font-family:var(--tab-font-ui);font-size:9px;line-height:1;cursor:pointer;",
+    by: "2.27.13, row 1138 (3a777700) - the arrow button is the head's .init-mini control",
+  },
+  {
+    sel: "#as-initiatives .init-arrow:hover",
+    decls: "background:var(--tab-raised);border-color:var(--tab-line-strong);color:var(--tab-ink);",
+    by: "2.27.13, row 1138 (3a777700) - the hover state rides .init-mini:hover",
+  },
+  {
+    sel: "#as-initiatives .init-arrow:active",
+    decls: "transform:none;background:var(--tab-sunken);color:var(--tab-ink);",
+    by: "2.27.13, row 1138 (3a777700) - the active state rides .init-mini:active",
+  },
+  {
+    sel: "#as-initiatives .init-arrow[disabled]",
+    decls: "opacity:.4;cursor:not-allowed;",
+    by: "2.27.13, row 1138 (3a777700) - the disabled ends ride .init-acts .init-mini[disabled], with the base .init-mini[disabled] for the cursor",
   },
 ];
 
