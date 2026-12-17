@@ -179,5 +179,30 @@ test("the assistant pane carries before it swaps, and skips a console it carried
   assert.ok(at > 0, "renderAssistantChat carries the unchanged turns");
   const swap = assistant.indexOf("host.replaceChildren(", at);
   assert.ok(swap > at, "the carry happens before the card is handed to the page");
-  assert.ok(/if \(was\.node === o\) continue;/.test(board), "restoreScrolls skips the console it has seen before");
+  assert.ok(
+    /if \(was\.node === o && o\.scrollTop === was\.top\) continue;/.test(board),
+    "restoreScrolls skips a carried console that is still on the line it was captured at",
+  );
+});
+
+// THE CARRY IS NOT ALWAYS A STAY. A card carried into a fresh agent slot (fillAgentSlots, the detail swap placeRow
+// performs) is a remove-then-insert: the browser hands the console back at 0 WITH THE NODE THE CAPTURE RECORDED. The
+// same-node skip used to read that as "untouched" and left the reader's console at its first line - the red
+// console-independence.test.js pinned on main (queue row 1186).
+test("a carried console the swap reset is placed back, not skipped", () => {
+  const kept = consoleNode("seed0060", { top: 300, scrollHeight: 900, clientHeight: 300 });
+  const ctx = scrollHarness([kept]);
+  const captured = ctx.captureScrolls(ctx.document);
+  kept._top = 0; // the swap: same node, back in the page at its first line
+  ctx.restoreScrolls(ctx.document, captured);
+  assert.deepEqual(kept.writes, [300], "the reader's line is handed back to the same node");
+});
+
+test("a carried console the swap reset is pinned to the foot when it was at the foot", () => {
+  const pinned = consoleNode("seed0061", { top: 600, scrollHeight: 900, clientHeight: 300 });
+  const ctx = scrollHarness([pinned], { pinned: new Set(["seed0061"]) });
+  const captured = ctx.captureScrolls(ctx.document);
+  pinned._top = 0;
+  ctx.restoreScrolls(ctx.document, captured);
+  assert.deepEqual(pinned.writes, [900], "a pinned console follows the foot it was pinned to, same node or not");
 });

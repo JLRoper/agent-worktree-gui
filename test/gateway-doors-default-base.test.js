@@ -65,9 +65,10 @@ const DOORS = [
     file: "lib/jobs.js",
     // The invite is still the resolver: `runProbe` names `this.doorFor(j)` once and reads `door.url` / `this.headersOf(door)`
     // from it, because the 404 it reads now has to say WHICH profile's prefix refused (queue row 1030). A door that fell
-    // back to `api.url` would name neither.
+    // back to `api.url` would name neither. The marker carries the options bag `runProbe` grew (a caller-supplied
+    // timeout), because a marker is a fact about the signature and the signature moved.
     ok: (src) => {
-      const body = bodyOf(src, "async runProbe(j) {");
+      const body = bodyOf(src, "async runProbe(j, {");
       return (
         /this\.doorFor\(j\)/.test(body) &&
         /\$\{door\.url\}\/v1\/runs\/\$\{j\.runId\}/.test(body) &&

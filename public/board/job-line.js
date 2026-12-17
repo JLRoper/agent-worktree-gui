@@ -191,12 +191,18 @@ function restoreScrolls(root, map) {
   for (const o of root.querySelectorAll("pre.job-out")) {
     const was = map.get(o.dataset.out);
     if (!was) continue;
-    // THE SAME ELEMENT IS THE SAME SCROLL. A rebuild that carried an unchanged turn never touched this console -
-    // same node, same content, same offset - so the restore has nothing to put back, and reading scrollHeight here
-    // would force the whole card's layout in the frame that just swapped it in (measured: 7.2 ms of a 14.4 ms
-    // rebuild at five open turns, public/assistant.js renderAssistantChat). Only a console the rebuild actually
-    // built is measured and placed.
-    if (was.node === o) continue;
+    // THE SAME ELEMENT IS THE SAME SCROLL - unless it left the page on the way here. A rebuild that carried an
+    // unchanged turn never touched this console (same node, same content, same offset), so the restore has nothing to
+    // put back, and reading scrollHeight here would force the whole card's layout in the frame that just swapped it in
+    // (measured: 7.2 ms of a 14.4 ms rebuild at five open turns, public/assistant.js renderAssistantChat). Only a
+    // console the rebuild actually built is measured and placed.
+    //
+    // The node being the same is not enough to prove it stayed: a card carried into a fresh agent slot (fillAgentSlots,
+    // the detail swap placeRow performs) is a remove-then-insert, and the browser hands the console back at 0 with the
+    // very node the capture recorded. So the offset is read: a box still standing on the line it was captured at has
+    // nothing to put back, and one the swap reset is placed exactly as a rebuilt box is. The read is one scroll offset,
+    // not a height, and only for a console the capture already carries.
+    if (was.node === o && o.scrollTop === was.top) continue;
     setScroll(o, consolePinned(o.dataset.out) || was.atBottom ? o.scrollHeight : Math.min(was.top, Math.max(0, o.scrollHeight - o.clientHeight)));
   }
 }
