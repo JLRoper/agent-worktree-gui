@@ -58,6 +58,10 @@
 /* A turn the panel's watchdog started: the panel reporting a run, not a reply in the conversation. Same box as the
    origin chip above (size, radius, padding); near-black on grey, so it cannot be read as one of the assistant's own
    purple chips. */
+/* THE SEAT THAT DELIVERED A TURN (queue row 1171): another assistant's TO line. It wears this base box and nothing of
+   its own - the same size, radius and purple as a wake's "sweep"/"watch" chip, because it is the same kind of fact: a
+   turn the reader did not type. It has no colour of its own on purpose; a third colour would read as a third class of
+   attribution beside the assistant's purple and the watchdog's grey. */
 .turn-origin.is-watchdog { background: #14171b; border-color: #333a44; color: #b6bec9; }
 /* THE PROFILE THAT SERVED THIS TURN (queue row 1027). It rides the same box as the origin chip, in the cool blue the
    row's own run id uses, so a named gateway profile cannot be read as a watchdog's or a subagent's attribution. A

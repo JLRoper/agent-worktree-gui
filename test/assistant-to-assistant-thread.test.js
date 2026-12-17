@@ -14,6 +14,9 @@
 // What is pinned:
 //   · a TO to panel-assistant-N starts a job on that thread whose assistantId is N and whose prompt carries the text;
 //   · a TO to a worker thread still starts its reply unchanged (`reply: true`, the thread's own tree, no assistantId);
+//   · every turn a TO delivers records the SEAT that sent it (`origin.kind` "assistant-to"), on either door, so
+//     the head can draw "assistant #2" from the store (queue row 1171 - see test/turn-source-chip.test.js);
+//   · a turn the reader starts keeps the reply's own origin, so its header is unchanged;
 //   · a TO to an assistant thread that is already turning is refused by name and starts nothing;
 //   · the delivery does not depend on autonomy, because a draft's Send button posts through `answerThread`;
 //   · the briefing's TO grammar names POST /api/assistant/say for another assistant's own thread.
@@ -76,6 +79,7 @@ function store() {
         reply: body.reply === true,
         assistantId: body.assistantId ?? null,
         resumeDir: body.resumeDir || null,
+        origin: body.origin ?? null,
       };
       rows.push(row);
       created.push(row);
@@ -135,6 +139,13 @@ test("a TO to an assistant's own thread starts that assistant's turn", async (t)
   assert.equal(job.assistantId, "assistant-3", "as that assistant, not the sender");
   assert.match(job.prompt, new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "and its prompt carries the text");
   assert.equal(job.reply, false, "the first turn on that thread resumes nothing");
+  // THE SEAT THAT SENT IT (row 1171): the turn records who delivered it, so the head draws a chip instead of
+  // spending its one line on the sender's prose. The body is untouched - it is the sender's own words.
+  assert.equal(job.origin?.kind, "assistant-to", "the delivered turn records the seat that sent it");
+  assert.equal(job.origin?.from, "assistant-1", "the assistant whose turn wrote the line");
+  assert.equal(job.origin?.name, "Assistant #1");
+  assert.equal(job.origin?.thread, ASSISTANT_THREAD, "and the thread it was written on");
+  assert.equal(job.prompt, words, "the message is the prompt, word for word");
   assert.equal(kinds(assistant, "sent").length, 1, "the panel said the turn started");
   assert.equal(kinds(assistant, "send-failed").length, 0, "and nothing failed");
 });
@@ -176,6 +187,8 @@ test("a TO to a worker thread still starts its reply unchanged", async (t) => {
   assert.equal(job.reply, true, "a reply, as before");
   assert.equal(job.assistantId, null, "a worker turn is not stamped as an assistant's own");
   assert.equal(job.resumeDir, dir, "and it resumes in the thread's tree");
+  assert.equal(job.origin?.kind, "assistant-to", "a TO-delivered worker turn names its sender too");
+  assert.equal(job.origin?.from, "assistant-1");
   assert.equal(kinds(assistant, "sent").length, 1);
 });
 
@@ -187,3 +200,11 @@ test("the TO grammar names POST /api/assistant/say for another assistant's own t
   // The Director is offered MESSAGE instead of TO, so its grammar is unchanged by this sentence.
   assert.doesNotMatch(actionGrammar({ spawn: "auto" }, { director: true }).join("\n"), /POST \/api\/assistant\/say/);
 });
+
+test("a turn the reader starts keeps the reply's own origin, so its header is unchanged", async (t) => {
+  const { assistant, dir, jobs } = await panel(t);
+  jobs.rows.push({ id: "job-seed-reader", thread: WORKER, status: "done", cwd: dir });
+  const job = await assistant.answerThread(WORKER, "carry on with the tests and land them", { source: "reader" });
+  assert.equal(job.origin?.kind, "assistant-reply", "the reader's reply is the reply shape, as before");
+  assert.equal(job.origin?.by, "reader", "and the head leaves a reader turn bare");
+});

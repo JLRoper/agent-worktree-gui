@@ -7,6 +7,7 @@
 // The rule this file pins: ONE chip per turn, drawn from the turn's own `origin` record and from nothing else.
 //   watchdog, sweep, watch, cadence, question   the wake's own bracket (lib/assistant/wakes.js rounds the reason)
 //   the sender's own name                        an assistant-message origin
+//   the seat that sent it, "assistant #2"       an assistant-to origin (a TO line's delivery, row 1171)
 //   assistant                                    a turn the assistant wrote or started itself
 //   (nothing)                                    a turn the reader typed, and any turn with no origin
 // Read out of the page and run with no browser, like test/watchdog-turn-chip.test.js.
@@ -52,6 +53,8 @@ const QUESTION = { kind: "assistant-wake", event: true, reason: "[question] wait
 const WATCHDOG_WAKE = { kind: "assistant-wake", event: true, reason: "[watchdog] LONG RUN 9c00d1d8 - Phase 2 step 6", alerts: ["z9"] };
 const UNKNOWN_WAKE = { kind: "assistant-wake", event: true, reason: "[quiet] no new output for 4m on wtgui-depth", alerts: [] };
 const DIRECTOR = { kind: "assistant-message", from: "assistant-5", name: "Director", id: "assistant-5", thread: "panel-assistant-5" };
+const SEAT = { kind: "assistant-to", from: "assistant-2", name: "Assistant #2", id: "assistant-2", thread: "panel-assistant-2-r3" };
+const SEAT_UNNAMED = { kind: "assistant-to", from: "assistant-4" };
 const REPLY = { kind: "assistant-reply", by: "assistant", autonomy: "auto-safe" };
 const TYPED = { kind: "assistant-reply", by: "reader", autonomy: "auto-safe" };
 
@@ -65,6 +68,8 @@ test("each origin kind draws its own short chip word", () => {
     ["question", QUESTION, "question"],
     ["unknown wake bracket", UNKNOWN_WAKE, "assistant"],
     ["a message", DIRECTOR, "Director"],
+    ["a delivery from another seat", SEAT, "assistant #2"],
+    ["a delivery from a seat with no name", SEAT_UNNAMED, "assistant #4"],
     ["a reply the assistant wrote", REPLY, "assistant"],
     ["a spawn", { kind: "assistant-spawn", project: "agent-worktree-gui" }, "assistant"],
     ["a row refresh", { kind: "row-refresh", evidence: ["the branch moved"] }, "assistant"],
@@ -109,7 +114,7 @@ test("the watchdog draws exactly one chip, and the prompt text never adds a seco
 test("the dark chip is the watchdog's alone", () => {
   assert.match(originHtml({ id: "t", prompt: "x", origin: WATCHDOG }), /class="turn-origin is-watchdog mono"/);
   assert.match(originHtml({ id: "t", prompt: "x", origin: WATCHDOG_WAKE }), /class="turn-origin is-watchdog mono"/);
-  for (const origin of [CADENCE, SWEEP, WATCH, QUESTION, DIRECTOR, REPLY]) {
+  for (const origin of [CADENCE, SWEEP, WATCH, QUESTION, DIRECTOR, SEAT, REPLY]) {
     const html = originHtml({ id: "t", prompt: "x", origin });
     assert.match(html, /class="turn-origin mono"/);
     assert.doesNotMatch(html, /is-watchdog/);
@@ -148,3 +153,42 @@ test("nothing from the origin record is trusted as markup", () => {
   assert.doesNotMatch(wake, /<b>/);
   assert.match(title(wake), /&quot;quoted&quot;/);
 });
+
+// THE THREE ORIGINS THE ROW NAMES (queue row 1171): a turn the reader typed, a turn a worker thread carries, and a turn
+// another assistant delivered. The first two keep the header they had; the third draws the seat, in the sweep chip's
+// own box, and its body is left exactly as it was sent.
+test("a turn delivered by another assistant draws the seat, and reader and worker turns keep their header", () => {
+  const typed = originHtml({ id: "t", prompt: "the request I typed myself", origin: TYPED });
+  const worker = originHtml({ id: "t", prompt: "carry on with the tests", origin: { kind: "assistant-reply", by: "reader" } });
+  assert.equal(typed, "", "a reader turn stays bare");
+  assert.equal(worker, "", "a worker turn the reader started stays bare");
+  // …and the delivered turn: ONE chip, the seat's word, in the base purple box - the class a sweep chip wears.
+  const html = originHtml({ id: "t", prompt: "From Assistant #2, on the reader's ask: the waveId rule", origin: SEAT });
+  assert.equal(chipCount(html), 1, "one chip");
+  assert.equal(words(html), "assistant #2");
+  assert.match(html, /class="turn-origin mono"/, "the base chip box, which is the purple one");
+  assert.doesNotMatch(html, /is-watchdog|gateway-chip/, "not the watchdog grey and not the profile blue");
+  assert.match(html, /data-origin-kind="assistant-to"/, "the markup names what it is, not only the words it draws");
+  // The tooltip can be traced back: the name it writes under and the thread it sent from.
+  const t = title(html);
+  assert.match(t, /assistant #2/);
+  assert.match(t, /Assistant #2/, "the sender's own name is in the tooltip");
+  assert.match(t, /panel-assistant-2-r3/, "and the thread it was written on");
+});
+
+test("the seat chip never rewrites the body it delivered", () => {
+  // Measured on the live turn (c5ec000a): the opener is the SENDER's prose, not a panel prefix, so the display keeps
+  // every word. The chip names the seat; the message says what it says.
+  const body = "From Assistant #2, on the reader's ask: the waveId rule for new queue items.";
+  assert.equal(displayPrompt(body, { origin: SEAT }), body, "nothing is stripped for an assistant-to origin");
+  assert.equal(displayPrompt("message from Director: hello", { origin: SEAT }), "message from Director: hello");
+  // And a turn with the same words but no assistant-to record is untouched too, so the strip can never be inferred
+  // from the prose.
+  assert.equal(displayPrompt(body, { origin: null }), body);
+});
+
+test("a seat id in another shape falls back to the name, never to a guessed number", () => {
+  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to", from: "director", name: "Director" } })), "Director");
+  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to", id: "assistant-7" } })), "assistant #7");
+  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to" } })), "assistant");
+});
