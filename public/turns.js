@@ -96,9 +96,12 @@ function turnKey(turn, copy = "") {
   return wtTurnFold.key(turn.id, copy);
 }
 
-// A turn is open when the reader opened it, otherwise only the newest turn is: opening an agent shows its current
-// turn in full and lists the earlier ones as the single request line each. The pinned copy of a turn keeps its own
-// open state (`pin:<id>`), so unfolding it never unfolds the original in the page — and a pinned turn starts folded.
+// A turn is open when the reader opened it; otherwise only the newest turn is, and only when HE sent it: the panel's
+// automated turns (a watchdog, a wake, a spawn, a message, a row refresh, a held reply, a clarify) arrive folded with
+// their one-line peek and open on his click. `turnSource` is the page's one derivation of which is which, and the
+// fold book asks it by name (public/core/turn-fold.js `ownTurn`), so this wrapper carries the conversation's newest
+// turn and no rule of its own. The pinned copy of a turn keeps its own open state (`pin:<id>`), so unfolding it never
+// unfolds the original in the page - and a pinned turn starts folded.
 function turnIsOpen(conv, turn, copy = "") {
   return wtTurnFold.isOpen(state, turn, conv.latest.id, copy);
 }

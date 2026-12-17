@@ -2710,9 +2710,9 @@
 
   // A queue row is a CONSOLE row. `openAgentThread` opens the project, the row and the card; the reader asked for the
   // TURN too, because the worst landing is a card header in view with the console it is about somewhere below it. So
-  // this unfolds the newest turn (a live one is open by default, but the reader may have folded it), scrolls that
-  // console into the middle of the screen and puts the caret on it. It re-asserts for a moment: a live card is rebuilt
-  // on every job frame, so the node the first pass found is gone by the second.
+  // this unfolds the newest turn WHEN IT IS HIS (a live one is open by default, but the reader may have folded it),
+  // scrolls that console into the middle of the screen and puts the caret on it. It re-asserts for a moment: a live
+  // card is rebuilt on every job frame, so the node the first pass found is gone by the second.
   function openAgentTurn(thread) {
     if (!thread) return;
     openAgentThread(thread);
@@ -2722,8 +2722,13 @@
       // The newest turn, unfolded and on the page it lives on: wtTurnFold writes the three books this card's renderer
       // reads, so a reader who had paged back still lands on the console. `changed` false means it was already in
       // front of them, and then there is nothing to repaint.
+      //
+      // THE READER'S OWN TURN ONLY. A turn the panel woke stays folded until he clicks it - the fold book's default,
+      // asked here through the same predicate it asks (`ownTurn`, which is public/turns.js `turnSource`) - so opening
+      // a row must not unfold a watchdog's or a wake's turn under him. His own newest turn still lands open.
       const conv = conversations().find((c) => c.thread === thread);
-      if (conv?.latest && wtTurnFold.reveal(state, thread, conv.turns, conv.latest.id).changed) {
+      const latest = conv?.latest || null;
+      if (latest && wtTurnFold.ownTurn(latest) && wtTurnFold.reveal(state, thread, conv.turns, latest.id).changed) {
         renderConversation(thread);
         // That render replaced the card, so the console below has to be looked up on the new node, not this one.
         card = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
