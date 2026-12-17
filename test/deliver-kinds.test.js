@@ -146,3 +146,32 @@ test("the empty list says which narrowing emptied it", () => {
   assert.equal(K.emptyText({ off: [...K.KINDS] }), "every kind is switched off — press a chip to see those rows again.");
   assert.equal(K.emptyText({}), "nothing matches the kinds left on.");
 });
+
+// THE TEXT FILTER IS EVERY WORD, AND EVERY WORD IS A WILDCARD. The header popover's box used to compare the whole
+// query as one lowercased substring, so `wave delete` matched only a field holding that exact run and `wav*del` matched
+// nothing at all. It is now the panel's one search rule: split on whitespace, every segment required (AND), each one
+// case-insensitive with `*` spanning any run, in either order - and the rows, the count and the empty sentence all read
+// the same predicate, because they all come from `visible`.
+test("the popover's text filter is every word, each one a wildcard", () => {
+  const rows = [
+    { seq: 4, kind: "file", title: "The wave delete recheck", target: "/srv/t/docs/wave-delete-recheck.html", agent: "assistant-2", project: "p" },
+    { seq: 3, kind: "file", title: "Wave delete notes", target: "/srv/t/docs/wave-delete.md", agent: "assistant-2", project: "p" },
+    { seq: 2, kind: "image", title: "The other screenshot", target: "/srv/t/docs/shot.png", agent: "assistant-2", project: "p" },
+  ];
+  const seqs = (query) => K.visible(rows, { query }).map((row) => row.seq);
+
+  assert.deepEqual(seqs("recheck wave"), [4], "both words, in one order");
+  assert.deepEqual(seqs("wave recheck"), [4], "both words, in the other order");
+  assert.deepEqual(seqs("wave"), [4, 3], "one word still matches both rows that hold it");
+  assert.deepEqual(seqs("wave zzz"), [], "a word with no hit empties the list");
+  assert.deepEqual(seqs("wav*recheck"), [4], "a wildcard inside a segment still hits");
+  assert.deepEqual(seqs("  wave   "), [4, 3], "a trailing space and doubled spaces do not change the result");
+  assert.deepEqual(seqs(""), [4, 3, 2], "no query leaves every row");
+  assert.deepEqual(seqs("(literal"), [], "a bracket is a literal and does not throw");
+
+  // The count and the empty sentence describe the same list the rows draw.
+  assert.equal(K.countText({ shown: K.visible(rows, { query: "wave recheck" }).length, total: rows.length, query: "wave recheck", entries: rows }), "1 of 3 · file image");
+  assert.equal(K.emptyText({ query: "wave zzz" }), "nothing matches “wave zzz”.");
+  assert.deepEqual(K.visible(rows, { query: "wave zzz", off: ["image"] }), [], "the kind chips and the words compose");
+  assert.deepEqual(K.visible(rows, { query: "shot wave", off: ["image"] }), [], "a row hidden by its chip is not found by its words either");
+});

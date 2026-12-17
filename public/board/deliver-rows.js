@@ -389,11 +389,19 @@ function deliverRowHtml(entry) {
   // stops: no detached child reports whether a window appeared, so the line says "cannot see", never that it did.
   // A reuse is the other answer and says so: the first open is what put the file on screen, this click started
   // nothing, and the row must not claim a window for it.
+  // THE ANSWER LINE SAYS WHICH OF THE THREE HAPPENED, in the reader's words: "brought the open tab to the front" for a
+  // focus (nothing was launched), "opened again in a new tab" for a reopen (no window to raise, so the URL went to the
+  // browser again), and the old first-open sentence otherwise. A stored row with no `mode` (opened before this loaded)
+  // is read from `reused`, which is what the old answer carried. The age is the first open's, so the line still says
+  // how long the file has been up.
+  const openedMode = opened ? opened.mode || (opened.reused ? "reopen" : "launch") : "";
   const openedLine =
     opened && !why
-      ? opened.reused
-        ? `<span class="dl-opened" role="status" title="${esc(`already open in ${opened.opener}${deliverViaText(opened)} - ${target}`)}">already open in ${esc(opened.opener)}${esc(deliverViaText(opened))} - not opened again, this click started nothing (${esc(deliverAgeText(opened.ageMs))} ago)</span>`
-        : `<span class="dl-opened" role="status" title="${esc(`opened ${opened.name} with ${opened.opener}${deliverViaText(opened)} - ${target}`)}">opened ${esc(opened.name)} with ${esc(opened.opener)}${esc(deliverViaText(opened))}; the panel started it and cannot see whether a window appeared</span>`
+      ? openedMode === "focus"
+        ? `<span class="dl-opened" role="status" title="${esc(`brought the open tab to the front - already open in ${opened.opener}${deliverViaText(opened)} - ${target}`)}">brought the open tab to the front - already open in ${esc(opened.opener)}${esc(deliverViaText(opened))} (${esc(deliverAgeText(opened.ageMs))} ago)</span>`
+        : openedMode === "reopen"
+          ? `<span class="dl-opened" role="status" title="${esc(`opened again in a new tab - already open in ${opened.opener}${deliverViaText(opened)}${opened.focusWhy ? ` - ${opened.focusWhy}` : ""} - ${target}`)}">opened again in a new tab - already open in ${esc(opened.opener)}${esc(deliverViaText(opened))} (${esc(deliverAgeText(opened.ageMs))} ago)${opened.focusWhy ? ` - ${esc(opened.focusWhy)}` : ""}</span>`
+          : `<span class="dl-opened" role="status" title="${esc(`opened ${opened.name} with ${opened.opener}${deliverViaText(opened)} - ${target}`)}">opened ${esc(opened.name)} with ${esc(opened.opener)}${esc(deliverViaText(opened))}; the panel started it and cannot see whether a window appeared</span>`
       : "";
   const how = entry.href
     ? "Open — a new browser tab, in this browser"
@@ -549,15 +557,22 @@ async function deliverOpenOnServer(entry, extra) {
     // appeared, so the row says exactly those. A REUSE (`d.open === "reused"`) is the one answer where the route
     // spawned NOTHING: the file is already on screen from an open inside the last five minutes, and the row says that
     // instead of a second "opened" for a click that started no process.
-    if (d.open === "handler" || d.open === "reused") {
+    // THE THREE ANSWERS. `launch` is a first open (the window it started is in front); `focus` is a click on a file
+    // already on screen whose window the panel brought forward; `reopen` is that click when no window could be raised,
+    // so the URL went to the browser again and appears on a new tab. `handler` and `reused` are a server from before
+    // this, read the way they were, so an older panel and this page still agree on what the row says.
+    const mode = d.open === "focus" ? "focus" : d.open === "reopen" || d.open === "reused" ? "reopen" : "launch";
+    if (["launch", "handler", "focus", "reopen", "reused"].includes(String(d.open || ""))) {
       return sayDeliverOpened(entry.seq, {
         name: deliverTargetName(d.target || entry.target),
         opener: String(d.opener || ""),
         via: String(d.via || ""),
         progId: d.progId ? String(d.progId) : "",
         fallback: Number(d.fallback) || 0,
-        reused: d.open === "reused",
+        reused: mode !== "launch",
+        mode,
         ageMs: Number(d.ageMs) || 0,
+        focusWhy: d.focusWhy ? String(d.focusWhy) : "",
       });
     }
     clearDeliverWhy(entry.seq);

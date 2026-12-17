@@ -7,7 +7,8 @@
 //
 //   1. which chips exist: only a kind with rows in this popup gets one. A chip for a kind nobody delivered is
 //      hidden, never greyed — a dead control is worse than an absent one.
-//   2. which rows are visible: kind AND text, never one overriding the other.
+//   2. which rows are visible: kind AND text, never one overriding the other. A space in the text is an AND: every
+//      word must match some field, and each word is a case-insensitive wildcard (`*` spans any run, either order).
 //   3. what #dl-count says: `12 of 30 · link file image` while anything is narrowed, the plain total otherwise.
 //
 // The kinds are lib/deliverables.js's DELIVER_KINDS in the same order; test/deliver-kinds.test.js compares the two
@@ -46,18 +47,44 @@
     return presentKinds(entries).filter((kind) => !isOff(kind, off));
   }
 
+  // THE TEXT FILTER IS EVERY WORD, AND EVERY WORD IS A WILDCARD. A space used to be a literal character, so `wave
+  // delete` matched only a field holding that exact run; the panel's one search rule (public/core/link-search.js) is a
+  // list of terms, ALL of them required, each one case-insensitive and unanchored with `*` spanning any run, in either
+  // order. The rule is not restated: when the page has that module its per-term compiler does the work, and the
+  // fallback below is the same rule in one line for a node test that loads this file alone.
+  const TEXT_FIELDS = ["title", "target", "agent", "project"];
+  function textPatterns(query) {
+    const api = root.wtLinkSearch;
+    if (api && typeof api.patternsFor === "function") return api.patternsFor(query);
+    // The fallback is that module's rule in one line: split on whitespace, drop star-only terms, take each term as
+    // a case-insensitive wildcard. `[^]` is any character (a newline included), so no backslash is needed here.
+    const SPECIAL = ".*+?^${}()|[]\\";
+    const escape = (s) => Array.from(String(s), (ch) => (SPECIAL.includes(ch) ? "\\" + ch : ch)).join("");
+    const seen = new Set();
+    const out = [];
+    for (const word of String(query == null ? "" : query).trim().split(/\s+/)) {
+      const term = word.trim();
+      if (!term || /^\*+$/.test(term)) continue;
+      const key = term.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(new RegExp(term.split("*").map(escape).join("[^]*"), "i"));
+    }
+    return out;
+  }
   function matchesText(entry, needle) {
-    if (!needle) return true;
-    return [entry && entry.title, entry && entry.target, entry && entry.agent, entry && entry.project].some((v) =>
-      String(v == null ? "" : v).toLowerCase().includes(needle),
-    );
+    const terms = textPatterns(needle);
+    if (!terms.length) return true;
+    const hay = TEXT_FIELDS.map((field) => String((entry && entry[field]) == null ? "" : entry[field]));
+    return terms.every((re) => hay.some((text) => re.test(text)));
   }
 
   // Both narrowings at once, over the store's own order (the page never re-sorts). The kind test comes first because
   // it is the cheap one and the reader thinks in kinds before words.
   function visible(entries, { query = "", off = [] } = {}) {
-    const needle = String(query == null ? "" : query).trim().toLowerCase();
-    return (entries || []).filter((entry) => !isOff(kindOf(entry), off) && matchesText(entry, needle));
+    // The query goes in as typed: the patterns are case-insensitive, so folding it here would only lose a caller's
+    // capitals for a rule that does not care about them.
+    return (entries || []).filter((entry) => !isOff(kindOf(entry), off) && matchesText(entry, query));
   }
 
   // Is anything narrowing the list at all? The head's sentence differs only for this answer.

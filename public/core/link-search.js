@@ -96,6 +96,14 @@
     return new RegExp(termSource(raw), "i");
   }
 
+  // The compiled TERMS as patterns over RAW text: one per term, case-insensitive (the caller's fields are not folded
+  // here), every one required. `patternFor` above answers ONE pattern over the whole query, which is what a box that
+  // treats a space as a literal needs; this is the form a list uses when a space must mean AND.
+  function patternsFor(query) {
+    const parsed = parseQuery(query);
+    return parsed.terms.map((term) => new RegExp(termSource(term), "i"));
+  }
+
   function matches(text, query) {
     const parsed = isParsed(query) ? query : parseQuery(query);
     if (!parsed.terms.length) return true;
@@ -155,6 +163,7 @@
     termSource,
     parseQuery,
     patternFor,
+    patternsFor,
     matches,
     rowMatches,
     filterRows,

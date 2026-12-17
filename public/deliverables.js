@@ -123,7 +123,7 @@ function deliverPopEl() {
   pop.innerHTML = `
     <div class="dl-head">
       <span class="dl-count" id="dl-count">deliverables — newest first</span>
-      <input id="dl-filter" class="dl-filter" type="search" autocomplete="off" spellcheck="false" placeholder="filter…" role="combobox" aria-label="filter deliverables" aria-autocomplete="list" aria-controls="dl-list" aria-expanded="true" />
+      <input id="dl-filter" class="dl-filter" type="search" autocomplete="off" spellcheck="false" placeholder="filter… - a space means AND, * is any run" title="a case-insensitive filter over each row's title, target, agent and project: a space means every word has to be there, in any order, and * spans any run of characters" role="combobox" aria-label="filter deliverables" aria-autocomplete="list" aria-controls="dl-list" aria-expanded="true" />
       <div class="dl-kinds" id="dl-kinds" role="group" aria-label="which kinds to show" hidden>${deliverKindChipsHtml()}</div>
       <button id="dl-close" type="button" class="dl-close" title="close (Esc)">✕</button>
     </div>

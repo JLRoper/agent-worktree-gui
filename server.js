@@ -8759,13 +8759,15 @@ const server = createServer(async (req, res) => {
       if (!opened.ok) {
         return sendJson(res, 500, { error: `could not open ${path.basename(target)}: ${opened.error || "no launcher started"}` });
       }
-      // A second click on the same file inside five minutes is a REUSE: nothing was spawned this time, and the answer
-      // says so (`reused: true`, `opened: false`, `ageMs` since the open that put it on screen) instead of dressing a
-      // remembered launcher up as a fresh launch. The card reads those two words and says "already open, not opened
-      // again" - a silent no-op would be indistinguishable from a click that did nothing.
+      // A second click on the same file inside five minutes is no longer a silent reuse: lib/open-url.js raises the
+      // window that already shows the file (`open: "focus"`), and only when no window can be raised does it launch the
+      // URL again (`open: "reopen"`). A first open is `open: "launch"`. The shape keeps `reused`, `opened` and `ageMs`
+      // - they are what told the card the file was already up - and `focus`/`focusWhy` say what the desktop did.
       return sendJson(res, 200, {
         ok: true,
         path: target,
+        // launch | focus | reopen: which of the three happened, in the route's own word.
+        open: opened.open,
         opener: path.basename(opened.bin),
         via: opened.via,
         progId: opened.progId || null,
@@ -8773,7 +8775,7 @@ const server = createServer(async (req, res) => {
         url: opened.url,
         bytes: info.size,
         reused: opened.reused === true,
-        opened: opened.reused !== true,
+        opened: opened.opened === true,
         ageMs: opened.ageMs ?? 0,
         focus: opened.focus || "none",
         focusWhy: opened.focusWhy || "",
@@ -8917,9 +8919,10 @@ const server = createServer(async (req, res) => {
       // store's forward-slash path made it exit 1 and open nothing). The answer names the launcher that actually
       // started and how far down the ladder it was, so the card can say which browser took the file.
       //
-      // A repeat inside five minutes is a REUSE (`open: "reused"`): the row says the file is already on screen and
-      // that nothing was launched, rather than printing a second "opened ... with msedge.exe" for a click that
-      // spawned nothing.
+      // A repeat inside five minutes is no longer a silent reuse: lib/open-url.js raises the window that already shows
+      // the file (`open: "focus"`), and only when no window can be raised does it launch the URL again
+      // (`open: "reopen"`). A first open is `open: "launch"`. All three keep `opened`, `reused`, `ageMs`, `opener`
+      // and `via`, so an older page reads the shape it always read, and `focus`/`focusWhy` say what the desktop did.
       const opened = await openFileWith(entry.target, { spawn, log });
       if (!opened.ok) {
         return sendJson(res, 500, {
@@ -8930,7 +8933,8 @@ const server = createServer(async (req, res) => {
         ok: true,
         kind: entry.kind,
         target: entry.target,
-        open: opened.reused ? "reused" : "handler",
+        // launch | focus | reopen: which of the three happened, in the route's own word.
+        open: opened.open,
         opener: path.basename(opened.bin),
         via: opened.via,
         progId: opened.progId || null,
@@ -8938,6 +8942,7 @@ const server = createServer(async (req, res) => {
         url: opened.url,
         bytes: info.size,
         reused: opened.reused === true,
+        opened: opened.opened === true,
         ageMs: opened.ageMs ?? 0,
         focus: opened.focus || "none",
         focusWhy: opened.focusWhy || "",
