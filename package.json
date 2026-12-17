@@ -194,6 +194,7 @@
     "verify:clarify-late-answer": "node tools/verify-clarify-late-answer.mjs",
     "verify:header-without-human": "node tools/verify-header-without-human.mjs",
     "verify:clarify-reask": "node tools/verify-clarify-reask.mjs",
+    "verify:clarify-reask-line": "node tools/verify-clarify-reask-line.mjs",
     "verify:clarify-shape": "node tools/verify-clarify-shape.mjs",
     "verify:permissions-history": "node tools/verify-permissions-history.mjs",
     "verify:collisions": "node tools/verify-collisions.mjs",

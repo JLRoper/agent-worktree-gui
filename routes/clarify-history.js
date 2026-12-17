@@ -399,6 +399,9 @@ export function createClarifyHistoryRoutes({
       sendJson(res, 200, {
         open: cards.open.map(rename),
         unplaced: cards.unplaced.map(rename),
+        // The store's re-ask records: the console folds a card with one of these to a single line, and the same
+        // record is what the popup's row draws. One read, both surfaces.
+        reasked: cards.reasked || [],
         outstanding: cards.outstanding,
         at: cards.at,
       });
@@ -416,6 +419,9 @@ export function createClarifyHistoryRoutes({
       // their turn named. A surface that lists a card and one that draws it never read two different answers.
       open: out.open.map(rename),
       unplaced: out.unplaced.map(rename),
+      // The same store re-ask records the console's own `cards=1` read carries, so a popup press folds the turn card
+      // on the same paint (the popup's read applies these).
+      reasked: out.reasked || [],
       // "of the cards asked this week, how many offered four directions" - the design's measurement, counted over
       // every kept item rather than the page the popup draws.
       fourDirections: out.fourDirections,

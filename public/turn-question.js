@@ -15,11 +15,14 @@
 //   the ended card         questionEnded   what a turn that ended with its question still open leaves behind:
 //                          the ask and its choices, dead, with the one control a missed question has (re-ask)
 //   the answered trace     questionAnswered  the one line, or the closed record's dead card, that a finished
-//                          question leaves
+//                          question leaves, with the same re-ask the ended card offers
+//   the re-ask line        questionReaskStrip / questionReaskPress / questionReaskWord: a question the reader asked
+//                          again folds to ONE line (the store's own record decides it), and the line opens it back
 //   the cut sentence       questionCutNote and fmtCount  what the card says when the panel kept only part of the
 //                          question it was handed, and the digit grouping that sentence and the count use
 //   their constants        RECOMMENDED_RE  the tool's "(Recommended)" suffix, drawn as a leading chip
 //                          QUESTION_LONG_CHARS when a body is drawn bounded, with a count and a control
+//                          QUESTION_REASK_CHARS how much of the ask the folded one-line strip keeps
 //                          WINDOW_OVER_NOTE   the one sentence a spent window says, on both surfaces
 //   their clock            fmtClock        "21:03", local time, the two stamps a closed question is read against
 //
@@ -28,9 +31,11 @@
 //   the card's own parts   questionHead, questionShape, questionLinks, questionOwner and the questionMoreOpen
 //                          fold: still declared in public/app.js, read here by bare name
 //   this browser's state   qLookState, questionPicks, questionDrafts, questionInFlight, questionBase and
-//                          paintQuestionFlight, the same readers and painters each body called before
-//   the page's helpers     esc (public/core/dom-format.js), turnLive (public/board-scaffold.js) and clockLabel,
-//                          which is still beside the page's one countdown tick in app.js
+//                          paintQuestionFlight, the same readers and painters each body called before, and
+//                          questionReaskOpen (app.js), the folded strips the reader has opened, read defensively
+//   the page's helpers     esc (public/core/dom-format.js), turnLive (public/board-scaffold.js), clockLabel, which is
+//                          still beside the page's one countdown tick in app.js, and clarifyReaskFor
+//                          (public/clarify-history.js), the store's own re-ask record for a card
 //
 // THE LOAD CONTRACT. public/index.html loads CLASSIC scripts, so the page is one global scope: a top-level
 // `function` here is a window property and a top-level `const` is a binding every other script reads by bare
@@ -48,6 +53,68 @@ const RECOMMENDED_RE = /^(.*?)\s*\(Recommended\)$/;
 // on the card. The bound itself is CSS (public/console-turns.css `.tq-question.is-bounded`); this number only decides
 // when the reader is TOLD about it.
 const QUESTION_LONG_CHARS = 800;
+
+// HOW MUCH OF A RE-ASKED QUESTION THE ONE LINE KEEPS. A folded card is a strip, not a second copy of the question: the
+// ask is clipped to this many characters (CSS ellipsis does the rest at a narrow width) and the full text stays one
+// press away.
+const QUESTION_REASK_CHARS = 90;
+
+// THE RE-ASK'S ONE LINE. A question the reader asked again is a settled trace with a record, so the whole card folds to
+// one strip: "re-asked 22:58 - <the question, clipped> - closed 22:46", or "queued - sends when the turn ends" while the
+// press waits behind a running turn. THE RECORD IS THE STORE'S, never a mark set here: `clarifyReaskFor` reads the
+// route's own `reasked` rows (public/clarify-history.js), joined by the stored key or the prompt id, so a press in the
+// header popup folds this card too and a repaint cannot leave the two surfaces disagreeing about the same question.
+function questionReaskKey(record) {
+  return String(record?.key || record?.requestId || "").trim();
+}
+
+function questionReaskState(record) {
+  if (!questionReaskKey(record)) return null;
+  if (typeof clarifyReaskFor !== "function") return null;
+  const reask = clarifyReaskFor(record);
+  return reask && typeof reask === "object" ? reask : null;
+}
+
+// What the record says, in the card's own words: a queued press names what it waits for, and a sent one names the clock
+// it went out at. The popup draws the same two states (public/clarify-history.js `chReaskHtml`).
+function questionReaskWord(reask) {
+  if (!reask) return "";
+  if (reask.queued === true) return "queued - sends when the turn ends";
+  const at = reask.at ? fmtClock(reask.at) : "";
+  return at ? `re-asked ${at}` : "re-asked";
+}
+
+function questionReaskStrip(record, copy = "", closedAt = "") {
+  const key = questionReaskKey(record);
+  const reask = questionReaskState(record);
+  if (!key || !reask) return "";
+  // THE READER'S OWN VIEW. Once the strip has been pressed open the full card is drawn; the strip only stands for a
+  // card the reader has not opened since the press. A board repaint keeps that choice (`questionReaskOpen`, app.js),
+  // exactly as it keeps a question body opened with "Show the rest".
+  if (typeof questionReaskOpen !== "undefined" && questionReaskOpen.has(key)) return "";
+  const word = questionReaskWord(reask);
+  const text = String(record?.question || "").replace(/\s+/g, " ").trim();
+  const clipped = text.length > QUESTION_REASK_CHARS ? `${text.slice(0, QUESTION_REASK_CHARS).trimEnd()}…` : text;
+  const closed = closedAt ? `closed ${fmtClock(closedAt)}` : "";
+  const title = `${word}${clipped ? ` - ${clipped}` : ""}${closed ? ` - ${closed}` : ""} - press to open the full question and its choices`;
+  return `<button type="button" class="turn-question-done is-closed is-reaskline" data-qreaskline="${esc(key)}" data-qreaskcopy="${esc(copy)}" aria-expanded="false" title="${esc(title)}">
+    <span class="tqr-mark mono">↻ ${esc(word)}${clipped ? " - " : ""}</span>
+    ${clipped ? `<span class="tqr-q">${esc(clipped)}</span>` : ""}
+    ${closed ? `<span class="tqr-when mono">${clipped ? " - " : ""}${esc(closed)}</span>` : ""}
+  </button>`;
+}
+
+// THE RE-ASK CONTROL, or the record that replaced it. Once the store holds a re-ask the button is gone - a second press
+// sends nothing - and the note is the way back to the folded line, so both states are one control in one place.
+function questionReaskPress(record, copy = "") {
+  const key = questionReaskKey(record);
+  if (!key) return "";
+  const word = questionReaskWord(questionReaskState(record));
+  if (word) {
+    return `<div class="tq-owner-row is-reask"><button type="button" class="tq-owner tqd-reask is-sent" data-qreaskline="${esc(key)}" data-qreaskcopy="${esc(copy)}" aria-expanded="true" title="this question was asked again, from this card or the Clarify list - press to fold the trace back to its one line">↻ ${esc(word)}</button><span class="tq-owner-line" data-qreask-note>the full question is open</span></div>`;
+  }
+  return `<div class="tq-owner-row is-reask"><button type="button" class="tq-owner tqd-reask" data-qreask="${esc(key)}" title="ask this question again, in the thread that asked it - one press sends the full stored question and its choices, no second confirm">↻ Re-ask this question</button><span class="tq-owner-line" data-qreask-note>a re-ask starts a new turn in the thread that asked it</span></div>`;
+}
 
 // 200000 -> "200,000". Same grouping the panel's store-side cut sentence uses (lib/clarify-body.js `groupDigits`),
 // written here because the page is a classic script and cannot import it.
@@ -74,6 +141,10 @@ function questionCutNote(cut, kept) {
 function questionEnded(turn, copy = "") {
   const q = turn.question || {};
   const key = String(q.key || "").trim();
+  // A RE-ASKED QUESTION KEEPS ONE LINE, NOT THE WHOLE TRACE. The store's record is the truth, so the card folds as soon
+  // as it exists - a press from this card, or from the header popup, which draws the same record.
+  const folded = questionReaskStrip(q, copy, turn.endedAt);
+  if (folded) return folded;
   const status = String(turn.status || "").trim();
   const head = `✕ the turn ended${status ? ` (${status})` : ""} while this question was open - nothing was sent`;
   const body = String(q.question || "");
@@ -88,7 +159,7 @@ function questionEnded(turn, copy = "") {
     ${cut > 0 ? `<div class="tqd-cut mono">${esc(questionCutNote(cut, body.length))}</div>` : ""}
     ${choices.length ? `<div class="tqd-choices">${choices.map((c) => `<span class="tqd-choice" title="this choice was offered and is no longer open">${esc(c.replace(RECOMMENDED_RE, "$1"))}</span>`).join("")}</div>` : ""}
     ${when ? `<div class="tqd-when mono">${esc(when)}</div>` : ""}
-    ${key ? `<div class="tq-owner-row is-reask"><button type="button" class="tq-owner tqd-reask" data-qreask="${esc(key)}" title="ask this question again, in the thread that asked it - one press sends the full stored question and its choices, no second confirm">↻ Re-ask this question</button><span class="tq-owner-line" data-qreask-note>a re-ask starts a new turn in the thread that asked it</span></div>` : ""}
+    ${key ? questionReaskPress(q, copy) : ""}
   </div>`;
 }
 
@@ -293,6 +364,10 @@ function questionAnswered(turn) {
   if (!done || turn.question) return "";
   const text = String(done.answer || "").trim();
   if (!text && done.closed && String(done.question || "").trim()) {
+    // THE CLOSED RECORD CARRIES THE RE-ASK TOO. closeQuestion stores the question's key, so this card holds everything
+    // the button needs - and the same store record folds it to one line once the question has been asked again.
+    const folded = questionReaskStrip(done, "", done.at);
+    if (folded) return folded;
     const choices = Array.isArray(done.choices) ? done.choices.map(String).filter((c) => c.trim()) : [];
     const why = String(done.why || "").trim();
     const head = why === "timed out"
@@ -313,6 +388,7 @@ function questionAnswered(turn) {
     ${cut}
     ${choices.length ? `<div class="tqd-choices">${choices.map((c) => `<span class="tqd-choice" title="this choice was offered and is no longer open">${esc(c.replace(RECOMMENDED_RE, "$1"))}</span>`).join("")}</div>` : ""}
     <div class="tqd-when mono">${esc(`${asked}${closed}`.replace(/^ · /, ""))}</div>
+    ${String(done.key || "").trim() ? questionReaskPress(done) : ""}
   </div>`;
   }
   if (!text) return `<div class="turn-question-done mono is-quiet" title="the question was withdrawn with the turn, answered on another surface, or timed out">· question closed without an answer here</div>`;

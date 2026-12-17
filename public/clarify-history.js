@@ -80,8 +80,10 @@ const clarifyHist = {
   // THE CARD LISTS THE CONSOLE DRAWS, from the same derivation the popup lists: `open` is every card the reader
   // can still answer, `unplaced` is a row whose turn is gone, over or asking something else. Both arrive from
   // GET /api/clarify/history (routes/clarify-history.js) and are refreshed on the same tick as the count, so a
-  // card the popup lists is a card the console has, keyed by its prompt id.
-  cards: { open: [], unplaced: [], at: 0 },
+  // card the popup lists is a card the console has, keyed by its prompt id. `reasked` is the store's own re-ask
+  // records (identity + `reask`), which the console folds a card with: the turn record never learns about a press,
+  // so this is the only copy both surfaces can read.
+  cards: { open: [], unplaced: [], reasked: [], at: 0 },
   fourDirections: null, // the route's count of cards that offered all four directions in the last week
   folds: new Set(),  // the seqs whose attempts the reader has opened, kept across the 5s repaint
   reasking: new Set(), // the seqs whose re-ask is in flight, so a repaint under the press cannot send twice
@@ -584,7 +586,7 @@ async function clarifyHistoryFetch() {
     clarifyHist.fourDirections = body.fourDirections && typeof body.fourDirections === "object" ? body.fourDirections : null;
     // The same read feeds the console's card lists: a row this popup draws and a card that console draws come from
     // one answer, so the two cannot disagree about which cards exist and which are still waiting.
-    if (body.open || body.unplaced) clarifyCardsApply(body);
+    if (body.open || body.unplaced || body.reasked) clarifyCardsApply(body);
     if (Number.isFinite(Number(body.outstanding))) setClarifyPending(Number(body.outstanding));
   } catch (e) {
     if (mine !== clarifyHist.seq) return;
@@ -638,11 +640,20 @@ const clarifyCardList = (v) =>
   (Array.isArray(v) ? v : []).filter((c) => c && typeof c === "object" && clarifyCardId(c));
 
 /** The stable shape of the card lists: ids and their reason, so a repaint happens when a CARD changes - including a
- *  card that moves from "the turn ended" to "the turn is gone" after a clear - and never on an unchanged poll. */
+ *  card that moves from "the turn ended" to "the turn is gone" after a clear - and never on an unchanged poll. A
+ *  re-ask moves its own line too: the record is what folds a card to one line, so its arrival is a repaint. */
 function clarifyCardSig() {
   const one = (c) => `${clarifyCardId(c)}:${c.state || c.status || ""}:${c.cardWhy || c.closedWhy || ""}`;
   const ids = (v) => clarifyCardList(v).map(one).sort().join(",");
-  return `${ids(clarifyHist.cards.open)}|${ids(clarifyHist.cards.unplaced)}`;
+  const reask = (v) =>
+    clarifyCardList(v)
+      .map((c) => {
+        const r = c.reask && typeof c.reask === "object" ? c.reask : {};
+        return `${clarifyCardId(c)}:${r.queued === true ? "queued" : "sent"}:${r.at || ""}:${r.jobId || ""}`;
+      })
+      .sort()
+      .join(",");
+  return `${ids(clarifyHist.cards.open)}|${ids(clarifyHist.cards.unplaced)}|${reask(clarifyHist.cards.reasked)}`;
 }
 
 function clarifyCardsApply(body) {
@@ -651,6 +662,9 @@ function clarifyCardsApply(body) {
   clarifyHist.cards = {
     open: clarifyCardList(body.open),
     unplaced: clarifyCardList(body.unplaced),
+    // The store's re-ask records. A row with no id is dropped by clarifyCardList, so a record that names neither
+    // the prompt id nor the key cannot fold a card it cannot identify.
+    reasked: clarifyCardList(body.reasked),
     at: Date.now(),
   };
   // A RECEIPT THE STORE HAS NOT WRITTEN YET IS STILL AN ANSWER. An open card this popup has already answered is not
@@ -671,11 +685,11 @@ function clarifyCardsApply(body) {
   // Only the threads whose card list moved are drawn again: a board-wide rebuild for one answered question is
   // what the panel's repaint rule exists to avoid.
   const threads = new Set();
-  for (const c of [...clarifyHist.cards.open, ...clarifyHist.cards.unplaced]) {
+  for (const c of [...clarifyHist.cards.open, ...clarifyHist.cards.unplaced, ...clarifyHist.cards.reasked]) {
     const t = String(c.thread || "").trim();
     if (t) threads.add(t);
   }
-  for (const c of [...clarifyHist.cards.open, ...clarifyHist.cards.unplaced]) {
+  for (const c of [...clarifyHist.cards.open, ...clarifyHist.cards.unplaced, ...clarifyHist.cards.reasked]) {
     if (String(c.thread || "").trim()) continue;
     const t = String(c.jobId || "").trim();
     if (t) threads.add(t);
@@ -697,6 +711,25 @@ function clarifyCardsApply(body) {
 function clarifyOpenCards(thread) {
   const t = String(thread || "").trim();
   return clarifyCardList(clarifyHist.cards.open).filter((c) => String(c.thread || "").trim() === t);
+}
+
+/**
+ * THE STORE'S OWN RE-ASK RECORD FOR A CARD, by the stored key or the gateway's prompt id: the one join the console's
+ * card is allowed to make. A turn card is drawn from the job record, which never learns that a press happened, so the
+ * fold is decided from the store's record here - the same `reask` the popup's row draws (chReaskHtml), read from the
+ * same route body. Null for every ordinary card, which is every card nobody asked again.
+ */
+function clarifyReaskFor(card) {
+  const C = window.wtClarifyCards;
+  const id = C && typeof C.idOf === "function" ? C.idOf(card) : String(card?.requestId || card?.key || "").trim();
+  const key = String(card?.key || "").trim();
+  const rows = Array.isArray(clarifyHist.cards.reasked) ? clarifyHist.cards.reasked : [];
+  for (const row of rows) {
+    if (key && String(row.key || "").trim() === key) return row.reask && typeof row.reask === "object" ? row.reask : null;
+    if (id && String(row.requestId || "").trim() === id) return row.reask && typeof row.reask === "object" ? row.reask : null;
+    if (id && C && typeof C.idOf === "function" && C.idOf(row) === id) return row.reask && typeof row.reask === "object" ? row.reask : null;
+  }
+  return null;
 }
 
 /** The rows whose turn cannot carry them: drawn dead, with the turn they belong to named. */
