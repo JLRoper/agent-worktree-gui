@@ -3559,8 +3559,8 @@ function collisionDiamondHtml(row, key) {
   if (!counts.total) return "";
   const open = rowChipIsOpen("collision", key);
   // The bright accent stays the pairs waiting on the READER (the mark's is-reader ink); an open pair with both
-  // assistants is the calmer violet. Both are filled diamonds - the fill is what "something is open" means - and only
-  // the resolved state changes the SHAPE, so colour is never the only channel.
+  // assistants is the calmer red (#ff8f87). Both are filled diamonds - the fill is what "something is open" means -
+  // and only the resolved state changes the SHAPE, so colour is never the only channel.
   const waiting = list.some((rec) => rec && rec.state === "reader" && !wtRowChips.pairResolved(rec));
   const state = counts.open ? (waiting ? "is-waiting" : "is-open") : "is-resolved";
   const say = rowChipTitle("collision", row, open);
