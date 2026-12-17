@@ -1244,6 +1244,17 @@ tr.row-confirm .rc-msg { flex: 1 1 auto; min-width: 0; }
 tr.row-confirm .rc-actions { display: flex; gap: 8px; flex: none; }
 tr.row-confirm .rc-actions button { margin-left: 0; white-space: nowrap; }
 tr.row-confirm .btn-del-yes:hover { background: #3a1d22; }
+/* THE ORPHAN GROUP (queue row 1175): one collapsed row for the container rows that are not in use - the branches the
+   project names that exist only on the remote, with no worktree, no local head, no live run and nothing uncommitted.
+   Its name is dimmed and its fold is the ordinary one, so the group reads as a summary of branches rather than as a
+   piece of work; its members are ordinary container rows behind the fold and are drawn exactly as they always were. */
+tr.row.is-orphan-group .row-name { color: var(--dimmer, #8a94a6); }
+tr.row.is-orphan-group .btn-orphan-delete { font: 11px/1.6 var(--term); padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: #161a22; color: #d7a6a6; cursor: pointer; }
+tr.row.is-orphan-group .btn-orphan-delete:hover { border-color: #6b3d3d; background: #241618; color: #f0c2c2; }
+/* The delete card's own list: one line per branch, each naming what the delete would lose. It is a block inside the
+   message cell so twenty lines cannot turn the confirmation into a one-line ellipsis nobody can read. */
+tr.row-orphan-delete .orphan-losses { margin: 4px 0 4px 16px; padding: 0; font: 11px/1.7 var(--term); max-height: 210px; overflow: auto; }
+tr.row-orphan-delete .orphan-loss { list-style: disc; }
 .artifacts-pop {
   position: fixed;
   z-index: 60;

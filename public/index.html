@@ -1516,6 +1516,9 @@
        so the chip's text, the popup behind it and the remembered expansion cannot disagree. Published on globalThis
        as `wtRowChips`; test/row-chips.test.js imports this same file. Loaded before app.js, which draws with it. -->
   <script src="/core/row-chips.js"></script>
+  <!-- THE ORPHAN RULE (queue row 1175): the one answer that says a container row is not a container in use, read by
+       the chart here and by lib/turnover-prune.js on the server. Loaded before the board scripts that ask it. -->
+  <script src="/core/orphan-containers.js"></script>
   <!-- The HOT AGENTS marker's arithmetic: is this turn hot (working now, not parked on the reader), which agents are,
        and which one the press lands on next. ONE reading of the page's job list, so the button's existence, its count,
        its tooltip and the press cannot disagree. Published on globalThis as `wtHotMark`; test/hot-mark.test.js imports

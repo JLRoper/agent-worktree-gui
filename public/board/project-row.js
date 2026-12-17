@@ -121,8 +121,169 @@ function turnoverPlaceholderRow(project, branch) {
   };
 }
 
-// Put the project's turnover containers on the board as rows. A branch a worktree already stands on is that row -
-// nothing is synthesized for it - and a branch the project has stopped naming loses its placeholder.
+// ---- orphan containers: the branches that are not in use --------------------------------------
+// A CONTAINER ROW IS NOT A CONTAINER IN USE just because the project names the branch. The rule that decides is
+// public/core/orphan-containers.js `containerFate`, and the facts it reads are stamped on the project record by the
+// panel's turnover pass (`project.turnoverContainers`, server.js `stampTurnoverContainers`). The keeper reasons -
+// a worktree on it, a local head, a live run, uncommitted changes - are why a live or half-pushed container still
+// keeps its row exactly as before; the one fold reason is a branch that exists only on the remote with none of them.
+//
+// WHY ONE GROUP. Twenty such rows were drawn in agent-worktree-gui's chart on 2026-12-17, every one of them a
+// 2026-12-03..05 branch whose work had landed and whose local head was gone, each drawn as a container with owner
+// A1 and state `start` as if something waited there. They are one fact about the project, not twenty rows of work,
+// so they are one collapsed group with its own count - and each member is still a row of its own behind the fold,
+// with its branch name and its ahead count, because a branch that is behind a fold is hidden and not forgotten.
+//
+// NOTHING IS DELETED FROM HERE. The group is where a delete LIVES, and the card behind it names what the delete would
+// lose - the ahead count, the last commit's subject and date, and whether the branch's own touched files are
+// byte-identical to main. The sweep that acts on that answer is a separate decision and is not this page's.
+
+const ORPHAN_GROUP_PREFIX = "orphans:";
+const orphanGroupPath = (project) => `${ORPHAN_GROUP_PREFIX}${String(project || "").trim()}`;
+const isOrphanGroupPath = (p) => String(p || "").startsWith(ORPHAN_GROUP_PREFIX);
+
+// The page's one rule, read through the global its classic-script load publishes. Absent (a harness that slices this
+// file without loading public/core) means NOTHING is folded - the fail-closed direction, exactly as an unstamped
+// project record reads.
+function orphanRule() {
+  return typeof wtOrphanContainers !== "undefined" && wtOrphanContainers ? wtOrphanContainers : null;
+}
+
+// The facts the server stamped for one row's branch, or null. A row is only ever an orphan when the server has read
+// its refs: an unread branch is not a dead one.
+function orphanFactsOf(row) {
+  const rule = orphanRule();
+  if (!rule || !row || !row.branch) return null;
+  const project = state.projects?.get?.(row.project);
+  if (!project) return null;
+  return rule.factsFor(project, row.branch);
+}
+
+// Is this the row of a container that is not in use? The rule answers; this only asks it about a container row.
+function isOrphanContainer(row) {
+  if (!row || row.orphanGroup || !row.branch) return false;
+  if (!row.placeholder && !isTurnoverBranchRow(row)) return false;
+  const facts = orphanFactsOf(row);
+  if (!facts) return false;
+  const rule = orphanRule();
+  return Boolean(rule && rule.containerFate(facts).fold);
+}
+
+// The group row itself. It is not a worktree, not a branch and not a container: it carries no start press, no lock,
+// no ✕ and no verdict, and its one control is the delete card behind `data-orphan-delete`.
+function orphanGroupRow(project, count) {
+  const rule = orphanRule();
+  const name = rule ? rule.groupName(count) : `orphan branches - ${count}, nothing running`;
+  return {
+    project,
+    path: orphanGroupPath(project),
+    name,
+    branch: "",
+    orphanGroup: true,
+    orphanCount: count,
+    parent: null,
+    parentSource: "unknown",
+  };
+}
+
+// Put the project's orphans under one group row, and take the group away again the moment there are none (a branch
+// pushed, a tree started on it, or a registry prune that dropped it). Called from applyTurnoverRows, so the group
+// arrives with the container rows it gathers and before a single row is painted.
+function applyOrphanGroup(project) {
+  const name = String(project || "").trim();
+  if (!name) return null;
+  const key = keyOf(name, orphanGroupPath(name));
+  const members = [];
+  for (const [k, r] of state.rows) {
+    if (r.project !== name || k === key) continue;
+    if (isOrphanContainer(r)) members.push(k);
+  }
+  if (!members.length) {
+    if (state.rows.get(key)) {
+      state.rowEls?.get(key)?.remove();
+      state.rowEls?.delete(key);
+      state.detailEls?.get(key)?.remove();
+      state.detailEls?.delete(key);
+      state.confirmEls?.get(key)?.remove();
+      state.confirmEls?.delete(key);
+      state.rows.delete(key);
+      state.foldedParents?.delete(key);
+    }
+    return null;
+  }
+  const existing = state.rows.get(key);
+  const row = existing || orphanGroupRow(name, members.length);
+  row.orphanCount = members.length;
+  row.name = orphanRule() ? orphanRule().groupName(members.length) : row.name;
+  state.rows.set(key, row);
+  // COLLAPSED WHEN IT FIRST APPEARS, and only then: the reader's own fold answer (state.foldedParents, remembered
+  // per browser) is what decides on every later paint, so a snapshot cannot re-close a group the reader opened.
+  if (!existing) {
+    state.foldedParents?.add(key);
+    if (typeof saveFoldedParents === "function") saveFoldedParents();
+  }
+  return row;
+}
+
+// WHAT A DELETE WOULD LOSE, as the card's own lines: one per orphan branch, from the facts the server stamped (the
+// page reads no git). A branch the server could not read says so rather than printing a zero.
+function orphanLossLines(project) {
+  const rule = orphanRule();
+  const record = state.projects?.get?.(String(project || "").trim());
+  if (!rule || !record || typeof rule.lossesOf !== "function") return [];
+  return rule.lossesOf(record);
+}
+
+// THE DELETE CARD. It is the inline confirm every row's ✕ uses (`tr.row-confirm`, public/board/worktrees.js), drawn
+// under the group, and it is NOT a delete: its one control is Close. What it does is name the loss - the ahead count,
+// the last commit and its date, and whether the branch's own touched files are byte-identical to main - because a
+// reader who is about to lose twenty branches reads that first. The sweep that acts on the answer is the follow-up
+// the row leaves to the reader, and it is not wired here.
+function showOrphanDeleteCard(project) {
+  const name = String(project || "").trim();
+  const key = keyOf(name, orphanGroupPath(name));
+  for (const el of document.querySelectorAll("tr.row-confirm")) el.remove();
+  state.confirmEls?.clear?.();
+  const rowEl = document.querySelector(`tr.row[data-key="${CSS.escape(key)}"]`);
+  const row = state.rows.get(key);
+  if (!rowEl || !row) return;
+  const lines = orphanLossLines(name);
+  const items = lines.length
+    ? lines.map((loss) => `<li class="orphan-loss"><span class="mono">${esc(loss.branch)}</span> - ${esc(loss.ahead)}, ${esc(loss.last)}, ${esc(loss.identical)}</li>`).join("")
+    : `<li class="orphan-loss dimmer">no branch's facts were read, so this card cannot name what a delete would lose</li>`;
+  const card = document.createElement("tr");
+  card.className = "row-confirm row-orphan-delete";
+  card.dataset.confirmRow = key;
+  card.innerHTML = `<td colspan="${wtColspan()}">
+      <div class="row-confirm-cell">
+        <span class="rc-msg"><span class="dimmer">Delete the orphan branches of</span> <b>${esc(name)}</b> <span class="dimmer">?</span> What it would lose, per branch:<ul class="orphan-losses">${items}</ul><span class="dimmer">Nothing is deleted from this card, and nothing is deleted by the fold: a branch here is kept until the reader asks for a sweep.</span></span>
+        <span class="rc-actions"><button class="btn-del-no" type="button" data-orphan-close="${esc(key)}">Close</button></span>
+      </div>
+    </td>`;
+  state.confirmEls.set(key, card);
+  rowEl.after(card);
+  if (typeof markUnder === "function") markUnder(card, key);
+  row.orphanCardOpen = true;
+}
+
+// THE ORPHAN MEMBER'S ONE COUNT. A container row draws the chart's dash in the ahead column, because a branch with no
+// worktree has no copy on the remote to count against. An orphan's count IS known: lib/turnover-prune.js
+// `readContainerLosses` read `ahead` against the project's base and the server stamped it, so the member row prints
+// that count and a read that did not answer prints the dash with the unread sentence - never a zero. `null` means
+// "not an orphan", and the caller's own container dash stands.
+function orphanAheadHtml(row) {
+  const facts = isOrphanContainer(row) ? orphanFactsOf(row) : null;
+  if (!facts) return null;
+  const rule = orphanRule();
+  const words = rule && typeof rule.aheadWords === "function" ? rule.aheadWords(facts) : "its ahead count was not read";
+  const n = facts.ahead;
+  if (n === null || n === undefined || !isFinite(Number(n))) return `<span class="dimmer" title="${esc(words)}">\u2014</span>`;
+  const count = Math.max(0, Math.trunc(Number(n)));
+  return `<span class="dim" title="${esc(words)}">${count === 0 ? "0" : "+" + count}</span>`;
+}
+
+// A placeholder whose branch the chart may stop drawing as its own top-level row: `applyTurnoverRows` still creates
+// it (it is the row the group contains), and the fold is what puts it out of sight.
 function applyTurnoverRows(project) {
   const name = String(project || "").trim();
   if (!name) return [];
@@ -154,6 +315,8 @@ function applyTurnoverRows(project) {
       state.foldedParents?.delete(k);
     }
   }
+  // AFTER the placeholders, so the group counts the rows that exist rather than the ones it hoped for.
+  applyOrphanGroup(name);
   return out;
 }
 
@@ -184,14 +347,20 @@ function isBaseRefName(ref, mainBranch) {
 }
 
 // The key of the row this one hangs under, or null. THE ONE RULE, in the order the facts are trusted:
+//   0. the orphan group is the top of its own group, and an orphan container hangs under it;
 //   1. a container row is the top of its own group;
 //   2. a round child's edge is the record's own (the panel cut it for this round);
 //   3. the cut book, through the row's `parentLine` - only `recorded` attaches;
 //   4. no parent line at all: only a `parentSource: "cut"` edge attaches, never a backfilled guess.
-function chartParentKeyOf(row, { byBranch, byPath, mainBranch }) {
+function chartParentKeyOf(row, { byBranch, byPath, mainBranch, orphanGroup = null, orphans = null }) {
   if (!row) return null;
-  if (row.placeholder || isTurnoverBranchRow(row)) return null;
+  if (row.orphanGroup) return null;
   const key = keyOf(row.project, row.path);
+  // THE ORPHAN GROUP BEFORE THE CONTAINER RULE, because an orphan IS a container: its branch is one the project names
+  // and it would otherwise be the top of its own group. It hangs under the group row instead, and only while that row
+  // is on the chart (a project whose orphans have not been grouped yet draws them as it always did).
+  if (orphans && orphans.has(key)) return orphanGroup || null;
+  if (row.placeholder || isTurnoverBranchRow(row)) return null;
   const roundParent = row.round && typeof row.round === "object" ? normPath(row.round.parentPath || "").toLowerCase() : "";
   if (roundParent) {
     const pk = byPath.get(roundParent);
@@ -259,7 +428,9 @@ function turnoverKeptKeys(project) {
   const containers = new Set();
   for (const [k, r] of state.rows) {
     if (r.project !== project) continue;
-    if (r.placeholder || isTurnoverBranchRow(r)) containers.add(k);
+    // AN ORPHAN GROUP IS A CONTAINER FOR THIS RULE TOO: its members must not be separated from it by the chart's top
+    // N, or the group would count rows the chart is not drawing.
+    if (r.placeholder || r.orphanGroup || isTurnoverBranchRow(r)) containers.add(k);
   }
   if (!containers.size) return containers;
   const kept = new Set(containers);
@@ -301,10 +472,20 @@ function childTreeOf(project) {
   // not seen yet.
   const mainBranch = String(state.projects?.get?.(project)?.mainBranch || "").trim();
   const parentOf = new Map();
+  // The orphan group, when the chart has one: the group row's own key, and the member keys that hang under it.
+  const orphanGroupKey = keyOf(project, orphanGroupPath(project));
+  const orphanGroup = state.rows.has(orphanGroupKey) ? orphanGroupKey : null;
+  const orphans = new Set();
+  if (orphanGroup) {
+    for (const r of state.rows.values()) {
+      if (r.project !== project) continue;
+      if (isOrphanContainer(r)) orphans.add(keyOf(project, r.path));
+    }
+  }
   for (const r of state.rows.values()) {
     if (r.project !== project) continue;
     const k = keyOf(project, r.path);
-    const pk = chartParentKeyOf(r, { byBranch, byPath, mainBranch });
+    const pk = chartParentKeyOf(r, { byBranch, byPath, mainBranch, orphanGroup, orphans });
     if (pk && pk !== k) parentOf.set(k, pk);
   }
   for (const k of [...parentOf.keys()]) {
@@ -381,19 +562,37 @@ function nestRowKeys(parentOf, keys) {
 }
 
 function foldTitle(row, count, folded) {
+  return foldWords(row, count, folded).title;
+}
+
+// THE FOLD'S WORDS, in one place for the button's label and its title, because the group is not a worktree and a
+// control that said "hide the 3 worktrees cut from this tree" over nineteen orphan branches would be a lie about what
+// it hides. The worktree sentence is unchanged for every other row.
+function foldWords(row, count, folded) {
+  if (row?.orphanGroup) {
+    const what = `${count} orphan branch${count === 1 ? "" : "es"} - remote only, nothing running`;
+    return {
+      label: `${folded ? "show" : "hide"} the ${what}`,
+      title: folded
+        ? `show the ${what}: each keeps its branch name and its ahead count, and nothing is deleted by opening this`
+        : `hide the ${what}: they are folded one indent in, nothing is removed, and no branch is deleted by this fold`,
+    };
+  }
   const what = `${count} worktree${count === 1 ? "" : "s"} cut from ${row.branch || "this tree"}`;
-  return folded
-    ? `show the ${what} — each keeps its own chips, actions and open panel; the fold only put them out of sight`
-    : `hide the ${what} — folded one indent in under this row; nothing is removed and every open panel stays open behind the fold`;
+  return {
+    label: `${folded ? "show" : "hide"} the ${what}`,
+    title: folded
+      ? `show the ${what} — each keeps its own chips, actions and open panel; the fold only put them out of sight`
+      : `hide the ${what} — folded one indent in under this row; nothing is removed and every open panel stays open behind the fold`,
+  };
 }
 
 function foldButtonHtml(key, row, ctx) {
   const n = ctx.childCount;
+  const words = foldWords(row, n, ctx.folded);
   return `<button class="btn-row-fold${ctx.folded ? " is-folded" : ""}" type="button" data-fold-tree="${esc(key)}" aria-expanded="${
     ctx.folded ? "false" : "true"
-  }" aria-label="${ctx.folded ? "show" : "hide"} the ${n} worktree${n === 1 ? "" : "s"} cut from ${esc(row.branch || "this tree")}" title="${esc(
-    foldTitle(row, n, ctx.folded),
-  )}">${ctx.folded ? "\u25b8" : "\u25be"}</button>`;
+  }" aria-label="${esc(words.label)}" title="${esc(words.title)}">${ctx.folded ? "\u25b8" : "\u25be"}</button>`;
 }
 
 // Paint the fold control in place — the node is kept, never replaced, because the button is what the pointer and the
@@ -405,9 +604,10 @@ function paintFoldButton(btn, key, row, ctx) {
   if (btn.getAttribute("aria-expanded") !== (ctx.folded ? "false" : "true")) {
     btn.setAttribute("aria-expanded", ctx.folded ? "false" : "true");
   }
-  const label = `${ctx.folded ? "show" : "hide"} the ${n} worktree${n === 1 ? "" : "s"} cut from ${row.branch || "this tree"}`;
+  const words = foldWords(row, n, ctx.folded);
+  const label = words.label;
   if (btn.getAttribute("aria-label") !== label) btn.setAttribute("aria-label", label);
-  const title = foldTitle(row, n, ctx.folded);
+  const title = words.title;
   if (btn.title !== title) btn.title = title;
   btn.classList.toggle("is-folded", ctx.folded);
 }
@@ -605,19 +805,27 @@ function rowHtml(row, forceOwner = false) {
   // path is suppressed, the counts say nothing rather than "clean", and the one control it carries is the press that
   // makes it a worktree (`btn-start-turnover`, POST /api/worktree/turnover-start). The server's `placeholder` flag is
   // the only source for this - a real row standing on a turnover branch is an ordinary row with an ordinary ✕.
-  const container = row.placeholder === true;
+  // THE ORPHAN GROUP is neither a tree nor a branch: it is the project's one row for the containers that are not in
+  // use, and its members hang under it (chartParentKeyOf). It draws no start press, no lock, no rename and no ✕; its
+  // one control is the delete card, which names what a delete would lose and deletes nothing.
+  const group = row.orphanGroup === true;
+  const container = !group && row.placeholder === true;
   // A row whose path is no longer a tree of its own (lib/scan.js's RELEASED row) has no counts to show: "clean" would
   // be a claim about a worktree that is not there, so the cell says — with the reason in its tooltip.
   const releasedWhy = row.released ? String(row.released.why || "this path is not a worktree any more") : "";
-  const dirty = container
+  const dirty = group
+    ? `<span class="dim" title="this row gathers orphan branches, not trees: there is no worktree here to read">—</span>`
+    : container
     ? `<span class="dim" title="this row is the turnover BRANCH, not a worktree: there is nothing to read here until it is started">—</span>`
     : releasedWhy
       ? `<span class="dim" title="${esc(releasedWhy)}">—</span>`
       : row.dirty || row.untracked
         ? `<span class="dirty">${row.dirty}</span>${row.untracked ? ` <span class="dimmer">+${row.untracked}?</span>` : ""}`
         : `<span class="clean">clean</span>`;
-  const pr = container ? "" : prCellHtml(row);
-  const badge = container
+  const pr = container || group ? "" : prCellHtml(row);
+  const badge = group
+    ? `<span class="dim" title="these branches exist only on the remote: no worktree stands on one, no live run holds one and nothing in them is uncommitted. Open the fold to read each branch and its ahead count, or press delete to read what deleting them would lose - nothing is deleted from that card">orphans</span>`
+    : container
     ? `<span class="dim" title="a turnover branch drawn as its own row: children are cut from it and merge back into it, and no worktree stands on it yet">container</span>`
     : verdictHtml(row);
   // The project's own checkout is not a worktree anyone may delete or rename from here: it keeps the folder's name.
@@ -626,6 +834,13 @@ function rowHtml(row, forceOwner = false) {
   // control that silently refuses is the same as one that does nothing.
   const startTurnoverBtn = container
     ? `<button class="btn-start-turnover" type="button" data-start-turnover="${esc(row.branch)}" data-start-project="${esc(row.project)}" data-start-key="${esc(row.turnoverKey || "")}" title="start this turnover container: put a worktree on ${esc(row.branch)} so its children can be rolled into it and reconciled. It cuts no commit and no branch, starts no agent, pushes nothing, opens no pull request and lands nothing. It refuses a branch this project does not name as a turnover branch, and it refuses when git cannot put a worktree on this one - the error says which.">start</button>`
+    : "";
+  // THE GROUP'S ONE CONTROL, and the place a delete lives. The press opens the card that names what the delete would
+  // lose - the ahead count, the last commit's subject and date, and whether the branch's own touched files are
+  // byte-identical to main - and the card deletes NOTHING. A sweep that acts on that answer is the reader's separate
+  // decision, and no single click on a chart row deletes twenty branches.
+  const orphanDeleteBtn = group
+    ? `<button class="btn-orphan-delete" type="button" data-orphan-delete="${esc(row.project)}" title="read what deleting these ${row.orphanCount || 0} orphan branches would lose: each one's ahead count, the last commit's subject and date, and whether the files it touched are byte-identical to main. Nothing is deleted from here - the card only names it">delete\u2026</button>`
     : "";
 
   // A tree is named from the prompt, cut at 24 characters; the agent names itself better a moment later. The button
@@ -640,7 +855,7 @@ function rowHtml(row, forceOwner = false) {
   // A title the panel's own naming looked at and DECLINED (it promised a PR, a commit, a merge). The tree keeps
   // the name it was cut with, and the row says why rather than looking like a naming that never arrived.
   const offerLine = String(row.nameOffer?.line || "").trim();
-  const renameBtn = isProjectRoot || container
+  const renameBtn = isProjectRoot || container || group
     ? ""
     : `<button class="btn-row-rename" data-rename-tree="${esc(keyOf(row.project, row.path))}" data-rename-project="${esc(row.project)}" data-rename-path="${esc(row.path)}" data-rename-name="${esc(row.name)}" data-rename-suggest="${esc(suggestName)}" title="name this worktree by hand — renames its branch, and the directory when nothing is holding it${suggestName ? ` (offered: “${esc(suggestName)}”)` : ""}${namedLine ? ` · ${esc(namedLine)}` : ""}${offerLine ? ` · ${esc(offerLine)}` : ""}">\u270e</button>`;
   // ＋ cuts a CHILD worktree off this row's own branch (POST /api/worktree/child). It sits to the left of the ⟳
@@ -648,7 +863,7 @@ function rowHtml(row, forceOwner = false) {
   // this one, remove this one. A row with no branch (a detached HEAD) has nothing to cut from, and the project's own
   // checkout is not a worktree, so neither draws it. The glyph is the ASCII plus on purpose: the mono stack this cell
   // is set in has no ⑂/⤷ on Windows, and a control that renders as nothing is worse than a plain one.
-  const childBtn = isProjectRoot || container || !row.branch
+  const childBtn = isProjectRoot || container || group || !row.branch
     ? ""
     : `<button class="btn-child-tree" data-child-tree="${esc(keyOf(row.project, row.path))}" data-child-project="${esc(row.project)}" data-child-path="${esc(row.path)}" data-child-branch="${esc(row.branch)}" type="button" title="cut a child worktree off ${esc(row.branch)} — a new tree on a new branch cut from this one, on its own row below; nothing is started in it and nothing is pushed, and it is what the child's UNMERGED chip rolls back into ${esc(row.branch)}">+</button>`;
   // One ✕ per row, and whether it needs the question at all: merged + clean deletes straight away.
@@ -672,14 +887,14 @@ function rowHtml(row, forceOwner = false) {
     : branchLockedByBranch
       ? `this worktree is not locked itself, but ${lock.branch ? `branch ${lock.branch}` : "its branch"} is (see the 🔒 in the branch cell) — click to lock this worktree as well`
       : "lock this worktree — a locked worktree can never be deleted: not by this row's ✕, not by a merge agent, not by any route";
-  const treeLockBtn = container
+  const treeLockBtn = container || group
     ? ""
     : `<button class="btn-row-lock${treeLocked ? " is-locked" : ""}" type="button" data-lock-scope="tree" data-lock-tree="${lockKeyAttr}"
     title="${esc(lockTitle)}" aria-pressed="${treeLocked ? "true" : "false"}" aria-label="lock this worktree">${treeLocked ? "\u{1F512}" : "\u{1F513}"}</button>`;
   const branchLockTitle = branchLockedByBranch
     ? `${lock.line || "🔒 this branch is locked"} — click to unlock it. Every worktree on ${lock.branch || "this branch"}, now and later, is protected while it is locked.`
     : "lock this BRANCH — protects this worktree and every worktree created on the branch later (a turnover branch stays protected as trees come and go)";
-  const branchLockBtn = isProjectRoot || container
+  const branchLockBtn = isProjectRoot || container || group
     ? ""
     : `<button class="btn-row-lock btn-branch-lock${branchLockedByBranch ? " is-locked" : ""}" type="button" data-lock-scope="branch" data-lock-tree="${lockKeyAttr}"
       title="${esc(branchLockTitle)}" aria-pressed="${branchLockedByBranch ? "true" : "false"}" aria-label="lock this branch">${branchLockedByBranch ? "\u{1F512}" : "\u{1F513}"}</button>`;
@@ -702,6 +917,10 @@ function rowHtml(row, forceOwner = false) {
   // which cell is which: a hidden column is simply not in `cells`, and the row is the shown set in table order. The
   // life and next-read cells carry their own <td> (both are painted in place every second), which is why `life` and
   // `nextread` are read, not wrapped.
+  // The ahead cell's dash for every container row, and the orphan member's own count where the stamped facts have one
+  // (orphanAheadHtml). `container` is false for the group, so the group keeps the plain dash.
+  const containerAhead = `<span class="dimmer" title="this row is the turnover branch, not a worktree: it has no copy on the remote to count against">\u2014</span>`;
+  const orphanAhead = container ? orphanAheadHtml(row) : null;
   const cells = {
     // The whole name as well as the drawn one: the name can be ellipsised (`td.name .row-name`, chart.css line 113),
     // and the copy handler (public/core/copy-full-value.js) answers a copy OR a highlight inside the cell with this
@@ -713,12 +932,12 @@ function rowHtml(row, forceOwner = false) {
     // carried both; the amber mark and its press stay here, and the chip that prints the summary, the age and
     // "reviewed" moved out. The collision side is ONE diamond button in this line - it replaced both the per-pair
     // marks and the counts chip that used to sit after them, so the width those two spent is the name's again.
-    name: `<td class="name" data-copy-value="${esc(shownName)}"><div class="name-line"><span class="row-lead"></span>${container ? "" : `<button class="btn-row-agent" data-agent-path="${esc(row.path)}" data-agent-name="${esc(row.name)}" data-agent-project="${esc(row.project)}"
-      title="probe every NOT-RUNNING agent in this worktree — sends 'Continue if you can, exit if you are done' to each of them (the + under the agents starts a new one)">\u25b6</button>`}<span class="row-name${onTurnoverBranch ? " is-turnover" : ""}"${onTurnoverBranch ? ' style="color:var(--blue)"' : ""} title="${esc(container ? `${row.branch} - one of this project's turnover branches, drawn as its own row because no worktree stands on it yet; press start to make the container tree` : row.path)}">${esc(shownName)}</span>${goneMarkHtml(row)}${parentGapHtml(row)}${container ? "" : collisionDiamondHtml(row, delKey)}${container ? "" : reviewRowMarkHtml(row)}${container ? "" : agentBadgeHtml(row)}</div></td>`,
+    name: `<td class="name" data-copy-value="${esc(shownName)}"><div class="name-line"><span class="row-lead"></span>${container || group ? "" : `<button class="btn-row-agent" data-agent-path="${esc(row.path)}" data-agent-name="${esc(row.name)}" data-agent-project="${esc(row.project)}"
+      title="probe every NOT-RUNNING agent in this worktree — sends 'Continue if you can, exit if you are done' to each of them (the + under the agents starts a new one)">\u25b6</button>`}<span class="row-name${onTurnoverBranch ? " is-turnover" : ""}"${onTurnoverBranch ? ' style="color:var(--blue)"' : ""} title="${esc(group ? `${row.name} - the container rows whose branches exist only on the remote; each one is a row behind this fold, with its branch name and its ahead count` : container ? `${row.branch} - one of this project's turnover branches, drawn as its own row because no worktree stands on it yet; press start to make the container tree` : row.path)}">${esc(shownName)}</span>${goneMarkHtml(row)}${parentGapHtml(row)}${container || group ? "" : collisionDiamondHtml(row, delKey)}${container || group ? "" : reviewRowMarkHtml(row)}${container || group ? "" : agentBadgeHtml(row)}</div></td>`,
     // THE SECOND REVIEW CHIP, in a cell of its own (CHART_COLUMNS `reviewedExtra`). Off means the whole column is
     // absent - header, cell and colspan - so there is no empty cell to leave behind; the amber mark in the name line
     // is a different chip with its own switch. A row with no delivery draws the chart's usual dash, never a blank.
-    reviewedExtra: `<td class="reviewed-extra">${container ? `<span class="dimmer">—</span>` : resultChipHtml(row, delKey) || `<span class="dimmer">—</span>`}</td>`,
+    reviewedExtra: `<td class="reviewed-extra">${container || group ? `<span class="dimmer">—</span>` : resultChipHtml(row, delKey) || `<span class="dimmer">—</span>`}</td>`,
     // Same rule for the branch, whose whole column is one ellipsis (chart.css line 83). The cell also holds the
     // remote link, a `local` chip and the branch's padlock, so the value is the branch itself, never the cell's text.
     branch: `<td class="mono branch" data-copy-value="${esc(row.branch || "")}">${branchCellHtml(row)}${branchLockBtn}</td>`,
@@ -728,24 +947,24 @@ function rowHtml(row, forceOwner = false) {
     assistant: ownerCellHtml(row),
     initiative: initiativeCellHtml(row),
     tip: `<td class="mono dim nowrap">${esc(row.head || "—")}</td>`,
-    ahead: `<td class="mono nowrap">${container ? `<span class="dimmer" title="this row is the turnover branch, not a worktree: it has no copy on the remote to count against">—</span>` : aheadBehindCellHtml(row)}</td>`,
-    cherry: `<td class="mono dim nowrap">${container ? `<span class="dimmer" title="this row is the turnover branch, not a worktree: nothing has been cherry-read here">—</span>` : `+${row.cherryPlus ?? 0}/−${row.cherryMinus ?? 0}`}</td>`,
+    ahead: `<td class="mono nowrap ahead">${container || group ? orphanAhead || containerAhead : aheadBehindCellHtml(row)}</td>`,
+    cherry: `<td class="mono dim nowrap">${container || group ? `<span class="dimmer" title="this row is the turnover branch, not a worktree: nothing has been cherry-read here">—</span>` : `+${row.cherryPlus ?? 0}/−${row.cherryMinus ?? 0}`}</td>`,
     pr: `<td class="pr">${pr}</td>`,
     dirty: `<td class="mono nowrap">${dirty}</td>`,
-    life: container ? `<td class="age nowrap"><span class="age-line"><span class="age-num dimmer" title="this row is a turnover branch, not a worktree - no agent has ever run in it">branch row</span></span></td>` : lifeCellHtml(row),
-    nextread: container ? `<td class="nextread nowrap"><span class="dimmer" title="nothing to read: this row is the branch, not a worktree - start it, then the container tree is read like any other row">—</span></td>` : nextReadCellHtml(row),
+    life: group ? `<td class="age nowrap"><span class="age-line"><span class="age-num dimmer" title="this row gathers orphan branches: no agent is running in any of them">branch group</span></span></td>` : container ? `<td class="age nowrap"><span class="age-line"><span class="age-num dimmer" title="this row is a turnover branch, not a worktree - no agent has ever run in it">branch row</span></span></td>` : lifeCellHtml(row),
+    nextread: group ? `<td class="nextread nowrap"><span class="dimmer" title="nothing to read: these branches exist only on the remote, and the panel reads a branch when a worktree stands on it">—</span></td>` : container ? `<td class="nextread nowrap"><span class="dimmer" title="nothing to read: this row is the branch, not a worktree - start it, then the container tree is read like any other row">—</span></td>` : nextReadCellHtml(row),
     verdict: `<td class="verdict">${badge}</td>`,
     // THE KIND revisited: the mark is in `kind`, a cell of its own to the LEFT of the verdict, because in the verdict
     // cell it clipped the words the reader needs (the badge is what says ON MAIN or MERGED). Empty is the honest
     // answer for a row with no record: the column says "nothing recorded", and no letter is invented for it.
-    kind: `<td class="kind">${kindMarkHtml(row)}</td>`,
-    actions: `<td class="row-actions">${container ? startTurnoverBtn : `${renameBtn}${treeLockBtn}${isProjectRoot ? "" : `${childBtn}<button class="btn-refresh-tree" data-refresh-tree="${esc(delKey)}" type="button" title="reconcile this one worktree — re-read its git state (dirty, ahead/behind, cherry, verdict, PR), then check its TODO list against what the tree now contains (a proposal, nothing closed) and its description, re-derived only if it has gone stale; every action is journalled under the row">\u27f3</button><button class="btn-del-tree${delDirect ? " is-direct" : ""}" data-del-tree="${esc(delKey)}" title="${delDirect ? "this worktree is merged and clean — deletes it straight away, its files go to the Recycle Bin and git's record is pruned" : "remove this worktree — asks first; its files go to the Recycle Bin and git's record of it is pruned"}">✕</button>`}`}</td>`,
+    kind: `<td class="kind">${group ? `<span class="dimmer" title="no kind is recorded for a group of branches: the members behind the fold carry their own">—</span>` : kindMarkHtml(row)}</td>`,
+    actions: `<td class="row-actions">${group ? orphanDeleteBtn : container ? startTurnoverBtn : `${renameBtn}${treeLockBtn}${isProjectRoot ? "" : `${childBtn}<button class="btn-refresh-tree" data-refresh-tree="${esc(delKey)}" type="button" title="reconcile this one worktree — re-read its git state (dirty, ahead/behind, cherry, verdict, PR), then check its TODO list against what the tree now contains (a proposal, nothing closed) and its description, re-derived only if it has gone stale; every action is journalled under the row">\u27f3</button><button class="btn-del-tree${delDirect ? " is-direct" : ""}" data-del-tree="${esc(delKey)}" title="${delDirect ? "this worktree is merged and clean — deletes it straight away, its files go to the Recycle Bin and git's record is pruned" : "remove this worktree — asks first; its files go to the Recycle Bin and git's record of it is pruned"}">✕</button>`}`}</td>`,
   };
   // The lane is read through `typeof`: a scope without it reads as "no delivery" instead of throwing. The amber left
   // edge is part of the reviewed chip, so it goes when the chip's switch is off: a row still banded amber beside a
   // name line with no mark would be the chart half-hiding the thing the reader switched off.
   const reviewOn = reviewChipShown();
-  return `<tr class="row${isOpen ? " expanded" : ""}${lock ? " is-locked" : ""}${container ? " is-turnover-container" : ""}${reviewOn && !container && typeof wtReviewLane !== "undefined" && wtReviewLane.awaiting(row) ? " has-review" : ""}${!container && typeof wtReviewLane !== "undefined" && wtReviewLane.awaitingCollisions(row).length ? " has-collision" : ""}" data-key="${esc(keyOf(row.project, row.path))}">
+  return `<tr class="row${isOpen ? " expanded" : ""}${lock ? " is-locked" : ""}${group ? " is-orphan-group is-parent" : ""}${container ? " is-turnover-container" : ""}${reviewOn && !container && !group && typeof wtReviewLane !== "undefined" && wtReviewLane.awaiting(row) ? " has-review" : ""}${!container && !group && typeof wtReviewLane !== "undefined" && wtReviewLane.awaitingCollisions(row).length ? " has-collision" : ""}" data-key="${esc(keyOf(row.project, row.path))}">
     ${shownColumns(forceOwner).map((i) => cells[CHART_COLUMNS[i].id]).join("\n    ")}
   </tr>`;
 }

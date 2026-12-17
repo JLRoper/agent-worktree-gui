@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3616, split sheets 19, split rules 3525
+# sheets 21, rules 3623, split sheets 19, split rules 3532
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -582,8 +582,8 @@
 |.btn-row-lock:hover|background:#232b3a;border-color:var(--line);opacity:1;filter:none;
 |.btn-row-lock|border:1px solid transparent;background:none;border-radius:4px;font:11px/1.4 var(--term);padding:0 3px;margin-left:2px;cursor:pointer;opacity:.38;vertical-align:1px;filter:grayscale(1);
 |.btn-row-rename:disabled|opacity:.3;cursor:progress;
-|.btn-row-rename:hover|background:#232b3a;border-color:var(--line);color:var(--fg);opacity:1;
-|.btn-row-rename|border:1px solid transparent;background:none;color:var(--dim);border-radius:4px;font:11px/1.4 var(--term);padding:0 4px;margin-left:2px;cursor:pointer;opacity:.55;vertical-align:1px;
+|.btn-row-rename:hover|background:#232b3a;border-color:#3b4757;color:var(--fg);opacity:1;
+|.btn-row-rename|border:1px solid var(--line);background:#15181e;color:var(--dim);border-radius:4px;font:11px/1.4 var(--term);padding:0 5px;margin-right:3px;cursor:pointer;opacity:.55;
 |.btn-start-turnover:disabled|cursor:progress;opacity:.5;
 |.btn-start-turnover:hover|background:#16211d;border-color:#2f4a3f;color:#8fe0bd;opacity:1;
 |.btn-start-turnover|border:1px solid var(--line);background:#15181e;color:var(--dim);border-radius:4px;font:11px/1.4 var(--term);padding:0 6px;cursor:pointer;opacity:.8;
@@ -912,7 +912,7 @@
 |.root-search:focus|border-color:#4a5a72;background:var(--panel);
 |.root-search:not(:placeholder-shown)|border-color:#3f4b5e;color:var(--text);
 |.root-search|flex:1 1 auto;min-width:0;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 7px;font:11.5px var(--mono);outline:none;
-|.row-actions|width:74px;text-align:center;white-space:nowrap;
+|.row-actions|width:136px;text-align:center;white-space:nowrap;
 |.rowchip .rowchip-chev|flex:none;font-size:8px;opacity:.85;
 |.rowchip .rowchip-glyph|flex:none;font-size:9px;opacity:.9;
 |.rowchip .rowchip-text|min-width:0;overflow:hidden;text-overflow:ellipsis;
@@ -1163,7 +1163,7 @@
 |td.initiative|overflow:hidden;white-space:nowrap;
 |td.kind .kind-mark|margin-right:0;
 |td.kind|overflow:hidden;white-space:nowrap;
-|td.name .btn-row-agent,td.name .btn-row-rename,td.name .sig|flex:none;
+|td.name .btn-row-agent,td.name .sig|flex:none;
 |td.name .name-line>.rowchip,td.name .name-line>.collision-diamond|flex:none;
 |td.name .row-gone|flex:none;padding:0 4px;font:600 9px/1.5 var(--mono);letter-spacing:0.02em;text-transform:uppercase;color:#ffca7a;border:1px solid #5a4a1c;border-radius:3px;background:#221a0c;
 |td.name .row-name|flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -1172,6 +1172,8 @@
 |td.owner|overflow:hidden;
 |td.reviewed-extra .rowchip|max-width:100%;vertical-align:middle;
 |td.reviewed-extra|overflow:hidden;white-space:nowrap;
+|td.row-actions .btn-row-lock.is-locked|opacity:1;filter:none;
+|td.row-actions .btn-row-lock|border:1px solid var(--line);background:#15181e;border-radius:4px;font:10px/1.5 var(--term);padding:0 5px;margin-left:0;margin-right:3px;cursor:pointer;opacity:.55;vertical-align:baseline;
 |td.row-actions|padding-left:4px;padding-right:10px;
 |td.verdict .badge.merge-start|display:inline-flex;align-items:baseline;gap:6px;max-width:100%;
 |td.verdict .badge|display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;
@@ -1228,11 +1230,16 @@
 |tr.row-confirm td|padding:6px 10px;background:#17100f;border-top:1px solid #3a2226;border-bottom:1px solid #3a2226;font-size:12px;color:#e8d7d5;
 |tr.row-confirm.row-kind-confirm td|background:#0f1620;border-top-color:#22364c;border-bottom-color:#22364c;color:#d5e5f5;
 |tr.row-confirm.row-locked td|background:#1b170d;border-top-color:#6b5324;border-bottom-color:#6b5324;color:#f0e0b8;
+|tr.row-orphan-delete .orphan-losses|margin:4px 0 4px 16px;padding:0;font:11px/1.7 var(--term);max-height:210px;overflow:auto;
+|tr.row-orphan-delete .orphan-loss|list-style:disc;
 |tr.row.has-collision.has-review|box-shadow:inset 2px 0 0 #a13c36,inset 4px 0 0 #7a5a1e;
 |tr.row.has-collision|box-shadow:inset 2px 0 0 #a13c36;
 |tr.row.has-review|box-shadow:inset 2px 0 0 #7a5a1e;
 |tr.row.is-locked td.name .row-name|color:#e8c07a;
 |tr.row.is-locked|box-shadow:inset 2px 0 0 #6b5324;
+|tr.row.is-orphan-group .btn-orphan-delete:hover|border-color:#6b3d3d;background:#241618;color:#f0c2c2;
+|tr.row.is-orphan-group .btn-orphan-delete|font:11px/1.6 var(--term);padding:0 6px;border:1px solid var(--line);border-radius:6px;background:#161a22;color:#d7a6a6;cursor:pointer;
+|tr.row.is-orphan-group .row-name|color:var(--dimmer,#8a94a6);
 |tr.row:hover .btn-child-tree|opacity:1;
 |tr.row:hover .btn-del-tree|opacity:1;
 |tr.row:hover .btn-refresh-tree|opacity:1;
