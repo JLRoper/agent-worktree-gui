@@ -29,7 +29,10 @@
 // A rebase merge GitHub will not perform - a turnover branch that merged the base into itself carries merge
 // commits, and GitHub refuses to rebase those - falls back to `--squash --admin`, and the merged tree is proved
 // against the branch tip before the landing is called finished. A squash collapses commits, so only the TREE
-// proves nothing was dropped.
+// proves nothing was dropped. A tree that differs from the branch tip ONLY in CHANGELOG.md is not a stopped
+// landing: the branch carried a render made before other landings, the merge kept the base's copy, and the render
+// below rewrites that file from the merged history, so the tag move and the render still run. Any other dropped
+// path still stops the landing before the checkout moves, with the same sentence it has always printed.
 //
 // A BRANCH WHOSE BUMP WAS TAKEN MOVES ITS NUMBER HERE. The number is chosen on the branch, from what main said
 // when the branch was cut, and spent at the merge; when main takes that same number in between, the merge
@@ -276,6 +279,29 @@ export function verifyMergedTree({ mergedTree, tipTree, expectedTree, tipCommit,
       (expectedTree ? ` nor the merge of ${base} and it (${short(expectedTree)})` : "") +
       ` - the landing dropped or changed content, so it cannot be reported as finished`,
   };
+}
+
+// The one delta a landing can repair in the same run. A branch that carried a render made before other landings
+// brings its own CHANGELOG.md, and the merge can keep the base's copy instead: the merged tree then differs from
+// the branch tip, but only in that one file. The render that follows rewrites CHANGELOG.md from the merged
+// history, so the file the merge chose cannot be content the landing lost - the tag move and the render must
+// still run. Any other path is a real drop, and the landing stops and says so.
+export const CHANGELOG_PATH = "CHANGELOG.md";
+
+export function changelogOnlyDelta(statusLines = []) {
+  const paths = [];
+  for (const raw of Array.isArray(statusLines) ? statusLines : []) {
+    const line = String(raw ?? "").trim();
+    if (!line) continue;
+    // `--name-status` writes `<status>\t<path>`; a rename or copy carries a second path, and both are changes.
+    // The whitespace split is the fallback for a line that lost its tab (a caller's own fixture, not git's).
+    const parts = line.includes("\t") ? line.split("\t") : line.split(/\s+/);
+    for (const part of parts.slice(1)) {
+      const at = part.trim();
+      if (at) paths.push(at);
+    }
+  }
+  return paths.length > 0 && paths.every((at) => at === CHANGELOG_PATH);
 }
 
 // ---------- the salvage fold ----------
@@ -1050,7 +1076,10 @@ function main(argv) {
 
   // The proof that the merge carried the branch whole, made BEFORE the primary checkout moves. A rebase or a squash
   // re-creates the branch's content on a new commit, so tree equality is the only surviving evidence: the merged
-  // tree is compared with the branch tip's, and with the tree of a merge between the base and that tip.
+  // tree is compared with the branch tip's, and with the tree of a merge between the base and that tip. A PROOF THAT
+  // FAILS ONLY ON CHANGELOG.md is not a stopped landing: the render below rewrites that file from the merged
+  // history, so the run carries on and repairs it. The tag move and the render are the steps that finish a landing,
+  // and a single repairable file must not be able to strand them.
   const mergedTree = mergeCommit ? gitOk(primary, ["rev-parse", `${mergeCommit}^{tree}`]) : null;
   if (!tipCommit) {
     // A re-run for a PR merged by an earlier run has no branch commit to compare (a squash does not bring one, and
@@ -1067,14 +1096,23 @@ function main(argv) {
     const firstParent = mergeCommit ? gitOk(primary, ["rev-parse", `${mergeCommit}^1`]) : null;
     const expectedTree = firstParent ? gitOk(primary, ["merge-tree", "--write-tree", firstParent, tipCommit]) : null;
     const proof = verifyMergedTree({ mergedTree, tipTree, expectedTree, tipCommit, mergedCommit: mergeCommit, base: baseRef });
-    if (!proof.ok) {
+    const differs = proof.ok
+      ? []
+      : (gitOk(primary, ["diff", "--name-status", tipCommit, mergeCommit]) || "").split("\n").filter(Boolean);
+    if (!proof.ok && !changelogOnlyDelta(differs)) {
       console.error(`land-pr: ${proof.why}`);
-      const differs = (gitOk(primary, ["diff", "--name-status", tipCommit, mergeCommit]) || "").split("\n").filter(Boolean).slice(0, 5);
-      for (const line of differs) console.error(`  differs: ${line}`);
+      for (const line of differs.slice(0, 5)) console.error(`  differs: ${line}`);
       console.error("land-pr: the merge HAS happened, but the landing did not carry the branch whole - nothing was fast-forwarded or rendered; inspect the merge before reporting it");
       return 1;
     }
-    console.log(`land-pr: ${proof.why}`);
+    if (!proof.ok) {
+      console.log(
+        `land-pr: the merged tree ${short(mergedTree)} differs from the branch tip ${short(tipCommit)} only in CHANGELOG.md ` +
+          `(${differs.map(plainDash).join("; ")}), which the render that follows rewrites from the merged history - the delta is repaired by this run, so the tag and the render still run`,
+      );
+    } else {
+      console.log(`land-pr: ${proof.why}`);
+    }
   }
 
   const fastForwarded = postMergeStep({ name: "the fast-forward", mergeCommit, stop: true }, () => {
