@@ -401,6 +401,20 @@ button.tq-send:disabled, button.tq-choice:disabled { opacity: .55; cursor: defau
 .tqd-choices { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 5px; }
 .tqd-choice { padding: 2px 8px; border: 1px dashed var(--q-choice-line); border-radius: 999px; color: var(--q-note); font: calc(var(--q-size, 13px) - 1.5px)/1.6 var(--ui); }
 .tqd-when { font-size: 10px; color: var(--q-note); opacity: .85; }
+/* A QUESTION THE READER ASKED AGAIN IS ONE LINE, NOT THE CARD AGAIN. The store's own record folds the whole trace to a
+   strip about a third of the card's height: the re-ask's word, the ask clipped to one line (the middle ellipsizes at a
+   narrow width, so the mark and the closed clock never move), and when it closed. A press opens the full card; the
+   violet family and the left rule keep it reading as the same trace it folded from. */
+.turn-question-done.is-reaskline { display: flex; align-items: baseline; gap: 0; width: auto; margin: 6px 0 2px 18px; padding: 3px 9px; border: 0; border-left: 2px solid var(--q-line); border-radius: 0; background: rgba(255,255,255,.04); font: inherit; font-size: 11px; color: var(--q-head); text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; }
+:root.q-width-set .turn-question-done.is-reaskline { margin: 6px auto 2px; max-width: min(var(--q-width, 900px), calc(100% - 18px)); }
+.turn-question-done.is-reaskline:hover { background: rgba(255,255,255,.09); }
+.turn-question-done.is-reaskline:focus-visible { outline: 1px solid var(--q-head); outline-offset: 1px; }
+.tqr-mark { flex: 0 0 auto; color: var(--q-head); }
+.tqr-q { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--q-question); opacity: .8; }
+.tqr-when { flex: 0 0 auto; color: var(--q-note); opacity: .85; }
+/* The same record, drawn on a card the reader has opened: not a button any more (a second press sends nothing), just the
+   word that says what happened, and the way back to the one line. */
+.tq-owner.tqd-reask.is-sent { cursor: pointer; }
 
 /* A question whose turn sits on another page of the thread: drawn at the top of the card, naming the turn, rather
    than left behind the pager where the reader would have to go looking for it. */
