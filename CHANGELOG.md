@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.35.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.35.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1111 releases from v0.1.0 (2026-10-20) to v2.35.0 (2026-12-17), 3840 commits between the tags. Every release is anchored by an
+1112 releases from v0.1.0 (2026-10-20) to v2.35.1 (2026-12-17), 3842 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.35.1 — 2026-12-17 · 2 commits
+
+[`fbb59a9`](https://github.com/JLRoper/agent-worktree-gui/commit/fbb59a943889e4ce7982b8e9ef7b8509d21517e8) · [compare v2.35.0...v2.35.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.35.0...v2.35.1)
+
+### Fixed
+
+- fix(tests): name wakeTimes in the profile literal, and repair #1's charter state (row 1168) (#1291) ([`fbb59a9`](https://github.com/JLRoper/agent-worktree-gui/commit/fbb59a943889e4ce7982b8e9ef7b8509d21517e8))
+
+### Docs & tests
+
+- docs: render the changelog - 1111 releases ([`4b20d17`](https://github.com/JLRoper/agent-worktree-gui/commit/4b20d177047dd027868099bb0ffc070aba973b54))
 
 ## v2.35.0 — 2026-12-17 · 3 commits
 
