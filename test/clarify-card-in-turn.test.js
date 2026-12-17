@@ -18,9 +18,13 @@
 //   5. a card whose turn is on another page of the thread: the away block, not the top box;
 //   6. placement is by jobId and the fold is by the gateway prompt id, in either of its two recorded forms.
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { sliceBetween } from "../tools/panel-testkit.mjs";
+import { ClarifyHistory } from "../lib/clarify-history.js";
 
 const THREAD = "wtgui-read-row-1122-live-inline";
 const TURN = "4c0ed47e";
@@ -29,6 +33,9 @@ const KEY = `clarify:${TURN}:${REQUEST}`;
 const ISO = (ms) => new Date(ms).toISOString();
 const ASKED = Date.UTC(2026, 11, 15, 23, 53, 57, 89);
 const ANSWERED = Date.UTC(2026, 11, 15, 23, 54, 46, 848);
+// The closed record's own stamp and the re-ask's, so the one line's two clocks are both measured, not invented.
+const CLOSED = Date.UTC(2026, 11, 15, 23, 54, 46, 848);
+const REASKED = Date.UTC(2026, 11, 15, 23, 58, 12);
 const QUESTION = "Should the card be drawn inside the turn that asked it?";
 const CHOICES = ["Inside the turn (Recommended)", "In the top box", "Somewhere else", "Doesn't matter"];
 
@@ -69,7 +76,7 @@ async function core() {
 }
 
 // The shipped renderers and the shipped store body, sliced exactly as test/clarify-double-draw.test.js slices them.
-async function shipped() {
+async function shipped({ reaskFor = () => null, open = new Set() } = {}) {
   const page = (await readFile(new URL("../public/app.js", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const scaffold = (await readFile(new URL("../public/board-scaffold.js", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const dom = (await readFile(new URL("../public/core/dom-format.js", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
@@ -91,10 +98,78 @@ async function shipped() {
     sliceBetween(page, "function questionAnswered(turn) {", "// Every card that draws this question"),
     storeCardSlice,
   ].join("\n");
-  const build = new Function("questionInFlight", "qLookState", "questionPicks", "questionDrafts", "questionBrowser", `${source}\nreturn { questionPrompt, questionEnded, questionAnswered, storeCardTurn };`);
-  const renderers = build(() => null, { typed: false }, new Map(), new Map(), null);
+  const build = new Function(
+    "questionInFlight",
+    "qLookState",
+    "questionPicks",
+    "questionDrafts",
+    "questionBrowser",
+    // The store's own record, read by the card (public/clarify-history.js `clarifyReaskFor` in the page), and the
+    // strips the reader has opened (public/app.js `questionReaskOpen`). Both page bindings, passed in because the
+    // module reaches for them by bare name at render time.
+    "clarifyReaskFor",
+    "questionReaskOpen",
+    `${source}\nreturn { questionPrompt, questionEnded, questionAnswered, storeCardTurn, fmtClock };`,
+  );
+  const renderers = build(() => null, { typed: false }, new Map(), new Map(), null, reaskFor, open);
   return { C, conversation, renderers };
 }
+
+// THE SHIPPED LOOKUP, built from public/clarify-history.js with the two page bindings it reads handed in: the store's
+// re-asked rows (as the route sends them) and the card. A copy of the match rule here would prove a rule this test
+// wrote, not the one the page runs.
+async function reaskLookup(reasked) {
+  const history = (await readFile(new URL("../public/clarify-history.js", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const body = sliceBetween(history, "function clarifyReaskFor(card) {", "\n/** The rows whose turn cannot carry them");
+  const C = await core();
+  const build = new Function("window", "clarifyHist", `${body}\nreturn clarifyReaskFor;`);
+  return build({ wtClarifyCards: C }, { cards: { reasked } });
+}
+
+// The route's own row for a re-asked question (lib/clarify-history.js `clarifyReaskCards`), so the card is driven with
+// the shape the panel actually sends rather than one invented here.
+const reaskRow = (over = {}) => ({
+  key: KEY,
+  requestId: REQUEST,
+  jobId: TURN,
+  thread: THREAD,
+  seq: 1045,
+  reask: { at: ISO(REASKED), by: "reader", jobId: "turn-new", thread: THREAD, key: KEY, chars: 120, sha256: "x" },
+  ...over,
+});
+
+// The turn as a page holds it once the question closed with no answer: `question` is null (questionAnswered owns the
+// trace) and the closed record carries what was asked, its key and its two stamps - the shape lib/jobs.js closeQuestion
+// writes.
+const closedRecord = (over = {}) => ({
+  closed: true,
+  why: "closed unanswered",
+  key: KEY,
+  requestId: REQUEST,
+  jobId: TURN,
+  thread: THREAD,
+  question: QUESTION,
+  choices: CHOICES,
+  askedAt: ISO(ASKED),
+  at: ISO(CLOSED),
+  ...over,
+});
+const closedTurn = (over = {}) => ({
+  id: TURN,
+  thread: THREAD,
+  status: "running",
+  startedAt: ISO(ASKED - 300_000),
+  question: null,
+  questionDone: closedRecord(),
+  ...over,
+});
+// A turn that ended with its question still open: questionEnded's card.
+const endedTurn = (over = {}) =>
+  askedTurn({ status: "done", endedAt: ISO(CLOSED), questionDone: null, ...over });
+
+// Long enough to be clipped by the one line: the strip keeps QUESTION_REASK_CHARS (90) and an ellipsis.
+const LONG_Q =
+  "Should the folded strip keep the whole question, or the first ninety characters and an ellipsis, with the rest one press away behind the line?";
 
 // WHAT THE CARD DRAWS, in the three places public/board/conversation.js puts a clarify body:
 //   inTurn  the body inside the turn's own block (or its pinned copy),
@@ -215,4 +290,141 @@ test("case 6: placement matches by jobId and the fold matches the prompt id in e
   assert.deepEqual(place.gone, []);
   // ...and a card with no jobId at all can only be drawn at the top.
   assert.deepEqual(C.byTurn([{ requestId: REQUEST }], [askedTurn()]).gone.length, 1);
+});
+
+// ---- 7. the closed record's re-ask, drawn only when the record can name itself ---------------------
+test("case 7: the closed card draws the re-ask when its record carries the key, and nothing when it cannot", async () => {
+  const { renderers } = await shipped();
+  const card = renderers.questionAnswered(closedTurn());
+  assert.match(card, /class="turn-question-done is-closed"/, "the closed trace is still the closed trace");
+  assert.match(card, /data-qreask="clarify:4c0ed47e:955df2892f"/, "the control carries the STORED key, never a copy of the question");
+  assert.match(card, /↻ Re-ask this question/);
+  assert.doesNotMatch(card, /data-qreaskline=/, "an un-re-asked card is not a folded line");
+  // A record from a build that kept no key cannot name a record to re-ask, so it offers no control at all.
+  const nameless = renderers.questionAnswered(
+    closedTurn({ questionDone: closedRecord({ key: "", requestId: "" }) }),
+  );
+  assert.doesNotMatch(nameless, /data-qreask=/, "no key, no button");
+  assert.match(nameless, /closed unanswered/, "the trace still says what happened");
+  assert.match(nameless, /tqd-question/);
+});
+
+// ---- 8. the record folds the closed card to ONE line ---------------------------------------------
+test("case 8: a re-asked closed card is one line - the word, the ask clipped, the closed clock", async () => {
+  const reaskFor = await reaskLookup([reaskRow()]);
+  const { renderers } = await shipped({ reaskFor });
+  const clock = renderers.fmtClock;
+  const html = renderers.questionAnswered(closedTurn({ questionDone: closedRecord({ question: LONG_Q }) }));
+  assert.match(html, /^<button type="button" class="turn-question-done is-closed is-reaskline"/, "the card IS the line");
+  assert.doesNotMatch(html, /tqd-question/, "never a second copy of the card");
+  assert.doesNotMatch(html, /tqd-choices/, "and never a second copy of its choices");
+  assert.doesNotMatch(html, /data-qreask=/, "the press that already went is not offered again");
+  assert.equal((html.match(/<button/g) || []).length, 1, "one control: the line itself");
+  assert.ok(html.includes(`↻ re-asked ${clock(ISO(REASKED))}`), `the re-ask's clock: ${html}`);
+  assert.ok(html.includes(LONG_Q.slice(0, 90).trimEnd() + "…"), "the ask is clipped to the line");
+  assert.ok(!html.includes(LONG_Q), "the whole question is not on the folded line");
+  assert.ok(html.includes(`closed ${clock(ISO(CLOSED))}`), "and when it closed");
+  // the strip is a press, not a live card: no answer control of any kind
+  for (const attr of ["data-qanswer=", "data-qsend=", "data-qpick=", "<textarea"]) {
+    assert.ok(!html.includes(attr), `a folded trace offers no ${attr}`);
+  }
+});
+
+// ---- 9. a queued re-ask folds at once, and says what it waits for --------------------------------
+test("case 9: a re-ask queued behind a running turn folds the card now, and says so", async () => {
+  const reaskFor = await reaskLookup([
+    reaskRow({ reask: { at: ISO(REASKED), queued: true, where: "thread", running: [{ id: "turn-live", status: "running" }] } }),
+  ]);
+  const { renderers } = await shipped({ reaskFor });
+  const html = renderers.questionAnswered(closedTurn());
+  assert.match(html, /is-reaskline/);
+  assert.match(html, /queued - sends when the turn ends/, "the queued wording, not a promise that it was sent");
+  assert.doesNotMatch(html, /re-asked \d/, "nothing says it was sent");
+  assert.match(html, new RegExp(`closed ${renderers.fmtClock(ISO(CLOSED))}`));
+});
+
+// ---- 10. the ended card folds by the same rule ---------------------------------------------------
+test("case 10: the ended card keeps its button until a record exists, then folds to the same line", async () => {
+  const plain = await shipped();
+  const full = plain.renderers.questionEnded(endedTurn());
+  assert.match(full, /class="turn-question-done is-closed is-ended"/, "the dead trace, as it was");
+  assert.match(full, /data-qreask=/, "with the one control a missed question has");
+  assert.match(full, /tqd-question/);
+
+  const reaskFor = await reaskLookup([reaskRow()]);
+  const { renderers } = await shipped({ reaskFor });
+  const folded = renderers.questionEnded(endedTurn());
+  assert.match(folded, /is-reaskline/, "the same folded line as the closed record");
+  assert.doesNotMatch(folded, /tqd-question/);
+  assert.doesNotMatch(folded, /data-qreask=/);
+  assert.ok(folded.includes(`↻ re-asked ${renderers.fmtClock(ISO(REASKED))}`));
+  assert.ok(folded.includes(`closed ${renderers.fmtClock(ISO(CLOSED))}`), "the clock is the turn's own end");
+});
+
+// ---- 11. the line reopens the full card and its choices ------------------------------------------
+test("case 11: pressing the line opens the full card again, and its note folds it back", async () => {
+  const reaskFor = await reaskLookup([reaskRow()]);
+  const open = new Set([KEY]);
+  const { renderers } = await shipped({ reaskFor, open });
+  const card = renderers.questionAnswered(closedTurn());
+  assert.doesNotMatch(card, /is-reaskline/, "the strip stands down while the reader has it open");
+  assert.match(card, /class="turn-question-done is-closed"/);
+  assert.match(card, /tqd-question/);
+  assert.ok(card.includes(QUESTION), "the whole question is back");
+  for (const c of CHOICES) {
+    // The card escapes its text (public/core/dom-format.js `esc`), so the apostrophe in "Doesn't matter" is an entity.
+    const label = c.replace(/ \(Recommended\)$/, "").replace(/'/g, "&#39;");
+    assert.ok(card.includes(label), `choice ${c}`);
+  }
+  assert.match(card, /data-qreaskline="clarify:4c0ed47e:955df2892f"/, "the note is the way back to the line");
+  assert.match(card, /aria-expanded="true"/);
+  assert.match(card, /the full question is open/);
+  assert.doesNotMatch(card, /data-qreask=/, "a sent re-ask is never offered a second time");
+  // the ended card reads the same open set: one rule, both kinds
+  const ended = renderers.questionEnded(endedTurn());
+  assert.doesNotMatch(ended, /is-reaskline/);
+  assert.match(ended, /tqd-question/);
+  assert.match(ended, /data-qreaskline=/);
+});
+
+// ---- 12. one store record, both surfaces ---------------------------------------------------------
+test("case 12: the popup's row and the console's card read the same store record", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "clarify-reask-line-"));
+  try {
+    const store = new ClarifyHistory({ file: path.join(dir, "clarify-history.json") });
+    store.ask({
+      key: KEY,
+      requestId: REQUEST,
+      jobId: TURN,
+      thread: THREAD,
+      agent: "assistant 3",
+      question: LONG_Q,
+      choices: CHOICES,
+      at: ISO(ASKED),
+    });
+    store.closed(KEY, { why: "closed unanswered", at: ISO(CLOSED) });
+    const entry = store.list().entries.find((e) => e.key === KEY);
+    store.finishReask(entry, { at: ISO(REASKED), jobId: "turn-new", thread: THREAD, text: `re-ask of ${LONG_Q}` });
+    const cards = store.cards({});
+    const items = store.items({});
+    assert.equal(cards.reasked.length, 1, "the console's read carries the record");
+    const item = items.items.find((i) => i.key === KEY);
+    assert.deepEqual(cards.reasked[0].reask, item.reask, "the popup's row and the console's list are ONE record");
+    assert.equal(cards.reasked[0].key, KEY);
+    assert.equal(cards.reasked[0].requestId, REQUEST);
+    assert.equal(cards.reasked[0].jobId, TURN);
+    // The card joins that row by its own stored key, and draws the record's own clock.
+    const reaskFor = await reaskLookup(cards.reasked);
+    const { renderers } = await shipped({ reaskFor });
+    const html = renderers.questionAnswered(closedTurn({ questionDone: closedRecord({ question: LONG_Q }) }));
+    assert.match(html, /is-reaskline/);
+    assert.ok(html.includes(`↻ re-asked ${renderers.fmtClock(ISO(REASKED))}`));
+    // A row for a DIFFERENT question must not fold this card: the join is by identity, not by "any record exists".
+    const other = await reaskLookup([reaskRow({ key: "clarify:other:prompt", requestId: "prompt-other" })]);
+    const untouched = (await shipped({ reaskFor: other })).renderers.questionAnswered(closedTurn());
+    assert.doesNotMatch(untouched, /is-reaskline/);
+    assert.match(untouched, /data-qreask=/, "an unrelated record leaves this card's own button alone");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

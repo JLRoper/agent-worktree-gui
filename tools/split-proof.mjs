@@ -15,6 +15,12 @@
 //      of <base>:public/app.js, each located as a top-level `function NAME(` and run to its matching closing brace,
 //      and out of today's public/turn-question.js by the same reader. Each pair must be equal as a byte stream, and
 //      each body must appear exactly once on each side.
+//      A body a LATER landing changed on purpose is not a silent rewrite: it is named in EDITED with the row that
+//      changed it, and this section reports it as EDIT instead of comparing it. Every body not named there is still
+//      compared byte for byte, so a rewrite that does not declare itself still fails. EDITED SO FAR (row 1160, the
+//      closed card's re-ask): questionEnded and questionAnswered each gained the store's re-ask record - a folded
+//      one-line strip and the press that folds it - so neither is the cut's bytes any more; the other seven
+//      declarations are still the base's, byte for byte. `git diff <base> -- public/turn-question.js` is that diff.
 //   B. the constants and the clock they own. RECOMMENDED_RE, QUESTION_LONG_CHARS and WINDOW_OVER_NOTE are compared
 //      as the single declaration line each is; fmtClock as a body, in the same reader as A.
 //   C. the cut really happened. None of the nine declarations is left in today's public/app.js, so a copy that was
@@ -47,6 +53,14 @@ const PAGE = "public/app.js";
 const FUNCTIONS = ["fmtCount", "questionCutNote", "questionEnded", "questionPrompt", "questionAnswered"];
 const CONSTANTS = ["RECOMMENDED_RE", "QUESTION_LONG_CHARS", "WINDOW_OVER_NOTE"];
 const BODIES = [...FUNCTIONS, "fmtClock"];
+
+// The bodies a later landing changed ON PURPOSE, each with the row that changed it. A body listed here is reported,
+// not compared: the cut's claim is about the bytes the move carried, and those bytes are gone by design. The list is
+// the declaration that keeps a silent rewrite impossible - a changed body that is NOT here still fails section A.
+const EDITED = {
+  questionEnded: "row 1160 - a re-asked question folds this card to its one line",
+  questionAnswered: "row 1160 - the closed record carries the re-ask, and folds to the same line",
+};
 
 const norm = (text) => String(text).replace(/\r\n/g, "\n");
 const line = (s = "") => console.log(s);
@@ -228,8 +242,9 @@ function main() {
   line(`  ${PAGE.padEnd(24)} ${String(pageText.split("\n").length - 1).padStart(6)} lines   (today)`);
   line();
 
-  line("A  the five bodies, base app.js against the module (byte-identical)");
+  line("A  the five bodies, base app.js against the module (byte-identical, or a declared edit)");
   let moved = 0;
+  let edits = 0;
   for (const name of FUNCTIONS) {
     const before = functionSource(basePage, name);
     const after = functionSource(moduleText, name);
@@ -239,6 +254,13 @@ function main() {
     }
     if (!after) {
       ok(name, false, `not found as a top-level declaration in ${MODULE}`);
+      continue;
+    }
+    // A DECLARED EDIT, not a rewrite. The base text is still required above, so a body the cut never held cannot be
+    // smuggled in under this list; every body the list does not name is compared byte for byte below.
+    if (EDITED[name]) {
+      line(`EDIT  ${name}: ${EDITED[name]}`);
+      edits += 1;
       continue;
     }
     const bytes = Buffer.byteLength(before, "utf8");
@@ -285,7 +307,10 @@ function main() {
   line();
 
   const bodiesLines = FUNCTIONS.reduce((a, name) => a + (functionSource(basePage, name) || "").split("\n").length, 0);
-  line(`${failures ? "FAIL" : "PASS"}  ${FUNCTIONS.length} bodies, ${bodiesLines} lines moved (${moved} counted before the comparison)`);
+  line(
+    `${failures ? "FAIL" : "PASS"}  ${FUNCTIONS.length} bodies, ${bodiesLines} lines moved (${moved} counted before the comparison)` +
+      `${edits ? `, ${edits} edited since the cut by a declared landing` : ""}`,
+  );
   process.exit(failures ? 1 : 0);
 }
 

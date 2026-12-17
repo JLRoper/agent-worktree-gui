@@ -2468,6 +2468,10 @@ const questionDrafts = new Map(); // `${turnId}${copy}` -> typed answer
 // box so the choices below it stay reachable; opening it is a VIEW state, not an answer, and it survives the
 // repaint that a board poll would otherwise use to close the text again.
 const questionMoreOpen = new Set(); // `${turnId}${copy}`
+// Which re-ask lines the reader has opened. A question the store records a re-ask for folds to ONE line (the card's
+// own rule, public/turn-question.js); opening it again is a VIEW state, keyed by the question's stored key, so a board
+// poll cannot fold a card the reader just opened, and the header popup folding the same card cannot reopen it.
+const questionReaskOpen = new Set();
 // One answer per QUESTION, not one per click and not one per card. The key is the gateway's request id when
 // the prompt names one, so two copies of the same question (the worktree session and the assistant session)
 // share a single flight; a prompt with no id falls back to the turn, which is the finest identity it has.
@@ -2684,6 +2688,22 @@ function toggleQuestionBody(turnId, copy = "") {
     btn.textContent = open ? "Show less" : "Show the rest";
     btn.setAttribute("aria-expanded", String(open));
   }
+}
+
+// OPEN OR FOLD ONE CARD'S RE-ASK LINE, on the card that holds it. A view toggle only: it sends nothing and changes no
+// record - the STORE decided the card is folded, and `questionReaskOpen` only decides whether the reader is looking at
+// the full trace. The card is redrawn from the state (renderConversation) rather than patched in place, because the
+// folded line and the full card are two different sentences and a repaint has to draw whichever the state names.
+function toggleQuestionReask(key) {
+  const wanted = String(key || "").trim();
+  if (!wanted) return;
+  const open = !questionReaskOpen.has(wanted);
+  if (open) questionReaskOpen.add(wanted);
+  else questionReaskOpen.delete(wanted);
+  const node = document.querySelector(`[data-qreaskline="${CSS.escape(wanted)}"]`);
+  const thread = String(node?.closest?.("[data-thread]")?.dataset?.thread || "").trim();
+  if (thread && typeof renderConversation === "function") renderConversation(thread);
+  else if (typeof renderJobs === "function") renderJobs();
 }
 
 // WINDOW_OVER_NOTE moved to public/turn-question.js, with the card that says it. The tick below reads it by
@@ -8689,6 +8709,15 @@ document.addEventListener("pointerup", (e) => {
     e.preventDefault();
     e.stopPropagation();
     toggleQuestionBody(qMore.dataset.qmore, qMore.dataset.qcopy || "");
+    return;
+  }
+  // THE ONE-LINE RE-ASK STRIP is a view toggle, not a send: it opens the full card the store folded, or folds it back.
+  // Checked before the re-ask button because both live on the same closed trace and only the attribute separates them.
+  const qReaskLine = e.target.closest && e.target.closest("[data-qreaskline]");
+  if (qReaskLine) {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleQuestionReask(qReaskLine.dataset.qreaskline);
     return;
   }
   // THE CLOSED CARD'S RE-ASK is not an answer and must not fall through to the answer branch below: it posts
