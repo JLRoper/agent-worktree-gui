@@ -3418,6 +3418,10 @@ setInterval(() => {
         reason: "the gateway was restarted and the panel did not ask for it",
       });
     })
+    // THE TREE READ BEFORE A LOOP NOTICE (queue row 1184): a live run whose console already shows a repeat has the
+    // newest write under its tree read here, at most once per 15s, so the wake and the loop steer can tell the
+    // red-green rhythm from a real loop. First in the chain, because every rule after it reads the stamp.
+    .then(() => jobs.sweepLoopTrees())
     // The SAME clock reaps a worker run that has gone quiet past its own budget, and asks a thread that has
     // passed its compaction threshold to compact. No second scheduler: one clock, one board read, and each rule
     // carries its own per-card guards (lib/jobs.js sweepStalledRuns / sweepCompaction).
