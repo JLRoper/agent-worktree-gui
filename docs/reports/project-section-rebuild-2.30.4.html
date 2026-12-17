@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The project section rebuild, 2.30.4: one 52.65 ms task becomes one section a frame</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5a6672; --line:#d8dee5; --bg:#fbfcfd; --hot:#b3261e; --ok:#1b5e20; }
+  body { margin:0 auto; max-width:1060px; padding:32px 24px 64px; font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  p, li { margin:8px 0; }
+  .prov { color:var(--dim); font-size:13px; }
+  code, .mono { font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre { background:#f1f4f7; border:1px solid var(--line); padding:10px 12px; overflow:auto; font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 4px; font-size:13.5px; }
+  th, td { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+  th { background:#eef2f6; font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .verdict { background:#fff8e1; border-left:4px solid #f0a800; padding:10px 14px; margin:14px 0; }
+  .bad { color:var(--hot); font-weight:600; }
+  .good { color:var(--ok); font-weight:600; }
+  .small { font-size:13px; color:var(--dim); }
+  ul { padding-left:22px; }
+</style>
+</head>
+<body>
+
+<h1>The project section rebuild, 2.30.4: one 52.65 ms task becomes one section a frame</h1>
+<div class="prov">
+  agent-worktree-gui 2.30.4 (the release this change lands as), measured 2026-12-16 at <code>06459634</code> before the
+  patch and at the same tree with the patch applied, branch
+  <code>20261216_1814_ASSISTANT-3_typingLagProjectEventSSectionRebuildRuns</code>. Instrument: headless Chromium
+  (Playwright, 1760x1000) against the panel's real <code>server.js</code> on a free port with its own store. Harness:
+  <code>tools/measure-row-reorder-flush.mjs</code> (row #1155's instrument, run unchanged). Fixture: 24 real git projects
+  with three linked worktrees each, one seeded thread of 60 turns x 200 lines in the docked assistant pane, one project
+  section drawn open, the panel's own scans left at 5 s so one lands inside every burst. 200 keys per burst, typed one at
+  a time 32 ms apart into the composer. Raw JSON: <code>docs/reports/project-section-rebuild-2.30.4/</code>.
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p>
+  Row #1155 bounded the board's row flush; this page is the work it named as left over. Every task over 16 ms on the busy
+  fixture was a <code>project</code> event rebuilding one project's whole section inside that event's own task: 19 to 50
+  project frames a burst, 1.7 to 14.7 ms each, and three tasks in a single burst of <b>52.65, 27.53 and 27.30 ms</b> at
+  <code>public/core/sse.js:198</code>, plus a snapshot apply of 19.59 ms at <code>:135</code>. The handler now writes the
+  state and <b>queues one rebuild per project</b>; the rebuild runs in two steps - read the page position and the caret and
+  swap the section, then repaint its rows on the next frame - and the re-rank of the folders is asked for once per batch
+  instead of once per project. Two runs of three bursts after the change hold <b>one</b> task from this path (17.32 ms),
+  <b>no task over 50 ms</b> anywhere (before: one), and the 200-key p95 is held at the frame floor. What still exceeds
+  16 ms is other work on the same bus, named in "What this does not fix".
+</p>
+
+<div class="verdict">
+  <b>Plainly:</b> a project event no longer rebuilds a section on the main thread in the event's task, and no frame draws
+  more than one section's swap or one section's rows. The section ends up exactly the markup it ended up as before - the
+  same-event-drawn-in-one-go markup, test by test - and the reader's page position and caret are read in the order
+  <code>sse.js</code> has always read them.
+</div>
+
+<h2>What was measured, and how</h2>
+<ul>
+  <li><b>typing</b> - 200 keys, 32 ms apart, 3 bursts: keydown -> first Paint from the CDP trace (p50/p95/max), the same
+    instrument row #1154 and #1155 used, every <code>RunTask</code> over 16 ms with the function and url:line the trace
+    names, and the <code>PerformanceObserver('longtask')</code> list over 50 ms.</li>
+  <li><b>the handler, per invocation</b> - the harness cannot see inside a closure, so one throwaway probe (in
+    <code>$TEMP/wag/37cb909e</code>, not committed) wrapped
+    <code>EventSource.prototype.addEventListener</code> before <code>connect()</code> ran and timed each
+    <code>project</code>, <code>snapshot</code> and <code>row</code> frame end to end, native parse and layout included.
+    It also wrapped <code>projectSection</code>, <code>renderProjectRows</code>, <code>fitColumns</code>,
+    <code>reorderProjects</code> and <code>refreshChips</code>, so the cost inside one rebuild is attributed, not guessed.
+    That is how "3 to 15 ms a project, 19 to 50 projects a scan" below was measured.</li>
+  <li><b>idle</b> - a window of the same length with no keys, so the panel's own clocks can be subtracted from a burst.</li>
+  <li><b>floor</b> - a blank page with a bare contenteditable, same instrument and browser: the number a page at rest
+    reads, so a result is never read as the page's cost when it is the frame's scheduling.</li>
+</ul>
+
+<h2>Before: what a project event cost</h2>
+<table>
+  <tr><th>2.30.3, busy fixture</th><th class="n">typing 1</th><th class="n">typing 2</th><th class="n">typing 3</th></tr>
+  <tr><td>keydown -> Paint p95</td><td class="n">15.87</td><td class="n">16.36</td><td class="n">15.69</td></tr>
+  <tr><td>rAF keydown -> frame p95</td><td class="n">1480</td><td class="n">1480</td><td class="n">1490</td></tr>
+  <tr><td>tasks over 16 ms in the burst</td><td class="n">1</td><td class="n bad">3</td><td class="n">1</td></tr>
+  <tr><td>of those, <code>sse.js:198</code> (the project handler)</td><td class="n">-</td><td class="n bad">52.65, 27.53, 27.30</td><td class="n">-</td></tr>
+  <tr><td>of those, <code>sse.js:135</code> (the snapshot apply)</td><td class="n">19.59</td><td class="n">-</td><td class="n">-</td></tr>
+  <tr><td>of those, <code>flushRowsChunked</code> (row #1155's path)</td><td class="n">-</td><td class="n">-</td><td class="n">18.66</td></tr>
+  <tr><td>long tasks over 50 ms</td><td class="n">0</td><td class="n bad">1</td><td class="n">0</td></tr>
+</table>
+<p>
+  The probe says where the 52.65 ms went, and it is not the JS a reader would guess at: one project frame is
+  <b>1.7 to 14.7 ms</b> (median about 3), and inside it <code>renderProjectRows</code> 0.5 to 8.8 ms,
+  <code>fitColumns</code> 0.4 to 5.0, <code>refreshChips</code> 0.3 to 2.5, <code>reorderProjects</code> 0.2 to 1.6 (and it
+  ran 50 to 68 times a burst, once per project), <code>projectSection</code> 0.1 to 0.8. A burst holds <b>19, 27, 32 and
+  50</b> project frames. So the cost is the count of rebuilds, the sweep of the whole board each re-rank makes, and the
+  layout a section swap asks for.
+</p>
+
+<h2>The change</h2>
+<ul>
+  <li><b>One rebuild queued per project.</b> The handler is now three lines: compare, write the state, ask for the
+    section, <code>refreshChips</code>. <code>queueProjectSection</code>
+    (<code>public/core/sse.js:115</code>) is a <code>Map</code> keyed by project, so a project patched three times before
+    its frame runs is rebuilt once, from the state the last patch wrote - and the event itself is never dropped: the state
+    is applied the moment it arrives.</li>
+  <li><b>Two steps, never more in one frame.</b> <code>beginSectionRebuild</code> (<code>:193</code>) is the surgery that
+    has to happen while the old section is still on screen, in the order <code>sse.js</code> has always used: read
+    <code>window.scrollY</code>, capture the caret, build the markup, swap the section and put the old row nodes straight
+    back into the fresh tbody between two statements that nothing measures.
+    <code>finishSectionRebuild</code> (<code>:237</code>) repaints the rows on the next frame, restores the caret, and puts
+    the page back if the rows really did grow or shrink.</li>
+  <li><b>The re-rank is the batch's.</b> <code>reorderProjects()</code> used to run once per project, sweeping the whole
+    board each time. It is now <code>queueReorderProjects()</code>, asked for once after the last rebuild of a batch -
+    the shape row #1155 gave the row flush.</li>
+  <li><b>The hidden tab and a page with no frame clock are untouched:</b> every queued project is drawn in the calling
+    task, exactly as the row flush's immediate drain still is (<code>:125</code>).</li>
+</ul>
+
+<h3>Why the budget is not the bound, and one swap a frame is</h3>
+<p>
+  The first cut of this change took row #1155's budget shape literally: drain rebuilds until 10 ms of
+  <code>performance.now()</code> is spent. It did not work, and the measurement says why in one line - a frame that
+  swapped three sections was <b>38.52 ms of main thread against 9 ms of JS</b>. A section swap invalidates a whole
+  section, and Chromium lays it out <i>after</i> the rAF callback returns, inside the same task, past the deadline any
+  JS-side clock can see. So the budget now guards the step it can see (a step is 1.7 to 9 ms), and the structural rule
+  does the bounding: <b>at most one swap and at most one row repaint in a frame</b>, so the layout a frame pays for
+  belongs to one section. After that change the two-step run holds no section task over 16 ms at all in one burst sample
+  and one 17.32 ms task in the other.
+</p>
+
+<h2>After: the same bursts, two runs</h2>
+<table>
+  <tr><th rowspan="2">burst</th><th colspan="3" class="n">2.30.3, before</th><th colspan="4" class="n">2.30.4, after (run A / run B)</th></tr>
+  <tr><th class="n">paint p95</th><th class="n">rAF p95</th><th class="n">tasks &gt;16</th><th class="n">paint p95</th><th class="n">rAF p95</th><th class="n">tasks &gt;16</th><th class="n">of those, the section path</th></tr>
+  <tr><td>typing 1</td><td class="n">15.87</td><td class="n">1480</td><td class="n">1</td><td class="n">16.59 / 15.30</td><td class="n">1560 / 1460</td><td class="n">1 / 2</td><td class="n good">0 / 0</td></tr>
+  <tr><td>typing 2</td><td class="n">16.36</td><td class="n">1480</td><td class="n">3</td><td class="n">16.25 / 15.79</td><td class="n">1540 / 1530</td><td class="n">0 / 5</td><td class="n">0 / 1 (17.32)</td></tr>
+  <tr><td>typing 3</td><td class="n">15.69</td><td class="n">1490</td><td class="n">1</td><td class="n">16.72 / 16.25</td><td class="n">1580 / 1560</td><td class="n">0 / 1</td><td class="n good">0 / 0</td></tr>
+  <tr><td>long tasks over 50 ms</td><td class="n">0 / 1 / 0</td><td class="n"></td><td class="n"></td><td class="n" colspan="4">0 / 0 / 0 and 0 / 0 / 0</td></tr>
+  <tr><td>blank-page floor, paint p95</td><td class="n" colspan="3">15.3</td><td class="n" colspan="4">13.6 / 15.5</td></tr>
+</table>
+<p class="small">
+  Read the two after runs together: the instrument is noisy at this scale (the blank-page floor itself moved 15.3 -> 13.6
+  -> 15.5 between the three runs), so a burst's p95 is held when it stays inside that spread, which it does. The number
+  that is not noise is the shape: before, one burst carried <b>52.65 + 27.53 + 27.30 ms</b> of project-handler task and a
+  long task over 50 ms; after, two runs of three bursts carry <b>one</b> section task, 17.32 ms, and no long task at all.
+</p>
+
+<h2>Where the remaining over-16 ms tasks are</h2>
+<table>
+  <tr><th>task</th><th class="n">ms</th><th>what it is</th></tr>
+  <tr><td><code>conversation.js:560</code></td><td class="n">47.13</td><td>the assistant pane drawing a turn - not this row</td></tr>
+  <tr><td><code>reorderProjects</code> (<code>project-order.js:105</code>, the queued flush)</td><td class="n">29.41</td><td>the board's own re-rank, in its own frame; it now runs once a batch, not once a project</td></tr>
+  <tr><td><code>tickApprovals</code> (<code>approvals.js:933</code>)</td><td class="n">25.88</td><td>the approvals pane - not this row</td></tr>
+  <tr><td><code>sse.js:294</code> (the snapshot apply, formerly <code>:135</code>)</td><td class="n">19.04, 17.54</td><td>a full-board applySnapshot; not a section rebuild</td></tr>
+  <tr><td><code>anchor.js:901</code></td><td class="n">18.89</td><td>the board's anchor sweep - not this row</td></tr>
+  <tr><td><code>flushRowsChunked</code> (<code>row-order.js:489</code>)</td><td class="n">17.99, 16.94, 16.86, 16.14, 16.09</td><td>row #1155's path, its own one-row-always tail</td></tr>
+  <tr><td><code>flushProjectSectionsChunked</code> (<code>sse.js:145</code>)</td><td class="n">17.32</td><td>this row, once in six bursts</td></tr>
+</table>
+<p>
+  So the row's own claim is narrow and is met: the project-event rebuild is not one long task any more, and it is not
+  what a keystroke waits behind on this fixture. <b>Zero tasks over 16 ms on the whole busy fixture is not something this
+  change buys</b>, because the fixture's bus also carries the assistant pane, the approvals pane, the anchor sweep, the
+  snapshot apply and the row flush's own tail, each of which lands a task over 16 ms on its own.
+</p>
+
+<h2>The equivalence proof</h2>
+<p>
+  Chunking changes when a section is drawn, never what it is drawn as. <code>beginSectionRebuild</code> builds the markup
+  from the state the last patch wrote and swaps it in; <code>finishSectionRebuild</code> calls the same
+  <code>renderProjectRows</code> the old handler called, with the same captured caret. The re-rank runs once, after the
+  last rebuild, and reads the state the rebuilds wrote - never the order they ran in.
+</p>
+<p>
+  <code>test/project-section-queue.test.js</code> drives the shipped queue - sliced out of
+  <code>public/core/sse.js</code> by name, the pattern <code>test/row-flush.test.js</code> set - over a fake page, a fake
+  clock and a fake frame queue, and asserts, 9 tests, all passing:
+</p>
+<ul>
+  <li>the budget is between 8 and 12 ms;</li>
+  <li>the <b>same section markup, whichever way the queue drains</b>: the one-go path (no frame clock, every project drawn
+    on the spot) and the budgeted drain rebuild the same projects in the same order and leave every project's section on
+    the same markup, drawn from the state the last patch wrote;</li>
+  <li>a project patched twice (or three times) before its frame runs is rebuilt <b>once</b>, from the later patch;</li>
+  <li>a project patched again between two frames is rebuilt once more - the event is not dropped;</li>
+  <li>one rebuild always runs a frame, however expensive a single one is, and one frame callback is ever pending;</li>
+  <li>a page with no frame clock, and a hidden tab, draw every queued project in the calling task, with one re-rank;</li>
+  <li>the reads come in the order that matters: <code>read:scrollY</code>, then <code>capture:caret</code>, then the markup
+    parse, then the section leaves the page - and the captured caret is handed to the row repaint;</li>
+  <li>the queue reads no focus state, so nothing is skipped or deferred while a person types.</li>
+</ul>
+<p>
+  <b>The gate on this tree:</b> <code>npm run test:changed</code> and <code>npm run verify:row-chips</code>, both green
+  (numbers in the landing commit's message).
+</p>
+
+<h2>Where the numbers live</h2>
+<ul>
+  <li><code>docs/reports/project-section-rebuild-2.30.4/measure-before.json</code> - 2.30.3 at <code>06459634</code>, three
+    typed bursts, every task over 16 ms with its url and line.</li>
+  <li><code>docs/reports/project-section-rebuild-2.30.4/measure-after-a.json</code> and
+    <code>measure-after-b.json</code> - the same tree with this change, same arms, same parameters, twice.</li>
+  <li><code>tools/measure-row-reorder-flush.mjs</code> - the harness;
+    <code>node tools/measure-row-reorder-flush.mjs --busy</code> reproduces every number above on a free port with its own
+    store and its own fixture.</li>
+</ul>
+<p class="small">
+  A note on the probe: the per-handler and per-function timings came from an instrument built for this row and left out of
+  the tree, because the harness it derives from is the one two reports already name. Rebuilding it is 30 lines against
+  <code>tools/measure-row-reorder-flush.mjs</code>: wrap <code>EventSource.prototype.addEventListener</code> in an
+  <code>addInitScript</code> and time the frame; the rest is the wrapper it already carries for <code>placeRow</code>.
+</p>
+
+</body>
+</html>
