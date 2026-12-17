@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1199 - the batch gate's command line outgrew Windows, and the two changes that put it back under</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1199 - the batch gate's command line outgrew Windows, and the two changes that put it back under</h1>
+<p class="sub">agent-worktree-gui <b>3.5.7</b>, measured 2026-12-17 13:05 to 13:30 EST in the tree at
+<code>.worktrees/20261217_1305_KEY-741984_batchArgvLimit</code> (a 91-character root), base <code>origin/main</code>
+<span class="sha">165daa85</span> (3.5.6), Node v26.3.0 on Windows 11 with 16 logical cores. Every number on this page is
+from a command run in that tree; the command is named beside it. The page is frozen at the version it measured.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">36,284</b><span>batch 1's command line before, in characters, over the 32,767 ceiling</span></div>
+  <div class="card"><b class="ok">9,420</b><span>the same batch after: 74% shorter, one run, well under the budget</span></div>
+  <div class="card"><b class="bad">0.0 s, exit 1</b><span>the before run: nothing started, and no reason on the line</span></div>
+  <div class="card"><b class="ok">2,536 tests</b><span>the after run: 2,519 pass, 625.9 s; its 12 reds are 3 inherited and 9 load or flaky</span></div>
+  <div class="card"><b>48 / 180</b><span>two roots, 48 and 180 characters: both exit 0, both 98 argv chars</span></div>
+  <div class="card"><b>+200 chars</b><span>root length added to this tree's probe: 0 argv characters</span></div>
+</div>
+
+<h2>The symptom the row recorded</h2>
+<p>Row 1199 was named by row 1193's worker (PR #1314): <code>npm run test:batch1</code> from a long worktree path exited
+<b>1 in 0 seconds</b>, because <code>tools/test-batches.mjs</code> handed <code>node --test</code> 292 <b>absolute</b>
+paths. The worker only got its batch to run by re-invoking with relative paths and the same flags. The row also says
+why it matters beyond itself: every "test:changed cancelled at its cap", "385 files, could not fit the budget" and
+"the batch reds are load" reading from that night may be this defect, or may be built on top of it - if a batch cannot
+start from a deep worktree, the numbers quoted around it are suspect.</p>
+
+<p>Reproduced in this tree, before any change (<code>npm run test:batch1</code>):</p>
+<pre>test:batch1 - 292 file(s) with --test-force-exit --test-concurrency=8
+test:batch1 - 292 file(s), 0.0s, exit 1          <span class="bad">nothing ran; the shell's wall clock was 9.2 s</span></pre>
+
+<h2>Why it happened</h2>
+<p>The runner built each file argument with <code>path.join(root, f)</code>, so every one of a batch's files carried the
+worktree's own path. Batch 1 is 292 files and this tree's root is 91 characters, so the paths alone cost
+<b>36,205</b> characters, and the executable plus flags brought the whole line to <b>36,284</b>. Windows'
+<code>CreateProcess</code> ceiling is 32,767 characters for the whole line; <code>spawnSync</code> refuses such a
+spawn (ENAMETOOLONG) and returns no status, which the tool read as exit 1. The line it printed -
+<code>0.0s, exit 1</code> - is the shape of a red suite without the suite, which is why it read as "the batch is red"
+rather than "the batch never started".</p>
+
+<h2>The two changes</h2>
+<h3>1. Relative paths, cwd the repo root</h3>
+<p>The file arguments are now the repo-relative names the plan already holds (<code>test/foo.test.js</code>), and every
+spawn sets <code>cwd</code> to the repo root (<code>tools/test-batches.mjs:129</code>,
+<code>tools/test-batches.mjs:139</code>, <code>tools/test-batches.mjs:145</code>). A test path costs 17 to 40 characters
+whatever the worktree is called, so the root's length cannot reach the command line at all - proved below by running
+the same plan under a 91-character root and a 491-character one.</p>
+
+<h3>2. Packed under the budget, by the rule that already exists</h3>
+<p>The list is packed into as many <code>node --test</code> runs as the budget needs, using
+<code>tools/test-runs.mjs</code>'s <code>planRuns</code> - the same rule <code>test:changed</code> packs with - rather
+than a second copy of the ceiling (<code>tools/test-batches.mjs:131</code>). Each run is spawned in order and the exit
+code is the whole half's, never the first run's (<code>tools/test-batches.mjs:152</code>). Relative paths made the
+packer unnecessary for today's 292 files (one run of 9,420 characters); it is kept so that a deeper path, a longer test
+name or a wider bench cannot put the overrun back.</p>
+
+<h3>3. The number is printed, and a spawn that cannot start says why</h3>
+<p>Every run line now carries the argv length it is judged by (<code>tools/test-batches.mjs:178</code>), the summary
+line carries the batch's total, <code>--list</code> carries each batch's runs and characters, and a
+<code>spawnSync</code> that returns an error prints the platform's own name for it
+(<code>tools/test-batches.mjs:161</code>) instead of a bare exit 1. The defect was legible only by inference; it is now
+on the line.</p>
+
+<h2>Before and after, batch 1 in this tree</h2>
+<table>
+  <tr><th>measure</th><th>before</th><th>after</th><th>how it was read</th></tr>
+  <tr><td>a file argument</td><td><code>C:\...\20261217_1305_KEY-741984_batchArgvLimit\test\absolute-paths.test.js</code></td><td><code>test/absolute-paths.test.js</code></td><td>a probe of <code>batchCommand(1)</code> before the change, and the tool's own run line after it</td></tr>
+  <tr><td>paths only</td><td class="n bad">36,205</td><td class="n ok">9,341</td><td>sum of the 292 arguments plus one space each</td></tr>
+  <tr><td>whole command line</td><td class="n bad">36,284</td><td class="n ok">9,420</td><td>the executable, every flag and every path - the number the ceiling is measured against</td></tr>
+  <tr><td>characters per file</td><td class="n bad">124.3</td><td class="n ok">32.3</td><td>whole line divided by 292</td></tr>
+  <tr><td>runs</td><td class="n">1 (refused)</td><td class="n">1 (of a 30,000 budget)</td><td><code>node tools/test-batches.mjs --list</code></td></tr>
+  <tr><td>what happened</td><td class="n bad">spawn refused, 0 tests</td><td class="n">2,536 tests, 625.9 s</td><td><code>npm run test:batch1</code>, before and after</td></tr>
+</table>
+<p>All four batches, after (<code>node tools/test-batches.mjs --list</code>): batch 1 - 292 files, 1 run, 9,420 chars;
+batch 2 - 85 files, 2 runs, 2,564; batch 3 - 195 files, 2 runs, 5,893; batch 4 - 100 files, 2 runs, 3,009. The second
+run in batches 2 to 4 is the small half that runs without <code>--test-force-exit</code>.</p>
+
+<h2>The proof runs</h2>
+<h3>Batch 1, from this deep tree, after the change</h3>
+<pre>test:batch1 - 292 file(s) with --test-force-exit --test-concurrency=8: 9420 argv chars in 1 run(s), relative paths from the repo root (budget 30000)
+<span class="ok">...2,536 tests run...</span>
+test:batch1 - 292 file(s), 9420 argv chars, 625.9s, exit 1
+ℹ tests 2536   ℹ pass 2519   ℹ fail 12   ℹ cancelled 0   ℹ skipped 5   ℹ todo 0</pre>
+<p>The batch now starts and runs its own files. Exit is 1 because 12 tests failed, and those 12 are not this change:
+they are the panel/server/spawn tests that this host fails under load, and the triage is in the next section.</p>
+
+<h3>A short root and a deep root, same runner, same code</h3>
+<p>A three-file fixture (the runner's own tools plus one trivial test) was copied to a 48-character root and to a
+180-character root under the run's scratch directory, and the runner was run in each:</p>
+<pre>short root (48 chars): test:batch1 - 1 file(s) ...: 98 argv chars in 1 run(s) ... exit 0
+deep  root (180 chars): test:batch1 - 1 file(s) ...: 98 argv chars in 1 run(s) ... exit 0</pre>
+<p>And the real plan under a root 200 characters deeper than this tree: <code>batchCommand(1, plan, {root: ...})</code>
+returns <b>9,420</b> argv characters, identical to this tree's - the property the test now pins
+(<code>test/test-batches.test.js:106</code>).</p>
+
+<h3>The tests that pin it</h3>
+<ul>
+  <li><code>test/test-batches.test.js:91</code> - every file argument is relative, every run fits the budget, and the
+    run's <code>cwd</code> is the repo root, for all four batches' halves.</li>
+  <li><code>test/test-batches.test.js:106</code> - a root 400+ characters deep produces the same argv as this tree's.</li>
+  <li><code>test/test-batches.test.js:116</code> - a set past the budget is packed into more than one run, in its own
+    order, with no file dropped or reordered.</li>
+</ul>
+<pre>node --test test/test-batches.test.js
+ℹ tests 9   ℹ pass 9   ℹ fail 0</pre>
+
+<h2>What this page does not say</h2>
+<div class="note warnbox">
+<p><b>Batch 1 is still red, and not because of this change.</b> 12 tests failed in the after run. Each failing file was
+re-run alone from the same tree, and the files that fail alone were also run in the primary checkout, which sits at the
+same commit (<code>165daa85</code>) with no changes. The table below is what those runs answered; a file that passes
+alone on an idle machine but failed inside the batch is a load flake of this host, which is the pattern the repo has
+recorded before (row 993's 39 orphaned test processes, and row 1000's seven reds that passed 33 of 33 alone).</p>
+</div>
+<table>
+  <tr><th>failing test (file)</th><th>re-run alone in this tree</th><th>reading</th></tr>
+  <tr><td>shell served no-store; the recorder is the first script (<code>test/build-http.test.js</code>)</td><td class="ok">pass, 4 of 4</td><td>load flake</td></tr>
+  <tr><td>a scan that wedges keeps the last good bundle (<code>test/build-version-deadline.test.js</code>)</td><td class="ok">pass, 4 of 4</td><td>load flake</td></tr>
+  <tr><td>a job's settle kills what its turn started (<code>test/child-tree.test.js</code>)</td><td class="ok">pass, 5 of 5</td><td>load flake</td></tr>
+  <tr><td>work filed from the room (<code>test/element-assist.test.js</code>)</td><td class="ok">pass, 18 of 18</td><td>load flake</td></tr>
+  <tr><td>the rule's bar survives a reload (<code>test/exited-wake.test.js</code>)</td><td class="ok">pass, 9 of 9</td><td>load flake</td></tr>
+  <tr><td>a second assistant's finished turn is harvested (<code>test/harvest-gate.test.js</code>)</td><td class="ok">pass, 4 of 4</td><td>load flake</td></tr>
+  <tr><td>the version guard / forced line (<code>test/assistant-restart-force.test.js</code>)</td><td class="ok">pass, 4 of 4</td><td>load flake</td></tr>
+  <tr><td>a settle event for a different job (<code>test/assistant-turn-admission.test.js</code>)</td><td class="warn">failed once alone, passed on the re-run (6 of 6) and on main (6 of 6)</td><td>flaky, not this change</td></tr>
+  <tr><td>a file outside every project opens now (<code>test/clarify-relative-base.test.js</code>)</td><td class="bad">fails alone (10 of 11)</td><td>inherited: the same test fails in the primary checkout at <code>165daa85</code></td></tr>
+  <tr><td>open handler / open reused (<code>test/deliverables-ui.test.js</code>)</td><td class="bad">fails alone (10 of 12)</td><td>inherited: the same two tests fail in the primary checkout at <code>165daa85</code></td></tr>
+</table>
+<p class="sub">Alone-runs: <code>node --test --test-force-exit test/&lt;file&gt;.test.js</code>, once per file, in this
+tree and in the primary checkout. The three inherited reds are three tests in two files and none of them name or import
+the batch runner.</p>
+
+<div class="note">
+<p><b>One latent exposure is left alone.</b> <code>tools/test-module.mjs:72</code> still hands <code>node --test</code>
+absolute paths and has no packer. Its set is the tests that name or import one file, and the widest of those is 114
+files - about 14,000 characters in this tree, under the ceiling - so it is not red today. It is the same class of
+defect and it is written down rather than fixed here, so this landing stays the change the row asked for.</p>
+</div>
+
+<h2>Reproduce it</h2>
+<pre>cd C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_1305_KEY-741984_batchArgvLimit
+node tools/test-batches.mjs --list          # each batch's runs and argv characters
+npm run test:batch1                         # 292 files, one run, 9,420 argv chars
+node --test test/test-batches.test.js       # 9 tests pinning relative paths, depth and packing</pre>
+
+<footer>
+Row 1199, agent-worktree-gui 3.5.7, 2026-12-17. Files: <code>tools/test-batches.mjs</code>,
+<code>test/test-batches.test.js</code>. Measured in
+<code>.worktrees/20261217_1305_KEY-741984_batchArgvLimit</code> on base <code>origin/main</code>
+<span class="sha">165daa85</span>. A later main is a new page, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>

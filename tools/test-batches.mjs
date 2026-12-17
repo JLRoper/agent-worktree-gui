@@ -10,6 +10,19 @@
 // four batches fix the rest: each run is bounded, so a gate reports a count and an exit code while a reader is
 // still looking, and a red is visible in the batch that holds it rather than at the end of 40 minutes.
 //
+// WHY RELATIVE PATHS, AND WHY STILL A PACKER. `node --test` is given a batch's files on ONE command line, and the
+// platform refuses a line it cannot hold: Windows' CreateProcess ceiling is 32,767 characters for the whole line and
+// spawnSync answers ENAMETOOLONG with nothing run at all. Absolute paths spent the worktree's own path length on
+// every one of 292 files - the turnover worktree this gate was measured in has a 91-character root, so batch 1's
+// command line came to 36,284 characters (36,205 of them the 292 absolute paths, the rest the executable and flags)
+// and `npm run test:batch1` printed `0.0s, exit 1` having started nothing (row 1199, and the `test:batch1 exits 1 in
+// 0 seconds` noise around every landing that night). Two changes fix it and both are needed: the files are passed
+// RELATIVE to the repo root with `cwd` set to it, so a file argument is `test/foo.test.js` whatever the worktree is
+// called, and the list is packed into as many `node --test` runs as the budget needs (tools/test-runs.mjs, the one
+// rule `test:changed` already packs with) so a deeper path, a longer test name or a wider bench cannot put the
+// overrun back. The tool prints each run's argv length, so a reader sees the number the ceiling is measured against
+// rather than inferring it from a 0.0 s exit.
+//
 // WHY BOUNDARIES ARE NAMES, NOT INDEXES. The table below is three filenames. A batch is every test file from its
 // own lower cut (inclusive) to the next one (exclusive), in filename order, so a new test/*.test.js is counted by
 // the batch its name falls in without anybody editing this file, and deleting a file cannot renumber the rest into
@@ -37,6 +50,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { testConcurrency } from "./test-concurrency.mjs";
 import { NO_FORCE_EXIT } from "./test-force-exit.mjs";
+import { ARGV_LIMIT, planRuns } from "./test-runs.mjs";
 
 // The three files that cannot take the flag, and the rule that decides which files take it, live in
 // tools/test-force-exit.mjs: `test:changed` asks the same question of the same files, and a second copy of the
@@ -103,28 +117,54 @@ export function safeFiles(batch, plan = null, root = ROOT) {
   return chosen.files.filter((f) => NO_FORCE_EXIT.has(slash(f)));
 }
 
+// The whole argv a run costs - the executable, every flag and every path, one space between each. This is the number
+// the platform's ceiling is measured against; the sum of the paths alone leaves out the runner and its flags.
+export function runArgvChars(cmd, args) {
+  return [cmd, ...args].reduce((n, a) => n + String(a).length + 1, 0);
+}
+
+// A batch half as the runs it takes: `node --test` over paths RELATIVE to the repo root, cwd the root, packed by
+// tools/test-runs.mjs into as many runs as `limit` allows. `files` is the whole half and `runs` is what a caller
+// spawns, so the plan a reader sees and the processes that start are the same list in the same order.
+function buildRuns(files, { root, flags, limit }) {
+  if (!files.length) return { cmd: process.execPath, cwd: root, files: [], runs: [], limit, argvChars: 0, skipped: true };
+  const runs = planRuns(files, { limit }).map((chunk) => {
+    const args = [...flags, ...chunk];
+    return { cmd: process.execPath, args, cwd: root, files: chunk, argvChars: runArgvChars(process.execPath, args) };
+  });
+  return { cmd: process.execPath, cwd: root, files, runs, limit, argvChars: runs.reduce((n, r) => n + r.argvChars, 0) };
+}
+
 // The forced half of a batch: `node --test --test-force-exit` with every file that can take it.
-export function batchCommand(batch, plan = null, { root = ROOT, concurrency = DEFAULT_CONCURRENCY } = {}) {
+export function batchCommand(batch, plan = null, { root = ROOT, concurrency = DEFAULT_CONCURRENCY, limit = ARGV_LIMIT } = {}) {
   const files = forceFiles(batch, plan, root);
-  if (!files.length) return { cmd: process.execPath, args: ["--test"], cwd: root, files: [], skipped: true };
-  return {
-    cmd: process.execPath,
-    args: ["--test", "--test-force-exit", `--test-concurrency=${concurrency}`, ...files.map((f) => path.join(root, f))],
-    cwd: root,
-    files,
-  };
+  return buildRuns(files, { root, flags: ["--test", "--test-force-exit", `--test-concurrency=${concurrency}`], limit });
 }
 
 // The safe half: no force exit; a per-test timeout still bounds a genuinely stuck test.
-export function safeCommand(batch, plan = null, { root = ROOT, timeoutMs = 600000 } = {}) {
+export function safeCommand(batch, plan = null, { root = ROOT, timeoutMs = 600000, limit = ARGV_LIMIT } = {}) {
   const files = safeFiles(batch, plan, root);
-  if (!files.length) return { cmd: process.execPath, args: ["--test"], cwd: root, files: [], skipped: true };
-  return {
-    cmd: process.execPath,
-    args: ["--test", `--test-timeout=${timeoutMs}`, ...files.map((f) => path.join(root, f))],
-    cwd: root,
-    files,
-  };
+  return buildRuns(files, { root, flags: ["--test", `--test-timeout=${timeoutMs}`], limit });
+}
+
+// One spawn per packed run, sequentially. A run that cannot start is reported by the name the platform gave it: the
+// defect this tool had was a `0.0 s, exit 1` with nothing on the line saying why, which read as a red suite.
+function spawnRuns(batch, command) {
+  let code = 0;
+  for (let i = 0; i < command.runs.length; i += 1) {
+    const run = command.runs[i];
+    if (command.runs.length > 1) {
+      console.log(`test:batch${batch} - run ${i + 1}/${command.runs.length}: ${run.files.length} file(s), ${run.argvChars} argv chars`);
+    }
+    const res = spawnSync(run.cmd, run.args, { cwd: run.cwd, stdio: "inherit" });
+    if (res.error) {
+      console.error(`test:batch${batch} - run ${i + 1} of ${command.runs.length} did not start: ${res.error.code || res.error.message}`);
+      code = code || 1;
+      continue;
+    }
+    code = code || (res.status ?? 1);
+  }
+  return code;
 }
 
 function runBatch(batch, plan, concurrency) {
@@ -133,19 +173,24 @@ function runBatch(batch, plan, concurrency) {
   let code = 0;
   const force = batchCommand(batch, plan, { concurrency });
   if (!force.skipped) {
-    console.log(`test:batch${batch} - ${force.files.length} file(s) with --test-force-exit --test-concurrency=${concurrency}`);
-    const res = spawnSync(force.cmd, force.args, { cwd: force.cwd, stdio: "inherit" });
-    code = code || (res.status ?? 1);
+    console.log(
+      `test:batch${batch} - ${force.files.length} file(s) with --test-force-exit --test-concurrency=${concurrency}: ` +
+        `${force.argvChars} argv chars in ${force.runs.length} run(s), relative paths from the repo root (budget ${force.limit})`,
+    );
+    code = code || spawnRuns(batch, force);
   }
   const safe = safeCommand(batch, plan);
   if (!safe.skipped) {
-    console.log(`test:batch${batch} - ${safe.files.length} file(s) without force exit (they close their own handles)`);
-    const res = spawnSync(safe.cmd, safe.args, { cwd: safe.cwd, stdio: "inherit" });
-    code = code || (res.status ?? 1);
+    console.log(
+      `test:batch${batch} - ${safe.files.length} file(s) without force exit (they close their own handles): ` +
+        `${safe.argvChars} argv chars in ${safe.runs.length} run(s) (budget ${safe.limit})`,
+    );
+    code = code || spawnRuns(batch, safe);
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  console.log(`test:batch${batch} - ${b.count} file(s), ${seconds}s, exit ${code}`);
-  return { batch: Number(batch), count: b.count, seconds: Number(seconds), code };
+  const chars = (force.argvChars || 0) + (safe.argvChars || 0);
+  console.log(`test:batch${batch} - ${b.count} file(s), ${chars} argv chars, ${seconds}s, exit ${code}`);
+  return { batch: Number(batch), count: b.count, argvChars: chars, seconds: Number(seconds), code };
 }
 
 function main(argv) {
@@ -180,7 +225,13 @@ function main(argv) {
 
   if (listOnly) {
     console.log(`test:batches - ${total} test files in ${BATCH_COUNT} batches, in filename order:`);
-    for (const b of plan) console.log(`  batch ${b.batch}: ${b.count} file(s), ${b.first} .. ${b.last}`);
+    for (const b of plan) {
+      const forced = batchCommand(b.batch, plan);
+      const safe = safeCommand(b.batch, plan);
+      const runs = (forced.runs || []).length + (safe.runs || []).length;
+      const chars = (forced.argvChars || 0) + (safe.argvChars || 0);
+      console.log(`  batch ${b.batch}: ${b.count} file(s), ${runs} run(s), ${chars} argv chars, ${b.first} .. ${b.last}`);
+    }
     return 0;
   }
 
