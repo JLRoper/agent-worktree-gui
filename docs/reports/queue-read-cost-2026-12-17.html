@@ -100,6 +100,35 @@ until the answer lands, and the answer lands sooner because there is less to ask
   <code>test/assistant-queue.test.js</code>: green (177 checks over the queue suites when last run).</li>
 </ul>
 
+<h2>Re-measured on the rebased tip</h2>
+<p>Two landings moved under this branch while it waited, so the branch was rebased onto origin/main <code>9173a3b4</code> (3.2.3) and the harness was run
+again on the rebased tree, which carries <b>3.2.4</b>. The table above is the first run, at the cut; this one is the tree this landing ships, on the same
+store snapshot (4 queues, 605 rows, 312 naming a tree), the same two arms and the same probes:</p>
+<table>
+  <tr><th>arm</th><th>tree stats per list read</th><th>cold read</th><th>warm read (min / median of 3)</th><th>profile, head</th></tr>
+  <tr>
+    <td>base <code>9173a3b4</code> (3.2.3)</td>
+    <td class="n bad">458</td>
+    <td class="n">207.9 ms</td>
+    <td class="n">130.1 / 151.4 ms</td>
+    <td class="dim">no profile key</td>
+  </tr>
+  <tr>
+    <td>this tree (3.2.4)</td>
+    <td class="n good">63 cold, 0 warm</td>
+    <td class="n">132.8 ms</td>
+    <td class="n good">108.3 / 126.4 ms</td>
+    <td class="n">71.4 ms, 154 tree hits, 0 stats</td>
+  </tr>
+</table>
+<p>Same shape as the first run: <b>458 stats per read before, 63 on a cold read and 0 inside the TTL after</b>, and the pane still draws rows on the
+first frame. The stat count is the number that does not move with machine load, because the probe counts calls rather than seconds.</p>
+<table>
+  <tr><th>arm</th><th>click to first row painted</th><th>click to the answer landing</th><th>said it was refreshing</th></tr>
+  <tr><td>base <code>9173a3b4</code></td><td class="n">75 ms</td><td class="n">180 ms</td><td class="bad">no - the stale list was silent</td></tr>
+  <tr><td>this tree (3.2.4)</td><td class="n">65 ms</td><td class="n">155 ms</td><td class="good">yes, at 65 ms - the first frame carries the mark</td></tr>
+</table>
+
 <h2>What this does not prove</h2>
 <p>The ten to fifteen seconds the reader reported is <b>not reproduced</b> on this host. On this box a warm stat of these paths costs well under a
 millisecond and the live board's own list read measured 1.59 s cold and 0.43 s warm - so the recording is a count (460-462 stats per read, per
@@ -107,6 +136,6 @@ paint-and-action), and the seconds are that count times whatever a stat costs on
 moved stamp and every twenty seconds multiplied that cost by the number of paints. The measure that would settle the reader's own seconds is the same
 harness run against his board after this lands: <code>npm run measure:queue-read --json out.json</code>.</p>
 
-<p class="foot">Frozen at base <code>43e12607</code> and the working tree of <code>20261217_0417_KEY-741984_queueReadCheap</code>. A later main is a new measurement, not an edit to this page.</p>
+<p class="foot">Frozen at base <code>9173a3b4</code> (3.2.3) and the rebased tip of <code>20261217_0417_KEY-741984_queueReadCheap</code>, which carries <b>3.2.4</b>. The first table was taken before the rebase, at base <code>43e12607</code>, on the same branch; both runs are on this page and each names the base it read. A later main is a new measurement, not an edit to this page.</p>
 </body>
 </html>
