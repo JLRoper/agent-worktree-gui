@@ -43,10 +43,10 @@
 a command run in that tree, and the command is named beside it. The page is frozen at the version it measured.</p>
 
 <div class="cards">
-  <div class="card"><b class="warn">31,352</b><span>the widest set's command line before, in characters: 261 files at an 88-character root</span></div>
-  <div class="card"><b class="bad">1,415</b><span>characters between that line and Windows' 32,767 CreateProcess ceiling</span></div>
-  <div class="card"><b class="bad">32,918</b><span>the same line six root characters deeper; spawnSync refuses it with ENAMETOOLONG and nothing runs</span></div>
-  <div class="card"><b class="ok">8,123</b><span>the same set after: repo-relative arguments, one run</span></div>
+  <div class="card"><b class="warn">31,724</b><span>the widest set's command line before, in characters: 265 files at an 88-character root</span></div>
+  <div class="card"><b class="bad">1,043</b><span>characters between that line and Windows' 32,767 CreateProcess ceiling</span></div>
+  <div class="card"><b class="bad">33,049</b><span>the same line five root characters deeper; spawnSync refuses it with ENAMETOOLONG and nothing runs</span></div>
+  <div class="card"><b class="ok">8,139</b><span>the same set after: repo-relative arguments, one run</span></div>
   <div class="card"><b class="ok">3 runs</b><span>a deliberately tiny 40-character budget, three tests run, exit 0</span></div>
   <div class="card"><b class="ok">11 / 11</b><span>the tool's own tests, including the two this row's acceptance names</span></div>
 </div>
@@ -58,23 +58,25 @@ batch runner had just lost, one tool over. The row's own words: "Its widest set 
 shape that turns into a mystery exit 1 later." Both halves of that sentence were checked here.</p>
 
 <h2>What was measured before the change</h2>
-<p>The widest set this tree has is <code>lib/jobs.js</code>: <b>261</b> test files name or import it
-(<code>node tools/test-module.mjs lib/jobs.js --list</code>). The old tool spawned
-<code>node --test --test-concurrency=8</code> with every one of those files as an absolute path. A probe built the old
-argument list from that set and counted the whole line - the node executable, both flags, every path and one space
-between each:</p>
+<p>The widest set this tree has is <code>tools/panel-testkit.mjs</code>: <b>265</b> test files name or import it
+(<code>node tools/test-module.mjs tools/panel-testkit.mjs --list</code>), checked against the other hubs on the way -
+<code>lib/jobs.js</code> reaches 261, <code>lib/assistant.js</code> 189, <code>public/app.js</code> 153,
+<code>server.js</code> 62. The old tool spawned <code>node --test --test-concurrency=8</code> with every one of those
+files as an absolute path. A probe built the old argument list from that set and counted the whole line - the node
+executable, both flags, every path and one space between each:</p>
 <table>
   <tr><th>root length</th><th>files</th><th>whole command line</th><th>against the 32,767 ceiling</th></tr>
-  <tr><td class="n">88 (this tree)</td><td class="n">261</td><td class="n warn">31,352</td><td>fits, by 1,415 characters</td></tr>
-  <tr><td class="n">94 (six characters deeper)</td><td class="n">261</td><td class="n bad">32,918</td><td class="bad">refused: <code>spawnSync</code> returns ENAMETOOLONG, status null, nothing run</td></tr>
-  <tr><td class="n">88, relative arguments</td><td class="n">261</td><td class="n ok">8,123</td><td>fits with 24,644 to spare, and the root's length is no longer a term</td></tr>
+  <tr><td class="n">88 (this tree)</td><td class="n">265</td><td class="n warn">31,724</td><td>fits, by 1,043 characters</td></tr>
+  <tr><td class="n">93 (five characters deeper)</td><td class="n">265</td><td class="n bad">33,049</td><td class="bad">refused: <code>spawnSync</code> returns ENAMETOOLONG, status null, nothing run</td></tr>
+  <tr><td class="n">88, relative arguments</td><td class="n">265</td><td class="n ok">8,139</td><td>fits with 24,628 to spare, and the root's length is no longer a term</td></tr>
 </table>
-<p>The probe (<code>spawnSync</code> with the 261 absolute paths under a root six characters deeper than this tree)
+<p>The probe (<code>spawnSync</code> with the 265 absolute paths under a root five characters deeper than this tree)
 returned <code>spawnError.code: "ENAMETOOLONG"</code> and <code>status: null</code> - the platform refused the line
-before node started. The ceiling is a property of the whole command line, so it costs 261 characters per extra root
-character for this set: the 1,415-character margin is six characters of directory name. A tree nested one level
+before node started. The ceiling is a property of the whole command line, so it costs 265 characters per extra root
+character for this set: the 1,043-character margin is five characters of directory name. A tree nested one level
 deeper than this one turns the same command into <code>0.0 s, exit 1</code> with no reason on the line, which is the
-shape row 1199 recorded for the batches.</p>
+shape row 1199 recorded for the batches. <code>lib/jobs.js</code>'s 261-file set measured the same way is 31,352
+characters, refused six root characters deeper (32,918).</p>
 
 <h2>The three changes</h2>
 <h3>1. Repo-relative arguments, cwd the repo root</h3>
@@ -88,7 +90,7 @@ command line at all - proved by running the same plan under this tree's root and
 <code>tools/test-runs.mjs</code>'s <code>planRuns</code> (<code>tools/test-runs.mjs:26</code>) - the same rule
 <code>test:changed</code> and the four batches pack with - rather than a second copy of the ceiling
 (<code>tools/test-module.mjs:65</code>). <code>--argv-limit</code> makes the budget an argument, so a split can be
-proved instead of imagined. Relative paths made the packer unnecessary for today's 261 files (one run of 8,123
+proved instead of imagined. Relative paths made the packer unnecessary for today's 265 files (one run of 8,139
 characters); it is kept so that a wider set, a longer test name or a deeper tree cannot put the overrun back.</p>
 
 <h3>3. The number is printed, and a spawn that cannot start says why</h3>
@@ -102,10 +104,10 @@ exit code is the set's: a failing run is not hidden by a later green one.</p>
 <table>
   <tr><th>measure</th><th>before</th><th>after</th><th>how it was read</th></tr>
   <tr><td>a file argument</td><td><code>&lt;the worktree root&gt;\test\assistant-alerts-owners.test.js</code></td><td><code>test/assistant-alerts-owners.test.js</code></td><td>the old argument construction, and the tool's own plan line after the change</td></tr>
-  <tr><td>whole command line</td><td class="n warn">31,352</td><td class="n ok">8,123</td><td>executable, flags and every path - the number the ceiling is measured against</td></tr>
-  <tr><td>characters per file</td><td class="n">120.1</td><td class="n">31.1</td><td>whole line divided by 261</td></tr>
-  <tr><td>runs</td><td class="n">1 (over the ceiling six root characters deeper)</td><td class="n">1 of a 30,000 budget</td><td><code>node tools/test-module.mjs lib/jobs.js --list</code></td></tr>
-  <tr><td>what a deep tree does</td><td class="n bad">ENAMETOOLONG, nothing run</td><td class="n ok">same 8,123 characters at any depth</td><td>the probe above, and <code>moduleCommand</code> under a 400+ character root</td></tr>
+  <tr><td>whole command line</td><td class="n warn">31,724</td><td class="n ok">8,139</td><td>executable, flags and every path - the number the ceiling is measured against</td></tr>
+  <tr><td>characters per file</td><td class="n">119.7</td><td class="n">30.7</td><td>whole line divided by 265</td></tr>
+  <tr><td>runs</td><td class="n">1 (over the ceiling five root characters deeper)</td><td class="n">1 of a 30,000 budget</td><td><code>node tools/test-module.mjs tools/panel-testkit.mjs --list</code></td></tr>
+  <tr><td>what a deep tree does</td><td class="n bad">ENAMETOOLONG, nothing run</td><td class="n ok">same 8,139 characters at any depth</td><td>the probe above, and <code>moduleCommand</code> under a 400+ character root</td></tr>
 </table>
 
 <h2>The proof runs</h2>
@@ -174,8 +176,9 @@ acceptance.</p>
 
 <h2>Reproduce it</h2>
 <pre>cd &lt;the landing's worktree&gt;            # the directory this row was cut into
-node tools/test-module.mjs lib/jobs.js --list              # 261 files, 8,123 argv chars, 1 run
-node tools/test-module.mjs lib/jobs.js --argv-limit 60 --list   # the same set packed to a tiny budget
+node tools/test-module.mjs tools/panel-testkit.mjs --list   # 265 files, 8,139 argv chars, 1 run
+node tools/test-module.mjs lib/jobs.js --list               # 261 files, 8,123 argv chars, 1 run
+node tools/test-module.mjs lib/jobs.js --argv-limit 300 --list   # the same set packed to a tiny budget
 node tools/test-module.mjs tools/test-module.mjs           # its own tests, exit 0
 node --test test/test-module.test.js                       # the 11 tests that pin the halves</pre>
 
