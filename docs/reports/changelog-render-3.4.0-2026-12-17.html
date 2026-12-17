@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The 3.4.0 changelog render was owed a tag, not a render - 2026-12-17 (row 1190)</title>
+<style>
+  body { background:#0f1216; color:#d7dde5; font:14px/1.55 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1080px; }
+  h1 { font-size:21px; margin:0 0 4px; letter-spacing:.01em; }
+  h2 { font-size:15px; margin:30px 0 8px; color:#9fb3c8; text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
+  .lede { color:#9aa7b4; margin:0 0 18px; }
+  .verdict { border-left:3px solid #4d8ff0; background:#151b22; padding:12px 16px; margin:18px 0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13px; }
+  th,td { text-align:left; padding:6px 10px; border-bottom:1px solid #232c36; vertical-align:top; }
+  th { color:#8fa2b5; font-weight:600; }
+  td.n { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code { background:#1a222b; padding:1px 5px; border-radius:4px; font-size:12.5px; color:#cfd8e3; }
+  pre { background:#141a21; border:1px solid #232c36; padding:10px 12px; overflow-x:auto; font-size:12px; line-height:1.45; color:#c9d4e0; }
+  .good { color:#63c58a; } .bad { color:#e2856f; } .dim { color:#8b98a6; }
+  ul { margin:6px 0 6px 20px; } li { margin:3px 0; }
+  .foot { margin-top:30px; color:#78848f; font-size:12px; border-top:1px solid #232c36; padding-top:12px; }
+</style>
+</head>
+<body>
+<h1>The 3.4.0 changelog render was owed a tag, not a render</h1>
+<p class="lede">Row 1190, measured 2026-12-17 on <code>origin/main</code> at <code>d00ac941</code>, version <code>3.5.3</code>.
+The brief: PR #1307 merged at <code>8deaa2bc</code>, but <code>npm run land:pr -- 1307</code> refused to report it finished
+because the merged tree was not the branch tip, and the only difference was <code>CHANGELOG.md</code>. Regenerate the file with
+the tool that owns it, land it as its own PR, and quote the before/after release count.</p>
+
+<div class="verdict">
+  <b>The file was not the blocker; one tag was.</b> The local <code>v3.4.0</code> tag named <code>f687fd92</code>, the bump
+  commit the rebase merge re-created as <code>82339969</code>, and no branch held it. <code>tools/changelog.mjs --check</code>
+  refused to render at all while that was true, and <code>land:pr</code>'s tree proof stopped the 3.4.0 landing before its tag move
+  and render, which is why main carried 1126 releases and a <code>3.4.0</code> package.json. The repair was
+  <code>node tools/version.mjs tag --ref origin/main --force</code> (11:45:13, <code>v3.4.0</code> moved to
+  <code>82339969</code>) and a push, after which every landing's own last step rendered: 1128 at 3.4.2, 1129 at 3.5.0, 1130 at
+  3.5.1, 1131 at 3.5.2, 1132 at 3.5.3. At today's tip this tree's render is <b>byte-identical</b> to the committed file
+  (1132 kept, 0 rendered, the same blob <code>57b93e38</code>), so there is no <code>CHANGELOG.md</code> byte left to land.
+  <b>Before/after release count: 1126 to 1132.</b> Nothing in <code>CHANGELOG.md</code> was edited by hand.
+</div>
+
+<h2>1. What the row said, and what the tree showed</h2>
+<p>Each row is the file's own header line, read from that revision with <code>git show &lt;rev&gt;:CHANGELOG.md</code>, not a
+quoted note. The row was cut at 11:12; <code>8deaa2bc</code> is PR #1307's merge commit, 11:07:13.</p>
+<table>
+  <tr><th>revision</th><th>what it is</th><th>package.json</th><th>CHANGELOG header says</th><th>releases</th></tr>
+  <tr><td class="n"><code>1526636</code></td><td>PR #1307's branch tip</td><td class="n">3.4.0</td><td>v0.1.0 .. v3.3.0</td><td class="n">1125</td></tr>
+  <tr><td class="n"><code>8deaa2bc</code></td><td>PR #1307 merged (row cut)</td><td class="n">3.4.0</td><td>v0.1.0 .. v3.3.2</td><td class="n">1126</td></tr>
+  <tr><td class="n">(uncommitted)</td><td>this tree's render at <code>8deaa2bc</code>, after the tag move</td><td class="n">3.4.0</td><td>v0.1.0 .. v3.4.0</td><td class="n">1127</td></tr>
+  <tr><td class="n"><code>99100828</code></td><td>PR #1305's landing (3.4.2)</td><td class="n">3.4.2</td><td>v0.1.0 .. v3.4.2</td><td class="n">1128</td></tr>
+  <tr><td class="n"><code>4f260967</code></td><td>PR #1309's landing (3.5.0)</td><td class="n">3.5.0</td><td>v0.1.0 .. v3.5.0</td><td class="n">1129</td></tr>
+  <tr><td class="n"><code>f843a59e</code></td><td>the 3.5.1 landing</td><td class="n">3.5.1</td><td>v0.1.0 .. v3.5.1</td><td class="n">1130</td></tr>
+  <tr><td class="n"><code>16feb91f</code></td><td>row 1187's landing (3.5.2)</td><td class="n">3.5.2</td><td>v0.1.0 .. v3.5.2</td><td class="n">1131</td></tr>
+  <tr><td class="n"><code>d00ac941</code></td><td>row 1186's landing (3.5.3), measured tip</td><td class="n">3.5.3</td><td>v0.1.0 .. v3.5.3</td><td class="n">1132</td></tr>
+</table>
+<p>The brief's "21 lines, 2 insertions, 19 deletions" is exact, and its reading is the opposite of what a stale branch suggests:
+the branch's copy was <b>older</b> than main's, not newer. <code>git diff 1526636 8deaa2bc -- CHANGELOG.md</code> is 19
+insertions and 2 deletions, and the deleted lines are the branch's 1125-release header being replaced by main's 1126-release one.
+Merging the branch's copy back would have moved the file <i>backwards</i> - which is why the row says regenerate rather than
+merge.</p>
+
+<h2>2. The refusal, and the tag it named</h2>
+<p>On this tree, cut at <code>8deaa2bc</code>, the check refused before writing anything. The sentence is the tool's own:</p>
+<pre>changelog: refused - 1 version tag names a commit main never carried, so the section would link a sha no reader
+of main can open: v3.4.0 at f687fd92fa (no branch holds it). Re-point each tag at the commit main carries, or
+delete it and name the branch that held it. Nothing was rendered.</pre>
+<p>The rule it enforces is <code>tools/changelog.mjs:23-29</code>: a render writes one section per release, each naming the commit
+that first declared the number, and a section whose tag points at a commit main never carried would link a sha no reader of main
+can open. The fossil's history:</p>
+<ul>
+  <li><code>f687fd92</code> is the pre-merge <code>chore: 3.4.0 - the version this landing carries</code> commit of branch
+      <code>20261217_0954_KEY-741984_deliverablesOpen</code>. The rebase merge re-created it on main as <code>82339969</code>,
+      same subject, and left the tag on the branch's copy.</li>
+  <li><code>git branch -a --contains f687fd92</code> printed nothing - no local branch, no remote branch. That is the
+      "no branch holds it" in the refusal: a fossil of a rewritten history, not a claim somebody could still land.</li>
+  <li>The anchor the tool wants is the declaring commit, never the ref's tip (<code>tools/version.mjs:44-52</code>), and
+      <code>82339969</code> is the commit on main whose patch first writes <code>"version": "3.4.0"</code>.</li>
+</ul>
+<p>The repair, run from this tree (11:45:13), with the tool that owns the anchor:</p>
+<pre>version tag: v3.4.0 (annotated) at 8233996985 - moved from f687fd92fa - the commit that first declared 3.4.0,
+not origin/main's tip 8deaa2bc</pre>
+<p>and pushed, because a local-only tag leaves the release line just as unreadable for everyone else:</p>
+<pre>$ git push origin refs/tags/v3.4.0
+ * [new tag]  v3.4.0 -&gt; v3.4.0
+$ git ls-remote --tags origin refs/tags/v3.4.0*
+c2c154495ff130ed09035f6a4fc425c0584ed7c3  refs/tags/v3.4.0
+8233996985e97e0aa26aa394f2ecaa41696f3487  refs/tags/v3.4.0^{}</pre>
+<p><code>npm run verify:version-tags</code>, run after the push against main <code>f843a59e</code>, no longer lists
+<code>v3.4.0</code>: "1129 version bumps in package.json's history (v0.1.0 .. v3.5.0), 1118 tagged and annotated at the commit that
+first declared them as origin publishes them". It still fails on 11 pre-existing findings (7 unpinned, 4 stale pins) from older
+lines - <code>v1.185.0</code>, <code>v1.186.1</code>, <code>v1.188.0</code>, <code>v1.189.0</code>, <code>v1.202.21</code>,
+<code>v2.22.3</code>, <code>v3.2.1</code> and four pins whose finding moved - all named in that run's output and none of them
+3.4.0's. They are out of this row's scope; this row fixed the anchor it was blocked on.</p>
+
+<h2>3. The render this tree owns</h2>
+<p>At <code>8deaa2bc</code>, with the tag repaired, the render ran and the check passed - 1127 releases, the v3.4.0 section
+added, its three links all ancestors of main:</p>
+<pre>changelog: wrote CHANGELOG.md - 1127 releases (1126 kept, 1 rendered), 3887 commits, 991953 chars, links from origin
+changelog: CHANGELOG.md is current - 1127 releases        ($? = 0)</pre>
+<p>That file was <b>not</b> committed or landed, and should not be: a render names the shas of the tip it was made at, and main
+moved while the row ran (<code>docs/versioning.md:131-136</code> - a branch render names commits a rebase merge re-creates). It was
+discarded with <code>git checkout -- CHANGELOG.md</code>, and the tips that followed rendered themselves:</p>
+<pre>PR #1305 landing, 3.4.2:  changelog: wrote CHANGELOG.md - 1128 releases [...]     (99100828)
+PR #1309 landing, 3.5.0:  changelog: wrote CHANGELOG.md - 1129 releases [...]     (4f260967)
+row 1187 landing, 3.5.2:  changelog: wrote CHANGELOG.md - 1131 releases [...]     (16feb91f)
+row 1186 landing, 3.5.3:  changelog: wrote CHANGELOG.md - 1132 releases [...]     (d00ac941)</pre>
+<p>At the measured tip there is nothing left to write. The render keeps all 1132 sections, and the blob it would write is the
+blob main carries:</p>
+<pre>$ npm run changelog
+changelog: wrote CHANGELOG.md - 1132 releases (1132 kept, 0 rendered), 3902 commits, 995945 chars, links from origin
+$ npm run changelog:check
+changelog: CHANGELOG.md is current - 1132 releases        ($? = 0)
+$ git hash-object CHANGELOG.md        # 57b93e38ec43ede405d97babe53d9ec013c85d1e
+$ git rev-parse HEAD:CHANGELOG.md     # 57b93e38ec43ede405d97babe53d9ec013c85d1e</pre>
+<p>The landing that refused at the turn's start now reads done, in its own words:</p>
+<pre>$ node tools/land-pr.mjs 1307 --check
+land-pr: PR #1307 reads MERGED at 8deaa2b, mergeable UNKNOWN, mergeStateStatus UNKNOWN
+land-pr: the branch's number 3.4.0 is already on origin/main - the landing spent it, so there is nothing to move
+land-pr: the changelog is current - 1132 releases
+land-pr: done - PR #1307 is MERGED at 8deaa2b, the checkout carries it and the changelog is current; nothing is left to land</pre>
+<p class="dim">The run's second line, "primary checkout ... on main, 0 ahead and 0 behind origin/main", is elided to its
+verdict: the machine path it printed is the one thing this page will not carry, because the push gate refuses a new absolute
+path.</p>
+
+<h2>4. The tag list, as the render sees it</h2>
+<p>The acceptance asks that every release from 3.3.0 to the current version appear once, newest first, and that a disagreement
+with the tag list be named rather than hand-edited. This is the list, read from <code>git ls-remote --tags origin</code> and from
+the file's own headers:</p>
+<table>
+  <tr><th>release</th><th>tag on origin</th><th>section in CHANGELOG</th><th>note</th></tr>
+  <tr><td class="n">3.3.0</td><td class="good">yes</td><td class="good">line 128</td><td></td></tr>
+  <tr><td class="n">3.3.1</td><td class="bad">no</td><td class="bad">no</td><td>tag deleted from origin while this row ran: origin carried <code>19317a0e -&gt; 4de9f97a</code> at 11:14 and neither ref at 11:31. <code>4de9f97a</code>'s package.json reads 3.3.1, but no commit main carries writes 3.3.1 - main goes 3.3.0 to 3.3.2 - so a section would name a release main never made.</td></tr>
+  <tr><td class="n">3.3.2</td><td class="good">yes</td><td class="good">line 111</td><td></td></tr>
+  <tr><td class="n">3.4.0</td><td class="good">yes</td><td class="good">line 95</td><td>pushed by this row (<code>c2c15449 -&gt; 82339969</code>); before it, the tag was local-only and pointed at <code>f687fd92</code>.</td></tr>
+  <tr><td class="n">3.4.1</td><td class="bad">no</td><td class="bad">no</td><td>never used: main goes 3.4.0 to 3.4.2 in one landing.</td></tr>
+  <tr><td class="n">3.4.2</td><td class="good">yes</td><td class="good">line 79</td><td></td></tr>
+  <tr><td class="n">3.5.0</td><td class="good">yes</td><td class="good">line 63</td><td></td></tr>
+  <tr><td class="n">3.5.1</td><td class="good">yes</td><td class="good">line 47</td><td></td></tr>
+  <tr><td class="n">3.5.2</td><td class="good">yes</td><td class="good">line 34</td><td></td></tr>
+  <tr><td class="n">3.5.3</td><td class="good">yes</td><td class="good">line 18</td><td>measured tip, <code>d00ac941</code>.</td></tr>
+</table>
+<p>Parsed over the whole file: 1132 <code>## v</code> headers, no version twice, and strictly newest first. The two numbers with
+no section are the two with no tag a reader can open, and neither was hand-written in.</p>
+
+<h2>5. What this row changes, and what it does not</h2>
+<ul>
+  <li><b>Changes:</b> <code>v3.4.0</code> on origin, re-pointed at the commit main carries; this page.</li>
+  <li><b>Does not:</b> touch a byte of <code>CHANGELOG.md</code> (the render is identical), merge the branch's stale copy back,
+      edit a section by hand, or repair the 11 pre-existing tag findings.</li>
+  <li><b>Named for a separate row:</b> <code>tools/land-pr.mjs:1054-1075</code> stops a landing at its tree proof when the merge
+      drops a branch's <code>CHANGELOG.md</code>, and the tag move and the render come after that proof - so the merge at
+      <code>8deaa2bc</code> landed with neither. A tree proof that stopped after moving the tag would have left main current
+      one landing earlier, and the tag would never have been the blocker.</li>
+</ul>
+
+<div class="foot">
+Row 1190 on agent-worktree-gui. Measured 2026-12-17 at 12:15 EST on origin/main <code>d00ac941</code>, version 3.5.3.
+Commands: <code>npm run changelog</code>, <code>npm run changelog:check</code>, <code>node tools/version.mjs tag --ref
+origin/main --force</code>, <code>git push origin refs/tags/v3.4.0</code>, <code>node tools/land-pr.mjs 1307 --check</code>,
+<code>npm run verify:version-tags</code>. Frozen at this tip: a later main is a new reading, not an edit to this one.
+</div>
+</body>
+</html>
