@@ -170,6 +170,8 @@
     "verify:assistant-queue-ui": "node tools/verify-assistant-queue-ui.mjs",
     "verify:two-thread-row": "node tools/verify-two-thread-row.mjs",
     "verify:assistant-queue-window": "node tools/verify-assistant-queue-window.mjs",
+    "verify:queue-read-cheap": "node tools/verify-queue-read-cheap.mjs",
+    "measure:queue-read": "node tools/measure-queue-read.mjs",
     "verify:assistant-queue-open-cards": "node tools/verify-assistant-queue-open-cards.mjs",
     "verify:approvals-dock": "node tools/verify-approvals-dock.mjs",
     "verify:rw-review-compact": "node tools/verify-rw-review-compact.mjs",

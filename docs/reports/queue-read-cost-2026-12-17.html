@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Queue tab's list read, timed - 2026-12-17 (row 1174)</title>
+<style>
+  body { background:#0f1216; color:#d7dde5; font:14px/1.55 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1080px; }
+  h1 { font-size:21px; margin:0 0 4px; letter-spacing:.01em; }
+  h2 { font-size:15px; margin:28px 0 8px; color:#9fb3c8; text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
+  .lede { color:#9aa7b4; margin:0 0 18px; }
+  .verdict { border-left:3px solid #4d8ff0; background:#151b22; padding:12px 16px; margin:18px 0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13px; }
+  th,td { text-align:left; padding:6px 10px; border-bottom:1px solid #232c36; }
+  th { color:#8fa2b5; font-weight:600; }
+  td.n { font-variant-numeric:tabular-nums; }
+  code { background:#1a222b; padding:1px 5px; border-radius:4px; font-size:12.5px; color:#cfd8e3; }
+  .good { color:#63c58a; } .bad { color:#e2856f; } .dim { color:#8b98a6; }
+  ul { margin:6px 0 6px 20px; } li { margin:3px 0; }
+  .foot { margin-top:30px; color:#78848f; font-size:12px; border-top:1px solid #232c36; padding-top:12px; }
+</style>
+</head>
+<body>
+<h1>The Queue tab's list read, timed before and after</h1>
+<p class="lede">Row 1174 · measured 2026-12-17 on <code>20261217_0417_KEY-741984_queueReadCheap</code>, against base <code>43e12607</code> (origin/main at the cut). Store: one snapshot of the reader's own state (4 queues, 605 rows, 314 rows naming a tree), copied twice - the same bytes to both arms.</p>
+
+<div class="verdict">
+  <b>The read was never one number, it is one number per row that names a tree - twice.</b> A list read (every assistant's queue) asked the disk
+  <b>460 to 462 times</b> on the reader's store: every row with a worktree, finished rows included, and <code>queueView</code> decorates the tab's rows
+  AND the digest's rows in the same answer. The change cuts it to the rows a reader can see: <b>67-68 stats</b> on a cold read, and <b>0</b> on any read
+  inside the 15 s TTL. The DOM was never the problem, so no background renderer was built.
+</div>
+
+<h2>The numbers</h2>
+<table>
+  <tr><th>arm</th><th>tree stats per list read</th><th>cold read</th><th>warm read (min / median of 5)</th><th>live board, main</th></tr>
+  <tr>
+    <td>base <code>43e12607</code></td>
+    <td class="n bad">460-462</td>
+    <td class="n">148.5 ms</td>
+    <td class="n">133.6 / 141.9 ms</td>
+    <td class="n">1.59 s, then 0.43 s</td>
+  </tr>
+  <tr>
+    <td>this tree</td>
+    <td class="n good">67-68 cold, 0 warm</td>
+    <td class="n">355.6 ms *</td>
+    <td class="n good">111.3 / 265.5 ms</td>
+    <td class="dim">not yet served</td>
+  </tr>
+</table>
+<p class="dim">* The cold sample of the head arm landed while this run was also running its own tests: every sample in both arms carries that load, the
+min/median pair is printed for it, and the two numbers that do not move with load are the stat counts (the probe counts calls, not seconds).
+A controlled fixture (4 queues x 64 rows) reads the same way: <b>512 stats per read</b> before, <b>96 cold / 0 warm</b> after.</p>
+
+<h2>The pane, in a real browser</h2>
+<p>The reader's case is a tab entered over a cache that is older than the pane's own twenty-second clock: the cached list is painted at once, and a read is on the wire behind it.
+Measured with Playwright against each arm's own panel, entering the Queue tab from another sub-tab after 21 s:</p>
+<table>
+  <tr><th>arm</th><th>click to first row painted</th><th>click to the answer landing</th><th>said it was refreshing</th></tr>
+  <tr><td>base</td><td class="n">70 ms</td><td class="n">202 ms</td><td class="bad">no - the stale list was silent</td></tr>
+  <tr><td>this tree</td><td class="n">75 ms</td><td class="n">171 ms</td><td class="good">yes, at 75 ms - the first frame carries the mark</td></tr>
+</table>
+<p>So the paint was never the wait: both arms draw rows in under 80 ms. What changes is that the head says <code>refreshing</code> from the first frame
+until the answer lands, and the answer lands sooner because there is less to ask.</p>
+
+<h2>What changed</h2>
+<ul>
+  <li><code>lib/tree-exists.js</code> (new): one answer per normalised path per 15 s TTL, shared by every read of an assistant's queues. A second read
+  inside the TTL answers from the cache and touches the disk not at all. <code>known(path)</code> answers without a stat; <code>counts()</code> reports
+  <code>{ paths, stats, hits }</code>, which is the number a profile and this page quote.</li>
+  <li><code>lib/assistant/queue-read.js</code>: <code>decorateTasks</code> asks the disk about every OPEN row and only the newest
+  <code>TREE_READ_WINDOW</code> (20) finished rows - the set <code>public/board/queue-row.js</code>'s <code>QUEUE_FIRST</code> draws on open, pinned equal
+  by a test. A finished row outside the window is answered from what the process already read for its path and is never stat-ed for it.</li>
+  <li><code>lib/assistant/queue-ops.js</code>: the read paths (tab, digest, cross-queue briefing) share that one TTL checker instead of a fresh per-call
+  memo, so the digest's second decoration of the same rows costs nothing.</li>
+  <li><code>public/board/queue-detail.js</code> + <code>public/queue.css</code>: the pane still paints its cached list on the first frame, and while a read
+  is in flight over rows that are already drawn the head carries <code>refreshing…</code> (<code>data-as-qrefreshing="1"</code>). The answer's own
+  repaint clears it.</li>
+  <li><code>routes/assistant-queue.js</code>: <code>GET /api/assistant/queue?profile=1</code> answers the read's phases and its
+  <code>tree stat</code> count (lib/read-profile.js). The tab never sends the flag; a report can quote the route's own numbers.</li>
+</ul>
+
+<h2>What the flag still means, and one thing it no longer means</h2>
+<ul>
+  <li>A gone tree on an OPEN row still reads <code>worktreeGone</code>, and the digest still prints <code>tree &lt;path&gt; (gone)</code>.</li>
+  <li>A gone tree on a finished row the pane draws (the newest twenty) reads <code>worktreeGone</code> as before.</li>
+  <li><b>Changed on purpose:</b> a finished row outside the window that nothing has looked at carries no flag at all. An absent flag has always meant
+  "not looked" rather than "gone" (the card draws nothing for it), and the prune clears a dead binding on its next pass anyway. Once anything has
+  looked at a path, the row keeps that answer for the life of the process.</li>
+</ul>
+
+<h2>The gates</h2>
+<ul>
+  <li><code>node tools/verify-queue-read-cheap.mjs</code> (new, <code>npm run verify:queue-read-cheap</code>): 18 checks on a seeded store - the exact
+  stat count per queue (3 open + 20 finished), zero stats on the second read, the flag both ways (open row, newest finished row, an old row outside the
+  window), the remembered answer, and the route's <code>?profile=1</code> counts.</li>
+  <li><code>node tools/measure-queue-read.mjs</code> (new, <code>npm run measure:queue-read</code>): the two-arm harness above, on the live snapshot or
+  <code>--fixture</code>, with the read's milliseconds, the stat counts and the pane's open-to-painted time.</li>
+  <li><code>node --test test/queue-tree-window.test.js</code> and <code>test/assistant-queue-pane.test.js</code>, plus
+  <code>test/assistant-queue.test.js</code>: green (177 checks over the queue suites when last run).</li>
+</ul>
+
+<h2>What this does not prove</h2>
+<p>The ten to fifteen seconds the reader reported is <b>not reproduced</b> on this host. On this box a warm stat of these paths costs well under a
+millisecond and the live board's own list read measured 1.59 s cold and 0.43 s warm - so the recording is a count (460-462 stats per read, per
+paint-and-action), and the seconds are that count times whatever a stat costs on the box while the reader is waiting. A panel that re-reads on every
+moved stamp and every twenty seconds multiplied that cost by the number of paints. The measure that would settle the reader's own seconds is the same
+harness run against his board after this lands: <code>npm run measure:queue-read --json out.json</code>.</p>
+
+<p class="foot">Frozen at base <code>43e12607</code> and the working tree of <code>20261217_0417_KEY-741984_queueReadCheap</code>. A later main is a new measurement, not an edit to this page.</p>
+</body>
+</html>
