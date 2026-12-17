@@ -45,7 +45,9 @@ const opt = (name, dflt = null) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
 };
 const TREE = path.resolve(opt("--root", path.join(HERE, "..")));
-const LIVE_STATE = opt("--live-state", "C:/Users/roper/.wag");
+// The reader's own state folder, named RELATIVELY: a drive-letter path belongs to one machine (tools/absolute-paths.mjs
+// refuses one in a tracked line), and `--live-state` is there for a box that keeps it somewhere else.
+const LIVE_STATE = opt("--live-state", path.join(os.homedir(), ".wag"));
 const SAMPLES = Math.max(1, Number(opt("--samples", 3)) || 3);
 const KEEP = argv.includes("--keep");
 const FIXTURE = argv.includes("--fixture");
