@@ -48,6 +48,24 @@ test("a hold is written to disk before anything else, with its words and its fil
   }
 });
 
+// The page now NAMES its record as it makes the queue entry (public/board/replies.js `heldRecordId`) and sends that id
+// with the add. The store has to keep the name it is given, or the entry can never be matched to its record before the
+// answer lands - and a record the panel settles in that window stayed drawn as queued for ever.
+test("the id the page names is the record's id, and a retry of that add is the same record", () => {
+  const { file, dir } = tmpFile();
+  try {
+    const store = fresh(file);
+    const { reply, added } = store.add({ id: "p12ab34cd56e", thread: "wtgui-a", text: "held from birth" });
+    assert.equal(added, true);
+    assert.equal(reply.id, "p12ab34cd56e", "the page's own name is kept exactly");
+    const retried = store.add({ id: "p12ab34cd56e", thread: "wtgui-a", text: "held from birth" });
+    assert.equal(retried.added, false, "a retried POST is the same record, never a second one");
+    assert.equal(store.view().replies.length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the same id is one record: a retried POST cannot queue the message twice", () => {
   const { file, dir } = tmpFile();
   try {

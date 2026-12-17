@@ -302,8 +302,10 @@ function connect({ waitForSnapshot = false } = {}) {
       state.awaitingStreamSnapshot = false;
       // The panel's held replies, read once the page has a snapshot: a hold written by a tab that is gone (or by the
       // panel before this one loaded) belongs back on its card, and a hold the panel settled while this tab was away
-      // must not be offered again. Idempotent, and a no-op after the first answer.
-      if (typeof loadHeldReplies === "function") void loadHeldReplies();
+      // must not be offered again. EVERY snapshot asks again (not just the first): a snapshot is sent on each connect,
+      // and a panel that bounced under an open page repairs a claimed record to `sent` with no broadcast of its own, so
+      // the first read's list is the one that would keep a sent reply drawn as queued. Idempotent by construction.
+      if (typeof loadHeldReplies === "function") void loadHeldReplies({ fresh: true });
       finishInitial(true);
     };
     const offThread = raw.length > 512 * 1024 ? parseSnapshotOffThread(raw) : null;

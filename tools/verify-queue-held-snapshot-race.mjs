@@ -213,7 +213,10 @@ async function browserPhase(pw) {
             return json({ ok: true, changed: true, reply: { id: body.id, state: "cancelled" } });
           }
           probe.posts.push({ url: u, body });
-          const id = `probe-held-${probe.posts.length}`;
+          // The store keeps the id the page NAMED on the add (it is idempotent by id), so the answer echoes it. The
+          // numbered fallback is only for a page that sends none: a stub that invented a different id would be reading
+          // a record the page never made, and the pair it used to produce for one press came from exactly that.
+          const id = body.id || `probe-held-${probe.posts.length}`;
           return new Promise((resolve) => {
             probe.answers.push(() =>
               resolve(json({ ok: true, added: true, reply: { id, thread: body.thread, text: body.text, at: body.at, state: "held" } })),
@@ -256,6 +259,15 @@ async function browserPhase(pw) {
         document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`)?.remove();
         for (const t of turns) state.jobs.set(t.id, job(t));
         renderJobs();
+        // THE UNATTACHED-AGENTS CARD IS DRAWN MINIMIZED when no project is open under it (`section.project.fixed-collapsed`,
+        // public/settings.js applyFixedCollapse), and a minimized section hides `.jobs` - so the reply box exists with a
+        // 0x0 box and no keystroke can reach it. Open it through the page's own control, the one the head's click calls,
+        // so the check types into the card a reader would see.
+        const section = document.querySelector("section.project.fixed-collapsed");
+        if (section && section.id && typeof applyFixedCollapse === "function") {
+          if (state.collapsedFixed && state.collapsedFixed.delete) state.collapsedFixed.delete(section.id);
+          applyFixedCollapse(section.id);
+        }
         const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
         if (box) box.focus();
         return Boolean(box);
@@ -265,7 +277,7 @@ async function browserPhase(pw) {
         const card = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
         const note = card?.querySelector("[data-queue-wait]");
         return {
-          queue: [...(state.replyQueue.get(thread) || [])].map((q) => ({ text: q.text, at: q.at, heldId: q.heldId || null })),
+          queue: [...(state.replyQueue.get(thread) || [])].map((q) => ({ text: q.text, at: q.at, heldId: q.heldId || null, recordId: q.recordId || null })),
           ghosts: [...(card?.querySelectorAll(".ghost-turn") || [])].map((g) => g.innerText.replace(/\s+/g, " ").trim()),
           ages: [...(card?.querySelectorAll(".queue-ago") || [])].map((a) => a.textContent.trim()),
           note: note ? { text: note.textContent.trim(), hidden: Boolean(note.hidden) } : null,
@@ -277,7 +289,10 @@ async function browserPhase(pw) {
       probe.heldRecord = (text) => {
         const entry = (state.replyQueue.get(thread) || []).find((e) => e && e.text === text);
         if (!entry) return null;
-        return { id: `probe-held-${probe.posts.filter((p) => String(p.body?.action || "add") === "add").length}`, thread, text: entry.text, at: entry.at, state: "held", attachments: [] };
+        // The panel's view of the press: the id the add carried (or the one it would have made), the words, the page's
+        // own `at`.
+        const mine = probe.posts.filter((p) => String(p.body?.action || "add") === "add").filter((p) => p.body.text === text).pop();
+        return { id: mine?.body?.id || `probe-held-${probe.posts.filter((p) => String(p.body?.action || "add") === "add").length}`, thread, text: entry.text, at: entry.at, state: "held", attachments: [] };
       };
       probe.emitHeld = (record) => {
         const data = JSON.stringify({ type: "held-replies", held: { replies: record ? [record] : [], counts: { held: record ? 1 : 0, sending: 0 } } });
@@ -353,7 +368,9 @@ async function browserPhase(pw) {
   check("(a) one Enter is ONE chip", afterView.ghosts.length, 1);
   check("(a) and the card counts one", afterView.note ? afterView.note.text : null, "1 queued");
   check("(a) which is one queued entry", afterView.queue.map((q) => q.text), [FIRST]);
-  check("(a) one record, one id on the entry", afterView.queue.map((q) => q.heldId), [record.id]);
+  // The press NAMED this record as it made the entry (public/board/replies.js heldRecordId), so the id is the entry's
+  // from birth; `heldId` is the panel's own answer, which lands in (b).
+  check("(a) one record, one id on the entry", afterView.queue.map((q) => q.heldId || q.recordId), [record.id]);
 
   // ================= (b) the answer lands afterwards ==============================================
   console.log("\n== the POST's answer lands afterwards ==");
