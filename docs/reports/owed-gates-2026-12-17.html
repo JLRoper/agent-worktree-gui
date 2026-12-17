@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The owed gates on a quiet box: row chips, the changed suite, the full suite and the deliverables gate at main 076cb74b (row 1178)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 28px 64px; background: #0f141a; color: #d8dee6;
+         font: 15px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; line-height: 1.3; margin: 0 0 6px; color: #f2f5f8; }
+  h2 { font-size: 16px; margin: 34px 0 8px; color: #9fd0ff; border-bottom: 1px solid #243140; padding-bottom: 5px; }
+  p, li { color: #c6cfda; }
+  .sub { color: #8d99a8; margin: 0 0 22px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { border: 1px solid #26323f; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #172029; color: #b9c6d4; font-weight: 600; }
+  code { color: #e7d9a8; }
+  pre { background: #121a22; border: 1px solid #25313d; border-left: 3px solid #4a6a86;
+        padding: 10px 12px; overflow-x: auto; font-size: 12.5px; color: #c9d4e0; }
+  .red { color: #ff8b84; } .green { color: #7ddc8b; } .warn { color: #e9c46a; }
+  footer { margin-top: 40px; color: #7d8896; font-size: 12.5px; border-top: 1px solid #243140; padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The owed gates, run to completion on a quiet box</h1>
+<p class="sub">Queue row 1178. Measured at the landed tip of <code>origin/main</code>,
+<code>076cb74b</code> (package version 3.5.9), in the turnover tree
+<code>20261217_1510_KEY-741984_owedGates2</code>, on 2026-12-17 between 20:00Z and 21:05Z. Host: 16 logical cores.
+
+<h2>1. Making the box quiet, and saying what was cleared</h2>
+<p>Before any gate ran, <code>node tools/reap-test-panels.mjs</code> was run. It reaped three live sandbox panels that
+a killed test run had left behind, all of them children of the interrupted tree
+<code>20261217_1418_KEY-741984_owedGates</code>, and removed 16 dead sandbox directories:</p>
+<pre>reap-test-panels: 16 dead sandbox dir(s) removed (16); 3 live sandbox panel(s) reaped (3);</pre>
+<p>The three were supervisor plus server pairs still listening on ports 50778, 61702 and 63167, each carrying about
+48 s of CPU, started at 14:29 to 14:31Z. <code>node</code>'s own <code>os.loadavg()</code> read 0.00 after the reap and
+nothing else ran a suite while these gates did.</p>
+
+<h2>2. The four gates, with exit codes and counts</h2>
+<table>
+<tr><th>gate</th><th>exit</th><th>what it answered</th><th>wall</th><th>verdict</th></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="green">0</td><td>163 checks, 0 failed</td><td>49 s</td><td class="green">green</td></tr>
+<tr><td><code>npm run verify:deliverables-ui</code></td><td class="red">1</td><td>131 of 133 checks, two red, run 1 of 4</td><td>28 s</td><td class="red">red (run 1): flaky, three later runs green</td></tr>
+<tr><td><code>npm run verify:deliverables-ui</code></td><td class="green">0</td><td>133 of 133 checks, runs 2, 3 and 4</td><td>28 s each</td><td class="warn">green after a red, so not proven stable</td></tr>
+<tr><td><code>npm run test:changed</code></td><td class="green">0</td><td>no diff against origin/main at the tip: 0 files selected</td><td>&lt; 2 s</td><td class="warn">green but empty: a sentence, not a pass</td></tr>
+<tr><td><code>npm run test:full</code></td><td class="red">1</td><td>tests 5786, pass 5770, fail 11, skipped 5, cancelled 0</td><td>31 m 14 s</td><td class="red">red: 11 named checks, below</td></tr>
+</table>
+
+<h3>verify:deliverables-ui is not fine</h3>
+<p>Four runs were made on the same tree, minutes apart, nothing else running. The first answered
+<span class="red">FAILED 131/133 checks passed</span> and exited 1; the next three answered
+<span class="green">OK 133/133 checks passed</span> and exited 0. The two names from the red run were not captured:
+that run's output was kept only as its last 25 lines, and the tool writes no log of its own. So this gate is a
+flake that was seen once in four runs and did not reproduce, not a pass: row 1166's wait raise from 2.5 s to 8 s is
+still unproven as a fix, and the flake is unpinned. That is stated here rather than called green, and it is the one
+thing this pass did not settle.
+
+<h3>test:changed had nothing to select, and that is the honest reading of it</h3>
+<p>This tree sat exactly on the tip, so the set was empty:</p>
+<pre>test:changed - no diff against origin/main; nothing to run.</pre>
+<p>It exits 0, but an empty set proves only that the command starts and finishes; it does not exercise a test. The
+385 files other rows measured came from those trees' own diffs. The verification weight for this row is carried by
+<code>test:full</code>, which selected every test file.</p>
+
+<h2>3. The full suite: 5786 tests, 11 red, 5770 pass</h2>
+<pre>START 2026-12-17T20:18:15Z
+ℹ tests 5786   ℹ suites 1   ℹ pass 5770   ℹ fail 11   ℹ cancelled 0   ℹ skipped 5   ℹ duration 31 m 14 s
+TESTFULL_EXIT=1
+END 2026-12-17T20:49:41Z</pre>
+<p>This is the first run of this suite in this row's history to reach the end: every earlier attempt was cancelled
+at its cap (10 m, 14 m, 20 m 27 s) with no summary. It fits now, at 31 minutes, with
+<code>--test-concurrency=4</code> and the batch packing that landed in 3.5.8.</p>
+
+<h2>4. Each red, named, and where it came from</h2>
+<p>Every one of these is <b>new tonight</b>, not pre-existing on main. The evidence for that sentence is the same for
+all eleven: each failing file was run against a clean export of <code>24bdf52f</code> (version 2.30.6, the last
+commit before tonight's first landing), by <code>git archive</code> into a scratch directory, and passed there
+every test. Each file also fails when run alone at the tip, so none of them is a load artifact of the suite.</p>
+<table>
+<tr><th>#</th><th>failing check</th><th>file:line</th><th>first red at</th></tr>
+<tr><td>1</td><td>a file outside every project opens now: the reader's own report, and the old escape</td><td>test/clarify-relative-base.test.js:187</td><td>b97e009f (row 1166)</td></tr>
+<tr><td>2</td><td>a 200 {open:'handler'} says what it opened and with which opener - and claims no window</td><td>test/deliverables-ui.test.js:129</td><td>b97e009f (row 1166)</td></tr>
+<tr><td>3</td><td>a 200 {open:'reused'} says the file is already open, and that this click started nothing</td><td>test/deliverables-ui.test.js:147</td><td>b97e009f (row 1166)</td></tr>
+<tr><td>4</td><td>two opens of one file spawn once, and the second says it was a reuse rather than an open</td><td>test/open-url.test.js:290</td><td>b97e009f (row 1166)</td></tr>
+<tr><td>5</td><td>the five-minute window expires, and the next open spawns again</td><td>test/open-url.test.js:337</td><td>b97e009f (row 1166)</td></tr>
+<tr><td>6</td><td>a SPAWN line that produced nothing is journaled as lost and alerted</td><td>test/spawn-cards.test.js:204</td><td>4d1100c3 (row 1177)</td></tr>
+<tr><td>7</td><td>a lost line is still inside the window one minute after its turn ended</td><td>test/spawn-cards.test.js:243</td><td>4d1100c3 (row 1177)</td></tr>
+<tr><td>8</td><td>a task already carried takes the new run as its current agent and keeps the old one</td><td>test/spawn-queue-link.test.js:126</td><td>d41c0373 (row 1189)</td></tr>
+<tr><td>9</td><td>the last lane enters the join, whose tree is cut at the base and whose aggregate names every lane by commit</td><td>test/task-pipeline-fanout.test.js:214</td><td>d41c0373 (row 1189)</td></tr>
+<tr><td>10</td><td>a locked branch protects a worktree created on it later</td><td>test/worktree-lifecycle.test.js:108</td><td>between 24bdf52f (green) and c1596c69 (red), not pinned in this pass</td></tr>
+<tr><td>11</td><td>a save lands in config.json, reads back out of the route, and rides the next project record</td><td>test/project-gate.test.js:503</td><td class="warn">load only: EPERM on a temp dir, 14/14 green alone</td></tr>
+</table>
+
+<h3>What each group says</h3>
+<p><b>1 to 5, the open-file door (row 1166).</b> <code>b97e009f</code> changed the route's answer vocabulary from
+<code>handler</code> and <code>reused</code> to <code>launch</code>, <code>focus</code> and <code>reopen</code>
+(<code>server.js</code> around the open route, <code>lib/open-url.js</code>), and changed the page to match. The
+tests still pin the old words: at <code>e4094994</code> the page carried <code>d.open === "handler"</code> once and
+<code>d.open === "reused"</code> three times; at the tip it carries them zero and two times. The behavioural half is
+real too: <code>open-url</code>'s repeat-inside-five-minutes case now tries to raise the existing window and falls
+back to a reopen, so in the stand-in launcher sandbox it spawns where the test says it must not.</p>
+<p><b>6 and 7, the spawn watchdog (row 1177).</b> <code>4d1100c3</code> made the dropped-line notice wait for the cut
+it judges; the harness in <code>spawn-cards</code> raises no cut, so no <code>spawnlost</code> alert is recorded
+where the test expects one.</p>
+<p><b>8 and 9, the row's thread field (row 1189).</b> <code>d41c0373</code> made the legacy <code>thread</code> field
+name the row's live attempt instead of the first that ran. Both tests assert the old reading of <code>thread</code>,
+and both go red at that commit.</p>
+<p><b>10, the branch lock.</b> A branch-scoped lock is still accepted with 200 and the row still carries
+<code>branchLocked</code>, but <code>POST /api/worktree/delete</code> answers 200 where this test requires 409. Green
+at 2.30.6, red by 3.1.4, so it is new tonight; the commit is not named here because the delete path and the lock
+store were not touched by any single commit this pass could isolate.</p>
+<p><b>11, the project record save.</b> Red only inside the full suite, with an <code>EPERM</code> on a panel temp
+directory during cleanup; alone it answers 14 of 14. A load artifact, not a code red.</p>
+
+<h2>5. What was NOT run, and why</h2>
+<ul>
+<li>The tab-select branch of the window raise (a background tab in a many-tab Edge window) is still not executed end
+to end. It needs a real multi-tab browser session and there is no gate for it; nothing in this pass changed that.</li>
+<li>The <code>test:e2e:*</code> specs were not run. They are not part of this row's four gates.</li>
+<li>The earlier trees that owed this row were not re-measured on their own tips. Measuring the landed tip
+<code>076cb74b</code> is the stronger claim, because it contains all of them.</li>
+<li><code>test/gateway-doors-default-base.test.js</code>, added to this row by row 1164's worker as red on main, is
+green in this run of the full suite. It was not separately re-run.</li>
+</ul>
+
+<h2>6. What this pass does not settle</h2>
+<p>Three things, said plainly: the deliverables gate's flake (one red in four runs, names not captured, not
+reproduced), red 10's exact commit, and the eleven reds themselves, which are reported here and not fixed - the row
+says a red caused by a landing is filed as its own row rather than widened into this one.</p>
+
+<footer>
+Row 1178, turnover tree 20261217_1510_KEY-741984_owedGates2, tip 076cb74b, package 3.5.9.
+Gates run on a quiet 16-core host after tools/reap-test-panels.mjs cleared three orphaned sandbox panels.
+Full log: the test:full run quoted above; every classification above was taken with git archive exports at
+24bdf52f, b97e009f, 4d1100c3 and d41c0373.
+</footer>
+</main>
+</body>
+</html>
