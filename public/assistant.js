@@ -2399,8 +2399,20 @@
     // exactly that case.
     const wasPinned = (chatPinned && chatBody()?._atBottom !== false) || followTailOn(conv.thread);
     const pageY = window.scrollY;
-    host.innerHTML = conversationHtml(conv);
-    const fresh = host.firstElementChild;
+    // THE DRAW CARRIES WHAT IT DID NOT CHANGE. A turn whose generated markup comes back byte for byte keeps its node -
+    // the same rule the board's card rebuild follows (board/conversation.js renderConversation), and the reason this
+    // path was the one still drawing every console again: five open turns cost a 32.2 ms frame, and the largest part
+    // of it was placing consoles nobody had touched. The new card goes in as one node, and the turns that did not
+    // change are moved into it before the swap, so nothing is painted in between.
+    const holder = document.createElement("div");
+    holder.innerHTML = conversationHtml(conv);
+    const fresh = holder.firstElementChild;
+    // A turn the rebuild drew identically keeps its NODE (board/conversation.js carryUnchangedTurns, keyed on the hash
+    // of the markup the row was generated as): the console inside it keeps its offset, its height and its scroll
+    // record, and the frame pays layout for the turn that actually changed. The consoles that were carried are not
+    // measured again either (board/job-line.js restoreScrolls skips a node it has seen before).
+    if (fresh && card) carryUnchangedTurns(card, fresh);
+    host.replaceChildren(...holder.childNodes);
     if (fresh) {
       fresh.dataset.sig = sig;
       fresh.dataset.taskrev = rev;

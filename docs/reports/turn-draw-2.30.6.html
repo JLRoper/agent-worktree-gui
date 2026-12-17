@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The assistant pane's turn draw, 2.30.6: a rebuilt card carries the turns it drew identically</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5a6672; --line:#d8dee5; --bg:#fbfcfd; --hot:#b3261e; --ok:#1b5e20; }
+  body { margin:0 auto; max-width:1060px; padding:32px 24px 64px; font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  p, li { margin:8px 0; }
+  .prov { color:var(--dim); font-size:13px; }
+  code, .mono { font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre { background:#f1f4f7; border:1px solid var(--line); padding:10px 12px; overflow:auto; font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 4px; font-size:13.5px; }
+  th, td { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+  th { background:#eef2f6; font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .verdict { background:#fff8e1; border-left:4px solid #f0a800; padding:10px 14px; margin:14px 0; }
+  .bad { color:var(--hot); font-weight:600; }
+  .good { color:var(--ok); font-weight:600; }
+  .small { font-size:13px; color:var(--dim); }
+  ul { padding-left:22px; }
+</style>
+</head>
+<body>
+
+<h1>The assistant pane's turn draw, 2.30.6: a rebuilt card carries the turns it drew identically</h1>
+<div class="prov">
+  agent-worktree-gui 2.30.6 (the release this change lands as), measured 2026-12-17. Before: an export of
+  origin/main at <code>c2c0e08b</code> (2.30.5). After: branch
+  <code>20261216_2324_ASSISTANT-3_typingLadderTurnDraw</code> at the same base. Instrument: headless Chromium
+  (Playwright, 1760x1000) against the panel's real <code>server.js</code> on a free port with its own store. Harnesses:
+  <code>tools/measure-turn-draw.mjs</code> (new, this row's instrument, run against both builds with
+  <code>--root</code>) and <code>tools/measure-row-reorder-flush.mjs</code> (row #1155's instrument, run unchanged).
+  Fixture: 24 real git projects with three linked worktrees each, one seeded thread of 60 turns x 200 lines in the
+  docked assistant pane, the panel's own scans left at 5 s so one lands inside every typing burst. Raw JSON: the
+  run's scratch dir, <code>$TEMP/wag/95d4e12b/</code> (before.json, turn-before.json, turn-after.json,
+  busy-after.json).
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p>
+  Row #1156's report named the assistant pane drawing a turn at <b>47.13 ms</b> and gave the frame's largest call as
+  <code>conversation.js:560</code>, which is the rAF callback of <code>queueJobsRefresh</code> - the <i>outermost</i>
+  call in that frame, not the work inside it. <code>renderJobs</code> itself, measured on this fixture, is 1.6 to
+  4.3 ms. The frame's owner is the conversation card rebuild: <code>renderAssistantChat</code> replaced the whole card
+  and then measured every console in the new card, so one turn's change cost layout and paint for the entire
+  transcript. Measured on the card a reader with five open turns holds, that rebuild was a <b>32.2 ms task</b> (JS
+  14.4 ms of it, 7.2 of that the scroll restore). It is now a <b>15.54 ms task</b>, and the same arm at one open turn
+  is <b>9.45 ms</b> (was 14.7). The draw itself did not change shape: a turn is carried only when its generated
+  markup hashes equal, so the card the reader ends up with is built by the same functions, and the busy fixture's
+  three typing bursts carry <b>zero</b> tasks over 16 ms (before: 3, 0, 2).
+</p>
+
+<div class="verdict">
+  <b>Plainly:</b> the pane no longer draws the whole conversation to show one changed turn. The turn that changed is
+  drawn; the turns that did not keep their nodes, their consoles, their heights and their scroll positions. A console
+  nobody rebuilt is not measured again, so the frame does not pay the card's layout to put back a scroll nothing moved.
+</div>
+
+<h2>What was measured, and how</h2>
+<ul>
+  <li><b>turn-draw arm</b> (<code>tools/measure-turn-draw.mjs</code>) - the pane's own entry,
+    <code>window.__assistantRenderChat(thread)</code>, driven with the signature moved so it rebuilds: three warm
+    calls of the page's own clock, then one rebuild inside a CDP trace. Each arm names the number of open turns the
+    card carries, and reports the RunTask total, its Layout, UpdateLayoutTree and Paint shares, and its four largest
+    contained FunctionCalls with url:line. The same file measures either build:
+    <code>node tools/measure-turn-draw.mjs --root &lt;base export&gt; --label &lt;sha&gt;</code>.</li>
+  <li><b>busy fixture</b> (<code>tools/measure-row-reorder-flush.mjs --busy</code>, unchanged) - 200 keys, 32 ms
+    apart, 3 bursts, keydown -> first Paint p50/p95/max, every RunTask over 16 ms with its largest FunctionCall, and
+    the page's own long-task list. This is the number the row's bar is stated in.</li>
+  <li><b>where inside the rebuild the time goes</b> - one throwaway probe (in
+    <code>$TEMP/wag/95d4e12b</code>, not committed) wrapped the shipped functions the rebuild calls and summed
+    inclusive milliseconds over four rebuilds at five open turns, before the change:
+    <code>restoreScrolls</code> 7.2 ms a rebuild (max 8.4), <code>captureScrolls</code> 4.6 (max 9.6),
+    <code>conversationHtml</code> 2.6 (max 5.0), everything else under 1 ms. That is what names the seam.</li>
+  <li><b>what did not change</b> - <code>conversationHtml</code> (<code>board/conversation.js:134</code>) and
+    <code>turnRowHtml</code> (<code>board/stream-body.js:255</code>) are untouched, and so is every drawing helper
+    they call. The whole diff is the pane's rebuild (<code>assistant.js:2414</code>) and the restore
+    (<code>board/job-line.js:199</code>).</li>
+</ul>
+
+<h2>Before: one changed turn rebuilt the whole card</h2>
+<table>
+  <tr><th>origin/main c2c0e08b (2.30.5)</th><th class="n">draw JS, 3 calls</th><th class="n">frame task</th><th class="n">layout</th><th class="n">style</th><th class="n">paint</th><th class="n">tasks &gt; 16 ms</th></tr>
+  <tr><td>1 open turn</td><td class="n">6.3, 7.3, 6.3 (median 6.3)</td><td class="n">14.70</td><td class="n">2.41</td><td class="n">1.79</td><td class="n">2.42</td><td class="n">0</td></tr>
+  <tr><td>5 open turns</td><td class="n">11.0, 14.4, 21.8 (median 14.4)</td><td class="n bad">32.20</td><td class="n">7.89</td><td class="n">6.07</td><td class="n">3.19</td><td class="n bad">1</td></tr>
+</table>
+<p class="small">
+  The task is the rebuild plus the frame's own bookkeeping; the JS column is the page's clock around the rebuild
+  alone. The gap between them is the browser laying the swapped card out and painting it, which is why a fix at the
+  JS seam that still swaps the card cannot buy the frame on its own.
+</p>
+
+<h2>After: the draw carries what it did not change</h2>
+<table>
+  <tr><th>2.30.6, this branch</th><th class="n">draw JS, 3 calls</th><th class="n">frame task</th><th class="n">layout</th><th class="n">style</th><th class="n">paint</th><th class="n">tasks &gt; 16 ms</th></tr>
+  <tr><td>1 open turn</td><td class="n">6.1, 3.9, 7.2 (median 6.1)</td><td class="n good">9.45</td><td class="n">1.77</td><td class="n">1.29</td><td class="n">2.29</td><td class="n good">0</td></tr>
+  <tr><td>5 open turns</td><td class="n">7.9, 17.2, 14.2 (median 14.2)</td><td class="n good">15.54 (and a 10.78 follow-on)</td><td class="n">1.90</td><td class="n">1.59</td><td class="n">2.07</td><td class="n good">0</td></tr>
+</table>
+<p>
+  At five open turns the rebuild's task fell from <b>32.20 to 15.54 ms</b> and its layout share from 7.89 to 1.90,
+  because four of the five turns came back with the hash they were generated as and kept their nodes. The draw JS
+  median is unchanged (14.4 to 14.2): the string is still built and parsed in full, and that is the remaining cost
+  named below. 17.2 ms was the worst single call of the three, and the second traced task at 10.78 ms is the same
+  frame's continuation, not a second draw.
+</p>
+
+<h2>The busy fixture: the bar this row was given</h2>
+<table>
+  <tr><th>busy fixture, 3 bursts</th><th class="n">paint p95</th><th class="n">tasks &gt; 16 ms</th><th class="n">long tasks &gt; 50 ms</th><th class="n">blank-page floor p95</th></tr>
+  <tr><td>before (2.30.5)</td><td class="n">16.91 / 16.48 / 15.91</td><td class="n bad">3 / 0 / 2</td><td class="n">0 / 0 / 0</td><td class="n">16.1</td></tr>
+  <tr><td>after (2.30.6)</td><td class="n">15.91 / 16.23 / 17.03</td><td class="n good">0 / 0 / 0</td><td class="n">0 / 0 / 0</td><td class="n">15.1</td></tr>
+</table>
+<p class="small">
+  Read the two rows with the floor in them: the instrument moves 1 to 2 ms between runs at this scale (the blank page
+  itself read 16.1 before and 15.1 after), so one burst's p95 reading 17.03 against 16.91 is inside the spread rather
+  than a regression. What is not noise is the task count: the before run's five over-16 tasks were
+  <code>flushRowsChunked</code> (22.65, 16.40, 16.06, 20.25) and <code>flushProjectSectionsChunked</code> (27.03);
+  the after run has none. No turn-draw task appears in either run's bursts, which is exactly why the row needed its
+  own arm: on this fixture the pane draws one open turn, and at one open turn the draw was already under 16 - the
+  47.13 ms frame is what the same path costs when the reader has several turns open.
+</p>
+
+<h2>The change</h2>
+<ul>
+  <li><b>The pane's rebuild carries.</b> <code>assistant.js:2414</code> builds the card into a detached holder,
+    calls <code>carryUnchangedTurns(card, fresh)</code> - the same helper the board's card rebuild has used since row
+    #1122 - and hands the result to the page. <code>data-drawn</code> is the hash of the markup the row was generated
+    as (<code>board/stream-body.js:255</code>), so a carried turn is a turn the rebuild would have drawn byte for
+    byte; a changed turn keeps the freshly built node. Nothing about <i>what</i> is drawn changes.</li>
+  <li><b>A carried console is not measured again.</b> <code>captureScrolls</code> now records the node with the offset
+    it read (<code>board/job-line.js:172</code>), and <code>restoreScrolls</code> skips a console whose recorded node
+    is the one it is looking at (<code>:199</code>): the element was never rebuilt, so it is still exactly where the
+    reader left it, and reading <code>scrollHeight</code> there would force the whole card's layout in the frame that
+    just swapped it. A rebuilt console takes the old path unchanged: pinned to the foot if it was at the foot,
+    otherwise its own offset, clamped to what the new body can show.</li>
+</ul>
+<p>
+  The board's own card rebuild (<code>board/conversation.js:1105</code> renderConversation) keeps the same behaviour it
+  had: it already carried turns, and the restore's new skip only removes a re-measurement of nodes that did not move.
+</p>
+
+<h2>The equivalence proof</h2>
+<ul>
+  <li><b>The drawing functions are untouched.</b> <code>git diff --stat</code> on this branch names three files:
+    <code>package.json</code> (the version), <code>public/assistant.js</code> (the rebuild) and
+    <code>public/board/job-line.js</code> (the restore). <code>conversationHtml</code>, <code>turnBlock</code>,
+    <code>streamBodyHtml</code>, <code>turnRowHtml</code>, <code>fitThinkRows</code> and the reply box are not in the
+    diff.</li>
+  <li><b>A carry is a byte-identical drawing, by construction.</b> The carry condition is <code>data-drawn</code>
+    equality, and <code>data-drawn</code> is a hash of the generated markup, computed in the drawing function itself.
+    The new test <code>test/turn-draw-carry.test.js</code> drives the shipped <code>carryUnchangedTurns</code> over
+    fake cards and asserts both halves: the identical turn is replaced by the LIVE node, the changed turn keeps the
+    rebuilt one.</li>
+  <li><b>The restore still places what it rebuilt.</b> The same test drives the shipped
+    <code>captureScrolls</code>/<code>restoreScrolls</code>: a rebuilt console at the foot comes back at the new foot
+    (1200, not the old 900), a reader scrolled up keeps their line (60), a pinned console follows its foot, and a
+    carried console is never read (<code>scrollHeight</code> reads: 0).</li>
+  <li><b>The tests.</b> Targeted set, 101 tests: <code>turn-draw-carry</code>, <code>answer-reaches-console</code>,
+    <code>session-follow-latch</code>, <code>console-grip</code>, <code>console-height-store</code>,
+    <code>queue-single-press</code>, <code>turn-fold</code>, <code>turn-own-send</code>, <code>row-flush</code>,
+    <code>project-section-queue</code> - 101 pass, 0 fail. Recorded verify:
+    <code>npm run verify:row-chips</code> - 143 checks, 0 failed.</li>
+</ul>
+
+<h2>What this does not fix</h2>
+<ul>
+  <li><b>The card is still built from a string.</b> <code>conversationHtml</code> plus the parse is ~5 to 9 ms of the
+    rebuild at five open turns and is paid on every signature move. Making the draw incremental - patching the head
+    and the one changed turn into the live card - is the next cut, and it is a real one: this change keeps the string
+    build and the parse in the frame.</li>
+  <li><b>Five open turns is the pane's own ceiling</b> (the transcript draws five turns and paginates the rest), so
+    15.54 ms is close to this path's worst frame. It is under the bar, not far under it.</li>
+  <li><b>The 47.13 ms figure itself is not reproduced on the busy fixture</b> by this instrument: at one open turn the
+    draw reads 14.7 before and 9.45 after. The 47.13 is the same path on a heavier card, which is what the five-open
+    arm measures.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<pre>node tools/measure-turn-draw.mjs --open 1,5 --json out/turn.json
+node tools/measure-turn-draw.mjs --root &lt;base export&gt; --label c2c0e08b --open 1,5 --json out/turn-before.json
+node tools/measure-row-reorder-flush.mjs --busy --runs 3 --json out/busy.json
+env node --test --test-force-exit test/turn-draw-carry.test.js
+npm run verify:row-chips</pre>
+<p class="small">
+  A base export is <code>git archive &lt;sha&gt; | tar -x -C &lt;dir&gt;</code>; the harness takes <code>--root</code>
+  so one script measures either build. Both arms reuse one built fixture
+  (<code>--workdir</code>), so the second run does not pay the 91 s the first one spent on 24 real git projects.
+</p>
+
+</body>
+</html>
