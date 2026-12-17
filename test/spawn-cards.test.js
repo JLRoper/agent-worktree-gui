@@ -11,6 +11,7 @@ import path from "node:path";
 import test from "node:test";
 import { Assistant, ASSISTANT_THREAD } from "../lib/assistant.js";
 import { SPAWN_WATCH_MS } from "../lib/assistant/config.js";
+import { SPAWN_CUT_WINDOW_MS } from "../lib/spawn-check.js";
 
 const T0 = Date.parse("2026-10-26T20:00:00.000Z");
 const MIN = 60_000;
@@ -217,7 +218,7 @@ test("a SPAWN line that produced nothing is journaled as lost and alerted", asyn
       lines: [textLine("SPAWN KIND research agent-worktree-gui | run the release checks and report", ended)],
     }),
   ];
-  now = T0;
+  now = ended + SPAWN_CUT_WINDOW_MS;
 
   assistant.checkSpawns(state.board);
 
@@ -240,18 +241,20 @@ test("a SPAWN line that produced nothing is journaled as lost and alerted", asyn
   assert.match(assistant.state().digest, /Spawn attempts that FAILED|SPAWN LINES THAT PRODUCED NOTHING/);
 });
 
-test("a lost line is still inside the window one minute after its turn ended", async (t) => {
+test("a lost line is still inside the cut window one minute after its turn ended", async (t) => {
   let now = T0 - 10 * MIN;
   const { assistant, state } = harness(t, { now: () => now });
   const ended = T0 - MIN;
   state.board = [job({ id: "turn-early", status: "done", endedAt: iso(ended), lines: [textLine("SPAWN KIND research agent-worktree-gui | later", ended)] })];
   now = T0;
   assistant.checkSpawns(state.board);
-  assert.equal(assistant.state().alerts.filter((a) => a.rule === "spawnlost").length, 0, "a minute is not two");
+  assert.equal(assistant.state().alerts.filter((a) => a.rule === "spawnlost").length, 0, "a minute is not the cut window");
 
-  now = T0 + MIN + 1_000;
+  // The verdict waits the cut window, not the card's two minutes: a cut's job can register several minutes after its
+  // turn, and calling the line lost before that is what let a boot replay a cut that was still running.
+  now = ended + SPAWN_CUT_WINDOW_MS + 1_000;
   assistant.checkSpawns(state.board);
-  assert.equal(assistant.state().alerts.filter((a) => a.rule === "spawnlost").length, 1, "and two is the window");
+  assert.equal(assistant.state().alerts.filter((a) => a.rule === "spawnlost").length, 1, "and the cut window closing is the verdict");
 });
 
 test("a turn the harvest did read is not a lost line", async (t) => {

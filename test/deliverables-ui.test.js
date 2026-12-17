@@ -126,10 +126,12 @@ test("a gone target says gone, and the click still tries", () => {
   assert.doesNotMatch(src, /data-dl-open="[^"]*"[^>]*disabled/, "a gone row still tries the click");
 });
 
-test("a 200 {open:'handler'} says what it opened and with which opener — and claims no window", () => {
+test("a 200 {open:'launch'} says what it opened and with which opener - and claims no window", () => {
   const src = block();
   // The branch exists at all: the page used to clear the refusal and say nothing, which the audit read as silence.
-  assert.match(src, /d\.open === "handler"/, "the page reads the route's `open` field");
+  // The route's answer vocabulary is launch | focus | reopen, and the page reads it: `focus` and `reopen` are the two
+  // reuses (below), and everything else is a first open.
+  assert.match(src, /d\.open === "focus"/, "the page reads the route's `open` field");
   assert.match(src, /d\.opener/, "the opener's basename is the route's answer, not a guess");
   // What it opened is named too — the target's last segment, from the answer, not from the row's truncated tail.
   assert.match(src, /deliverTargetName\(/, "the row names what was handed over");
@@ -144,15 +146,16 @@ test("a 200 {open:'handler'} says what it opened and with which opener — and c
   assert.match(src, /delete deliver\.opened\[seq\]/, "a later refusal replaces an earlier answer on that row");
 });
 
-test("a 200 {open:'reused'} says the file is already open, and that this click started nothing", () => {
+test("a 200 {open:'focus'} says the file is already open, and that this click started nothing", () => {
   const src = block();
-  // The route's second answer. A repeat inside five minutes spawns nothing, so the row must not print a second
-  // "opened ... with msedge.exe" for a click that started no process - and must not claim a window either.
-  assert.match(src, /d\.open === "handler" \|\| d\.open === "reused"/, "the page reads the route's reuse answer");
+  // The route's second answer, in its current words: a repeat inside five minutes raises the window that already
+  // shows the file (`focus`) or launches the URL again when no window can be raised (`reopen`). The focus row must not
+  // print a second "opened ... with msedge.exe" for a click that started no process - and must not claim a window.
+  assert.match(src, /d\.open === "focus"/, "the page reads the route's focus answer");
   assert.match(src, /already open in/, "the row says the file is already on screen");
-  assert.match(src, /not opened again, this click started nothing/, "and that nothing was launched this time");
+  assert.match(src, /brought the open tab to the front/, "and that nothing was launched this time");
   assert.match(src, /deliverAgeText\(/, "the row says how long ago the open it is reusing was");
-  assert.match(src, /reused: d\.open === "reused"/, "the reuse flag rides the row's own record, not a second lookup");
+  assert.match(src, /reused: mode !== "launch"/, "the reuse flag rides the row's own record, not a second lookup");
 });
 
 test("the popover is the artifacts-pop idiom: fixed, above the board, scrolling", () => {

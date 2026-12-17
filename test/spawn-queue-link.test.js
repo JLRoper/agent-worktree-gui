@@ -129,8 +129,10 @@ test("a task already carried takes the new run as its current agent and keeps th
   assistant.queueMutate("assistant-1", "edit", { id: added.id, thread: "wtgui-first-attempt-111111" });
   await assistant.harvest(turn("turn-again", `SPAWN KIND research #${added.id} agent-worktree-gui | try again`));
   const row = rowOf(added.id);
-  assert.equal(row.thread, "wtgui-first-attempt-111111", "`thread` stays the legacy FIRST agent");
-  assert.deepEqual(row.threads, ["wtgui-first-attempt-111111", THREAD], "the new run is appended as the current one");
+  // Queue row 1189: `thread` is the legacy field every older reader speaks, so it names the attempt the row is on NOW
+  // - the new run - and `threads` keeps the history first-first, with the run that went before still in it.
+  assert.equal(row.thread, THREAD, "`thread` names the current attempt, which is the new run");
+  assert.deepEqual(row.threads, ["wtgui-first-attempt-111111", THREAD], "the history keeps the first run and appends the current one");
   assert.equal(row.state, "running");
 });
 

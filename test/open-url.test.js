@@ -287,10 +287,17 @@ function recordingSpawn(seen, answered = () => true) {
 
 const plainLadder = { platform: "win32", env: {}, read: () => null, exists: () => false };
 
-test("two opens of one file spawn once, and the second says it was a reuse rather than an open", async () => {
+test("two opens of one file spawn once, and the second raises the window instead of opening", async () => {
   forgetOpenedFiles();
   const seen = [];
   const spawn = recordingSpawn(seen);
+  // The reuse's first branch: the window that already shows the file is raised, so nothing is launched. The raise is
+  // injected because the real one is a shell call on this machine, and this test is about the book mark, not a desktop.
+  const raised = [];
+  const raise = async (file) => {
+    raised.push(file);
+    return { focus: "raised", window: "report.html - Microsoft Edge", selected: true };
+  };
   let clock = 1_000_000;
   const first = await openFileWith(report("report.html"), { ...plainLadder, spawn, now: () => clock });
   assert.equal(first.opened, true, "the first open is an open");
@@ -301,7 +308,7 @@ test("two opens of one file spawn once, and the second says it was a reuse rathe
   clock += 60_000;
   // The SAME file spelled as a relative path against its own tree: the key is the resolved path, so this is the one
   // file the first call opened.
-  const second = await openFileWith("./report.html", { ...plainLadder, base: REPORTS, spawn, now: () => clock });
+  const second = await openFileWith("./report.html", { ...plainLadder, base: REPORTS, spawn, now: () => clock, raise });
   assert.equal(seen.length, 1, "a repeat inside five minutes must not spawn a second window");
   assert.equal(second.ok, true, "the file is still open, so the answer is not a failure");
   assert.equal(second.reused, true, "the caller can tell a reuse from an open");
@@ -311,11 +318,12 @@ test("two opens of one file spawn once, and the second says it was a reuse rathe
   assert.equal(second.bin, first.bin, "the remembered launcher is named, so the row can say whose window it is");
   assert.equal(second.url, first.url);
   assert.deepEqual(second.tried, [], "nothing was tried this time");
-  // The focus decision, as a fact a caller can read: no attempt was made, and the reason is in the answer rather than
-  // in a comment the page cannot see.
-  assert.equal(second.focus, "none");
-  assert.match(second.focusWhy, /no focus attempted/, "a reuse says it did not try to raise the window");
-  assert.match(second.focusWhy, /second window is the defect/, "and why: raising it would mean the window this fix removes");
+  // The focus decision, as a fact a caller can read: the raised window is named, and no reason is owed for a success.
+  assert.equal(second.open, "focus", "the answer names the branch that ran");
+  assert.equal(second.focus, "raised");
+  assert.equal(second.focusWhy, "", "a raised window needs no explanation");
+  assert.equal(second.focusWindow, "report.html - Microsoft Edge", "the window that was raised is named in the answer");
+  assert.deepEqual(raised, [path.resolve(REPORTS, "report.html")], "the focus was asked for the resolved file");
   assert.equal(first.focusWhy, "", "a fresh open has no focus story to tell");
 });
 
@@ -338,12 +346,14 @@ test("the five-minute window expires, and the next open spawns again", async () 
   forgetOpenedFiles();
   const seen = [];
   const spawn = recordingSpawn(seen);
+  // A reuse inside the window raises the window (nothing is launched); only the expired read spawns again.
+  const raise = async () => ({ focus: "raised", window: "report.html - Microsoft Edge", selected: true });
   const openedAt = 5_000_000;
   await openFileWith(report("report.html"), { ...plainLadder, spawn, now: () => openedAt });
-  const inside = await openFileWith(report("report.html"), { ...plainLadder, spawn, now: () => openedAt + REUSE_WINDOW_MS - 1 });
+  const inside = await openFileWith(report("report.html"), { ...plainLadder, spawn, now: () => openedAt + REUSE_WINDOW_MS - 1, raise });
   assert.equal(inside.reused, true, "one millisecond inside the window is still a reuse");
   assert.equal(seen.length, 1);
-  const after = await openFileWith(report("report.html"), { ...plainLadder, spawn, now: () => openedAt + REUSE_WINDOW_MS });
+  const after = await openFileWith(report("report.html"), { ...plainLadder, spawn, now: () => openedAt + REUSE_WINDOW_MS, raise });
   assert.equal(after.reused, false, "the window measured from the OPEN has closed");
   assert.equal(after.opened, true, "so a reader who is looking at a rewritten page gets the new one");
   assert.equal(seen.length, 2);
