@@ -263,11 +263,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // A stale row IS a running row nothing is running any more: the WORD says so where the state is read, instead
     // of a blue marker contradicting the amber sentence underneath it.
     const stateWord = t.stale ? "stale" : state;
-    // `threads` is the record's whole history and `thread` its legacy first entry, so a queue file written before the
-    // list existed still draws one agent row. The CURRENT run is the last one, and that is what a click on the body
-    // (rather than on a sub-row) opens.
+    // `threads` is the record's whole history and `thread` its legacy field, which names the attempt the row is on
+    // NOW (a queue file written before the list existed still draws one agent row). The CURRENT run is the last one,
+    // and that is what a click on the body (rather than on a sub-row) opens - except on a running row whose store
+    // answered for its run (`runThread`): the newest LINK can be a cancelled duplicate linked after the live run, and
+    // the body's press must open the attempt that is working, not the one that is not (queue row 1189).
     const list = Array.isArray(t.threads) && t.threads.length ? t.threads.filter(Boolean) : t.thread ? [t.thread] : [];
-    const current = list.length ? list[list.length - 1] : "";
+    const current = (t.state === "running" && String(t.runThread || "").trim()) || (list.length ? list[list.length - 1] : "");
     // THE HEAD, one piece of markup for both modes: the marker, the id and the state in a word. The FULL card stops
     // there - the title has its own line under it and every chip has moved to the meta line (queue row 978, the
     // 2.6.3 audit's T1.1: the title lost eighty percent of its width to the chips on the head). The COMPACT card
