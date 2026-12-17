@@ -2874,6 +2874,12 @@ assistant = new Assistant({
   // The wave store, so a cut whose row names a wave files the new tree on that wave's initiative in the same step
   // that links the row (`fileCutOnWaveInitiative`). One store, so the cut and the waves lane read one record.
   waves,
+  // THE FILING'S OWN TIER AND DOCK (queue row 1198). A wave row's cut files its tree on the wave's initiative; whether
+  // that filing is a fact or a question is the reader's setting, read live from the same config object the settings
+  // route writes, and a question is the same card POST /api/initiatives/move raises. Without these the cut would file
+  // silently at `all` - the defect this row names.
+  initiativeTier: () => initiativeTierFrom(config.initiativePermissions),
+  remoteWrites,
   // WHAT A ROW PARKED ON A PERMISSION RECORD IS WAITING ON. A cut's turnover ask parks its queue row on the record id
   // (lib/turnover-ask.js), and the queue's `permission` hold reads THIS answer: still pending holds the row, and a deny
   // or an expiry releases it to `queued` with the reason. The mapping lives in the module, so the hold, the server and

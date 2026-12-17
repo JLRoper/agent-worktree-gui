@@ -192,18 +192,34 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // tab, that card unfolded, scrolled to and flashed once.
   function queueInitiativeChips(t, id) {
     const list = Array.isArray(t?.initiatives) ? t.initiatives.filter((i) => i && i.id && i.title) : [];
+    // THE WAVE FILING THE READER HAS NOT ANSWERED (queue row 1198). The wave's chip above says which piece of work the
+    // row belongs to; this says whether the row's TREE is actually in it. Only a filing that is not a fact draws:
+    // `attached` is already visible as the tree on the initiative card, and a check that the card and the row agree is
+    // the initiative tab's own read. Muted like the "no initiative" chip, and the title carries the card it waits on.
+    const filing = t?.initiativeAttach && typeof t.initiativeAttach === "object" ? t.initiativeAttach : null;
+    const state = filing ? String(filing.state || "").trim().toLowerCase() : "";
+    const filingChip =
+      state === "asked"
+        ? `<span class="as-task-init is-none" title="the wave's filing of this row's tree is waiting on permission card ${esc(String(filing.requestId || "(none)"))} in the dock - the tree is not in the initiative until the reader answers">filing waits on your answer</span>`
+        : state === "denied"
+          ? `<span class="as-task-init is-none" title="the filing was denied, so this row's tree stays out of the initiative">filing denied</span>`
+          : state === "expired"
+            ? `<span class="as-task-init is-none" title="the question expired without an answer, so this row's tree stays out of the initiative">filing expired</span>`
+            : "";
     if (!list.length) {
       const why = String(t?.initiativesWhy || "").trim() || "no initiative holds this task's worktree";
       const title = `no initiative: ${why} - open the Initiatives tab to see the whole map, or to file this task's worktree under one`;
-      return `<button type="button" class="as-task-init is-none" data-as-qinit="" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">no initiative</button>`;
+      return `<button type="button" class="as-task-init is-none" data-as-qinit="" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">no initiative</button>${filingChip}`;
     }
-    return list
-      .map((i, n) => {
-        const at = Number(i.position) > 0 ? Number(i.position) : n + 1;
-        const title = `initiative ${i.title}, position ${at} - open the Initiatives tab with this card unfolded, scrolled to and flashed once`;
-        return `<button type="button" class="as-task-init" data-as-qinit="${esc(String(i.id))}" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">${esc(i.title)}</button>`;
-      })
-      .join("");
+    return (
+      list
+        .map((i, n) => {
+          const at = Number(i.position) > 0 ? Number(i.position) : n + 1;
+          const title = `initiative ${i.title}, position ${at} - open the Initiatives tab with this card unfolded, scrolled to and flashed once`;
+          return `<button type="button" class="as-task-init" data-as-qinit="${esc(String(i.id))}" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">${esc(i.title)}</button>`;
+        })
+        .join("") + filingChip
+    );
   }
 
   // The row's FLOW press, beside the pipeline chip. The chip opens the pipeline WINDOW (where the task is assigned and

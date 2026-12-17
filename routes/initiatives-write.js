@@ -14,6 +14,9 @@
 import { TITLE_MAX } from "../lib/initiatives.js";
 import { tagsView } from "../lib/initiative-tags.js";
 import { initiativeAsks } from "../lib/initiative-permissions.js";
+// The one attach/detach decision, shared with the panel's own cut (lib/assistant.js `fileCutOnWaveInitiative`): the
+// tier asks in one place, so a route press and a cut's filing cannot disagree (queue row 1198).
+import { moveTreeWithTier } from "../lib/initiative-attach.js";
 // The read's own phase clock, used by the GET's ?profile=1 branch.
 import { profileReport, withProfile } from "../lib/read-profile.js";
 
@@ -634,60 +637,66 @@ export function createInitiativeWrites({
       }
       const project = String(projectForPath(tree)?.name || "");
       const by = actorOf(payload);
-      // WHO PUT THE TREE THERE decides the `own` level, so a detach reads the attachment's actor before it decides
-      // whether to ask. An attach has no earlier attachment to judge; the level reads only the action.
-      const attachedBy = action === "remove" ? initiatives.attachmentInfo(tree, rec.id)?.by || null : null;
-      if (!initiativeAsks(tierOf(), action === "add" ? "attach" : "detach", { actor: by, attachedBy })) {
-        const out = initiatives.move({ tree, initiative: rec.id, action, by, assistants: owners });
-        if (!out.ok) {
-          sendJson(res, out.refused === "unreadable" ? 409 : 400, out);
-          return true;
-        }
-        if (out.changed) onChange("moved");
-        log(
-          `initiatives: ${action === "add" ? "attached" : "detached"} ${tree.replace(/\\/g, "/")} ${action === "add" ? "to" : "from"} "${rec.title}" as ${by}, not asked (tier ${tierOf()})`,
-        );
-        sendJson(res, 200, {
+      // THE DECISION IS ONE FUNCTION (queue row 1198). `moveTreeWithTier` is what the panel's own cut calls to file the
+      // tree a SPAWN made, so the route and the cut cannot disagree about whether this tier asks - the defect was a cut
+      // that attached silently at `all`, where this route would have put a card in the dock. The store's own `move` is
+      // still the only writer; the helper only decides, asks, and writes through it.
+      const out = moveTreeWithTier({
+        initiatives,
+        remoteWrites,
+        tier: tierOf(),
+        tree,
+        initiative: rec,
+        action,
+        by,
+        assistants: owners,
+        branch: String(payload.branch || "").trim(),
+        project,
+        nameOf,
+        onChange: () => onChange("moved"),
+        log,
+      });
+      if (!out.ok) {
+        sendJson(res, 400, out);
+        return true;
+      }
+      if (out.asked) {
+        sendJson(res, 202, {
           ok: true,
-          asked: false,
-          changed: out.changed !== false,
-          initiative: { id: rec.id, title: rec.title },
+          asked: true,
+          id: out.request.id,
+          deadline: out.request.deadline,
+          timeoutSeconds: out.request.timeoutSeconds,
+          initiative: out.initiative,
           tree,
           action,
+          tier: out.tier,
+          note: "the question is in the dock, bottom right - the tree moves when you answer it",
+        });
+        return true;
+      }
+      if (out.changed === false) {
+        sendJson(res, 200, {
+          ok: true,
+          changed: false,
+          initiative: out.initiative,
+          tree,
+          note: out.note,
           ...(await rebuildView()),
         });
         return true;
       }
-      const title = `${action === "add" ? "Add" : "Remove"} ${nameOf(tree)} ${action === "add" ? "to" : "from"} "${rec.title}"`;
-      const request = remoteWrites.request({
-        kind: "initiative",
-        worktree: tree,
-        project,
-        title,
-        command: `${action} ${tree.replace(/\\/g, "/")} ${action === "add" ? "to" : "from"} initiative "${rec.title}"`,
-        description:
-          "an initiative is your map of the work an assistant's task is only a proposal about: nothing changes until you answer. Deny leaves the map exactly as it is.",
-        allowed: ["once", "deny"],
-        // The answer is permission for THIS change, not a remote write: no push grant may be left behind by it.
-        grants: false,
-        dedupeKey: `initiative-move:${rec.id}:${action}:${tree.replace(/\\/g, "/").toLowerCase()}`,
-        resume: () => {
-          const out = initiatives.move({ tree, initiative: rec.id, action, by, assistants: owners });
-          if (out.ok && out.changed) onChange("moved");
-          return out;
-        },
-      });
-      log(`initiatives: asked (${request.id}) to ${action} ${tree.replace(/\\/g, "/")} ${action === "add" ? "to" : "from"} "${rec.title}" as ${by}`);
-      sendJson(res, 202, {
+      log(
+        `initiatives: ${action === "add" ? "attached" : "detached"} ${tree.replace(/\\/g, "/")} ${action === "add" ? "to" : "from"} "${rec.title}" as ${by}, not asked (tier ${tierOf()})`,
+      );
+      sendJson(res, 200, {
         ok: true,
-        asked: true,
-        id: request.id,
-        deadline: request.deadline,
-        timeoutSeconds: request.timeoutSeconds,
-        initiative: { id: rec.id, title: rec.title },
+        asked: false,
+        changed: true,
+        initiative: out.initiative,
         tree,
         action,
-        note: "the question is in the dock, bottom right - the tree moves when you answer it",
+        ...(await rebuildView()),
       });
       return true;
     }
