@@ -294,7 +294,10 @@ try {
   // start nothing (the defect the row was filed for). The route answers `focus` when it raised the window, `reopen` only
   // when no window could be raised - and this gate asserts the focus, because the fixture's own <title> is the needle and
   // Edge has had a moment to create the tab. `focusWhy` is printed either way so a failure names what the desktop said.
-  await new Promise((resolve) => setTimeout(resolve, 2500));
+  // WAIT FOR THE WINDOW, and wait LONG enough: the first open spawns msedge and its tab appears a few seconds later,
+  // so a 2.5 s wait answered `reopen` on this host (the raise found no window yet). One click, eight seconds after the
+  // first open, is still one click - a reader's second click on a report they were reading arrives far later than that.
+  await new Promise((resolve) => setTimeout(resolve, 8000));
   const secondOpen = await openJson(HARVESTED_SEQ);
   eq("a second click on the same file answers 200", secondOpen.status, 200);
   eq("…and says the window came to the front", { open: secondOpen.body?.open, reused: secondOpen.body?.reused, opened: secondOpen.body?.opened }, { open: "focus", reused: true, opened: false });
