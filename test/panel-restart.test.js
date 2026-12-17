@@ -32,7 +32,7 @@ import {
   stopPid,
   waitForPidGone,
 } from "../lib/port-holder.js";
-import { boot, freePort, readSource, stopBootedPanels, waitFor } from "../tools/panel-testkit.mjs";
+import { boot, freePort, readSource, stopBootedPanels, stopSandboxPanelProcesses, waitFor } from "../tools/panel-testkit.mjs";
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -226,6 +226,37 @@ test("a port nothing holds is the quiet path: no kill, and the replacement answe
   } finally {
     if (replacement) await stopPid(replacement);
     await panel.stop();
+  }
+});
+
+// THE LEAK THIS PREVENTS (2026-12-17): the finally blocks above used to stop only the replacement pid. Its supervisor
+// stayed alive, saw the dead child and respawned a new one — 15 such pairs survived test:changed for 50 minutes and
+// held 1.2 GB. A sandbox's stop() must take the supervisor down with the replacement, or the next respawn starts the
+// leak over.
+test("stopping a sandbox panel stops the replacement's supervisor too, so nothing respawns", async () => {
+  const panel = await boot({ keep: true });
+  const helper = runHelper({ parentPid: panel.pid, port: panel.port, dir: panel.dir, graceful: true });
+  let replacement = 0;
+  try {
+    await helper.exited;
+    replacement = pidIn(helper.pidFile);
+    const lockOwner = path.join(panel.dir, "logs", ".server-log-lock", "owner");
+    const supervisorPid = Number(readFileSync(lockOwner, "utf8").trim());
+    assert.ok(supervisorPid > 0 && supervisorPid !== replacement, "the supervisor is the log lock owner");
+    assert.equal(pidAlive(supervisorPid), true, "the supervisor is running beside the replacement");
+    assert.equal(pidAlive(replacement), true, "the replacement is serving the sandbox port");
+
+    await panel.stop();
+
+    assert.equal(pidAlive(supervisorPid), false, "stop() took the supervisor down");
+    assert.equal(pidAlive(replacement), false, "and the replacement with it");
+    assert.deepEqual(await listenerPids(panel.port), [], "nothing answers on the sandbox port");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.equal(pidAlive(replacement), false, "no respawn followed the stop");
+  } finally {
+    await stopSandboxPanelProcesses(panel.dir);
+    if (replacement) await stopPid(replacement);
+    await panel.stop().catch(() => {});
   }
 });
 
@@ -425,6 +456,7 @@ test("a replacement that dies before it binds leaves a failed record naming its 
     const errText = readFileSync(path.join(dir, "logs", "server.err.log"), "utf8");
     assert.match(errText, /exited \(code 1\) before it bound port/, "and the err log a reader opens says the same");
   } finally {
+    await stopSandboxPanelProcesses(dir);
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* the supervisor may still hold a file */ }
   }
 });

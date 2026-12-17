@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { DEFAULT_MAX_AGE_MS, ownedByProof, readSandbox, selectDead, selectDue } from "../tools/reap-test-panels.mjs";
+import { DEFAULT_MAX_AGE_MS, ownedByProof, ownersByProof, readSandbox, selectDead, selectDue } from "../tools/reap-test-panels.mjs";
 
 const NOW = Date.parse("2026-11-29T06:00:00.000Z");
 const OLD = new Date(NOW - DEFAULT_MAX_AGE_MS - 60_000).toISOString();
@@ -85,4 +85,32 @@ test("a dead sandbox is due for its directory to be removed; a live or young one
   const youngDead = sandbox({ pid: 11, startedAt: new Date(NOW).toISOString(), startedAtMs: NOW });
   const dead = selectDead([oldDead, oldAlive, youngDead], { now: NOW, alive: (pid) => pid === 10 });
   assert.deepEqual(dead.map((s) => s.pid), [9]);
+});
+
+// THE 2026-12-17 LEAK: a test bounced a sandbox panel, the recorded child died and a detached supervisor took over.
+// The supervisor's argv names the sandbox's own logs, and its child is a fresh `server.js` on the sandbox port whose
+// pid is nowhere in sandbox.json. These cases pin the proof that finds those processes without touching another one.
+test("a sandbox whose recorded pid died still owns the supervisor that restarted it and its replacement child", () => {
+  const s = sandbox({ pid: 4242, port: 55936 });
+  // Forward-slash shapes built from the temp dir, never a drive-letter literal: absolute-paths refuses a path that
+  // exists on only one machine, and the rule being pinned is about the shape of the command line.
+  const logs = `${s.dir.replace(/\\/g, "/")}/logs`;
+  const supervisorCmd = `"node.exe" "srv/repo/lib/panel-log-supervisor.cjs" "srv/repo/server.js" "${logs}/server.pid" "${logs}/server.out.log" "${logs}/server.err.log" 55936`;
+  const rows = [
+    { pid: 5001, ppid: 5416, commandLine: supervisorCmd, creationDate: "2026-11-29T05:58:00.000Z", ports: [] },
+    { pid: 5002, ppid: 5001, commandLine: "node.exe server.js", creationDate: "2026-11-29T05:59:00.000Z", ports: [55936] },
+    { pid: 5003, ppid: 1, commandLine: '"node.exe" "srv/other/lib/panel-log-supervisor.cjs" "srv/other/server.js" "srv/tmp/wtgui-test-other/logs/server.pid" "x" "y" 56000', creationDate: "2026-11-29T05:58:00.000Z", ports: [] },
+    { pid: 5004, ppid: 5003, commandLine: "node.exe server.js", creationDate: "2026-11-29T05:59:00.000Z", ports: [56000] },
+    { pid: 5005, ppid: 1, commandLine: '"node.exe" "srv/repo/server.js" --other', creationDate: "2026-11-29T05:59:00.000Z", ports: [55936] },
+  ];
+  assert.deepEqual(ownersByProof(s, rows), [5001, 5002], "the supervisor and its replacement only, supervisor first");
+  assert.deepEqual(ownersByProof(s, []), [], "no rows, nothing proven");
+  assert.deepEqual(ownersByProof(s, null), [], "no probe, nothing proven");
+});
+
+test("a standalone server.js on the sandbox port is only proven while its start time still matches the sandbox", () => {
+  const s = sandbox({ pid: 4242, port: 50123 });
+  const onPort = (created) => [{ pid: 6001, ppid: 1, commandLine: "node server.js", creationDate: created, ports: [50123] }];
+  assert.deepEqual(ownersByProof(s, onPort(s.startedAt)), [6001], "same start time: the sandbox's own panel");
+  assert.deepEqual(ownersByProof(s, onPort("2026-11-29T05:40:00.000Z")), [], "a much older listener on a recycled port is not the sandbox's");
 });
