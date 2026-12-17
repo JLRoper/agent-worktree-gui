@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Main is red: six named checks on a clean export of origin/main 8deaa2bc (row 1186)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 28px 64px; background: #0f141a; color: #d8dee6;
+         font: 15px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; line-height: 1.3; margin: 0 0 6px; color: #f2f5f8; }
+  h2 { font-size: 16px; margin: 34px 0 8px; color: #9fd0ff; border-bottom: 1px solid #243140; padding-bottom: 5px; }
+  p, li { color: #c6cfda; }
+  .sub { color: #8d99a8; margin: 0 0 22px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { border: 1px solid #26323f; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #172029; color: #b9c6d4; font-weight: 600; }
+  code { color: #e7d9a8; }
+  pre { background: #121a22; border: 1px solid #25313d; border-left: 3px solid #4a6a86;
+        padding: 10px 12px; overflow-x: auto; font-size: 12.5px; color: #c9d4e0; }
+  .red { color: #ff8b84; } .green { color: #7ddc8b; } .warn { color: #e9c46a; }
+  .verdict { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 12.5px; }
+  .v-code { background: #3a1f1f; color: #ffb3ad; border: 1px solid #6b3232; }
+  .v-test { background: #1f2f3a; color: #a8d8ff; border: 1px solid #32506b; }
+  footer { margin-top: 40px; color: #7d8896; font-size: 12.5px; border-top: 1px solid #243140; padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Main is red: the six named checks, reproduced on a clean export of origin/main and what each one was</h1>
+<p class="sub">Queue row 1186. Base measured: <code>origin/main 8deaa2bc0777ed3ecf52687089b9541b5b7e6844</code>
+(the commit this row was cut from). Clean export: <code>git archive 8deaa2bc</code> into a scratch directory, no worktree.
+Fixes landed on branch <code>20261217_1112_KEY-741984_mainReds</code>.</p>
+
+<h2>1. Before: the six checks on the clean export</h2>
+<p>One command, the five named test files, then the row-chips gate on its own.</p>
+<pre>node --test --test-timeout=120000 test/queue-single-press.test.js test/queued-reply-attachments.test.js \
+  test/console-independence.test.js test/gateway-doors-default-base.test.js test/windows-hide.test.js
+<span class="red">tests 53 / pass 37 / fail 16</span>
+
+node tools/verify-row-chips.mjs
+<span class="green">-- 163 checks, 0 failed</span>            (run 1, exit 0)
+<span class="green">-- 163 checks, 0 failed</span>            (run 2, exit 0)</pre>
+<p>The five files fail exactly as the row says. The row-chips check did <strong>not</strong> fail on either clean run, and
+section 6 below says why, with the failure forced deterministically.</p>
+
+<h2>2. What each failure was</h2>
+<table>
+<tr><th>Check</th><th>Red output on the base</th><th>Wrong part</th><th>Repair</th></tr>
+<tr>
+  <td><code>test/queue-single-press.test.js</code></td>
+  <td><code>ReferenceError: heldRecordId is not defined</code> at <code>queueReply</code>, 5 of 10 tests</td>
+  <td><span class="verdict v-test">stale test expectation</span> The sandbox grabs a named list of top-level page
+  functions. <code>public/board/replies.js:289</code> calls <code>heldRecordId()</code>, defined at
+  <code>public/board/replies.js:254</code>, and the list did not carry the name.</td>
+  <td><code>heldRecordId</code> added to the function list at <code>test/queue-single-press.test.js:66</code>. No
+  assertion touched.</td>
+</tr>
+<tr>
+  <td><code>test/queued-reply-attachments.test.js</code></td>
+  <td>same <code>ReferenceError</code>, 6 of 7 tests, plus one cascade <code>TypeError</code> where the thrown queue
+  left <code>replyQueued(THREAD)[0]</code> undefined</td>
+  <td><span class="verdict v-test">stale test expectation</span> same cause, second list
+  (<code>APP_NAMES</code>)</td>
+  <td><code>heldRecordId</code> added at <code>test/queued-reply-attachments.test.js:79</code>. No assertion
+  touched.</td>
+</tr>
+<tr>
+  <td><code>test/console-independence.test.js</code></td>
+  <td><code>[0, 0] !== [300, 770]</code>: "the parked box goes back to the reader's line, the pinned one to its newest
+  line"</td>
+  <td><span class="verdict v-code">real code defect</span> <code>restoreScrolls</code>
+  (<code>public/board/job-line.js:189</code>) skipped every console whose node it had captured
+  (<code>if (was.node === o) continue;</code>). A card carried into a fresh agent slot is a remove-then-insert, so the
+  browser hands the SAME node back at <code>scrollTop 0</code> and the skip left it at its first line. The same node is
+  not proof the box stayed.</td>
+  <td>The skip now also requires the box to still stand on the captured line
+  (<code>public/board/job-line.js:205</code>). An untouched carried console is still neither measured nor written; a
+  carried-and-reset one is placed exactly as a rebuilt one.</td>
+</tr>
+<tr>
+  <td><code>test/gateway-doors-default-base.test.js</code></td>
+  <td>"the door's own function is still in the tree (marker: <code>async runProbe(j) {</code>)"</td>
+  <td><span class="verdict v-test">stale test expectation</span> <code>runProbe</code> grew a caller-supplied timeout
+  (00d19543): <code>async runProbe(j, { timeoutMs = 8000 } = {})</code> at <code>lib/jobs.js:6480</code>. The marker is a
+  fact about the signature.</td>
+  <td>Marker updated to <code>async runProbe(j, {</code> at
+  <code>test/gateway-doors-default-base.test.js:71</code>. The door assertions themselves (resolver named, sweep calls
+  the probe, restored-run decision) are unchanged.</td>
+</tr>
+<tr>
+  <td><code>test/windows-hide.test.js</code></td>
+  <td><code>lib/restart-checks.js:360 exec exec(DEFENDER_SCRIPT, { timeoutMs })</code> listed as a child started
+  without <code>windowsHide</code></td>
+  <td><span class="verdict v-code">real code defect</span> (a name, not a spawn) the audit is a textual scan and reads
+  every bare <code>exec(</code> as node's <code>child_process.exec</code>; the local was a plain closure. The real spawn,
+  <code>runDefenderRead</code>'s <code>execFile</code>, already passes <code>windowsHide: true</code>
+  (<code>lib/restart-checks.js:252</code>), so the flag was a false positive the name caused.</td>
+  <td>Local renamed <code>runScript</code> (<code>lib/restart-checks.js:362</code>). The audit keeps its fail-closed rule
+  and the real call site stays in its inventory (44 sites, 274 files).</td>
+</tr>
+<tr>
+  <td><code>npm run verify:row-chips</code></td>
+  <td>not reproducible on the base in two runs; see section 6</td>
+  <td><span class="verdict v-code">real defect in the check</span> it read the bar in one page turn and the store in a
+  second, so the page's own 120 s resync (or a jobs event) between them compared a correct sentence with data it was not
+  drawn from.</td>
+  <td>The counts now come back from the same <code>page.evaluate</code> as the bar
+  (<code>tools/verify-row-chips.mjs:928</code>), and the pending flip returns its own before-counts from the same turn
+  (<code>tools/verify-row-chips.mjs:1163</code>). No check loosened: every assertion and every expected number is
+  unchanged.</td>
+</tr>
+</table>
+
+<h2>3. After: the same checks on the tip</h2>
+<pre>node --test --test-timeout=120000 test/queue-single-press.test.js test/queued-reply-attachments.test.js \
+  test/console-independence.test.js test/gateway-doors-default-base.test.js test/windows-hide.test.js
+<span class="green">tests 53 / pass 53 / fail 0</span>
+
+node --test --test-timeout=120000 test/row-chips.test.js test/turn-draw-carry.test.js test/console-independence.test.js
+<span class="green">tests 57 / pass 57 / fail 0</span>
+
+node tools/child-process-audit.mjs
+<span class="green">ok: 44 child_process call sites in 274 files all pass windowsHide: true</span>
+
+node tools/verify-row-chips.mjs
+<span class="green">-- 163 checks, 0 failed</span>            (run on the tip at 2c6fb90b, exit 0)
+</pre>
+
+<h2>4. The new test that pins the console defect</h2>
+<p><code>test/console-independence.test.js:468</code> is the spec the fix answers: a same-node swap through
+<code>swapSlot</code> must hand each reader their line back in the same task. The perf property it must not lose is
+pinned in <code>test/turn-draw-carry.test.js:114</code> ("a console the rebuild carried is not measured again"), and
+that file's source-shape assertion was updated to the new rule rather than deleted, with two behavioural cases added:
+<code>test/turn-draw-carry.test.js:192</code> places a carried-and-reset console back on the reader's line, and
+<code>:201</code> puts a carried-and-reset pinned console on its foot.</p>
+
+<h2>5. Why the row-chips failure needed a forced interleaving</h2>
+<p>Two clean runs of <code>tools/verify-row-chips.mjs</code> against the base read <code>163 checks, 0 failed</code>.
+That is not "the row is wrong": the sentence is computed from the same store in both places, so the only way it can
+mismatch is the store changing between the two reads, and that is what a resync landing in the window does. To prove
+the mechanism, the base's tool was copied to a scratch directory and one forced mutation was inserted between the bar
+read and the counts read (<code>chip-one-aaaa</code> made pending, the page's own <code>repaintProjectChips()</code>),
+which is exactly what a resync does to a row it re-reads:</p>
+<pre>scratch copy, forced interleaving:
+<span class="red">FAIL  the bar's accessible name carries the exact five counts, the pending share among them
+      want "0 merged, 2 no commits, 0 unmerged, 2 dirty, 1 still classifying"
+      in   "4 worktrees: 0 merged, 3 no commits, 0 unmerged, 2 dirty, 0 still classifying - 0 safe to remove"
+FAIL  one segment per non-zero count, and none for a zero
+FAIL  ...each weighted by its count, so the widths are proportional
+-- 163 checks, 3 failed</span></pre>
+<p>The first of the three is the row's "pending-share sentence" failing by the row's own words. Two further failures
+follow from the same split: the segments were read with the bar and compared against the later counts. All three are
+closed by the same change: no measurement is now split across two page turns.</p>
+
+<h2>6. What is not proven</h2>
+<ul>
+<li>The base did not fail <code>verify:row-chips</code> on its own in either clean run, so the row's "1 failed" is a
+race and is proved here by forcing the interleaving, not by catching it in the wild. The repair removes the window; it
+cannot prove the original run's exact interleaving.</li>
+<li>Nothing else in the six was left red. No surface belonging to another row was edited.</li>
+</ul>
+
+<h2>7. Files touched</h2>
+<pre>public/board/job-line.js                  restoreScrolls: same node AND same line before skipping
+lib/restart-checks.js                     local runScript (was exec)
+tools/verify-row-chips.mjs                bar and counts in one page turn; flip returns its before-counts
+test/queue-single-press.test.js           heldRecordId in the grabbed function list
+test/queued-reply-attachments.test.js     heldRecordId in APP_NAMES
+test/gateway-doors-default-base.test.js   runProbe marker follows the signature
+test/turn-draw-carry.test.js              the skip's new shape, plus two behavioural cases</pre>
+
+<footer>Measured against origin/main 8deaa2bc on 2026-12-17. A later main is a new measurement, not an edit to this page.</footer>
+</main>
+</body>
+</html>
