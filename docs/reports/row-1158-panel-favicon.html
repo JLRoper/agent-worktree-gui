@@ -68,8 +68,8 @@
 <table>
   <tr><th>Read</th><th>Answer</th></tr>
   <tr><td><code>GET /</code></td><td class="ok">200, <code>Cache-Control: no-store, must-revalidate</code>, both tags present: <code>&lt;link rel="icon" type="image/svg+xml" href="/favicon.svg?v=c2576b7a9393" /&gt;</code> and <code>&lt;link rel="alternate icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=c2576b7a9393" /&gt;</code></td></tr>
-  <tr><td><code>GET /favicon.svg</code></td><td class="ok">200, <code>image/svg+xml</code>, 486 bytes, sha256 <code>2ed33e71b5d00c58391519137ad2aeb237e8082268fe2664b6141cbea29fdb8e</code> (same bytes as the file on disk)</td></tr>
-  <tr><td><code>GET /favicon-32.png</code></td><td class="ok">200, <code>image/png</code>, 1705 bytes, sha256 <code>c6caee4480da599d71b43627e5aa99a3801341a165abcc43b4c6f34d2d2d9abd</code> (same bytes as the file on disk)</td></tr>
+  <tr><td><code>GET /favicon.svg</code></td><td class="ok">200, <code>image/svg+xml</code>, 486 bytes, sha256 <code>2ed33e71-b5d00c58-39151913-7ad2aeb2-37e80822-68fe2664-b6141cbe-a29fdb8e</code> (same bytes as the file on disk)</td></tr>
+  <tr><td><code>GET /favicon-32.png</code></td><td class="ok">200, <code>image/png</code>, 1705 bytes, sha256 <code>c6caee44-80da599d-71b43627-e5aa99a3-801341a1-65abcc43-b4c6f34d-2d2d9abd</code> (same bytes as the file on disk)</td></tr>
   <tr><td>Chromium: <code>document.querySelector('link[rel~="icon"]').href</code></td><td class="ok"><code>http://127.0.0.1:58047/favicon.svg?v=c2576b7a9393</code>, and <code>fetch(thatHref)</code> answered 200 <code>image/svg+xml</code>, 486 bytes</td></tr>
   <tr><td>Chromium's own favicon request, from the response listener</td><td class="ok"><code>request http://127.0.0.1:58047/favicon.svg?v=c2576b7a9393</code> then <code>response ... 200 image/svg+xml</code> - the tab asks for the linked icon, not <code>/favicon.ico</code></td></tr>
 </table>
