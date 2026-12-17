@@ -9639,6 +9639,8 @@ async function warmParents() {
   parentsWarmAt = Date.now();
   let learned = 0;
   let guessed = 0;
+  let forgotten = 0;
+  let forgottenCut = 0;
   for (const project of projects) {
     // The whole REPO, never the rows the board happens to be showing: this pass exists to fill in every legacy tree,
     // and a board that has only scanned the project's own checkout so far used to hand it [`master`] — one branch,
@@ -9647,12 +9649,34 @@ async function warmParents() {
     try {
       const out = await parents.refresh({ project: project.name, repoDir: project.path, mainBranch: project.mainBranch });
       learned += out.learned || 0;
+      forgotten += out.forgotten || 0;
       guessed += parents.state(project.name).filter((r) => r.parentSource === "backfilled").length;
+      // …AND THE CUT BOOK FORGETS WITH IT (queue row 1161, lib/jobs.js `pruneParents`): a record no tree and no
+      // branch stand for any more, or one whose branch's PR reads MERGED while no run holds its tree. The facts are
+      // read HERE, in the one place that already spends a few git calls per project on this clock, and handed in as
+      // data - two git reads and the board's own rows, never a gh call, so the pass costs no network. A read that
+      // failed is passed as null and the rule prunes nothing on it.
+      const listed = await worktreeList(project.path);
+      const heads = await gitIn(project.path, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], 25000);
+      const rows = store.rowsFor(project.name) || [];
+      const merged = rows
+        .filter((r) => r && r.branch && String((r.pr && r.pr.state) || "").toUpperCase() === "MERGED")
+        .map((r) => r.branch);
+      const pruned = await jobs.pruneParents({
+        project: project.name,
+        projectDir: project.path,
+        worktrees: listed.map((w) => w.path),
+        branches: heads.ok ? String(heads.out || "").split("\n").filter(Boolean) : null,
+        merged,
+      });
+      forgottenCut += (pruned.drop || []).length;
     } catch (e) {
       log(`parent backfill for ${project.name} failed: ${String((e && e.message) || e)}`);
     }
   }
   if (learned) log(`parents: ${learned} branch(es) resolved (${guessed} backfilled guess(es) in total — a guess never drives a write)`);
+  if (forgotten) log(`parent book: forgot ${forgotten} record(s) whose branch is gone from the repo`);
+  if (forgottenCut) log(`cut book: forgot ${forgottenCut} dead record(s) - no tree, no branch, or landed with no run holding it`);
 }
 // ---- the CHECKING agent's answer, acted on -------------------------------------------------------------------
 // A check run is read-only, so its answer is the whole product: on LANDED: YES the panel does the one thing that
