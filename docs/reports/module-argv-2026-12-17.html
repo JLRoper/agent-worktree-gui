@@ -37,7 +37,7 @@
 <main>
 
 <h1>Row 1200 - test:module carried the batch gate's argv ceiling, and now packs under it</h1>
-<p class="sub">agent-worktree-gui <b>3.5.11</b>, measured 2026-12-17 17:20 to 17:40 EST in the tree at
+<p class="sub">agent-worktree-gui <b>3.5.11</b>, measured 2026-12-17 17:20 to 18:10 EST in the tree at
 <code>.worktrees/20261217_1724_KEY-741984_moduleArgv6</code> (an 88-character root), cut from <code>origin/main</code>
 <span class="sha">38126698</span> (3.5.10), Node v26.3.0 on Windows 11 with 16 logical cores. Every number here is from
 a command run in that tree, and the command is named beside it. The page is frozen at the version it measured.</p>
@@ -158,10 +158,26 @@ Before this change the same command had no budget to split on at all.</p>
   <tr><td><code>node --test --test-concurrency=1 test/test-module.test.js</code></td><td class="ok">11 tests, 11 pass, 0 fail</td></tr>
   <tr><td><code>npm run test:changed</code></td><td class="ok">4 file(s), 38 tests, pass 38, fail 0, exit 0</td></tr>
   <tr><td><code>npm run verify:row-chips</code></td><td class="ok">163 checks, 0 failed, exit 0</td></tr>
+  <tr><td><code>npm run test:full</code></td><td class="warn">5,791 tests, 5,777 pass, 10 fail, 4 skipped, 1,485.1 s, exit 1 - all 10 inherited from main, below</td></tr>
 </table>
-<p class="sub">The full suite is not claimed here: the recorded gate for a turnover landing is
-<code>npm run test:full</code>, and its answer is reported in the final message for this landing, not invented on this
-page.</p>
+<p>The full suite ran to completion in 24.8 minutes on this tree and left 10 reds in 7 files. They are not this
+change: the same 7 files run as one batch with <code>--test-concurrency=1</code> fail the same 10 tests here (77
+tests, 67 pass) and in the primary checkout at the branch's cut base <code>origin/main</code>
+<span class="sha">38126698</span> (77 tests, 67 pass), with identical failing names. None of the seven imports or
+names <code>tools/test-module.mjs</code>, so the branch's four files cannot reach them.</p>
+<table>
+  <tr><th>file</th><th>reds</th><th>reading</th></tr>
+  <tr><td><code>test/clarify-relative-base.test.js</code></td><td class="n">1</td><td>fails on the base too</td></tr>
+  <tr><td><code>test/deliverables-ui.test.js</code></td><td class="n">2</td><td>fails on the base too</td></tr>
+  <tr><td><code>test/open-url.test.js</code></td><td class="n">2</td><td>fails on the base too</td></tr>
+  <tr><td><code>test/spawn-cards.test.js</code></td><td class="n">2</td><td>fails on the base too</td></tr>
+  <tr><td><code>test/spawn-queue-link.test.js</code></td><td class="n">1</td><td>fails on the base too</td></tr>
+  <tr><td><code>test/task-pipeline-fanout.test.js</code></td><td class="n">1</td><td>fails on the base too</td></tr>
+  <tr><td><code>test/worktree-lifecycle.test.js</code></td><td class="n">1</td><td>fails on the base too</td></tr>
+</table>
+<p class="sub">The base read is <code>node --test --test-concurrency=1</code> over the same seven files in the primary
+checkout at <code>38126698</code>, which is the commit this tree was cut from; the branch adds the tool, its test, the
+bump and this page and touches nothing those files read.</p>
 
 <h2>What this page does not say</h2>
 <div class="note warnbox">
