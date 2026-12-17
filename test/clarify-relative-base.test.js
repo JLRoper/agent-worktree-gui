@@ -205,11 +205,15 @@ test("a file outside every project opens now: the reader's own report, and the o
   assert.ok(String(opened.json?.url || "").startsWith("file:///"), "the launcher is handed a file:/// URL");
   assert.equal(opened.json?.opener, "explorer.exe", "the last rung of the ladder is what this sandbox can start");
 
-  // The five minute reuse window is untouched: the same click again starts nothing and says so.
+  // The five minute reuse window is untouched: the same click inside it is a reuse, never a fresh open. The route
+  // raises the window that already shows the file (`open: "focus"`); when no window can be raised - the stand-in
+  // launcher sandbox has no titled window to match - it launches the URL again (`open: "reopen"`), which IS a process
+  // this time. Both answers say `reused`, so the click is inside the window either way.
   const again = await post(panel.base, "/api/open-file", { body: { path: target } });
   assert.equal(again.status, 200, `HTTP ${again.status}: ${again.json?.error || ""}`);
   assert.equal(again.json?.reused, true, "the second click is a reuse");
-  assert.equal(again.json?.opened, false, "and claims no window");
+  assert.equal(again.json?.open, "reopen", "and the answer names the fallback: no window could be raised, so the URL was launched again");
+  assert.equal(again.json?.opened, true, "a reopen DID start a launcher, and the answer claims exactly that");
 
   // The escape the old test pinned: a base pointing at the Windows folder. It was a 403 at the boundary; it is 200 now.
   const escaped = await post(panel.base, "/api/open-file", { body: { path: "win.ini", base: WINDOWS } });

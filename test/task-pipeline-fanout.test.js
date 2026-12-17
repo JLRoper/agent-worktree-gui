@@ -217,10 +217,11 @@ test("the last lane enters the join, whose tree is cut at the base and whose agg
   const fanout = { base: BASE, fork: null, lanes: ["S1", "S2"], join: "S3" };
   const s2Done = row({
     state: "running",
-    // `thread` is the row's FIRST thread and `threads` accumulates the later ones; `currentThread` is the last of the
-    // merged list, so this row's current run is T2 (the lane S2 stage run's thread).
-    thread: "T1",
-    threads: ["T2"],
+    // `threads` is the whole run history, first first, and `thread` is the legacy field every older reader speaks: it
+    // names the attempt the row is on NOW, the last entry (queue row 1189). So this row's current run is T2, the lane
+    // S2 stage run's thread, and T1 is the history behind it.
+    thread: "T2",
+    threads: ["T1", "T2"],
     worktree: d.b,
     trees: { S1: { path: d.a, branch: "wtgui/s1-aaa", startSha: BASE }, S2: { path: d.b, branch: "wtgui/s2-bbb", startSha: BASE } },
     fanout,
