@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3623, split sheets 19, split rules 3532
+# sheets 21, rules 3624, split sheets 19, split rules 3533
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -3277,6 +3277,7 @@
 |.as-qpane .as-qmore|display:flex;align-items:baseline;gap:8px;margin:2px 0 8px;
 |.as-qpane .as-qquiet:hover|color:var(--text);border-color:#3a4553;
 |.as-qpane .as-qquiet|flex:none;background:transparent;border:1px solid var(--line);border-radius:5px;color:var(--dim);font-size:10.5px;padding:2px 7px;
+|.as-qpane .as-qrefresh|flex:none;font-size:10px;letter-spacing:.05em;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:2px 7px;opacity:.9;
 |.as-qpane .as-task-actions .as-qglyph|min-width:21px;padding:1px 4px;
 |.as-qpane .as-task-actions [data-as-qact="delete"]|margin-left:3px;color:var(--dimmer);
 |.as-qpane .as-task-actions button|min-height:22px;padding:1px 5px;font-size:11px;
