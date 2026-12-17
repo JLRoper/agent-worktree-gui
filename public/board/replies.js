@@ -244,6 +244,25 @@ function turnPrompts(thread) {
   return out;
 }
 
+// EVERY PRESS OWNS ITS RECORD'S ID. Until the panel's answer came back an entry had only `at`, so the reconcile could
+// recognise a record for this page's press only while that record was still WAITING: a record the panel had already
+// SETTLED by the time the page read its view (the panel's own drain on "a hold arrived", a boot repair after a restart,
+// or another tab's press) was skipped by the add path and matched no entry, so the chip stayed on the card - and in the
+// "N queued" beside the box - about a message that had already gone out as a turn. The page therefore names the record
+// as it makes the entry and sends that id with the add: the entry is bound to its record from birth, the store is
+// idempotent by id (a retried POST is still one record), and the record's own claim still decides who starts the turn.
+function heldRecordId() {
+  let rnd = "";
+  try {
+    rnd = String(globalThis.crypto?.randomUUID?.() || "").replace(/-/g, "");
+  } catch {
+    /* no crypto on this page: the clock and the dice are identity enough for one tab's own record */
+  }
+  if (rnd.length < 12) rnd = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
+  // A `p` prefix keeps a page's names apart from the store's own eight-character random ones.
+  return `p${rnd.slice(0, 11)}`;
+}
+
 // A reply typed while the agent is still working: hold it and start it the moment that turn ends, so
 // Hermes never sees a second session on the same thread at once (which it answers with "busy").
 //
@@ -265,7 +284,9 @@ function queueReply(thread, text, attachments = [], { origin = null } = {}) {
   // `origin` is for a message this page queued rather than the reader typed: the clarify popup's re-ask names itself
   // `clarify-reask`, so the turn it starts is never counted as an answer to the question it asks again - in this tab,
   // in another one, or in the panel's own replay. A typed reply has none, exactly as before.
-  const entry = { text, at, attachments: files, ...(origin && typeof origin === "object" ? { origin } : {}) };
+  // `recordId` is this press's record on the panel, named HERE rather than by the answer: the panel may settle that
+  // record before its answer lands, and an entry with no id could not be recognised as that record (heldRecordId).
+  const entry = { text, at, attachments: files, recordId: heldRecordId(), ...(origin && typeof origin === "object" ? { origin } : {}) };
   q.push(entry);
   state.replyQueue.set(thread, q);
   postHeldReply(thread, entry);
@@ -280,11 +301,14 @@ function queueReply(thread, text, attachments = [], { origin = null } = {}) {
 
 // The write-through that makes a held reply outlive this tab. Resolves to the panel's record (with its id) or null.
 // Kept on the entry so the drain can await it instead of guessing: `entry.held`.
+// The id travels on the ADD as well: it is the entry's own name for its record (heldRecordId), so a record the panel
+// settles before this answer lands is still recognized as this entry's, and a retried POST is the same record.
 function postHeldReply(thread, entry, { action = "add" } = {}) {
+  const id = entry.heldId || entry.recordId || null;
   const body =
     action === "add"
-      ? { action, thread, text: entry.text, attachments: entry.attachments || [], at: entry.at, ...(entry.origin ? { origin: entry.origin } : {}) }
-      : { action, id: entry.heldId, text: entry.text };
+      ? { action, ...(id ? { id } : {}), thread, text: entry.text, attachments: entry.attachments || [], at: entry.at, ...(entry.origin ? { origin: entry.origin } : {}) }
+      : { action, id, text: entry.text };
   entry.held = apiFetch("/api/held-replies", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -304,8 +328,10 @@ function postHeldReply(thread, entry, { action = "add" } = {}) {
 // would start a message the reader had already withdrawn. Best effort - the page's answer is the removal it already
 // made, and a cancel that arrives too late is answered `sending`/`sent`, which the next reconcile shows.
 function cancelHeldReply(entry) {
-  if (!entry || !entry.heldId) return Promise.resolve(null);
-  const id = entry.heldId;
+  // The id the entry was BORN with counts: a press taken back while its add is still in flight would otherwise leave a
+  // held record on the panel for a message the reader withdrew, and the panel's own replay would start it.
+  const id = entry && (entry.heldId || entry.recordId);
+  if (!id) return Promise.resolve(null);
   return apiFetch("/api/held-replies", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -317,13 +343,14 @@ function cancelHeldReply(entry) {
 // revive it - it owns the state - so this asks, then lets the drain try once more. The record's words never left
 // the store, which is why a retry is possible at all.
 async function retryHeldReply(entry, thread) {
-  if (!entry || !entry.heldId) return false;
+  const id = entry && (entry.heldId || entry.recordId);
+  if (!id) return false;
   const warn = thread ? document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`) : null;
   try {
     const r = await apiFetch("/api/held-replies", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "retry", id: entry.heldId }),
+      body: JSON.stringify({ action: "retry", id }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.ok) {
@@ -348,18 +375,26 @@ async function retryHeldReply(entry, thread) {
 // attachments, and a settled one is dropped. That is the whole point of the store - the tab that queued the message
 // may not be the tab, or the process, that is running when it comes due.
 let heldRepliesLoaded = false;
-async function loadHeldReplies() {
-  if (heldRepliesLoaded) return;
-  heldRepliesLoaded = true;
+let heldRepliesReading = false;
+// `fresh` asks the store again, and the page does that on every snapshot: a page that stays open across a panel restart
+// is given a snapshot on reconnect, but the panel's own boot repair marks a claimed record `sent` with no broadcast at
+// all (server.js replayHeldReplies), so a single boot-time read leaves that entry drawn as queued for ever. The read is
+// cheap and idempotent - a settled record takes only its own entry off, and a record the page does not hold is put back
+// only while it is still waiting - so asking again is always safe.
+async function loadHeldReplies({ fresh = false } = {}) {
+  if (heldRepliesReading || (heldRepliesLoaded && !fresh)) return;
+  heldRepliesReading = true;
   try {
     const r = await apiFetch("/api/held-replies");
     if (!r.ok) return;
     const d = await r.json();
+    heldRepliesLoaded = true;
     applyHeldReplies(d.replies);
   } catch {
     // A panel that cannot answer leaves the page's own queue exactly as it is: the held entries it already has are
     // still sendable, and the next snapshot tries again.
-    heldRepliesLoaded = false;
+  } finally {
+    heldRepliesReading = false;
   }
 }
 
@@ -401,7 +436,7 @@ async function acceptHeldReply(heldId, thread = "") {
 // event keeps a card from promising a queue that has already gone out.
 function applyHeldReplies(list) {
   const records = Array.isArray(list) ? list : [];
-  const byId = new Map(records.map((r) => [r.id, r]));
+  const byId = new Map(records.map((r) => [String(r.id), r]));
   const threads = new Set();
   // ONE PRESS IS ONE ENTRY, even though a press writes to the panel twice before it is done: the entry goes into this
   // Map at once, and the panel's own record of it comes back - in the POST's answer, and in the `held-replies`
@@ -411,19 +446,26 @@ function applyHeldReplies(list) {
   // The entry's own `at` is the identity the queue already works in, the panel stores and echoes it with the record,
   // and the text rides with it so a same-millisecond press in another tab cannot claim this entry's record. A record
   // that matches an entry this way is THAT entry: its id is adopted and nothing is added.
-  const sameEntry = (entry, rec) =>
-    entry.heldId
-      ? String(entry.heldId) === String(rec.id)
-      : entry.at != null &&
-        String(entry.at) === String(rec.at) &&
-        String(entry.text ?? "") === String(rec.text ?? "");
+  // The id an entry is known by: the panel's answer when it has landed, else the name the press gave its record at birth
+  // (`recordId`, heldRecordId). Comparing String(...) on both sides keeps an id that arrived as a number (an older store
+  // file, an older answer) from reading as a different record.
+  const idOf = (entry) => String((entry && (entry.heldId || entry.recordId)) || "");
+  const sameEntry = (entry, rec) => {
+    const id = idOf(entry);
+    if (id) return id === String(rec.id);
+    return (
+      entry.at != null &&
+      String(entry.at) === String(rec.at) &&
+      String(entry.text ?? "") === String(rec.text ?? "")
+    );
+  };
   const entryFor = (thread, rec) => (state.replyQueue.get(thread) || []).find((e) => e && sameEntry(e, rec)) || null;
   // A record the panel settled: the page's copy of it is a duplicate.
   for (const [thread, q] of [...state.replyQueue]) {
     const keep = [];
     for (const entry of q) {
       if (!entry) continue;
-      const rec = entry.heldId ? byId.get(entry.heldId) : null;
+      const rec = byId.get(idOf(entry)) || null;
       if (rec && (rec.state === "sent" || rec.state === "cancelled")) {
         threads.add(thread);
         continue;
@@ -451,9 +493,9 @@ function applyHeldReplies(list) {
   // A record the page does not hold: the panel kept it while this tab was gone (or restarted under it). It goes in by
   // its `seq` order, after whatever this page already holds for that thread and before anything held later.
   const known = new Set();
-  for (const q of state.replyQueue.values()) for (const e of q) if (e?.heldId) known.add(e.heldId);
+  for (const q of state.replyQueue.values()) for (const e of q) { const id = idOf(e); if (id) known.add(id); }
   for (const rec of records) {
-    if (!rec || known.has(rec.id)) continue;
+    if (!rec || known.has(String(rec.id))) continue;
     if (rec.state !== "held" && rec.state !== "sending" && rec.state !== "parked") continue;
     if (!rec.thread || !String(rec.text || "").trim()) continue;
     const mine = entryFor(rec.thread, rec);
@@ -461,7 +503,7 @@ function applyHeldReplies(list) {
       // This page's own press, seen again before its answer stamped the id: the entry IS the record, so it takes the
       // panel's id (which the × and the drain both need) and the card is not given a second chip for one press.
       mine.heldId = rec.id;
-      known.add(rec.id);
+      known.add(String(rec.id));
       continue;
     }
     const q = state.replyQueue.get(rec.thread) || [];
@@ -733,7 +775,7 @@ function saveQueuedEdit(thread, at) {
   // The panel's record carries the words it will start a turn with, so an edit that stays only in this tab would be
   // undone by a restart: the new text goes to the record too, and a record already claimed answers "sending", which
   // the card would show anyway.
-  if (q[i].heldId) postHeldReply(thread, q[i], { action: "edit" });
+  if (q[i].heldId || q[i].recordId) postHeldReply(thread, q[i], { action: "edit" });
   renderConversation(thread);
   // Sendable again the moment the edit is saved: if the turn and its subagents are already done, the drain sends it
   // now; if they are not, it stays held exactly as it was and goes when they finish.

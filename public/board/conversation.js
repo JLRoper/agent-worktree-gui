@@ -169,7 +169,12 @@ function conversationHtml(conv) {
   // once here, because the placeholder, both button titles and the button itself all have to agree on it.
   const childrenStillOut = childrenOut(thread);
   const queue = state.replyQueue.get(thread) || [];
-  const queued = queue.length;
+  // The ghost list draws EVERY entry the queue holds, a parked one included - it is the reader's words with an honest
+  // "not sent" and its own Retry. The COUNT beside the box is what is actually WAITING: the panel will not start a parked
+  // record, so counting it as queued promised a send that was never going to happen (public/board/replies.js
+  // paintQueueWait counts the same way).
+  const queueRows = queue.length;
+  const queued = queue.filter((q) => q && q.state !== "parked").length;
   const queuedTitle = queue.map((q, i) => `${i + 1}. ${q.text}`).join("\n");
   // A reply is held and waiting: the COUNT the note carries, and the reason the Queue reply button is still offered
   // on a card whose turn has ended. It does not close the box - several separate replies may be held, and the next
@@ -503,7 +508,7 @@ function conversationHtml(conv) {
       ${awayHtml}
       ${pinnedHtml}
       ${blocks.html}
-      ${queued ? `<div class="ghost-turns">${queue
+      ${queueRows ? `<div class="ghost-turns">${queue
         .map((q) => ghostTurnHtml(thread, q, queuedEditFor(thread), !threadBusy(thread) && !childrenStillOut))
         .join("")}</div>` : ""}
       ${foot ? `<div class="job-foot">${foot}</div>` : ""}

@@ -4173,6 +4173,14 @@ function replayHeldReplies() {
   const open = repaired.view.open;
   if (repaired.changed) {
     log(`held replies: repaired ${repaired.changed} record(s) left by the last process (${open.length} still owed a turn)`);
+    // A repair is a record that MOVED - a claim whose turn exists reads `sent` now - and a page that stayed open across
+    // the restart still draws its copy on the card until it is told. This is the only transition that settles a record
+    // outside a drain pass, so without this broadcast the store says sent and the page says queued until a reload.
+    try {
+      broadcast({ type: "held-replies", held: repaired.view });
+    } catch {
+      /* a broadcast is best effort: a page that reconnects reads the same view on its snapshot */
+    }
   }
   if (!open.length) return Promise.resolve({ started: [], failed: null });
   armHeldDrain();

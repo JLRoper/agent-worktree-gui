@@ -162,6 +162,7 @@
     "verify:queue-holds": "node tools/verify-queue-holds.mjs",
     "verify:queue-multi-hold": "node tools/verify-queue-multi-hold.mjs",
     "verify:queue-held-snapshot-race": "node tools/verify-queue-held-snapshot-race.mjs",
+    "verify:queue-held-sent-drop": "node tools/verify-queue-held-sent-drop.mjs",
     "verify:spawn-links-queue": "node tools/verify-spawn-links-queue.mjs",
     "verify:queue-drag": "node tools/verify-queue-drag.mjs",
     "verify:queue-agents": "node tools/verify-queue-agents.mjs",

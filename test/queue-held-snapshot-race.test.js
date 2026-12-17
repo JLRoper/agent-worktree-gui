@@ -35,6 +35,8 @@ function grab(src, name) {
 }
 
 const NAMES = [
+  // The press's own name for its record: queueReply calls it by bare name, so it runs here too.
+  "heldRecordId",
   "queueReply",
   "replyQueued",
   "queueWaitingOn",
@@ -103,7 +105,9 @@ function harness() {
             json: async () => ({
               ok: true,
               added: true,
-              reply: { id: `held-${calls.adds.length}`, thread: body.thread, text: body.text, at: body.at, state: "held" },
+              // The store keeps the id the page named (it is idempotent by id), so the answer echoes it; the numbered
+              // fallback is only for a page that sent none.
+              reply: { id: body.id || `held-${calls.adds.length}`, thread: body.thread, text: body.text, at: body.at, state: "held" },
             }),
           });
       });
@@ -118,9 +122,10 @@ function harness() {
   });
 }
 
-// The panel's own `held-replies` view of ONE record, as the store keeps it: the page's `at` comes back untouched.
+// The panel's own `held-replies` view of ONE record, as the store keeps it: the id is the one the press NAMED
+// (`recordId`, sent with the add and kept by the store), and the page's `at` comes back untouched.
 const record = (h, entry, over = {}) => ({
-  id: over.id || "held-1",
+  id: over.id || entry.recordId,
   thread: THREAD,
   text: entry.text,
   at: entry.at,
@@ -139,14 +144,14 @@ test("one press and the panel's view of that same press is ONE entry, not two", 
   // The panel's broadcast of THIS record, while the POST's answer is still in flight.
   h.applyHeldReplies([record(h, entry)]);
   assert.equal(h.held().length, 1, "one Enter is one queued entry, never a chip and its twin");
-  assert.equal(h.held()[0].heldId, "held-1", "and the entry took the panel's id from the record it already was");
+  assert.equal(h.held()[0].heldId ?? h.held()[0].recordId, entry.recordId, "and the record the view named is that one entry");
   assert.equal(h.queueWaitingOn(THREAD), true, "the reply is still held");
 
   // The answer lands afterwards with the same id: still one entry.
   h.answerAdd();
   return h.held()[0].held.then(() => {
     assert.equal(h.held().length, 1, "and the answer that follows does not add a second");
-    assert.equal(h.held()[0].heldId, "held-1");
+    assert.equal(h.held()[0].heldId ?? h.held()[0].recordId, entry.recordId);
   });
 });
 
@@ -159,9 +164,11 @@ test("the card counts one, and the x takes that one back with the record", () =>
   assert.equal(h.replyQueued(THREAD).length, 1, "the count the card draws is the queue");
 
   // The x, keyed on the entry's own `at`: it takes the ONE entry and cancels the record it now knows the id of.
+  const rec = record(h, entry);
+  h.applyHeldReplies([rec]);
   assert.equal(h.cancelQueuedReply(THREAD, entry.at), "cancelled");
   assert.equal(h.held().length, 0, "the entry is gone");
-  assert.deepEqual(h.calls.cancels, ["held-1"], "and so is the panel's record, by the id the entry adopted");
+  assert.deepEqual(h.calls.cancels, [rec.id], "and so is the panel's record, by the id the entry adopted");
 });
 
 test("re-queueing after the x brings back ONE entry, not the pair", () => {
@@ -177,9 +184,9 @@ test("re-queueing after the x brings back ONE entry, not the pair", () => {
   // take the second with it: a settled record is only ever removed by its id.
   h.applyHeldReplies([{ id: "held-1", thread: THREAD, text: FIRST, at: firstAt, state: "cancelled" }]);
   assert.equal(h.held().length, 1, "the re-queued reply survives the cancelled record");
-  h.applyHeldReplies([{ id: "held-2", thread: THREAD, text: FIRST, at: again.at, state: "held" }]);
+  h.applyHeldReplies([{ id: again.recordId, thread: THREAD, text: FIRST, at: again.at, state: "held" }]);
   assert.equal(h.held().length, 1, "and its own record is that one entry");
-  assert.equal(h.held()[0].heldId, "held-2");
+  assert.equal(h.held()[0].heldId ?? h.held()[0].recordId, again.recordId);
 });
 
 // ---- what applyHeldReplies is for, still intact ------------------------------------------------------------------
@@ -187,8 +194,10 @@ test("a record the panel settled comes off the card", () => {
   const h = harness();
   h.queueReply(THREAD, FIRST);
   const [entry] = h.held();
-  h.applyHeldReplies([record(h, entry, { state: "held" })]);
-  assert.equal(h.held()[0].heldId, "held-1", "the id landed on the entry");
+  const rec = record(h, entry, { state: "held" });
+  h.applyHeldReplies([rec]);
+  // The entry is bound from birth now: the view names the id it made, so nothing has to be adopted onto it.
+  assert.equal(h.held()[0].heldId ?? h.held()[0].recordId, rec.id, "the entry is the record the view names");
   h.applyHeldReplies([record(h, entry, { state: "sent" })]);
   assert.equal(h.held().length, 0, "a hold the panel already sent is not still waiting on the card");
 });
@@ -219,12 +228,59 @@ test("two presses in one turn of the clock still get one entry each", () => {
   h.queueReply(THREAD, SECOND);
   const [a, b] = h.held();
   assert.notEqual(a.at, b.at, "each press has its own identity, even in the same millisecond");
-  // The panel answers both, one broadcast carrying both records.
+  // The panel answers both, one broadcast carrying both records - each one the id its own press named.
   h.applyHeldReplies([
-    { id: "held-a", thread: THREAD, text: FIRST, at: a.at, state: "held" },
-    { id: "held-b", thread: THREAD, text: SECOND, at: b.at, state: "held" },
+    { id: a.recordId, thread: THREAD, text: FIRST, at: a.at, state: "held" },
+    { id: b.recordId, thread: THREAD, text: SECOND, at: b.at, state: "held" },
   ]);
   assert.equal(h.held().length, 2, "two presses, two entries, never four");
-  assert.deepEqual(h.held().map((e) => e.heldId), ["held-a", "held-b"]);
+  assert.deepEqual(h.held().map((e) => e.heldId ?? e.recordId), [a.recordId, b.recordId]);
   assert.ok(Date.now() >= same, "the clock is the real one the queue stamps with");
+});
+
+// ---- the record the page must be able to SEE before its answer lands -------------------------------------------
+// The press names its own record (heldRecordId) and sends that name with the add, so the entry is bound to its record
+// from birth. That is the hole the reader hit: entries whose record was settled before the answer named it kept their
+// chip and their "N queued" about messages that had already gone out as turns, until a reload - the reconcile looked a
+// settled record up by a `heldId` that had never been stamped, and the add path only ever puts back records still
+// WAITING.
+test("the press names its own record, and the add asks the panel for that name", () => {
+  const h = harness();
+  h.queueReply(THREAD, FIRST);
+  const [entry] = h.held();
+  assert.match(String(entry.recordId || ""), /^p[0-9a-f]+$/, "the entry holds the id it made for its record");
+  assert.equal(h.calls.adds[0].id, entry.recordId, "and the add carries it, so the store keeps it");
+  assert.equal(entry.heldId, undefined, "the panel's answer is still what stamps `heldId`");
+});
+
+test("a record that is SENT before the answer lands takes its entry off the card, and its count with it", () => {
+  const h = harness();
+  h.queueReply(THREAD, FIRST);
+  const [entry] = h.held();
+  // The panel started that record's turn before the add's answer reached this tab: its own drain on "a hold arrived",
+  // its boot repair after a restart, or another tab's press. The view it broadcasts carries the id the page named.
+  h.applyHeldReplies([{ id: entry.recordId, thread: THREAD, text: FIRST, at: entry.at, state: "sent", jobId: "job-25" }]);
+  assert.equal(h.held().length, 0, "a reply that has gone out as a turn is not still queued");
+  assert.equal(h.queueWaitingOn(THREAD), false, "and the card counts nothing beside the box");
+  // The answer lands afterwards; it must not revive the entry it left in the queue.
+  h.answerAdd();
+  return h.held()[0]?.held ? h.held()[0].held.then(() => assert.equal(h.held().length, 0)) : undefined;
+});
+
+test("a record another tab took back before this answer lands leaves this page's entry too", () => {
+  const h = harness();
+  h.queueReply(THREAD, FIRST);
+  const [entry] = h.held();
+  h.applyHeldReplies([{ id: entry.recordId, thread: THREAD, text: FIRST, at: entry.at, state: "cancelled" }]);
+  assert.equal(h.held().length, 0, "cancelled is settled as well: nothing will ever send it");
+});
+
+test("a parked record keeps its card but stops counting as queued", () => {
+  const h = harness();
+  h.queueReply(THREAD, FIRST);
+  const [entry] = h.held();
+  h.applyHeldReplies([{ id: entry.recordId, thread: THREAD, text: FIRST, at: entry.at, state: "parked", why: "unknown thread" }]);
+  assert.equal(h.held().length, 1, "the words are still the reader's, with Retry on the card");
+  assert.equal(h.held()[0].state, "parked");
+  assert.equal(h.queueWaitingOn(THREAD), false, "but the panel will not start it, so it is not counted as waiting");
 });
