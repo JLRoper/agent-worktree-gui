@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.30.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.31.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1105 releases from v0.1.0 (2026-10-20) to v2.30.6 (2026-12-16), 3825 commits between the tags. Every release is anchored by an
+1106 releases from v0.1.0 (2026-10-20) to v2.31.0 (2026-12-17), 3827 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.31.0 — 2026-12-17 · 2 commits
+
+[`ba1d41d`](https://github.com/JLRoper/agent-worktree-gui/commit/ba1d41d6747d012fb3f9b6a2042544a3b53dcc29) · [compare v2.30.6...v2.31.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.30.6...v2.31.0)
+
+### Added
+
+- feat(panel): serve the worktree-fork favicon from the page head (2.31.0) (#1285) ([`ba1d41d`](https://github.com/JLRoper/agent-worktree-gui/commit/ba1d41d6747d012fb3f9b6a2042544a3b53dcc29))
+
+### Docs & tests
+
+- docs: render the changelog - 1105 releases ([`b205309`](https://github.com/JLRoper/agent-worktree-gui/commit/b20530924a065b4eb880cf538c401c538ab86ad1))
 
 ## v2.30.6 — 2026-12-16 · 2 commits
 
