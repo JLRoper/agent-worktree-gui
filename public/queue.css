@@ -20,6 +20,9 @@
 .as-qpane .as-qcounts { flex: 1 1 auto; min-width: 0; font-size: 10.5px; font-weight: 400; letter-spacing: .02em; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .as-qpane .as-qquiet { flex: none; background: transparent; border: 1px solid var(--line); border-radius: 5px; color: var(--dim); font-size: 10.5px; padding: 2px 7px; }
 .as-qpane .as-qquiet:hover { color: var(--text); border-color: #3a4553; }
+/* A READ IS IN FLIGHT OVER THE LIST ON SCREEN (queue row 1174): the rows are the last read, not the file, and the pane
+   says so in the head until the answer lands. Sized like the head's own counts so it cannot push them off the line. */
+.as-qpane .as-qrefresh { flex: none; font-size: 10px; letter-spacing: .05em; color: var(--dim); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px; opacity: .9; }
 /* The window's one control, under the last row: a quiet button in the pane's own vocabulary, with the count of what is
    still hidden beside it. It is not drawn at all at the end of the list (`queueMoreHtml` returns ""). */
 .as-qpane .as-qmore { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 8px; }

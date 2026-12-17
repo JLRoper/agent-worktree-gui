@@ -439,3 +439,39 @@ test("the more control names the remainder and says what is drawn", () => {
   assert.match(html, /showing 118 of 121 - 3 older tasks not shown/, "and the note counts what is drawn against the whole queue");
   assert.equal(api.queueMoreHtml("assistant-1", 0, 121, 121), "", "nothing hidden means no control at all");
 });
+
+// A READ THAT IS OUT OVER A LIST THAT IS ALREADY DRAWN (queue row 1174): the reader's report was a tab that showed old
+// rows for ten to fifteen seconds with nothing saying so. The pane still paints the cached list on its first frame - that
+// is what makes a tab switch instant - and while the read is in flight the head carries `refreshing`, in the same paint
+// that draws the stale rows. The answer's own repaint clears it, and a pane with nothing cached says it is reading in its
+// body instead (the four states above), so the mark is only ever about rows on screen.
+test("a paint over a warm cache draws its rows and says refreshing until the answer lands", async () => {
+  let calls = 0;
+  let release = null;
+  const held = new Promise((r) => {
+    release = r;
+  });
+  const tasks = [{ id: 7, title: "the row already drawn", state: "queued", files: [] }];
+  const { api, host } = pane({
+    read: async () => {
+      calls += 1;
+      if (calls > 1) await held;
+      return reply({ queue: view({ tasks, counts: { queued: 1 } }), assistant: {} });
+    },
+  });
+  // The board tick's own warm-up: one read, settled. This is the cache a tab switch paints.
+  api.renderAssistantQueue("assistant-1", true);
+  await api.queueInflight.get("assistant-1");
+  assert.doesNotMatch(host().innerHTML, /as-qrefreshing/, "a settled pane carries no mark");
+  assert.match(host().innerHTML, /the row already drawn/, "and the cached row is on screen");
+  // A forced paint asks for a read; the paint that follows it draws the SAME rows and marks them as the last read.
+  api.renderAssistantQueue("assistant-1", true);
+  const during = host().innerHTML;
+  assert.match(during, /the row already drawn/, "the cached list is painted on the first frame, not replaced by a spinner");
+  assert.match(during, /data-as-qrefreshing="1"/, "and the paint says the list is being refreshed");
+  assert.match(during, /refreshing…/, "in a word the reader can read");
+  release();
+  await api.queueInflight.get("assistant-1");
+  assert.doesNotMatch(host().innerHTML, /data-as-qrefreshing/, "the answer's own repaint clears the mark");
+  assert.equal(calls, 2, "two paints that asked, two reads - the answer repaints without force");
+});

@@ -41,6 +41,8 @@
 // and the wire shape. A refusal carries the same sentence the Assistant would have thrown, so a failed write in the
 // page and a failed write in a script read the same way.
 
+import { profileReport, timeSync, withProfile } from "../lib/read-profile.js";
+
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const QUEUE_PATH = "/api/assistant/queue";
 
@@ -57,19 +59,32 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
     const id = params.get("assistantId") || undefined;
 
     if (req.method === "GET") {
+      // `?profile=1` asks this read for its own phases and operation counts (lib/read-profile.js); the tab never sends
+      // it. It is how a reader waiting on the tab gets the two numbers that say where the wait went: the list read's
+      // milliseconds, and how many tree stats and reads are behind them.
+      const wanted = String(params.get("profile") || "") === "1";
       try {
         // ONE CONTEXT FOR THE WHOLE ANSWER. It is a summary of every job plus an index of every row, and the list form
         // below asks for every assistant's queue - so building it per queue multiplied the same work by the number of
         // assistants on the panel. It does not change between these reads: nothing here writes.
         const context = assistant.queueContext();
-        if (id) {
-          sendJson(res, 200, { queue: assistant.queueView(id, context), assistant: assistant.state() });
-        } else {
+        // THE REPORT IS BUILT INSIDE THE PROFILE, not after it: `profileReport()` reads the request's own store, and a
+        // call after the `await` is in the caller's context, where there is none - which answers `null` and looks
+        // exactly like a route that never profiled anything.
+        const answer = await withProfile(wanted, async () => {
+          if (id) {
+            const one = { queue: timeSync("queue views", () => assistant.queueView(id, context)), assistant: assistant.state() };
+            if (wanted) one.profile = profileReport();
+            return one;
+          }
           // The list form: one view per assistant, the same shape a single read returns. The digest is computed here
           // rather than in the page so the preamble and the tab cannot disagree about what "top of the queue" means.
-          const queues = (assistant.assistants || []).map((rec) => assistant.queueView(rec.id, context));
-          sendJson(res, 200, { queues, assistant: assistant.state() });
-        }
+          const queues = timeSync("queue views", () => (assistant.assistants || []).map((rec) => assistant.queueView(rec.id, context)));
+          const list = { queues, assistant: assistant.state() };
+          if (wanted) list.profile = profileReport();
+          return list;
+        });
+        sendJson(res, 200, answer);
       } catch (err) {
         const code = err && err.code === "assistant-unknown" ? 404 : 500;
         sendJson(res, code, { error: String((err && err.message) || err) });
