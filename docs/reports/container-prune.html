@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Container prune - the cut book forgets, and the landed containers are swept - 2026-12-17</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.tree{ min-width:210px; overflow-wrap:anywhere; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  details{ margin:12px 0; }
+  summary{ cursor:pointer; color:var(--muted); }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Container prune - the cut book forgets, and the landed containers are swept</h1>
+<p class="sub">
+  agent-worktree-gui, queue row 1161, 2026-12-17. Measured on the panel's own state at main <b>2.31.1</b>
+  (e8ae8177); the sweep ran against the live checkout in
+  <code>C:/ProjectDevelopment/agent-worktree-gui</code>. Every number below was measured by this run, not copied from
+  the row: the row's own counts were taken at 05:56 and three landed trees released themselves while this work ran.
+</p>
+
+<div class="cards">
+  <div class="card"><b>136 + 6</b><span>dead turnover records before (no tree, or branch only)</span></div>
+  <div class="card"><b>27</b><span>landed containers removed, branch deleted with -D</span></div>
+  <div class="card"><b>4</b><span>branch-only merged branches deleted</span></div>
+  <div class="card"><b>115 to 88</b><span>worktrees git lists</span></div>
+  <div class="card"><b>152 to 121</b><span>local branches</span></div>
+  <div class="card"><b>179</b><span>cut-book records the first pass drops (on a copy)</span></div>
+</div>
+
+<h2>What was wrong</h2>
+<p>
+  Two stores remember where a tree was cut from, and neither ever forgot anything. The <b>cut book</b>
+  (<code>~/.wag/state/branch-parents.json</code>, written for every cut by <code>lib/jobs.js</code>
+  <code>rememberParent</code>, keyed <code>tree:&lt;path&gt;</code> / <code>tag:&lt;hex&gt;</code>) calls itself "a lookup
+  table for live trees, not a history" and caps itself at 500 entries - so dead records evicted live ones. The
+  <b>parent book</b> (<code>~/.wag/state/parents.json</code>, <code>lib/parents.js</code>, keyed
+  <code>project::branch</code>) has no cap at all. Measured at 06:10 for this project: 214 cut-book
+  records, of them <b>144</b> turnover records with neither a tree nor a branch (or the branch
+  only); and 1845 parent-book records against 152 local branches.
+</p>
+<p>
+  A record for a tree that is gone is not harmless: <code>treeKindFor</code> and <code>parentLineFor</code> answer from
+  the book for every row a snapshot carries, the kind gates a push (<code>lib/push-permissions.js</code>), and the cap
+  drops the OLDEST record first, which is the live one as often as not.
+</p>
+<div class="note warnbox">
+  <b>What the board actually draws, corrected.</b> The row says the worktrees table draws a <code>container</code> row
+  for every turnover record in the cut book. Measured here: the table's synthetic container rows come from the
+  project's <code>turnoverBranches</code> registry (<code>public/board/project-row.js</code> <code>applyTurnoverRows</code>,
+  fed by <code>lib/project-turnover.js</code> <code>turnoverBranchesOf</code>), and that registry has had its own
+  dead-branch prune since 2026-12-04 (<code>lib/turnover-prune.js</code>). The cut book's records feed the row's KIND
+  and its parent line instead, and those are what a dead record corrupts. During this run the registry went
+  <b>72 to 69</b> as the deleted branches stopped resolving - that prune was already working; the book was the store
+  with no drop.
+</div>
+
+<h2>What changed in the code</h2>
+<table>
+  <tr><th>where</th><th>what it does</th></tr>
+  <tr><td><code>lib/parent-book-prune.js:60</code><br><code>deadBookRecords</code></td><td>The one rule, shared by both books, over facts handed in: dead when its tree is not in <code>git worktree list</code> AND its branch is not in <code>git branch</code>; or when its branch's PR reads MERGED and no live run holds its tree. A record a KEPT record names as its <code>parent</code> survives, transitively. A read that failed (<code>null</code>) prunes nothing.</td></tr>
+  <tr><td><code>lib/jobs.js:3804</code><br><code>Jobs.pruneParents</code></td><td>The cut book's half: what belongs to this project (its checkout, plus the other key form of the same tree), the live runs, and the awaited write. It reads no git and no gh itself - the facts are handed in.</td></tr>
+  <tr><td><code>lib/parents.js:392</code><br><code>ParentBook.refresh</code></td><td>The parent book forgets on its OWN refresh: after the answers are written, <code>forgetDead</code> (<code>lib/parents.js:464</code>) drops every record of the project whose branch is gone, keeping a record whose tree still exists on disk. No PR read here: this book answers where a tree was CUT FROM, which stays true after it lands.</td></tr>
+  <tr><td><code>server.js:9632</code><br><code>warmParents</code></td><td>The panel's own slow pass (the one that already refreshes the parent book) now also reads the two git facts and the board's own rows, and calls <code>jobs.pruneParents</code> with them (<code>server.js:9665</code>). Two git calls per project, no network call; the PR fact is the MERGED word the board's rows already carry.</td></tr>
+</table>
+
+<h2>The sweep</h2>
+<p>
+  One pass over the 179 turnover records, against fresh facts: a tree git lists, a clean
+  <code>git status</code>, a MERGED PR and no live run. Anything live, dirty, unmerged or unreadable was left alone.
+  27
+  trees were removed with <code>git worktree remove</code> (no <code>--force</code>) and their branches deleted with
+  <code>git branch -D</code>; 4
+  branch-only merged branches were deleted; the two leftover folders that git no longer registered were removed (one
+  refused - see the open items).
+</p>
+<table>
+  <tr><th>branch</th><th>action</th><th>result</th><th>PR</th></tr>
+<tr><td class="tree">20261217_0104_ASSISTANT-3_turnFoldWakeFolded</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261217_0059_ASSISTANT-3_containerPrune</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261217_0059_ASSISTANT-3_suiteReds</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261217_0046_ASSISTANT-3_clarifyReaskClosedCard</td><td>keep</td><td>left alone</td><td>#1287 MERGED</td></tr>
+<tr><td class="tree">20261216_2347_ASSISTANT-3_panelFavicon</td><td>remove-folder</td><td>folder removal failed: EPERM, Permission denied: \\?\C:\ProjectDevelopment\agent-worktree-gui\.worktrees\20261216_2347_ASSISTANT-3_panelFavicon '\\?\C:\ProjectDevelopment\agent-worktree-gui\.worktrees\20261216_2347_ASSISTANT-3_panelFavicon'</td><td>#1285 MERGED</td></tr>
+<tr><td class="tree">20261216_1814_ASSISTANT-3_typingLagProjectEventSSectionRebuildRuns</td><td>delete-branch</td><td>deleted the branch</td><td>#1283 MERGED</td></tr>
+<tr><td class="tree">20261216_1133_ASSISTANT-3_permissionsPopupExpiredRequestSPress</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1277 MERGED</td></tr>
+<tr><td class="tree">20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261215_1950_ASSISTANT-3_turnHeadTokFormat</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1260 MERGED</td></tr>
+<tr><td class="tree">20261215_1944_ASSISTANT-3_expiredClarifyCardStaysAnswerablePrints</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1261 MERGED</td></tr>
+<tr><td class="tree">20261215_1944_ASSISTANT-3_restartHandoverDiesLeavesBoardNoListener</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1263 MERGED</td></tr>
+<tr><td class="tree">20261215_1858_ASSISTANT-3_liveClarifyCardMustDrawInsideOwnTurnNot</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1258 MERGED</td></tr>
+<tr><td class="tree">20261211_0207_KEY-741984_looksPersist</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261211_0151_KEY-741984_settingsPersist</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261211_0107_KEY-741984_claimScopedRelease</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1220 MERGED</td></tr>
+<tr><td class="tree">20261210_2105_KEY-741984_clarifyQueue</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261210_1145_KEY-741984_gatewayDefenderGuard</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1218 MERGED</td></tr>
+<tr><td class="tree">20261210_1059_KEY-741984_replyCaretHold</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1217 MERGED</td></tr>
+<tr><td class="tree">20261210_0947_ASSISTANT-1_panelFreshPermissionLoop</td><td>keep</td><td>left alone</td><td>#1213 CLOSED</td></tr>
+<tr><td class="tree">20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261209_0720_KEY-741984_redGatesOnMain</td><td>keep</td><td>left alone</td><td>none</td></tr>
+<tr><td class="tree">20261209_0505_KEY-741984_profileApiKey</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1207 MERGED</td></tr>
+<tr><td class="tree">20261209_0340_KEY-741984_panelSessionReconcile</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1206 MERGED</td></tr>
+<tr><td class="tree">20261209_0151_KEY-741984_clarifyCardShape</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1204 MERGED</td></tr>
+<tr><td class="tree">20261209_0029_KEY-741984_spawnFormProofPage</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1202 MERGED</td></tr>
+<tr><td class="tree">20261209_0020_KEY-741984_clarifyReaskQueue</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1201 MERGED</td></tr>
+<tr><td class="tree">20261209_0011_KEY-741984_clarifyReaskQueue</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1203 MERGED</td></tr>
+<tr><td class="tree">20261208_2243_KEY-741984_spawnFormSuite</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1200 MERGED</td></tr>
+<tr><td class="tree">20261208_2122_KEY-741984_spawnLegalForms</td><td>delete-branch</td><td>deleted the branch</td><td>#1198 MERGED</td></tr>
+<tr><td class="tree">20261208_2102_KEY-741984_stickyTableHead</td><td>remove-folder</td><td>removed the leftover folder</td><td>#1196 MERGED</td></tr>
+<tr><td class="tree">20261208_2016_KEY-741984_spawnEarlyRefusal</td><td>delete-branch</td><td>deleted the branch</td><td>#1193 MERGED</td></tr>
+<tr><td class="tree">20261208_1935_KEY-741984_headerGap</td><td>delete-branch</td><td>deleted the branch</td><td>#1189 MERGED</td></tr>
+<tr><td class="tree">20261208_1750_KEY-741984_gatewayDoors</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1187 MERGED</td></tr>
+<tr><td class="tree">20261208_1632_KEY-741984_commandAudit</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1186 MERGED</td></tr>
+<tr><td class="tree">20261208_1615_KEY-741984_clarifySearch</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1185 MERGED</td></tr>
+<tr><td class="tree">20261208_1123_KEY-741984_profileOnTheJob</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1180 MERGED</td></tr>
+<tr><td class="tree">20261207_2210_KEY-741984_campaignKeyCarriesAssistantSoTwoQueues</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1178 MERGED</td></tr>
+<tr><td class="tree">20261206_1704_changedSuiteTiming</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1170 MERGED</td></tr>
+<tr><td class="tree">20261206_1552_readerSliderContrast</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1167 MERGED</td></tr>
+<tr><td class="tree">20261205_1215_initiativesSelect</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1150 MERGED</td></tr>
+<tr><td class="tree">20261205_0149_agentWorktreeGuiAgeFloorPlusRemovalsOnly</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1145 MERGED</td></tr>
+<tr><td class="tree">20261205_0145_turnInputScroll</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1144 MERGED</td></tr>
+<tr><td class="tree">20261204_2136_cssCountsAgree</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1141 MERGED</td></tr>
+<tr><td class="tree">20261204_1814_KEY-741984_clarifyPopupProof</td><td>remove-tree-and-branch</td><td>removed the tree, deleted the branch</td><td>#1140 MERGED</td></tr>
+</table>
+<h3>Left alone on purpose, with the reason</h3>
+<table>
+  <tr><th>branch</th><th>PR</th><th>why it was kept</th></tr>
+<tr><td class="tree">20261217_0104_ASSISTANT-3_turnFoldWakeFolded</td><td>none</td><td>a live run holds its tree</td></tr>
+<tr><td class="tree">20261217_0059_ASSISTANT-3_containerPrune</td><td>none</td><td>a live run holds its tree</td></tr>
+<tr><td class="tree">20261217_0059_ASSISTANT-3_suiteReds</td><td>none</td><td>a live run holds its tree</td></tr>
+<tr><td class="tree">20261217_0046_ASSISTANT-3_clarifyReaskClosedCard</td><td>#1287 MERGED</td><td>a live run holds its tree</td></tr>
+<tr><td class="tree">20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</td><td>none</td><td>the tree is dirty (1 changed path)</td></tr>
+<tr><td class="tree">20261211_0207_KEY-741984_looksPersist</td><td>none</td><td>no PR is recorded for its branch</td></tr>
+<tr><td class="tree">20261211_0151_KEY-741984_settingsPersist</td><td>none</td><td>no PR, unlanded - the folder may be the only copy</td></tr>
+<tr><td class="tree">20261210_2105_KEY-741984_clarifyQueue</td><td>none</td><td>no PR is recorded for its branch</td></tr>
+<tr><td class="tree">20261210_0947_ASSISTANT-1_panelFreshPermissionLoop</td><td>#1213 CLOSED</td><td>PR #1213 reads CLOSED</td></tr>
+<tr><td class="tree">20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</td><td>none</td><td>no PR is recorded for its branch</td></tr>
+<tr><td class="tree">20261209_0720_KEY-741984_redGatesOnMain</td><td>none</td><td>no PR is recorded for its branch</td></tr>
+</table>
+
+<h2>Before and after, measured</h2>
+<table>
+  <tr><th>fact</th><th>before the sweep (06:26)</th><th>after the sweep</th></tr>
+  <tr><td>turnover records in the cut book for this project</td><td>179</td><td>179 (the file is unchanged until the panel runs the new build)</td></tr>
+  <tr><td>records with neither a registered tree nor a branch</td><td>136</td><td>167</td></tr>
+  <tr><td>records with the branch only</td><td>6</td><td>2</td></tr>
+  <tr><td>records whose tree git still lists</td><td>37</td><td>10</td></tr>
+  <tr><td>worktrees git lists</td><td>115</td><td>88</td></tr>
+  <tr><td>local branches</td><td>152</td><td>121</td></tr>
+  <tr><td>folders under <code>.worktrees</code></td><td>117 registered + 3 leftovers</td><td>87 registered + 2 leftovers</td></tr>
+  <tr><td>turnover registry (<code>turnoverBranches</code>)</td><td>72</td><td>69</td></tr>
+  <tr><td>parent-book records for this project</td><td>1845</td><td>1845 until the first pass drops 1709</td></tr>
+</table>
+<div class="note">
+  <b>Why the file still holds them.</b> The panel process running this board was built from main before this PR, and
+  <code>saveParents</code> writes the map it loaded at boot: any cut re-writes every record it holds, so editing
+  <code>branch-parents.json</code> by hand would be undone within minutes - which is exactly why the drop belongs in
+  code. The rule was therefore run against a COPY of the live file, through the panel's own classes, with the facts as
+  they stand after the sweep.
+</div>
+
+<h2>What the first pass drops, and what it keeps</h2>
+<table>
+  <tr><th>records the cut book drops</th><th>why</th></tr>
+<tr><td>5</td><td>its branch's PR reads MERGED and no live run holds its tree</td></tr>
+<tr><td>174</td><td>its tree is not in `git worktree list` and its branch is not in `git branch`</td></tr>
+</table>
+<p>
+  <b>32</b> records are kept for this project; every one is listed below with the fact that
+  keeps it. The parent book drops <b>1709</b> of its 1845 records for
+  this project and keeps <b>136</b>.
+</p>
+<h3>Every kept cut-book record, with its reason</h3>
+<table>
+  <tr><th>branch</th><th>tree</th><th>why it is kept</th></tr>
+<tr><td class="tree">20261217_0104_ASSISTANT-3_turnFoldWakeFolded</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0104_ASSISTANT-3_turnFoldWakeFolded</td><td>a live run holds its tree</td></tr>
+<tr><td class="tree">20261217_0059_ASSISTANT-3_containerPrune</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0059_ASSISTANT-3_containerPrune</td><td>a live run holds its tree</td></tr>
+<tr><td class="tree">20261217_0059_ASSISTANT-3_suiteReds</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0059_ASSISTANT-3_suiteReds</td><td>a live run holds its tree</td></tr>
+<tr><td class="tree">wtgui/researchTypingAgentSComposerSometimes-d7452e</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/researchTypingAgentSComposerSometimes-d7452e</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/researchDoesSessionCounterStayRightWhen-0f4a67</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/researchDoesSessionCounterStayRightWhen-0f4a67</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">20261211_0207_KEY-741984_looksPersist</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261211_0207_KEY-741984_looksPersist</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">20261211_0151_KEY-741984_settingsPersist</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261211_0151_KEY-741984_settingsPersist</td><td>its branch is in `git branch`</td></tr>
+<tr><td class="tree">20261210_2105_KEY-741984_clarifyQueue</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261210_2105_KEY-741984_clarifyQueue</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">20261210_0947_ASSISTANT-1_panelFreshPermissionLoop</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261210_0947_ASSISTANT-1_panelFreshPermissionLoop</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/inputKeystrokeAudit-feb2dc</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/inputKeystrokeAudit-feb2dc</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/repoIdentityGuard-78c1c5</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/repoIdentityGuard-78c1c5</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">20261209_0720_KEY-741984_redGatesOnMain</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261209_0720_KEY-741984_redGatesOnMain</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/spawnLiveProof-59e155</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnLiveProof-59e155</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/planClauseCheck-df3746</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planClauseCheck-df3746</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/planRecheck4-1f9da9</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck4-1f9da9</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/planRecheck3-c52658</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck3-c52658</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/planRecheck2-a23aa0</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck2-a23aa0</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/gatewayProfilePlanReview-ac43c1</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/gatewayProfilePlanReview-ac43c1</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/pocGuidelinesSpawnRepair-f89d51</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/pocGuidelinesSpawnRepair-f89d51</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/reviewContrastB-cdeaa2</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewContrastB-cdeaa2</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/reviewContrast-8c12a2</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewContrast-8c12a2</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/reviewBoardHeader-17c4da</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewBoardHeader-17c4da</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/recheckQueueHeight-b2fdb4</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/recheckQueueHeight-b2fdb4</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/reviewQueueTitle-9fd215</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewQueueTitle-9fd215</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/initiativeDrive-be3bdb</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/initiativeDrive-be3bdb</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/memTierSynthesis-09364a</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierSynthesis-09364a</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/uiuxAudit-fb205e</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/uiuxAudit-fb205e</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/memTierInternal-0deca7</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierInternal-0deca7</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/memTierExternal-1f9435</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierExternal-1f9435</td><td>its tree is in `git worktree list`</td></tr>
+<tr><td class="tree">wtgui/cssSplitReport-fed6d7</td><td class="tree">C:/ProjectDevelopment/agent-worktree-gui/.worktrees/cssSplitReport-fed6d7</td><td>its tree is in `git worktree list`</td></tr>
+</table>
+<details>
+  <summary>Every kept parent-book record (136), with its reason</summary>
+  <table>
+    <tr><th>branch</th><th>parent</th><th>source</th><th>why it is kept</th></tr>
+<tr><td class="tree">main</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/initiatives-the-branch-name-links-to-its-67f4d5</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/two-fixes-to-the-collision-card-in-this-6093c5</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/row-677-detail-is-in-the-queue-file-f1cbe5</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/the-reader-reports-a-bug-in-the-agent-4e2781</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/fix-folded-thought-row-flicker-while-4e2781</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/fix-console-corner-second-defect-351a8b</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261127_1422_TASK-371_build-the-initiative-tag</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/row-402-is-the-complete-brief-and-its-492ab8</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/implement-row-402-landing-brief-492ab8</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/read-row-733-s-detail-first-593f9f</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_0357_TASK-740_an-assistant-spawned-tre</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_0611_TASK-741_two-worktrees-still-hold</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/two-worktrees-still-hold-the-pre-rebase-adde05</td><td>20261129_0611_TASK-741_two-worktrees-still-hold</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/css-surface-pipeline-window-593f9f</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_1249_TASK-764_surface-2-of-15-read-the</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/surface-2-of-15-c0b17a</td><td>20261129_1249_TASK-764_surface-2-of-15-read-the</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/land-finished-work-do-not-redo-it-ff32b7</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_1426_TASK-768_guard-the-full-suite-and</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/guard-the-full-suite-and-tell-every-527579</td><td>20261129_1426_TASK-768_guard-the-full-suite-and</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_1437_TASK-628_sweep-two-finished-trees</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/sweep-two-finished-trees-their-work-is-c379d1</td><td>20261129_1437_TASK-628_sweep-two-finished-trees</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_2052_TASK-783_row-783-read-its-full-de</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_2108_TASK-787_row-787-read-its-full-de</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_2216_TASK-797_row-797-read-its-full-de</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_2216_TASK-798_row-798-read-its-full-de</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_2216_TASK-795_row-795-read-its-full-de</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/row-797-read-its-full-detail-in-wag-2a17b1</td><td>20261129_2216_TASK-797_row-797-read-its-full-de</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/row-795-read-its-full-detail-in-wag-34a833</td><td>20261129_2216_TASK-795_row-795-read-its-full-de</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261129_2315_TASK-811_row-811-read-its-full-de</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_0021_testBoardLookupsTestJsFails3TestsMain</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/testBoardLookupsTestJsFails3TestsMain-1f2731</td><td>20261130_0021_testBoardLookupsTestJsFails3TestsMain</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_0036_followTailSessionSubmittingInputLatches</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/followTailSessionSubmittingInputLatches-4f1eac</td><td>20261130_0036_followTailSessionSubmittingInputLatches</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/counts-strip-stub-table-ea7906</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_0146_initiativesLinkAdd</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/initiativesLinkAdd-f80549</td><td>20261130_0146_initiativesLinkAdd</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_0245_headerToggles</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/headerToggles-9e5126</td><td>20261130_0245_headerToggles</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_0259_spawnPhraseCut</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_0329_pageTimingUnlock</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/pageTimingUnlock-b21351</td><td>20261130_0329_pageTimingUnlock</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_0331_landingBoxGate</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/landingBoxGate-7e8af4</td><td>20261130_0331_landingBoxGate</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_0429_turnoverAskName</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/turnoverAskName-92a923</td><td>20261130_0429_turnoverAskName</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_1920_submitBringNewTurnViewNewestPageFivePlus</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/submitBringNewTurnViewNewestPageFivePlus-911d8b</td><td>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_1945_spawnFromFix</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/spawnFromFix-82d0d8</td><td>20261130_1945_spawnFromFix</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf</td><td>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411</td><td>20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_2019_charterResolver</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/charterResolver-ab5b22</td><td>20261130_2019_charterResolver</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261130_2040_worktreeLayerTests</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/cutReceipt-8a55fa</td><td>20261130_2040_worktreeLayerTests</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/capsAndTitles-6f6969</td><td>20261130_2040_worktreeLayerTests</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261201_0429_integrationAgent</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/integrationAgent-a27588</td><td>20261201_0429_integrationAgent</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261201_0526_fanoutDrive</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/fanoutDrive-03f9e1</td><td>20261201_0526_fanoutDrive</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/clarifyAskOwnerDesign-0b0d6e</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/clarifyAskOwner-8a66c2</td><td>20261130_2040_worktreeLayerTests</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261201_1555_codeReviewPlan</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/codeReviewPlan-82ef8b</td><td>20261201_1555_codeReviewPlan</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261201_2001_reviewKindDone</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/reviewKindDone-39fc96</td><td>20261201_2001_reviewKindDone</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">backup-882-20261203</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">backup-row888-before-rebase</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261203_1557_KEY-741984_reasonFoldFlip</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/cleanupInventoryRunCleanupChipPlanRead-adc676</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261203_1759_KEY-741984_landPrPostPush</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261203_2250_KEY-741984_cleanupTurnoverDrop</td><td>main</td><td>cut</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/cssSplitReport-fed6d7</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261204_1933_KEY-741984_cssCountsAgree</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-charterResolver-ab5b22-20261204-2012-8be8</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-clarifyAskOwnerDesign-0b0d6e-20261204-2012-1ea7</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-cleanupInventoryRunCleanupChipPlanRead-adc676-20261204-2012-dd30</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-codeReviewPlan-82ef8b-20261204-2012-a60a</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-rootCauseWhySpawnCutsSpawnCheckRefusals-69a411-20261204-2012-0d0a</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-row-797-read-its-full-detail-in-wag-2a17b1-20261204-2012-d098</td><td>wtgui/row-797-read-its-full-detail-in-wag-2a17b1</td><td>backfilled</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-sweep-two-finished-trees-their-work-is-c379d1-20261204-2012-c696</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/memTierExternal-1f9435</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/memTierInternal-0deca7</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">cleanup/wtgui-charterResolver-ab5b22-20261205-0156-e748</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-clarifyAskOwnerDesign-0b0d6e-20261205-0156-72ae</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-cleanupInventoryRunCleanupChipPlanRead-adc676-20261205-0156-7e2a</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-codeReviewPlan-82ef8b-20261205-0156-e820</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-rootCauseWhySpawnCutsSpawnCheckRefusals-69a411-20261205-0156-72ef</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-row-797-read-its-full-detail-in-wag-2a17b1-20261205-0156-91d6</td><td>wtgui/row-797-read-its-full-detail-in-wag-2a17b1</td><td>backfilled</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">cleanup/wtgui-sweep-two-finished-trees-their-work-is-c379d1-20261205-0156-5d46</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/uiuxAudit-fb205e</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/memTierSynthesis-09364a</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/initiativeDrive-be3bdb</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">salvage/run_969277b20cee4d67985110e91f5ef833</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/reviewQueueTitle-9fd215</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/recheckQueueHeight-b2fdb4</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/reviewBoardHeader-17c4da</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/reviewContrast-8c12a2</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/reviewContrastB-cdeaa2</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/pocGuidelinesSpawnRepair-f89d51</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/gatewayProfilePlanReview-ac43c1</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/planRecheck2-a23aa0</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/planRecheck3-c52658</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/planRecheck4-1f9da9</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/planClauseCheck-df3746</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/spawnRefusals-522938</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/spawnRepro-117bf5</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/spawnCorpus-92bc48</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">fix/panel-respawn-exit-diagnostics</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261208_2102_KEY-741984_stickyTableHead</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/spawnLiveProof-59e155</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">docs/clarify-report-landed</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">wtgui/clarifyParen1612-421234</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261209_0720_KEY-741984_redGatesOnMain</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/repoIdentityGuard-78c1c5</td><td>20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/inputKeystrokeAudit-feb2dc</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261210_0947_ASSISTANT-1_panelFreshPermissionLoop</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261210_0947_DMR-45335_panelFreshPermissionLoop</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261210_2105_KEY-741984_clarifyQueue</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261211_0151_KEY-741984_settingsPersist</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261211_0207_KEY-741984_looksPersist</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/researchDoesSessionCounterStayRightWhen-0f4a67</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261215_1926_ASSISTANT-3_expiredClarifyCardStaysAnswerablePrints</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">chore/changelog-on-main-2.27.1</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">wtgui/researchTypingAgentSComposerSometimes-d7452e</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">fix/cached-boot-floor-rescan</td><td>-</td><td>unknown</td><td>its tree still exists on disk</td></tr>
+<tr><td class="tree">20261216_2347_ASSISTANT-3_panelFavicon</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261217_0046_ASSISTANT-3_clarifyReaskClosedCard</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261217_0059_ASSISTANT-3_suiteReds</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261217_0059_ASSISTANT-3_containerPrune</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+<tr><td class="tree">20261217_0104_ASSISTANT-3_turnFoldWakeFolded</td><td>main</td><td>cut</td><td>its branch is in git branch</td></tr>
+  </table>
+</details>
+
+<h2>Tests</h2>
+<pre>node --test test/parent-book-prune.test.js     11 pass, 0 fail
+node --test test/parents-tip-cache.test.js      4 pass, 0 fail (the new case: refresh forgets a gone branch,
+                                                keeps a record whose tree stands, keeps a parent of a kept child)
+node --test test/container-prune.test.js        3 pass, 0 fail (the cut book writes, and the write survives a reload)
+npm run test:changed                            see the run log below
+npm run test:full                               see the run log below</pre>
+<p>
+  The three cases the row names are pinned by name: a dead record is dropped on refresh
+  (<code>test/parents-tip-cache.test.js:114</code>, <code>test/container-prune.test.js</code>), a record with a live tree
+  or a branch is kept, and a parent with a kept child survives (both files, plus
+  <code>test/parent-book-prune.test.js</code> for the closure through three generations).
+</p>
+
+<h2>Open items this run did not close</h2>
+<ul>
+  <li><b>One leftover folder could not be removed.</b> <code>.worktrees/20261216_2347_ASSISTANT-3_panelFavicon</code> is
+  empty and git no longer registers it, but every removal answers <code>Device or resource busy</code>: some process
+  holds it as its working directory. It clears when that process exits; the next sweep removes it.</li>
+  <li><b>The books keep their dead records until the panel restarts on the build carrying this PR.</b> The code is the
+  fix and it runs on the panel's own slow pass; the numbers above for the first pass are measured on copies for that
+  reason.</li>
+  <li><b>Unrelated, found while measuring:</b> <code>loadParents()</code> silently skips a record with no
+  <code>parent</code>, so the next save drops those records without any rule saying so. Three records went that way
+  between 06:10 and 06:26. Not touched here.</li>
+</ul>
+
+<footer>
+  Measured and written by the containerPrune tree (queue row 1161) on 2026-12-17. The numbers are frozen at the state
+  this page measured: main 2.31.1 (e8ae8177) and the live checkout as the sweep left it. A later
+  main is a new report, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
