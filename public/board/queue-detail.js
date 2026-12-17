@@ -635,6 +635,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     if (!queueJobs.at || Date.now() - queueJobs.at > 5_000) void loadQueueJobs();
     const cached = queueCache.get(id);
     const view = cached?.view;
+    // A READ IS OUT AND THE LIST ON SCREEN IS THE LAST ONE (queue row 1174). Painting from the cache is what makes a tab
+    // switch instant, and it is kept - but a stale list drawn with no word on it is a screen that lies by silence: the
+    // reader's report was exactly that, old rows for ten to fifteen seconds with nothing saying so. While a read is in
+    // flight over a list that is already drawn, the head says `refreshing`, and the mark goes with loadQueue's own
+    // repaint when the answer lands. A pane with NOTHING cached says it is reading in its body (queueStateHtml), so this
+    // mark is only ever about rows that are on screen and out of date.
+    const refreshing = Boolean(view && cached?.loading);
     const pane = queuePaneState(cached);
     const n = String(id).replace(/^assistant-/, "");
     const counts = view?.counts || {};
@@ -657,6 +664,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         <h4>Its task queue — ${esc(rec?.name || "this assistant")}'s own</h4>
         <div class="as-qline">
           <b class="as-qcounts"${view?.file ? ` title="${esc(view.file)}"` : ""}>${esc(head)}</b>
+          ${refreshing ? `<span class="as-qrefresh" data-as-qrefreshing="1" title="these rows are the last read of this queue, and a fresh read is in flight: the counts and the rows above are as of ${new Date(Number(cached?.at) || Date.now()).toLocaleTimeString()}, and they are replaced when the answer lands">refreshing…</span>` : ""}
           <button type="button" class="as-qquiet" data-as-qact="reload" data-as-qown="${esc(id)}" title="read this assistant's queue file again">Refresh</button>
           <button type="button" class="as-qquiet" data-as-qact="pipeline" data-as-qown="${esc(id)}" title="open Settings on its Pipeline tab — the catalogue every task's pipeline is drawn from">Pipeline settings</button>
         </div>
