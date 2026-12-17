@@ -108,7 +108,7 @@ test("a boot caps a recent project's row read and leaves the rest due for the ti
 });
 
 test("a cached boot reads no rows and spreads them behind the page, live first", async () => {
-  const { scheduler, store, paths } = harness({ config: { bootMode: "cached" } });
+  const { scheduler, store, paths } = harness({ config: { bootMode: "cached", projectStaleSeconds: 300 } });
   const now = Date.now();
   for (let i = 0; i < 12; i += 1) {
     store.seedCached({
@@ -127,6 +127,10 @@ test("a cached boot reads no rows and spreads them behind the page, live first",
   assert.equal(paths.length, 0, "the cached boot read no rows");
   assert.equal(report.rowsScanned, 0);
   assert.equal(report.rowsDeferred, 12, "every row is deferred to the tick");
+  const stamp = Date.parse(store.projects.get(PROJECT.name).lastScanAt);
+  assert.ok(stamp >= now, "cached boot starts the freshness-floor clock");
+  assert.equal(scheduler.projectScanDue(PROJECT, stamp + 299_999), false, "the floor stays quiet during its window");
+  assert.equal(scheduler.projectScanDue(PROJECT, stamp + 300_000), true, "the floor becomes due after its window");
   const rows = store.rowsFor(PROJECT.name);
   const live = rows.find((row) => row.path === `${ROOT}/t00`);
   const others = rows.filter((row) => row.path !== live.path);
