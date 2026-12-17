@@ -126,7 +126,7 @@ The cut itself is `Jobs.makeWorktree` (`lib/jobs.js:1984-2041`): slug from the p
 `wtgui/<slug>-<tag>`, directory `<repo>/.worktrees/<slug>-<tag>`, the naming ledger written *before* the directory
 exists, `git worktree add -b <branch> <path> <startRef>`, and the parent recorded. The row is linked at the cut:
 `linkSpawnTask` writes `thread`, `worktree`, `project`, `running` and `startedAt` in one record
-(`lib/assistant.js:1330-1365`), and `linkTaskRun` accumulates `threads[]` while `thread` stays the first one
+(`lib/assistant.js:1330-1365`), and `linkTaskRun` accumulates `threads[]` while `thread` moves with the newest link
 (`lib/assistant/queue.js:722-746`).
 
 ### 1.6 The gap, in one table
@@ -658,8 +658,9 @@ the history of a row that is no longer in the file.
 
 `TASK_THREADS_MAX` 20 caps `threads[]`, and it keeps the **newest** twenty: the last entry is the run carrying the row
 (`currentThread`), so the entry the cap drops is the oldest of the later ones, never the current run — the first entry
-(the legacy `thread`) stays first. Capping the other way froze `currentThread` on the twentieth for the rest of a long
-row's life, which is how 19 stage runs settled on `loop-20` (see §2.2).
+(the thread the row was cut on, and the one `roundRuns` reads as the row's own) stays first. The legacy `thread` field
+names the current run, so the cap cannot freeze it. Capping the other way froze `currentThread` on the twentieth for
+the rest of a long row's life, which is how 19 stage runs settled on `loop-20` (see §2.2).
 
 ### 7.9 A row moved between assistants mid-run
 

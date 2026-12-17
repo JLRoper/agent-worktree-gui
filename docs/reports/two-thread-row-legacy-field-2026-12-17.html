@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The legacy thread field names the live attempt (row 1189)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 24px 80px; background: #161a1f; color: #d8dee6;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f6fa; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f2f6fa; border-bottom: 1px solid #2b323b; padding-bottom: 6px; }
+  .sub { color: #9aa5b1; margin: 0 0 22px; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { background: #1e242b; padding: 1px 5px; border-radius: 4px; color: #e6edf3; }
+  pre { background: #12161b; border: 1px solid #2b323b; border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #2b323b; padding: 8px 10px; }
+  th { color: #9aa5b1; font-weight: 600; font-size: 13px; }
+  .ok { color: #58d68d; }
+  .bad { color: #ec7063; }
+  .muted { color: #8b96a2; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<h1>A re-issued row names its live attempt, not the one that died</h1>
+<p class="sub">Queue row 1189 · measured on <code>20261217_1049_KEY-741984_liveThreadLabel</code> at base <code>914c89c6</code>
+(the build that declares <code>3.3.0</code>), 2026-12-17. A frozen report: a later main is a new report, never an edit to this one.</p>
+
+<h2>1. What was wrong</h2>
+<p>Row #1184 carried <code>state: running</code>, <code>runId: 91b77253</code> and
+<code>threads: [wtgui-…-fa6bb2, wtgui-…-ae0a49]</code>. The first attempt died in the 13:44 gateway outage; the second
+was the live re-issue. The legacy <code>thread</code> field read <code>fa6bb2</code> — the dead attempt — and the Director,
+reading that one field, concluded the row was still carrying the attempt that died.</p>
+<p>The cause is one line of the writer: <code>lib/assistant/queue.js:936</code> (and its twin at <code>:1147</code>,
+<code>linkTaskRun</code>) appended the new thread to <code>threads</code> and then set
+<code>next.thread = next.threads[0]</code>, while <code>normThreads</code> kept the FIRST attempt first. The legacy field
+was therefore frozen on the earliest attempt for the life of the row. Everything that derived its answer from
+<code>threads</code> + <code>runId</code> was right; every reader of the raw field was wrong.</p>
+
+<h2>2. The rule chosen, and why</h2>
+<p><b>The legacy <code>thread</code> field names the attempt the row is on NOW — the newest entry of
+<code>threads</code>.</b> Three reasons:</p>
+<ul>
+  <li>It fixes every reader at once, including ones this panel does not own: a script, an assistant, or a manager reading
+      <code>GET /api/assistant/queue</code> gets the live thread without knowing <code>threads</code> or
+      <code>runId</code> exist. Moving readers instead leaves a permanently misleading field on disk for the next one.</li>
+  <li>It keeps the reason the field was frozen: an older reader that knows only <code>thread</code> still sees a real
+      thread — now the one carrying the row, which is what that reader wants (<code>lib/assistant/queue.js:13</code>,
+      <code>:307</code>).</li>
+  <li>The list keeps its own meaning: <code>threads</code> is still first-first history, and its first entry is still
+      the thread the row was cut on (<code>roundRuns</code> reads it as the row's own, <code>lib/assistant/queue-hold.js:74</code>).</li>
+</ul>
+<p>One shape needs the job store to answer: a cancelled duplicate linked <em>after</em> a live run makes the newest LINK
+the dead one. The queue read already resolves the row's own run against the store (<code>runThread</code>,
+<code>lib/assistant/queue-read.js:415-436</code>), so the decorated row hands the person that thread in the legacy
+field too. A done row has no live run to resolve: it keeps the newest attempt, which is the one that finished.</p>
+
+<h2>3. Three readers, before and after</h2>
+<p>Reproduced on a sandbox panel (its own data dir, its own free port, a dead job on the first thread and a live job on
+the second — the shape of row #1184). The queue file was seeded with the OLD shape: <code>thread</code> = the dead
+attempt, <code>threads: [dead, live]</code>, <code>runId</code> = the live run.</p>
+<table>
+  <tr><th>reader</th><th>before (base 914c89c6)</th><th>after (this change)</th></tr>
+  <tr>
+    <td>the queue<br><span class="muted"><code>GET /api/assistant/queue</code>, the row a script reads</span></td>
+    <td class="bad"><code>thread</code> = <code>wtgui-repro-dead-fa6bb2</code> (the dead attempt),
+        while <code>threads</code> ended on the live one and <code>runThread</code> named it</td>
+    <td class="ok"><code>thread</code> = <code>wtgui-repro-live-ae0a49</code></td>
+  </tr>
+  <tr>
+    <td>the digest<br><span class="muted">the line a turn's preamble carries</span></td>
+    <td class="ok"><code>thread wtgui-repro-live-ae0a49 (+1 earlier) · run run_repro_live_91b77253</code></td>
+    <td class="ok">unchanged — it already read <code>runThread</code> / <code>currentThread</code>
+        (<code>lib/assistant/queue-read.js:470-474</code>)</td>
+  </tr>
+  <tr>
+    <td>the pane<br><span class="muted">the queue card, in a real browser</span></td>
+    <td class="ok">two agent lines; the dead one <code>EXITED</code> with its own run id, the live one
+        <code>RUNNING run_repro_live_91b77253</code>; the card's <code>data-as-qthread</code> = the live thread</td>
+    <td class="ok">same, plus the body's press is pinned to <code>runThread</code> on a running row
+        (<code>public/board/queue-detail.js:266-271</code>)</td>
+  </tr>
+  <tr>
+    <td>the reports join<br><span class="muted"><code>GET /api/reports?thread=…&amp;task=…</code></span></td>
+    <td class="bad">asked for the <em>dead</em> thread (it keyed off <code>task.thread</code>), so a live attempt's
+        deliverable could not be found</td>
+    <td class="ok">asks for the live thread, and joins deliverables across every thread the row has carried
+        (<code>routes/reports.js:289-313</code>)</td>
+  </tr>
+</table>
+<p class="muted">The digest and the pane were right before the change, which is what the row's brief said; the fix is the
+field and the readers that keyed off it. Evidence: <code>repro-before.json</code> and <code>repro-after.json</code> in
+the run's scratch (summarised above), and the two new tests below.</p>
+
+<h2>4. The readers changed</h2>
+<ul>
+  <li><code>lib/assistant/queue.js</code> — <code>normThreads</code> (:306-336) reads the list first and appends a legacy
+      value the list does not carry; <code>pickTask</code> (:394-423) returns <code>thread</code> = the last entry;
+      <code>editTask</code> (:939-945) and <code>linkTaskRun</code> (:1154-1158) move the field with the new agent.</li>
+  <li><code>lib/assistant/queue-read.js</code> — <code>runningFlag</code> (:415-436) also writes the row's run thread into
+      the legacy field, so a running row's JSON/digest answer cannot name a duplicate linked after the live run.</li>
+  <li><code>public/board/queue-detail.js</code> — <code>taskCardHtml</code> (:266-272): a running row's body press opens
+      <code>runThread</code>; the newest attempt is still the answer on a done row and for a record with only
+      <code>thread</code>.</li>
+  <li><code>routes/reports.js</code> — <code>listReports</code> (:289-313) joins deliverables by every thread on the row
+      instead of the one legacy field, so a re-issued row keeps the first attempt's report and finds the live one's.</li>
+  <li><code>lib/assistant/queue-hold.js</code> (:74) and <code>docs/design/pipeline-stage-execution.md</code> (:129,
+      :658-663) — comments/docs corrected to say which entry is which.</li>
+</ul>
+
+<h2>5. The tests that pin it</h2>
+<ul>
+  <li><code>test/assistant-queue.test.js</code> — “a re-issued row names its LIVE second thread in the legacy field, and a
+      done row the attempt that finished” (dead first / live second: stored field, decorated row, digest line, then the
+      done row still naming the finished attempt); “a cancelled duplicate linked after a live run cannot take the legacy
+      field from the live thread”.</li>
+  <li><code>test/assistant-queue-ui.test.js</code> — “the card a person presses names the thread its run is on, and a done
+      row the attempt it finished” (<code>data-as-qthread</code> for the running, done and legacy-record shapes).</li>
+  <li>Updated pins that encoded the old rule by name: the 24-stage cap test, the append test, the hand-edited list test and
+      the Move test now assert the field follows the current attempt while <code>threads</code> keeps first-first history.</li>
+</ul>
+<p>Run on this tree: <code>node --test test/assistant-queue.test.js</code> 77/78 green (one Windows
+<code>ENOTEMPTY</code> temp-dir cleanup flake in <code>t.after</code>, moving between runs and unrelated to the change);
+<code>node --test test/assistant-queue-ui.test.js</code> 30/30; <code>npm run verify:row-chips</code> 163 checks, 0 failed.
+<code>npm run test:changed</code> selects 262 files because <code>queue-hold.js</code> is imported through
+<code>lib/jobs.js</code> by nearly every suite; it was still running when this change was committed, so its result is not
+claimed here.</p>
+
+<h2>6. What this does not claim</h2>
+<ul>
+  <li>Rows already on disk keep their old value until they are next written or read through the queue route: a raw
+      <code>cat</code> of <code>queue.json</code> for a row nothing has touched still shows the frozen field. The read path
+      a person uses corrects it.</li>
+  <li>A done row whose newest link is a cancelled duplicate added after the run finished still names that duplicate: with no
+      live run there is no store answer to prefer, and the row's own run thread is not persisted per link. The pane's
+      per-line run id attribution remains the precise answer for that shape.</li>
+</ul>
+</body>
+</html>
