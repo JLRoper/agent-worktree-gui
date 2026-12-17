@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.1.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.1.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1118 releases from v0.1.0 (2026-10-20) to v3.1.3 (2026-12-17), 3857 commits between the tags. Every release is anchored by an
+1119 releases from v0.1.0 (2026-10-20) to v3.1.4 (2026-12-17), 3860 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.1.4 — 2026-12-17 · 3 commits
+
+[`c1596c6`](https://github.com/JLRoper/agent-worktree-gui/commit/c1596c6913f756b6437fc156d142892e8f2d5bef) · [compare v3.1.3...v3.1.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.1.3...v3.1.4)
+
+### Fixed
+
+- fix(app): the Ctrl+[ turns tier asks the fold book what a card draws (row 1169) ([`c926091`](https://github.com/JLRoper/agent-worktree-gui/commit/c926091d7a71ee5b3cfb0454a150aefdd5d0c27a))
+
+### Docs & tests
+
+- docs: render the changelog - 1118 releases ([`a3eb28e`](https://github.com/JLRoper/agent-worktree-gui/commit/a3eb28ec959a7497cedb830be2f3fa0a1047ff23))
+
+### Other
+
+- chore: 3.1.4 - the version this landing carries ([`c1596c6`](https://github.com/JLRoper/agent-worktree-gui/commit/c1596c6913f756b6437fc156d142892e8f2d5bef))
 
 ## v3.1.3 — 2026-12-17 · 4 commits
 
