@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.5.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.5.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1135 releases from v0.1.0 (2026-10-20) to v3.5.6 (2026-12-17), 3913 commits between the tags. Every release is anchored by an
+1136 releases from v0.1.0 (2026-10-20) to v3.5.7 (2026-12-17), 3916 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.5.7 — 2026-12-17 · 3 commits
+
+[`21c3a6a`](https://github.com/JLRoper/agent-worktree-gui/commit/21c3a6aff868d943fa9b7491b2a372847bbbd7c1) · [compare v3.5.6...v3.5.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.6...v3.5.7)
+
+### Fixed
+
+- fix(land): a CHANGELOG.md-only delta no longer strands the tag and the render (row 1197) ([`0b74426`](https://github.com/JLRoper/agent-worktree-gui/commit/0b74426901201888ee09dd2868b5250059b1e7ff))
+
+### Docs & tests
+
+- docs: render the changelog - 1135 releases ([`165daa8`](https://github.com/JLRoper/agent-worktree-gui/commit/165daa85fa1ca4df889adf25a2ebb74b3cd7fc61))
+
+### Other
+
+- chore: 3.5.7 - the version this landing carries ([`21c3a6a`](https://github.com/JLRoper/agent-worktree-gui/commit/21c3a6aff868d943fa9b7491b2a372847bbbd7c1))
 
 ## v3.5.6 — 2026-12-17 · 4 commits
 
