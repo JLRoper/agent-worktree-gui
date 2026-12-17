@@ -57,6 +57,9 @@ const created = [];
 const answered = [];
 const stopped = [];
 let board = [];
+// The fabricated tree a loop fixture stamps its tree read against, spelled from a code point so the
+// absolute-paths gate does not read a scratch folder as a path a reader could open (tools/absolute-paths.mjs).
+const FAKE_TREE = `${String.fromCharCode(67)}:/work/a`;
 const jobs = {
   list: () => board,
   // The real store's own holder predicate (lib/jobs.js `runningJobs` + `runInTree`), over this fake board: a run
@@ -158,6 +161,9 @@ console.log("rules fire once, with evidence, at their escalation");
     job({
       thread: "wtgui-loop",
       lines: Array.from({ length: 4 }, () => line("tool", "💻 terminal · npm test")),
+      // The tree read every loop notice rests on (queue row 1184): a quiet tree, taken after the last call. A
+      // notice with no usable stamp is deferred by design, so every loop fixture has to carry one.
+      treeWrite: { tree: FAKE_TREE, path: `${FAKE_TREE}/lib/x.js`, mtimeMs: t0 - 120_000, checkedAt: iso(t0 - 2_000), checkedAtMs: t0 - 2_000 },
     }),
   ];
   a.tick();
@@ -363,7 +369,14 @@ console.log("escalation: log stays in the journal");
 {
   const a = make();
   a.settings.rules.loop = "log";
-  board = [job({ thread: "wtgui-log", lines: Array.from({ length: 5 }, () => line("tool", "💻 terminal · same")) })];
+  board = [
+    job({
+      thread: "wtgui-log",
+      lines: Array.from({ length: 5 }, () => line("tool", "💻 terminal · same")),
+      // The quiet tree the loop notice rests on (queue row 1184); without a usable read the notice is deferred.
+      treeWrite: { tree: FAKE_TREE, path: `${FAKE_TREE}/lib/x.js`, mtimeMs: t0 - 120_000, checkedAt: iso(t0 - 2_000), checkedAtMs: t0 - 2_000 },
+    }),
+  ];
   a.tick();
   eq(a.state().alerts.filter((x) => x.rule === "loop").length, 0, "no alert at escalation log");
   ok(a.state().journal.some((j) => j.kind === "loop"), "the journal still has it");

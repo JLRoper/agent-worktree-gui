@@ -133,6 +133,18 @@ the read-only helpers it already holds to a higher bar), so the steer and the wa
 is; the wake is still raised and keeps its wording. All three records are written by the panel only, read back
 through `pickTask`, and absent on every row the panel has not judged.
 
+A LOOP IS JUDGED BY THE RUN'S TREE, NOT ONLY BY ITS CONSOLE (queue row 1184). A worker in the ordinary red-green
+rhythm runs its test, edits a file, and runs the test again; the console shows the same call twice and then a third
+time, while the tree is being written between the calls. The panel reads the newest file under a run's tree
+(`lib/assistant/loop-watch.js`, `newestWriteInTree`, only for a live run whose console already shows a repeat, at most
+once per 15s) and stamps it on the job as `treeWrite`. `loopSignals` then counts only the calls AFTER that write: a
+repeat or cycle with a write between its calls has a shorter streak and, below the same bar, is no signal at all, so
+neither the wake nor the steer fires. A notice that does fire names its evidence in the alert's `tree` row: `tree
+quiet since <time>` with the newest write it measured, `tree moved <time>, quiet since <time> - the count restarted
+there`, or `tree unreadable`/`tree not read` when there is no honest read - which never claims quiet. A run with a tree
+but no usable stamp (missing, older than 30s, or followed by a write in the console) raises nothing on that pass: the
+notice waits for the next read rather than guessing.
+
 The steer itself is the same path a person's reply takes (`lib/jobs.js` `steer`, behind `POST /api/jobs/steer`): it is
 injected at the run's next tool boundary, so the worker sees one message on its own turn and the panel never starts a
 second run on the same files. A steer the gateway will not take yet is not recorded as given; the next pass tries again.

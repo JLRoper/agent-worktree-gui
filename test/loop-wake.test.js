@@ -67,7 +67,9 @@ async function board(t) {
   t.after(async () => {
     if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
     if (assistant.timer) clearInterval(assistant.timer);
-    await rm(dir, { recursive: true, force: true });
+    // Windows can hold a handle for a moment after the store's last write; a plain rm then answers ENOTEMPTY and
+    // turns a green file red. The retry is the teardown's, and it changes nothing the tests assert.
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   });
   return { assistant, said, rows };
 }
@@ -85,6 +87,16 @@ function loopingJob({ id = "job-loop", tool = "patch", input = "public/assistant
     status: "running",
     startedAt: iso(-20 * MINUTE),
     worktreePath: TREE,
+    // The tree read a loop notice rests on (queue row 1184): the newest write under the run's tree, taken after
+    // the last call in the console and inside LOOP_TREE_TRUST_MS of the pass. Quiet, because this fixture's loop
+    // is the shape that must still wake: twelve identical patches with nothing written.
+    treeWrite: {
+      tree: TREE,
+      path: `${TREE}/public/assistant.js`,
+      mtimeMs: T0 - 20 * MINUTE,
+      checkedAt: iso(-5_000),
+      checkedAtMs: T0 - 5_000,
+    },
     lines,
   };
 }
@@ -117,8 +129,13 @@ test("a recorded loop wakes once, on the owning assistant, naming the tool, the 
   const evidence = loopAlerts(assistant)[0].evidence;
   assert.deepEqual(
     evidence.map((e) => e.label),
-    ["tool", "repeats", "argument", "since the loop began"],
-    "the alert carries the four facts the card draws",
+    ["tool", "repeats", "argument", "tree", "since the loop began"],
+    "the alert carries the facts the card draws, including which read answered for the tree",
+  );
+  assert.match(
+    evidence.find((e) => e.label === "tree").value,
+    /the run's tree is quiet/,
+    "and the tree row says the read was quiet, not that nothing was read",
   );
 });
 
@@ -148,8 +165,11 @@ test("the same tool looping twice inside the window does not wake twice", async 
   await assistant.flushWake();
   assert.equal(said.length, 1, "the first loop wakes");
 
-  // Three more patches, same input, inside the rearm window: the count moves and the subject does not.
+  // Three more patches, same input, inside the rearm window: the count moves and the subject does not. The
+  // tree read is refreshed first, or the stamp would be refused for the write those patches show after it and
+  // the pass would defer - which would prove nothing about the dedupe this test is for.
   for (let i = 0; i < 3; i += 1) job.lines.push(call("patch", "public/assistant.js", T0 + (i + 1) * 1_000));
+  job.treeWrite = { ...job.treeWrite, checkedAt: iso(4_500), checkedAtMs: T0 + 4_500 };
   assistant.evaluate(rows, T0 + 5_000);
   await assistant.flushWake();
 
