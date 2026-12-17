@@ -428,7 +428,9 @@ test("7. the reader's own lift is the one grant; a panel pre-lift is not, and ne
 test("8. the Kind column names the container, the local kinds, the reader's lift, and a pre-lifted child's own letter", () => {
   const src = readFileSync(path.resolve("public", "board", "project-row.js"), "utf8");
   const start = src.indexOf("const KIND_MARK =");
-  const end = src.indexOf("// The row's turnover mark", start);
+  // The region ends where the kind column ends. It used to be the turnover mark's comment; that mark is gone (row 1172),
+  // so the cut is at the comment that records its removal.
+  const end = src.indexOf("// THE TURNOVER MARK IS GONE", start);
   assert.ok(start > 0 && end > start, "the kind-mark region is in public/board/project-row.js");
   const esc = (s) =>
     String(s ?? "")

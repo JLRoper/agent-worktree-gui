@@ -242,11 +242,15 @@ const CHART_COLUMNS = [
   // same line: 170 held the ▶, the lock, the ✎, the marks, the ✓ Reviewed press and the chip, and the name lived off
   // whatever was left. The chip is gone, but the line still carries those controls plus the 24px diamond and the ∅
   // parent-gap mark, so the name needs the room the pillar used to hold. 368 is that, measured at 1440x900 on the
-  // row-chips fixture: the rest of the line - the lead, ▶, ✎, lock, ∅, diamond, amber mark and ✓ Reviewed press,
+  // row-chips fixture: the rest of the line - the lead, ▶, the ∅, the diamond, the amber mark and the ✓ Reviewed press,
   // with their gaps - takes 265.5px of the 345px the cell's padding leaves, and 368 keeps 80px of name inside the
   // floor: the gate's 60px readable-prefix bar with room to spare. At 320 the same line left the name 45px of its
   // 91px and read "…". A longer name still ellipsises, and the count of pairs no longer moves this number.
-  { id: "name", label: "Worktree", min: 368, give: 0.35 },
+  // ROW 1172 TOOK THE ✎ AND THE LOCK OUT OF THE LINE (they are in the row-actions strip now) - about 60px of controls
+  // and gaps - so the floor comes down by 46 to 322: the name keeps its 80px of visible room, the gate's 320px bar
+  // stays met with 2px to spare, and the 46px this hands back pays for the actions floor's own rise below. The
+  // chart's floors therefore add up to what they did before this change, and no row scrolls further to reach them.
+  { id: "name", label: "Worktree", min: 322, give: 0.35 },
   // THE SECOND REVIEW CELL (see CHART_CHIPS below for the first). A row can carry two review chips, and both in the
   // name line crowded the name out: this one - the row's result chip, `resultChipHtml` in public/board-scaffold.js,
   // printing the delivery's first clause, its age and "reviewed" - owns a CELL of its own, immediately to the right of
@@ -341,15 +345,15 @@ const CHART_COLUMNS = [
   { id: "verdict", label: "Verdict", min: 186, give: 0.5 },
   {
     id: "actions",
-    // 90, not 52: the floor is the same thing it always was - the column's own content - and that content grew. It
-    // held one ✕ when 52 was chosen; a row with a branch now draws the + (cut a child tree), the ⟳ (reconcile) and
-    // the ✕ side by side, which is measured at 75.5px of controls, plus the cell's 4px inset and the 10px gutter the
-    // closing rule needs (chart.css `td.row-actions`). Under that floor the row's last control hung past the table's
-    // edge and would have been drawn on top of the new rule.
+    // 136, not 90: the floor is the same thing it always was - the column's own content - and that content grew
+    // again in row 1172, when the ✎ (rename) and the worktree padlock moved in from the name line. Five controls are
+    // measured at 134px (tools/verify-worktree-row-actions.mjs section 1, the cell's own scrollWidth), plus the 4px
+    // inset and the 10px gutter the closing rule needs (board-table.css `td.row-actions`), and the column is that 136.
+    // Under the floor the row's last control hangs past the table's edge and is drawn on top of the closing rule.
     label: "",
-    min: 90,
+    min: 136,
     give: 0.15,
-    title: "cut a child worktree, reconcile this one, remove it (sent to the Recycle Bin)",
+    title: "rename this worktree, lock it, cut a child worktree, reconcile this one, remove it (sent to the Recycle Bin)",
   },
 ];
 
