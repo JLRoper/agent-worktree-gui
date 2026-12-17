@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.5.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.5.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1132 releases from v0.1.0 (2026-10-20) to v3.5.3 (2026-12-17), 3902 commits between the tags. Every release is anchored by an
+1133 releases from v0.1.0 (2026-10-20) to v3.5.4 (2026-12-17), 3906 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.5.4 — 2026-12-17 · 4 commits
+
+[`e274db2`](https://github.com/JLRoper/agent-worktree-gui/commit/e274db2cccaebb4a35b0625066efe13373364964) · [compare v3.5.3...v3.5.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.3...v3.5.4)
+
+### Docs & tests
+
+- docs: the main-reds report, before and after, with the row-chips race forced (row 1186) ([`8f2c927`](https://github.com/JLRoper/agent-worktree-gui/commit/8f2c927078d32571010fc7917dfab2560e31c24c))
+- docs: render the changelog - 1132 releases ([`d00ac94`](https://github.com/JLRoper/agent-worktree-gui/commit/d00ac941c22aea0b01e49e00c7f93eb96391fe82))
+- docs(reports): the 3.4.0 changelog render was owed a tag, and the tag is repaired (row 1190) ([`8312208`](https://github.com/JLRoper/agent-worktree-gui/commit/83122088f78e800fd3b1614c78eb7c1530047f19))
+
+### Other
+
+- chore: 3.5.4 - the version this landing carries ([`e274db2`](https://github.com/JLRoper/agent-worktree-gui/commit/e274db2cccaebb4a35b0625066efe13373364964))
 
 ## v3.5.3 — 2026-12-17 · 3 commits
 
