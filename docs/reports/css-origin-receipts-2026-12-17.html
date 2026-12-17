@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The css split's origin half: six deletions receipted, nine edits recorded - row 1195 (2026-12-17)</title>
+<style>
+  body { background:#0f1216; color:#d7dde5; font:14px/1.55 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1080px; }
+  h1 { font-size:21px; margin:0 0 4px; letter-spacing:.01em; }
+  h2 { font-size:15px; margin:30px 0 8px; color:#9fb3c8; text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
+  .lede { color:#9aa7b4; margin:0 0 18px; }
+  .verdict { border-left:3px solid #4d8ff0; background:#151b22; padding:12px 16px; margin:18px 0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13px; }
+  th,td { text-align:left; padding:6px 10px; border-bottom:1px solid #232c36; vertical-align:top; }
+  th { color:#8fa2b5; font-weight:600; }
+  td.n { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code { background:#1a222b; padding:1px 5px; border-radius:4px; font-size:12.5px; color:#cfd8e3; }
+  .good { color:#63c58a; } .bad { color:#e2856f; } .dim { color:#8b98a6; }
+  ul { margin:6px 0 6px 20px; } li { margin:3px 0; }
+  .rule { font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#c9d4e0; }
+  pre { background:#141a21; border:1px solid #232c36; border-radius:6px; padding:10px 12px; overflow-x:auto; font:12px/1.5 ui-monospace,Consolas,monospace; color:#c6d2de; }
+  .foot { margin-top:30px; color:#78848f; font-size:12px; border-top:1px solid #232c36; padding-top:12px; }
+</style>
+</head>
+<body>
+<h1>The css split's origin half: six deletions receipted, nine edits recorded</h1>
+<p class="lede">Row 1195, measured 2026-12-17 on the turnover tree cut from <code>origin/main</code> at <code>d00ac941</code>,
+version <code>3.5.3</code> at the measurement (this landing's own bump is <code>3.5.4</code>). The gate is
+<code>tools/verify-css-split.mjs</code>, HALF A; the receipts are its <code>ACCEPTED_EDIT</code> and
+<code>ACCEPTED_REMOVALS</code> lists. The question: six <code>#as-initiatives</code> rules that <code>3a777700</code>
+(row 1138) deleted carry no removal allowance, and the brief asks for each of the six to be judged on its own evidence,
+restoring any rule whose surface still exists.</p>
+
+<div class="verdict">
+  <b>All six surfaces went with the rules, so nothing is restored; all six are recorded as removals.</b>
+  <code>3a777700</code> (row 1138) moved the initiative card's four controls - edit, up, down, archive - out of the facts
+  row and into the card's head as one symbol group, <code>.init-acts</code> (<code>public/assistant.js:4951</code>). The
+  six rules styled the old facts-row Edit and the old <code>.init-order</code> / <code>.init-arrow</code> pair, and a
+  rendered read of the initiatives tab matches none of the three base selectors while the replacement family carries the
+  same geometry and the same three states.
+  <b>The same run was also red on nine edits the gate could not explain</b>, which the row's brief does not name but its
+  acceptance (an origin half that reads green) cannot leave out: each is a landed, measured rewrite whose receipt was
+  never recorded, and all nine are recorded here with the landing that made them. Nothing in the pin half is touched.
+  <b>Result: <code>node tools/verify-css-split.mjs --stream</code> exits 0</b>, the origin line reads
+  <span class="good">PASS ... 0 lost, 43 removed (43 accepted), 0 edited (114 accepted)</span>, and the arithmetic closes
+  at <b>3910 = 3910</b> selector entries.
+</div>
+
+<h2>1. The reading, before and after</h2>
+<p>Both lines below are the gate's own output on this tree, the first before the receipts and the second after. They are
+not retyped from a truncated print: the <code>--stream</code> run prints every origin line, and the counts in the failure
+sentence are the same numbers the accounting line adds up.</p>
+<pre>before  FAIL  origin: ... 6 lost, 20 moved to chart.css, 37 removed (37 accepted), 9 edited (105 accepted),
+                247 borrowed from chart.css at the split, 443 added since
+        accounted  3283 - 20 moved - 37 removed + 247 borrowed + 443 added = <span class="bad">3916</span>, the 3910 the sheets hold
+
+after   PASS  origin: ... 0 lost, 20 moved to chart.css, 43 removed (43 accepted), 0 edited (114 accepted),
+                247 borrowed from chart.css at the split, 443 added since
+        accounted  3283 - 20 moved - 43 removed + 247 borrowed + 443 added = <span class="good">3910</span>, the 3910 the sheets hold
+        exit 0</pre>
+<p>The pin half was green before and after (21 sheets, 3,624 rules, 0 lost / 0 added; its 5 tests pass), so no sheet and
+no pin line is part of this change. The whole diff is two receipt lists in the gate.</p>
+
+<h2>2. The six deletions, judged one by one</h2>
+<p>Each row names the rule by its origin key (the at-rule context is empty for all six, so the selector is the second
+field), the commit that deleted it, the verdict, and where the same job is done today. "Gone" means the element that
+carried the class is no longer drawn; "restored" would mean the class is still drawn somewhere and the rule should come
+back. None is restored.</p>
+<table>
+  <tr><th>#</th><th>rule (origin key selector and declarations)</th><th>commit</th><th>verdict</th><th>reason, and where the work lives now</th></tr>
+  <tr>
+    <td class="n">1</td>
+    <td class="rule">#as-initiatives .init-chips .init-edit { margin-left: var(--tab-s2) }</td>
+    <td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td>
+    <td class="good">gone</td>
+    <td>The rule pushed the facts row's Edit button off its right end. That button is a head control now
+        (<code>public/assistant.js:4951</code>), the head group spaces it with <code>gap: 6px</code>
+        (<code>public/initiatives.css:762</code>), and the facts row is the pin, the counts, the status, the tags and the
+        provenance. No <code>.init-edit</code> has a <code>.init-chips</code> ancestor: the rendered tab holds four
+        <code>.init-edit</code> buttons, all inside <code>.init-acts</code>.</td>
+  </tr>
+  <tr>
+    <td class="n">2</td>
+    <td class="rule">#as-initiatives .init-order { display:inline-flex; flex:0 0 auto; align-items:center; gap:2px; margin-right:var(--tab-s2) }</td>
+    <td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td>
+    <td class="good">gone</td>
+    <td>The wrapper that held the arrow pair. Its job is <code>.init-acts</code> now
+        (<code>public/initiatives.css:762</code>), which is inline-flex, never shrinks, and gaps its four children; the
+        right margin is not needed because the head's own geometry ends the group at the head's right edge. Zero
+        <code>.init-order</code> elements render; <code>.init-orderseg</code>, <code>.init-orderline</code> and
+        <code>.init-ordernote</code> (<code>public/initiatives.css:1854-1856</code>) are the view switch's different
+        classes and are untouched.</td>
+  </tr>
+  <tr>
+    <td class="n">3</td>
+    <td class="rule">#as-initiatives .init-arrow { width:22px; min-width:22px; height:var(--tab-control); padding:0; inline-flex; centered; border:1px solid var(--tab-line); radius; transparent; ink-2; mono-ui; 9px; pointer }</td>
+    <td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td>
+    <td class="good">gone</td>
+    <td>The arrow button itself. The four head buttons are <code>.init-mini</code> controls sized by
+        <code>.init-acts .init-mini</code> (22px square, <code>padding: 0</code>, centered,
+        <code>public/initiatives.css:763</code>), and the base <code>.init-mini</code> block
+        (<code>public/initiatives.css:737</code>) carries the border, radius, transparent ground, ink-2 and pointer.
+        Measured on the rendered first card: 22px wide, <code>1px solid</code> border, transparent background,
+        centered flex. Zero <code>.init-arrow</code> elements render.</td>
+  </tr>
+  <tr>
+    <td class="n">4</td>
+    <td class="rule">#as-initiatives .init-arrow:hover { background:var(--tab-raised); border-color:var(--tab-line-strong); color:var(--tab-ink) }</td>
+    <td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td>
+    <td class="good">gone</td>
+    <td>The hover ink is <code>#as-initiatives .init-mini:hover</code> (<code>public/initiatives.css:749</code>): the same
+        raised ground, the same line-strong border and the same ink. It is in the parsed sheets and applies to the four
+        head controls, so the state did not go dark with the old selector.</td>
+  </tr>
+  <tr>
+    <td class="n">5</td>
+    <td class="rule">#as-initiatives .init-arrow:active { transform:none; background:var(--tab-sunken); color:var(--tab-ink) }</td>
+    <td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td>
+    <td class="good">gone</td>
+    <td>The press state is <code>#as-initiatives .init-mini:active</code> (<code>public/initiatives.css:750</code>), the
+        same three declarations.</td>
+  </tr>
+  <tr>
+    <td class="n">6</td>
+    <td class="rule">#as-initiatives .init-arrow[disabled] { opacity:.4; cursor:not-allowed }</td>
+    <td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td>
+    <td class="good">gone</td>
+    <td>The disabled ends are still drawn disabled rather than missing, so a card keeps its height as it moves. The .4
+        opacity is <code>#as-initiatives .init-acts .init-mini[disabled]</code> (<code>public/initiatives.css:765</code>)
+        and the cursor comes from the base <code>.init-mini[disabled]</code>
+        (<code>public/initiatives.css:751</code>). Measured: the first card's up button computes opacity 0.4 and
+        <code>cursor: not-allowed</code>.</td>
+  </tr>
+</table>
+
+<h2>3. Why "gone" is the right word, read from the render</h2>
+<p>The gate's claim is text, so the removal decisions were checked against the page the panel actually draws. A probe
+booted the repo's own initiatives fixture (four cards), opened the initiatives tab, and read the DOM and the parsed
+sheets in the same page. The probe is scratch and was not committed; its numbers are below.</p>
+<table>
+  <tr><th>read</th><th>result</th><th>what it decides</th></tr>
+  <tr><td class="rule">#as-initiatives .init-chips .init-edit</td><td class="n">0 elements</td><td>the facts-row Edit is not drawn</td></tr>
+  <tr><td class="rule">#as-initiatives .init-order</td><td class="n">0 elements</td><td>the arrow wrapper is not drawn</td></tr>
+  <tr><td class="rule">#as-initiatives .init-arrow</td><td class="n">0 elements</td><td>no arrow button is drawn</td></tr>
+  <tr><td class="rule">#as-initiatives .init-edit (any ancestor)</td><td class="n">4 elements</td><td>the edit control still exists, one per card</td></tr>
+  <tr><td class="rule">#as-initiatives .init-acts / .init-acts .init-mini</td><td class="n">4 groups / 16 buttons</td><td>the replacement family is drawn on every card</td></tr>
+  <tr><td>the six old selectors in <code>document.styleSheets</code></td><td class="n">none present</td><td>the rules really left the sheets, and the gate agrees</td></tr>
+  <tr><td><code>.init-acts</code>, <code>.init-acts .init-mini</code>, its <code>[disabled]</code>, <code>.init-mini:hover</code>, <code>:active</code>, <code>[disabled]</code></td><td class="n">all present</td><td>every state the old family carried has a home</td></tr>
+  <tr><td>first card's four buttons</td><td class="n">22px wide, 1px solid border, transparent, centered</td><td>the geometry the old 22px arrow carried</td></tr>
+</table>
+<p>A rule is restored only when its surface still exists; here the surface moved to another selector in the same commit,
+and the old classes have no writer. Restoring any of the six would put dead text back in the sheet and would re-open the
+same red on the next run, so all six are removals.</p>
+
+<h2>4. The nine edits the same run could not explain</h2>
+<p>The gate pairs a lost key with an added key of the same selector and calls it an edit; an edit with no
+<code>ACCEPTED_EDIT</code> entry fails the half exactly like a lost rule. Nine were unrecorded at the tip. Each selector
+is still in its sheet with the declarations the pin holds, each was a measured fix in the landing named, and none is
+restored: putting an old block back would undo the fix. The <code>was</code> value is the pre-split block the gate reads,
+and the <code>now</code> value is the pin's own line for the selector.</p>
+<table>
+  <tr><th>#</th><th>selector</th><th>landing</th><th>change</th><th>why it stands</th></tr>
+  <tr><td class="n">1</td><td class="rule">main</td><td><code>bdaac3ac</code><br><span class="dim">2.19.1, PR 1196</span></td><td><code>overflow-x:auto</code> removed</td><td><code>main</code> is not the board's scroll container any more; the chart's wrapper inside the card is (<code>public/board-table.css:31</code>).</td></tr>
+  <tr><td class="n">2</td><td class="rule">.root-body</td><td><code>59aac1a0</code><br><span class="dim">2.17.3</span></td><td>top inset 14px to 18px</td><td>The first project starts on the 18px gap every project card gives the next (<code>public/board-table.css:223</code>).</td></tr>
+  <tr><td class="n">3</td><td class="rule">.tgrp-g</td><td><code>41fdad9d</code><br><span class="dim">2.26.4, row 1117</span></td><td>fixed 15px to <code>width:auto; min-width:15px; margin-right:.15em</code></td><td>The console glyph cell grows with its glyph, so a scaled console never closes the air before the tool name (<code>public/console.css:628</code>).</td></tr>
+  <tr><td class="n">4</td><td class="rule">.row-actions</td><td><code>b888c6ba</code><br><span class="dim">3.1.5, row 1172</span></td><td>width 74px to 136px</td><td>Five controls in the strip, measured, plus the cell's insets (<code>public/board-table.css:698</code>).</td></tr>
+  <tr><td class="n">5</td><td class="rule">.btn-row-rename</td><td><code>b888c6ba</code><br><span class="dim">3.1.5, row 1172</span></td><td>transparent text button to the strip's bordered box</td><td>The pencil left the name line for the actions strip (<code>public/board-table.css:770</code>).</td></tr>
+  <tr><td class="n">6</td><td class="rule">.btn-row-rename:hover</td><td><code>b888c6ba</code><br><span class="dim">3.1.5, row 1172</span></td><td>hover border to <code>#3b4757</code></td><td>The same strip's hover ink (<code>public/board-table.css:781</code>).</td></tr>
+  <tr><td class="n">7</td><td class="rule">#as-initiatives .init-card:not(.is-titlecard) .init-head-btn</td><td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td><td><code>position: relative</code> added</td><td>The open card's caret is anchored to the title button (<code>public/initiatives.css:334</code>).</td></tr>
+  <tr><td class="n">8</td><td class="rule">#as-initiatives .init-card.is-titlecard .init-head-btn</td><td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td><td><code>position: relative</code> added</td><td>The folded card's caret is anchored the same way (<code>public/initiatives.css:443</code>).</td></tr>
+  <tr><td class="n">9</td><td class="rule">#as-initiatives .init-card.is-titlecard .init-caret</td><td><code>3a777700</code><br><span class="dim">2.27.13, row 1138</span></td><td><code>right: var(--tab-s2)</code> to <code>right: 0</code>, <code>top: calc(...)</code> to <code>top: 2px</code></td><td>The disclosure column travels with the title that ends it instead of pinning to the card's edge, where the new control group sits (<code>public/initiatives.css:444</code>).</td></tr>
+</table>
+<p>Row 1187's page judged the pin's four losses and named the six origin losses, but not these nine; the gate's own
+failure sentence carried both numbers, and a row whose acceptance is a green origin half has to close both. This is the
+record, made explicitly rather than absorbed into a re-pin that would have changed no sheet.</p>
+
+<h2>5. The gate's reading at the tip</h2>
+<pre>node tools/verify-css-split.mjs --stream
+  PASS  counts: the pin header and the page line name the same split sheets and the same rule total
+  PASS  pin: every sheet the page links holds exactly the rules the pin measured, once each and unedited: 3624 rules in 21 sheets
+  PASS  origin: ... 0 lost, 20 moved to chart.css, 43 removed (43 accepted), 0 edited (114 accepted),
+        247 borrowed from chart.css at the split, 443 added since
+  accounted  3283 - 20 - 43 + 247 + 443 = 3910 selector entries, the 3910 the sheets hold
+
+npm run verify:css-split   (both halves)
+  PASS  browser: the page applies the pinned sheets, in the pin's order: 21 sheets, 2 core/, 2 inline (43 rules)
+  PASS  browser: every sheet holds the rule count the parser reads: 3624 rules
+  PASS  browser: every rule's selector and at-rule context is the parser's, in order: 3624 rules, 0 differ
+  PASS  browser: two boots of the same page read the same stream: 3624 rules twice
+  PASS  browser canary: a rule deleted in the live page is named / a disabled sheet is named
+  every check passed, exit 0</pre>
+<p>No <code>allowance not used</code> and no <code>removal allowance not used</code> line prints, so every new entry is
+spent exactly once: an entry that cannot be spent fails the half the same way an unrecorded rule does, and silence on
+that line is the claim that the lists and the sheets agree in both directions.</p>
+
+<h2>6. Reproduce each number</h2>
+<ul>
+  <li>The before line: <code>git stash</code> the tool edit or read the file at the base, then
+      <code>node tools/verify-css-split.mjs --stream</code>; the origin sentence prints 6 lost and 9 edited.</li>
+  <li>The after line: <code>node tools/verify-css-split.mjs --stream</code> on this tree; exit 0, 0 lost, 0 edited.</li>
+  <li>The six rules' full keys, uncapped: copy the tool beside itself with the print slices widened
+      (<code>slice(0, 5)</code> to <code>slice(0, 200)</code>, <code>slice(0, 150)</code> to <code>slice(0, 999)</code>),
+      run it with <code>--stream</code>, and read the lost lines; the copy must live in <code>tools/</code>, because the
+      tool resolves its repo root from its own path. The copy is deleted after the run.</li>
+  <li>The attributions: <code>git log --oneline -S '.init-arrow' -- public/</code> names <code>3a777700</code>;
+      <code>git show 3a777700 -- public/initiatives.css public/assistant.js</code> is the move;
+      <code>git log -S 'min-width: 15px;' -- public/console.css</code> names <code>41fdad9d</code>;
+      <code>git show bdaac3ac -- public/board-table.css</code> is the <code>main</code> edit.</li>
+  <li>The rendered read: the repo's initiatives fixture (<code>tools/initiatives-fixture.mjs</code>) with
+      <code>document.querySelectorAll</code> for the six selectors and <code>document.styleSheets</code> for the parsed
+      rule list; four cards, zero matches for the three base old selectors.</li>
+  <li>The pin: <code>node --test test/css-split-pin.test.js</code> (5 pass, unchanged by this landing).</li>
+</ul>
+
+<p class="foot">Row 1195, the css split origin half's receipts. Base <code>origin/main</code> <code>d00ac941</code>,
+version 3.5.3 at the measurement, this landing's bump 3.5.4. The gate's numbers above are its own printed lines from
+<code>--stream</code> and the full run on this tree, not a transcription of the capped origin print, which shows only the
+first five of each kind.</p>
+</body>
+</html>
