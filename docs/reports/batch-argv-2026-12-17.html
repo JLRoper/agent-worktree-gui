@@ -37,7 +37,7 @@
 <main>
 
 <h1>Row 1199 - the batch gate's command line outgrew Windows, and the two changes that put it back under</h1>
-<p class="sub">agent-worktree-gui <b>3.5.7</b>, measured 2026-12-17 13:05 to 13:30 EST in the tree at
+<p class="sub">agent-worktree-gui <b>3.5.8</b>, measured 2026-12-17 13:05 to 13:30 EST in the tree at
 <code>.worktrees/20261217_1305_KEY-741984_batchArgvLimit</code> (a 91-character root), base <code>origin/main</code>
 <span class="sha">165daa85</span> (3.5.6), Node v26.3.0 on Windows 11 with 16 logical cores. Every number on this page is
 from a command run in that tree; the command is named beside it. The page is frozen at the version it measured.</p>
@@ -98,7 +98,7 @@ on the line.</p>
 <h2>Before and after, batch 1 in this tree</h2>
 <table>
   <tr><th>measure</th><th>before</th><th>after</th><th>how it was read</th></tr>
-  <tr><td>a file argument</td><td><code>C:\...\20261217_1305_KEY-741984_batchArgvLimit\test\absolute-paths.test.js</code></td><td><code>test/absolute-paths.test.js</code></td><td>a probe of <code>batchCommand(1)</code> before the change, and the tool's own run line after it</td></tr>
+  <tr><td>a file argument</td><td><code>&lt;the worktree root&gt;\test\absolute-paths.test.js</code></td><td><code>test/absolute-paths.test.js</code></td><td>a probe of <code>batchCommand(1)</code> before the change, and the tool's own run line after it</td></tr>
   <tr><td>paths only</td><td class="n bad">36,205</td><td class="n ok">9,341</td><td>sum of the 292 arguments plus one space each</td></tr>
   <tr><td>whole command line</td><td class="n bad">36,284</td><td class="n ok">9,420</td><td>the executable, every flag and every path - the number the ceiling is measured against</td></tr>
   <tr><td>characters per file</td><td class="n bad">124.3</td><td class="n ok">32.3</td><td>whole line divided by 292</td></tr>
@@ -171,13 +171,13 @@ defect and it is written down rather than fixed here, so this landing stays the 
 </div>
 
 <h2>Reproduce it</h2>
-<pre>cd C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_1305_KEY-741984_batchArgvLimit
+<pre>cd &lt;the landing's worktree&gt;      # the directory this row was cut into
 node tools/test-batches.mjs --list          # each batch's runs and argv characters
 npm run test:batch1                         # 292 files, one run, 9,420 argv chars
 node --test test/test-batches.test.js       # 9 tests pinning relative paths, depth and packing</pre>
 
 <footer>
-Row 1199, agent-worktree-gui 3.5.7, 2026-12-17. Files: <code>tools/test-batches.mjs</code>,
+Row 1199, agent-worktree-gui 3.5.8, 2026-12-17. Files: <code>tools/test-batches.mjs</code>,
 <code>test/test-batches.test.js</code>. Measured in
 <code>.worktrees/20261217_1305_KEY-741984_batchArgvLimit</code> on base <code>origin/main</code>
 <span class="sha">165daa85</span>. A later main is a new page, never an edit to this one.
