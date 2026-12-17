@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Two red files after 2.31.0 - row 1162 - 2026-12-17</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Two red files after 2.31.0: five stale expectations, and one file that does finish</h1>
+<p class="sub">agent-worktree-gui, queue row 1162. Measured at origin/main <code>e8ae8177</code>, package <code>2.31.1</code>, node <code>v26.3.0</code> on Windows 11, 2026-12-17. The row named origin/main <code>9b9917c8</code> (<code>2.31.0</code>) as the tip its claim came from; the two files below are byte-identical between <code>9b9917c8</code> and <code>e8ae8177</code> (<code>git diff --stat 9b9917c8..e8ae8177 -- test/queue-sweep-backoff.test.js test/restart-idempotence.test.js lib/scheduler-passes.js lib/restart.js</code> printed nothing), so the measurement below is the answer at either tip. No file under <code>lib/</code> was changed.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">5 &rarr; 0</b><span>reds in test/queue-sweep-backoff.test.js</span></div>
+  <div class="card"><b class="ok">13/13</b><span>passing there, twice after the fix</span></div>
+  <div class="card"><b class="ok">33/33</b><span>restart-idempotence, twice, exit 0</span></div>
+  <div class="card"><b>0</b><span>lines of product code changed</span></div>
+</div>
+
+<h2>The verdict, in one line each</h2>
+
+<table>
+  <tr><th>file</th><th>claim in the row</th><th>what this run measured</th><th>class</th></tr>
+  <tr>
+    <td><code>test/queue-sweep-backoff.test.js</code></td>
+    <td class="bad">fails 5</td>
+    <td><span class="bad">Reproduced: 13 tests, 8 pass, 5 fail, exit 1, 2.29 s</span>. All five are stale expectations left behind by a deliberate change to <code>checkCadence</code> (<code>f986adc2</code>, row 1142). Rewritten here, then green twice.</td>
+    <td>stale expectation (5 of 5), no code defect</td>
+  </tr>
+  <tr>
+    <td><code>test/restart-idempotence.test.js</code></td>
+    <td class="bad">never finished</td>
+    <td><span class="ok">Not reproduced: 33 tests, 33 pass, 0 fail, exit 0 in 115 s</span>, and again in 101 s. No change made.</td>
+    <td>claim stale on these bytes; the file is slow (git fixtures), not hung</td>
+  </tr>
+</table>
+
+<div class="note warnbox">
+  <b>The box was not quiet.</b> Another live tree's <code>test:full</code> (pid 45900, started 00:17:11 local) was still running through every measurement below, and had been held by its last child <code>test/reuse-policy.test.js</code> (pid 45648, started 00:41:05) for 25 minutes. It is not this row's file and it was not killed. So the timings here are measured on a loaded host, which makes them an upper bound rather than a best case.
+</div>
+
+<h2>test/queue-sweep-backoff.test.js - the five, named as the runner printed them</h2>
+
+<p>Run: <code>node --test --test-reporter=spec test/queue-sweep-backoff.test.js</code>, before any edit, at blob <code>0b63ca07</code>. Line numbers below are that blob's.</p>
+
+<pre>✖ an empty sweep multiplies the interval and the next one caps at the ceiling (16.0059ms)      <span class="muted">(:228)</span>
+✖ a sweep that starts work returns the interval to the floor (19.3084ms)                       <span class="muted">(:255)</span>
+✖ a look with nothing open and nothing moved multiplies the interval (13.8725ms)               <span class="muted">(:341)</span>
+✖ all three survive a restart, and the restarted panel runs the cadence it stored (16.5255ms)  <span class="muted">(:441)</span>
+✖ a profile with nothing stored still reads its standing wake or the queue window as before (29.6378ms)  <span class="muted">(:498)</span>
+ℹ tests 13  ℹ pass 8  ℹ fail 5  ℹ cancelled 0  ℹ skipped 0  ℹ duration_ms 2288.2478</pre>
+
+<table>
+  <tr><th>case (before-line)</th><th>first failing assertion</th><th>actual vs expected</th></tr>
+  <tr>
+    <td>an empty sweep multiplies the interval and the next one caps at the ceiling (:228)</td>
+    <td><code>AssertionError: 59 minutes after the last look is early</code> (:242)</td>
+    <td><code>{ assistantId:'assistant-1', minutes:30 }</code> vs <code>null</code></td>
+  </tr>
+  <tr>
+    <td>a sweep that starts work returns the interval to the floor (:255)</td>
+    <td><code>AssertionError: the look that was already due still runs at 60</code> (:268)</td>
+    <td><code>30 !== 60</code></td>
+  </tr>
+  <tr>
+    <td>a look with nothing open and nothing moved multiplies the interval (:341)</td>
+    <td><code>AssertionError: Expected values to be strictly equal</code> (:351)</td>
+    <td><code>30 !== 60</code></td>
+  </tr>
+  <tr>
+    <td>all three survive a restart, and the restarted panel runs the cadence it stored (:441)</td>
+    <td><code>TypeError: Cannot read properties of null (reading 'minutes')</code> (:459)</td>
+    <td><code>checkCadence(start + 25 min)</code> answered <code>null</code></td>
+  </tr>
+  <tr>
+    <td>a profile with nothing stored still reads its standing wake or the queue window as before (:498)</td>
+    <td><code>AssertionError: 29 minutes is early: the floor is 30 whatever the wake says</code> (:506)</td>
+    <td><code>{ assistantId:'assistant-1', minutes:20 }</code> vs <code>null</code></td>
+  </tr>
+</table>
+
+<h2>Why: one cause behind all five</h2>
+
+<p><code>checkCadence</code> has two doors, and the five cases read the sweep's interval off the wrong one.</p>
+
+<ul>
+  <li><b>The standing look</b> (<code>lib/assistant/queue-ops.js:2041-2065</code>): taken when the profile stores <code>wakeEveryMinutes</code>. Its window IS that number (<code>:2050</code>) and the number it reports is that number (<code>:2063</code>).</li>
+  <li><b>The queue's own look</b> (<code>lib/assistant/queue-ops.js:2067-2094</code>): taken when the profile has no standing wake. Its window is the sweep interval (<code>:2071-2073</code>) and the number it reports is the interval (<code>:2093</code>). This is the door the floor, ceiling and multiplier are the clock for (<code>lib/assistant/sweep-backoff.js:146-155</code>).</li>
+</ul>
+
+<p>Every failing case stored a standing wake of 30 (or 40, or 20) with <code>withCadence()</code> and then asserted that <code>checkCadence</code> would gate and report on the SWEEP interval. That was true before 2026-12-16 12:32 and it is the behaviour commit <code>f986adc2</code> deliberately removed:</p>
+
+<pre>fix(panel): two reds main carried, cherry-picked onto 2.29.0
+...
+2. THE STANDING LOOK IGNORED THE READER'S CADENCE. checkCadence compared the window
+against the sweep's interval, whose floor is 30 minutes, so an assistant whose
+profile says twenty waited thirty. test/assistant-director.test.js ("19 is early, 21
+is due") failed on a clean tree with nothing else running. The gate, the sentence and
+the recorded interval are now the profile's number; the sweep interval still governs
+the queue's own look below it.</pre>
+
+<p>That commit touched <code>lib/assistant/queue-ops.js</code> and did not touch this test file (<code>git log f986adc2..e8ae8177 -- test/queue-sweep-backoff.test.js</code> is empty). The shipped answer is pinned end to end by a different, passing case: <code>test/assistant-director.test.js:234-250</code> asserts <code>null</code> at 19 minutes and <code>{ assistantId: "assistant-2", minutes: 20 }</code> at 21, with a live turn restarting the window. The direction therefore was not a judgement call: the test file was the stale half.</p>
+
+<h3>What each case now drives</h3>
+
+<table>
+  <tr><th>case</th><th>before</th><th>after</th></tr>
+  <tr>
+    <td>an empty sweep multiplies the interval and the next one caps at the ceiling</td>
+    <td>standing wake 30 + the three fields; read the interval off the standing look</td>
+    <td>the three fields only (<code>saveProfile</code>, no standing wake), one queued row: the queue's own look. Same six assertions, same 30 / 60 / 75 numbers, same two journal lines.</td>
+  </tr>
+  <tr>
+    <td>a sweep that starts work returns the interval to the floor</td>
+    <td>standing wake 30 + the three fields</td>
+    <td>the three fields only, queued row: the look reports the 60 it was on, and the start puts the interval back on 30. Unchanged both signal checks (<code>sweepStartedSince</code>).</td>
+  </tr>
+  <tr>
+    <td>a look that found nothing to start and nothing moved multiplies the interval</td>
+    <td>standing wake 30, no rows at all</td>
+    <td>the three fields only, ONE open row nobody touched - the queue's own look returns before the settle when nothing is open, so an empty queue cannot produce this case there. Two multiplications, 30 &rarr; 60 &rarr; 120, plus the <code>sweepOutcomeSince(...) === "idle"</code> assertion, all kept.</td>
+  </tr>
+  <tr>
+    <td>all three survive a restart, and the restarted panel runs the cadence it stored</td>
+    <td>standing wake 40 + 25 / 200 / 1.75, then the clock read off the standing look</td>
+    <td>all four values are still asserted off the file after the restart, then the standing look is switched OFF (<code>wakeEveryMinutes: 0</code>, the documented "off for the STANDING look") and a row seeded, so the restarted panel's sweep clock is what runs: 24 early, 25 due, 25 again, interval 43.75.</td>
+  </tr>
+  <tr>
+    <td>a profile with nothing stored still reads its standing wake or the queue window as before</td>
+    <td>standing wake 20, expected 29 early and 30 due at minutes 30</td>
+    <td>standing wake 20, 19 early and 20 due at minutes 20 (the profile's number), with the interval it leaves in force still asserted at the floor 30. The second half (no standing wake: 29 early, 30 due) is unchanged.</td>
+  </tr>
+</table>
+
+<div class="note">
+  No assertion was deleted, loosened or skipped: the file still runs 13 cases, and the tally moved from 8/13 to 13/13 by correcting which door each case opens. The file's header now states the split (both doors, which clock each one runs on) so the next reader is not left to rediscover it.
+</div>
+
+<h2>test/restart-idempotence.test.js - the claim does not reproduce</h2>
+
+<p>Run twice, alone, on the same bytes the claim names: <code>node --test --test-reporter=spec test/restart-idempotence.test.js</code>.</p>
+
+<pre>run 1: ℹ tests 33  ℹ pass 33  ℹ fail 0  ℹ duration_ms 115195.6583  EXIT=0   <span class="muted">(115 s wall)</span>
+run 2: ℹ tests 33  ℹ pass 33  ℹ fail 0  ℹ duration_ms 98721.8013   EXIT=0   <span class="muted">(101 s wall)</span></pre>
+
+<p>The row's own 10-minute kill was never approached, so there is no hang to report and no last output to capture. The file is expensive rather than stuck: 33 cases, and the git-backed half builds throwaway repositories through blocking <code>execFileSync</code> calls - the slowest single case is 8.5 s on this loaded box.</p>
+
+<h3>Why the claim was stale, and the one thing still unbounded</h3>
+
+<ul>
+  <li>The file and <code>lib/restart.js</code> are byte-identical between the tip the claim named (<code>9b9917c8</code>) and this tip, so nothing landed in between that could have fixed it. The landing worker's own suite ran while its landing rewrote the primary checkout - its words - which is the contaminated run, not these bytes.</li>
+  <li>The controller half's waits are all bounded: <code>waitUntil</code> carries a 5 s ceiling and throws by name (<code>test/restart-idempotence.test.js:265-272</code>).</li>
+  <li>The git children cannot prompt for a password (<code>GIT_TERMINAL_PROMPT=0</code>, <code>GIT_ASKPASS=echo</code>, <code>:395</code>) - but the <code>execFileSync</code> at <code>:392-397</code> carries no <code>timeout</code>, so a wedged git would block the whole file with no bound. That is the only unbounded wait left, and it is fix list item 2 rather than a change made here: the row asked for a fix where a red reproduces, and nothing reproduced.</li>
+</ul>
+
+<h2>The runs</h2>
+
+<table>
+  <tr><th>#</th><th>command</th><th>answer</th></tr>
+  <tr><td>1</td><td><code>node --test --test-reporter=spec test/queue-sweep-backoff.test.js</code> (before)</td><td class="bad">13 tests, 8 pass, 5 fail, exit 1, 2.29 s</td></tr>
+  <tr><td>2</td><td><code>node --test --test-reporter=spec test/restart-idempotence.test.js</code> (before)</td><td class="ok">33 tests, 33 pass, 0 fail, exit 0, 115 s</td></tr>
+  <tr><td>3</td><td><code>node --test --test-reporter=spec test/queue-sweep-backoff.test.js</code> (after, run 1)</td><td class="ok">13 tests, 13 pass, 0 fail, exit 0</td></tr>
+  <tr><td>4</td><td><code>node --test test/queue-sweep-backoff.test.js</code> (after, run 2)</td><td class="ok">13 tests, 13 pass, 0 fail, exit 0</td></tr>
+  <tr><td>5</td><td><code>node --test test/restart-idempotence.test.js</code> (after, run 2)</td><td class="ok">33 tests, 33 pass, 0 fail, exit 0, 101 s</td></tr>
+  <tr><td>6</td><td><code>npm run test:changed</code> (the project's recorded fast gate)</td><td class="ok">1 file(s), 1 batch, 2.3 s, exit 0 - 10 tests, 10 pass</td></tr>
+  <tr><td>7</td><td><code>npm run verify:row-chips</code> (the project's recorded verify)</td><td class="ok">163 checks, 0 failed, exit 0</td></tr>
+  <tr><td>8</td><td><code>node tools/absolute-paths.mjs --list</code></td><td class="ok">exit 0, and 0 hits name this page - no drive letter in it</td></tr>
+</table>
+
+<h2>Next steps, numbered</h2>
+
+<ol>
+  <li><b>Done in this landing:</b> the five stale cases in <code>test/queue-sweep-backoff.test.js</code>, each rewritten to the door its clock belongs to, with the header stating the split.</li>
+  <li><b>Bound the git fixture</b> in <code>test/restart-idempotence.test.js</code>: add <code>timeout: 60_000</code> to the <code>execFileSync</code> at <code>:392-397</code> so a wedged git fails its case by name instead of hanging the file with no output. It is the only wait in the file with no ceiling.</li>
+  <li><b>A reader decision, not a fix:</b> with a standing wake stored, the sweep's floor, ceiling and multiplier are inert - <code>settleSweepInterval</code> (<code>lib/assistant/queue-ops.js:2053</code>) keeps multiplying an interval that the standing look no longer gates. Either confirm that is intended (standing look = heartbeat, sweep clock = the queue's own look, which is what the test file now says) or give the queue's own look a door while a standing wake exists too.</li>
+  <li><b>Not this row, but on this box:</b> the full suite another tree started at 00:17 was still held by <code>test/reuse-policy.test.js</code> 25 minutes later. A file that holds a full run that long wants its own row.</li>
+</ol>
+
+<footer>
+  Frozen at origin/main <code>e8ae8177</code> / package <code>2.31.1</code>; a later main is a new report, never an edit to this one. What was NOT done: the full suite (<code>test:full</code>) did not run - the row forbids it - and no file under <code>lib/</code> was touched because every reproduced red was a stale expectation rather than a code defect.
+</footer>
+
+</main>
+</body>
+</html>

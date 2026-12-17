@@ -40,6 +40,15 @@
 //   8. A PROFILE WITH NOTHING STORED RUNS AS BEFORE. The look door (the standing wake vs the queue's own look)
 //      and the floor it runs on are exactly what they were: this change moves no behaviour for a profile that
 //      stored nothing.
+//
+// THE CLOCK EACH LOOK RUNS ON (row 1162). checkCadence has two doors and this file measures both. A profile with
+// `wakeEveryMinutes` stored runs the STANDING look, and its window is that number: row 1142 moved it there because
+// a standing wake of 20 waited the sweep's 30-minute floor, and test/assistant-director.test.js pins it ("19 is
+// early, 21 is due"). A profile with NO standing wake runs the QUEUE'S OWN look, and that is the look the sweep's
+// floor, ceiling and multiplier are the clock for. The cases below that multiply the interval therefore drive the
+// queue's own look. Before row 1162 they stored a standing wake of 30 and read the interval off THAT, which is the
+// resolution order row 1142 moved: five of them were red on main with the multiplication never happening, and the
+// fix belonged here rather than in the code.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -228,7 +237,11 @@ test("a stored value wins over its default, and clearing a field removes its key
 test("an empty sweep multiplies the interval and the next one caps at the ceiling", async (t) => {
   const { assistant } = await panel(t);
   await t.seedRow("queued");
-  withCadence(assistant, 30, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 75, queueSweepBackoff: 2.0 });
+  // NO STANDING WAKE: the three fields are the clock of the queue's OWN look (the branch checkCadence takes when
+  // `wakeEveryMinutes` is 0). A stored standing wake is a clock of its own, gated by the profile's number - row
+  // 1142 and test/assistant-director.test.js - and reading the sweep interval off it is the stale half row 1162
+  // reproduced.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 75, queueSweepBackoff: 2.0 });
   const start = assistant.bootedAt;
   const at = (n) => start + n * MINUTE;
 
@@ -255,7 +268,9 @@ test("an empty sweep multiplies the interval and the next one caps at the ceilin
 test("a sweep that starts work returns the interval to the floor", async (t) => {
   const { assistant } = await panel(t);
   const row = await t.seedRow("queued");
-  withCadence(assistant, 30, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 2.0 });
+  // The queue's own look owns the sweep's clock (see the header): no standing wake, so the interval this case
+  // multiplies is the one the look runs on.
+  assistant.saveProfile(PRIMARY_ASSISTANT, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 2.0 });
   const start = assistant.bootedAt;
   const at = (n) => start + n * MINUTE;
 
@@ -336,12 +351,15 @@ test("a look that only answers a worker's question leaves the interval unchanged
   assert.match(journal, /handled work and started nothing - the interval is unchanged \(30 min\)/);
 });
 
-// ---- 3c. a look with nothing open and nothing moved MULTIPLIES ----------------------------------------------
+// ---- 3c. a look that found nothing to start and nothing moved MULTIPLIES ------------------------------------
 
-test("a look with nothing open and nothing moved multiplies the interval", async (t) => {
+test("a look that found nothing to start and nothing moved multiplies the interval", async (t) => {
   const { assistant } = await panel(t);
-  // No rows at all: the standing look still settles every time, and one that moves nothing is the idle case.
-  withCadence(assistant, 30, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 2.0 });
+  // One open row nobody touched: the look finds nothing to START and nothing has MOVED, which is the idle case the
+  // backoff is for. (A queue with no open row never reaches the queue's own look at all - it returns before the
+  // settle - so the row is seeded rather than left out.) No standing wake: the sweep interval is that look's clock.
+  await t.seedRow("queued");
+  assistant.saveProfile(PRIMARY_ASSISTANT, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 240, queueSweepBackoff: 2.0 });
   const start = assistant.bootedAt;
   const at = (n) => start + n * MINUTE;
   assert.equal(assistant.checkCadence(at(30)).minutes, 30);
@@ -454,6 +472,11 @@ test("all three survive a restart, and the restarted panel runs the cadence it s
   assert.equal(profile.queueSweepBackoff, 1.75, "and the multiplier, to its two decimals");
   assert.equal(profile.wakeEveryMinutes, 40, "and the standing wake beside them");
   // The restarted panel's first look runs on the stored floor, and its first empty sweep applies the stored backoff.
+  // The standing wake of 40 is a clock of its own (row 1142), so it is switched OFF (0 is "off for the STANDING
+  // look") for this half: the three stored fields are the clock of the queue's own look, which is what a restart
+  // has to carry.
+  second.assistant.saveProfile(PRIMARY_ASSISTANT, { wakeEveryMinutes: 0 });
+  await second.seedRow("queued");
   const start = second.assistant.bootedAt;
   assert.equal(second.assistant.checkCadence(start + 24 * MINUTE), null, "the stored floor of 25 is the first interval");
   assert.equal(second.assistant.checkCadence(start + 25 * MINUTE).minutes, 25);
@@ -496,17 +519,17 @@ test("the profile route stores the three and refuses an unstorable value by name
 // ---- 8. a profile with nothing stored still reads its standing wake or the queue window as before -----------
 
 test("a profile with nothing stored still reads its standing wake or the queue window as before", async (t) => {
-  // A standing wake stored and nothing else: the look DOOR is the wake's (the standing look), while the INTERVAL
-  // it runs on is the sweep floor - 30 - exactly as it was before this row (row 1110 made the fields constants;
-  // this row moves no resolution order).
+  // A standing wake stored and nothing else: the look DOOR and the WINDOW are the wake's own number (row 1142,
+  // pinned by test/assistant-director.test.js), while the sweep interval the look leaves in force is the floor -
+  // row 1110 made the three fields constants, and this case still moves no resolution order beyond that.
   const first = await panel(t);
   first.assistant.saveProfile(PRIMARY_ASSISTANT, { wakeEveryMinutes: 20 });
   await first.seedRow("queued");
   const s1 = first.assistant.bootedAt;
-  assert.equal(first.assistant.checkCadence(s1 + 29 * MINUTE), null, "29 minutes is early: the floor is 30 whatever the wake says");
-  const standing = first.assistant.checkCadence(s1 + 30 * MINUTE);
-  assert.equal(standing.minutes, 30, "the standing look runs on the sweep floor (30), not on the wake's 20");
-  assert.equal(first.assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "still the floor");
+  assert.equal(first.assistant.checkCadence(s1 + 19 * MINUTE), null, "19 minutes is early: the standing look runs on its own 20");
+  const standing = first.assistant.checkCadence(s1 + 20 * MINUTE);
+  assert.equal(standing.minutes, 20, "the standing look runs on the wake's own number");
+  assert.equal(first.assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "and the interval it leaves in force is still the floor");
   const standingWake = first.assistant.pendingWake[first.assistant.pendingWake.length - 1] || null;
   assert.ok(standingWake, "the standing look queued its wake");
   assert.match(String(standingWake.reason || ""), /\[cadence\]/, "it is the standing cadence look");
