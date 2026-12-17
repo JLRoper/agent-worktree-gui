@@ -12,14 +12,13 @@
 // The grouping: childTreeOf, groupCtxOf and nestRowKeys, then foldTitle, foldButtonHtml,
 // paintFoldButton, paintRowGroup, paintLanes with laneSignatures, paintUnder, markUnder,
 // syncChildGroups and toggleChildFold, the one fold that only hides. The row itself: initiativeCellHtml
-// and rowHtml, the template every cell is written into. The kind column: KIND_MARK, kindMarkHtml,
-// TURNOVER_ROW_SAY, TURNOVER_START_ROW_SAY, turnoverRowMarkHtml and parentGapHtml. The reviewed chip:
-// reviewChipShown and reviewRowMarkHtml.
+// and rowHtml, the template every cell is written into. The kind column: KIND_MARK, kindMarkHtml
+// and parentGapHtml. The reviewed chip: reviewChipShown and reviewRowMarkHtml.
 //
 // THE LOAD CONTRACT. public/index.html loads CLASSIC scripts, so the page is one global scope: every
 // top-level `function` here is a window property, every `const` a binding another script reads by bare
-// name. This file DECLARES ONLY - TURNOVER_ROW_PREFIX, KIND_MARK, the two SAY strings and laneSignatures
-// are literal initialisers - so being loaded before render-projects.js and app.js costs nothing.
+// name. This file DECLARES ONLY - TURNOVER_ROW_PREFIX, KIND_MARK and laneSignatures are literal
+// initialisers - so being loaded before render-projects.js and app.js costs nothing.
 // public/render-projects.js keeps the header and the record of this surface, and app.js re-exports the
 // names on window.WMApp.projects.
 
@@ -657,12 +656,13 @@ function rowHtml(row, forceOwner = false) {
   const delDirect = !isProjectRoot && deletableWithoutAsking(delKey);
   const lock = row.lock || null;
   const lockKeyAttr = esc(keyOf(row.project, row.path));
-  // The reader's lock, as an emoji on the row itself (lib/locks.js). TWO toggles, because the two scopes are a real
-  // difference: the padlock beside the name is THIS worktree, the one in the branch cell is the BRANCH — and the
+  // The reader's lock, as a button on the row itself (lib/locks.js). TWO toggles, because the two scopes are a real
+  // difference: the padlock in the actions strip is THIS worktree, the one in the branch cell is the BRANCH - and the
   // branch one keeps protecting trees cut from it later, which is the whole point of locking a turnover branch. Each
-  // shows its own bit truthfully, so a tree protected only by its branch reads 🔓 beside the name and 🔒 beside the
+  // shows its own bit truthfully, so a tree protected only by its branch reads 🔓 in the strip and 🔒 beside the
   // branch, and neither can be mistaken for the other. A locked row also carries `is-locked` on the <tr>, so the
   // state is visible without reading a tooltip.
+
   const treeLocked = Boolean(lock?.tree);
   // The branch's NAME lives in `lock.branch`; the boolean lives in `lock.branchLocked`. Reading the name as a truthy
   // lock made every row with a branch draw as a locked branch.
@@ -683,10 +683,21 @@ function rowHtml(row, forceOwner = false) {
     ? ""
     : `<button class="btn-row-lock btn-branch-lock${branchLockedByBranch ? " is-locked" : ""}" type="button" data-lock-scope="branch" data-lock-tree="${lockKeyAttr}"
       title="${esc(branchLockTitle)}" aria-pressed="${branchLockedByBranch ? "true" : "false"}" aria-label="lock this branch">${branchLockedByBranch ? "\u{1F512}" : "\u{1F513}"}</button>`;
-  // Whether this row stands ON the project's turnover branch. Read here, beside the lock, because the two are the two
-  // things a row says about what may be done with the tree: the lock says "nothing deletes this", the turnover mark
-  // says "children are cut from here at will". A tree can carry either, both or neither, so neither reads the other.
+  // THE LOCK AND THE RENAME LEFT THE NAME LINE (row 1172). They were drawn here as emoji-sized buttons beside the
+  // name, where they competed with it for the cell's width and read a size larger than every other control on the
+  // row. Both are in the `.row-actions` strip now, at that strip's own glyph size and in its own button shape, so a
+  // row's controls live in ONE cell. The name line keeps what is ABOUT the name - the play press, the name itself,
+  // the gone word, the parent gap and the two marks (the collision diamond and the amber review mark).
+  //
+  // The BRANCH lock is deliberately not one of them: it stays in the branch cell, where the branch is read, because
+  // "this branch is locked" is a fact about the branch and not about this worktree's controls.
+  //
+  // The turnover mark is GONE (row 1172). A row standing on the project's turnover branch is already drawn with its
+  // name in the panel's blue, and that colour says the same sentence the ⇄ did; a second mark for one fact spent the
+  // name's width and read as a fourth kind of state. `isTurnoverBranchRow` stays, because the grouping region and the
+  // container rows read it.
   const onTurnoverBranch = isTurnoverBranchRow(row);
+
   // One cell per column, keyed by the column's id (CHART_COLUMNS), so the row and the header cannot disagree about
   // which cell is which: a hidden column is simply not in `cells`, and the row is the shown set in table order. The
   // life and next-read cells carry their own <td> (both are painted in place every second), which is why `life` and
@@ -703,7 +714,7 @@ function rowHtml(row, forceOwner = false) {
     // "reviewed" moved out. The collision side is ONE diamond button in this line - it replaced both the per-pair
     // marks and the counts chip that used to sit after them, so the width those two spent is the name's again.
     name: `<td class="name" data-copy-value="${esc(shownName)}"><div class="name-line"><span class="row-lead"></span>${container ? "" : `<button class="btn-row-agent" data-agent-path="${esc(row.path)}" data-agent-name="${esc(row.name)}" data-agent-project="${esc(row.project)}"
-      title="probe every NOT-RUNNING agent in this worktree — sends 'Continue if you can, exit if you are done' to each of them (the + under the agents starts a new one)">\u25b6</button>`}<span class="row-name${onTurnoverBranch ? " is-turnover" : ""}"${onTurnoverBranch ? ' style="color:var(--blue)"' : ""} title="${esc(container ? `${row.branch} - one of this project's turnover branches, drawn as its own row because no worktree stands on it yet; press start to make the container tree` : row.path)}">${esc(shownName)}</span>${goneMarkHtml(row)}${renameBtn}${treeLockBtn}${turnoverRowMarkHtml(row)}${parentGapHtml(row)}${container ? "" : collisionDiamondHtml(row, delKey)}${container ? "" : reviewRowMarkHtml(row)}${container ? "" : agentBadgeHtml(row)}</div></td>`,
+      title="probe every NOT-RUNNING agent in this worktree — sends 'Continue if you can, exit if you are done' to each of them (the + under the agents starts a new one)">\u25b6</button>`}<span class="row-name${onTurnoverBranch ? " is-turnover" : ""}"${onTurnoverBranch ? ' style="color:var(--blue)"' : ""} title="${esc(container ? `${row.branch} - one of this project's turnover branches, drawn as its own row because no worktree stands on it yet; press start to make the container tree` : row.path)}">${esc(shownName)}</span>${goneMarkHtml(row)}${parentGapHtml(row)}${container ? "" : collisionDiamondHtml(row, delKey)}${container ? "" : reviewRowMarkHtml(row)}${container ? "" : agentBadgeHtml(row)}</div></td>`,
     // THE SECOND REVIEW CHIP, in a cell of its own (CHART_COLUMNS `reviewedExtra`). Off means the whole column is
     // absent - header, cell and colspan - so there is no empty cell to leave behind; the amber mark in the name line
     // is a different chip with its own switch. A row with no delivery draws the chart's usual dash, never a blank.
@@ -728,7 +739,7 @@ function rowHtml(row, forceOwner = false) {
     // cell it clipped the words the reader needs (the badge is what says ON MAIN or MERGED). Empty is the honest
     // answer for a row with no record: the column says "nothing recorded", and no letter is invented for it.
     kind: `<td class="kind">${kindMarkHtml(row)}</td>`,
-    actions: `<td class="row-actions">${container ? startTurnoverBtn : isProjectRoot ? "" : `${childBtn}<button class="btn-refresh-tree" data-refresh-tree="${esc(delKey)}" type="button" title="reconcile this one worktree — re-read its git state (dirty, ahead/behind, cherry, verdict, PR), then check its TODO list against what the tree now contains (a proposal, nothing closed) and its description, re-derived only if it has gone stale; every action is journalled under the row">\u27f3</button><button class="btn-del-tree${delDirect ? " is-direct" : ""}" data-del-tree="${esc(delKey)}" title="${delDirect ? "this worktree is merged and clean — deletes it straight away, its files go to the Recycle Bin and git's record is pruned" : "remove this worktree — asks first; its files go to the Recycle Bin and git's record of it is pruned"}">✕</button>`}</td>`,
+    actions: `<td class="row-actions">${container ? startTurnoverBtn : `${renameBtn}${treeLockBtn}${isProjectRoot ? "" : `${childBtn}<button class="btn-refresh-tree" data-refresh-tree="${esc(delKey)}" type="button" title="reconcile this one worktree — re-read its git state (dirty, ahead/behind, cherry, verdict, PR), then check its TODO list against what the tree now contains (a proposal, nothing closed) and its description, re-derived only if it has gone stale; every action is journalled under the row">\u27f3</button><button class="btn-del-tree${delDirect ? " is-direct" : ""}" data-del-tree="${esc(delKey)}" title="${delDirect ? "this worktree is merged and clean — deletes it straight away, its files go to the Recycle Bin and git's record is pruned" : "remove this worktree — asks first; its files go to the Recycle Bin and git's record of it is pruned"}">✕</button>`}`}</td>`,
   };
   // The lane is read through `typeof`: a scope without it reads as "no delivery" instead of throwing. The amber left
   // edge is part of the reviewed chip, so it goes when the chip's switch is off: a row still banded amber beside a
@@ -813,24 +824,12 @@ function kindMarkHtml(row) {
   return `<button class="kind-mark kind-${kind}" type="button" data-kind-lift="${esc(keyOf(row.project, row.path))}" aria-label="${esc(`${label}${pre ? ", pre-lifted by the panel" : ", local only"} - press to lift`)}" title="${esc(says)}">${mark}</button>`;
 }
 
-// The row's turnover mark, drawn beside the lock. `turnoverFor` (public/board-scaffold.js) is the branch the project's
-// head chip edits and the value a cut for that project starts from, so a row standing ON it is where child worktrees
-// are cut from at will - and where this project's work rolls back into. It is NOT the lock and never borrows its
-// state: the lock is the reader's "nothing may delete this", and a tree may be on the turnover branch, locked, both or
-// neither.
-//
-// The row says it twice on purpose. The name is drawn blue at a glance (inline, so it wins over the locked row's amber
-// name without moving that rule); the marker is the half a reader who cannot see blue still has - a shape of its own,
-// plus the same sentence in its tooltip and its aria-label.
-const TURNOVER_ROW_SAY = "the turnover branch for this project - assistants may cut child worktrees from it at will";
-const TURNOVER_START_ROW_SAY =
-  "a turnover branch this project names, drawn as its own container row: children are cut from it and merge back into it, and no worktree stands on it yet";
-
-function turnoverRowMarkHtml(row) {
-  if (!isTurnoverBranchRow(row)) return "";
-  const say = row.placeholder ? TURNOVER_START_ROW_SAY : TURNOVER_ROW_SAY;
-  return `<span class="turnover-mark" role="img" aria-label="${esc(say)}" title="${esc(say)}">\u21c4</span>`;
-}
+// THE TURNOVER MARK IS GONE (row 1172). A row standing on the project's turnover branch used to draw a blue ⇄
+// beside a blue name, saying the same sentence twice: the name's colour already says the tree stands on the
+// turnover branch, and a reader who cannot separate the colours has the name's own tooltip (the path, the branch and
+// the row's kind column). `turnoverFor` (public/board-scaffold.js) is still the branch the head chip edits and the
+// value a cut starts from, and `isTurnoverBranchRow` (this file) still answers which rows stand on it for the
+// grouping region and the container rows - what went is the second mark in the name line, never the fact.
 
 // THE ∅ MARK: a tree the chart did not hang under a parent, with the reason in a tooltip. It is drawn from
 // `parentGapOf` (the grouping region), which answers only when the cut book cannot give the chart a parent it can
@@ -846,10 +845,10 @@ function parentGapHtml(row, tree = null) {
 // THE AMBER REVIEW MARK, and the one press that clears it. A row is marked while its last run left something to
 // check (lib/review-inbox.js), and the mark means exactly that: "this row has a result you have not looked at".
 //
-// IT IS NOT THE OTHER TWO. The yellow 🔒 beside it is the reader's lock ("nothing may delete this tree"), and the
-// blue ⇄ is the turnover branch ("children are cut from here"). Neither reads the other's state and neither borrows
-// the other's shape or colour: this one is an amber ▣ (a filled square, the shape of a box to tick), its own class,
-// its own tooltip, and its own aria-label. A row can carry it with either, both or neither.
+// IT IS NOT THE OTHER TWO. The padlock in the actions strip is the reader's lock ("nothing may delete this tree") and
+// the red diamond is a collision between two rows; neither reads this one's state and this one borrows neither
+// other's shape or colour: it is an amber ▣ (a filled square, the shape of a box to tick), its own class, its own
+// tooltip, and its own aria-label. A row can carry it with either, both or neither.
 //
 // The button sits on the row rather than inside the card on purpose: the lane's promise is that a finished result
 // cannot be forgotten, and a control that costs a click to reveal is a control the reader skips. It is also the

@@ -134,18 +134,18 @@ test("the count filters the table, and the filter overrides the chart's hold and
   assert.match(app, /projectDrawsOpen\(name\)[\s\S]{0,200}reviewModeOn\(\) && projectHasReviewRow\(name\)/);
 });
 
-test("the row carries an amber mark and a Reviewed press, distinct from the lock and the turnover mark", () => {
+test("the row carries an amber mark and a Reviewed press, distinct from the lock and the other marks", () => {
   const mark = sliceBetween(rowsSrc, "function reviewRowMarkHtml(row)", "// ---- end reviewed chip");
-  assert.match(mark, /class="review-mark"/, "its own class, not the lock's and not the turnover's");
+  assert.match(mark, /class="review-mark"/, "its own class, not the lock's and not the collision diamond's");
   assert.match(mark, /data-review-done=/, "the press lives on the row");
-  assert.match(mark, /\\u25a3/, "an amber filled square - not the 🔒 and not the ⇄");
-  assert.doesNotMatch(mark, /1F512|21c4/, "it does not borrow either other marker's glyph");
-  // It is drawn after both of them in the name line, so the three never overwrite one another: turnover, the row's one
-  // collision diamond, then the amber mark.
+  assert.match(mark, /\\u25a3/, "an amber filled square - not the padlock and not the collision diamond");
+  assert.doesNotMatch(mark, /1F512|25c6|25c7/, "it does not borrow either other marker's glyph");
+  // It is drawn after the row's one collision diamond in the name line, so the two never overwrite one another. The
+  // turnover mark used to be the first of the three and is gone (row 1172): the blue name says that fact now.
   const name = sliceBetween(rowsSrc, 'name: `<td class="name"', "// Same rule for the branch");
   const at = (needle) => name.indexOf(needle);
-  assert.ok(at("turnoverRowMarkHtml(row)") > 0, "the turnover mark is in the name line");
-  assert.ok(at("collisionDiamondHtml(row, delKey)") > at("turnoverRowMarkHtml(row)"), "the collision diamond follows the turnover mark");
+  assert.equal(at("turnoverRowMarkHtml(row)"), -1, "no turnover mark is drawn in the name line any more");
+  assert.ok(at("collisionDiamondHtml(row, delKey)") > 0, "the collision diamond is in the name line");
   assert.ok(at("reviewRowMarkHtml(row)") > at("collisionDiamondHtml(row, delKey)"), "and the amber mark follows the diamond");
   // The row's own <tr> says it too, at rest, without a tooltip being opened - and only while the chip's own switch
   // is on (Settings > Board > Chart columns, "Reviewed"): a switched-off chip leaves no amber edge behind.

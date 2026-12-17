@@ -691,9 +691,11 @@ button.chip:active { transform: translateY(1px); }
   cursor: pointer;
 }
 .btn-artifacts:hover { border-color: #3b4757; background: #1b2230; }
-/* Three controls now: the child cut (+), the reconcile (⟳) and the remove (✕). The width is the three buttons plus
-   their gaps and the cell's own 4px insets, so a fourth control (or a wider glyph) has to move this number with it. */
-.row-actions { width: 74px; text-align: center; white-space: nowrap; }
+/* FIVE controls now (row 1172): the rename (✎) and the worktree lock joined the child cut (+), the reconcile (⟳) and
+   the remove (✕). The width is the five buttons plus their gaps and the cell's own 4px insets - measured at 134px of
+   content in tools/verify-worktree-row-actions.mjs, which is where 136 comes from - so a sixth control (or a wider
+   glyph) has to move this number with it, and CHART_COLUMNS' `actions` floor (public/charts.js) with it too. */
+.row-actions { width: 136px; text-align: center; white-space: nowrap; }
 /* ＋ cut a child worktree off this row's branch: the same quiet-at-rest family as the ⟳ and the ✕, in the panel's
    "additive" ink rather than the delete's red. It is the only one of the three that MAKES something, so its hover is
    the blue-green rather than either neighbour's. */
@@ -761,20 +763,22 @@ tr.row:hover .btn-refresh-tree { opacity: 1; }
   cursor: pointer;
   opacity: .55;
 }
-/* Rename a worktree: quiet until the row is under the pointer, so a board of rows is not a board of buttons. */
+/* Rename a worktree: the ACTIONS STRIP's own button, in that strip's box (row 1172). It rode the name line as a bare
+   glyph until then, where it competed with the name for the cell's width and read a size larger than the +, the ⟳ and
+   the ✕ beside it; it is one of those controls now, so it takes their border, their 11px glyph and their 3px lead,
+   and quiet-until-the-row-is-under-the-pointer is kept: a board of rows is not a board of buttons. */
 .btn-row-rename {
-  border: 1px solid transparent;
-  background: none;
+  border: 1px solid var(--line);
+  background: #15181e;
   color: var(--dim);
   border-radius: 4px;
   font: 11px/1.4 var(--term);
-  padding: 0 4px;
-  margin-left: 2px;
+  padding: 0 5px;
+  margin-right: 3px;
   cursor: pointer;
   opacity: .55;
-  vertical-align: 1px;
 }
-.btn-row-rename:hover { background: #232b3a; border-color: var(--line); color: var(--fg); opacity: 1; }
+.btn-row-rename:hover { background: #232b3a; border-color: #3b4757; color: var(--fg); opacity: 1; }
 .btn-row-rename:disabled { opacity: .3; cursor: progress; }
 tr.row:hover .btn-row-rename { opacity: .9; }
 
@@ -816,9 +820,10 @@ tr.row:hover .btn-row-fold { opacity: .9; }
    never come back. */
 td.name > .name-line > .row-lead { display: block; flex: none; width: 25px; }
 
-/* The reader's lock, on the row itself: an emoji rather than a glyph, because it has to be legible to a person
+/* The reader's lock, on the row itself: a padlock emoji rather than a glyph, because it has to be legible to a person
    scanning a column and to an agent reading the board's own markup. Quiet while unlocked (a board of rows must not
-   look like a board of buttons) and impossible to miss while locked. */
+   look like a board of buttons) and impossible to miss while locked. These are the BRANCH lock's own numbers: it sits
+   in the branch cell, where the branch is read, and row 1172 left it exactly where it was. */
 .btn-row-lock {
   border: 1px solid transparent;
   background: none;
@@ -838,15 +843,36 @@ tr.row:hover .btn-row-lock { opacity: .85; }
 /* The branch toggle lives in the branch cell, right after the branch name, so "this branch is locked" is read
    where the branch is read. */
 .btn-branch-lock { margin-left: 4px; font-size: 10px; }
+/* THE WORKTREE LOCK IN THE ACTIONS STRIP (row 1172): the same box as the +, the ⟳ and the ✕, with the padlock drawn
+   at 10px. That is the size at which its emoji INK lands within 2px of the ✕'s 11px glyph (measured by
+   tools/verify-worktree-row-actions.mjs, section 3); the 11px the name line gave it painted about a third taller than
+   every glyph beside it, which is what "too big for that strip" meant. The state is unchanged: the open padlock is
+   drawn grey, the closed one in its own colour, the button's class and aria-pressed follow the same bit, and it is the
+   ONLY tree-scoped padlock on the row.
+   `td.row-actions` scopes every number here, so the branch lock in the cell to the left keeps its own. */
+td.row-actions .btn-row-lock {
+  border: 1px solid var(--line);
+  background: #15181e;
+  border-radius: 4px;
+  font: 10px/1.5 var(--term);
+  padding: 0 5px;
+  margin-left: 0;
+  margin-right: 3px;
+  cursor: pointer;
+  opacity: .55;
+  vertical-align: baseline;
+}
+td.row-actions .btn-row-lock.is-locked { opacity: 1; filter: none; }
 /* A locked row says so at rest: the name is drawn in the lock's own amber, so the state survives a glance down the
    column without any tooltip being opened. */
 tr.row.is-locked td.name .row-name { color: #e8c07a; }
 tr.row.is-locked { box-shadow: inset 2px 0 0 #6b5324; }
-/* THE RED COLLISION MARK, and the card the reader rules on. The FOURTH row mark, deliberately unlike the other
-   three: the lock is the yellow 🔒 (a state the reader sets), the turnover mark is the blue ⇄ (a branch
-   relationship), the review mark is the amber ▣ (a box to tick), and this one is a RED ◆ - the one mark that is
-   about a RELATIONSHIP BETWEEN TWO ROWS, not about this row alone, and the one that is an alarm: a pair nobody has
-   ruled on reads in the panel's danger red, never in Clarify's violet.
+/* THE RED COLLISION MARK, and the card the reader rules on. The THIRD row mark, deliberately unlike the other
+   two: the lock is the yellow padlock (a state the reader sets), the review mark is the amber ▣ (a box to tick), and
+   this one is a RED ◆ - the one mark that is about a RELATIONSHIP BETWEEN TWO ROWS, not about this row alone, and the
+   one that is an alarm: a pair nobody has ruled on reads in the panel's danger red, never in Clarify's violet.
+   It was the fourth until row 1172 took the turnover mark out of the name line: a row on the turnover branch is drawn
+   by its blue name, and a second mark for the same fact spent the name's width.
    ON A ROW THE MARK IS THE PRESS, not a passive glyph: `collisionDiamondHtml` (public/board-scaffold.js) draws ONE
    button per row with this class plus `collision-diamond`, and this sheet's `.collision-diamond` rules below own its
    box, its 24x24 hit target, its filled/open and outlined/resolved states and its focus ring. This rule is the ink
@@ -1050,10 +1076,10 @@ tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #a13c36, inset 4px 0
 .btn-collision-rule:focus-visible, .btn-collision-ask:focus-visible, .btn-collision-clear:focus-visible { outline: 2px solid #e5534b; outline-offset: 1px; }
 .btn-collision-rule:disabled, .btn-collision-ask:disabled, .btn-collision-clear:disabled { opacity: .45; cursor: progress; }
 
-/* THE AMBER REVIEW MARK, and the press that clears it. A third row mark, deliberately unlike the other two: the lock
-   is the yellow 🔒 (an emoji, a state the reader sets), the turnover mark is a blue ⇄ (a branch relationship), and
-   this one is an AMBER ▣ - a filled square with a corner cut (a box to tick), its own colour, its own class. It sits
-   after both in the name line, so a row carrying all three reads left to right: name, lock, branch, review.
+/* THE AMBER REVIEW MARK, and the press that clears it. A second row mark, deliberately unlike the other one: the
+   lock is the yellow padlock (an emoji, a state the reader sets, and it lives in the actions strip since row 1172),
+   and this one is an AMBER ▣ - a filled square with a corner cut (a box to tick), its own colour, its own class. It
+   sits in the name line beside the name, where the delivery it announces is read.
    Amber (#ffb454) is used by nothing else in the name line: the lock's amber is the text colour of a LOCKED row and
    the emoji itself, never a glyph in this family, so the two cannot be confused at a glance. */
 .review-mark {
@@ -2012,7 +2038,7 @@ td.name .row-name { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hid
    image-with-name, so it does not steal the row's press and does not ellipsise with the name; the badge at the end of
    the row says STALE, and this says it where the reader looks first. Amber, the remove/stale family. */
 td.name .row-gone { flex: none; padding: 0 4px; font: 600 9px/1.5 var(--mono); letter-spacing: 0.02em; text-transform: uppercase; color: #ffca7a; border: 1px solid #5a4a1c; border-radius: 3px; background: #221a0c; }
-td.name .btn-row-agent, td.name .btn-row-rename, td.name .sig { flex: none; }
+td.name .btn-row-agent, td.name .sig { flex: none; }
 
 /* The edge between two header cells is the column's handle. The header is already `position: sticky`, so it is a
    containing block for this absolutely placed strip - no extra positioning of the th is needed (which would break
