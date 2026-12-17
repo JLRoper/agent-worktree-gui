@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.32.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.34.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1109 releases from v0.1.0 (2026-10-20) to v2.32.1 (2026-12-17), 3835 commits between the tags. Every release is anchored by an
+1110 releases from v0.1.0 (2026-10-20) to v2.34.0 (2026-12-17), 3837 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.34.0 — 2026-12-17 · 2 commits
+
+[`71135da`](https://github.com/JLRoper/agent-worktree-gui/commit/71135da0fe973b5ce9529edec70775a0627ea5db) · [compare v2.32.1...v2.34.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.32.1...v2.34.0)
+
+### Added
+
+- feat(panel): the cut book and the parent book forget what is dead (row 1161) (#1289) ([`71135da`](https://github.com/JLRoper/agent-worktree-gui/commit/71135da0fe973b5ce9529edec70775a0627ea5db))
+
+### Docs & tests
+
+- docs: render the changelog - 1109 releases ([`023e970`](https://github.com/JLRoper/agent-worktree-gui/commit/023e970223c225c9da3fa383d22340c60a441f6b))
 
 ## v2.32.1 — 2026-12-17 · 2 commits
 
