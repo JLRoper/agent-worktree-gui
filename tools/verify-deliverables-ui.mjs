@@ -108,7 +108,7 @@ const tree = path.join(dir, "fixtures", "the-report-tree-327334");
 const branch = "wtgui/the-report-tree-327334";
 mkdirSync(path.join(tree, "docs"), { recursive: true });
 mkdirSync(path.join(tree, "many"), { recursive: true });
-writeFileSync(path.join(tree, "docs", "report.html"), "<h1>the 200-row probe report</h1>\n");
+writeFileSync(path.join(tree, "docs", "report.html"), "<!doctype html>\n<title>The 200-row probe report</title>\n<h1>the 200-row probe report</h1>\n");
 writeFileSync(path.join(tree, "docs", "shot.png"), "png-bytes\n");
 writeFileSync(path.join(tree, "docs", "gone.md"), "# this one is deleted before the click\n");
 const STORE = path.join(dir, "logs", "deliverables.json");
@@ -290,6 +290,21 @@ try {
   eq("…answering the bytes it recorded", openExisting.body?.bytes, statSync(path.join(tree, "docs", "report.html")).size);
   console.log(`      note: that 200 spawned ${expectedOpener} for the real file — the route's real behaviour, plan §9.2 item 4`);
 
+  // A SECOND CLICK INSIDE THE FIVE-MINUTE WINDOW. The first open put the file on screen; this one must BRING IT BACK, not
+  // start nothing (the defect the row was filed for). The route answers `focus` when it raised the window, `reopen` only
+  // when no window could be raised - and this gate asserts the focus, because the fixture's own <title> is the needle and
+  // Edge has had a moment to create the tab. `focusWhy` is printed either way so a failure names what the desktop said.
+  await new Promise((resolve) => setTimeout(resolve, 2500));
+  const secondOpen = await openJson(HARVESTED_SEQ);
+  eq("a second click on the same file answers 200", secondOpen.status, 200);
+  eq("…and says the window came to the front", { open: secondOpen.body?.open, reused: secondOpen.body?.reused, opened: secondOpen.body?.opened }, { open: "focus", reused: true, opened: false });
+  ok(
+    "…naming the window it raised, and keeping the first open's age",
+    typeof secondOpen.body?.focusWhy === "string" && secondOpen.body.focusWhy === "" && Number(secondOpen.body?.ageMs) > 0 && typeof secondOpen.body?.opener === "string",
+    JSON.stringify({ focusWhy: secondOpen.body?.focusWhy, ageMs: secondOpen.body?.ageMs, opener: secondOpen.body?.opener }),
+  );
+  console.log(`      note: the second click answered ${secondOpen.body?.open} / focus ${secondOpen.body?.focus} — ${secondOpen.body?.focusWhy || "raised"}`);
+
   const result = await withBrowser(async ({ page }) => {
     const { pageErrors, consoleErrors } = attachPageCollectors(page);
     // OBSERVED, never fulfilled: what the page itself POSTs when a title is clicked, and what it records as seen.
@@ -457,7 +472,9 @@ try {
     );
     eq("the cap's worth of rows paint, newest first", rows.map((r) => r.seq), [HARVESTED_SEQ, HARVESTED_SEQ + 1, HARVESTED_SEQ + 2, HARVESTED_SEQ + 3]);
     eq("the first row is the harvested deliverable", rows[0].title, "The deliverables handback plan");
-    ok("the row carries agent, project and age", /wtgui-the-report-tree-327334 · agent-worktree-gui · just now/.test(rows[0].meta), rows[0].meta);
+    // The meta line is agent, project, TASK (the thread), the size and the age - one line written by deliver-scopes so
+    // the header's row and a narrowed list's row cannot disagree. The fixture gained a <title>, so its size is 90 B.
+    ok("the row carries agent, project, thread, size and age", /^wtgui-the-report-tree-327334 · agent-worktree-gui · wtgui-the-report-tree-327334 · 90 B · just now$/.test(rows[0].meta), rows[0].meta);
     ok("the older rows carry their own ages", /\d+h ago/.test(rows[1].meta) && /\dd ago/.test(rows[3].meta), `${rows[1].meta} / ${rows[3].meta}`);
     eq("a file is a page glyph", rows[0].glyph, "📄");
     eq("an image is its own glyph — no thumbnail (Q4)", rows[1].glyph, "🖼");
@@ -516,6 +533,36 @@ try {
     await page.waitForFunction(() => document.querySelectorAll(".dl-row").length === 1, null, { timeout: 5_000 });
     eq("the filter narrows to the one report", await page.evaluate(() => document.querySelector(".dl-row .dl-name").textContent.trim()), "The 200-row probe report");
     eq("the head says how many of how many, and which kinds", await page.evaluate(() => document.getElementById("dl-count").textContent.trim()), "1 of 200 · link file image");
+    // THE SPACE IS AN AND, proved on this seeded list. Two words in either order narrow to the one row holding both, a
+    // word with no hit empties the list and the head says zero of the archive, a wildcard inside a word still hits, and
+    // a trailing space changes nothing. Every step reads the rows AND the head, because a count that disagrees with the
+    // list is the defect the search half of the row exists to stop.
+    const typeFilter = async (text) => {
+      await page.evaluate(() => {
+        const el = document.getElementById("dl-filter");
+        el.value = "";
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await page.click("#dl-filter");
+      if (text) await page.keyboard.type(text);
+    };
+    const rowCount = () => page.evaluate(() => document.querySelectorAll(".dl-row").length);
+    const headCount = () => page.evaluate(() => document.getElementById("dl-count").textContent.trim());
+    await typeFilter("probe report");
+    await page.waitForFunction(() => document.querySelectorAll(".dl-row").length === 1, null, { timeout: 5_000 });
+    eq("two words in one order narrow to the row that holds both", { rows: await rowCount(), head: await headCount() }, { rows: 1, head: "1 of 200 · link file image" });
+    await typeFilter("report probe");
+    await page.waitForFunction(() => document.querySelectorAll(".dl-row").length === 1, null, { timeout: 5_000 });
+    eq("…and the other order finds the same row", await page.evaluate(() => document.querySelector(".dl-row .dl-name").textContent.trim()), "The 200-row probe report");
+    await typeFilter("probe handback");
+    await page.waitForFunction(() => /nothing matches/.test(document.getElementById("dl-list").textContent), null, { timeout: 5_000 });
+    eq("a word with no hit empties the list, and the head counts zero", { rows: await rowCount(), head: await headCount() }, { rows: 0, head: "0 of 200 · link file image" });
+    await typeFilter("200*report");
+    await page.waitForFunction(() => document.querySelectorAll(".dl-row").length === 1, null, { timeout: 5_000 });
+    eq("a wildcard inside a word still hits (200*report spans \"200-row probe \")", await rowCount(), 1);
+    await typeFilter("probe ");
+    await page.waitForFunction(() => document.querySelectorAll(".dl-row").length === 1, null, { timeout: 5_000 });
+    eq("a trailing space changes nothing", await rowCount(), 1);
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.querySelectorAll(".dl-row").length === 200, null, { timeout: 5_000 });
     eq("Esc clears the filter first", await page.evaluate(() => document.getElementById("dl-filter").value), "");
@@ -639,13 +686,24 @@ try {
       };
     }, goneEntry.seq);
     eq("the answer's click POSTs the seq only", posts, [{ seq: goneEntry.seq }]);
-    ok("a 200 handler says which browser took the file", answered.text.startsWith(`opened gone.md with ${expectedOpener}`), answered.text);
+    // THE ANSWER LINE SAYS WHICH OF THE THREE HAPPENED. This row's file was opened by the route a moment earlier (the
+    // "restored file answers 200" check), so this click is a FOCUS and the row says the tab came to the front. A first
+    // open still says "opened <name> with <browser>"; a reopen says the URL went again. Any of the three is an answer.
+    ok(
+      "a 200 handler says which of launch, focus or reopen happened",
+      /^(brought the open tab to the front|opened again in a new tab|opened gone\.md with )/.test(answered.text),
+      answered.text,
+    );
     ok(
       "…naming the mechanism, so a fallback can never read as the browser",
       / - (the registered default browser|fallback [12] of 2: |rundll32 FileProtocolHandler|explorer\.exe)/.test(answered.text),
       answered.text,
     );
-    ok("…and claims no window, because the panel cannot see one", /cannot see whether a window appeared$/.test(answered.text), answered.text);
+    ok(
+      "…and never dresses a raise up as a fresh open",
+      /^brought the open tab to the front/.test(answered.text) || /cannot see whether a window appeared$/.test(answered.text),
+      answered.text,
+    );
     ok("…as a polite status, with no refusal left on the row", answered.role === "status" && !answered.why, JSON.stringify({ role: answered.role, why: answered.why }));
 
     // ---- 7. a deleted target answers 404 and opens nothing ---------------------------------------

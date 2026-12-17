@@ -363,3 +363,34 @@ test("POST /api/deliverables/seen takes a scope and answers every mark", async (
   });
   assert.equal(bad.status, 400);
 });
+
+// 7. THE SEARCH IS EVERY WORD, AND EVERY WORD IS A WILDCARD. A space used to be a literal, so a reader who typed
+//    `recheck wave` narrowed to nothing unless one field held that exact run. The rule now: split on whitespace, every
+//    segment must match (any of the row's name, title or target), each segment is case-insensitive with `*` spanning
+//    any run, and the order does not matter. The rows, the count and the empty sentence are the SAME predicate, so the
+//    number beside the box always describes the list under it.
+test("a space in the search is an AND, and each word is a wildcard", () => {
+  const rows = [
+    { seq: 3, kind: "file", target: "/srv/t/docs/reports/wave-delete-recheck.html", title: "The wave delete recheck", task: "assistant-2#900", at: "2026-12-15T10:00:00.000Z" },
+    { seq: 2, kind: "file", target: "/srv/t/docs/reports/other.html", title: "The other report", task: "assistant-2#900", at: "2026-12-15T09:00:00.000Z" },
+    { seq: 1, kind: "file", target: "/srv/t/docs/wave-delete.md", title: "Wave delete notes", task: "assistant-2#900", at: "2026-12-15T08:00:00.000Z" },
+  ];
+  const task = scopes.scopeOf("task:assistant-2#900");
+  const seqs = (query) => scopes.searchRows(rows, query).map((row) => row.seq);
+
+  assert.deepEqual(seqs("recheck wave"), [3], "both words, in one order - each may sit in a different field");
+  assert.deepEqual(seqs("wave recheck"), [3], "the same two words, in the other order");
+  assert.deepEqual(seqs("recheck news"), [], "a segment with no hit empties the list");
+  assert.deepEqual(seqs("wav*recheck"), [3], "a wildcard inside a segment still hits");
+  assert.deepEqual(seqs("recheck "), [3], "a trailing space does not change the result");
+  assert.deepEqual(seqs(""), [3, 2, 1], "no query leaves every row, in the list's own order");
+  assert.deepEqual(seqs("*"), [3, 2, 1], "a query of stars alone is no query");
+  assert.deepEqual(seqs("REPORT other"), [2], "the rule is case-insensitive");
+
+  // THE COUNT AND THE EMPTY SENTENCE ARE THE SAME PREDICATE. A count that disagreed with the rows is the defect this
+  // half of the row exists to stop.
+  assert.equal(scopes.countFor(task, { entries: rows }, "wave recheck"), "1 of 3 rows");
+  assert.equal(scopes.countFor(task, { entries: rows }, "recheck news"), "0 of 3 rows");
+  assert.match(scopes.panelBodyHtml(task, esc, { entries: rows }, "recheck news"), /ds-no-match/, "the body says the query hid them");
+  assert.doesNotMatch(scopes.panelBodyHtml(task, esc, { entries: rows }, "wave recheck"), /ds-empty/, "and draws the row when every word hits");
+});

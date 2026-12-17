@@ -374,43 +374,76 @@
     return clampFrame({ x: base.x, y: base.y, w, h }, view, { grow: false });
   }
 
-  // ---- the search: the Links tab's wildcard rule, over the three fields a row can be found by ----------------------
+  // ---- the search: a LIST of terms, every one required, each one a wildcard ------------------------------------
   /**
-   * The compiled query, from public/core/link-search.js when the page has it. The fallback is that module's rule in
-   * one line (case-insensitive, `*` any run, everything else literal); it exists only so a node test can load this
-   * file alone, and on the page the Links tab's own compiler is the only one that runs.
+   * The compiled terms, from public/core/link-search.js (so a quoted phrase keeps its space and a star-only term
+   * is dropped), each recompiled case-insensitively because a row's text is NOT lowercased here. `*` spans any run
+   * inside a term; everything else is literal. A query of no terms narrows nothing.
+   */
+  function searchTerms(query) {
+    const api = root.wtLinkSearch;
+    if (api && typeof api.patternsFor === "function") return api.patternsFor(query);
+    // The fallback is that module's rule in one line, for a node test that loads this file alone. `[^]` is any
+    // character (a newline included), so the join needs no backslash.
+    const SPECIAL = ".*+?^${}()|[]\\";
+    const escape = (s) => Array.from(String(s), (ch) => (SPECIAL.includes(ch) ? "\\" + ch : ch)).join("");
+    const seen = new Set();
+    const out = [];
+    for (const word of String(query == null ? "" : query).trim().split(/\s+/)) {
+      const term = word.trim();
+      if (!term || /^\*+$/.test(term)) continue;
+      const key = term.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(new RegExp(term.split("*").map(escape).join("[^]*"), "i"));
+    }
+    return out;
+  }
+
+  /**
+   * The query as ONE pattern, kept for a caller that wants the whole query at once. A space is NOT an AND in this
+   * form; the list itself uses `searchTerms`, so its rows, its count and its empty sentence share one predicate.
    */
   function searchPattern(query) {
     const api = root.wtLinkSearch;
     if (api && typeof api.patternFor === "function") return api.patternFor(query);
     const raw = String(query == null ? "" : query).trim();
     if (!raw) return null;
-    const escape = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(raw.split("*").map(escape).join(".*"), "i");
+    const SPECIAL = ".*+?^${}()|[]\\";
+    const escape = (s) => Array.from(String(s), (ch) => (SPECIAL.includes(ch) ? "\\" + ch : ch)).join("");
+    return new RegExp(raw.split("*").map(escape).join("[^]*"), "i");
   }
 
   // The three fields the reader can find a row by: its NAME (the delivered title, or the path's tail), its TITLE and
-  // its TARGET. The agent and the project are deliberately not among them: a search for "assistant-3" would draw every
-  // row that run ever handed back, which is not a narrowing of this list.
+  // its TARGET. The agent and the project are deliberately not among them: a search for "assistant-3" would draw
+  // every row that run ever handed back, which is not a narrowing of this list.
   function searchFields(row) {
     return [labelOf(row), clean(row && row.title), String((row && row.target) || "")];
   }
 
-  function rowMatchesQuery(row, query) {
-    const re = query instanceof RegExp ? query : searchPattern(query);
-    if (!re) return true;
-    if (!row || typeof row !== "object") return false;
+  /** Does ONE term match the row? Any of its three fields is enough. */
+  function termMatches(row, re) {
     return searchFields(row).some((text) => re.test(String(text == null ? "" : text)));
+  }
+
+  /**
+   * A row matches when EVERY term does, each anywhere in any field: `wave delete` needs both words, in either order,
+   * and two words can only match FEWER rows than one. A RegExp handed in is one term (the old single-pattern call).
+   */
+  function rowMatchesQuery(row, query) {
+    const terms = Array.isArray(query) ? query : query instanceof RegExp ? [query] : searchTerms(query);
+    if (!terms.length) return true;
+    if (!row || typeof row !== "object") return false;
+    return terms.every((re) => termMatches(row, re));
   }
 
   /** The rows a query leaves, in the order they came in. No query (or a query of `*`) leaves every row. */
   function searchRows(rows, query) {
     const list = Array.isArray(rows) ? rows : [];
-    const re = searchPattern(query);
-    if (!re) return list.slice();
-    return list.filter((row) => rowMatchesQuery(row, re));
+    const terms = query instanceof RegExp ? [query] : Array.isArray(query) ? query : searchTerms(query);
+    if (!terms.length) return list.slice();
+    return list.filter((row) => rowMatchesQuery(row, terms));
   }
-
   /** The result count beside the box: "3 of 12 rows" while the search narrows, "12 rows" at rest. */
   function countLine(shown, total, narrowed) {
     const n = Math.max(0, Math.round(num(shown)));
@@ -557,7 +590,7 @@
         <button type="button" class="ds-close" data-scope-close="1" title="close (Esc)">\u2715</button>
       </div>
       <div class="ds-search">
-        <input type="search" class="ds-search-input" data-scope-search value="${esc(query)}" spellcheck="false" placeholder="search name, title or target - * is a wildcard" aria-label="search these deliverables">
+        <input type="search" class="ds-search-input" data-scope-search value="${esc(query)}" spellcheck="false" placeholder="search name, title or target - a space means AND, * is a wildcard" aria-label="search these deliverables">
         <button type="button" class="ds-clear" data-scope-search-clear title="clear the search" aria-label="clear the search"${q ? "" : " disabled"}>${esc("\u2715")}</button>
         <span class="ds-count" data-scope-count title="the rows this list is drawing now">${esc(count)}</span>
       </div>
@@ -901,7 +934,9 @@
   }
 
   // The panel's Open: a row the store gave a URL opens a tab in the click (an await before window.open is a popup the
-  // browser blocks); everything else is a file the browser cannot render and goes through the store's own route.
+  // browser blocks); everything else is a file the browser cannot render and goes through the store's own route, whose
+  // answer says which of launch, focus or reopen happened - the route now raises a window that is already showing the
+  // file instead of refusing with a sentence about its own book mark.
   //
   // `href` IS NULL FOR EVERY FILE THE PANEL DOES NOT SERVE, which is every file in a worktree or under a project root:
   // server.js deliverableHref answers a URL only for a target under the panel's own PUBLIC_DIR (measured on the live
@@ -929,8 +964,13 @@
         say(`open deliverable ${seq}: ${body.error || `HTTP ${answer.status}`}`);
         return false;
       }
+      // The three answers after a click that did not open a tab of its own: a focus brought the window that already
+      // had the file to the front, a reopen had no window to raise and launched the URL again (the browser shows a new
+      // tab), and `reused` is a server from before this - said exactly as it always was rather than swallowed.
       if (body.url && root.open) root.open(String(body.url), "_blank");
-      else if (body.open === "reused") {
+      else if (body.open === "focus") say("brought the open tab to the front");
+      else if (body.open === "reopen") say("opened again in a new tab");
+      else if (body.open === "reused" || body.reused) {
         say(`already open ${Math.max(1, Math.round((Number(body.ageMs) || 0) / 1000))}s ago - not opened again, this click started nothing`);
       }
       return true;
@@ -1256,6 +1296,7 @@
     frameAfterResize,
     frameOf,
     frameSet,
+    searchTerms,
     searchPattern,
     searchFields,
     rowMatchesQuery,

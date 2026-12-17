@@ -178,3 +178,102 @@ test("each narrowing keeps a fresh file row at board scope", () => {
   assert.match(body, /data-scope-seq="41"/, "the board's body draws it");
   assert.doesNotMatch(body, /ds-empty/, "and it is not the empty sentence");
 });
+
+// 5. THE CLICK ON A FILE THAT IS ALREADY UP. It used to answer "already open, this click started nothing" - true, and
+//    useless to a reader who wanted to READ the page. The route now decides one of three things and says which: a first
+//    open is `launch`, a click whose window was raised is `focus` (nothing launched), and a click where no window could
+//    be raised is `reopen` (the URL goes to the browser again, on a new tab). The page's own word for the first two is
+//    the banner below, and lib/open-url.js is driven here with an injected raise so both halves are measured.
+test("Open says which happened: the tab came to the front, or it opened again in a new tab", async (t) => {
+  const said = [];
+  const hadBanner = Object.prototype.hasOwnProperty.call(globalThis, "showBanner");
+  const beforeBanner = globalThis.showBanner;
+  const hadFetch = Object.prototype.hasOwnProperty.call(globalThis, "apiFetch");
+  const beforeFetch = globalThis.apiFetch;
+  globalThis.showBanner = (line) => said.push(String(line));
+  t.after(() => {
+    if (hadBanner) globalThis.showBanner = beforeBanner;
+    else delete globalThis.showBanner;
+    if (hadFetch) globalThis.apiFetch = beforeFetch;
+    else delete globalThis.apiFetch;
+  });
+  const answer = (body) => {
+    globalThis.apiFetch = async () => ({ ok: true, status: 200, json: async () => body });
+  };
+
+  scopes.setList({ entries: [{ ...FILE_ROW, href: null }], seenSeq: 41, scopes: {} });
+  answer({ ok: true, kind: "file", open: "focus", opener: "msedge.exe", via: "default browser", ageMs: 166_000 });
+  assert.equal(await scopes.openRow(41), true);
+  assert.deepEqual(said, ["brought the open tab to the front"], "a raise is said as a raise");
+
+  said.length = 0;
+  answer({ ok: true, kind: "file", open: "reopen", opener: "msedge.exe", via: "default browser", ageMs: 166_000, focusWhy: "no browser window carried that title" });
+  assert.equal(await scopes.openRow(41), true);
+  assert.deepEqual(said, ["opened again in a new tab"], "and a relaunch says it opened another tab");
+
+  said.length = 0;
+  answer({ ok: true, kind: "file", open: "launch", opener: "msedge.exe", via: "default browser" });
+  assert.equal(await scopes.openRow(41), true);
+  assert.deepEqual(said, [], "a first open is silent - the window that appears is the answer");
+});
+
+// 6. THE LIBRARY'S THREE ANSWERS, with a raise injected: a raise launches NOTHING (one spawn, the first open), and a
+//    raise that cannot find its window launches the remembered URL again - one argv element, no shell - and keeps the
+//    first open's age, because that is when the file went on screen.
+test("a raise launches nothing, and a failed raise opens the URL again", async () => {
+  const { openFileWith, forgetOpenedFiles } = await import("../lib/open-url.js");
+  forgetOpenedFiles();
+  const spawned = [];
+  const launch = (bin, args) => {
+    spawned.push({ bin, args });
+    return {
+      once(event, fn) {
+        if (event === "spawn") fn();
+      },
+      unref() {},
+    };
+  };
+  const file = "/srv/t/docs/reports/report.html";
+  const opts = { spawn: launch, platform: "linux", reuseMs: 60_000, log: () => {} };
+
+  const first = await openFileWith(file, { ...opts, raise: async () => ({ focus: "raised", window: "Edge" }) });
+  assert.equal(first.open, "launch", "a first open is a launch");
+  assert.equal(first.reused, false);
+  assert.equal(spawned.length, 1);
+
+  const focused = await openFileWith(file, { ...opts, raise: async () => ({ focus: "raised", window: "The report - Edge", selected: true }) });
+  assert.equal(focused.open, "focus", "the click that could raise the window is a focus");
+  assert.equal(focused.opened, false, "and it started nothing");
+  assert.equal(focused.reused, true, "the book mark still says when the file went up");
+  assert.equal(spawned.length, 1, "a raise must not spawn a second window");
+  assert.ok(focused.ageMs >= 0);
+
+  const reopened = await openFileWith(file, { ...opts, raise: async () => ({ focus: "none", why: "no browser window carried that title" }) });
+  assert.equal(reopened.open, "reopen", "no window to raise is a reopen");
+  assert.equal(reopened.opened, true);
+  assert.equal(reopened.reused, true);
+  assert.equal(spawned.length, 2, "exactly one relaunch");
+  assert.equal(spawned[1].bin, first.bin, "the launcher remembered from the first open");
+  assert.match(String(spawned[1].args[0]), /^file:\/\//, "the file URL again, as one argv element");
+  assert.equal(reopened.focusWhy, "no browser window carried that title", "the reason rides back to the row");
+});
+
+// 7. THE ROUTE HANDS BACK THE WORD THE OPEN DECIDED, and the three words exist in one place. A route that mapped a focus
+//    to "handler" would leave the row saying "opened with msedge.exe" over a window it merely raised.
+test("the route answers launch, focus or reopen - never a second vocabulary", async () => {
+  const { readFileSync } = await import("node:fs");
+  const server = readFileSync(new URL("../server.js", import.meta.url), "utf8");
+  const at = server.indexOf('route === "/api/deliverables/open"');
+  assert.ok(at > 0, "POST /api/deliverables/open is wired");
+  const block = server.slice(at, server.indexOf('route === "/api/worktree/delete"', at));
+  assert.match(block, /open: opened\.open/, "the answer is the open's own word");
+  assert.match(block, /openFileWith\(entry\.target/, "and it comes from the file ladder");
+  const lib = readFileSync(new URL("../lib/open-url.js", import.meta.url), "utf8");
+  for (const word of ['open: "launch"', 'open: "focus"', 'open: "reopen"']) {
+    assert.ok(lib.includes(word), `${word} is one of the three answers`);
+  }
+  const focus = readFileSync(new URL("../lib/focus-window.js", import.meta.url), "utf8");
+  assert.match(focus, /AppActivate/, "the window is raised through the shell's own activation");
+  assert.match(focus, /TabItem/, "and the tab is found by its UI Automation name");
+  assert.match(focus, /titleFromHtml/, "the needle is the document's own title");
+});

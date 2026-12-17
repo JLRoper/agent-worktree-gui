@@ -3034,11 +3034,15 @@ async function openQuestionFile(target, base = "") {
       showBanner(`open ${target}: ${d.error || `HTTP ${r.status}`}`);
       return;
     }
-    // A REUSE is the one success worth a word. The panel opened this file inside the last five minutes, so this click
-    // started nothing; without the line the missing second window reads as a control that did nothing. It says
-    // "already open" and never "opened": the panel cannot raise the window it opened before, and it does not pretend
-    // to. Everything else stays silent - the tab that appears IS the answer, and a banner for every link is noise.
-    if (d.reused) {
+    // A CLICK ON A FILE THAT IS ALREADY UP IS A REQUEST TO READ IT, and the route now does one of three things: bring
+    // the window that already has it to the front (`focus`), launch the URL again when no window can be raised
+    // (`reopen`, a new tab), or - on a server from before this - answer `reused`, which is said as it always was.
+    // Everything else stays silent: the tab that appears IS the answer, and a banner for every link is noise.
+    if (d.open === "focus") {
+      showBanner("brought the open tab to the front");
+    } else if (d.open === "reopen") {
+      showBanner("opened again in a new tab");
+    } else if (d.reused) {
       const s = Math.max(1, Math.round((Number(d.ageMs) || 0) / 1000));
       const age = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
       showBanner(`already open in ${d.opener || "your browser"} ${age} ago - not opened again, this click started nothing`);
@@ -3112,7 +3116,13 @@ async function openDeliveredFile(seq) {
       openDeliveredLink(d.url);
       return;
     }
-    if (d.open === "reused") {
+    // The same three answers the card's other opener reads: a focus raised the window that already had the file, a
+    // reopen launched the URL again because no window could be raised, and `reused` is a server from before this.
+    if (d.open === "focus") {
+      showBanner("brought the open tab to the front");
+    } else if (d.open === "reopen") {
+      showBanner("opened again in a new tab");
+    } else if (d.open === "reused" || d.reused) {
       const s = Math.max(1, Math.round((Number(d.ageMs) || 0) / 1000));
       const age = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
       showBanner(`already open in ${d.opener || "your browser"} ${age} ago - not opened again, this click started nothing`);
