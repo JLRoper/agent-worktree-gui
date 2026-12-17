@@ -1734,10 +1734,13 @@ function latestTurnOf(state, thread) {
 function tierHasOpen(state, tier) {
   if (tier === "turns") {
     for (const open of state.turnOpen.values()) if (open) return true;
-    // A card whose newest turn has no entry is painted open (`turnIsOpen`), and a body on screen counts.
+    // A card whose newest turn has no entry is drawn by the fold book's own default, so the tier ASKS it
+    // (`wtTurnFold.isOpen`, which asks turnSource through `ownTurn`) instead of re-deriving "no entry = painted
+    // open": a newest turn the panel woke is folded, and counting it as a body on screen spent a Ctrl+[ press on
+    // a tier that was already shut while the card under it drew the peek (row 1169).
     return cardThreadsOf(state).some((thread) => {
       const latest = latestTurnOf(state, thread);
-      return Boolean(latest) && state.turnOpen.get(turnKey(latest)) !== false;
+      return Boolean(latest) && wtTurnFold.isOpen(state, latest, latest.id);
     });
   }
   if (tier === "cards") return cardThreadsOf(state).some((thread) => !state.collapsedJobs.has(thread));

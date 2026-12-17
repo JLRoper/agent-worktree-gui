@@ -25,11 +25,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
+import { sliceBetween, sliceRegion } from "../tools/panel-testkit.mjs";
 
 await import("../public/core/turn-fold.js");
 const fold = globalThis.wtTurnFold;
 
 const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+// The Ctrl+[ turns tier is sliced out of app.js below, so the two sources it reads are read here too, line endings
+// normalised the way the slice markers expect.
+const appSource = app.replaceAll("\r\n", "\n");
+const turnsSource = readFileSync(new URL("../public/turns.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+const foldSource = readFileSync(new URL("../public/core/turn-fold.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 // The card itself moved out of app.js with step 7 of docs/reports/module-map-2026-11-07.html: renderJobs,
 // conversationHtml and turnBlock live in public/render-jobs.js now, and they are card renderers too.
 // The card and the body are two scripts since the render-jobs.js cut; each is named in the list below.
@@ -312,6 +319,71 @@ test("the default asks the page's own derivation of a turn's source, never a cop
   assert.equal(fold.ownTurn({ id: "plain" }), true, "back to the record, the reader's own turn still answers his");
 });
 
+// ---- 7b. the Ctrl+[ turns tier asks the same question -----------------------------------------------------------
+// The tier used to answer "the newest turn has no entry, so the card is painting it open", which was the default
+// BEFORE the fold book learned about origins: a board whose only body was a card's WOKEN newest turn read as a tier
+// still open, so a press wrote a fold over a tier that was already shut and left the card under it drawing the peek.
+// The tier is sliced out of public/app.js and driven here beside the fold book it has to agree with, so the two
+// answers cannot drift again: a woke newest turn is shut on both surfaces, the reader's own send is open on both.
+function tierContext() {
+  // The same slices test/tiered-collapse.test.js builds: the fold module, the path helpers, the fixed-card names,
+  // the turn order and the fold key, the assistant test, and the region under test - all out of the shipped files.
+  const context = vm.createContext({});
+  for (const code of [
+    foldSource,
+    sliceBetween(appSource, "const normPath = (p) =>", "// ---- the collapse cascade"),
+    sliceBetween(appSource, "const FIXED_CARDS =", "// Keep the row you clicked"),
+    sliceBetween(turnsSource, "const turnOrder = (a, b) =>", "function turnSeqOf("),
+    sliceBetween(turnsSource, 'function turnKey(turn, copy = "") {', "function turnIsOpen("),
+    sliceBetween(appSource, "function assistantSessionFor(thread, board = state) {", "// ---------------- agents ----------------"),
+    sliceRegion(appSource, "collapse one tier", "collapse one tier"),
+  ]) {
+    vm.runInContext(code, context);
+  }
+  return context;
+}
+
+// One board card, two turns: the older one, and the newest carrying the origin under test. Every other tier is shut,
+// so the ONLY open body a press could find is that card's newest turn - the question this case is about.
+const tierBoard = (origin) => `
+  const state = {
+    projects: new Map([["app", { name: "app", path: "/tree-under-test/app" }]]),
+    scanRoots: ["/tree-under-test"],
+    jobs: new Map([
+      ["older", { id: "older", thread: "t-one", turn: 1, startedAt: "2026-01-01T11:00:00Z" }],
+      ["newest", { id: "newest", thread: "t-one", turn: 2, startedAt: "2026-01-01T12:00:00Z", origin: ${origin} }],
+    ]),
+    turnOpen: new Map(), turnPage: new Map(), pinnedTurns: new Set(),
+    collapsedJobs: new Set(), expanded: new Set(), expandedProjects: new Set(),
+    collapsedRoots: new Set(["/tree-under-test"]), collapsedFixed: new Set(["newagent", "agents"]),
+    assistant: null, assistantThread: "assistant-1",
+  };
+  ({ tier: nextCollapseTier(state), open: wtTurnFold.isOpen(state, state.jobs.get("newest"), "newest") })`;
+
+test("the Ctrl+[ turns tier and the fold book give the same answer for both origins", () => {
+  const answer = (origin) => vm.runInContext(tierBoard(origin), tierContext());
+
+  // A turn the panel woke: the card draws it folded, so the tier must read shut and the press moves up to the cards.
+  const wokeTurn = answer('{ kind: "assistant-wake", reason: "[watch] a run worth reporting" }');
+  assert.equal(wokeTurn.open, false, "the card draws a woke newest turn folded, with its peek");
+  assert.equal(wokeTurn.tier, "cards", "so the turns tier is shut, and the press moves up to the cards");
+  assert.equal(wokeTurn.tier === "turns", wokeTurn.open, "the tier and the fold answer the same question the same way");
+
+  // The reader's own send - no origin, no source chip - is the one body a card opens on.
+  const mine = answer("null");
+  assert.equal(mine.open, true, "the reader's own send is the turn the card opens on");
+  assert.equal(mine.tier, "turns", "so the turns tier is the one Ctrl+[ folds first");
+  assert.equal(mine.tier === "turns", mine.open, "both origins, one answer");
+
+  // The drift this replaces, kept out of the file: the tier asks the fold book, it does not re-derive the default
+  // from the absence of an entry.
+  assert.doesNotMatch(
+    app,
+    /state\.turnOpen\.get\(turnKey\(latest\)\) !== false/,
+    "the tiers read the fold book through its predicate, not with a second spelling of the default",
+  );
+  assert.match(app, /wtTurnFold\.isOpen\(state, latest, latest\.id\)/, "…and that predicate is the module's own");
+});
 // ---- 8. one owner ---------------------------------------------------------------------------------------------
 test("the books are written only in the module, and both card renderers go through it", () => {
   // No file outside the module writes `turnOpen` / `turnPage`: every gesture above has an API here.
