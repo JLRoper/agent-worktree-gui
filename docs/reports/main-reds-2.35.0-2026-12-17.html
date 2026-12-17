@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1168 - two red test files on main at 2.35.0, named and closed</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1168 - both red files on main at 2.35.0 are green, and one of them was never a test bug</h1>
+<p class="sub">agent-worktree-gui, measured on a tree cut at origin/main <code>4b20d177</code>, one docs commit above the <code>44756bff</code> (package.json 2.35.0) the row names, on 2026-12-17. Two files were red: <code>test/assistant-profile.test.js</code> and <code>test/assistant-notes-cap.test.js</code>. One was a stale literal in the test; the other was this machine's charter state, and no code change can fix it.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>red files reproduced at the row's base</span></div>
+  <div class="card"><b>1</b><span>file whose assertion was stale (a shipped field it never listed)</span></div>
+  <div class="card"><b>1</b><span>red that was live state, repaired on disk, not in code</span></div>
+  <div class="card"><b>22 / 22</b><span>the two files together, three runs in a row</span></div>
+  <div class="card"><b>0</b><span>code paths changed by this row</span></div>
+</div>
+
+<h2>What the row asked for</h2>
+<p>Row 1168: two tests are red on origin/main at 2.35.0 and both are inherited, not from the rows that found them. Reproduce each on a tree cut at <code>44756bff</code>, name the failing assertion and what it expected against what shipped, then fix whichever side is wrong. A run that only edits the assertion has to say in the PR why the shipped behaviour is the right one. Acceptance: both files green three times, together and alone, <code>test:changed</code> green, the rest of the suite untouched.</p>
+
+<h2>The two reds</h2>
+<table>
+  <thead><tr><th>File and test</th><th>Failing assertion</th><th>What it expected against what shipped</th><th>Class</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>test/assistant-profile.test.js:207</code><br>the whitelists are gone from the profile, the payloads, the page and the route</td>
+      <td><code>deepStrictEqual</code> at <code>:218</code>, against the normalised profile's own shape</td>
+      <td><code>expected</code> had six keys; <code>actual</code> carried a seventh, <code>wakeTimes: []</code> (a <code>+</code> line in the diff only)</td>
+      <td><span class="warn">stale literal</span> - the test predates a shipped field</td>
+      <td>added <code>wakeTimes: []</code> to the two literals in that case, with a comment naming the field and the test that pins it</td>
+    </tr>
+    <tr>
+      <td><code>test/assistant-notes-cap.test.js:136</code><br>every durable item moved is readable in the charter it moved to</td>
+      <td><code>assert.ok</code> at <code>:139</code>, <code>assistant-1: the charter carries the moved-facts section</code></td>
+      <td>the fixture names <code>## Durable facts moved from the scratchpad (2026-11-09)</code> in <code>state/assistant-charter.md</code>; the live file carried no such section and 0 of its 7 items</td>
+      <td><span class="bad">live state</span> - the 2026-11-09 condensation never landed in assistant-1's charter</td>
+      <td>inserted the section (1232 chars, the same text the panel read as #1's charter on 2026-12-03) above the changelog; no test change</td>
+    </tr>
+  </tbody>
+</table>
+<p>Assistants 2, 3 and 5 carry the same section and passed on the first run, which is what made the #1 red a state fault rather than a fixture fault.</p>
+
+<h2>Red 1, in evidence</h2>
+<p>The failure message, quoted from the alone run:</p>
+<pre>AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    escalateTo: [],
+    gatewayProfile: '',
+    prompt: '',
+    rules: {},
+    settings: {},
+    wakeEveryMinutes: 0,
++   wakeTimes: []
+  }
+  at TestContext.&lt;anonymous&gt; (test/assistant-profile.test.js:215:10)</pre>
+<p>The shipped side is <code>lib/assistant/profile.js:82</code>, <code>EMPTY_PROFILE</code>, which carries <code>wakeTimes: []</code>, and <code>lib/assistant/profile.js:122</code>, which sets <code>profile.wakeTimes = pickWakeTimes(p.wakeTimes)</code> on every normalised profile, so the key is always present:</p>
+<pre>// THE DAILY CLOCK rides beside them (queue row 1112): local "HH:MM" times, at most six, duplicates collapsed
+// and in order. The key is ALWAYS on the normalised profile as an array - an empty list is "no daily clock",
+// the same absence spelling `escalateTo` uses - so a reader of this object never has to branch on undefined.</pre>
+<p>Why the shipped behaviour is the right one, and the test is the stale side:</p>
+<ul>
+  <li>The field is not a leftover: <code>test/wake-times.test.js</code> pins it end to end (30 references - a save through <code>saveProfile</code>, the refusal that names a bad spelling, the firing at a stored time, the pane row in <code>public/assistant.js</code>). That file was green in every run here.</li>
+  <li>The field arrived in <code>8eadb8ae</code> ("wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848"), whose file list is <code>lib/assistant.js</code>, <code>lib/assistant/config.js</code>, <code>lib/assistant/profile.js</code>, <code>lib/assistant/queue-ops.js</code>, <code>lib/assistant/wake-times.js</code>, <code>public/assistant.js</code> and <code>server.js</code> - no test file. The case was left behind by that commit, which is the whole mechanism.</li>
+  <li><code>git log -S"wakeTimes" -- test/assistant-profile.test.js</code> prints nothing: the test never knew the key, so no relocation or rename took it away.</li>
+</ul>
+<p>The edit adds the key to both literals in the case (<code>:218</code> and the <code>pickProfile</code> expectation at <code>:220</code>), because <code>pickProfile</code> spreads the same <code>EMPTY_PROFILE</code> and would otherwise fail on its next assertion. Nothing in the case was loosened: it is still an exact key-for-key <code>deepStrictEqual</code>, which is why the field had to be named rather than ignored.</p>
+
+<h2>Red 2, in evidence</h2>
+<p>The assertion reads live panel state, skipping on a machine that has none (<code>test/assistant-notes-cap.test.js:47-49</code>). It compares the fixture in <code>test/fixtures/notes-condensation.json</code> against <code>~/.wag/state/assistant-charter.md</code>. Four measurements say the fixture is right and the machine's file was wrong:</p>
+<ul>
+  <li><b>The live file was the pre-condensation snapshot, byte for byte.</b> Before the repair <code>~/.wag/state/assistant-charter.md</code> was 18422 bytes, sha256 <code>1d5ed4e2</code> ... <code>65f0</code>, identical to <code>~/.wag/state/notes-backup-2026-11-09/assistant-1-charter.md</code> and to the snapshot sha the 2026-11-09 condensation report records for the file it was about to rewrite. Its mtime was 2026-11-09 01:28, five weeks old, while the case's other live-state claim (the pad cap) passed.</li>
+  <li><b>The panel once read a charter that carried the section.</b> <code>~/.wag/logs/rule-consolidations/2026-12-03T21-01-31-552Z-assistant-1.json</code>, field <code>before.charter</code> (19869 chars), holds assistant-1's own section with all seven items and their prose - <code>gateway-permissions and push-permissions take 4-6 minutes per file</code> through <code>Judge it by the PR and the tree</code>. That is the text inserted here.</li>
+  <li><b>A newer copy on the same state directory carried the wrong assistant's section.</b> <code>~/.wag/state/assistant-charter.clobbered-2026-12-17.md</code> (19582 chars) carries the moved-facts section filled with assistant-2's items (one worktree per pipeline stage, a cap park, the word budget) and none of #1's. So the red is not "the charter lost a heading": the file has carried another assistant's facts, then been replaced by the pre-migration snapshot.</li>
+  <li><b>Assistants 2, 3 and 5 pass the same assertion,</b> with the section where the fixture says it is, so the case's own shape is sound and only #1's file is out of step.</li>
+</ul>
+<div class="note warnbox">
+  <p><b>This half of the row cannot be landed by a code change.</b> No shipped code seeds that section: the condensation was a one-time operation recorded in <code>~/.wag/state/notes-backup-2026-11-09/CONDENSATION-REPORT.md</code>, and the repo carries no tool that writes it. The assertion describes what the migration was supposed to leave behind, and on this machine it was never left behind. So the fix is the state, exactly as the row's "the code if it lost a field the reader still gets" reads backwards here: the code lost nothing, the file had.</p>
+</div>
+<p><b>The repair.</b> One insertion and no deletion: 1232 characters, the section and its seven bullets, placed immediately above <code>## Changelog - dated entries, oldest pruned first</code>, where assistants 2, 3 and 5 carry theirs. The file went from 18422 to 19654 bytes, sha256 <code>c6a8bc03</code> ... <code>7d5d3f5a1</code>, with a unified diff of 13 lines and zero removed lines. The copy taken first is <code>~/.wag/state/backups/assistant-charter.md.20261217-0226</code> (18422 bytes). After the write the file carries the section and 7 of 7 fixture markers. <code>assistant-charter.clobbered-2026-12-17.md</code> was left untouched as the evidence of the wrong-section state.</p>
+
+<h2>The runs, as they answered</h2>
+<table>
+  <thead><tr><th>Command</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>node --test --test-reporter=spec test/assistant-profile.test.js</code> (before, alone)</td><td>10 tests, 9 pass, 1 fail - the deepStrictEqual above</td></tr>
+    <tr><td><code>node --test --test-reporter=spec test/assistant-notes-cap.test.js</code> (before, alone)</td><td>12 tests, 11 pass, 1 fail - <code>assistant-1: the charter carries the moved-facts section</code></td></tr>
+    <tr><td>both files together, runs 1 to 3 (after)</td><td><span class="ok">22 tests, 22 pass, 0 fail</span> in each of the three runs, exit 0</td></tr>
+    <tr><td><code>test/assistant-profile.test.js</code> alone, runs 1 to 3 (after)</td><td><span class="ok">10 tests, 10 pass, 0 fail</span> in each, exit 0</td></tr>
+    <tr><td><code>test/assistant-notes-cap.test.js</code> alone, runs 1 to 3 (after)</td><td><span class="ok">12 tests, 12 pass, 0 fail</span> in each, exit 0</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td>exit 0, and it ran nothing: "1 changed file against origin/main: test/assistant-profile.test.js - no test names or imports any of them. That is a sentence, not a pass". The diff is a test file, so the changed-set runner has no file that names it; the six runs above are the gate for this diff.</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>163 checks, 2 failed, both live-state classification checks (<code>tools/verify-row-chips.mjs:943</code> and <code>:1197</code>) reading this machine's worktree verdict counts. The tool never reads <code>test/assistant-profile.test.js</code> (grep: no hit), and the tree's production files are origin/main's bytes (<code>git diff --stat origin/main</code> lists one file, a test), so neither failure can come from this change.</td></tr>
+  </tbody>
+</table>
+
+<h2>What changed, and what did not</h2>
+<ol>
+  <li><code>test/assistant-profile.test.js</code>: <code>wakeTimes: []</code> added to the two profile literals in the whitelist case, with a comment naming queue row 1112 and <code>test/wake-times.test.js</code>. No assertion was removed, widened or skipped.</li>
+  <li><code>~/.wag/state/assistant-charter.md</code>: the moved-facts section inserted above the changelog, backed up first. Not a repo file, so it is described here rather than carried in the pull request.</li>
+  <li>No production file changed. <code>lib/assistant/profile.js</code>, <code>lib/assistant/wake-times.js</code> and <code>public/assistant.js</code> keep the bytes main has.</li>
+  <li>No other test was touched, and no queue row was filed or closed by this run.</li>
+</ol>
+
+<h2>What was not done</h2>
+<ul>
+  <li>The full suite was not run. The project's gate for this tree is <code>test:changed</code> plus <code>verify:row-chips</code>, and a landing of one test literal does not earn a multi-minute sweep; the two named files were run six times instead.</li>
+  <li>The two <code>verify:row-chips</code> failures were not investigated or repaired: they read live worktree verdict counts and belong to their own row. They are named here so the next reader does not mistake them for this change.</li>
+  <li>The charter's five-week-old changelog was not refreshed, and <code>assistant-charter.clobbered-2026-12-17.md</code> was not merged back: recovering the newest prose is a separate decision, and this row needed only the section the test names.</li>
+</ul>
+
+<footer>
+  Row 1168, agent-worktree-gui. Measured at origin/main <code>4b20d177</code> in the tree <code>20261217_0216_KEY-741984_mainRedsTwo</code>; base under judgement <code>44756bff</code> (2.35.0). Written 2026-12-17. Every count on this page was taken from a run, not from the row's description.
+</footer>
+
+</main>
+</body>
+</html>
