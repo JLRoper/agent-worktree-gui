@@ -238,7 +238,7 @@ test("the window's own edges, and the four places a cut is found", () => {
   assert.equal(spawnCutWindowOpen(at, T0 + SPAWN_CUT_WINDOW_MS), false, "the window closes exactly at its number");
   assert.equal(spawnCutWindowOpen(0, T0), false, "a line with no clock is judged now, never held open on a guess");
 
-  const job = { id: "j1", cwd: "C:/trees/canaryLate-6320c8", startedAt: new Date(T0 + MINUTE).toISOString(), origin: { turnId: "turn-1" }, queueRow: 7, prompt: "" };
+  const job = { id: "j1", cwd: "trees/canaryLate-6320c8", startedAt: new Date(T0 + MINUTE).toISOString(), origin: { turnId: "turn-1" }, queueRow: 7, prompt: "" };
   assert.equal(cutRunOfSpawn({ jobs: [job], turn: "turn-1", since: T0 })?.id, "j1", "by the turn");
   assert.equal(cutRunOfSpawn({ jobs: [{ ...job, origin: null }], rowId: 7, since: T0 })?.id, "j1", "by the row");
   assert.equal(cutRunOfSpawn({ jobs: [{ ...job, origin: null, queueRow: null }], phrase: "canaryl", since: T0 })?.id, "j1", "by the phrase in the tree's path");
