@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.2.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.3.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1124 releases from v0.1.0 (2026-10-20) to v3.2.4 (2026-12-17), 3877 commits between the tags. Every release is anchored by an
+1125 releases from v0.1.0 (2026-10-20) to v3.3.0 (2026-12-17), 3880 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.3.0 — 2026-12-17 · 3 commits
+
+[`c0db39d`](https://github.com/JLRoper/agent-worktree-gui/commit/c0db39d5206f7db10b06feda72bab51322e2316f) · [compare v3.2.4...v3.3.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.2.4...v3.3.0)
+
+### Added
+
+- feat(chart): fold orphan container rows into one group, and name what a delete would lose (row 1175) ([`07cb4fc`](https://github.com/JLRoper/agent-worktree-gui/commit/07cb4fc73a708218fdba158b238ad04df9ca1269))
+
+### Docs & tests
+
+- docs: render the changelog - 1124 releases ([`db49e4d`](https://github.com/JLRoper/agent-worktree-gui/commit/db49e4d77de3a4182a7eff7b276b23fa1b758f7e))
+
+### Other
+
+- chore: 3.3.0 - the version this landing carries ([`c0db39d`](https://github.com/JLRoper/agent-worktree-gui/commit/c0db39d5206f7db10b06feda72bab51322e2316f))
 
 ## v3.2.4 — 2026-12-17 · 3 commits
 
