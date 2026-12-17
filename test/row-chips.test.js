@@ -272,11 +272,13 @@ test("the popup is clamped to the window, so neither card is clipped at 768", ()
   const css = read("public/board-table.css");
   assert.match(css, /\.rowchip-pop \{[^}]*position: fixed;/);
   assert.match(css, /\.rowchip-pop \{[^}]*overflow: auto;/);
-  // The diamond's two inks and its 24x24 box: filled violet while a pair is open, outlined and quieter when every one
-  // is resolved, the box the hit target the brief asks for, and the focus ring the keyboard reader needs.
-  assert.match(css, /\.collision-diamond\.is-open \{[^}]*color: #c9a0ff/);
-  assert.match(css, /\.collision-diamond\.is-waiting \{[^}]*color: #e4c8ff/);
-  assert.match(css, /\.collision-diamond\.is-resolved \{[^}]*color: #8b7aa8/);
+  // The diamond's two inks and its 24x24 box: filled RED while a pair is open (the brighter soft red when the pair waits
+  // on the reader), outlined and quieter when every one is resolved, the box the hit target the brief asks for, and the
+  // focus ring the keyboard reader needs. The inks moved off violet with queue row 1170: collisions are the panel's
+  // danger language, and a violet diamond read as Clarify.
+  assert.match(css, /\.collision-diamond\.is-open \{[^}]*color: #ff8f87/);
+  assert.match(css, /\.collision-diamond\.is-waiting \{[^}]*color: #ffb4ae/);
+  assert.match(css, /\.collision-diamond\.is-resolved \{[^}]*color: #9a8f8c/);
   assert.match(css, /\.collision-diamond \{[^}]*width: 24px;/);
   assert.match(css, /\.collision-diamond \{[^}]*height: 24px;/);
   assert.match(css, /\.collision-diamond:focus-visible \{[^}]*outline: 2px solid #9ec6ff/);
@@ -356,7 +358,7 @@ test("the pair card is a summary over four closed sections", () => {
   // allowed to shrink below a long branch name, and the header's own focus ring is drawn.
   assert.match(css, /\.collision-acc-body\[hidden\] \{ display: none; \}/);
   assert.match(css, /\.collision-summary \{[^}]*min-width: 0;/);
-  assert.match(css, /\.collision-acc-head:focus-visible \{ outline: 2px solid #a371f7/);
+  assert.match(css, /\.collision-acc-head:focus-visible \{ outline: 2px solid #e5534b/);
   assert.ok(!/\.collision-body \{/.test(css), "the old one-paragraph body rule is gone");
 });
 
