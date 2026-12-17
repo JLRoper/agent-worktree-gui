@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.5.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.5.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1138 releases from v0.1.0 (2026-10-20) to v3.5.9 (2026-12-17), 3923 commits between the tags. Every release is anchored by an
+1139 releases from v0.1.0 (2026-10-20) to v3.5.10 (2026-12-17), 3927 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.5.10 — 2026-12-17 · 4 commits
+
+[`dc382f1`](https://github.com/JLRoper/agent-worktree-gui/commit/dc382f17040f7d2164711c1c0fe410fae3fd890a) · [compare v3.5.9...v3.5.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.9...v3.5.10)
+
+### Docs & tests
+
+- docs: the row-1198 report names its trees, not absolute paths ([`966e1e3`](https://github.com/JLRoper/agent-worktree-gui/commit/966e1e3ae1a8bd95953190ef0a713b2d2fb4f40d))
+- docs: render the changelog - 1138 releases ([`076cb74`](https://github.com/JLRoper/agent-worktree-gui/commit/076cb74bb6c0201360efa8e892446797246734f2))
+- docs(reports): the owed gates at 3.5.9, run to completion on a quiet box (row 1178) ([`28245ef`](https://github.com/JLRoper/agent-worktree-gui/commit/28245ef52d01dda2136e9410aa4739f6e023f0ad))
+
+### Other
+
+- chore: 3.5.10 - the version this landing carries ([`dc382f1`](https://github.com/JLRoper/agent-worktree-gui/commit/dc382f17040f7d2164711c1c0fe410fae3fd890a))
 
 ## v3.5.9 — 2026-12-17 · 4 commits
 
