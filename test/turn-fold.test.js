@@ -15,7 +15,10 @@
 //   5. `reveal` unfolds and pages in one turn: the assistant's "open this turn" and the panel's three jump
 //      paths all mean that, and none of them may leave the pager on a page the turn is not on;
 //   6. Collapse all / Expand all and the Ctrl+[ turns tier move both copies, because that gesture asks for every turn;
-//   7. nothing outside public/core/turn-fold.js writes the two books, every file that draws the card goes through it,
+//   7. the newest turn opens only when the reader's own send started it, and every turn the panel woke (a watchdog, a
+//      wake, a spawn, a message, a row refresh, a held reply, a clarify, a permission re-ask) arrives folded with its
+//      peek and opens on his click - asked of public/turns.js `turnSource` by name, not decided again here;
+//   8. nothing outside public/core/turn-fold.js writes the two books, every file that draws the card goes through it,
 //      the module is loaded before app.js, and the page arithmetic is not spelled a second time in app.js. The
 //      third book (`turnCompact`, which marked a closed turn as a frozen snippet) is gone with the block it drew:
 //      a closed turn is the peek, so there is no second closed form to mark.
@@ -239,7 +242,77 @@ test("a cleared job takes its fold entries, and a cleared thread its page", () =
   assert.equal(state.turnPage.get("kept"), 2, "a live thread's page is untouched");
 });
 
-// ---- 7. one owner ---------------------------------------------------------------------------------------------
+// ---- 7. a turn the panel woke stays folded -------------------------------------------------------------------
+// The default used to be "the newest turn is open", whoever woke it: a watchdog or a wake landing a turn took the
+// card and pushed the reader's own request up the page. The newest turn opens only when the reader's own send
+// started it - the turn with no origin, the one that draws no source chip - and every woke turn arrives folded with
+// its one-line peek, until he clicks it.
+const fresh = () => ({ turnOpen: new Map(), turnPage: new Map(), pinnedTurns: new Set() });
+const woke = (id, kind, extra = {}) => ({ id, origin: { kind, ...extra } });
+
+test("the newest turn opens only when the reader's own send started it", () => {
+  // Every automated writer records a kind, and every one of them arrives shut even as the newest turn.
+  for (const kind of [
+    "watchdog",
+    "assistant-wake",
+    "assistant-spawn",
+    "assistant-message",
+    "row-refresh",
+    "held-reply",
+    "clarify-fresh",
+    "clarify-reask",
+    "permissions-reask",
+  ]) {
+    const turn = woke(`t-${kind}`, kind);
+    const state = fresh();
+    assert.equal(fold.isOpen(state, turn, turn.id), false, `a ${kind} turn lands folded`);
+    assert.equal(state.turnOpen.size, 0, "and the default writes no entry: it is a rule, not a book");
+    assert.equal(fold.isOpen(state, turn, turn.id, fold.PIN), false, `the pinned copy of a ${kind} turn is folded too`);
+  }
+
+  // The reader's own newest turn - no origin, no source chip - is the one a card opens on.
+  const mine = { id: "mine" };
+  assert.equal(fold.isOpen(fresh(), mine, mine.id), true, "a turn the reader sent opens");
+  assert.equal(fold.isOpen(fresh(), mine, "another"), false, "…and an older one is folded as it always was");
+
+  // An explicit entry wins over both halves of the default.
+  const state = fresh();
+  const wake = woke("wake", "assistant-wake", { reason: "[watch] a run worth reporting" });
+  assert.equal(fold.toggle(state, wake, wake.id), true, "a click on the woke turn's head opens it");
+  assert.equal(fold.isOpen(state, wake, wake.id), true);
+  fold.toggle(state, mine, mine.id);
+  assert.equal(fold.isOpen(state, mine, mine.id), false, "a click closes the reader's own newest turn again");
+
+  // The pager's fold is unchanged by any of this: the page just left folds every turn on it, the woke newest
+  // turn included (it was folded already, and now it is folded by the gesture).
+  const gesture = fresh();
+  fold.foldPage(gesture, [mine, wake], 0);
+  assert.deepEqual(idsOf(gesture), ["mine:closed", "wake:closed"], "the page's fold writes both turns shut");
+});
+
+test("the default asks the page's own derivation of a turn's source, never a copy of it", () => {
+  const reply = { id: "reply", origin: { kind: "assistant-reply", by: "reader" } };
+  // Loaded alone, the record itself answers: a turn that carries an origin is an automated writer's, so it is folded.
+  assert.equal(fold.ownTurn(reply), false);
+  assert.equal(fold.isOpen(fresh(), reply, reply.id), false);
+
+  // With the page's one derivation installed (public/turns.js `turnSource`), the same turn is HIS - a reply by
+  // "reader" draws no chip - so it opens. The fold book asks that function by name rather than deciding the
+  // vocabulary here, which is what keeps a new writer's kind to one edit in turns.js.
+  globalThis.turnSource = (turn) => (turn?.origin?.by === "reader" ? null : { word: "assistant" });
+  try {
+    assert.equal(fold.ownTurn(reply), true);
+    assert.equal(fold.isOpen(fresh(), reply, reply.id), true, "the page says this turn is the reader's, so it opens");
+    const wake = woke("wake", "assistant-wake");
+    assert.equal(fold.isOpen(fresh(), wake, wake.id), false, "…and a woke turn it names is still folded");
+  } finally {
+    delete globalThis.turnSource;
+  }
+  // A stub is never left behind for the next case in this file.
+  assert.equal(fold.ownTurn({ id: "plain" }), true, "back to the record, the reader's own turn still answers his");
+});
+
+// ---- 8. one owner ---------------------------------------------------------------------------------------------
 test("the books are written only in the module, and both card renderers go through it", () => {
   // No file outside the module writes `turnOpen` / `turnPage`: every gesture above has an API here.
   // public/render-jobs.js is header only since the cut and declares nothing, so there is nothing there to check.
@@ -271,6 +344,12 @@ test("the books are written only in the module, and both card renderers go throu
   assert.match(jobs, /wtTurnFold\.range\(/, "the page's slice is the module's range");
   assert.match(app, /wtTurnFold\.stepPage\(/, "an arrow press is the module's step");
   assert.match(app, /wtTurnFold\.foldPage\(/, "and the page it left is folded by the module");
+
+  // The newest-turn default is asked, never re-derived: the card renderers call the wrapper, and the assistant's
+  // thread-open reveal is gated on the same predicate the fold book asks. These two are shape-matched on purpose - the
+  // driven cases above prove the behaviour, and these keep a second copy from growing into a file that draws cards.
+  assert.doesNotMatch(jobs, /wtTurnFold\.isOpen\(/, "a card renderer asks turnIsOpen, not the fold book directly");
+  assert.match(assistant, /wtTurnFold\.ownTurn\(latest\)/, "the assistant reveals the newest turn only when it is the reader's");
 
   // Loaded before app.js, which reads it at render time; assistant.js is the second caller, never a second owner.
   const foldAt = html.indexOf('src="/core/turn-fold.js"');

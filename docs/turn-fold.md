@@ -39,16 +39,43 @@ What the module owns, one answer each:
 | The rule | The module | Was |
 | --- | --- | --- |
 | The key a turn copy is stored under (`<id>`, `pin:<id>`) | `key`, `idOf`, `isPinCopy` | spelled in `app.js` and parsed again in `assistant.js` |
-| Is this copy open (newest-of-a-card default; a pin folded) | `isOpen`, `setOpen`, `toggle` | `app.js` decided it, `assistant.js` wrote the map |
+| Is this copy open (the newest-of-a-card default, which opens only the reader's own turn; a pin folded) | `ownTurn`, `isOpen`, `setOpen`, `toggle` | `app.js` decided it, `assistant.js` wrote the map |
 | Page count, the page's slice, the offset, the arrow press | `pages`, `range`, `offset`, `stepPage`, `pageForIndex`, `gotoPageForIndex` | three copies of the same sums in `app.js` |
 | The gesture (the page just left), every turn, both copies | `foldPage`, `foldAll` | the page's fold did not exist; `foldAll` was a loop in two places |
-| Put one turn in front of the reader (open, paged in) | `reveal` | three separate writes in two jump paths, a fourth in the assistant — one of them without the page |
+| Put one turn in front of the reader (open, paged in) | `reveal` | three separate writes in two jump paths, a fourth in the assistant, one of them without the page |
 
 `app.js` keeps its two render-side names (`turnKey`, `turnIsOpen`) as one-line delegations, so every call site in the
 renderer reads as it did. `assistant.js` has no access to the books at all: its queue row's "open this turn" is
 `wtTurnFold.reveal`. `test/turn-fold.test.js` asserts both: no `state.turnOpen` / `turnPage` write outside the module,
 no read of them in `assistant.js`, no second spelling of the page size in `app.js`, and the module loaded before
 `app.js` in `public/index.html`.
+
+## A turn the panel woke stays folded
+
+The default used to be "the newest turn is open", whoever woke it: a watchdog, a wake, a spawn or a row refresh that
+landed a turn took the card and pushed the reader's own request up the page. The rule is now:
+
+- **The newest turn is open only when the reader's own send started it.** That turn is the one with no `origin`
+  record, and it is also the turn that draws no source chip. Everything else - `watchdog`, `assistant-wake`,
+  `assistant-spawn`, `assistant-message`, `row-refresh`, `held-reply`, `clarify-fresh`, `clarify-reask`,
+  `permissions-reask` - arrives **folded**, with its one-line peek, and opens on his click alone.
+- **The discriminator is not re-derived here.** `public/turns.js` `turnSource` is the page's one derivation of which
+  turn came from where (it answers `null` exactly for the turns that draw no chip, including a reply
+  `by: "reader"`), and the fold book asks it by name (`ownTurn`), so a writer that adds a kind records it in
+  `turns.js` and the default follows. The unit test drives both halves: the record itself when the page's function is
+  absent, and the page's own answer when it is present.
+- **The assistant's thread-open reveal is gated the same way.** `openAgentTurn` (public/assistant.js) used to unfold
+  the newest turn whenever a queue row was opened, which forced a panel-woken turn open under the reader. It now asks
+  `wtTurnFold.ownTurn(latest)` first, so his own turn still lands open and a wake's turn lands shut.
+- **What did not change.** An explicit entry in the fold book wins over the default in both directions (his click
+  opens a woke turn, his click closes his own); the pinned copy starts folded; `foldPage` folds every turn on the page
+  the reader leaves; `reveal` still puts a turn in front of him when the panel jumps to one; the folded turn's peek
+  keeps repainting as lines arrive; and a default writes no entry, because it is a rule and not a book.
+
+A follow-up this change deliberately leaves open: `app.js`'s `tierHasOpen` for the Ctrl+[ turns tier reads "the newest
+turn has no entry, so it is painted open", which is now wrong for a card whose newest turn is a wake. `public/app.js`
+was held by another live row while this landed and the brief forbids touching it; the fix belongs there, beside that
+comment.
 
 ## The closed turn, and its one shape
 
@@ -86,15 +113,22 @@ that no compact builder, rule, book or setting answer is left to draw a second s
 the rail the way the panel remembers it, and clicks the real arrows and turn heads. It asserts the drawn card:
 the newest page with its newest turn open; up landing on `1–2 / 7` and folding turns 3–7; down landing back with
 **every** turn folded; starring turn 7 adding a folded pin and opening nothing; the pin opening on a click and staying
-open through both directions while the pages it passes fold; and a second click closing it.
+open through both directions while the pages it passes fold; and a second click closing it. Two more steps hold this
+rule: a wake landing an eighth turn (origin `assistant-wake`, through the page's own `updateJob`, the function every
+`job` frame calls) stays folded with its peek and opens on a click; and the reader's own send (a real click in the box,
+a typed sentence, a real Enter, the POST answered with one job record whose origin is null) lands open on the newest
+page with every older turn folded.
 
 ```
-node tools/verify-turn-fold.mjs --shots <dir>                    # this checkout: RESULT: ALL PASS (23 checks)
-node tools/verify-turn-fold.mjs --root <archive of origin/main>  # the base: RESULT: 4/23 FAILED
+node tools/verify-turn-fold.mjs --shots <dir>                    # this checkout: RESULT: ALL PASS (33 checks)
+node tools/verify-turn-fold.mjs --root <archive of origin/main>  # the base: RESULT: 4/33 FAILED
 ```
 
-The base fails on exactly the rule this adds: after up-and-back-down the newest turn is still open (`open: tkfold7`),
-starring opens nothing on the page because nothing was ever closed, and the open pin has an open copy under it.
+The base fails on exactly the rule this adds: the wake's turn is open (`open: tkfold8`), it has no peek because it is
+drawn open, the page counts it as the turn that moved, and the click meant to open it closes it. The pager checks pass
+on both sides, because the gesture was the earlier change and this one only moves which turn a card opens on.
 
-The unit side is `test/turn-fold.test.js` (11 cases: the keys, the defaults, the arithmetic, both directions of the
-gesture, the pin's exemption, `reveal`, `foldAll`, `prune`, and the one-owner source gates).
+The unit side is `test/turn-fold.test.js` (13 cases: the keys, the defaults, the arithmetic, both directions of the
+gesture, the pin's exemption, `reveal`, `foldAll`, `prune`, the wake rule and the one derivation it asks, and the
+one-owner source gates). The wake cases bite: with `isOpen` put back to `return id === latestId;` the file answers
+11 pass / 2 fail, and the same with `ownTurn` forced to true, so neither half of the rule is untested.
