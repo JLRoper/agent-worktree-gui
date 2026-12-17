@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.31.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.31.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1106 releases from v0.1.0 (2026-10-20) to v2.31.0 (2026-12-17), 3827 commits between the tags. Every release is anchored by an
+1107 releases from v0.1.0 (2026-10-20) to v2.31.1 (2026-12-17), 3830 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.31.1 — 2026-12-17 · 3 commits
+
+[`c3dcc17`](https://github.com/JLRoper/agent-worktree-gui/commit/c3dcc17884048df840de38f43af76a59679e2827) · [compare v2.31.0...v2.31.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.31.0...v2.31.1)
+
+### Added
+
+- feat(board): the reclassifying chip folds into the tally bar as a clear pending share (row 1159) ([`eed3bcd`](https://github.com/JLRoper/agent-worktree-gui/commit/eed3bcd8be6c4d27ca2138874af540b6479ffa33))
+
+### Docs & tests
+
+- docs: render the changelog - 1106 releases ([`9b9917c`](https://github.com/JLRoper/agent-worktree-gui/commit/9b9917c80cd8d07018408f642d30d25cd7f3643e))
+
+### Other
+
+- chore: 2.31.1 - the version this landing carries ([`c3dcc17`](https://github.com/JLRoper/agent-worktree-gui/commit/c3dcc17884048df840de38f43af76a59679e2827))
 
 ## v2.31.0 — 2026-12-17 · 2 commits
 
