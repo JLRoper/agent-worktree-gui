@@ -46,12 +46,28 @@ import {
   requeueStale,
   setTaskState,
   settleTasks,
+  taskFacts,
+  taskThreadRuns,
+  threadOfRun,
   writeQueueFile,
 } from "../lib/assistant/queue.js";
 import { fixtureGitArgs } from "../tools/panel-testkit.mjs";
 
 const at = (iso) => new Date(iso);
 const TREE = "C:/ProjectDevelopment/Menu/.worktrees/put-the-project-name-5efc0d";
+
+// REMOVING A TEMP TREE ON WINDOWS, and why this is a function. A recursive `rm` lists a directory and then removes
+// what it found; a child that APPEARS between the listing and the rmdir is left behind and the removal answers
+// ENOTEMPTY naming the parent. The assistant's own debounced write is exactly that child: `Assistant.persist` arms a
+// 400 ms timer, and a test body that ends right after a queue write leaves it armed. The red is the cleanup, not the
+// assertion, and it moved from run to run because which timer is still armed at the end is timing (measured here
+// 2026-12-17; the same shape was measured in test/assistant-carry-key.test.js on 2026-12-08). So the teardown stops
+// the timers FIRST, then removes, and retries a removal the OS still holds open. `t.after` awaits the promise this
+// returns, so a failed removal still reddens the test rather than vanishing.
+function removeTempDir(dir, assistant = null) {
+  for (const timer of [assistant?.persistTimer, assistant?.wakeTimer, assistant?.timer, assistant?.settleTimer]) clearTimeout(timer);
+  return rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
 
 // ---- add -------------------------------------------------------------------------------------------------
 
@@ -795,7 +811,6 @@ test("the sweep closes a research row through the real landed.js read, with no r
   // in flight, and the row lands done in the queue file. A real git tree is the fixture: main carries one commit and
   // the row's branch one more, which is exactly what the rule asks for.
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-research-sweep-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const tree = path.join(dir, "tree");
   mkdirSync(tree);
   const git = (...args) => {
@@ -845,6 +860,9 @@ test("the sweep closes a research row through the real landed.js read, with no r
     getProjects: () => [],
     onLog: () => {},
   });
+  // THE CLEANUP, registered once the object whose timer it has to stop exists: this test writes the queue (which arms
+  // `persist`), so it is the one whose removal raced the 400 ms write and reddened the file on Windows.
+  t.after(() => removeTempDir(dir, assistant));
   assistant.queueMutate("assistant-1", "add", { title: "answer the question", owner: "assistant-1", worktree: tree, kind: "research", thread: "T-research" }, { by: "reader" });
   assistant.queueMutate("assistant-1", "state", { id: 1, state: "running" }, { by: "reader" });
   await assistant.sweepQueues();
@@ -863,7 +881,8 @@ test("the fixture's isolation is load-bearing: the git this host installs ignore
   // - by reading the same three names with the git this machine installs, nothing configured on top. A host that
   // carries no such rule says so in a diagnostic instead of passing the negative half silently.
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-ignore-null-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  // No assistant here, so no timer to stop: only the removal, done the one way this file removes a temp tree.
+  t.after(() => removeTempDir(dir));
   const repo = path.join(dir, "repo");
   mkdirSync(path.join(repo, "docs", "reports"), { recursive: true });
   mkdirSync(path.join(repo, "reviews"), { recursive: true });
@@ -1019,10 +1038,11 @@ test("pickTask drops a row with no id or no title, and falls an unknown state ba
 // ---- a Move writes BOTH files ------------------------------------------------------------------------------
 test("the Move action takes the task out of one assistant's file and puts it in the other's", async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-move-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  let assistant = null;
+  t.after(() => removeTempDir(dir, assistant));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
-  const assistant = new Assistant({
+  assistant = new Assistant({
     config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
     jobs: { list: () => [], firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
     getProjects: () => [],
@@ -1070,13 +1090,14 @@ test("the Move action takes the task out of one assistant's file and puts it in 
 // ---- the repair a STALE row offers (row 570) ----------------------------------------------------------------
 test("the requeue action repairs a stale row through the file, and refuses a row a live run still carries", async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-requeue-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  let assistant = null;
+  t.after(() => removeTempDir(dir, assistant));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
   // The job store is the evidence: a run listed here with a live status is a LIVE row, and one absent from it is the
   // stale phantom the repair exists for.
   let jobList = [];
-  const assistant = new Assistant({
+  assistant = new Assistant({
     config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
     jobs: { list: () => jobList, firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
     getProjects: () => [],
@@ -1115,10 +1136,11 @@ test("the requeue action repairs a stale row through the file, and refuses a row
 // ---- the store every assistant has, including one created while the panel is running ----------------------
 test("a queue file is seeded for Assistant #1 at boot and for a new assistant at creation", async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-seed-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  let assistant = null;
+  t.after(() => removeTempDir(dir, assistant));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
-  const assistant = new Assistant({
+  assistant = new Assistant({
     config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
     jobs: { list: () => [], firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
     getProjects: () => [],
@@ -1283,6 +1305,79 @@ test("a cancelled duplicate linked after a live run cannot take the legacy field
   assert.deepEqual(row.threads, ["T-live", "T-dup"], "the list keeps both, first first");
 });
 
+// ---- ... and a DONE row keeps the attempt that finished (queue row 1193) -------------------------------------
+// The sibling above is the LIVE half: a running row's store answers for the run, so the read names the attempt that is
+// working. A done row has no such answer - nothing is live and the store may have trimmed the record - so the RECORD
+// has to carry it. This is the measured shape: the row finished on `T-live`, and a duplicate was linked after the
+// finish (a thread with no run of its own, which is what a duplicate nobody ever admitted a run for is). Every reader
+// that only had `threads[]` named the duplicate; the fix is that each link keeps the run it was made for, so the
+// RECORD can name the attempt, and the edit door keeps a done row's `thread` and `runId` on that attempt too.
+test("a done row with a cancelled duplicate linked after the finish keeps naming the attempt that finished", () => {
+  const { tasks } = addTask([], { title: "finished before the duplicate", thread: "T-live", worktree: TREE });
+  const { tasks: running } = setTaskState(tasks, 1, "running");
+  const linked = linkTaskRun(running, 1, { thread: "T-live", runId: "run_live", worktree: TREE });
+  assert.deepEqual(taskThreadRuns(linked.task), { "T-live": "run_live" }, "the link kept the run it was made for");
+  assert.equal(threadOfRun(linked.task), "T-live", "and the record can say which agent that run was");
+  const { tasks: done } = setTaskState(linked.tasks, 1, "done", { by: "panel", reason: "its PR reads MERGED" });
+
+  // THE DUPLICATE, linked after the finish and cancelled. It is a THREAD and no run the row kept - a cut that admitted
+  // no run of its own - which is the bit the record could not say before: without `threadRuns` there was nothing on
+  // the row tying `run_live` to `T-live`, so the newest link WAS the row's name.
+  const { tasks: duplicated } = editTask(done, 1, { thread: "T-dup" });
+  const row = duplicated[0];
+  assert.deepEqual(row.threads, ["T-live", "T-dup"], "the duplicate is in the history, which is where a link belongs");
+  assert.deepEqual(taskThreadRuns(row), { "T-live": "run_live" }, "the link that named a run kept it; the duplicate named none");
+  assert.equal(row.thread, "T-live", "the QUEUE JSON names the attempt that finished, not the duplicate");
+  assert.equal(row.runId, "run_live", "and the run it names is still the one that finished");
+  assert.equal(threadOfRun(row), "T-live");
+
+  // THE READ a tab, a script and a preamble all make: handed NO job store on purpose, because a done row has no live
+  // run to resolve against and the record is the only answer there is.
+  const [read] = decorateTasks(duplicated, { isLive: () => false, jobs: [] });
+  assert.equal(read.thread, "T-live", "the queue JSON's row names the attempt that finished");
+  assert.equal(read.runThread, "T-live", "and says which thread the row's run is on");
+  // THE DIGEST's own line formatter (`queueDigest` prints open rows only, so this is where a done row's facts live).
+  assert.match(taskFacts(read), /thread T-live \(\+1 earlier\)/, "a digest line built from this row names T-live");
+  // THE STORE CAN STILL PLACE IT when the record was written before `threadRuns` existed: the fallback names the run's
+  // thread, not the newest link.
+  const [fromStore] = decorateTasks([{ ...row, threadRuns: undefined }], { isLive: () => false, jobs: [{ id: "job-live", runId: "run_live", thread: "T-live", status: "done" }] });
+  assert.equal(fromStore.thread, "T-live", "a file written before the field existed still reads right while the store holds the run");
+
+  // A ROW STILL GOING IS UNCHANGED BY THIS RULE: the same edit on a running row moves the legacy field, because there
+  // the newest link IS the attempt the row was handed (queue row 1189's rule, pinned above and not loosened here).
+  const { tasks: relinked } = editTask(running, 1, { thread: "T-dup" });
+  assert.equal(relinked[0].thread, "T-dup", "a running row still follows its newest link");
+});
+
+// The card's own half of the same rule. `public/board/queue-detail.js` is page code with no module exports, so the
+// function is cut from the file and run the way test/gone-marks.test.js runs the board's: a function nothing calls is
+// not a mark, and this one is called at the single place the card decides which agent a body press opens.
+function sliceFunction(source, name) {
+  const head = source.indexOf(`function ${name}(`);
+  assert.ok(head >= 0, `${name} is declared`);
+  const open = source.indexOf("{", head);
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(head, i + 1);
+    }
+  }
+  assert.fail(`${name} closes`);
+}
+
+test("the queue card opens the attempt that finished on a done row, and the newest link only when no run is named", () => {
+  const source = readFileSync(new URL("../public/board/queue-detail.js", import.meta.url), "utf8");
+  const cardRunThread = new Function(`${sliceFunction(source, "cardRunThread")}\nreturn cardRunThread;`)();
+  assert.match(source, /const current = cardRunThread\(t, list\);/, "the card CALLS the rule");
+  const list = ["T-live", "T-dup"];
+  assert.equal(cardRunThread({ state: "done", runThread: "T-live" }, list), "T-live", "a done row opens the attempt that finished");
+  assert.equal(cardRunThread({ state: "running", runThread: "T-live" }, list), "T-live", "a running row opens the live attempt");
+  assert.equal(cardRunThread({ state: "done", thread: "T-dup" }, list), "T-dup", "a payload with no runThread keeps the old rule");
+  assert.equal(cardRunThread({}, []), "", "and a row with nothing to name names nothing");
+});
+
 test("the digest names the current agent and counts the ones before it", () => {
   const { tasks } = addTask([], { title: "digest me", thread: "T1", worktree: "C:/wt" });
   const { tasks: two } = editTask(tasks, 1, { thread: "T2" });
@@ -1305,11 +1400,12 @@ test("a Move carries every agent across to the target queue", () => {
 
 test("a resume writes the new run id on the row it retries, and not on a row that is still live", async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-resume-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  let assistant = null;
+  t.after(() => removeTempDir(dir, assistant));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
   const board = [];
-  const assistant = new Assistant({
+  assistant = new Assistant({
     config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
     jobs: { list: () => board, firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
     getProjects: () => [],
@@ -1415,16 +1511,17 @@ function queueTransport(assistant) {
 // row against, and no board.
 async function panelAssistant(t, prefix, { jobs = [] } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  let made = null;
+  t.after(() => removeTempDir(dir, made));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
-  const assistant = new Assistant({
+  made = new Assistant({
     config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
     jobs: { list: () => jobs, firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
     getProjects: () => [],
     onLog: () => {},
   });
-  return { dir, assistant };
+  return { dir, assistant: made };
 }
 
 test("a row filed by another assistant lands queued in the target's queue, naming the filer and owning nobody", async (t) => {
