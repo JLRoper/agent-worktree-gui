@@ -84,12 +84,14 @@ function copyTools(dest) {
 // fallback can be driven end to end. Every call is appended to a log, so the test can assert the ARGUMENTS the
 // command sends (the --rebase --admin and the --squash --admin in particular) and that a refusal sends none.
 const FAKE_GH = `
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import path from "node:path";
 const argv = process.argv.slice(2);
 const state = JSON.parse(readFileSync(process.env.LAND_PR_FAKE, "utf8"));
 appendFileSync(state.log, argv.join(" ") + "\\n");
 const gitOut = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const gitEnv = (args, env) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env }).trim();
 if (argv[0] === "pr" && argv[1] === "view") {
   console.log(JSON.stringify(state.view));
   process.exit(0);
@@ -115,7 +117,24 @@ if (argv[0] === "pr" && argv[1] === "merge") {
       env: { ...process.env, GIT_COMMITTER_DATE: "2027-01-01T00:00:00 +0000" },
     });
     tip = gitOut("-C", linked, "rev-parse", "HEAD");
-    execFileSync("git", ["-C", linked, "push", "-q", bare, branch + ":refs/heads/main"], { stdio: "ignore" });
+    if (state.dropChangelog) {
+      // The merge kept origin/main's CHANGELOG.md: the branch carried a render made before it landed, so the
+      // merged tree is the branch tip's with that one file taken from the base.
+      const base = gitOut("-C", linked, "rev-parse", "origin/main");
+      const branchTree = gitOut("-C", linked, "rev-parse", "HEAD^{tree}");
+      const baseChangelog = gitOut("-C", linked, "rev-parse", base + ":CHANGELOG.md");
+      const index = path.join(state.merge.dir, "drop-changelog.index");
+      const env = { ...process.env, GIT_INDEX_FILE: index };
+      try { rmSync(index, { force: true }); } catch {}
+      gitEnv(["-C", linked, "read-tree", branchTree], env);
+      gitEnv(["-C", linked, "update-index", "--cacheinfo", "100644," + baseChangelog + ",CHANGELOG.md"], env);
+      const dropped = gitEnv(["-C", linked, "write-tree"], env);
+      try { rmSync(index, { force: true }); } catch {}
+      tip = gitOut("-C", linked, "commit-tree", dropped, "-p", base, "-m", "feat: the capability this landing carries, and its version");
+      execFileSync("git", ["-C", linked, "push", "-q", bare, tip + ":refs/heads/main"], { stdio: "ignore" });
+    } else {
+      execFileSync("git", ["-C", linked, "push", "-q", bare, branch + ":refs/heads/main"], { stdio: "ignore" });
+    }
   }
   const next = { ...state, view: { ...state.view, state: "MERGED", mergeCommit: { oid: tip } } };
   writeFileSync(process.env.LAND_PR_FAKE, JSON.stringify(next, null, 2));
@@ -218,6 +237,31 @@ function runLanding(linked, stateFile, args) {
   });
 }
 
+// One bounded tool run in a fixture checkout - the changelog check, in the check's own words.
+function runTool(cwd, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, {
+      cwd,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    const timer = setTimeout(() => child.kill(), BUILD_TIMEOUT_MS * 4);
+    child.stdout.setEncoding("utf8").on("data", (d) => (out += d));
+    child.stderr.setEncoding("utf8").on("data", (d) => (err += d));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout: out, stderr: err });
+    });
+  });
+}
+
 // The handle a test works with. Same shape as before this row: dir, work, linked, stateFile, log, calls, run, done.
 function boxAt(dir) {
   const work = path.join(dir, "work");
@@ -279,6 +323,17 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   const pkg = path.join(work, "package.json");
   writeFileSync(pkg, readFileSync(pkg, "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'), "utf8");
   await gitAsync(work, ["commit", "-q", "-am", "feat: the capability this landing carries, and its version"]);
+  if (extra.branchRender) {
+    // The branch's own render, made before it landed: a CHANGELOG.md whose content the merge can drop in favour
+    // of the base's, which is the one delta a landing can repair in the same run.
+    appendFileSync(
+      path.join(work, "CHANGELOG.md"),
+      "\n## v1.0.0 - 2026-12-17, 1 commit\n\n- feat: the first capability, so a release has something to name\n",
+      "utf8",
+    );
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "docs: the render the branch made before it landed"]);
+  }
   // The claim `version.mjs apply` makes: an annotated v<version> on the branch's bump commit, pushed so every lane
   // reads the number as taken. A rebase merge re-creates that commit, and this is the tag it orphans.
   await gitAsync(work, ["tag", "-a", "v1.1.0", "-m", "v1.1.0"]);
@@ -318,7 +373,7 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
           mergeStateStatus: "CLEAN",
           ...view,
         },
-        merge: { work, bare, linked, branch: "feature" },
+        merge: { dir, work, bare, linked, branch: "feature" },
         ...extra,
         log,
       },
@@ -376,7 +431,7 @@ async function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) 
         ...state,
         ...extra,
         view: { ...state.view, ...view },
-        merge: { work: path.join(dir, "work"), bare: path.join(dir, "origin.git"), linked: path.join(dir, "linked"), branch: "feature" },
+        merge: { dir, work: path.join(dir, "work"), bare: path.join(dir, "origin.git"), linked: path.join(dir, "linked"), branch: "feature" },
         log,
       },
       null,
@@ -807,6 +862,43 @@ test("--check reports the fold it would make and writes nothing", { timeout: TES
     assert.match(text, /land-pr: would fold [0-9a-f]{7} "wip: row 1112 salvaged from run run_[0-9a-f]+" into [0-9a-f]{7} "feat: the capability this landing carries, and its version" so no salvage subject reaches main \(--check writes nothing\)/);
     assert.equal(git(box.linked, ["rev-parse", "HEAD"]), before, "the check rewrote nothing");
     assert.match(git(box.work, ["log", "--format=%s", "origin/feature"]), /wip: row 1112/, "the remote branch is untouched");
+  } finally {
+    box.done();
+  }
+});
+
+// Row 1197. A merge that keeps the base's CHANGELOG.md instead of the branch's is not a landing that lost content:
+// the branch carried a render made before it landed, and the render below rewrites the file at the merged tip. The
+// defect was that the tree proof stopped the run BEFORE the tag move and the render, so one repairable file
+// stranded the two steps that finish a landing. This proves the repaired shape end to end, and the case above
+// (a squash that dropped package.json) proves real content still stops with the honest sentence.
+test("a merge that differs only in CHANGELOG.md finishes whole: the delta is named, the tag moves and the render is current", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { branchRender: true, dropChangelog: true });
+  try {
+    const branchTip = git(box.linked, ["rev-parse", "HEAD"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // The proof failed on that one file, the run named the delta, and it did not stop.
+    assert.match(text, /the merged tree [0-9a-f]{7} differs from the branch tip [0-9a-f]{7} only in CHANGELOG\.md/);
+    assert.match(text, /M\s+CHANGELOG\.md/);
+    assert.doesNotMatch(text, /did not carry the branch whole/);
+
+    // The fixture really is the defect: the merge dropped that file and nothing else.
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.notEqual(git(box.work, ["rev-parse", `${merged}^{tree}`]), git(box.work, ["rev-parse", `${branchTip}^{tree}`]));
+    assert.deepEqual(git(box.work, ["diff", "--name-only", branchTip, merged]).split("\n").filter(Boolean), ["CHANGELOG.md"]);
+
+    // The two steps the defect used to strand ran in the same run.
+    assert.equal(peeled(box), merged, "the release tag names the merged commit");
+    assert.ok(text.includes(`tag v1.1.0 at ${merged.slice(0, 7)}`), text);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "HEAD"]), "the render is pushed");
+
+    // The render repaired the file, and the check says so on its own exit code.
+    const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
+    assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+    assert.match(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), /## v1\.1\.0 /);
   } finally {
     box.done();
   }

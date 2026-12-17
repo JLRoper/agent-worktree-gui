@@ -13,7 +13,7 @@
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changelogLine, foldSentence, landPrPlan, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, rewriteParents, salvageFoldPlan, verifyMergedTree } from "../tools/land-pr.mjs";
+import { changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, rewriteParents, salvageFoldPlan, verifyMergedTree } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -180,6 +180,25 @@ test("the tree proof accepts byte identity with the branch tip, accepts the base
 
   // No readable tree on the merged commit is a failure, not a pass.
   assert.equal(verifyMergedTree({ ...v, mergedTree: null, tipTree: "t1tree" }).ok, false);
+});
+
+test("only a CHANGELOG.md-only delta is the repair the landing makes in the same run", () => {
+  // The shape a branch's own pre-merge render leaves: the merge kept the base's CHANGELOG.md, so the tree proof
+  // fails on that one file and nothing else.
+  assert.equal(changelogOnlyDelta(["M\tCHANGELOG.md"]), true);
+  assert.equal(changelogOnlyDelta(["A\tCHANGELOG.md"]), true);
+  assert.equal(changelogOnlyDelta(["D\tCHANGELOG.md"]), true);
+  // Real content dropped beside the render is not repairable: the landing must stop and be inspected.
+  assert.equal(changelogOnlyDelta(["M\tCHANGELOG.md", "M\tpackage.json"]), false);
+  assert.equal(changelogOnlyDelta(["M\tlib/assistant.js"]), false);
+  // A rename carries two paths; either one not being the changelog is a change to that file too.
+  assert.equal(changelogOnlyDelta(["R100\tdocs/old.md\tCHANGELOG.md"]), false);
+  assert.equal(changelogOnlyDelta(["R100\tCHANGELOG.md\tdocs/changelog-archive.md"]), false);
+  // No delta is not a repairable delta - a proof that failed for another reason must still stop.
+  assert.equal(changelogOnlyDelta([]), false);
+  assert.equal(changelogOnlyDelta(["", "   "]), false);
+  // A line that lost its tab (a hand-written fixture) still reads as its path.
+  assert.equal(changelogOnlyDelta(["M CHANGELOG.md"]), true);
 });
 
 test("only the refusal a branch carrying merge commits earns licenses the squash fallback", () => {
