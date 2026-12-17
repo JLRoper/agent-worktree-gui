@@ -9,11 +9,18 @@
 //
 //   parked    a turn parked on an approval draws its approval box and NO Steer control; Ctrl+Enter is the newline
 //             row 934 gave a card with no Steer offered - it holds nothing and spends no gateway request
-//   second    answering a first approval and then receiving a SECOND request draws the second box — the stale
+////   second    answering a first approval and then receiving a SECOND request draws the second box — the stale
 //             `approvalDone` used to hide it — and the card still offers no Steer control
 //   past      the gateway's genuine 409 (`steer_not_accepted` on a run it still calls running) is HELD as a queued
 //             reply and said so in words; the control disappears in the same round trip
 //   gone      a 404 settles the row in the same answer, the card stops reading `running`, and nothing is queued
+
+// THE FIXTURE HAS TO BE A PARKED RUN, NOT A PARKED RECORD. The panel reconciles every approval record against the
+// run that owns it before the card offers it (lib/jobs.js reconcileApprovals -> controlContext): the run's own
+// `pending_controls` is the only thing that says the gateway still holds the request, and a status read that answers
+// without it WITHDRAWS the box. So the stub advertises the seeded park on RUN_PARK's run GET and the one it pushes
+// on RUN_SECOND, exactly as the gateway's runs API does. The four seeded cards also start inside a FOLDED section
+// (public/index.html: `section.project fixed-collapsed`), so the browser phase opens the Agents card first.
 //
 // RED ON THE BASE. Run it from an export of 0.74.0 and it fails: `git archive 0.74.0 | tar -x -C <dir>`, copy this
 // file into `<dir>/tools/`, then `cd <dir> && node tools/verify-steerable.mjs`. There the parked card draws a Steer
@@ -83,6 +90,8 @@ const freePort = () =>
 // drawn and the press (404 from then on). Every steer POST and every approval answer is RECORDED — that ledger is
 // what the checks are asserted from.
 const RUN_PARK = "run_steerable_park";
+const PARK_COMMAND = "chmod 777 /tmp/steerable-probe";
+const PARK_REQUEST = "req_park_probe";
 const RUN_SECOND = "run_steerable_second";
 const RUN_PAST = "run_steerable_past";
 const RUN_GONE = "run_steerable_gone";
@@ -124,7 +133,18 @@ function makeStub() {
     res.write(`id: ${seq}\ndata: ${JSON.stringify({ ...evt, run_id: runId, timestamp: Date.now() / 1000 })}\n\n`);
     return true;
   };
-  const approvalEvent = (runId, command) => ({ event: "approval.request", request_id: `req_${runId}_${Date.now()}`, command, choices: ["once", "deny"], timeout_seconds: 600 });
+  // WHAT THE GATEWAY STILL HOLDS, per run: the run GET repeats it as `pending_controls`, which is what the panel's
+  // approval reconcile reads before it keeps a card's box (lib/jobs.js reconcileApprovals). A stub that omitted it
+  // parked the run in its own words and had its box withdrawn six seconds later.
+  const parks = new Map();
+  const approvalEvent = (runId, command) => {
+    const request_id = `req_${runId}_${Date.now()}`;
+    parks.set(runId, [{ kind: "approval", prompt_id: request_id, command, choices: ["once", "deny"], execution_generation: 1 }]);
+    return { event: "approval.request", request_id, command, choices: ["once", "deny"], timeout_seconds: 600 };
+  };
+
+  // The parked run's own park, from the first read: the seeded card's approval IS the request the stub holds.
+  parks.set(RUN_PARK, [{ kind: "approval", prompt_id: PARK_REQUEST, command: PARK_COMMAND, choices: ["once", "deny"], execution_generation: 1 }]);
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
@@ -180,6 +200,8 @@ function makeStub() {
     if (sub === "/approval" && req.method === "POST") {
       const body = await readBody(req);
       approvals.push({ runId, body });
+      // The answer settles the request: the run holds nothing until the second flagged command parks it again.
+      parks.delete(runId);
       json(res, 200, { object: "hermes.run.approval_response", run_id: runId, choice: body.choice, resolved: 1 });
       // The gateway confirms on the stream, and this turn's SECOND flagged command parks it again a moment later.
       if (runId === RUN_SECOND) {
@@ -193,7 +215,16 @@ function makeStub() {
       asked.status.push(runId);
       if (runId === RUN_GONE && goneGone) return json(res, 404, { error: { message: `Run not found: ${runId}`, code: "run_not_found" } });
       const status = runId === RUN_PARK ? "waiting_for_approval" : "running";
-      return json(res, 200, { object: "hermes.run", run_id: runId, status, created_at: new Date().toISOString(), execution_generation: 1, output: "", usage: {} });
+      return json(res, 200, {
+        object: "hermes.run",
+        run_id: runId,
+        status,
+        created_at: new Date().toISOString(),
+        execution_generation: 1,
+        output: "",
+        usage: {},
+        pending_controls: parks.get(runId) || [],
+      });
     }
     return json(res, 404, { error: { message: "not found", code: "not_found" } });
   });
@@ -261,8 +292,8 @@ function seedJob(c, i) {
     ...(c.id === "probe-park"
       ? {
           approval: {
-            requestId: "req_park_probe",
-            command: "chmod 777 /tmp/steerable-probe",
+            requestId: PARK_REQUEST,
+            command: PARK_COMMAND,
             choices: ["once", "deny"],
             timeoutSeconds: 600,
             at: new Date().toISOString(),
@@ -380,6 +411,18 @@ async function drive(pw, stub) {
         .then(() => true)
         .catch(() => false);
       ok("browser: the page loaded with the panel's own renderer", ready);
+      // A fresh page starts with its fixed cards FOLDED (`section.project.fixed-collapsed`, public/index.html), so
+      // the seeded cards are drawn but not visible and Playwright calls every box "not visible". Opening the card
+      // the jobs land in is placement, not behaviour: the renderer, the box, the buttons and the keys are the
+      // shipped ones. This is the press the reader makes on the card's own head.
+      const opened = await page.evaluate(() => {
+        const sec = document.getElementById("agents");
+        if (!sec) return false;
+        const folded = sec.classList.contains("fixed-collapsed") || Boolean(state.collapsedFixed?.has?.("agents"));
+        if (folded) document.querySelector('[data-toggle-fixed="agents"]')?.click();
+        return !sec.classList.contains("fixed-collapsed");
+      });
+      ok("browser: the Agents card is open, so the seeded cards can be seen", opened);
       for (const c of CARDS) {
         const up = await page.waitForSelector(cardSel(c.thread), { timeout: 20_000 }).then(() => true).catch(() => false);
         ok(`browser: the card for ${c.id} rendered`, up);

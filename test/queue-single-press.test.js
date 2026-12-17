@@ -78,7 +78,7 @@ const CSS = { escape: (s) => String(s) };
 const THREAD = "wtgui-queue-multi-hold-abc123";
 const FIRST = "hold this one while the turn runs";
 const SECOND = "and this one is a different message";
-const IDLE_PH = "a turn is running - Enter holds yours for the next turn; Ctrl+Enter adds a line";
+const IDLE_PH = "a turn is running - Enter holds yours for the next turn; Ctrl+Enter steers it";
 
 // ---- a DOM small enough to see: the box, the card's button and its queued note -------------------------------
 class El {
