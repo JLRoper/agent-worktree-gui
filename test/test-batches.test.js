@@ -13,6 +13,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { BATCH_COUNT, BOUNDARIES, NO_FORCE_EXIT, batchCommand, planBatches, safeCommand, testFilesOnDisk } from "../tools/test-batches.mjs";
+import { ARGV_LIMIT } from "../tools/test-runs.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const packageJson = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -59,7 +60,6 @@ test("the boundaries are strictly increasing filenames in test/*.test.js", () =>
 
 test("each batch runs its forced files with --test-force-exit and its network files without", () => {
   const plan = planBatches(ROOT);
-  const rel = (f) => f.replace(/\\/g, "/").replace(`${ROOT.replace(/\\/g, "/")}/`, "");
   for (const b of plan) {
     const forced = batchCommand(b.batch, plan);
     const safe = safeCommand(b.batch, plan);
@@ -67,21 +67,60 @@ test("each batch runs its forced files with --test-force-exit and its network fi
     const wantSafe = b.files.filter((f) => NO_FORCE_EXIT.has(f));
     if (wantForce.length) {
       assert.equal(forced.skipped, undefined, `batch ${b.batch} has forced files but no command`);
-      assert.ok(forced.args.includes("--test-force-exit"), `batch ${b.batch} does not force exit its forced half`);
-      assert.deepEqual(forced.args.filter((a) => a.endsWith(".test.js")).map(rel), wantForce, `batch ${b.batch} forced half is not exactly its files`);
+      for (const run of forced.runs) assert.ok(run.args.includes("--test-force-exit"), `batch ${b.batch} does not force exit its forced half`);
+      assert.deepEqual(forced.runs.flatMap((r) => r.files), wantForce, `batch ${b.batch} forced half is not exactly its files`);
     } else {
       assert.equal(forced.skipped, true, `batch ${b.batch} has no forced files but built a command`);
     }
     if (wantSafe.length) {
       assert.equal(safe.skipped, undefined, `batch ${b.batch} has network files but no command`);
-      assert.ok(!safe.args.includes("--test-force-exit"), `batch ${b.batch} forces the network half`);
-      assert.deepEqual(safe.args.filter((a) => a.endsWith(".test.js")).map(rel), wantSafe, `batch ${b.batch} network half is not exactly its files`);
+      for (const run of safe.runs) assert.ok(!run.args.includes("--test-force-exit"), `batch ${b.batch} forces the network half`);
+      assert.deepEqual(safe.runs.flatMap((r) => r.files), wantSafe, `batch ${b.batch} network half is not exactly its files`);
     } else {
       assert.equal(safe.skipped, true, `batch ${b.batch} has no network files but built a command`);
     }
     assert.deepEqual([...forced.files, ...safe.files].sort(), b.files, `batch ${b.batch} does not cover its own files`);
     assert.ok(forced.files.length + safe.files.length > 0, `batch ${b.batch} is empty`);
   }
+});
+
+// The defect row 1199 names: a file argument was path.join(root, file), so a 91-character worktree root spent 91
+// characters on each of batch 1's 292 files and the spawn was refused before any test ran. A command line is now the
+// same length whatever the tree is called, and every run fits the platform's budget - flags included, because the
+// budget is measured against the whole line and not against the paths alone.
+test("a file argument is relative to the repo root, and every run fits the argv budget", () => {
+  const plan = planBatches(ROOT);
+  for (const b of plan) {
+    for (const command of [batchCommand(b.batch, plan), safeCommand(b.batch, plan)]) {
+      if (command.skipped) continue;
+      assert.equal(path.resolve(command.cwd), path.resolve(ROOT), `batch ${b.batch} does not run from the repo root`);
+      for (const run of command.runs) {
+        const files = run.args.filter((a) => a.endsWith(".test.js"));
+        for (const f of files) assert.ok(!path.isAbsolute(f), `batch ${b.batch} hands node an absolute path: ${f}`);
+        assert.ok(run.argvChars <= ARGV_LIMIT, `batch ${b.batch} builds a ${run.argvChars}-char argv over the ${ARGV_LIMIT} budget`);
+      }
+    }
+  }
+});
+
+test("a deep worktree root adds nothing to the command line", () => {
+  const plan = planBatches(ROOT);
+  const shallow = batchCommand(1, plan, { root: ROOT });
+  const deep = batchCommand(1, plan, { root: path.join(ROOT, "0123456789".repeat(40)) });
+  assert.ok(deep.cwd.length > 400, "the fixture root is not deep enough to have failed before");
+  assert.deepEqual(deep.runs.map((r) => r.args), shallow.runs.map((r) => r.args), "the root's length reached the argv");
+  assert.equal(deep.argvChars, shallow.argvChars);
+  assert.ok(deep.argvChars < ARGV_LIMIT, `a ${deep.argvChars}-char argv still exceeds the ${ARGV_LIMIT} budget`);
+});
+
+test("a batch past the budget is packed into more than one run, in its own order", () => {
+  const files = Array.from({ length: 12 }, (_, i) => `test/aa-budgeted-file-${String(i).padStart(2, "0")}.test.js`);
+  const plan = planBatches(ROOT, { files });
+  const command = batchCommand(1, plan, { limit: 120 });
+  assert.ok(command.runs.length > 1, "a set past the budget stayed in one run");
+  assert.deepEqual(command.runs.flatMap((r) => r.files), files, "packing dropped or reordered a file");
+  assert.equal(command.files.length, files.length);
+  for (const run of command.runs) assert.ok(run.files.length >= 1, "a run was left empty");
 });
 
 test("package.json declares the four batches, the run-all and the diff's own tests", () => {
