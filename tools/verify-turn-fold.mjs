@@ -27,7 +27,13 @@
 //   (5) a click on that pinned copy opens it, and the pager then leaves it open in both directions while folding the
 //       pages it passes — and its own copy in the page stays folded;
 //   (6) a second click on the pinned copy closes it, so the pin is still an accordion with the reader's handle on it;
-//   (7) every arrow is disabled at its own end, and no press the browser made raised a page error.
+//   (7) every arrow is disabled at its own end, and no press the browser made raised a page error;
+//   (8) a WAKE that lands a new turn (origin assistant-wake, through the page's own updateJob - the function every
+//       `job` frame calls) leaves it FOLDED with its one-line peek, and a real click on its head opens it: the panel
+//       waking a turn never takes the card;
+//   (9) the reader's OWN send - a real click in the box, a typed sentence, a real Enter, the POST answered with one
+//       job record whose origin is null, the shape the panel's own routes answer with - lands open on the newest
+//       page with every older turn folded, because that is the one turn a card opens on by default.
 //
 // THE FAILING-FIRST PROOF is the `--root` flag, on the rule the other gates use — the same harness, the base's own
 // server.js, lib/ and public/:
@@ -126,6 +132,9 @@ const read = () => {
       id: el.dataset.turn,
       open: !el.classList.contains("folded"),
       compact: el.classList.contains("compact"),
+      // The one line a folded turn draws. A turn the panel woke must arrive shut AND saying what it is doing, or the
+      // reader is given a head with nothing under it.
+      peek: (el.querySelector(".turn-peek")?.textContent || "").trim(),
     }));
   const body = card.querySelector(".job-body");
   const older = card.querySelector('button[data-turn-page="older"]');
@@ -258,6 +267,88 @@ try {
       state = await waitCount("3–7 / 7", "pin closed");
       out.steps.push({ step: "pin-closed", ...state });
       check(openIds(state.pins) === "(none)", "a second click closes the pinned copy", openIds(state.pins));
+
+      // ---- (8) a wake lands a new turn, and it stays folded --------------------------------------------------
+      // The panel's own path for an arriving turn: every `job` frame calls updateJob, which merges the record and
+      // repaints its card. This one carries origin assistant-wake - the record lib/assistant/wakes.js writes, the one
+      // public/turns.js turnSource draws a chip from - so the fold book has no entry for it and the default decides.
+      // A turn the panel woke must arrive SHUT, with its one-line peek, and open on the reader's click alone.
+      const landJob = (turn, { origin, prompt, finalMessage, lidBase }) => {
+        const at = Date.now();
+        return {
+          id: `tkfold${turn}`,
+          thread: THREAD,
+          turn,
+          prompt,
+          status: "done",
+          exitCode: 0,
+          startedAt: new Date(at - 30_000).toISOString(),
+          endedAt: new Date(at).toISOString(),
+          durationMs: 30_000,
+          finalMessage,
+          cwd: seedPath,
+          ownerPath: seedPath,
+          worktreePath: seedPath,
+          worktree: "turn-fold-fixture-0001",
+          origin,
+          // `text`, not `out`: the peek line is the turn's own words (public/turns.js turnPeekLine), and a folded
+          // turn that said nothing would be a head with an empty line under it - the shape this step is checking.
+          lines: [{ kind: "text", text: finalMessage, lid: lidBase, at: at - 1000 }],
+        };
+      };
+      const wakeJob = landJob(8, {
+        origin: { kind: "assistant-wake", reason: "[watch] the run in turn-fold-fixture-0001 finished" },
+        prompt: "Watchdog: the run in turn-fold-fixture-0001 finished",
+        finalMessage: "the run finished and nothing needs a reader",
+        lidBase: 8001,
+      });
+      await page.evaluate((job) => updateJob(job, { scroll: false }), wakeJob);
+      state = await waitCount("4–8 / 8", "wake landed");
+      out.steps.push({ step: "wake-landed", ...state });
+      const woke = state.page.find((t) => t.id === "tkfold8") || null;
+      check(state.count === "4–8 / 8", "the wake added an eighth turn, and the card is on its newest page", JSON.stringify(state.count));
+      check(idsOf(state.page) === "tkfold4,tkfold5,tkfold6,tkfold7,tkfold8", "the newest page is turns 4–8", idsOf(state.page));
+      check(Boolean(woke) && woke.open === false, "the wake's turn lands FOLDED: the panel waking a turn does not take the card", `open: ${openIds(state.page)}`);
+      check(Boolean(woke) && woke.peek.length > 0, "and it says what it did on its one-line peek", JSON.stringify(woke ? woke.peek.slice(0, 60) : ""));
+      check(openIds(state.page) === "(none)", "no other turn on the page moved", openIds(state.page));
+      await shot("06-wake-landed-folded");
+
+      await page.locator(`${CARD} .job-body > .turn[data-turn="tkfold8"] [data-toggle-turn="tkfold8"]`).first().click();
+      state = await waitCount("4–8 / 8", "wake opened");
+      out.steps.push({ step: "wake-clicked-open", ...state });
+      check(openIds(state.page) === "tkfold8", "a click on the woke turn's head opens it", openIds(state.page));
+      await shot("07-wake-clicked-open");
+
+      // ---- (9) the reader's own send lands open --------------------------------------------------------------
+      // A real click in the box, a typed sentence, a real Enter. The POST the press makes is answered HERE with one
+      // job record whose origin is null - the shape the panel's own reply routes answer with when the reader's click
+      // sent the words (lib/assistant/messages.js:8) - so the page's own updateJob and its own send rule draw it. Both
+      // routes are answered: the assistant's own thread posts /api/assistant/say, a board thread /api/agents/reply.
+      const sendJob = landJob(9, {
+        origin: null,
+        prompt: "one more thing to do",
+        finalMessage: "working on it",
+        lidBase: 9001,
+      });
+      const answerSend = async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ job: sendJob }) });
+      };
+      await page.route("**/api/assistant/say", answerSend);
+      await page.route("**/api/agents/reply", answerSend);
+      await page.locator(`${CARD} .reply-box[data-reply="${THREAD}"]`).first().click();
+      await page.keyboard.type("one more thing to do");
+      await page.keyboard.press("Enter");
+      state = await waitCount("5–9 / 9", "own send");
+      out.steps.push({ step: "own-send", ...state });
+      const sent = state.page.find((t) => t.id === "tkfold9") || null;
+      check(state.count === "5–9 / 9", "the send landed a ninth turn on the newest page", JSON.stringify(state.count));
+      check(idsOf(state.page) === "tkfold5,tkfold6,tkfold7,tkfold8,tkfold9", "the page is turns 5–9", idsOf(state.page));
+      check(Boolean(sent) && sent.open === true, "the reader's own turn lands OPEN - the one default that opens a card", `open: ${openIds(state.page)}`);
+      check(openIds(state.page) === "tkfold9", "and every older turn is folded, the wake he had opened included", openIds(state.page));
+      await page.unroute("**/api/assistant/say").catch(() => {});
+      await page.unroute("**/api/agents/reply").catch(() => {});
+      await shot("08-own-send-open");
 
       // ---- (7) no arrow press raised a page error ------------------------------------------------------------
       out.errors = (pageErrors || []).slice(0, 3);

@@ -19,10 +19,13 @@
 //
 // What it decides, and why:
 //
-//   isOpen     an entry the reader made wins. With no entry the newest turn is open and every older one is folded:
-//              a card opens showing its current turn and lists the rest as one line each. The pinned copy is the
-//              exception both ways — it starts folded (a pin is a REFERENCE to a turn, and one that arrived
-//              expanded would push down the page it is pinned above) and it opens only on a click.
+//   isOpen     an entry the reader made wins. With no entry the newest turn is open ONLY when the reader's own send
+//              started it (no origin: the turn draws no source chip), and every other newest turn is folded with its
+//              one-line peek - a turn the panel woke (a watchdog, a wake, a spawn, a message, a row refresh) arrives
+//              shut and opens on the reader's click. Every older turn is folded either way: a card opens showing the
+//              reader's current request and lists the rest as one line each. The pinned copy is the exception both
+//              ways - it starts folded (a pin is a REFERENCE to a turn, and one that arrived expanded would push down
+//              the page it is pinned above) and it opens only on a click.
 //   foldPage   paging past a page folds every turn ON that page. That is the reader's collapse gesture: up folds the
 //              page being read, and coming back down folds the page that was only passed through, so a thread read
 //              through the pager ends with every turn closed. The pinned copy is deliberately NOT folded: it sits
@@ -60,14 +63,27 @@
   const idOfTurn = (turn) => (turn && typeof turn === "object" ? turn.id : turn);
 
   // ---- the fold itself ------------------------------------------------------------------------------------------
+  // WAS THIS TURN THE READER'S OWN? It is half of the default below, and the page has exactly one derivation of it:
+  // public/turns.js `turnSource`, which answers null for the turns that draw no source chip - and the reader's own
+  // send is the only such turn (lib/assistant/messages.js: a reply the reader's own click sent has `origin: null`,
+  // every automated writer records a kind). It is asked BY NAME at call time, so a writer that adds a kind records
+  // it in turns.js and this default follows without a second copy of the vocabulary here. Loaded alone - this
+  // module's own test, a renderer drawn before turns.js - the record itself answers: a turn with no origin is his.
+  function ownTurn(turn) {
+    const source = root.turnSource;
+    if (typeof source === "function") return source(turn) === null;
+    return !(turn && typeof turn === "object" && turn.origin);
+  }
+
   // Is this copy of the turn open? `latestId` is the newest turn of the conversation, which is the one a card paints
-  // open when nothing has been written about it.
+  // open when nothing has been written about it - and only then when the reader started it: a turn the panel woke
+  // stays folded with its peek until he clicks it, so a thread can wake itself all day without taking the card.
   function isOpen(state, turn, latestId = null, copy = "") {
     const id = idOfTurn(turn);
     const forced = state.turnOpen.get(key(id, copy));
     if (forced !== undefined) return Boolean(forced);
     if (copy === PIN) return false;
-    return id === latestId;
+    return id === latestId && ownTurn(turn);
   }
 
   function setOpen(state, turn, open, copy = "") {
@@ -172,7 +188,7 @@
     if (index < 0) return { found: false, changed: false, page: null };
     const latestId = list.length ? list[list.length - 1].id : null;
     const page = pageForIndex(list.length, index);
-    const changed = !isOpen(state, turnId, latestId) || offset(state, thread, list.length) !== page;
+    const changed = !isOpen(state, list[index], latestId) || offset(state, thread, list.length) !== page;
     setOpen(state, turnId, true);
     setOffset(state, thread, page);
     return { found: true, changed, page };
@@ -200,6 +216,7 @@
     key,
     idOf,
     isPinCopy,
+    ownTurn,
     isOpen,
     setOpen,
     toggle,
