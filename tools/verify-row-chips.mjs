@@ -920,6 +920,26 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
           : null,
         // The capsules this row used to wear, read by their words: any of them still drawn fails the section.
         old: strip ? [...strip.children].filter((c) => /^(\d+ (merged|no commits|unmerged|dirty)|.*safe to remove)$/.test(text(c))).map((c) => text(c)) : [],
+        // THE NUMBERS THE SENTENCE WAS DRAWN FROM, read in this SAME synchronous turn. The page resyncs its rows on its
+        // own clock (public/core/liveness.js RESYNC_MS, 120 s) and a jobs event can rebuild them too, so a bar read in one
+        // page.evaluate and a store read in a second one are two different pages: the sentence is then compared against
+        // data it was not drawn from, and the check fails with a mismatch nobody can see on the page. Row 1186 met that
+        // as one failed "pending-share" sentence on merged main while two clean runs read 163/0.
+        counts: (() => {
+          const rows = [...state.rows.values()].filter((r) => r.project === name);
+          const v = (r) => String(r.verdict || "");
+          const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
+          const live = rows.filter((r) => !r.verdictStale);
+          return {
+            rows: rows.length,
+            merged: live.filter((r) => v(r).startsWith("MERGED")).length,
+            noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
+            unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
+            dirty: rows.filter((r) => r.dirty || r.untracked).length,
+            pending: rows.filter((r) => r.verdictStale).length,
+            removable: rows.filter((r) => r.mergeable).length,
+          };
+        })(),
       };
     }, project);
 
@@ -950,23 +970,10 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("the coloured bar is the strip's LAST element", mixed.barLast, JSON.stringify(mixed.order));
   ok("…and any violet panels chip draws to its LEFT, never past it", !mixed.order.includes("panels") || mixed.order.indexOf("panels") < mixed.order.length - 1, JSON.stringify(mixed.order));
   ok("…so no chip is drawn to its right", Boolean(mixed.bar) && mixed.bar.right >= mixed.beforeBarRight, JSON.stringify({ barRight: mixed.bar?.right, beforeBarRight: mixed.beforeBarRight }));
-  // THE NUMBERS ARE THE PAGE'S OWN ROWS, read here from the same store the bar reads, so the sentence is checked
-  // against the data rather than against itself.
-  const mixedCounts = await page.evaluate(() => {
-    const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
-    const v = (r) => String(r.verdict || "");
-    const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
-    const live = rows.filter((r) => !r.verdictStale);
-    return {
-      rows: rows.length,
-      merged: live.filter((r) => v(r).startsWith("MERGED")).length,
-      noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
-      unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
-      dirty: rows.filter((r) => r.dirty || r.untracked).length,
-      pending: rows.filter((r) => r.verdictStale).length,
-      removable: rows.filter((r) => r.mergeable).length,
-    };
-  });
+  // THE NUMBERS ARE THE PAGE'S OWN ROWS, read here from the same store the bar reads, IN THE SAME TURN as the bar (see
+  // header()'s `counts`): the sentence is checked against the data rather than against itself, and a resync between two
+  // reads cannot make it disagree with a bar that is right.
+  const mixedCounts = mixed.counts;
   const mixedNumbers = `${mixedCounts.merged} merged, ${mixedCounts.noCommits} no commits, ${mixedCounts.unmerged} unmerged, ${mixedCounts.dirty} dirty, ${mixedCounts.pending} still classifying`;
   ok("the bar's accessible name carries the exact five counts, the pending share among them", mixed.bar?.aria.includes(mixedNumbers), `want "${mixedNumbers}" in "${mixed.bar?.aria}"`);
   ok("…and the safe-to-remove count, which used to be a capsule of its own", mixed.bar?.aria.includes(`${mixedCounts.removable} safe to remove`), mixed.bar?.aria);
@@ -1151,46 +1158,36 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   // AMBER, and its count was a separate capsule beside the bar. The rows here are the page's OWN, given the two fields
   // lib/store.js writes together (`verdict: "\u2026"` and `verdictStale: true`) and repainted by the page's own
   // `repaintProjectChips`, so what is measured is the chip group the page really builds.
-  const verdictCountsOf = () =>
-    page.evaluate(() => {
-      const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
-      const v = (r) => String(r.verdict || "");
-      const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
+  // The flip and the counts it is judged against are ONE page turn: a resync between a "before" read and the mutation
+  // would judge the arithmetic against a page that had already changed underneath it.
+  const flip = await page.evaluate(() => {
+    const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
+    const v = (r) => String(r.verdict || "");
+    const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
+    const count = () => {
       const live = rows.filter((r) => !r.verdictStale);
       return {
         merged: live.filter((r) => v(r).startsWith("MERGED")).length,
         noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
         unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
       };
-    });
-  const verdictCountsBefore = await verdictCountsOf();
-  const flipped = await page.evaluate(() => {
-    const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
+    };
+    const before = count();
     const picked = rows.filter((r) => /chip-(one-aaaa|two-bbbb)$/i.test(String(r.path || "")));
     for (const r of picked) {
       r.verdict = "\u2026";
       r.verdictStale = true;
     }
     repaintProjectChips();
-    return picked.length;
+    return { flipped: picked.length, before };
   });
+  const verdictCountsBefore = flip.before;
+  const flipped = flip.flipped;
   eq("two of the project's trees were made pending, the way the store makes one", flipped, 2);
   const pendingHeader = await header("chip-proj");
-  const pendingCounts = await page.evaluate(() => {
-    const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
-    const v = (r) => String(r.verdict || "");
-    const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
-    const live = rows.filter((r) => !r.verdictStale);
-    return {
-      rows: rows.length,
-      merged: live.filter((r) => v(r).startsWith("MERGED")).length,
-      noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
-      unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
-      dirty: rows.filter((r) => r.dirty || r.untracked).length,
-      pending: rows.filter((r) => r.verdictStale).length,
-      removable: rows.filter((r) => r.mergeable).length,
-    };
-  });
+  // The count comes from the SAME turn as the bar it is compared against (header()'s `counts`), so a page resync cannot
+  // move the store out from under a sentence that is already drawn.
+  const pendingCounts = pendingHeader.counts;
   const pendingNumbers = `${pendingCounts.merged} merged, ${pendingCounts.noCommits} no commits, ${pendingCounts.unmerged} unmerged, ${pendingCounts.dirty} dirty, ${pendingCounts.pending} still classifying`;
   // THE OLD BUG, named: both flipped rows read "\u2026", which matched NONE of the skip words, so `isUnmerged` swept them
   // into the amber count. They are in no verdict count now - the three fell by exactly the two rows - and unmerged does

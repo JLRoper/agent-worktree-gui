@@ -69,11 +69,14 @@ const APP_NAMES = [
   "drainReplyQueue",
   "sendReply",
   // The write-through to the panel's own record (state/held-replies.json): the entry's id, the cancel that follows
-  // the ×, and the accept that asks the panel to start the turn it stored.
+  // the ×, and the accept that asks the panel to start the turn it stored. `heldRecordId` is the page's own name for
+  // the record a press makes (public/board/replies.js): queueReply calls it as it builds the entry, so the sandbox
+  // needs the function present or the press throws ReferenceError inside the page's own code.
   "postHeldReply",
   "cancelHeldReply",
   "acceptHeldReply",
   "heldIdFor",
+  "heldRecordId",
   // The × and the drain both write the clarify store's queued record back - released on a cancel, sent on a turn
   // (public/board/replies.js `clarifyReaskRecord`, added by 1458fca1). It is voided at every call site, but the name
   // is resolved then, so the page's own functions here need it present.

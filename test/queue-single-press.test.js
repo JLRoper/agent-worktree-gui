@@ -56,11 +56,14 @@ const NAMES = [
   "takeQueuedReply",
   "drainReplyQueue",
   // The write-through the queue now does to the panel (state/held-replies.json): a held reply that only exists in
-  // this tab is the defect, so queueReply, the ×, the edit and the drain all name these.
+  // this tab is the defect, so queueReply, the ×, the edit and the drain all name these. `heldRecordId` is the page's
+  // own name for the record a press makes (public/board/replies.js): queueReply CALLS it to bind the entry to its
+  // record from birth, so the sandbox needs it present or every press throws ReferenceError in the page's own code.
   "postHeldReply",
   "cancelHeldReply",
   "acceptHeldReply",
   "heldIdFor",
+  "heldRecordId",
   // The drain writes the clarify store's queued record back as sent when a queued re-ask leaves the queue
   // (public/board/replies.js `clarifyReaskRecord`, added by 1458fca1). It is voided at the call site - best effort -
   // but the name is resolved at call time, so the page's own drain cannot run here without it.
