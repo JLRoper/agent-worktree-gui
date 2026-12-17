@@ -414,11 +414,13 @@ test("the landing paragraph per kind: research releases, implementation rolls up
   assert.doesNotMatch(container, /project's own rule/, "the old sentence that left the landing to a guess is gone");
   assert.doesNotMatch(container, /gh pr create/, "pr-only opens the PR through the house flow, not a gh line on a host that has no GitHub remote");
 
-  // self-merge is the same paragraph with the other sentence: open the PR and land it, then prove the files on main.
+  // self-merge is the same paragraph with the other sentence: open the PR and land it - with the repository's own
+  // land:pr where its package.json has one, else by the authenticated REST merge - then prove the files on main.
   const selfMerge = branchLandingLine({ kind: "turnover", parent: "main", turnoverBranch: "feature/turnover", branch: "feature/turnover", policy: "allow", landing: "self-merge" });
   assert.match(selfMerge, /landing policy is SELF-MERGE/);
-  assert.match(selfMerge, /read back MERGED/);
-  assert.match(selfMerge, /on origin\/main/);
+  assert.match(selfMerge, /the repository's own `npm run land:pr` script where its package\.json has one/);
+  assert.match(selfMerge, /else by the authenticated REST merge as the signed-in user/);
+  assert.match(selfMerge, /read back MERGED, and prove the touched files on origin\/main/);
   assert.doesNotMatch(selfMerge, /parks on the reviewer/, "a self-merge project does not park its row on a reviewer");
 
   // A stage whose artifact is not a pull request wins over the kind: it has nothing to land.
