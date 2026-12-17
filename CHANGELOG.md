@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v2.30.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v2.30.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1103 releases from v0.1.0 (2026-10-20) to v2.30.4 (2026-12-16), 3821 commits between the tags. Every release is anchored by an
+1104 releases from v0.1.0 (2026-10-20) to v2.30.5 (2026-12-16), 3823 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v2.30.5 — 2026-12-16 · 2 commits
+
+[`630a3e6`](https://github.com/JLRoper/agent-worktree-gui/commit/630a3e6061c797db75f8d41cd5623a2792ed1dd9) · [compare v2.30.4...v2.30.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.30.4...v2.30.5)
+
+### Fixed
+
+- fix(scheduler): cached boot stamps lastScanAt so the freshness floor stops re-scanning recent repos after restart (#1282) ([`630a3e6`](https://github.com/JLRoper/agent-worktree-gui/commit/630a3e6061c797db75f8d41cd5623a2792ed1dd9))
+
+### Docs & tests
+
+- docs: render the changelog - 1103 releases ([`d4dfdf8`](https://github.com/JLRoper/agent-worktree-gui/commit/d4dfdf8c0e9bc25e7a2d5d0059bdc0e68a727d00))
 
 ## v2.30.4 — 2026-12-16 · 3 commits
 
