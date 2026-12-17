@@ -842,65 +842,68 @@ tr.row:hover .btn-row-lock { opacity: .85; }
    column without any tooltip being opened. */
 tr.row.is-locked td.name .row-name { color: #e8c07a; }
 tr.row.is-locked { box-shadow: inset 2px 0 0 #6b5324; }
-/* THE VIOLET COLLISION MARK, and the card the reader rules on. The FOURTH row mark, deliberately unlike the other
+/* THE RED COLLISION MARK, and the card the reader rules on. The FOURTH row mark, deliberately unlike the other
    three: the lock is the yellow 🔒 (a state the reader sets), the turnover mark is the blue ⇄ (a branch
-   relationship), the review mark is the amber ▣ (a box to tick), and this one is a VIOLET ◆ - the one mark that is
-   about a RELATIONSHIP BETWEEN TWO ROWS, not about this row alone.
+   relationship), the review mark is the amber ▣ (a box to tick), and this one is a RED ◆ - the one mark that is
+   about a RELATIONSHIP BETWEEN TWO ROWS, not about this row alone, and the one that is an alarm: a pair nobody has
+   ruled on reads in the panel's danger red, never in Clarify's violet.
    ON A ROW THE MARK IS THE PRESS, not a passive glyph: `collisionDiamondHtml` (public/board-scaffold.js) draws ONE
-   button per row with this class plus `collision-diamond`, and public/chart.css owns its box, its 24x24 hit target,
-   its filled/open and outlined/resolved states and its focus ring. This rule is the ink and the glyph both surfaces
-   share; the card's head mark below is still a `role="img"` span.
-   The two inks that matter: `is-reader` (the pair is waiting on the reader) was the brightest violet, and the ruled
-   state faded to a muted one and kept the marker, because a ruled overlap is still a fact about the row - it is how a
-   re-detected pair reads as already ruled instead of as a fresh alarm. The row's diamond now says that through its
-   two diamond states (`is-open` / `is-waiting` / `is-resolved`), which is what the browser gates read. */
+   button per row with this class plus `collision-diamond`, and this sheet's `.collision-diamond` rules below own its
+   box, its 24x24 hit target, its filled/open and outlined/resolved states and its focus ring. This rule is the ink
+   and the glyph both surfaces share; the card's head mark below is still a `role="img"` span.
+   The two inks that matter: `is-reader` (the pair is waiting on the reader) is the brightest red, and the ruled
+   state fades to a muted warm grey and keeps the marker, because a ruled overlap is still a fact about the row - it
+   is how a re-detected pair reads as already ruled instead of as a fresh alarm. The row's diamond says the same
+   through its own states (`is-open` / `is-waiting` / `is-resolved`), which is what the browser gates read. */
 .collision-mark {
   flex: none;
   margin-left: 3px;
   font: 11px/1 var(--term);
-  color: #c9a0ff;
+  color: #ff8f87;
   vertical-align: 1px;
   cursor: help;
 }
-.collision-mark.is-reader { color: #e4c8ff; text-shadow: 0 0 6px #7a4fbf; }
-.collision-mark.is-ruled { color: #8b7aa8; }
+.collision-mark.is-reader { color: #ffb4ae; text-shadow: 0 0 6px #a13c36; }
+.collision-mark.is-ruled { color: #9a8f8c; }
 /* A VERDICT, not an alarm: a note the panel settled by absence (nothing on the board and no live agent answers to the
-   name). It keeps the marker, because the report is still a fact about the row, but it fades to the quietest violet -
-   the same "nothing is waiting on you" the ruled state reads as. */
-.collision-mark.is-absent { color: #6f6285; }
+   name). It keeps the marker, because the report is still a fact about the row, but it fades to the quietest warm
+   grey - the same "nothing is waiting on you" the ruled state reads as. */
+.collision-mark.is-absent { color: #6f6461; }
 /* A row in a live pair is marked at rest, like a row awaiting review: the point of the mark is that nobody has to
-   hover to discover two workers are in each other's way. */
-tr.row.has-collision { box-shadow: inset 2px 0 0 #6b4f9e; }
-tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #6b4f9e, inset 4px 0 0 #7a5a1e; }
+   hover to discover two workers are in each other's way. `has-collision` is set ONLY on a pair in state `reader`
+   that nobody has ruled on (public/core/review-lane.js awaitingCollisions), so the stripe is the danger red only
+   while the pair is waiting; a ruled or absent pair never draws it. */
+tr.row.has-collision { box-shadow: inset 2px 0 0 #a13c36; }
+tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #a13c36, inset 4px 0 0 #7a5a1e; }
 
 /* THE COLLISION CARD: the evidence (the shared paths as chips, the branch relation as a sentence, the other tree by
-   path and branch), the state, and the two presses that ARE the ruling. Drawn under both rows, violet-edged, so the
+   path and branch), the state, and the two presses that ARE the ruling. Drawn under both rows, red-edged, so the
    reader can tell it from the amber result card beside it at a glance. */
 .collision-block {
   margin: 6px 0 8px;
-  border: 1px solid #3b2d5c;
-  border-left: 3px solid #a371f7;
+  border: 1px solid #57262a;
+  border-left: 3px solid #e5534b;
   border-radius: 6px;
-  background: #17131f;
+  background: #181113;
   padding: 6px 10px 8px;
 }
 .collision-block.is-ruled { border-left-color: #4b6b55; border-color: #2a4432; background: #141a15; }
 /* Settled without a ruling: quiet, not green (green reads as a decision the reader made). */
-.collision-block.is-absent { border-left-color: #4a4458; border-color: #2c2836; background: #16141b; }
-.collision-block.is-absent .collision-head h4 { color: #b9aed0; }
+.collision-block.is-absent { border-left-color: #4a4442; border-color: #302b2a; background: #161213; }
+.collision-block.is-absent .collision-head h4 { color: #b9a9a6; }
 .collision-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .collision-head .collision-mark { margin-left: 0; font-size: 12px; }
-.collision-block.is-ruled .collision-head .collision-mark { color: #8b7aa8; }
-.collision-head h4 { margin: 0; font: 600 11px/1.6 var(--sans, var(--term)); text-transform: uppercase; letter-spacing: .05em; color: #c9a0ff; }
+.collision-block.is-ruled .collision-head .collision-mark { color: #9a8f8c; }
+.collision-head h4 { margin: 0; font: 600 11px/1.6 var(--sans, var(--term)); text-transform: uppercase; letter-spacing: .05em; color: #ff8f87; }
 .collision-block.is-ruled .collision-head h4 { color: #9fe0b4; }
-.collision-other { font: 12px/1.6 var(--sans, var(--term)); color: #e8ddff; min-width: 0; }
+.collision-other { font: 12px/1.6 var(--sans, var(--term)); color: #ffe2df; min-width: 0; }
 .collision-other b { color: #fff; font-weight: 600; }
 .collision-branch {
   display: inline-block;
   vertical-align: middle;
   font-size: 10px;
-  color: #b79ae6;
-  border: 1px solid #3b2d5c;
+  color: #d09a94;
+  border: 1px solid #57262a;
   border-radius: 999px;
   padding: 0 6px;
   margin-left: 4px;
@@ -909,10 +912,10 @@ tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #6b4f9e, inset 4px 0
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.collision-state { font-size: 10px; border-radius: 999px; padding: 0 6px; border: 1px solid #3b2d5c; color: #c9a0ff; }
-.collision-state.is-reader { border-color: #6b4f9e; color: #efe2ff; background: #241a38; }
+.collision-state { font-size: 10px; border-radius: 999px; padding: 0 6px; border: 1px solid #57262a; color: #ff8f87; }
+.collision-state.is-reader { border-color: #a13c36; color: #ffd7d5; background: #2a1618; }
 .collision-state.is-ruled { border-color: #2a4432; color: #9fe0b4; }
-.collision-state.is-absent { border-color: #4a4458; color: #c3b6dc; }
+.collision-state.is-absent { border-color: #4a4442; color: #c3b6b2; }
 .collision-when { margin-left: auto; font-size: 10px; color: var(--dimmer); }
 /* THE CARD ABOVE THE FOLD, and it is three compact rows: the two sides (identity on one line, the task's title on
    the next), the shared files as chips, and the two ruling presses. Everything that took a paragraph - the git
@@ -931,9 +934,9 @@ tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #6b4f9e, inset 4px 0
   font-size: 10px;
   padding: 0 6px;
   border-radius: 999px;
-  border: 1px solid #3b2d5c;
-  background: #1e1730;
-  color: #d6c2ff;
+  border: 1px solid #57262a;
+  background: #261416;
+  color: #ffb4ae;
   max-width: 46ch;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -952,42 +955,42 @@ tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #6b4f9e, inset 4px 0
   min-width: 0;
   width: 100%;
   max-width: 100%;
-  border: 1px solid #33284d;
+  border: 1px solid #462023;
   border-radius: 6px;
-  background: #1b1528;
+  background: #1a1113;
   padding: 3px 7px 4px;
   font-size: 11px;
-  color: #e8ddff;
+  color: #ffe2df;
 }
-.collision-side.is-mine { border-color: #6b4f9e; background: #241a38; }
+.collision-side.is-mine { border-color: #a13c36; background: #2a1618; }
 .collision-side.is-other { border-style: dashed; }
 .collision-side-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
-.collision-side-role { font-size: 9px; text-transform: uppercase; letter-spacing: .05em; color: #a893d1; }
+.collision-side-role { font-size: 9px; text-transform: uppercase; letter-spacing: .05em; color: #c09a95; }
 .collision-side-name { color: #fff; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 /* The task's own title, ONE line: the full title is the This row / Counterpart section's, and a summary that wrapped
    every long title is the paragraph this redesign removed. The title attribute still hands over the whole of it. */
 .collision-side-title { display: flex; min-width: 0; padding-left: 2px; }
-.collision-side-title .collision-task-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d7cbf0; }
-.collision-task { font-size: 10px; color: #c9a0ff; border: 1px solid #3b2d5c; border-radius: 999px; padding: 0 5px; }
+.collision-side-title .collision-task-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f0cfcb; }
+.collision-task { font-size: 10px; color: #ff8f87; border: 1px solid #57262a; border-radius: 999px; padding: 0 5px; }
 /* THE TASK A SIDE IS WORKING, beside the tree and branch it already showed: the queue row's number, its own title,
    the assistant whose queue holds it and its state. It is the one line that says whether two trees are on the SAME
    work or merely both landing into main - which is the question a collision card exists to answer. A tree with no
    owning row says so in those words; a side whose task is done or parked reads as already stood down. */
 .collision-side-task { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.collision-task-name { font: 11px/1.5 var(--sans, var(--term)); color: #efe6ff; min-width: 0; overflow-wrap: anywhere; }
-.collision-task-who { font-size: 10px; color: #a893d1; }
-.collision-task-state { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; border-radius: 999px; padding: 0 5px; border: 1px solid #3b2d5c; color: #c9a0ff; }
+.collision-task-name { font: 11px/1.5 var(--sans, var(--term)); color: #ffd7d5; min-width: 0; overflow-wrap: anywhere; }
+.collision-task-who { font-size: 10px; color: #c09a95; }
+.collision-task-state { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; border-radius: 999px; padding: 0 5px; border: 1px solid #57262a; color: #ff8f87; }
 .collision-task-state.is-running { border-color: #2f5d6b; color: #8fd7e8; }
-.collision-task-state.is-queued { border-color: #4b3a75; color: #d6c2ff; }
+.collision-task-state.is-queued { border-color: #6d2c30; color: #ffb4ae; }
 .collision-task-state.is-done { border-color: #2a4432; color: #9fe0b4; }
 .collision-task-state.is-parked { border-color: #5c4a22; color: #e8c98f; }
 .collision-side-task.is-none { font-size: 10px; color: var(--dimmer); font-style: italic; }
 .collision-side.is-finished { border-style: dotted; }
-.collision-side.is-finished .collision-side-name { color: #c9c2d6; font-weight: 500; }
+.collision-side.is-finished .collision-side-name { color: #d3c6c3; font-weight: 500; }
 /* THE ACCORDION. A section header is a real button carrying its own one line of key info, and the body below it is
    `hidden` while closed - so a minimised section still reads, and a closed one is out of the tab order. */
-.collision-accordion { margin-top: 6px; border-top: 1px solid #2c2340; }
-.collision-acc { border-bottom: 1px solid #241d33; }
+.collision-accordion { margin-top: 6px; border-top: 1px solid #3a1f21; }
+.collision-acc { border-bottom: 1px solid #331b1d; }
 .collision-acc:last-child { border-bottom: 0; }
 .collision-acc-head {
   display: flex;
@@ -1003,15 +1006,15 @@ tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #6b4f9e, inset 4px 0
   cursor: pointer;
   min-width: 0;
 }
-.collision-acc-head:hover { background: #1d172a; }
-.collision-acc-head:focus-visible { outline: 2px solid #a371f7; outline-offset: 1px; }
-.collision-acc-chev { flex: none; width: 8px; font-size: 9px; color: #a893d1; }
-.collision-acc-title { flex: none; font: 600 10px/1.7 var(--sans, var(--term)); text-transform: uppercase; letter-spacing: .05em; color: #c9a0ff; }
+.collision-acc-head:hover { background: #221416; }
+.collision-acc-head:focus-visible { outline: 2px solid #e5534b; outline-offset: 1px; }
+.collision-acc-chev { flex: none; width: 8px; font-size: 9px; color: #c09a95; }
+.collision-acc-title { flex: none; font: 600 10px/1.7 var(--sans, var(--term)); text-transform: uppercase; letter-spacing: .05em; color: #ff8f87; }
 .collision-acc-key {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 10px;
-  color: #b9aed0;
+  color: #b9a9a6;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1019,7 +1022,7 @@ tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #6b4f9e, inset 4px 0
 .collision-acc-body { display: flex; flex-direction: column; gap: 4px; padding: 1px 2px 6px 16px; }
 /* `display:flex` above would beat the `hidden` attribute's UA rule, so the closed state is said here as well. */
 .collision-acc-body[hidden] { display: none; }
-.collision-acc-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 11px; color: #e8ddff; flex-wrap: wrap; }
+.collision-acc-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 11px; color: #ffe2df; flex-wrap: wrap; }
 .collision-acc-label { flex: none; font-size: 9px; text-transform: uppercase; letter-spacing: .05em; color: var(--dimmer); min-width: 4ch; }
 .collision-acc-none { font-size: 11px; color: var(--dimmer); font-style: italic; }
 .collision-acc-path { font-size: 10px; color: var(--dim); word-break: break-all; }
@@ -1027,24 +1030,24 @@ tr.row.has-collision.has-review { box-shadow: inset 2px 0 0 #6b4f9e, inset 4px 0
    otherwise had to ask the other for. */
 .collision-stood { font-size: 11px; color: #9fe0b4; }
 .collision-peer { font-size: 10px; color: var(--dim); word-break: break-all; }
-.collision-notes { list-style: none; margin: 0; padding: 0; font-size: 11px; color: #e8ddff; }
+.collision-notes { list-style: none; margin: 0; padding: 0; font-size: 11px; color: #ffe2df; }
 .collision-notes li { padding-left: 2px; }
 .collision-ruling-note { font-size: 11px; color: #9fe0b4; }
-/* The verdict line: quiet violet, not the green of a ruling the reader made. */
-.collision-ruling-note.collision-absent { color: #c3b6dc; }
+/* The verdict line: quiet warm grey, not the green of a ruling the reader made. */
+.collision-ruling-note.collision-absent { color: #c3b6b2; }
 .collision-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1px; }
 .btn-collision-rule, .btn-collision-ask, .btn-collision-clear {
-  border: 1px solid #4b3a75;
-  background: #241a38;
+  border: 1px solid #6d2c30;
+  background: #2a1618;
   border-radius: 5px;
-  color: #e4c8ff;
+  color: #ffb4ae;
   font: 11px/1.8 var(--sans, var(--term));
   padding: 0 9px;
   cursor: pointer;
 }
-.btn-collision-rule:hover, .btn-collision-ask:hover { background: #2e2246; border-color: #7a5bb8; color: #fff; }
+.btn-collision-rule:hover, .btn-collision-ask:hover { background: #331719; border-color: #a13c36; color: #fff; }
 .btn-collision-clear { border-color: #2a4432; background: #141a15; color: #9fe0b4; }
-.btn-collision-rule:focus-visible, .btn-collision-ask:focus-visible, .btn-collision-clear:focus-visible { outline: 2px solid #a371f7; outline-offset: 1px; }
+.btn-collision-rule:focus-visible, .btn-collision-ask:focus-visible, .btn-collision-clear:focus-visible { outline: 2px solid #e5534b; outline-offset: 1px; }
 .btn-collision-rule:disabled, .btn-collision-ask:disabled, .btn-collision-clear:disabled { opacity: .45; cursor: progress; }
 
 /* THE AMBER REVIEW MARK, and the press that clears it. A third row mark, deliberately unlike the other two: the lock
@@ -2428,9 +2431,9 @@ td.reviewed-extra .rowchip { max-width: 100%; vertical-align: middle; }
 .rowchip.result-chip.is-awaiting { color: #ffca7a; border-color: #4a3a18; background: #1c1810; }
 .rowchip.result-chip.is-reviewed { color: #9fe0b4; border-color: #2a4432; background: #141a15; }
 /* THE COLLISION DIAMOND: one per row, the press the pair card hangs off. The INK states are the same two the row's
-   mark kept - the bright violet is a pair waiting on the READER, the calmer violet a pair still with both assistants -
-   and the resolved state is BOTH quieter and a different SHAPE (◇ instead of ◆), so a reader who cannot tell the two
-   violets apart still reads the state. The open state also grows a ring, which is a non-colour cue of its own. */
+   mark keeps - the bright red is a pair waiting on the READER, the calmer red a pair still with both assistants - and
+   the resolved state is BOTH quieter and a different SHAPE (◇ instead of ◆), so a reader who cannot tell the two reds
+   apart still reads the state. The open state also grows a ring, which is a non-colour cue of its own. */
 .collision-diamond {
   display: inline-flex;
   align-items: center;
@@ -2447,19 +2450,19 @@ td.reviewed-extra .rowchip { max-width: 100%; vertical-align: middle; }
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
-  color: #c9a0ff;
+  color: #ff8f87;
   font: 12px/1 var(--term);
   appearance: none;
   cursor: pointer;
   vertical-align: 1px;
 }
 .collision-diamond .collision-diamond-glyph { line-height: 1; }
-.collision-diamond.is-waiting { color: #e4c8ff; border-color: #6b4f9e; background: #241a38; text-shadow: 0 0 6px #7a4fbf; }
-.collision-diamond.is-open { color: #c9a0ff; border-color: #3b2d5c; background: #17131f; }
-.collision-diamond.is-resolved { color: #8b7aa8; border-color: #2c3744; background: transparent; }
-.collision-diamond:hover { color: #efe2ff; border-color: #6b4f9e; background: #241a38; }
-/* The focus ring is a solid 2px light blue at 2px offset: 9.6:1 against the row's own #161c24 and 3.4:1 against the
-   diamond's own violet border, so it clears 3:1 on both sides of the edge it draws. */
+.collision-diamond.is-waiting { color: #ffb4ae; border-color: #a13c36; background: #2a1618; text-shadow: 0 0 6px #a13c36; }
+.collision-diamond.is-open { color: #ff8f87; border-color: #57262a; background: #181113; }
+.collision-diamond.is-resolved { color: #9a8f8c; border-color: #2c3437; background: transparent; }
+.collision-diamond:hover { color: #ffd7d5; border-color: #a13c36; background: #2a1618; }
+/* The focus ring is a solid 2px light blue at 2px offset: 9.8:1 against the row's own #161c24 and 3.7:1 against the
+   diamond's own red border, so it clears 3:1 on both sides of the edge it draws. */
 .collision-diamond:focus-visible { outline: 2px solid #9ec6ff; outline-offset: 2px; }
 /* Open: the same inset ring the chips wear, in the diamond's own ink, so "this card is up" reads without a chevron. */
 .collision-diamond[aria-expanded="true"] { box-shadow: inset 0 0 0 1px currentColor; }
