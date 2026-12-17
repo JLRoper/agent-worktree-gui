@@ -7040,6 +7040,28 @@ document.addEventListener("click", async (e) => {
     void startTurnoverContainer(startTurnover);
     return;
   }
+  // THE ORPHAN GROUP'S DELETE PRESS (queue row 1175). It opens the card that names what deleting those branches would
+  // lose - ahead count, last commit and its date, byte-identity of the files each branch touched. The card deletes
+  // nothing: the sweep that acts on it is the reader's separate decision, so this press cannot lose a branch.
+  const orphanDelete = e.target.closest("[data-orphan-delete]");
+  if (orphanDelete) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (typeof showOrphanDeleteCard === "function") showOrphanDeleteCard(orphanDelete.dataset.orphanDelete);
+    return;
+  }
+  // ...and the card's one control: Close. It forgets the card and says nothing else, because nothing was asked of it.
+  const orphanClose = e.target.closest("[data-orphan-close]");
+  if (orphanClose) {
+    e.stopPropagation();
+    e.preventDefault();
+    const key = orphanClose.dataset.orphanClose;
+    state.confirmEls.get(key)?.remove();
+    state.confirmEls.delete(key);
+    const row = state.rows.get(key);
+    if (row) row.orphanCardOpen = false;
+    return;
+  }
   // The + bar under a row's agents: start a new agent in this worktree. This is what the ▶ used to do.
   // The green + bar: it becomes a text field in place. The field itself carries the same data attributes, so this
   // matches the button only - a click inside the input must not re-open it.

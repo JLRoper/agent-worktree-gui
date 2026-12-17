@@ -170,7 +170,7 @@ import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
 import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
-import { pruneProjectTurnover } from "./lib/turnover-prune.js";
+import { containerFactsFrom, orphanTurnoverEntries, pruneProjectTurnover, readContainerLosses } from "./lib/turnover-prune.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
 import { allowTurnoverAsk, permissionStateOf, resumeRowAfterAsk } from "./lib/turnover-ask.js";
@@ -2594,7 +2594,68 @@ async function pruneTurnoverForProject(project) {
   if (out && out.ok && out.dropped?.length) {
     log(`turnover registry: pruned ${out.dropped.length} dead entr${out.dropped.length === 1 ? "y" : "ies"} from ${project.name}`);
   }
+  // THE CONTAINER FACTS THE CHART FOLDS ON (queue row 1175). The prune already read the two ref lists, so this costs
+  // no second `for-each-ref`; the display facts (ahead, last commit, byte-identity) are read for the branches the
+  // shared rule calls orphans and nobody else, capped. NOTHING IS DROPPED HERE: the registry keeps a remote-only
+  // branch exactly as it did, and the chart is what stops drawing it as a container in use.
+  if (out && out.ok) await stampTurnoverContainers(project, out);
   return out;
+}
+
+// STAMP ONE PROJECT'S CONTAINER FACTS onto its board record, where the page reads them (`project.turnoverContainers`).
+//
+// The four keep-reasons and the one fold reason are public/core/orphan-containers.js `containerFate`, read through
+// lib/turnover-prune.js - the same function the page calls, so the group the reader sees and the registry the prune
+// keeps cannot disagree. A project with no turnover branch stamps nothing and costs nothing. A read that failed
+// stamps nothing either: an absent stamp reads as "keep every row", which is the fail-closed direction.
+async function stampTurnoverContainers(project, out) {
+  const refs = out?.refs || null;
+  if (!refs) return null;
+  const entries = Array.isArray(out.kept) && out.kept.length ? out.kept : turnoverBranchesOf(project);
+  if (!entries.length) {
+    store.patchProject(project.name, { turnoverContainers: [] });
+    return [];
+  }
+  const rows = store.rowsFor(project.name) || [];
+  const byBranch = new Map();
+  for (const row of rows) {
+    const branch = String(row?.branch || "").trim().toLowerCase();
+    if (!branch) continue;
+    const list = byBranch.get(branch) || [];
+    list.push(String(row.path || ""));
+    byBranch.set(branch, list);
+  }
+  const liveTrees = (jobs.list() || [])
+    .filter((j) => j && isLiveJobStatus(j.status))
+    .map((j) => jobTreePath(j))
+    .filter(Boolean);
+  const dirtyTrees = rows.filter((r) => r && (r.dirty || r.untracked)).map((r) => String(r.path || ""));
+  const facts = entries.map((entry) =>
+    containerFactsFrom(entry, {
+      heads: refs.heads,
+      remoteBranches: refs.remoteBranches,
+      trees: byBranch.get(String(entry.branch || "").trim().toLowerCase()) || [],
+      liveTrees,
+      dirtyTrees,
+    }),
+  );
+  // The base the ahead count is against: the project's own main on its remote when that ref is here, else main.
+  const mainName = String(project.mainBranch || "main").trim() || "main";
+  let base = "";
+  for (const candidate of [`origin/${mainName}`, mainName, "main", "master"]) {
+    const seen = await gitIn(project.path, ["rev-parse", "--verify", "--quiet", candidate], 15000);
+    if (seen && seen.ok === true && String(seen.out || "").trim()) {
+      base = candidate;
+      break;
+    }
+  }
+  if (base) await readContainerLosses({ project, facts, git: gitIn, base, limit: 40 });
+  const orphans = orphanTurnoverEntries(facts);
+  store.patchProject(project.name, { turnoverContainers: facts });
+  if (orphans.length) {
+    log(`turnover containers: ${project.name} folds ${orphans.length} orphan branch${orphans.length === 1 ? "" : "es"} (${orphans.map((o) => o.branch).join(", ")})`);
+  }
+  return facts;
 }
 
 // ONE FEATURE'S TURNOVER BRANCH, joined to the project's list by a cut that just made it. This is the record the NEXT

@@ -150,7 +150,7 @@ test("the row carries an amber mark and a Reviewed press, distinct from the lock
   // The row's own <tr> says it too, at rest, without a tooltip being opened - and only while the chip's own switch
   // is on (Settings > Board > Chart columns, "Reviewed"): a switched-off chip leaves no amber edge behind.
   assert.match(rowsSrc, /const reviewOn = reviewChipShown\(\);/);
-  assert.match(rowsSrc, /reviewOn && !container && typeof wtReviewLane !== "undefined" && wtReviewLane\.awaiting\(row\) \? " has-review" : ""/);
+  assert.match(rowsSrc, /reviewOn && !container && !group && typeof wtReviewLane !== "undefined" && wtReviewLane\.awaiting\(row\) \? " has-review" : ""/);
   assert.match(css, /tr\.row\.has-review \{/);
 });
 
