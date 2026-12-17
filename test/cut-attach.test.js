@@ -37,12 +37,25 @@ function makeRepo(root) {
   return repo;
 }
 
-function fixture(t, { waveInitiative = null } = {}) {
+function fixture(t, { waveInitiative = null, tier = "none" } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-cut-attach-"));
   const repo = makeRepo(dir);
   const project = { name: "demo", path: repo, mainBranch: "main" };
   const board = [];
   const journal = [];
+  // THE DOCK AND ITS RECORDS (queue row 1198). Every question the cut raises lands here, and the permission store the
+  // queue read resolves it against is the same map: a test can answer the card, deny it, or leave it pending, and read
+  // the row's own word back without a panel.
+  const requests = [];
+  const permissions = new Map();
+  const remoteWrites = {
+    request(input) {
+      const request = { id: `rw_${requests.length + 1}`, ...input };
+      requests.push(request);
+      permissions.set(request.id, { pending: true, choice: null, expired: false, by: null, why: "waiting for your answer" });
+      return request;
+    },
+  };
   const jobs = {
     list: () => board,
     firstOfThread: (thread) => board.find((j) => j.thread === thread) || null,
@@ -72,13 +85,17 @@ function fixture(t, { waveInitiative = null } = {}) {
     return { id: "job-1", thread: "t-1", cwd: tree, worktreePath: tree, branch, lines: [], runId: "run_1", status: "running" };
   };
   const assistant = new Assistant({
-    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile: path.join(dir, "assistant.json"), defaultCwd: dir },
+    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile: path.join(dir, "assistant.json"), defaultCwd: dir, initiativePermissions: tier },
     jobs,
     getProjects: () => [project],
     getRows: () => [],
     spawner,
     initiatives,
     waves,
+    // The same two facts the composition root hands the real assistant: the live tier and the dock a question goes to.
+    initiativeTier: () => tier,
+    remoteWrites,
+    permissionStatus: (id) => permissions.get(String(id || "")) || null,
     now: () => T0,
     onLog: () => {},
   });
@@ -97,7 +114,7 @@ function fixture(t, { waveInitiative = null } = {}) {
   });
   const task = (input = {}) => assistant.queueMutate("assistant-1", "add", { title: "a row", ...input }).task;
   const row = (id) => assistant.queueView("assistant-1").tasks.find((x) => x.id === id) || null;
-  return { dir, repo, initiativeId, waves, initiatives, assistant, journal, task, row };
+  return { dir, repo, initiativeId, waves, initiatives, assistant, journal, requests, permissions, task, row };
 }
 
 const attachedIds = (fx, tree) => (fx.initiatives.forTree(tree) || []).map((i) => i.id);
@@ -166,5 +183,84 @@ test("a wave whose initiative the store does not hold leaves the tree unfiled, t
     assert.match(line.text, new RegExp(`#${added.id}`));
     assert.match(line.text, /init_gone_from_the_store/);
     assert.match(line.text, /no such initiative/);
+  }
+});
+
+// ---- THE TIER DECIDES WHETHER THE CUT'S FILING IS A FACT OR A QUESTION (queue row 1198) ------------------------
+// The defect: at `all` - every attach waits for the reader - the cut called `initiatives.move` directly and the tree
+// was filed with no card and nothing on the row. These three tests are the acceptance: the asked cut files NOTHING
+// and says so, the answer files it with the actor recorded, and a denial is the row's answer rather than a silent
+// absence.
+
+test("a tier that asks leaves the cut's tree unfiled, puts the question in the dock, and the row says so", async (t) => {
+  const fx = fixture(t, { tier: "all" });
+  const added = fx.task({ title: "cut the tree for the wave", waveId: "wave_01" });
+  await fx.assistant.startSpawn({ target: "demo", kind: "implementation", prompt: "cut and file", taskId: added.id }, { source: "assistant" });
+  const after = fx.row(added.id);
+  const tree = String(after.worktree || "");
+  assert.ok(tree, "the cut stands - the tier governs the filing, not the tree");
+  assert.equal(after.state, "running");
+  assert.deepEqual(attachedIds(fx, tree), [], "nothing was filed before the reader answered");
+  assert.equal(attachHistory(fx).filter((e) => e.tree).length, 0, "and the map has no history entry for it");
+  assert.equal(fx.requests.length, 1, "one question is in the dock");
+  const request = fx.requests[0];
+  assert.equal(request.kind, "initiative", "the card is an initiative move, not a push");
+  assert.equal(request.grants, false, "its answer grants no remote write");
+  assert.match(request.title, /Add cut-1-aaaa11 to "the piece of work"/);
+  assert.match(request.dedupeKey, new RegExp(`initiative-move:${fx.initiativeId}:add:`));
+  assert.equal(after.initiativeAttach?.state, "asked", "the row says the filing waits");
+  assert.equal(after.initiativeAttach?.initiative, fx.initiativeId);
+  assert.equal(after.initiativeAttach?.requestId, request.id);
+  const asked = fx.journal.filter((e) => e.kind === "initiative-asked");
+  assert.equal(asked.length, 1, JSON.stringify(fx.journal.map((e) => e.kind)));
+  assert.match(asked[0].text, new RegExp(`#${added.id}`));
+  assert.match(asked[0].text, new RegExp(request.id));
+});
+
+test("the reader's yes files the tree, records the assistant as the actor, and the row says the answer did it", async (t) => {
+  const fx = fixture(t, { tier: "all" });
+  const added = fx.task({ title: "cut and wait", waveId: "wave_01" });
+  await fx.assistant.startSpawn({ target: "demo", kind: "implementation", prompt: "cut and file", taskId: added.id }, { source: "assistant" });
+  const before = fx.row(added.id);
+  const tree = String(before.worktree || "");
+  const request = fx.requests[0];
+  assert.ok(request, "the question was raised");
+
+  const out = request.resume();
+  assert.equal(out?.ok, true, out?.error);
+  assert.deepEqual(attachedIds(fx, tree), [fx.initiativeId], "the answer filed the tree");
+  const info = fx.initiatives.attachmentInfo(tree, fx.initiativeId);
+  assert.equal(info?.by, "assistant-1", "the attach records the actor the answer was made for");
+  const history = attachHistory(fx).filter((e) => e.tree);
+  assert.equal(history.length, 1, JSON.stringify(history));
+  assert.equal(history[0].by, "assistant-1");
+  const after = fx.row(added.id);
+  assert.equal(after.initiativeAttach?.state, "attached", "the row stops saying the filing waits");
+  assert.equal(after.initiativeAttach?.requestId, request.id);
+});
+
+test("a denial shows on the row as denied, so the absence is the reader's answer and not a lost filing", async (t) => {
+  const fx = fixture(t, { tier: "all" });
+  const added = fx.task({ title: "cut and be denied", waveId: "wave_01" });
+  await fx.assistant.startSpawn({ target: "demo", kind: "implementation", prompt: "cut and file", taskId: added.id }, { source: "assistant" });
+  const tree = String(fx.row(added.id).worktree || "");
+  const request = fx.requests[0];
+  // The panel records the answer; the queue read is what turns the still-`asked` row into the reader's word.
+  fx.permissions.set(request.id, { pending: false, choice: "deny", expired: false, by: "reader", why: "denied" });
+  const denied = fx.row(added.id);
+  assert.equal(denied.initiativeAttach?.state, "denied", "the row says the filing was denied");
+  assert.deepEqual(attachedIds(fx, tree), [], "and the map is untouched");
+  assert.equal(attachHistory(fx).filter((e) => e.tree).length, 0);
+});
+
+test("the tier below all treats an attach as a fact, as it did before the question existed", async (t) => {
+  for (const tier of ["remove", "own", "none"]) {
+    const fx = fixture(t, { tier });
+    const added = fx.task({ title: `cut at ${tier}`, waveId: "wave_01" });
+    await fx.assistant.startSpawn({ target: "demo", kind: "implementation", prompt: "cut and file", taskId: added.id }, { source: "assistant" });
+    const after = fx.row(added.id);
+    assert.deepEqual(attachedIds(fx, after.worktree), [fx.initiativeId], `tier ${tier}: the tree is filed at once`);
+    assert.equal(fx.requests.length, 0, `tier ${tier}: nothing asks`);
+    assert.equal(after.initiativeAttach, null, `tier ${tier}: the row says nothing extra`);
   }
 });

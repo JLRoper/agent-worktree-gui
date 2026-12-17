@@ -52,7 +52,7 @@ function fixture(t, { rows = [] } = {}) {
     clarify: { state: () => null },
   };
   const assistant = new Assistant({
-    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile: path.join(dir, "assistant.json"), defaultCwd: dir },
+    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile: path.join(dir, "assistant.json"), defaultCwd: dir, initiativePermissions: "none" },
     jobs,
     getProjects: () => [project],
     getRows: () => rows,

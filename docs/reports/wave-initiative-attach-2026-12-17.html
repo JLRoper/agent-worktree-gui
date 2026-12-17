@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1198: a wave row's cut and its initiative filing</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1419; --panel:#161d25; --line:#2a3644; --ink:#dbe6f2; --dim:#8fa3b8; --dimmer:#6e8195; --green:#54c08a; --red:#e2685f; --amber:#d7a44a; --blue:#6aa9e0; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px 20px 60px; background:var(--bg); color:var(--ink); font:14px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: .1px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: var(--blue); }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 12.5px; margin-bottom: 18px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .ok { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--amber); } .dim { color: var(--dim); }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { background:#0b1015; border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+  pre { background:#0b1015; border:1px solid var(--line); border-radius:6px; padding:12px; overflow:auto; font-size:12.5px; line-height:1.45; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+  th, td { text-align:left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 7px 8px; font-size: 13px; }
+  th { color: var(--dim); font-weight: 600; }
+  a { color: var(--blue); }
+  .pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 9px; font-size:12px; color:var(--dim); margin-right:6px; }
+  ul { margin: 6px 0 6px 18px; padding: 0; }
+  .kv { display:grid; grid-template-columns: 180px 1fr; gap: 4px 14px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>A wave row's cut, and the initiative filing nobody asked about</h1>
+  <div class="meta">
+    Queue row <b>#1198</b> (agent-worktree-gui) - measured on <b>agent-worktree-gui 3.5.6</b>, tree
+    <code>20261217_1307_KEY-741984_waveInitiativeAttach</code> cut from <code>165daa85</code>.
+    The report is frozen at that tree; a later main is a new report.
+  </div>
+
+  <div class="card">
+    <b>The row asked:</b> a row that names a wave carries that wave's initiative on its own record, so the tree its
+    SPAWN cuts should appear under that initiative. Do not silently invent an attach the reader's initiative tier
+    would refuse: if the tier is <code>all</code>, the attach waits for the reader and the row says so. A test pins
+    both halves.
+  </div>
+
+  <h2>1. What reproduces, and what does not</h2>
+
+  <h3>1a. The cut's attach works on this build</h3>
+  <p>
+    Row 1198's own turnover tree was cut at <code>2026-12-17T18:07:27.651Z</code> and the initiative store recorded the
+    attach <b>27 ms later</b>, with the actor:
+  </p>
+  <pre>server.out.log.20261217T180000704Z-d43b1e92, line at 18:07:27:
+initiatives: add C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_1307_KEY-741984_waveInitiativeAttach
+  to "UI/UX remediation from the 2.6.3 audit" (init_mxao16pl_0xjctz) by assistant-3
+
+GET /api/initiatives (18:08, the same tree):
+  "path": ".../20261217_1307_KEY-741984_waveInitiativeAttach",
+  "missing": false,
+  "attachedAt": "2026-12-17T18:07:27.678Z",
+  "attachedBy": "assistant-3"</pre>
+  <p class="dim">Source: the panel's stdout log and <code>GET /api/initiatives</code> read from the live panel at 127.0.0.1:7331.</p>
+
+  <h3>1b. The reported case (row 1195) was a stale observation, not a missing attach</h3>
+  <p>
+    Row 1198 was opened from row 1195's closing line: <i>"The tree is not attached to initiative
+    init_mxao16pl_0xjctz even though row 1195 carries that id from its wave."</i> The store and the panel log say
+    otherwise. Row 1195's tree <code>20261217_1215_KEY-741984_cssOriginAllow</code> was cut at
+    <code>17:15:54.189Z</code> and attached at <code>17:15:54.218Z</code> by <code>assistant-3</code>, and it is still
+    in the initiative's Projects section. The worker read the map after its landing cleared the tree binding
+    (<code>17:54:36.813Z</code>), and concluded the filing had never happened.
+  </p>
+  <pre>server.out.log.20261217T175454275Z-97b6a39a, 17:15:54:
+initiatives: add C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_1215_KEY-741984_cssOriginAllow
+  to "UI/UX remediation from the 2.6.3 audit" (init_mxao16pl_0xjctz) by assistant-3
+
+initiatives.json history for init_mxao16pl_0xjctz:
+  2026-12-17T17:15:54.218Z  assistant-3  attach  20261217_1215_KEY-741984_cssOriginAllow</pre>
+  <p>
+    So the "never attached" symptom did not reproduce. What <b>did</b> reproduce is the other half of the row: the
+    cut filed the tree even when the reader's tier says every attach must wait.
+  </p>
+
+  <h3>1c. The tier bypass, before and after (one script, same fixture)</h3>
+  <p>
+    A real repo, a real <code>Initiatives</code> store, a real <code>Waves</code> store, a row naming a wave, and the
+    reader's setting at <code>all</code>. The script passes the tier and the dock the fixed code reads; before the
+    change they were ignored because the cut called <code>initiatives.move</code> directly
+    (<code>lib/assistant.js:3153</code> at <code>165daa85</code>).
+  </p>
+  <table>
+    <tr><th>read</th><th>before (165daa85)</th><th>after (this tree)</th></tr>
+    <tr><td>tree filed on the initiative</td><td class="bad">yes, silently</td><td class="ok">no</td></tr>
+    <tr><td>questions in the dock</td><td class="bad">none</td><td class="ok">one (<code>rw_1</code>, kind <code>initiative</code>, grants false)</td></tr>
+    <tr><td>what the row says</td><td class="bad">nothing (<code>initiativeAttach: null</code>)</td><td class="ok"><code>asked</code>, with the initiative and the request id</td></tr>
+    <tr><td>after the reader answers once</td><td class="dim">not applicable</td><td class="ok">filed, actor <code>assistant-1</code>, row reads <code>attached</code></td></tr>
+  </table>
+  <pre>before: {"filedOn":["init_mxrw9e80_bsqvzm"],"askedCards":[],"rowSays":null}
+after:  {"filedOn":[],"askedCards":[{"id":"rw_1","kind":"initiative",
+         "title":"Add cut-1-aaaa11 to \"the piece of work\""}],
+         "rowSays":{"state":"asked","initiative":"init_mxrw9e80_ndsmk3","requestId":"rw_1","by":"assistant-1"}}
+         after the reader answers yes: {"resumeOk":true,"changed":true,
+         "filedOn":["init_mxrw9e80_ndsmk3"]}</pre>
+  <p class="dim">Script: <code>C:/Users/roper/AppData/Local/Temp/wag/794a4510/repro-wave-attach.mjs</code> (scratch, not in the repo).</p>
+
+  <h2>2. The change</h2>
+  <table>
+    <tr><th>file</th><th>what it now does</th></tr>
+    <tr>
+      <td><code>lib/initiative-attach.js</code> (new, <code>moveTreeWithTier</code> at :48)</td>
+      <td>One decision for both the route and the cut: already-there answers <code>changed:false</code>; otherwise
+      <code>initiativeAsks(tier, attach|detach)</code> decides. A tier that asks raises the same <code>once/deny</code>
+      card the route raises, with the same <code>dedupeKey</code> and resume, and writes nothing. A tier that asks with
+      no dock wired refuses by name instead of writing.</td>
+    </tr>
+    <tr>
+      <td><code>routes/initiatives-write.js:644</code></td>
+      <td><code>POST /api/initiatives/move</code> calls the same helper, so a reader's press and a cut's filing cannot
+      disagree about the tier.</td>
+    </tr>
+    <tr>
+      <td><code>lib/assistant.js:3105</code> (<code>fileCutOnWaveInitiative</code>), <code>:3220</code>
+      (<code>initiativeTierOf</code>), <code>:3240</code> (<code>stampInitiativeAttach</code>)</td>
+      <td>The cut asks the helper with the live tier and the panel's dock. When the answer is a question it journals
+      <code>initiative-asked</code> and writes <code>initiativeAttach:{state:"asked", initiative, requestId, at, by}</code>
+      on the row; the card's resume writes <code>attached</code> when the reader's yes files it.</td>
+    </tr>
+    <tr>
+      <td><code>lib/assistant/queue.js:255,540</code></td>
+      <td>The row schema keeps <code>initiativeAttach</code> as evidence with four states; no edit door takes it, and an
+      unknown state or a record with no initiative is dropped rather than half-kept.</td>
+    </tr>
+    <tr>
+      <td><code>lib/assistant/queue-read.js:235</code></td>
+      <td>The read resolves a still-<code>asked</code> row against the permission store: pending stays <code>asked</code>,
+      deny becomes <code>denied</code>, a swept record becomes <code>expired</code>, an answer becomes
+      <code>attached</code>. No write.</td>
+    </tr>
+    <tr>
+      <td><code>public/board/queue-detail.js:203</code></td>
+      <td>The queue row draws <code>filing waits on your answer</code> (with the card id in its title), or
+      <code>filing denied</code> / <code>filing expired</code>, beside the initiative chip it already draws from the wave.</td>
+    </tr>
+    <tr>
+      <td><code>server.js:2877</code></td>
+      <td>The composition root hands the Assistant the live tier reader and the panel's <code>RemoteWrites</code>.</td>
+    </tr>
+  </table>
+
+  <h2>3. Verification</h2>
+  <table>
+    <tr><th>command</th><th>result</th></tr>
+    <tr><td><code>node --test test/cut-attach.test.js test/initiative-file-attach.test.js</code></td><td class="ok">14 of 14 pass, including the four new tier cases</td></tr>
+    <tr><td><code>node --test test/initiative-tier-route.test.js test/initiatives-route.test.js</code></td><td class="ok">25 of 25 pass against the refactored route</td></tr>
+    <tr><td><code>node --test</code> over the queue, wave, initiative and chip suites (7 files)</td><td class="ok">164 of 164 pass</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td class="ok">163 checks, 0 failed (second run; the first hit the known Playwright screenshot-stability flake at <code>tools/verify-row-chips.mjs:1265</code>, no check had failed)</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td id="test-changed">running at the time this page was written; its result is recorded on the row and the PR</td></tr>
+  </table>
+
+  <h3>The four new tests pin the acceptance</h3>
+  <ul>
+    <li><b>asked cut files nothing, says so:</b> at tier <code>all</code> the tree exists, the initiative has no
+    membership and no history entry, exactly one <code>initiative</code> card is in the dock, and the row carries
+    <code>asked</code> plus the request id (<code>test/cut-attach.test.js</code>).</li>
+    <li><b>the yes files it with the actor:</b> the card's resume attaches the tree, the attachment's
+    <code>by</code> is <code>assistant-1</code>, the history has one tree entry, and the row reads
+    <code>attached</code>.</li>
+    <li><b>a denial is the row's answer:</b> a denied record turns the row's marker into <code>denied</code> and the
+    map stays untouched.</li>
+    <li><b>the tiers below <code>all</code> are facts:</b> <code>remove</code>, <code>own</code> and
+    <code>none</code> attach at once, raise no card and write no extra field on the row.</li>
+  </ul>
+
+  <h2>4. What is left</h2>
+  <ul>
+    <li>Nothing in the row's acceptance. The live panel runs <code>own</code>, where an attach is a fact, so the
+    on-screen behavior of this panel does not change; the ask path applies the moment the reader moves the setting to
+    <code>all</code>.</li>
+    <li>The queue read's <code>denied</code>/<code>expired</code> resolution trusts the permission store's state; a
+    panel restart while a card is pending is the same sweep the turnover ask already documents.</li>
+  </ul>
+
+  <p class="dim" style="margin-top:26px">Report written on 2026-12-17 for queue row 1198. Evidence collected from the live panel
+  (127.0.0.1:7331), its stdout logs, <code>~/.wag/state/assistant-3/queue.json</code>, the initiative store, and real
+  test runs on this tree.</p>
+</main>
+</body>
+</html>
