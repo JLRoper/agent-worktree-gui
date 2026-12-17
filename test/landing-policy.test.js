@@ -19,8 +19,10 @@ import test, { after } from "node:test";
 
 import {
   DEFAULT_LANDING_MODE,
+  LANDING_MODE_INFO,
   LANDING_MODES,
   landingChipLabel,
+  landingChipTitle,
   landingFrom,
   landingModeOrNull,
   projectLandingRow,
@@ -135,7 +137,7 @@ test("pr-only composes the park sentence and self-merge composes the land senten
 
   const land = branchLandingLine({ ...base, landing: "self-merge" });
   assert.match(land, /landing policy is SELF-MERGE/);
-  assert.match(land, /open the pull request and land it with `npm run land:pr`, read back MERGED, and prove the touched files on origin\/main/);
+  assert.match(land, /open the pull request and land it with the repository's own `npm run land:pr` script where its package\.json has one, else by the authenticated REST merge as the signed-in user; either way, read back MERGED, and prove the touched files on origin\/main/);
   assert.doesNotMatch(land, /parks on the reviewer/);
 
   // A mode the caller passes as junk is the default, never a third state a worker has to guess at.
@@ -146,6 +148,52 @@ test("pr-only composes the park sentence and self-merge composes the land senten
   const research = branchLandingLine({ kind: "research", parent: "main", branch: "wtgui/research-a1b2c3", policy: "allow", landing: "self-merge" });
   assert.match(research, /This is a research tree/);
   assert.doesNotMatch(research, /landing policy is/);
+});
+
+// ---- 2b: the self-merge sentence is honest about the mechanism ---------------------------------------------------
+// Two workers stopped on this sentence in a repository with no root package.json and no land tool: the mode named ONLY
+// `npm run land:pr`, so the one command it gave could not run. The composer is handed a mode and nothing else, so its
+// answer cannot depend on whether the project happens to carry a land script - it names the script WITH the condition
+// that picks it, and the REST merge that needs no local script at all. These are the ways that can go wrong again.
+test("a self-merge project with no land:pr script is told the REST merge, and no composer probes for one", () => {
+  const base = { kind: "turnover", parent: "main", turnoverBranch: "feature/turnover", branch: "feature/turnover", policy: "allow" };
+  const land = branchLandingLine({ ...base, landing: "self-merge", cwd: "scratch/one" });
+
+  // 1. Both mechanisms, and the condition that picks between them - never one bare command.
+  assert.match(land, /the repository's own `npm run land:pr` script where its package\.json has one/);
+  assert.match(land, /else by the authenticated REST merge as the signed-in user/);
+  assert.doesNotMatch(land, /land it with `npm run land:pr`, read back MERGED/, "the unconditional npm command is what stopped two workers in a repo with no package.json");
+
+  // 2. The read-back and the proof bind BOTH mechanisms, not only the script.
+  assert.match(land, /either way, read back MERGED, and prove the touched files on origin\/main/);
+
+  // 3. The answer cannot depend on the tree it was composed for: the same mode composes the same policy line for a
+  //    directory that does not exist, which is what "no probe at compose time" has to mean.
+  const elsewhere = branchLandingLine({ ...base, landing: "self-merge", cwd: "scratch/two" });
+  const policyOf = (line) => line.slice(line.indexOf("This project's landing policy is"), line.indexOf("Remote writes are allowed"));
+  assert.ok(policyOf(land).length > 0, "the policy line is in the paragraph at all");
+  assert.equal(policyOf(land), policyOf(elsewhere), "the composed policy is a function of the mode, not of the project on disk");
+
+  // 4. And neither module can have grown a probe behind the test's back: composing reads no file and runs no command,
+  //    so a project whose files are not on this host is composed exactly like one that is.
+  for (const name of ["../lib/landing-policy.js", "../lib/branch-policy.js"]) {
+    const source = readFileSync(new URL(name, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /node:fs|node:child_process|readFileSync|existsSync|execFileSync|spawnSync/, `${name} composes from the mode alone`);
+  }
+
+  // 5. The chip and the paragraph read the SAME resolved mode and quote the SAME sentence: a record lib/projects.js
+  //    stamped cannot show one thing on the head line and brief a worker with another.
+  const record = { name: "adf", landingMode: "self-merge", landingSource: "project", landingRepo: "github/JLRoper" };
+  assert.equal(landingChipLabel(record.landingMode), "landing: self-merge");
+  const title = landingChipTitle(record);
+  assert.ok(title.includes(LANDING_MODE_INFO["self-merge"].sentence), "the tooltip quotes the sentence the composer used");
+  assert.ok(land.includes(LANDING_MODE_INFO["self-merge"].sentence), "and the paragraph quotes that same sentence");
+
+  // A pr-only project is untouched by this: it still parks, and names neither mechanism.
+  const park = branchLandingLine({ ...base, landing: "pr-only" });
+  assert.match(park, /landing policy is PR-ONLY/);
+  assert.match(park, /parks on the reviewer with the PR and head sha/);
+  assert.doesNotMatch(park, /land:pr|authenticated REST merge/);
 });
 
 // ---- 3: the route's contract, with a recorder instead of a socket ------------------------------------------------
