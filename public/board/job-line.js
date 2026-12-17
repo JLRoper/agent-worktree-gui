@@ -174,6 +174,9 @@ function captureScrolls(root) {
   if (!root) return map;
   for (const o of root.querySelectorAll("pre.job-out")) {
     map.set(o.dataset.out, {
+      // The NODE is part of the record: a rebuild that carries an unchanged turn puts this very element back, and a
+      // console nobody rebuilt is still exactly where the reader left it (see restoreScrolls).
+      node: o,
       top: o.scrollTop,
       // A node the panel has never placed (a fresh build) sits at 0 until something moves it. Reading that 0 as
       // "the reader scrolled up" is what made a rebuilt console come back at its first line.
@@ -188,6 +191,12 @@ function restoreScrolls(root, map) {
   for (const o of root.querySelectorAll("pre.job-out")) {
     const was = map.get(o.dataset.out);
     if (!was) continue;
+    // THE SAME ELEMENT IS THE SAME SCROLL. A rebuild that carried an unchanged turn never touched this console -
+    // same node, same content, same offset - so the restore has nothing to put back, and reading scrollHeight here
+    // would force the whole card's layout in the frame that just swapped it in (measured: 7.2 ms of a 14.4 ms
+    // rebuild at five open turns, public/assistant.js renderAssistantChat). Only a console the rebuild actually
+    // built is measured and placed.
+    if (was.node === o) continue;
     setScroll(o, consolePinned(o.dataset.out) || was.atBottom ? o.scrollHeight : Math.min(was.top, Math.max(0, o.scrollHeight - o.clientHeight)));
   }
 }
