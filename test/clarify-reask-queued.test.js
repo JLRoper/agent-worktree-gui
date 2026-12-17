@@ -207,6 +207,8 @@ function grab(src, name) {
 }
 const replies = ["public/app.js", "public/board/replies.js"].map(page).join("\n");
 const QUEUE_NAMES = [
+  // The press names its own record as it makes the entry (queueReply calls it by bare name).
+  "heldRecordId",
   "queueReply",
   "postHeldReply",
   "heldIdFor",
