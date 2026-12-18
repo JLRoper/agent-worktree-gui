@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3642, split sheets 19, split rules 3551
+# sheets 21, rules 3647, split sheets 19, split rules 3556
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -1412,6 +1412,11 @@
 |.job.maximized|position:fixed;inset:10px;z-index:90;margin:0;background:var(--panel);border:1px solid var(--line);border-bottom-color:#2f3947;border-radius:12px;box-shadow:0 24px 70px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;padding:10px 14px 12px;
 |.job:last-child|border-bottom:none;
 |.job|border-bottom:1px solid #1d222b;padding:9px 14px 17px;overflow-anchor:none;
+|.latency-chip.is-figures|color:#c9d4e2;
+|.latency-chip.is-park[data-latency-kind="clarify"]|color:#ecd9ff;border-color:#55407a;background:#2a2044;
+|.latency-chip.is-park|color:#ffd479;border-color:#6b4d16;background:var(--amber-bg);
+|.latency-chip.is-thin|border-style:dashed;color:var(--dim);
+|.latency-chip|display:inline-flex;align-items:center;flex:none;align-self:center;font-family:var(--mono);font-size:11px;line-height:1.4;padding:1px 7px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--dim);white-space:nowrap;user-select:none;font-variant-numeric:tabular-nums;
 |.live-pulse .pulse-dot.is-offscreen|animation-play-state:paused;
 |.live-pulse .pulse-dot|width:6px;height:6px;border-radius:50%;background:currentColor;animation:livepulse 1.4s ease-in-out infinite;
 |.live-pulse .pulse-text|font-variant-numeric:tabular-nums;

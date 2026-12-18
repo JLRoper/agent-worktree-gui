@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="wtgui-generated" content="2026-12-18, queue row 1266">
+<title>The pin that was five rules short - row 1266</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dce3; font: 15px/1.58 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 34px 30px 64px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 32px 0 8px; color: #e8edf4; border-bottom: 1px solid #2a2f38; padding-bottom: 5px; }
+  h3 { font-size: 14.5px; margin: 20px 0 4px; color: #dfe6ef; }
+  p { margin: 8px 0; }
+  .prov { color: #9aa4b2; font-size: 13px; margin-bottom: 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #1d222a; padding: 1px 5px; border-radius: 4px; font-size: 13px; color: #cfe3ff; }
+  pre { background: #1a1f26; border: 1px solid #2a2f38; border-radius: 6px; padding: 12px 14px; overflow: auto; font-size: 12.5px; color: #c9d4e2; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #262b34; padding: 6px 8px; }
+  th { color: #9aa4b2; font-weight: 600; }
+  .ok { color: #7fd18b; }
+  .warn { color: #e2b45c; }
+  .bad { color: #ef8f8f; }
+  .cap { color: #9aa4b2; font-size: 12.5px; margin: 4px 0 18px; }
+  .rule { background: #1a1f26; border: 1px solid #2a2f38; border-left: 3px solid #3d5a80; border-radius: 5px; padding: 7px 11px; font: 12.5px/1.5 Consolas, monospace; color: #c9d4e2; margin: 4px 0; word-break: break-all; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The pin that was five rules short</h1>
+<p class="prov">Queue row 1266. Red measured on an archive of <code>origin/main</code> at <code>4caa034d</code> (version <code>3.19.9</code>) and fixed on the turnover branch <code>20261218_0946_ASSISTANT-3_inheritedRedMainTestCssSplitPinTestJsRed</code>, cut from that same commit. The page is frozen at the tree it measured.</p>
+
+<h2>The reproduction, on untouched main</h2>
+<p>No worktree, no branch, no install beyond the checkout: <code>git archive</code> of the current main into a scratch folder, then the one test file. This is the exact command that answered red.</p>
+<pre>mkdir -p /c/Users/roper/AppData/Local/Temp/wag/fc137691/main-archive
+git -C C:/ProjectDevelopment/agent-worktree-gui archive origin/main | tar -x -C /c/Users/roper/AppData/Local/Temp/wag/fc137691/main-archive
+cd /c/Users/roper/AppData/Local/Temp/wag/fc137691/main-archive &amp;&amp; node --test test/css-split-pin.test.js</pre>
+<p>At <code>4caa034d</code>: <span class="bad">tests 5, pass 3, fail 2</span>. The two failures, verbatim from the runner:</p>
+<div class="rule">the committed pin is the rule multiset the sheets hold today<br>AssertionError: tools/css-split-pin.txt and the sheets disagree (0 lost, 5 added, 0 sheet(s) gone, 0 unpinned)</div>
+<div class="rule">the pin header's split subtotal is the page's own, with blocks.css counted once<br>AssertionError: the pin header and the page count the same split rules<br>3551 !== 3556</div>
+<p>Two failures, one defect: the four other tests in the file pass, including both canaries (a deleted rule is named, a renamed sheet is named by both names) and the truncation refusal. So the pin is wired to something, and what it is pointing at is a sheet that gained five rules.</p>
+
+<h2>What the five are</h2>
+<p><code>comparePin</code> names them by sheet: all five are in <code>public/console.css</code>, and the delta reads <code>0 lost, 5 added, 0 sheet(s) gone, 0 unpinned</code>. Nothing was lost, nothing was edited, no sheet was renamed. The five rule keys the page holds and the pin does not:</p>
+<div class="rule">|.latency-chip|display:inline-flex;align-items:center;flex:none;align-self:center;font-family:var(--mono);font-size:11px;line-height:1.4;padding:1px 7px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--dim);white-space:nowrap;user-select:none;font-variant-numeric:tabular-nums;</div>
+<div class="rule">|.latency-chip.is-park|color:#ffd479;border-color:#6b4d16;background:var(--amber-bg);</div>
+<div class="rule">|.latency-chip.is-park[data-latency-kind="clarify"]|color:#ecd9ff;border-color:#55407a;background:#2a2044;</div>
+<div class="rule">|.latency-chip.is-figures|color:#c9d4e2;</div>
+<div class="rule">|.latency-chip.is-thin|border-style:dashed;color:var(--dim);</div>
+
+<h3>Each one cited to the commit that added it</h3>
+<p>One commit added all five, so the citation is per rule only in the sense that each rule is traced to a line and to the same commit. The adding commit is <code>0f7a1924</code>, subject <code>fix(board): a turn's own cadence is drawn on the card (row 1258)</code>, author Jake Roper, dated 2026-12-18 05:57:10 -0500, parent <code>5ecc16f4</code>. Its own stat reads <code>public/console.css | 21 +++++++</code>.</p>
+<table>
+<tr><th>Rule (sheet:line today)</th><th>Added by</th><th>Required by a passing test, so it is live</th></tr>
+<tr><td><code>.latency-chip</code> at <code>public/console.css:167</code></td><td><code>0f7a1924</code></td><td><code>test/turn-latency-chip.test.js:198</code> asserts <code>flex: none</code>, <code>:199</code> asserts <code>white-space: nowrap</code></td></tr>
+<tr><td><code>.latency-chip.is-park</code> at <code>public/console.css:177</code></td><td><code>0f7a1924</code></td><td><code>test/turn-latency-chip.test.js:200-201</code> loops the three states and requires each</td></tr>
+<tr><td><code>.latency-chip.is-park[data-latency-kind="clarify"]</code> at <code>public/console.css:178</code></td><td><code>0f7a1924</code></td><td><code>test/turn-latency-chip.test.js:203</code> requires this exact selector</td></tr>
+<tr><td><code>.latency-chip.is-figures</code> at <code>public/console.css:180</code></td><td><code>0f7a1924</code></td><td><code>test/turn-latency-chip.test.js:200-201</code></td></tr>
+<tr><td><code>.latency-chip.is-thin</code> at <code>public/console.css:183</code></td><td><code>0f7a1924</code></td><td><code>test/turn-latency-chip.test.js:200-201</code></td></tr>
+</table>
+<p>They are drawn, not decorative: <code>latencyChipHtml</code> at <code>public/board/conversation.js:236</code> builds the span, <code>public/board/conversation.js:240</code> gives it <code>class="latency-chip is-${chip.state}"</code> and the <code>data-latency-kind</code> attribute the clarify rule keys on, and <code>public/board/conversation.js:636</code> is the head's one call site.</p>
+
+<h3>Why nothing re-pinned them</h3>
+<p>The pin's history is a short list. <code>git log --oneline -5 -- tools/css-split-pin.txt</code> names <code>f3274f28</code> (row 1227) as the last re-pin, and that commit's own body says what it did: the pin was re-measured there, and the body already names the gate's remaining red as the pre-existing unexplained <code>.deliver-pop</code> edit. Between that commit and <code>4caa034d</code> exactly one commit touched <code>public/console.css</code>:</p>
+<pre>git -C C:/ProjectDevelopment/agent-worktree-gui log --oneline f3274f28..origin/main -- public/console.css
+0f7a1924 fix(board): a turn's own cadence is drawn on the card (row 1258)</pre>
+<p>One commit, five rules, no re-pin. That is the whole drift: the pin was correct when row 1227 wrote it, row 1258 added a stylesheet block without re-measuring it, and the file has been red on main ever since. Row 1258's own focused run could not catch it by construction: <code>npm run test:changed</code> selects the tests that name or import the files in the diff, and the pin file was not in that diff.</p>
+
+<h2>The header subtotal: where 3551 comes from</h2>
+<p>The pin's header is not typed beside the lines, it is computed from them. <code>pinText</code> at <code>tools/verify-css-split.mjs:239-255</code> sums each sheet's key count into <code>rules</code> and, for the sheets <code>isSplitSheet</code> accepts, into <code>splitRules</code>; <code>isSplitSheet</code> at <code>tools/verify-css-split.mjs:104</code> is every sheet but <code>chart.css</code> and <code>blocks.css</code>. <code>parsePin</code> at <code>tools/verify-css-split.mjs:257-296</code> then holds the header to the lines and refuses a file where they disagree ("truncated or hand-edited"). So the header cannot drift from the lines on its own: if the lines are five short, the header is five short in both numbers that count them.</p>
+<table>
+<tr><th>Number</th><th>Pin header (at 4caa034d)</th><th>Page measured (at 4caa034d)</th><th>Difference</th></tr>
+<tr><td>sheets</td><td>21</td><td>21</td><td class="ok">0</td></tr>
+<tr><td>rules</td><td>3642</td><td>3647</td><td class="bad">5</td></tr>
+<tr><td>split sheets</td><td>19</td><td>19</td><td class="ok">0</td></tr>
+<tr><td>split rules</td><td>3551</td><td>3556</td><td class="bad">5</td></tr>
+<tr><td><code>console.css</code> alone</td><td>358</td><td>363</td><td class="bad">5</td></tr>
+</table>
+<p>The five are <strong>missed, not counted twice</strong>. Both of the header's totals are summed from the same 21 sheet blocks, and <code>console.css</code> is a split sheet, so a rule added there is short in <code>rules</code> and in <code>split rules</code> by the same count. The arithmetic is exact on the numbers that did not move: 3647 total minus 3556 split is 91, and 91 is <code>blocks.css</code> 37 plus <code>chart.css</code> 54, the two sheets <code>isSplitSheet</code> counts out. A double count would have shown a <code>split rules</code> above the page's share while <code>rules</code> matched, or a lost rule named by <code>comparePin</code>; the delta reads <code>0 lost</code>.</p>
+<p>The second failing test compares the header against the page's own re-measure (<code>test/css-split-pin.test.js:50-52</code>: <code>pin.meta.splitRules</code> against the sum over <code>isSplitSheet</code> sheets), which is why it reports the same five in its own words: <code>3551 !== 3556</code>. That test was written for exactly this defect class, and it fired correctly.</p>
+
+<h2>The direction, and the one refused</h2>
+<p>The five belong in the pin. They are one comment block and five rules for a shipped feature: a call site in <code>public/board/conversation.js</code> draws the class, five assertions in <code>test/turn-latency-chip.test.js</code> require the rules to exist, and row 1258 shipped a report and a capture tool with them. None of them arrived by accident, so none comes out.</p>
+<p>The refused direction is the one that would have been faster: delete a rule to reach green. That would delete the styling for a state the page still renders and break <code>test/turn-latency-chip.test.js</code>, and it would teach the pin's next reader that red here means nothing. Also refused: re-baselining the file wholesale. The pin was regenerated by its own writer, <code>node tools/verify-css-split.mjs --pin</code>, and the diff is exactly what the measurement gained, nothing else:</p>
+<pre>git diff --stat tools/css-split-pin.txt
+ tools/css-split-pin.txt | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)</pre>
+<p>Six insertions: five rule lines, sorted where they belong in <code>console.css</code>'s block, and the header line <code># sheets 21, rules 3647, split sheets 19, split rules 3556</code>. One deletion: the header line it replaces. No assertion was removed from the test file and no line of any stylesheet was touched.</p>
+
+<h2>The gates actually run</h2>
+<table>
+<tr><th>Command</th><th>Where</th><th>Answer</th></tr>
+<tr><td><code>node --test test/css-split-pin.test.js</code></td><td>archive of <code>origin/main</code> at <code>4caa034d</code></td><td class="bad">tests 5, pass 3, fail 2</td></tr>
+<tr><td><code>node --test test/css-split-pin.test.js</code></td><td>this branch</td><td class="ok">tests 5, pass 5, fail 0</td></tr>
+<tr><td><code>node tools/verify-css-split.mjs</code></td><td>archive of <code>origin/main</code> at <code>4caa034d</code></td><td class="bad">FAIL, 3 check(s) failed</td></tr>
+<tr><td><code>node tools/verify-css-split.mjs</code></td><td>this branch</td><td class="warn">FAIL, 1 check(s) failed (the origin half, below), and all 9 other checks PASS, the six browser ones included</td></tr>
+<tr><td><code>npm run test:changed</code></td><td>this branch</td><td class="ok">1 changed file, 1 test file selected, 5 pass, exit 0</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td>this branch</td><td class="ok">163 checks, 0 failed</td></tr>
+</table>
+<p>The gate drops from three failures to one because the two that named the pin are the ones this commit closes: the counts check now reads <code>19 split sheets hold 3556 rules, blocks.css counted once, out of the 21 the page links</code>, and the pin check reads <code>3647 rules in 21 sheets</code>.</p>
+<p><strong>Skipped by name:</strong> <code>npm run test:full</code>. The row's instruction is to run only the suite this change touches, and the diff is one generated text file whose single consumer is <code>test/css-split-pin.test.js</code>; <code>npm run test:changed</code> selected exactly that file and nothing else. The browser half of the CSS gate was not skipped: it ran, 44.7 s wall, and its six checks pass on this tree.</p>
+
+<h2>The one red left, and why it is not this row's</h2>
+<p>The gate's third failure is its origin half, and it is identical on the base and on this branch, digit for digit:</p>
+<pre>FAIL  origin: every rule of the pre-split file is still on the page or in chart.css today, exactly once and
+      unedited but for the recorded edits and removals: 0 lost, 20 moved to chart.css, 43 removed (43 accepted),
+      3 edited (114 accepted), 247 borrowed from chart.css at the split, 467 added since</pre>
+<p>Same line, same counts, before and after this commit, which is expected: the origin half reads the pre-split file <code>623f3864</code> and that commit's <code>chart.css</code> out of git, never the pin. The three unexplained edits are <code>.deliver-pop</code> rules (<code>.deliver-pop .dl-name</code>, <code>.deliver-pop .dl-meta</code>, <code>.deliver-pop .dl-age</code>), and the gate's accepted-edits table contains no <code>deliver-pop</code> entry at all; the last pin commit <code>f3274f28</code> (row 1227) already named this as the gate's remaining red, unchanged by that branch. It needs a decision about the deliverables popup's three edited rules, which is not a decision this row was given. Tracked separately.</p>
+
+<h2>Verdict</h2>
+<p>The pin was not wrong and it was not stale by accident: it was five rules behind because one row added a stylesheet block and did not re-pin. Both red tests come from that single gap, the header's 3551 is the arithmetic of the lines it counts, and the file is green on this tree with the five rules cited to <code>0f7a1924</code> and nothing removed. The pin can be read again: it now goes red when a sheet gains a rule, which is the only thing that makes the next real drift visible.</p>
+</main>
+</body>
+</html>
