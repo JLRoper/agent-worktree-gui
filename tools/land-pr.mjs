@@ -69,7 +69,7 @@
 // landing's record: the merge commit, the tip the checkout moved to, and the release count the check printed.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { branchesHolding, findDeclaration, repoRoot } from "./release-history.mjs";
@@ -902,12 +902,14 @@ const USAGE = [
   "  --base      the base branch this landing lands (default main)",
 ];
 
-function ghRunner(opt) {
+// Exported for `npm run land:pr`'s own command (tools/land-pr-command.mjs), which reads the pull request back
+// after the landing and decides on its state: one grammar for the arguments, one reading of a PR, in both places.
+export function ghRunner(opt) {
   if (!opt.gh) return (args) => run("gh", args);
   return (args) => run(process.execPath, [opt.gh, ...args]);
 }
 
-function ghView(gh, pr) {
+export function ghView(gh, pr) {
   const args = [
     "pr",
     "view",
@@ -1469,7 +1471,27 @@ function main(argv) {
   return finish();
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// The entry-point test, made honest on Windows. It used to be `path.resolve(process.argv[1]) ===
+// fileURLToPath(import.meta.url)`: a STRING compare, so a run started by a path spelled with another case (or
+// through a link) matched nothing, executed none of this file, printed nothing and exited 0 - a landing that
+// cannot be told from a successful no-op, which is the silence row 1082 was filed over. The two paths are now
+// compared as REAL paths, case-insensitively where the filesystem is, so "this file was started" is answered by
+// identity rather than by spelling. Exported so the test pins that a differently-spelled path still runs the tool.
+export function invokedAsScript(argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  const real = (p) => {
+    let at = p;
+    try {
+      at = realpathSync.native(p);
+    } catch {
+      // A path that is not on disk cannot be this file; the path as given keeps the answer about identity.
+    }
+    return process.platform === "win32" ? at.toLowerCase() : at;
+  };
+  return real(path.resolve(argv1)) === real(fileURLToPath(import.meta.url));
+}
+
+if (invokedAsScript()) {
   // The last resort, and the reason it exists: a landing that reached its merge must never end as a bare stack
   // trace. Every post-merge step already runs through runStep and reports its own line; this
   // catches what is left (a fault in this file itself, or in a line added later) and reports the same way. Before
@@ -1477,13 +1499,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on("uncaughtException", (e) => {
     if (!landedMerge) {
       console.error(e && e.stack ? e.stack : String(e));
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
     console.error(
       `land-pr: the landing stopped at an unexpected failure after the merge landed at ${short(landedMerge)} - ${failureLine(e)}; ` +
         "the merge cannot be undone, so run npm run land:pr again once the cause is fixed",
     );
-    process.exit(1);
+    process.exitCode = 1;
   });
-  process.exit(main(process.argv.slice(2)));
+  // `process.exitCode`, never `process.exit`, at the end of a run: on Windows a write to a PIPE (npm, a pipe, a
+  // log capture) is asynchronous, and exiting straight after a console.log is how the last line of a landing -
+  // often the verdict - was dropped. Setting the code lets node flush every write before it goes.
+  process.exitCode = main(process.argv.slice(2));
 }

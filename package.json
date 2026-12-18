@@ -28,7 +28,7 @@
     "docs:shapes:scrub": "node tools/docs-shape-scrub.mjs",
     "land": "node tools/land.mjs",
     "land:check": "node tools/land.mjs --check",
-    "land:pr": "node tools/land-pr.mjs",
+    "land:pr": "node tools/land-pr-command.mjs",
     "land:one": "node tools/land-one.mjs",
     "render:pipeline-map": "node tools/render-pipeline-map.mjs",
     "verify:pipeline-map": "node tools/verify-pipeline-map.mjs",
