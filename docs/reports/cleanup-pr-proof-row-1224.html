@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1224 - the cleanup's third proof: a merged pull request's head</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.6 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:38px 26px 90px; }
+  h1{ font-size:26px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:36px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .prov{ margin:0 0 10px; }
+  .prov b{ color:var(--accent); }
+  .ledger{ border:1px solid var(--rule); border-radius:10px; padding:14px 16px; background:var(--sunk); margin:18px 0 6px; }
+  .ledger div{ margin:4px 0; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 4px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:24px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  .small{ font-size:12px; color:var(--muted); }
+  .muted{ color:var(--muted); }
+  .ok{ color:var(--ok); }
+  .warn{ color:var(--warn); }
+  .bad{ color:var(--bad); }
+  .box{ border:1px solid var(--rule); border-radius:10px; padding:14px 16px; margin:20px 0 0; background:var(--sunk); }
+  .box h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; }
+  .box ol,.box ul{ padding-left:22px; margin:6px 0 0; }
+  .box li{ margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1224 - the cleanup's third proof: a merged pull request's head</h1>
+<p class="sub">Why two cleanup passes could not shed a landed tree, the third proof that answers, and what it classifies in this repository.</p>
+
+<p class="prov"><b>Frozen at</b> this landing, which takes <code>package.json</code> from 3.6.9 to 3.8.2 on branch
+<code>20261217_2244_KEY-741984_cleanupPrProof</code>, cut at <code>59c85083</code> and measured against
+<code>origin/main</code> <code>3bead4ba</code> (v3.8.1). A later main is a new report, never an edit to this one.</p>
+
+<div class="ledger">
+  <div><b>Measured</b> 2026-12-17 23:05 EST (2026-12-18 04:05Z), in the agent-worktree-gui checkout this report sits in.</div>
+  <div><b>Landing record read</b> 1,302 merged pull requests from <code>JLRoper/agent-worktree-gui</code>, 1,252 distinct head names, through one <code>gh api --paginate</code> command (6.5 s).</div>
+  <div><b>Branch universe</b> 112 local branches at the moment of the read (the repo moves as other rows land; the row's own note measured 131 at 03:20Z).</div>
+</div>
+
+<div class="cards">
+  <div class="card"><b>19</b><span>branches the pr proof classifies as landed</span></div>
+  <div class="card"><b>5</b><span>name matches whose tip moved, not proved</span></div>
+  <div class="card"><b>88</b><span>branches no pr match, no other proof</span></div>
+  <div class="card"><b>1,302</b><span>merged pull requests read once per plan</span></div>
+</div>
+
+<h2>The defect, in the repository's own terms</h2>
+<p><code>lib/cleanup-plan.js</code> offered two landedness proofs: ancestry (<code>ancestor</code>) and a content proof from
+<code>git cherry</code> (<code>cherry</code>). This repository's ruleset carries <code>required_linear_history</code> and lands by
+SQUASH, so GitHub RE-CREATES the commit. A landed branch is therefore never an ancestor of main, and its patch-ids never
+equal the squashed commit's, which makes <code>git cherry</code> mark every landed commit unique. A blob-equality test fails
+the other way round: main has moved on, so every file an old branch touched differs from main's current blob whether or not
+the change landed.</p>
+<p>Measured consequence on this board before the fix: 106 of 131 branches matched nothing, 25 matched a merged PR head, and the
+two git proofs answered for almost none - the panel classified landed-but-squashed trees as <code>keep</code>, which is the
+dent two cleanup passes failed to make.</p>
+
+<h2>The change: a third proof, sourced from the landing record</h2>
+<table>
+  <thead><tr><th>Where</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>lib/merged-prs.js</code> (new)</td>
+      <td>Reads the repository's landing record: every MERGED pull request, paged by <code>gh api --paginate</code>
+      (<code>repos/&lt;slug&gt;/pulls?state=closed</code>, filter <code>merged_at != null</code>), keeping
+      <code>head.ref</code> and <code>head.sha</code>. Returns a branch -> <code>{ number, head }</code> map. A failed read
+      is an ANSWER (<code>answered: false</code> with its reason), never an exception. <code>mergedPrsFor</code> caches a
+      SUCCESS for 5 minutes and retries a failure on the next plan. Lines 33, 45, 65, 113.</td>
+    </tr>
+    <tr>
+      <td><code>lib/cleanup-plan.js</code> <code>proofOf</code></td>
+      <td>The third kind is asked FIRST: <code>pr</code> when the branch name is a merged pull request's head AND the
+      branch TIP equals the head sha that PR merged. The proof carries <code>pr: &lt;number&gt;</code> and a detail naming
+      it. <code>ancestor</code> and <code>cherry</code> are unchanged below it. Lines 155, 187.</td>
+    </tr>
+    <tr>
+      <td><code>lib/cleanup-plan.js</code> rule 8b</td>
+      <td>A <code>pr</code>-proved, clean row is <code>remove</code>/<code>drop</code>, with the PR number in the reason; a
+      dirty row is kept with the uncommitted-work sentence that names the PR. Line 416.</td>
+    </tr>
+    <tr>
+      <td><code>lib/cleanup-plan.js</code> <code>noProofSentence</code></td>
+      <td>When none of the three answers, the row says it plainly: "no landedness proof - the branch name is not any
+      merged PR's head and the content cannot be proved from git". Two variants keep it honest: a name match whose tip
+      moved, and an unread landing record, never claim the name was not matched. Line 170.</td>
+    </tr>
+    <tr>
+      <td><code>lib/cleanup-run.js</code> <code>readCleanup</code></td>
+      <td>One landing-record read per plan, before the pure planner runs, passed in as <code>mergedPrs</code> plus the
+      plan's <code>landingRecord</code> fact. A read failure never fails the plan. Line 221.</td>
+    </tr>
+    <tr>
+      <td><code>lib/cleanup-run.js</code> <code>deleteBranchByProof</code></td>
+      <td>A <code>pr</code> branch is deleted with <code>git update-ref -d refs/heads/&lt;branch&gt; &lt;head&gt;</code>, the
+      same compare-and-set the cherry proof uses: <code>git branch -d</code> refuses a squash-landed ref, and the CAS pins
+      the delete to the exact commit the PR merged. No force flag is passed. Line 541.</td>
+    </tr>
+    <tr>
+      <td><code>lib/cleanup-report.js</code></td>
+      <td>The page says what the landing record answered (or that it could not be read), so a reader can tell a proof
+      that had no source from one that answered none. Line 47.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Acceptance: the tests that pin it</h2>
+<p>All four reads are pinned in ONE plan, side by side, plus the shapes that would let a name delete unproved work:</p>
+<ul>
+  <li><code>test/cleanup-plan.test.js:396</code> the four reads - ancestor, cherry, pr (branch named by merged PR #1297), and
+  none (a branch that matches nothing) - with counts <code>remove 3, merge 1</code>.</li>
+  <li><code>test/cleanup-plan.test.js:425</code> the pr proof names its PR number in the detail and in the row's reason.</li>
+  <li><code>test/cleanup-plan.test.js:455</code> a reused branch name is NOT a proof: a merged PR head whose tip moved reads
+  <code>none</code> and says the tip is not the commit that PR merged.</li>
+  <li><code>test/cleanup-plan.test.js:474</code> an unread landing record says so, and never claims the branch is not a PR head.</li>
+  <li><code>test/cleanup-run.test.js:86</code> a pr-proved remove row deletes the ref with a compare-and-set and logs the PR
+  number; a pr row whose tip was never read refuses the branch and says why.</li>
+  <li><code>test/merged-prs.test.js</code> the paged read, the merged-only filter, newest PR per name, no gh call for a
+  non-GitHub project, a failed read as an answer, one read per plan, and a failure never cached.</li>
+</ul>
+
+<h2>The count: what the pr proof classifies as landed here</h2>
+<p><b>19 local branches</b> are named by a merged pull request's head AND carry the exact commit that PR merged, so the pr
+proof classifies them as landed. The read also found <b>5 more</b> whose NAME is a merged PR's head but whose tip moved after
+the merge - the name is not a commit, so they are not proved, and every one of them is a turnover container that took later
+merges.</p>
+
+<table>
+  <thead><tr><th>Branch (landed, tip = the PR's merged head)</th><th>PR</th><th>Tip</th></tr></thead>
+  <tbody>
+    <tr><td><code>20261208_2102_KEY-741984_stickyTableHead</code></td><td>#1196</td><td><code>5b0264f4</code></td></tr>
+    <tr><td><code>20261210_0947_DMR-45335_panelFreshPermissionLoop</code></td><td>#1214</td><td><code>f7173346</code></td></tr>
+    <tr><td><code>20261217_0216_KEY-741984_mainRedsTwo</code></td><td>#1291</td><td><code>792007bc</code></td></tr>
+    <tr><td><code>20261217_0231_ASSISTANT-2_assistantThreadMessageDoor</code></td><td>#1294</td><td><code>74969f61</code></td></tr>
+    <tr><td><code>20261217_0417_KEY-741984_queueReadCheap</code></td><td>#1303</td><td><code>f70be4c4</code></td></tr>
+    <tr><td><code>20261217_0455_KEY-741984_staleCommentSweep</code></td><td>#1302</td><td><code>e7b325a3</code></td></tr>
+    <tr><td><code>20261217_0459_KEY-741984_orphanContainerFold</code></td><td>#1304</td><td><code>73c64a3b</code></td></tr>
+    <tr><td><code>20261217_0954_KEY-741984_deliverablesOpen</code></td><td>#1307</td><td><code>15266368</code></td></tr>
+    <tr><td><code>20261217_1035_KEY-741984_leakedTestPanelReap</code></td><td>#1305</td><td><code>d8eaf402</code></td></tr>
+    <tr><td><code>20261217_1724_KEY-741984_moduleArgv6</code></td><td>#1319</td><td><code>ab0c858c</code></td></tr>
+    <tr><td><code>20261217_2110_KEY-741984_reattachLiveness</code></td><td>#1328</td><td><code>3f84c3cc</code></td></tr>
+    <tr><td><code>20261217_2158_KEY-741984_turnoverRef</code></td><td>#1333</td><td><code>78473b2b</code></td></tr>
+    <tr><td><code>chore/changelog-on-main-2.27.1</code></td><td>#1259</td><td><code>05dab516</code></td></tr>
+    <tr><td><code>docs/clarify-report-landed</code></td><td>#1205</td><td><code>cbc791f8</code></td></tr>
+    <tr><td><code>fix/cached-boot-floor-rescan</code></td><td>#1282</td><td><code>bda4a76d</code></td></tr>
+    <tr><td><code>fix/panel-respawn-exit-diagnostics</code></td><td>#1194</td><td><code>f8ef8de4</code></td></tr>
+    <tr><td><code>wtgui/spawnCorpus-92bc48</code></td><td>#1190</td><td><code>f152be21</code></td></tr>
+    <tr><td><code>wtgui/spawnRefusals-522938</code></td><td>#1191</td><td><code>90824d23</code></td></tr>
+    <tr><td><code>wtgui/spawnRepro-117bf5</code></td><td>#1192</td><td><code>daac6879</code></td></tr>
+  </tbody>
+</table>
+
+<h3>The 5 name matches that are NOT proved</h3>
+<table>
+  <thead><tr><th>Branch</th><th>PR</th><th>Local tip</th><th>The PR's merged head</th></tr></thead>
+  <tbody>
+    <tr><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>#937</td><td><code>2c391711</code></td><td><code>f9ab2921</code></td></tr>
+    <tr><td><code>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code></td><td>#1047</td><td><code>74d5ff1f</code></td><td><code>42b85448</code></td></tr>
+    <tr><td><code>20261130_2040_worktreeLayerTests</code></td><td>#1052</td><td><code>ed7ae4b4</code></td><td><code>9d51f30e</code></td></tr>
+    <tr><td><code>20261201_2001_reviewKindDone</code></td><td>#1059</td><td><code>ccd96fab</code></td><td><code>76460451</code></td></tr>
+    <tr><td><code>wtgui/two-fixes-to-the-collision-card-in-this-6093c5</code></td><td>#816</td><td><code>1f4d902a</code></td><td><code>2a3f2bfe</code></td></tr>
+  </tbody>
+</table>
+<p class="small">Each of the five is a turnover branch that kept taking merges after the pull request that first landed it, so
+the name still matches and the tip no longer does. A name-only rule would have deleted five refs holding commits the record
+never proved; requiring the tip is what makes the proof about the branch's work rather than about a string.</p>
+
+<h2>What was run, and what was not</h2>
+<ul>
+  <li><code>npm run test:changed</code> - 8 test files naming or importing the diff, 103 tests, 0 failed, 277 s.</li>
+  <li><code>npm run verify:row-chips</code> - the project gate's verify surface: 163 checks, 0 failed.</li>
+  <li><b>Not run: <code>npm run test:full</code>.</b> The row asked for the suites this change touches, and the project gate
+  runs the full suite only for a turnover landing (a child merging into its container). This container lands alone, with no
+  child tree merged into it.</li>
+</ul>
+
+<h2>Limits of this proof</h2>
+<ul>
+  <li>A merged PR whose changes main later REVERTS still reads landed: the record is GitHub's merge, not main's current
+  content.</li>
+  <li>A branch deleted and recreated at the SAME commit as a merged PR's head is indistinguishable from the original by this
+  record, and the proof would classify it landed. The same commit is the same work, so the ref loses nothing main's record
+  already accounts for.</li>
+  <li>The read covers the project's own repository only. Every merged pull request here (1,302 of 1,302) has a same-repo head;
+  a fork PR would carry the fork's branch name, and this proof does not consult it.</li>
+  <li>The count above is the repository at 23:05 EST. Other rows were landing branches while this report was written (the
+  branch total moved from 134 to 112 in the same hour), so a later read of main is a new measurement, not a contradiction.</li>
+</ul>
+
+<p class="small" style="margin-top:24px">Report written by the panel's row 1224 work, under <code>docs/reports/</code>, and
+frozen at the landing named above.</p>
+
+</main>
+</body>
+</html>

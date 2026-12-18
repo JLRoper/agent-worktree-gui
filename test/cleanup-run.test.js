@@ -83,6 +83,53 @@ test("a remove row with no proof loses its branch: the tree goes, the ref stays,
   assert.equal(out.counts.failed, 1);
 });
 
+test("a pr-proved remove row deletes the ref with a compare-and-set, and the log cites the PR number", async () => {
+  const { base, repo } = branchRepo();
+  try {
+    const head = git(repo, "rev-parse", "wtgui/holder").trim();
+    const log = [];
+    const plan = {
+      main: "main",
+      rows: [
+        row({
+          path: "/r/.worktrees/holder",
+          branch: "wtgui/holder",
+          head,
+          verdict: "remove",
+          call: "drop",
+          proof: { kind: "pr", pr: 1297, detail: "wtgui/holder is the head of merged pull request #1297" },
+        }),
+      ],
+    };
+    const out = await applyCleanup({
+      project: { name: "demo", path: repo },
+      plan,
+      removeTree: async () => ({ ok: true }),
+      onLog: (line) => log.push(line),
+    });
+    // The branch is NOT an ancestor of main (the squash shape), so `git branch -d` would refuse it: the delete is the
+    // compare-and-set the proof pins to the tip the merged PR named.
+    assert.equal(out.rows[0].result.ok, true, out.rows[0].result.why);
+    assert.match(out.rows[0].result.why, /wtgui\/holder deleted \(pr\)/);
+    assert.equal(ran(repo, "rev-parse", "--verify", "refs/heads/wtgui/holder"), false, "the ref is gone");
+    assert.match(log.join("\n"), /merged pull request #1297/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("a pr-proved row whose tip was never read refuses the branch and says why", async () => {
+  const plan = {
+    main: "main",
+    rows: [row({ head: null, verdict: "remove", call: "drop", proof: { kind: "pr", pr: 1297, detail: "a merged PR named it" } })],
+  };
+  const out = await applyCleanup({ project: { name: "demo", path: "/r/not-a-checkout" }, plan, removeTree: async () => ({ ok: true }) });
+  assert.equal(out.rows[0].result.ok, false);
+  assert.equal(out.rows[0].result.branchDeleted, false);
+  assert.match(out.rows[0].result.why, /never read/);
+  assert.match(out.rows[0].result.why, /pr proof/);
+});
+
 test("an apply without the remover, or without a plan, refuses instead of half-running", async () => {
   assert.equal((await applyCleanup({ project: PROJECT, plan: null })).ok, false);
   const noRemover = await applyCleanup({ project: PROJECT, plan: { main: "main", rows: [] } });
