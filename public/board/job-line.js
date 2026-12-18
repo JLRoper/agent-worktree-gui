@@ -595,6 +595,16 @@ function endGatewayWait(turn, { block = null, now = Date.now() } = {}) {
 // ---- end a block ends the wait -------------------------------------------------------------------------------
 
 function appendJobLine(evt) {
+  // A FRAME THAT STARTS THE TURN'S STREAM AGAIN AT LINE 0 (public/board/console-stream.js consoleStreamRestart):
+  // the panel re-read the run from its first event, so the page lets go of what it drew for that turn before it draws
+  // the replayed lines. Without this the replay landed under the transcript already on screen - the reader's 00:36
+  // double, and the same shape a boot leaves when it adopts a run it lost the stream to.
+  if (consoleStreamRestart(evt)) {
+    resetJobStream(evt.id);
+    // A restart frame is the panel's word that the stream begins again; it is a control frame and carries no line of
+    // its own. (A frame that does carry one is reset and then drawn like any other line.)
+    if (!evt.line || !Object.keys(evt.line).length) return;
+  }
   // The run's live numbers ride the line they belong to: a jobline frame carries them (lib/jobs.js emitLine),
   // so the pulse's age advances with the output instead of needing a summary frame per token.
   if (evt.live) {
@@ -647,6 +657,24 @@ function appendJobLine(evt) {
 // forgotten the tail of.
 const JOB_LINES_PER_TURN = 600;
 
+// A turn's stream starts again at line 0: the buffer this page built from the wire goes, and every console of that
+// turn is emptied, so the lines the replay delivers are the ONLY copy. The panel resets its own record on the same
+// act (lib/jobs.js `resetRunStream`); this is the page's half. Rows are removed, never hidden.
+function resetJobStream(id) {
+  const turn = String(id || "");
+  if (!turn) return 0;
+  state.jobLines.set(turn, []);
+  if (!state.jobLineVersion) state.jobLineVersion = new Map();
+  state.jobLineVersion.set(turn, (state.jobLineVersion.get(turn) || 0) + 1);
+  if (state.thinkCache && typeof state.thinkCache.delete === "function") state.thinkCache.delete(turn);
+  let cleared = 0;
+  for (const out of placedNodes("pre.job-out")) {
+    if (out.dataset.out !== turn && out.dataset.out !== `${turn}@pin`) continue;
+    if (resetTurnStream(out)) cleared += 1;
+  }
+  return cleared;
+}
+
 function recordJobLine(evt) {
   const line = evt.line || {};
   let buf = state.jobLines.get(evt.id);
@@ -671,13 +699,17 @@ function recordJobLine(evt) {
   const owned = (l) => base != null && (String(l.lid ?? "") === base || String(l.lid ?? "").startsWith(`${base}.`));
   const at = base == null ? -1 : buf.findIndex(owned);
   const segs = consoleMdIsProse(line.kind) ? consoleMdPhysicalLines([line]) : null;
-  if (segs && (segs.length > 1 || (line.mode === "set" && at >= 0))) {
+  if (segs && (segs.length > 1 || at >= 0)) {
     if (at >= 0) {
       let n = 0;
       while (at + n < buf.length && owned(buf[at + n])) n += 1;
       buf.splice(at, n, ...segs);
     } else buf.push(...segs);
-  } else if (line.mode === "set" && at >= 0) {
+  } else if (at >= 0) {
+    // THE SAME LINE ID IS THE SAME LINE. A line this buffer already holds - the same paragraph still growing, or the
+    // whole line handed over a second time by a replay - is REPLACED where it stands, never pushed again. Appending
+    // it is the second copy the next repaint would draw from this very buffer (console-stream.js consoleRowKey says
+    // which key a row is drawn under; this is the record's half of the same rule).
     buf[at] = { ...buf[at], ...line };
   } else buf.push(line);
   if (buf.length > JOB_LINES_PER_TURN) buf.splice(0, buf.length - JOB_LINES_PER_TURN);
@@ -718,6 +750,9 @@ function drawJobLine(evt) {
   // The words of a growing paragraph that may be drawn now: the stream holds the tail and releases it on its own
   // clock, so the console fills in a word or two at a time instead of a coalesced phrase at a time.
   const shownText = line.kind === "text" ? typedText(line, evt.id) : line.text;
+  // THE KEY THIS LINE IS DRAWN UNDER (public/board/console-stream.js consoleRowKey): the turn plus the line's id, or
+  // its stamp and kind when it carries no id. One key per line, the same key on every pane that draws it.
+  const key = consoleRowKey(evt.id, line);
   // Whether this turn is drawn as ONE stream. Only that console sets a piece apart from the piece above it: the
   // condensed layout keeps its own margins, which is the layout it already had. There is one console now, so
   // every turn is drawn as that stream.
@@ -746,7 +781,7 @@ function drawJobLine(evt) {
     // A thought is a row of the stream. The same lid on a later frame is the SAME row grown (or its mark
     // stopping), so the node, its open state and the reader's place in it all survive the words arriving.
     if (line.kind === "think") {
-      const existing = line.lid ? lidRows(out, line.lid)[0] || null : null;
+      const existing = drawnRowForKey(out, line, key);
       if (existing) {
         patchThinkRow(existing, line);
       } else {
@@ -792,6 +827,15 @@ function drawJobLine(evt) {
           );
     const openGroup = isTool && tail && tail.classList.contains("tgrp") && joins ? tail : null;
     if (isTool) {
+      // A call or result this console already drew (a replay, a resend of everything so far) is the SAME ROW in the
+      // same burst. The burst is not rebuilt with a second copy of it: the row is there, its words are the line's
+      // words, and a tool row does not grow the way prose does.
+      if (drawnRowForKey(out, line, key)) {
+        grew(out);
+        if (stick && !globalThis.consoleHeld?.(out)) stickSoon(out);
+        out._drawnVer = (state.jobLineVersion && state.jobLineVersion.get(evt.id)) || 0;
+        continue;
+      }
       // A call ends the prose: the next sentence starts its own block rather than being appended to a paragraph
       // that sits above a tool row.
       out._md = null;
@@ -844,8 +888,12 @@ function drawJobLine(evt) {
       // text, never append a rendered row beside it.
       paintRawConsole(out);
     } else {
-      const existing = line.lid ? lidRows(out, line.lid)[0] || null : null;
-      if (line.mode === "set" && existing) {
+      // THE SAME KEY IS THE SAME ROW. A line can be handed over more than once (a replay, a reconnect that resends
+      // the run, a gateway that repeats everything so far instead of a delta). The row it already drew is found by
+      // its key and REPLACED in place, whatever mode the frame claims - appending it again is the whole answer drawn
+      // twice, and a second copy hidden with CSS is not a fix. Only a key that is not on screen starts a row.
+      const existing = drawnRowForKey(out, line, key);
+      if (existing) {
         // One rule for both writers: append what the row is missing when it can, reparse it only when it must.
         drawRowText(existing, shownText);
         existing.dataset.ltext = String(line.text ?? "");
@@ -858,7 +906,7 @@ function drawJobLine(evt) {
       } else if (consoleMdIsProse(line.kind)) {
         // The agent's own words join the block already open (a paragraph, a list, a fence) or start the next one.
         // Appending one row is the whole cost of a streamed line: nothing above it is repainted.
-        indexSubtree(out, appendProseLine(out, line, streaming, shownText));
+        indexSubtree(out, appendProseLine(out, line, streaming, shownText, key));
       } else {
         out._md = null;
         const waiting = line.wait === "gateway";
@@ -868,6 +916,8 @@ function drawJobLine(evt) {
         // console's first piece. Only the 🌊 console draws that — this is the layout the condensed one already had.
         if (streaming && out.lastElementChild) div.classList.add("jl-sep");
         if (line.lid) div.dataset.lid = line.lid;
+        // The row's key, so a second delivery of this line finds it (see consoleRowKey).
+        if (key) div.dataset.lkey = key;
         // The line's own text travels with it, the same way a rendered line carries it: a rebuild reads lines
         // back out of the DOM, and this one must read as what was said rather than as what was drawn.
         div.dataset.ltext = String(line.text ?? "");

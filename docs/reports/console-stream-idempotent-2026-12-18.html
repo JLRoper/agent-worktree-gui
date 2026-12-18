@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The console stream is keyed - queue row 1208</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 40px 48px 80px; background: #0d1117; color: #d7dde5;
+    font: 15px/1.62 "Segoe UI", system-ui, -apple-system, sans-serif; max-width: 1080px; }
+  h1 { font-size: 26px; margin: 0 0 4px; color: #f0f4f8; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #f0f4f8; border-bottom: 1px solid #21262d; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: #e6edf3; }
+  p, li { margin: 8px 0; }
+  .sub { color: #8b98a8; font-size: 13.5px; margin-bottom: 26px; }
+  code, pre { font-family: "Cascadia Code", Consolas, monospace; font-size: 12.8px; }
+  code { background: #161b22; border: 1px solid #21262d; border-radius: 4px; padding: 1px 5px; color: #c9d1d9; }
+  pre { background: #10151c; border: 1px solid #21262d; border-left: 3px solid #2f81f7; border-radius: 6px;
+    padding: 12px 14px; overflow-x: auto; color: #c9d1d9; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #21262d; vertical-align: top; }
+  th { color: #8b98a8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .ok { color: #3fb950; font-weight: 600; }
+  .bad { color: #f85149; font-weight: 600; }
+  .pill { display: inline-block; border: 1px solid #30363d; border-radius: 999px; padding: 1px 9px;
+    font-size: 12px; color: #8b98a8; margin-right: 6px; }
+  .note { background: #161b22; border: 1px solid #21262d; border-left: 3px solid #d29922; border-radius: 6px;
+    padding: 12px 14px; margin: 14px 0; }
+  a { color: #58a6ff; }
+</style>
+</head>
+<body>
+
+<h1>The turn console stream is keyed</h1>
+<div class="sub">Queue row 1208 &middot; the answer drawn twice inside one card &middot; measured against <code>main</code> at 9be6a427 (v3.6.0), 2026-12-18</div>
+
+<p><span class="pill">fixed 3.6.1</span><span class="pill">15 unit tests</span><span class="pill">11/11 browser checks</span><span class="pill">2/11 on the base</span></p>
+
+<h2>What the reader saw, and what the store says</h2>
+<p>The reader's screenshot (00:36:40Z) shows one assistant card whose body is printed <b>twice</b>: the same TL;DR
+paragraphs, the same bullet list, and the same panel command card (<code>Prompt: 3.6.0 landed (PR #1321 ...)</code>)
+repeated underneath. The panel's wait row <code>an event from the gateway arrived after 26s</code> sits below, and the
+next turn is already running.</p>
+
+<p>That line is <b>not</b> the cause. It belongs to the running turn's wait row and only says the gateway was quiet for
+26 seconds. The duplicate is in the record, and the record names the delivery:</p>
+
+<table>
+  <tr><th>job</th><th>what the store held</th><th>what pushed the second copy</th></tr>
+  <tr>
+    <td><code>efc02de0</code><br><span class="sub">panel-assistant-3<br>00:33:18Z, 41 s</span></td>
+    <td>its 1,907-character answer as <b>two <code>text</code> lines</b> with identical words (lids 2487919 and
+      2487921), a panel <code>result</code> line between them reading
+      <code>run completed in the gateway &middot; this panel lost the stream at a restart and last saw it at 7:34:06 PM</code></td>
+    <td><code>adoptRun</code>: the boot adopted a run the panel had lost the stream to, then pushed
+      <code>run.output</code> over the transcript that had already streamed it (<code>lib/jobs.js</code>)</td>
+  </tr>
+  <tr>
+    <td><code>cecdeb7e</code><br><span class="sub">panel-assistant-3<br>00:34:46Z, 48 s</span></td>
+    <td>its <code>result</code> row twice, identical (<code>run completed &middot; tokens 1266463 ...</code>, lids
+      2488093 and 2488094)</td>
+    <td><code>applyRunAnswer</code>: two observers of one terminal run each pushed the ending before
+      <code>settle()</code> noticed there was nothing left to do</td>
+  </tr>
+</table>
+
+<p>Both are the same shape from opposite ends: the console was <b>append-only</b> (three
+<code>insertAdjacentHTML("beforeend", ...)</code> sites in <code>public/board/console-stream.js</code>), so any second
+delivery of a line drew a second row, and the record itself had already grown the copy.</p>
+
+<h2>What changed</h2>
+
+<h3>1. Every row carries a key, and a key already drawn is replaced in place</h3>
+<p>A row's key is the turn plus the line's own id (<code>consoleRowKey</code>,
+<code>public/board/console-stream.js:1608</code>), or its stamp and kind for a line that has no id. The key rides the
+markup as <code>data-lkey</code> (<code>public/core/console-markdown.js:467</code>), and a repaint stamps it on every row
+it rebuilds (<code>public/board/console-rows.js</code>, <code>syncStreamConsole</code>). The draw path asks
+<code>drawnRowForKey</code> before it appends anything and <b>replaces</b> the row it finds, whatever mode the frame
+claims: the old rule only did that for <code>mode: "set"</code>, so a line re-delivered as <code>new</code> was
+appended (<code>public/board/job-line.js:891</code>). The page's own buffer replaced it too
+(<code>recordJobLine</code>, <code>public/board/job-line.js</code>), so a later repaint cannot draw the duplicate the
+append would have left behind.</p>
+
+<h3>2. A replay that restarts at line 0 resets that turn's stream</h3>
+<p><code>resetRunStream</code> (<code>lib/jobs.js:5203</code>) drops the lines the run's own stream had delivered
+(<code>src: "run"</code>), keeps the panel's own account of the turn (what it posted, what it measured, how the run
+ended) and emits the frame with <code>restart: true</code>. The page answers with
+<code>resetJobStream</code> / <code>resetTurnStream</code> (<code>public/board/job-line.js:663</code>,
+<code>public/board/console-rows.js:920</code>): the rows are <b>removed</b>, never hidden with CSS. A re-subscribe with
+no resume cursor over a transcript the panel already holds is exactly that case (<code>lib/jobs.js:5256</code>), and an
+event at or below the panel's own sequence cursor is counted and dropped instead of re-printed
+(<code>lib/jobs.js:5499</code>).</p>
+
+<h3>3. The missing-output salvage appends nothing the record already carries</h3>
+<p>Both salvage paths (<code>recordTerminalAnswer</code> at the settle, <code>adoptRun</code> at a boot) now go through
+one method, <code>recordRunAnswer</code> (<code>lib/jobs.js:5924</code>), which compares the run's output with the
+record first. The comparison is on words, whitespace-normalised, per line and joined, because the gateway's
+<code>already_streamed</code> hint is absent exactly when it matters and a line's id is minted per push
+(<code>answerInLines</code>, <code>lib/jobs/console-lines.js:221</code>). What it decided is written down either way as
+<code>j.answerSalvage</code> <code>{at, why, chars, appended, how, lid|matchedLid}</code>, persisted and on the card's
+own summary, so "the answer arrived twice and the second copy was refused" is a fact the next reader can see rather
+than infer.</p>
+
+<h2>Evidence</h2>
+
+<h3>The browser gate, on this tree and on the base</h3>
+<p><code>tools/verify-console-idempotent.mjs</code> boots a sandbox panel serving this checkout's <code>public/**</code>,
+seeds one finished turn, and feeds the shipped <code>appendJobLine</code> the deliveries the panel really produces.
+<code>PANEL_ROOT</code> points the same assertions at a <code>git archive</code> of <code>origin/main</code>.</p>
+
+<pre>base 9be6a427 (v3.6.0, no fix)                     this tree (v3.6.1)
+FAIL a line delivered twice is ONE row - 2 rows   PASS ... ONE row
+FAIL its words are drawn once - 2 copies          PASS ... 1 copy
+FAIL the row carries its key                      PASS turn#lid
+FAIL the record holds the line once - 2 buffered  PASS 1 buffered
+FAIL a restart at line 0 empties the turn
+     - 9 rows left                                PASS 0 rows left
+FAIL a replayed line twice is ONE row - [2,2]     PASS [1,1]
+FAIL the record holds two lines - 4 buffered      PASS 2 buffered
+FAIL every row carries a key - 13 of 13 unkeyed   PASS 0 of 2 unkeyed
+   2/11 checks                                        11/11 checks</pre>
+
+<h3>The unit tests</h3>
+<p><code>node --test test/console-stream-idempotent.test.js</code> answers 15 pass / 0 fail. The three shapes the row
+names are pinned on the shipped functions: the key and the keyed lookup, the drawn-row replacement in every mode (with
+the old <code>mode === "set"</code> rule asserted GONE), the record's replace-in-place, the reset that keeps the panel's
+lines, the already-taken event, the salvage over a complete answer (no append, <code>appended: false</code>, the matched
+lid named), and the salvage of an answer the record never had (one line, <code>src: "salvage"</code>).</p>
+
+<h2>What this does not fix</h2>
+<ul>
+  <li><code>tools/verify-console-render.mjs</code> is red at its <b>first</b> check on this base for an unrelated reason:
+    the seeded card draws in a zero-height box (<code>getBoundingClientRect</code> 0x0), so its
+    <code>waitForSelector</code> (visible by default) times out. Measured with the changes stashed, so it predates this
+    row. It is reported here rather than repaired in this landing.</li>
+  <li>The <b>dimmer</b> first copy the reader described is a rendering shade, not a second node measured here: both
+    copies in the store are byte-identical, and the gate counts rows and words rather than colour.</li>
+</ul>
+
+<h2>Where to look</h2>
+<table>
+  <tr><th>file</th><th>what it holds now</th></tr>
+  <tr><td><code>public/board/console-stream.js:1608</code></td><td><code>consoleRowKey</code>, <code>consoleStreamRestart</code>, <code>drawnRowForKey</code></td></tr>
+  <tr><td><code>public/board/job-line.js:663</code></td><td><code>resetJobStream</code>, the restart frame, the keyed draw and the keyed record</td></tr>
+  <tr><td><code>public/board/console-rows.js:920</code></td><td><code>resetTurnStream</code>, and the key stamped on every rebuilt row</td></tr>
+  <tr><td><code>public/core/console-markdown.js:467</code></td><td><code>data-lkey</code> on a prose row</td></tr>
+  <tr><td><code>lib/jobs.js:5188</code></td><td><code>runLines</code>, <code>resetRunStream</code>, the subscribe reset, the sequence guard</td></tr>
+  <tr><td><code>lib/jobs.js:5924</code></td><td><code>recordRunAnswer</code> (the one salvage), and <code>adoptRun</code> through it</td></tr>
+  <tr><td><code>lib/jobs/console-lines.js:221</code></td><td><code>answerInLines</code></td></tr>
+  <tr><td><code>test/console-stream-idempotent.test.js</code></td><td>the three shapes, 15 tests</td></tr>
+  <tr><td><code>tools/verify-console-idempotent.mjs</code></td><td>the same shapes in a real browser, with the base as the control</td></tr>
+</table>
+
+</body>
+</html>
