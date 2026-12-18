@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.19.11 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.19.12 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1184 releases from v0.1.0 (2026-10-20) to v3.19.11 (2026-12-18), 4084 commits between the tags. Every release is anchored by an
+1185 releases from v0.1.0 (2026-10-20) to v3.19.12 (2026-12-18), 4087 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.19.12 — 2026-12-18 · 3 commits
+
+[`4472798`](https://github.com/JLRoper/agent-worktree-gui/commit/447279880f32a54274fee88d9810619eefdd8196) · [compare v3.19.11...v3.19.12](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.11...v3.19.12)
+
+### Fixed
+
+- fix(test): verify:row-chips waits on the classification, then asks for the read (row 1264) (#1365) ([`4472798`](https://github.com/JLRoper/agent-worktree-gui/commit/447279880f32a54274fee88d9810619eefdd8196))
+
+### Docs & tests
+
+- docs(report): the reproduction command names no machine folder (row 1266) ([`a7991c7`](https://github.com/JLRoper/agent-worktree-gui/commit/a7991c7aa0358ca427319adc24b43ca54c8fb405))
+- docs: render the changelog - 1184 releases ([`07fc937`](https://github.com/JLRoper/agent-worktree-gui/commit/07fc93734dd405765758af93f568db20486b8742))
 
 ## v3.19.11 — 2026-12-18 · 5 commits
 
