@@ -766,6 +766,12 @@ test("a rebase GitHub refuses falls back to squash and admin, and proves the squ
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
 
+    // The merge commit the stand-in host recorded, read AFTER the landing because the PR only merges during it. The
+    // tool prints the short sha after "at" and the FULL oid inside "(merge commit ...)", so the answer is pinned to
+    // the oid the host wrote rather than to a width it never prints: this assertion used to expect 7 hex characters
+    // inside the parens and was red on a tool that was right.
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+
     // The rebase was tried first, was refused, and the squash was asked for with the admin bypass too.
     assert.deepEqual(
       box.calls().filter((l) => l.startsWith("pr merge")),
@@ -774,7 +780,7 @@ test("a rebase GitHub refuses falls back to squash and admin, and proves the squ
     );
     assert.match(text, /GitHub refused the rebase merge - GraphQL: This branch can't be rebased because it has merge commits/);
     assert.match(text, /falling back to --squash --admin/);
-    assert.match(text, /land-pr: merged - PR #7 is MERGED at [0-9a-f]{7} \(merge commit [0-9a-f]{7}\) via squash/);
+    assert.match(text, new RegExp(`land-pr: merged - PR #7 is MERGED at ${merged.slice(0, 7)} \\(merge commit ${merged}\\) via squash`));
     assert.match(text, /the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/);
     assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
     assert.match(text, /changelog --check reads current - 2 releases/);
@@ -782,7 +788,6 @@ test("a rebase GitHub refuses falls back to squash and admin, and proves the squ
     // main carries ONE squash commit with no second parent, and its tree is the branch's. Compare that commit, not
     // HEAD: the render adds one CHANGELOG.md commit on top of it.
     const head = git(box.work, ["rev-parse", "HEAD"]);
-    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), head);
     assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), branchTree);
     assert.equal(git(box.work, ["rev-list", "--parents", "-n1", merged]).split(" ").length, 2, "one parent, so a squash not a merge");
@@ -868,13 +873,16 @@ test("--squash lands the PR as one squash commit, with the admin bypass, and nev
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
 
+    // Same pin as the fallback case above, read after the landing: the answer names the short sha and then the full
+    // merge commit, which is what the host recorded, so the assertion reads that oid instead of assuming a width.
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+
     assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), ["pr merge 7 --squash --admin"], text);
-    assert.match(text, /land-pr: merged - PR #7 is MERGED at [0-9a-f]{7} \(merge commit [0-9a-f]{7}\) via squash/);
+    assert.match(text, new RegExp(`land-pr: merged - PR #7 is MERGED at ${merged.slice(0, 7)} \\(merge commit ${merged}\\) via squash`));
     assert.match(text, /the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/);
     assert.match(text, /changelog --check reads current - 2 releases/);
     assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
 
-    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
     assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), branchTree, "the squash carried the branch whole");
     assert.equal(git(box.work, ["rev-list", "--parents", "-n1", merged]).split(" ").length, 2, "one parent, so a squash not a merge");
     assert.notEqual(git(box.work, ["rev-parse", "HEAD"]), before, "the primary checkout moved to the landed tip");
@@ -1010,6 +1018,36 @@ test("a stranded release tag is refused before the merge, naming the tag, the co
     assert.equal(check.status, 1, checkText);
     assert.match(checkText, /land-pr: refused - the release tag v1\.1\.0 names/);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
+  } finally {
+    box.done();
+  }
+});
+
+// The same refusal on the SQUASH route, which no case above drives. The read happens before the merge and does not
+// depend on the method, and on this route it has to be right: a squash commit carries the branch's TREE and never
+// the branch's commit, so the one tag this landing may move (the branch's own anchor) and the one it must refuse
+// look alike from the base afterwards. Nothing is skipped here: the run names the tag, the commit and the branch,
+// sends no merge at all, and leaves the base and the branch where they were.
+test("a stranded release tag is refused before a --squash merge too, and the squash is never asked for", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { strandedTag: true });
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const branchBefore = git(box.linked, ["rev-parse", "HEAD"]);
+    const stranded = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.notEqual(stranded, branchBefore, "the fixture starts as the defect: the tag names a commit the branch does not carry");
+
+    const r = await box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+
+    assert.match(text, new RegExp(`land-pr: refused - the release tag v1\\.1\\.0 names ${stranded.slice(0, 10)}`));
+    assert.match(text, /a commit origin\/main never carried and feature does not carry it/);
+    assert.match(text, /Nothing was merged\.$/m);
+
+    // The squash was never asked for, and neither the base nor the branch moved.
+    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), []);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
+    assert.equal(git(box.linked, ["rev-parse", "HEAD"]), branchBefore);
   } finally {
     box.done();
   }
