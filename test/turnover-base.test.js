@@ -202,11 +202,11 @@ test("a cut on the option asks the reader when nothing qualifies, and cuts nothi
   assert.equal(made.parentName, VALID);
   assert.equal(made.turnover?.name, VALID, "the record says the parent is a turnover branch");
 
-  // The store arms the same debounced write here (lib/jobs/persist.js:87), and stopped for the same reason as the
-  // gateway test below: a live timer at the end of a file is a handle the runner has to wait out or kill. This test
-  // creates no job, but `load()` still arms the first persist, so the timer exists to be stopped.
-  clearTimeout(jobs.persistTimer);
-  jobs.persistTimer = null;
+  // THE STORE OWNS ITS OWN ENDING NOW (queue row 1259). What used to be a `clearTimeout(jobs.persistTimer)` here was a
+  // test reaching into the debounce to stop a live handle; the store's close is the supported door and it does the
+  // same work with a record: the timer is unref'd, so it never held this process open, and the close writes whatever
+  // it was holding before it stops arming. Nothing here needs that write, so this is a teardown and not a wait.
+  jobs.close("test teardown");
 });
 
 // ---- the brief ---------------------------------------------------------------------------------------------------
@@ -268,12 +268,10 @@ test("a run cut on the option receives the rule in its brief", async (t) => {
     onLog: () => {},
   });
   t.after(async () => {
-    // THE STORE'S DEBOUNCED WRITE IS A LIVE HANDLE AT THE END OF THIS FILE. lib/jobs/persist.js:87 arms a 700 ms
-    // timer on the first persist and nothing unrefs it, so a test that leaves it armed ends its process with a
-    // timer and a queued write still pending - exactly the handle a forced exit races (row 1255). Nothing here
-    // needs that write: the store is a temp path this test throws away, so it is stopped rather than waited out.
-    clearTimeout(jobs.persistTimer);
-    jobs.persistTimer = null;
+    // THE STORE'S OWN CLOSE, NOT A REACH INTO ITS TIMER (queue row 1259). The debounce is unref'd, so an armed write
+    // does not hold this file's process open, and the close is what stops it arming again after the sandbox goes.
+    // Nothing here needs the write: the store is a temp path this test throws away, so the close is a teardown.
+    jobs.close("test teardown");
     for (const j of jobs.jobs.values()) {
       j.ctrl?.abort();
       for (const timer of [j.timer, j.poller, j.textTimer, j.statsTimer]) {

@@ -377,6 +377,26 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
     home: path.join(dir, "hermes"),
     log: () => out.join(""),
     pid: child.pid,
+    // THE PANEL'S OWN DOOR OUT, for a test that must stop it on purpose rather than kill it (queue row 1259).
+    // PANEL_PARENT_WATCH_STDIN=1 (set above) makes a closed stdin call `shutdown(0)`, which is the same function
+    // SIGINT and SIGTERM call; `child.kill()` is not that door, because on Windows it is TerminateProcess and the
+    // panel runs no handler at all.
+    stdin: child.stdin,
+    // Resolve when this child has exited, or with null after `ms`. The exit record the kit already keeps is the
+    // source, so a panel stopped by its own shutdown and one that died both answer the same shape.
+    async waitExit(ms = 10_000) {
+      if (exited) return exited;
+      return new Promise((done) => {
+        // The timer is NOT unref'd: this is a bounded wait, and the caller is asking to be held until the child ends.
+        // `boot()` unrefs the child and its pipes, so an unref'd timer would let the waiter's own loop drain and the
+        // promise would never settle (it did on the first draft of this helper).
+        const timer = setTimeout(() => done(null), ms);
+        child.once("exit", (code, signal) => {
+          clearTimeout(timer);
+          done({ code, signal });
+        });
+      });
+    },
     // Let this child stop holding the process open: the process handle and its three pipes are what keep a test
     // worker's event loop non-empty after its tests answer. `boot()` calls this, because a test file must never be
     // parked by a panel it forgot; a harness calls stop() itself and never needs it.
