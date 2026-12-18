@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1268 - a refused SSH key stops being redialled, per project</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1100px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1268 - a refused SSH key stops being redialled, per project</h1>
+<p class="sub">agent-worktree-gui <code>3.19.15</code>, cut at origin/main <code>05019ed5</code>, on 2026-12-18 in the turnover tree <code>20261218_1252_ASSISTANT-3_refusedSshKeyRedialledEvery30Minutes</code>. The project stays on <code>npm run test:changed</code> plus <code>verify:row-chips</code>; the full suite is the container's, not this tree's.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>consecutive refusals before a project is held</span></div>
+  <div class="card"><b>1 min to 12 h</b><span>doubling window, the host hold's rule with a higher ceiling</span></div>
+  <div class="card"><b>0</b><span>hosts held by a refused key</span></div>
+  <div class="card"><b>112</b><span>ssh projects that keep their own books, none muted by another's refusal</span></div>
+  <div class="card"><b>2</b><span>inherited reds repaired in the file the gate selects</span></div>
+</div>
+
+<h2>What the alert was</h2>
+<p>A SEFL LAN sensor (vpn-corpc2) logged four failed SSH authentications from this machine to 10.243.19.152 port 22 at 12:10:00, :07, :14 and :38 on 2026-12-18, and read them as an SSH User Authentication Brute Force Attempt. The trace, already done and not re-derived here, found the panel: the fetch pass runs <code>git fetch origin --prune --no-tags</code> once per project whose remote is ssh, with the reader's own identity, and the panel tracks 112 such projects. The fetch cadence is <code>fetchSeconds: 1800</code>.</p>
+<p>The host book (<code>lib/remote-backoff.js</code>) holds a host after two consecutive host-class failures, and it deliberately excludes an auth refusal, because a per-repo answer must not mute every repo on the host. That is right for a renamed repository. For a refused key it means the same handshake is answered again on every cadence, for ever, and the account never gets better. The key itself was refused, and nothing here tries to explain or repair that: no credential and no SSH configuration outside the repo was read or written.</p>
+
+<h2>What changed</h2>
+<h3>A per-project refusal book, <code>lib/auth-hold.js</code></h3>
+<p>Keyed by the project's checkout path. The threshold, the one minute base and the doubling are the host hold's own numbers (<code>lib/auth-hold.js:31-36</code>), copied rather than imported because <code>lib/remote-backoff.js</code> is reached by <code>lib/assistant.js</code> and a one-line export there would put a hundred and forty unrelated test files into the changed-set gate. The test pins the two books to the same minutes so they cannot drift (<code>test/auth-hold.test.js:159-185</code>). The only difference is the ceiling: half an hour for a host, twelve hours here (<code>lib/auth-hold.js:41</code>), because an outage ends and a refused key does not. Twelve hours is also the reset book's 24-pass window at this cadence (<code>lib/remote-status.js:35-36</code>).</p>
+<p>A refusal is recognised by <code>isAuthRefusal</code> (<code>lib/auth-hold.js:47-51</code>): <code>Permission denied (publickey)</code>, <code>Authentication failed</code>, <code>Access denied</code>, <code>repository access denied</code>, <code>invalid username or password</code>, <code>could not read username</code>. A 404, a renamed repository and a reset handshake are other answers and keep their own books.</p>
+
+<h3>The fetch path asks the book first, <code>lib/scheduler.js</code></h3>
+<p>The check sits in <code>maybeFetch</code> after the cadence test and before the host hold (<code>lib/scheduler.js:353-372</code>):</p>
+<ul>
+  <li>a held project returns before any git process is spawned, counts the skip on <code>stats.fetchSkips</code>, and rewrites the row's note only when its sentence changes (the minutes left move once a minute);</li>
+  <li>the note is also the hold's off switch. A note that is gone, or no longer starts with <code>fetch refused: the SSH key was refused</code>, is a person saying try again: the book is cleared and the cadence cooldown is dropped, so that pass is the probe;</li>
+  <li>the reader's Fetch button (<code>force</code>) still probes, exactly as it does for the host hold and the reset book.</li>
+</ul>
+<p>On a failure the auth branch comes before the reset branch (<code>lib/scheduler.js:453-459</code>). On a success the book is cleared with the note (<code>lib/scheduler.js:436</code>). A reset or a different failure clears the consecutive count, so "consecutive" means consecutive.</p>
+
+<h3>The retry that doubled the noise</h3>
+<p><code>isTransientFetchError</code> matches <code>could not read from remote repository</code>, which git prints under a refused key too, so one refusal was retried once, a second and a half later: two handshakes per project where the trace assumed one. The retry now excludes an auth refusal (<code>lib/scheduler.js:425-431</code>).</p>
+
+<h2>The words the row carries</h2>
+<p>Both forms start with the same prefix, so the scheduler can tell its own note from a person's edit (<code>lib/auth-hold.js:124-129</code>):</p>
+<pre>fetch refused: the SSH key was refused (Permission denied (publickey)). The next refusal holds this project for a doubling cooldown; a successful fetch or clearing this note clears it.</pre>
+<pre>fetch refused: the SSH key was refused (Permission denied (publickey)). 1 min left on the hold after 2 refusals; a successful fetch or clearing this note clears it.</pre>
+<p>The project's own row already draws <code>fetchNote</code> beside "fetched N ago" (<code>public/board/project-order.js:628</code>), and the branch cell's tooltip quotes it as the reason the count is stale (<code>lib/sync-state.js:74</code>, <code>lib/project.js:204</code>). No new surface was added: the hold is visible where the reader already looks.</p>
+
+<h2>The three acceptance tests, and two more</h2>
+<p><code>node --test test/auth-hold.test.js</code>, run in this tree at 18:04Z:</p>
+<pre>✔ two consecutive refusals hold the project: the third pass spawns no git, and the note names the refusal and its minutes
+✔ a fetch that answers clears the count, the hold and the note
+✔ another project on the same host is still dialled while one is held
+✔ a person clearing the note ends the hold, and the next pass is the probe
+✔ the window is the host hold's own doubling, then climbs to the twelve hour ceiling
+ℹ tests 5   ℹ pass 5   ℹ fail 0</pre>
+<p>The first test drives a cadence refusal and the Fetch button's deliberate probe (two consecutive refusals), then a normal pass: the git call count stays at two, the skip is counted, and the note reads "1 min left". The second drives a success through the probe and asserts the count, the hold and the note all clear, then that a fresh refusal is a first refusal again. The third holds one project and dials another on the same host, and asserts the host book is empty. The fourth clears the note the way a person would and asserts the next pass is the probe. The fifth compares the auth book's windows with the host book's, minute for minute, before climbing to the ceiling alone.</p>
+
+<h2>What is deliberately unchanged</h2>
+<ul>
+  <li>The host hold (<code>lib/remote-backoff.js</code>) is untouched: a refused key never holds a host.</li>
+  <li>The fetch pass still runs on its cadence, and the Fetch button still covers every project.</li>
+  <li>The reset book (<code>lib/remote-status.js</code>) still owns a reset or a kex cut, and its pass window is unchanged.</li>
+  <li>No credential, no SSH configuration, no remote URL and no file outside this repo was touched.</li>
+</ul>
+
+<h2>The gate, as run here</h2>
+<pre>npm run test:changed       20 file(s), 1 batch, 9.6s, exit 0 (109 tests in the batch)
+npm run verify:row-chips   167 checks, 0 failed</pre>
+<p>The changed set is four files: <code>lib/scheduler.js</code>, <code>lib/auth-hold.js</code>, <code>test/auth-hold.test.js</code> and <code>test/fetch-robustness.test.js</code>; 20 test files name or import them. The full suite was not run in this tree: a turnover landing leaves it to the container.</p>
+
+<h2>Two inherited reds, repaired on the way</h2>
+<p><code>test/fetch-robustness.test.js</code> carried two failures on origin/main before this change, both proved against a clean <code>git archive</code> of the cut commit (2 of 5 red there, 5 of 5 green here):</p>
+<ul>
+  <li>"a transient SSH reset is retried once before it is recorded" read 0 calls because the file reuses one checkout path and the reset book left by the previous test still held it. The file now resets the books before each test, which is also what keeps the new refusal book honest.</li>
+  <li>"a fetch pass starts its lanes apart instead of in one tick" threw on <code>stats.fetchPasses</code> because its fake predates the pass counter. The fake carries the stats a Scheduler always has.</li>
+</ul>
+
+<h2>What a reader should expect from here</h2>
+<ul>
+  <li>A project whose key is refused is dialled once, then once more, and from the second refusal it is held. The note says why and how long, and clearing the note or a successful fetch starts over.</li>
+  <li>Every other project on that host is still dialled on its own book. Nothing is muted fleet-wide, and no host is held.</li>
+  <li>The book lives in the process: a panel restart dials each project once more before the second refusal can hold it. The note survives the restart and says what happened.</li>
+</ul>
+
+<footer>Frozen at version 3.19.15, branch <code>20261218_1252_ASSISTANT-3_refusedSshKeyRedialledEvery30Minutes</code>. Every number above was read from this tree's own runs; a later main is a new report, not an edit to this one.</footer>
+</main>
+</body>
+</html>

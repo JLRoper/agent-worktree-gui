@@ -9,9 +9,20 @@
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 
 import { Scheduler } from "../lib/scheduler.js";
+import { reset as resetRemoteStatus } from "../lib/remote-status.js";
+import { reset as resetAuthHold } from "../lib/auth-hold.js";
+
+// Each test starts from a clean book. The fetch path keeps three module-level books now (the host hold, the reset
+// book and the per-project refusal book, row 1268), and they are keyed by the checkout path: this file reuses one
+// `project` path for every test, so a reset shape left behind by one test used to hold the next one out and read as
+// "the retry never happened" (inherited red on main, repaired here with row 1268).
+beforeEach(() => {
+  resetRemoteStatus();
+  resetAuthHold();
+});
 
 function harness({ fail = true } = {}) {
   const calls = [];
@@ -101,6 +112,9 @@ test("a fetch pass starts its lanes apart instead of in one tick", async () => {
     fetching: false,
     lastFetch: new Map(),
     lastFetchFailed: new Map(),
+    // `fetchPass` counts the pass itself (lib/remote-status.js opens it there), so the fake carries the stats a
+    // Scheduler always has; without them this test threw before it spawned a lane (inherited red on main, row 1268).
+    stats: { fetchPasses: 0, fetchSkips: 0 },
     getProjects: () => [
       { name: "a", path: "a", remote: "origin", tier: "recent" },
       { name: "b", path: "b", remote: "origin", tier: "recent" },
