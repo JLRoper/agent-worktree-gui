@@ -70,6 +70,122 @@ window.WMApp.queueDetail = function queueDetail(deps) {
 
   // ---- the queue sub-tab ------------------------------------------------------------------------
 
+  // ---- the no wave offer: one record per assistant ------------------------------------------------
+  //
+  // A row whose own `waveId` is absent is drawn with a "no wave" chip (queueNoWaveChip), and the chip and the add form
+  // are two doors to the SAME offer: the candidate waves and initiatives for that row's project, ranked server-side
+  // (lib/wave-suggest.js) on the row's project, its files and its title words. The record below is what both fill and
+  // what the block under the pane header draws, so a row just filed and a row whose chip was pressed cannot show two
+  // different lists.
+  //
+  // Nothing here writes. The one attach is the queue's edit door (`data-as-qact="wave"`), pressed by the reader on a
+  // candidate, and the row that files with no wave keeps no wave until that press. Keyed by assistant id, so a
+  // repaint of another pane cannot show one assistant's offer on another's queue.
+  const queueWaveSuggest = new Map(); // assistantId -> { taskId, title, suggest, loading, error }
+
+  // The chip's press: one read (GET /api/assistant/queue/suggest) and the block. A refused read is drawn as its own
+  // sentence rather than as "no wave matches", which is the one answer this must never invent.
+  async function openQueueWaveSuggest(own, taskId) {
+    const id = String(own || "");
+    const task = String(taskId || "");
+    if (!id || !task) return;
+    const prev = queueWaveSuggest.get(id);
+    queueWaveSuggest.set(id, {
+      taskId: task,
+      title: prev && String(prev.taskId) === task ? prev.title : "",
+      suggest: null,
+      loading: true,
+      error: null,
+    });
+    renderAssistantQueue(id);
+    try {
+      const r = await apiFetch(`/api/assistant/queue/suggest?assistantId=${encodeURIComponent(id)}&task=${encodeURIComponent(task)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      queueWaveSuggest.set(id, { taskId: task, title: String(d.title || ""), suggest: d.suggest || null, loading: false, error: null });
+    } catch (err) {
+      queueWaveSuggest.set(id, { taskId: task, title: "", suggest: null, loading: false, error: String((err && err.message) || err) });
+    }
+    renderAssistantQueue(id);
+  }
+
+  // The add door's answer carries the offer already (queue-ops.js `queueMutate`), so a filed row shows it without a
+  // second read. The row is unchanged: this only says what it could join.
+  function showQueueWaveSuggest(own, task, suggest) {
+    const id = String(own || "");
+    if (!id || !suggest) return;
+    queueWaveSuggest.set(id, {
+      taskId: String(task?.id ?? ""),
+      title: String(task?.title || ""),
+      suggest,
+      loading: false,
+      error: null,
+    });
+    renderAssistantQueue(id);
+  }
+
+  function closeQueueWaveSuggest(own) {
+    const id = String(own || "");
+    if (!id) return;
+    if (queueWaveSuggest.delete(id)) renderAssistantQueue(id);
+  }
+
+  // The offer, as the pane draws it under its header: the row it is about, one press per candidate, the attach that
+  // each press makes, and the plain sentence when nothing matched. A wave with no position (a hand-written record)
+  // falls back to its id, never to "W1" - the sequence number is the reader's and this will not invent one.
+  //
+  // `given` is the record to draw when the caller already holds it: the pane passes nothing (the map above is the
+  // answer it just stored) and a test passes the answer it was handed, so the block's markup is driven without a
+  // fetch and without the page around it.
+  function queueWaveSuggestHtml(id, given = null) {
+    const rec = given && typeof given === "object" ? given : queueWaveSuggest.get(id);
+    if (!rec) return "";
+    const tag = `#${esc(String(rec.taskId || ""))}`;
+    const dismiss = `<button type="button" class="as-qquiet" data-as-qact="wave-close" data-as-qown="${esc(id)}" title="close this offer - the row is unchanged and keeps its place in the queue">close</button>`;
+    if (rec.loading) {
+      return `<div class="as-qwave-suggest" data-as-qwsuggest="${tag}" role="status"><b>${tag}</b> <span class="as-qwave-said">reading the candidate waves…</span>${dismiss}</div>`;
+    }
+    if (rec.error) {
+      return `<div class="as-qwave-suggest is-bad" data-as-qwsuggest="${tag}" role="status"><b>${tag}</b> <span class="as-qwave-said">the candidate waves could not be read: ${esc(rec.error)}</span>${dismiss}</div>`;
+    }
+    const s = rec.suggest || {};
+    const waves = Array.isArray(s.waves) ? s.waves : [];
+    const title = String(rec.title || s.task?.title || "").trim();
+    const head = `<b>${tag}${title ? ` ${esc(title)}` : ""}</b> <span class="as-qwave-said">${
+      waves.length
+        ? "no wave yet - these are the open waves ranked on its project, its files and its title. Nothing is applied until you pick one."
+        : `${esc(String(s.said || "no open wave matches this row - it files exactly as it is."))}`
+    }</span>`;
+    if (!waves.length) return `<div class="as-qwave-suggest" data-as-qwsuggest="${tag}" role="status">${head}${dismiss}</div>`;
+    const picks = waves
+      .map((w) => {
+        const at = Number(w.position) > 0 ? `W${Number(w.position)}` : String(w.waveId || "").slice(0, 18);
+        const label = `${at}${w.title ? ` ${w.title}` : ""}`;
+        const inTitle = w.initiativeTitle ? ` · ${w.initiativeTitle}` : "";
+        const why = String(w.why || "").trim();
+        const hint = `attach ${tag} to ${label}${inTitle}${why ? ` (${why})` : ""} - this is a suggestion and this press is the write: nothing has moved yet`;
+        return `<button type="button" class="as-qwave-pick" data-as-qact="wave" data-as-qown="${esc(id)}" data-as-qid="${esc(String(rec.taskId || ""))}" data-as-qwave-id="${esc(String(w.waveId || ""))}" title="${esc(hint)}" aria-label="${esc(hint)}"><span class="as-qwave-label">${esc(label)}</span>${inTitle ? `<span class="as-qwave-init">${esc(inTitle)}</span>` : ""}${why ? `<span class="as-qwave-why">${esc(why)}</span>` : ""}</button>`;
+      })
+      .join("");
+    return `<div class="as-qwave-suggest" data-as-qwsuggest="${tag}" role="group" aria-label="candidate waves for ${tag}">${head}${dismiss}<div class="as-qwave-list">${picks}</div></div>`;
+  }
+
+  // THE NO WAVE CHIP (queue row 1243). Work that has not been put in a plan yet is not a fault: the chip says the
+  // fact and is the link that fixes it, and its title says both. It draws on every OPEN card and never on a done one
+  // (a closed row's membership is history), which is also the population the digest counts. On the full card it is a
+  // BUTTON; the compact card is read-only by construction, so there it is the same chip as a span with the same
+  // title, and a press on it opens the row in its real queue like every other press on that card.
+  function queueNoWaveChip(t, id, press = true) {
+    if (t?.state === "done") return "";
+    if (String(t?.waveId ?? "").trim()) return "";
+    const title =
+      "no wave - no wave names this row, and it is filed exactly as it is. Press to see the candidate waves and initiatives for its project, ranked on the row's project, its files and its title words; nothing is applied until you pick one.";
+    return press
+      ? `<button type="button" class="as-task-init as-task-nowave is-none" data-as-qwave-open="" data-as-qid="${esc(String(t.id))}" data-as-qown="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">no wave</button>`
+      : `<span class="as-task-init as-task-nowave is-none" title="${esc(title)}">no wave</span>`;
+  }
+
+
   // ---- the stopped chip's press: re-attach this assistant, then say what happened --------------------------------
   //
   // A card can read EXITED for a run the gateway never finished settling: the session's admission is still `unknown`,
@@ -328,7 +444,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         <div class="as-task-main">
           <div class="as-task-body">
             ${headHtml("")}
-            <div class="as-task-facts">${agent}${when}</div>
+            <div class="as-task-facts">${agent}${when}${queueNoWaveChip(t, id, false)}</div>
           </div>
         </div>
       </div>`;
@@ -458,7 +574,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // LAST row instead: a control that opens history reads best after the facts, not between them.
     const metaLine = `<div class="as-task-meta-line">${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
       metaText && !anyWhere ? `<span class="as-task-meta" data-as-qtree title="${esc(metaText)}">${esc(metaText)}</span>` : ""
-    }<span class="as-task-chips">${queueBudgetChip(t)}<span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></span></div>`;
+    }<span class="as-task-chips">${queueBudgetChip(t)}${queueNoWaveChip(t, id)}<span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></span></div>`;
     // Somebody else filed this row (null for the ordinary case), drawn on its own small line below.
     const filedBy = queueFiledBy(t, id);
     return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
@@ -697,6 +813,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
           <button type="button" class="as-qquiet" data-as-qact="reload" data-as-qown="${esc(id)}" title="read this assistant's queue file again">Refresh</button>
           <button type="button" class="as-qquiet" data-as-qact="pipeline" data-as-qown="${esc(id)}" title="open Settings on its Pipeline tab — the catalogue every task's pipeline is drawn from">Pipeline settings</button>
         </div>
+        ${queueWaveSuggestHtml(id)}
         <details class="as-qhelp">
           <summary title="what this pane draws, how work gets into it, and how the order works">what this pane is</summary>
           <div class="as-help">
@@ -858,10 +975,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
 
   // What the entry point hands on: the paint and its two reads, the one write path, the re-attach press, the
   // picker's record and the one card (taskCardHtml), which the Initiatives tab calls in its compact mode - plus the
-  // add form's two pickers' own two functions, which the panel's press listeners drive.
+  // add form's two pickers' own two functions, which the panel's press listeners drive, and the no wave offer's three
+  // doors (the chip's read, the add answer's record and the close) with the chip and the block they draw.
   return {
     renderAssistantQueue, loadQueue, queueAct, queueReattach,
     qmoveOpen, closeQueueMove, toggleQueueMove, taskCardHtml,
     loadQueueCatalogue, fillQueueStages,
+    openQueueWaveSuggest, showQueueWaveSuggest, closeQueueWaveSuggest,
+    queueWaveSuggestHtml, queueNoWaveChip,
   };
 };
