@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.18.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.18.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1172 releases from v0.1.0 (2026-10-20) to v3.18.0 (2026-12-18), 4039 commits between the tags. Every release is anchored by an
+1173 releases from v0.1.0 (2026-10-20) to v3.18.1 (2026-12-18), 4042 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.18.1 — 2026-12-18 · 3 commits
+
+[`9449fc3`](https://github.com/JLRoper/agent-worktree-gui/commit/9449fc3554ad1504c6c9b34061c24690920893b7) · [compare v3.18.0...v3.18.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.0...v3.18.1)
+
+### Fixed
+
+- fix(tools): a digit run inside a hex id is that id, not a naked number (row 1252) ([`c811b25`](https://github.com/JLRoper/agent-worktree-gui/commit/c811b2516ba9f69294f99f7806d7cd08ad2412a4))
+
+### Docs & tests
+
+- docs: render the changelog - 1172 releases ([`b072c97`](https://github.com/JLRoper/agent-worktree-gui/commit/b072c97502c242471348e9ff1e2a7d3e7a685fb6))
+
+### Other
+
+- chore: 3.18.1 - the version this landing carries ([`9449fc3`](https://github.com/JLRoper/agent-worktree-gui/commit/9449fc3554ad1504c6c9b34061c24690920893b7))
 
 ## v3.18.0 — 2026-12-18 · 2 commits
 
