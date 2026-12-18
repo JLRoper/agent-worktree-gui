@@ -4,16 +4,36 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.13.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.14.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1166 releases from v0.1.0 (2026-10-20) to v3.13.4 (2026-12-18), 4018 commits between the tags. Every release is anchored by an
+1167 releases from v0.1.0 (2026-10-20) to v3.14.0 (2026-12-18), 4025 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.14.0 — 2026-12-18 · 7 commits
+
+[`5e78ac9`](https://github.com/JLRoper/agent-worktree-gui/commit/5e78ac9d58e1d916cd94b412b2a5ba84012e4372) · [compare v3.13.4...v3.14.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.13.4...v3.14.0)
+
+### Added
+
+- feat(boot): share the loop between the boot pass's chunks (row 1246) ([`16e087a`](https://github.com/JLRoper/agent-worktree-gui/commit/16e087a7746ed2ea8c31e5a37feb45502d797a83))
+- feat(fetch): hold a remote that resets the handshake for N passes (row 1246) ([`f62a29f`](https://github.com/JLRoper/agent-worktree-gui/commit/f62a29f2cb3070ffdc1787f1066f2ccf08c86ac6))
+- feat(build): report bootMs, the phase split and the fetch book on /api/build (row 1246) ([`eb565f6`](https://github.com/JLRoper/agent-worktree-gui/commit/eb565f696f70035b4ac27378bbde679676cc4614))
+
+### Docs & tests
+
+- docs: render the changelog - 1166 releases ([`05aa938`](https://github.com/JLRoper/agent-worktree-gui/commit/05aa9383220405f801f13b61eb53ac42f933b55c))
+- docs(report): row 1246's boot measurement, the two repairs and the before/after on this host ([`bef8418`](https://github.com/JLRoper/agent-worktree-gui/commit/bef8418e446e9a8c3f223945207a7cd811e5de00))
+
+### Other
+
+- Name the helper unit test's fake folder without a path a reader cannot open ([`f36f1a6`](https://github.com/JLRoper/agent-worktree-gui/commit/f36f1a6835b306976989caa655eddde241f5408f))
+- chore: 3.14.0 - the version this landing carries ([`5e78ac9`](https://github.com/JLRoper/agent-worktree-gui/commit/5e78ac9d58e1d916cd94b412b2a5ba84012e4372))
 
 ## v3.13.4 — 2026-12-18 · 5 commits
 
