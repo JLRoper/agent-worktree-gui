@@ -230,7 +230,7 @@ export async function stopSandboxPanelProcesses(dir) {
 // means its rows to read LIVE passes `{ ageMs }` (60 s by default, which is what the default does); a snapshot fixture
 // that wants "not live" passes `{ at: FIXTURE_INSTANT }`; and a harness that seeds its own deliberate ages - the
 // ranking harness's 1-minute and 20-minute trees - passes `false` and owns the clock itself.
-export async function startPanel({ token = null, config = {}, env = {}, dir: givenDir = null, keep = false, reuseConfig = false, port: fixedPort = null, root = ROOT, freeze = {} } = {}) {
+export async function startPanel({ token = null, config = {}, env = {}, dir: givenDir = null, keep = false, reuseConfig = false, port: fixedPort = null, root = ROOT, freeze = {}, configInDataDir = false } = {}) {
   const dir = givenDir || (await mkdtemp(path.join(os.tmpdir(), "wtgui-test-")));
   const repos = path.join(dir, "repos");
   await mkdir(repos, { recursive: true });
@@ -300,7 +300,12 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
     cwd: root,
     env: {
       ...process.env,
-      PANEL_CONFIG: cfgPath,
+      // WHERE THE CONFIG LIVES. A sandbox normally names its file outright (`PANEL_CONFIG`). `configInDataDir` boots
+      // the OTHER home lib/paths.js resolveConfigPath knows: the same file, written in the folder the panel keeps its
+      // state in, found through the moved-copy rule with no PANEL_CONFIG in the environment. A test needs that second
+      // home to prove /api/state names WHICH file supplied a cap (queue row 1230), because PANEL_CONFIG always wins
+      // when it is set and would answer for both.
+      ...(configInDataDir ? { WAG_HOME: dir, WAG_SCRATCH: path.join(dir, "scratch") } : { PANEL_CONFIG: cfgPath }),
       HERMES_HOME: path.join(dir, "hermes"),
       CLAUDE_CONFIG_DIR: path.join(dir, "claude"),
       PANEL_PARENT_WATCH_STDIN: "1",
