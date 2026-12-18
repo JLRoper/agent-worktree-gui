@@ -261,6 +261,9 @@ async function pass({ dryRun = false, noAnnounce = false } = {}) {
     now,
     longRunMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : LONG_RUN_MINUTES_DEFAULT,
     ownerOf: owners ? (job) => owners[String(job?.id == null ? "" : job.id)] ?? null : null,
+    // The panel's own boot, served beside the feed: a run whose last activity predates it is a card the panel
+    // inherited and has never watched, so it is not a long run (queue row 1207).
+    bootedAt: feed?.bootedAt ?? null,
   });
   const text = result.alerts.length ? announceText(result.alerts) : "";
 

@@ -445,11 +445,16 @@ function conversationHtml(conv) {
   // steers it again; ended -> the run's own result is adopted; forgotten -> the card settles honestly and the thread
   // is continued, which is the pick-up that was asked for. It is only drawn while the run may still exist; once the
   // gateway has said it has no record of it (runGone) there is nothing left to ask, and the ordinary pill stands.
-  const runMayStillExist = latest.status === "interrupted" && Boolean(latest.runId) && !latest.runGone;
+  // An `unknown` card (queue row 1207) is the same press for the opposite reason: the panel has never had an answer
+  // about that run, so the card holds no tree and offers the question rather than a new turn on top of a run that
+  // may still be alive.
+  const runMayStillExist = (latest.status === "interrupted" || latest.status === "unknown") && Boolean(latest.runId) && !latest.runGone;
   const detachedChip = runMayStillExist
     ? `<button type="button" class="pill pill-notrunning pill-reattach" data-reattach-job="${esc(latest.id || thread)}" title="${esc(
-        `not running: this panel lost its line to run ${latest.runId}, which may still be going in the gateway — click to pick this up. Still live: the card re-attaches to that run and can steer it again. Ended: the run's result is adopted. Forgotten: the card settles as interrupted and this thread is continued.`,
-      )}">not-running<span class="pill-again" aria-hidden="true">\u21bb</span></button>`
+        latest.status === "unknown"
+          ? `unresolved: this panel has not been told whether run ${latest.runId} is alive, so this card holds no tree. Click to ask the gateway: still live -> the card re-attaches to that run and can steer it again; ended or forgotten -> the card settles on the gateway's own answer.`
+          : `not running: this panel lost its line to run ${latest.runId}, which may still be going in the gateway - click to pick this up. Still live: the card re-attaches to that run and can steer it again. Ended: the run's result is adopted. Forgotten: the card settles as interrupted and this thread is continued.`,
+      )}">${latest.status === "unknown" ? "unresolved" : "not-running"}<span class="pill-again" aria-hidden="true">\u21bb</span></button>`
     : "";
   // A finished agent is not a stopped one, and the reader asked for the difference: when the card's latest turn is
   // exactly `done` the pill reads COMPLETE in the panel's green and carries no refresh glyph, because nothing here is
