@@ -383,3 +383,120 @@ test("an age that was never measured is not gated: the floor narrows a read, it 
   assert.equal(r.rows[0].verdict, "remove");
   assert.equal(r.olderThanHours, 24, "the default is still named on the plan");
 });
+
+// ---- the third proof: the repository's own landing record -------------------------------------------------------
+// This repo lands by SQUASH under required_linear_history, so a landed branch is never an ancestor of main and its
+// patch-ids never equal the squashed commit's: the two git proofs read every landed tree as "keep". The pull request
+// is the record that says a branch landed, so `mergedPrs` (lib/merged-prs.js, read once per plan) is the third proof.
+// These pin the four reads the brief names - ancestor, cherry, pr, and none - plus the tip rule that keeps a reused
+// branch name from deleting work the record never proved.
+
+const MERGED_HEAD = "d".repeat(40);
+
+test("the four reads are pinned side by side: ancestor, cherry, pr, and none", () => {
+  const mergedPrs = new Map([["wtgui/squashed", { number: 1297, head: MERGED_HEAD }]]);
+  const r = planCleanup({
+    project: PROJECT,
+    trees: [
+      tree({ path: "/repos/demo/.worktrees/ancestor", branch: "wtgui/ancestor", head: "b".repeat(40), ancestor: true }),
+      tree({ path: "/repos/demo/.worktrees/cherry", branch: "wtgui/cherry", head: "c".repeat(40), cherry: { ahead: 2, unique: 0, equivalent: 2, measured: true } }),
+      tree({ path: "/repos/demo/.worktrees/squashed", branch: "wtgui/squashed", head: MERGED_HEAD, cherry: { ahead: 3, unique: 3, equivalent: 0, measured: true } }),
+      tree({ path: "/repos/demo/.worktrees/abandoned", branch: "wtgui/abandoned", head: "e".repeat(40), cherry: { ahead: 1, unique: 1, equivalent: 0, measured: true } }),
+    ],
+    primaryPath: PROJECT.path,
+    ownPath: OWN,
+    mergedPrs,
+  });
+  const by = (branch) => r.rows.find((row) => row.branch === branch);
+  assert.equal(by("wtgui/ancestor").proof.kind, "ancestor");
+  assert.equal(by("wtgui/ancestor").verdict, "remove");
+  assert.equal(by("wtgui/cherry").proof.kind, "cherry");
+  assert.equal(by("wtgui/cherry").verdict, "remove");
+  assert.equal(by("wtgui/squashed").proof.kind, "pr");
+  assert.equal(by("wtgui/squashed").verdict, "remove");
+  assert.equal(by("wtgui/squashed").proof.pr, 1297);
+  assert.equal(by("wtgui/abandoned").proof.kind, "none");
+  assert.match(by("wtgui/abandoned").proof.detail, /no landedness proof/);
+  assert.match(by("wtgui/abandoned").proof.detail, /not any merged PR's head/);
+  assert.deepEqual(r.counts, { remove: 3, merge: 1, keep: 0, skip: 0 });
+  assert.equal(r.droppable, 3);
+});
+
+test("a pr proof carries its PR number in the detail, and the row's reason cites it", () => {
+  const r = planCleanup({
+    project: PROJECT,
+    trees: [tree({ path: "/repos/demo/.worktrees/squashed", branch: "wtgui/squashed", head: MERGED_HEAD, cherry: { ahead: 4, unique: 4, equivalent: 0, measured: true } })],
+    primaryPath: PROJECT.path,
+    ownPath: OWN,
+    mergedPrs: { "wtgui/squashed": { number: 1297, head: MERGED_HEAD } },
+  });
+  assert.equal(r.rows[0].verdict, "remove");
+  assert.equal(r.rows[0].call, "drop");
+  assert.equal(r.rows[0].proof.kind, "pr");
+  assert.match(r.rows[0].proof.detail, /merged pull request #1297/);
+  assert.match(r.rows[0].reason, /merged pull request #1297/);
+  assert.match(r.rows[0].reason, /landing record says merged/);
+});
+
+test("a pr proof on a DIRTY tree keeps the tree and names the PR", () => {
+  const r = planCleanup({
+    project: PROJECT,
+    trees: [tree({ branch: "wtgui/squashed", head: MERGED_HEAD, dirty: true, dirtyFiles: ["lib/x.js"], cherry: { ahead: 2, unique: 2, equivalent: 0, measured: true } })],
+    primaryPath: PROJECT.path,
+    ownPath: OWN,
+    mergedPrs: new Map([["wtgui/squashed", { number: 1297, head: MERGED_HEAD }]]),
+  });
+  assert.equal(r.rows[0].verdict, "keep");
+  assert.match(r.rows[0].reason, /merged pull request #1297/);
+  assert.match(r.rows[0].reason, /uncommitted work/);
+  assert.equal(r.droppable, 0);
+});
+
+test("a reused branch name is not a proof: a merged PR head whose TIP moved proves nothing, and says why", () => {
+  // The measured shape (2026-12-18): 5 branches carried the name of the pull request that first landed them and had
+  // taken later merges since. The name matches; the commit does not. (Those five are turnover containers, which rule
+  // 5 keeps anyway; this pins what proofOf itself answers for the shape.)
+  const r = planCleanup({
+    project: PROJECT,
+    trees: [tree({ branch: "wtgui/reused", head: "a".repeat(40), cherry: { ahead: 5, unique: 5, equivalent: 0, measured: true } })],
+    primaryPath: PROJECT.path,
+    ownPath: OWN,
+    mergedPrs: new Map([["wtgui/reused", { number: 937, head: "f".repeat(40) }]]),
+  });
+  const row = r.rows[0];
+  assert.equal(row.proof.kind, "none", "a name is not a commit");
+  assert.match(row.proof.detail, /merged pull request #937/);
+  assert.match(row.proof.detail, /is not the commit that pull request merged/);
+  assert.equal(row.verdict, "merge", "unlanded work is merged, never dropped");
+  assert.equal(r.droppable, 0);
+});
+
+test("an unread landing record says so, and never claims the branch is not a PR head", () => {
+  const r = planCleanup({
+    project: PROJECT,
+    trees: [tree({ branch: "wtgui/unknown", cherry: { ahead: 1, unique: 1, equivalent: 0, measured: true } })],
+    primaryPath: PROJECT.path,
+    ownPath: OWN,
+    prRead: { ok: false, answered: false, repo: "demo/demo", byBranch: new Map(), prs: 0, error: "the GitHub CLI (gh) is not on PATH" },
+  });
+  const row = r.rows[0];
+  assert.equal(row.proof.kind, "none");
+  assert.match(row.proof.detail, /could not be read/);
+  assert.match(row.proof.detail, /gh\) is not on PATH/);
+  assert.equal(r.landingRecord.answered, false);
+  assert.match(r.landingRecord.error, /not on PATH/);
+});
+
+test("a turnover container whose tip is a merged PR's head is a dead container, dropped with the pr proof", () => {
+  const r = planCleanup({
+    project: PROJECT,
+    trees: [tree({ branch: "20261129_1426_TASK-768_guard-the-full-suite", head: MERGED_HEAD, cherry: { ahead: 3, unique: 3, equivalent: 0, measured: true } })],
+    primaryPath: PROJECT.path,
+    ownPath: OWN,
+    mergedPrs: new Map([["20261129_1426_TASK-768_guard-the-full-suite", { number: 1201, head: MERGED_HEAD }]]),
+  });
+  assert.equal(r.rows[0].verdict, "remove");
+  assert.equal(r.rows[0].turnoverContainer, true);
+  assert.match(r.rows[0].reason, /turnover container/);
+  assert.match(r.rows[0].reason, /merged pull request #1201/);
+});
