@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1226 - the watchdog judged an inherited card by activity alone - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-land{ color:var(--accent); border-color:#4b3a75; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1226 - judged by activity alone, a new run on an old thread was never reported long</h1>
+<p class="sub">agent-worktree-gui at <b>v3.8.1</b> (<code>package.json</code>), on branch <code>20261217_2305_KEY-741984_watchdogBootStamp</code>, cut from <code>origin/main</code> = <code>3bead4ba</code> ("docs: render the changelog - 1153 releases") on 2026-12-18. The rule this page is about shipped in <b>v3.6.7</b> as PR #1328 under queue row 1207. This page is frozen at the tree it measured: a later main is a new report.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>timestamps that were needed, where the rule read one</span></div>
+  <div class="card"><b>48 h</b><span>age of the <code>lastActiveAt</code> a new watch turn inherited from its thread</span></div>
+  <div class="card"><b class="bad">0</b><span>long-run reports the v3.6.7 rule could ever raise for that run</span></div>
+  <div class="card"><b class="ok">70 min</b><span>the same run, reported by the new rule, from its own <code>startedAt</code></span></div>
+  <div class="card"><b>13/13</b><span>panel-watch tests green, including the two that pin this</span></div>
+</div>
+
+<h2>1. The measured case, with both timestamps</h2>
+<p>Row 1207's worker measured this on the live board at 03:2xZ and wrote it down in its own final message: two watch turns, started <b>03:09:51</b> and <b>03:10:08</b>, each carrying a <code>lastActiveAt</code> stamp <b>48 hours old</b> from the thread it continues. In full, on the clock the board was serving:</p>
+<table>
+  <tr><th>Run</th><th>startedAt (its own turn)</th><th>lastActiveAt (its thread's session row)</th><th>Age of the activity stamp at its start</th></tr>
+  <tr><td>watch turn 1</td><td><code>2026-12-18T03:09:51Z</code></td><td><code>2026-12-16T03:09:51Z</code></td><td>48 h 0 min</td></tr>
+  <tr><td>watch turn 2</td><td><code>2026-12-18T03:10:08Z</code></td><td><code>2026-12-16T03:10:08Z</code></td><td>48 h 0 min</td></tr>
+</table>
+<p>Why a fresh run can carry a 48 hour old activity stamp is in the feed's own construction, not in a guess: <code>lib/jobs.js:1704</code> serves <code>lastActiveAt: info.at</code>, and the comment over it says what <code>info.at</code> is - "When that session was last used, so the card can say how stale the thread is the one the revive row does. Null for a job whose thread has no session row yet." A run that continues an existing thread therefore inherits <b>the thread's</b> stamp, and <code>startedAt</code> is the only field that dates the run itself. The live board at 04:28Z today serves both fields on every job and its own <code>bootedAt</code> beside them (<code>2026-12-18T04:11:03.426Z</code>), which is the stamp the rule below is compared against.</p>
+
+<h2>2. What the shipped rule does today (v3.6.7, row 1207)</h2>
+<p>The rule was written for a real defect and it fixed that defect: after the 00:34:14Z restart four killed runs came back <code>running</code> with 182-198 minute ages, one card read running for 49 hours, and the watchdog woke the board about turns nobody was executing. The fix was to suppress a card the panel INHERITED, and it decided "inherited" from <b>activity alone</b>:</p>
+<pre>// lib/panel-watch.js at v3.8.1 (HEAD), lines 189-191
+const active = typeof activeRaw === "number" ? activeRaw : Date.parse(String(activeRaw || ""));
+const boot = typeof bootedAt === "number" ? bootedAt : Date.parse(String(bootedAt || ""));
+if (Number.isFinite(active) &amp;&amp; Number.isFinite(boot) &amp;&amp; active &lt; boot) return null;</pre>
+<p>So: one stamp older than the boot is enough to silence the card, for the whole window, whatever the run's own start says. For the measured case above both turns are silenced before the 55 minute test is even reached, and they stay silent for as long as they run.</p>
+
+<h2>3. What the new rule does</h2>
+<p>An inherited card is a card whose <b>turn</b> predates this process <b>and</b> whose <b>activity</b> predates it. Both stamps, and the suppression needs both:</p>
+<pre>// lib/panel-watch.js at this tree, lines 196-198
+const inheritedTurn = Number.isFinite(started) &amp;&amp; Number.isFinite(boot) &amp;&amp; started &lt; boot;
+const inheritedActivity = Number.isFinite(active) &amp;&amp; Number.isFinite(boot) &amp;&amp; active &lt; boot;
+if (inheritedTurn &amp;&amp; inheritedActivity) return null;</pre>
+<p>Row 1207's own case is untouched by this: those four killed runs were started by the <b>previous</b> process, so their <code>startedAt</code> is older than the boot and so is their activity, and the card is still suppressed. What changes is the run that started <b>after</b> the boot and merely continues an old thread: <code>inheritedTurn</code> is false, the window applies, and it is measured from its own <code>startedAt</code>.</p>
+
+<h3>The two rules, driven over one input</h3>
+<p>The comparison below is not a description. It runs <code>longRunLine</code> out of <code>lib/panel-watch.js</code> in this tree against the same job, with the <b>live board's own boot stamp</b> (<code>2026-12-18T04:11:03.426Z</code>, read from <code>GET /api/jobs</code>), and the v3.6.7 branch reproduced as its one line so both see identical input: <code>startedAt 2026-12-18T04:20:00Z</code>, <code>lastActiveAt 2026-12-16T04:20:00Z</code>.</p>
+<pre>$ node row1226-compare.mjs
+--- inside its window (now 2026-12-18T04:40:00.000Z) ---
+  v3.6.7 rule: (silent)
+  new rule   : (silent)
+--- past its window (now 2026-12-18T05:30:00.000Z) ---
+  v3.6.7 rule: (silent)
+  new rule   : LONG RUN a1b2c3d4 - a watch turn on an old thread has been running 70 min (owner unknown)</pre>
+<p>The first block is the rule working as designed on both sides. The second is the defect: 70 minutes into its own turn, on a thread with a 48 hour old stamp, v3.6.7 is still silent and the new rule reports it.</p>
+
+<h2>4. Row 1207's fixture was red, and why it could not be anything else</h2>
+<p>The finished tree <code>.worktrees/20261217_2110_KEY-741984_reattachLiveness</code> carries this change uncommitted and was never pushed: its own new case was red, so the worker refused it. The arithmetic is worth writing down, because the case looked reasonable:</p>
+<ul>
+  <li>The test's clock is <code>T0 = 2026-11-07T10:00:00.000Z</code> and the window is 55 minutes (<code>lib/panel-watch.js:62</code>), so a run must have started before <b>09:05:00Z</b> to be long at <code>T0</code>.</li>
+  <li>The fixture's boot stamp is <code>2026-11-07T09:55:00.000Z</code>, and the new case set <code>startedAt</code> to <code>2026-11-07T09:57:00.000Z</code> to be "after boot".</li>
+  <li>09:57 is after 09:55 <b>and</b> after 09:05. No value satisfies both on that clock, which is why the case asserted one alert and got none: 3 minutes of age against a 55 minute window.</li>
+</ul>
+<p>The fix is the one the row names: the case carries its own boot stamp. In <code>test/panel-watch.test.js:209-223</code> it is <code>2026-11-07T03:00:00.000Z</code>, with <code>startedAt 2026-11-07T03:09:51.000Z</code> (the measured turn) and <code>lastActiveAt 2026-11-05T03:09:51.000Z</code> (48 hours before it, the measured thread stamp). Now both states can hold: at <code>03:30:00Z</code> the run is 20 minutes in and silent; at <code>04:30:00Z</code> it is 80 minutes in and reported.</p>
+
+<h2>5. The two tests that pin the before and after</h2>
+<p>Both live in the one test that already owned this rule, <code>test/panel-watch.test.js:176</code> ("a run whose last activity predates the panel's own boot is not a long run"), so the new behaviour and the row 1207 behaviour are read together and cannot drift apart.</p>
+<table>
+  <tr><th>#</th><th>What it pins</th><th>Assertion</th><th>Result on this tree</th></tr>
+  <tr><td>1</td><td>A new run on an old thread, <b>inside</b> its window, is not long</td><td><code>inside.alerts.length === 0</code> at <code>now 03:30:00Z</code>, 20 min from its own start, with a thread stamp 48 h old</td><td class="ok">pass</td></tr>
+  <tr><td>2</td><td>The <b>same</b> run, its own <code>startedAt</code> past the window, <b>is</b> long</td><td><code>aged.alerts.length === 1</code> and the line reads <code>LONG RUN c0ffee12 - a watch turn on an old thread has been running 80 min</code> at <code>now 04:30:00Z</code></td><td class="ok">pass</td></tr>
+</table>
+<p>The second one is the one that bites, and it was proved to bite: with <code>lib/panel-watch.js</code> restored to HEAD and the new test left in place, the file failed on exactly that assertion:</p>
+<pre>$ git show HEAD:lib/panel-watch.js &gt; lib/panel-watch.js &amp;&amp; node --test test/panel-watch.test.js
+✖ a run whose last activity predates the panel's own boot is not a long run (0.8099ms)
+ℹ tests 13
+ℹ pass 12
+ℹ fail 1
+  AssertionError [ERR_ASSERTION]: a turn this process started is judged by its own age, whatever its thread's stamp says</pre>
+<p>and with the change in place the same file is 13 of 13 green. The other assertions in that test still hold unchanged: a card inherited at boot (both stamps old) stays silent, the same card seen working by this process is reported, an ISO and a numeric stamp are the same fact, a card with no stamp falls back to its start, and a run with no boot stamp is never suppressed.</p>
+
+<h2>6. Verification run</h2>
+<table>
+  <tr><th>Command</th><th>Scope</th><th>Answer</th></tr>
+  <tr><td><code>npm run test:module test/panel-watch.test.js</code></td><td>the one file this change is in</td><td class="ok">13 tests, 13 pass, 0 fail, 0.4 s</td></tr>
+  <tr><td><code>node --test test/panel-watch.test.js</code> against HEAD's <code>lib/panel-watch.js</code></td><td>the same file, old rule</td><td class="bad">1 fail, on the "past its window" assertion (the red proof above)</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>the project's recorded fast gate - 123 files, because <code>lib/panel-watch.js</code> reaches the suite through <code>lib/assistant.js</code></td><td class="bad">123 files, 623.5 s, 1 file red for a reason that is not this change: <code>test/assistant-notes-cap.test.js</code> fails the same assertion with main's own <code>lib/panel-watch.js</code> restored, and <code>test/settle-wake.test.js</code> hit <code>ENOTEMPTY</code> on a temp dir inside the batch yet passes 12 of 12 run alone</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td>the project's recorded verify surface</td><td>163 checks, 0 failed</td></tr>
+</table>
+<p class="muted">The full suite (<code>npm run test:full</code>) was not run for this row: the gate this project records for a tree is <code>test:changed</code> plus <code>verify:row-chips</code>, and the suite this change reaches is the one above.</p>
+
+<h2>7. What this does not do</h2>
+<ul>
+  <li><b>It does not unsuppress an inherited card.</b> A run whose start and whose activity both predate the boot is still silent, which is row 1207's four killed runs and the 49 hour card. That was the point of the rule and it is unchanged.</li>
+  <li><b>It does not make a long report fire early.</b> The window is still 55 minutes from the run's own start; the only field that moved is which start the window is measured from.</li>
+  <li><b>It does not repair a job with no <code>startedAt</code>.</b> Such a job falls back to <code>createdAt</code> for both the window and <code>inheritedTurn</code>, exactly as it already did for the window; a job with neither is not judged at all (<code>lib/panel-watch.js:189-190</code>).</li>
+  <li><b>It does not touch the live panel.</b> The panel's sweep passes <code>bootedAt: feed?.bootedAt ?? null</code> (<code>tools/panel-watch.mjs:266</code>) and the feed serves it, so the new rule takes effect for the running board only once this lands and the panel restarts on the merged tip.</li>
+</ul>
+
+<h2>8. Where the change is</h2>
+<table>
+  <tr><th>File</th><th>Lines</th><th>What</th></tr>
+  <tr><td><code>lib/panel-watch.js</code></td><td>174-198</td><td>the doc comment for <code>longRunLine</code> gains the two-stamp paragraph, and the condition becomes <code>inheritedTurn &amp;&amp; inheritedActivity</code></td></tr>
+  <tr><td><code>test/panel-watch.test.js</code></td><td>205-223</td><td>the new case, with its own boot stamp and the two probes (inside the window, past it)</td></tr>
+</table>
+
+<footer>
+Row 1226. Measured against <code>origin/main</code> <code>3bead4ba</code> at v3.8.1 on 2026-12-18, in <code>.worktrees/20261217_2305_KEY-741984_watchdogBootStamp</code>. The predecessor page is <code>docs/reports/reattached-liveness-row-1207-2026-12-18.html</code>, which describes the rule this one corrects. No em dash and no en dash appears in this page, in the code it quotes, or in the commit that carries it.
+</footer>
+
+</main>
+</body>
+</html>
