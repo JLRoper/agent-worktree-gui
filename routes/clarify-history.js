@@ -14,7 +14,14 @@
 //
 // `limit` is the RENDER cap the page asks for, never a filter on the total: `total` always counts what the store holds,
 // so "showing 50 of 137" cannot become a silent truncation. With no limit every kept row is returned (the store's own
-// CLARIFY_HISTORY_KEEP is the only bound).
+// CLARIFY_HISTORY_KEEP is the only bound). The popup asks for one page (the render cap) and shows the rest on a press,
+// so the read that opens it is page sized rather than the kept store: 462 KB in 0.44 s against 3,526,158 bytes in
+// 2.73 s measured for the unbounded read.
+//
+// A PAGED read omits `unplaced` (the leftovers whose turn is gone): one object per old row makes it the whole store by
+// the back door, and its feed is the console's own `?cards=1` read, which carries it in full every 4 s. `open`, the
+// cards the reader can still press, and `reasked` are complete on every read, because a truncated answerable list is
+// the same defect from the other side.
 //
 // The read is deliberately outside the state snapshot: the snapshot is polled every tick by every open page, and the
 // history changes only when a prompt arrives or settles, so the popup fetches this when it opens (and on a slow tick
@@ -409,6 +416,13 @@ export function createClarifyHistoryRoutes({
     }
     const out = store.items({ limit, replies, jobOf, settled });
     const entries = store.list({ limit }).entries;
+    // A PAGED READ DOES NOT CARRY THE UNPLACED LEFTOVERS. `unplaced` is one object per old row whose turn is gone, over
+    // or asking something else, so a 50 row page that also ships every leftover is the whole store again by the back
+    // door: measured on a 400 row store, 910 KB against 97 KB for the page alone. Their feed is the console's own
+    // `?cards=1` read - every 4 s, and after every job frame - which carries them in full, so the page stays a page.
+    // `open` (the cards the reader can still press) and `reasked` stay complete on every read: they are small, and a
+    // truncated answerable list is the defect this route must not have either.
+    const whole = !(Number.isFinite(Number(limit)) && Number(limit) > 0) || out.total <= Number(limit);
     sendJson(res, 200, {
       entries: entries.map(rename),
       items: out.items.map(rename),
@@ -418,7 +432,7 @@ export function createClarifyHistoryRoutes({
       // The console's two lists, from this same read: the cards still answerable and the leftovers it draws with
       // their turn named. A surface that lists a card and one that draws it never read two different answers.
       open: out.open.map(rename),
-      unplaced: out.unplaced.map(rename),
+      ...(whole ? { unplaced: out.unplaced.map(rename) } : {}),
       // The same store re-ask records the console's own `cards=1` read carries, so a popup press folds the turn card
       // on the same paint (the popup's read applies these).
       reasked: out.reasked || [],

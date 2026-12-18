@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1248 - the Clarify popup reads a page, and says it is reading - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:5px 7px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1248 - the Clarify popup asks for a page, and a read in flight says it is reading</h1>
+<p class="sub">agent-worktree-gui, branch <code>20261218_0148_ASSISTANT-3_clarifyPopupPulls35MbNoLimitShowsNo</code>, cut from <code>origin/main</code> = <code>bb211de5</code> (package <code>3.13.0</code>), measured 2026-12-18 between 06:46Z and 07:20Z. This page is frozen at that tree: a later <code>main</code> is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">-89.5%</b><span>bytes the popup's own open asks for: 1,681,523 to 176,436 on a 400 row store</span></div>
+  <div class="card"><b class="ok">9.5x</b><span>smaller read, same fixture, same panel, both trees measured</span></div>
+  <div class="card"><b>50 of 400</b><span>rows drawn, with the route's own total beside them</span></div>
+  <div class="card"><b class="ok">0</b><span>empty-state sentences printed over a read that has not landed</span></div>
+</div>
+
+<h2>What the reader saw, and what the row measured</h2>
+<p>Row 1248, with a screenshot: the Clarify popup showed "Clarify reading..." and, underneath, "No clarify question has been asked on this panel yet", while the header badge read <b>Clarify 1</b>. The reader's own measurement on the live panel, 2026-12-18 06:46Z:</p>
+<table>
+<tr><th>request</th><th>bytes</th><th>time</th></tr>
+<tr><td><code>GET /api/clarify/history</code> (no limit, what the popup asked)</td><td class="bad">3,526,158</td><td class="bad">2.73 s</td></tr>
+<tr><td><code>GET /api/clarify/history?limit=50</code></td><td class="ok">462 KB</td><td class="ok">0.44 s</td></tr>
+</table>
+<p>Two defects in one view. The read was unbounded, so every open and every 5 s tick paid the whole kept store before drawing a row. And the paint printed the empty store's sentence for a read that had not landed, on a panel whose badge said a question was waiting.</p>
+
+<h2>Before and after, measured on one seeded store with both trees</h2>
+<p>A throwaway sandbox panel was booted twice from this checkout, once with the base files and once with this branch's: <b>400 rows</b> (the store's own cap, <code>CLARIFY_HISTORY_KEEP</code>), 300 answered, 100 open with no live turn. The route was read three times each way, and then the shipped page was opened in Chromium and the request IT makes was recorded with its bytes and its wall time (click to body, so the number includes the click and the panel's first paint).</p>
+<table>
+<tr><th>what was measured</th><th>before (base)</th><th>after (this branch)</th></tr>
+<tr><td>the popup's own request, as Chromium issued it</td><td><code>GET /api/clarify/history</code></td><td class="ok"><code>GET /api/clarify/history?limit=50</code></td></tr>
+<tr><td>bytes that request carried</td><td class="bad">1,681,523</td><td class="ok">176,436</td></tr>
+<tr><td>wall time for that request (click to body)</td><td>2,497 ms</td><td>2,001 ms</td></tr>
+<tr><td><code>?limit=50</code> read, median of three</td><td>428,249 B / 8 ms</td><td class="ok">176,436 B / 5 ms</td></tr>
+<tr><td>unbounded read, median of three</td><td>1,681,523 B / 24 ms</td><td>1,681,523 B / 24 ms (unchanged: the route still answers it)</td></tr>
+<tr><td>rows drawn on open</td><td>50</td><td>50, footer "showing 50 of 400", button "show all 400", head "400 questions"</td></tr>
+</table>
+<p class="muted">The two wall times are 2.5 s and 2.0 s because they include the click, the popup's first paint and a cold sandbox panel; the route's own medians (24 ms against 5 ms) are the honest comparison of the work the read costs. On the reader's live store the unbounded read took 2.73 s against 0.44 s for the page, which is the size that matters here.</p>
+
+<h2>The page is a page, and the leftovers came out of it too</h2>
+<p>The popup now asks for the number of rows it draws, and the route's <code>limit</code> was already a render cap that never changes <code>total</code> (lib/clarify-history.js:924, <code>list()</code> and <code>items()</code>), so "showing 50 of 137" was expressible before anyone asked for it.</p>
+<p><b>A second, quieter half of the same payload:</b> a paged read still shipped <code>unplaced</code>, one object per old row whose turn is gone. On the 400 row fixture that was 251,885 of the 428,249 bytes the page carried (59%), so a 50 row page was never page sized. The route now omits <code>unplaced</code> from a paged read and carries it on the whole-store read and on the console's own <code>?cards=1</code> tick (routes/clarify-history.js:419-435), which is the feed the console already polls every 4 s (public/clarify-history.js:825). <code>open</code>, the cards the reader can still press, and <code>reasked</code> stay complete on every read: a truncated answerable list would be the same defect from the other side.</p>
+<p>The popup keeps the older rows it loaded when a tick lands: the tick reads one page and merges it with the rows already held, and only rows inside the page's range that the read did not carry are dropped (public/clarify-history.js:609, <code>chMergeOlder</code>). Show all is the one deliberate load, and it asks for the total the footer printed (public/clarify-history.js:946).</p>
+
+<h2>Saying it is reading, saying it failed, and saying it is empty</h2>
+<p>The three states are now decided by one predicate (public/clarify-history.js:478-503): a read that has not landed draws "reading the clarify history" and the head and footer say "reading...", never "no questions yet"; a completed read with nothing in it is the only thing that prints "No clarify question has been asked on this panel yet"; a failed read prints the panel's own sentence with "try again" and <b>keeps the rows it already had</b> instead of throwing them away (the old catch cleared <code>entries</code> and <code>total</code>).</p>
+<p>A narrowed search that finds nothing in a page now says which rows it searched ("in the newest 50 of 400 (Show all reads the rest)"), and the count beside the box says "N of 50 read" while the store holds more, so a search can no longer pass itself off as a search of everything.</p>
+
+<h2>The tests</h2>
+<table>
+<tr><th>test</th><th>what it pins</th></tr>
+<tr><td><code>test/clarify-popup-read.test.js:174</code><br>"the popup asks the route for one bounded page and draws it with the route's total"</td><td>the shipped read issues <code>?limit=50</code>; fifty rows are drawn; the footer says "showing 50 of 137"; Show all reads <code>limit=137</code>. The same file's second test (<code>:198</code>) pins the reading, failed and completed-empty states against the shipped paint.</td></tr>
+<tr><td><code>test/clarify-popup-read.test.js:231</code><br>"a 400 item store answers the popup's call with one page, not the whole store"</td><td>the real route over a real 400 row store, asked with the URL the popup itself requests: 50 items, <code>total</code> 400, a quarter of the unbounded read's bytes or less, no <code>unplaced</code>, and the oldest open card still listed for the console while the console's <code>?cards=1</code> read carries all 399 leftovers.</td></tr>
+</table>
+<p>The file also pins the tick's merge (<code>:314</code>) and that one page is the render cap, not a second constant (<code>:332</code>).</p>
+
+<h2>What was run</h2>
+<ul>
+<li><code>npm run test:changed</code>: 24 files, 229 tests, <span class="ok">0 failed</span> (5.7 s).</li>
+<li><code>npm run verify:row-chips</code> (the project's recorded verify): 163 checks, <span class="ok">0 failed</span>.</li>
+<li><code>node tools/verify-clarify-history.mjs</code> (the popup's live gate): 76 passed, 12 failed, and the <b>same 12 fail on <code>origin/main</code> with this branch's files stashed</b>: the fixture's parked job does not restore, so the seeded open card reads closed and sections 1, 2, 7b and 10 fail on both trees. The sections this row touches pass on both sides (the cap and its footer, the search box and its counts, the count clearing, the restart), and this branch's run is byte for byte the same pass/fail list as the base. That fixture defect is not this row's, and it is named here rather than hidden.</li>
+</ul>
+
+<h2>Files touched</h2>
+<ul>
+<li><code>public/clarify-history.js</code>: the bounded read, the merge on a tick, the reading / failed / empty states, the show-all read, the honest search count.</li>
+<li><code>routes/clarify-history.js</code>: a paged read omits <code>unplaced</code>; the header documents the shape.</li>
+<li><code>tools/verify-clarify-history.mjs</code>: section 2d presses Show all before the matched-count claims, because those claims are about the whole store; the header says the popup reads one page.</li>
+<li><code>test/clarify-popup-read.test.js</code>: new.</li>
+</ul>
+
+<footer>Row 1248, agent-worktree-gui, assistant-3, 2026-12-18. Measurements and test names are from the run above; the report is frozen at the tree it measured.</footer>
+
+</main>
+</body>
+</html>
