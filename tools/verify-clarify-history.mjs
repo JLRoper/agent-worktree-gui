@@ -17,14 +17,16 @@
 //      answer last (each a real button, because the popup ANSWERS a card, not only lists it), and names the agent,
 //      the tree and the assistant. The answered row is greyed, the answer the reader chose is its loudest element and
 //      the question sits muted behind it. The cancelled row says "cancelled after 16m" and is NOT greyed as answered.
-//   3. THE HONEST CAP. Sixty rows in the store: fifty are drawn and the footer says "showing 50 of 60" (the unit test
-//      covers 137, the store keeps 400).
+//   3. THE HONEST CAP, AND THE BOUNDED READ. Sixty rows in the store: the popup's own request asks the route for one
+//      page (fifty), so a first open draws fifty and the footer says "showing 50 of 60" with Show all beside it (the
+//      unit test covers 137, the store keeps 400). Show all is the one deliberate read of the rest, and the sections
+//      that follow press it when they are about the whole store rather than about the page.
 //   3c. THE SEARCH BOX. The box under the head is the Links box - an input, an x and a count - and it narrows the list
 //      through the board's ONE matcher (public/core/link-search.js): typed with real keys, a space means AND and is
 //      still a character, a quoted phrase keeps its space, two words the other way round match nothing. The count beside
-//      it is the MATCHED records (fifty-four of sixty while the cap draws fifty), the head keeps the store's total, the
-//      caret and the value survive the repaint that rebuilds the rows, Escape clears before it closes, and the popup is
-//      screenshotted narrowed.
+//      it is the MATCHED records (fifty-four of sixty while the cap draws fifty, over a store Show all has loaded), the
+//      head keeps the store's total, the caret and the value survive the repaint that rebuilds the rows, Escape clears
+//      before it closes, and the popup is screenshotted narrowed.
 //   3b. THE POPUP ANSWERS A CARD. The seeded open row's choices are real buttons (the two offered, then no-preference),
 //      a press sends the card's own turn, answer and prompt id to POST /api/jobs/answer, the row becomes its receipt
 //      in place (answered, the label, the time), and the waiting count and the store both read settled. Nothing is
@@ -675,6 +677,13 @@ try {
       await page.keyboard.press("Control+a");
       await page.keyboard.type(text);
     };
+
+    // THE PAGE IS THE PAGE, AND THE SEARCH CLAIMS BELOW ARE ABOUT THE WHOLE STORE. The popup reads one bounded page
+    // (row 1248: 462 KB in 0.44 s instead of 3,526,158 bytes in 2.73 s), so Show all is pressed first: it is the
+    // deliberate read of the older rows, and the matched-count claims that follow are about all sixty rather than
+    // about the fifty a first open carries.
+    await page.click("#ch-more");
+    await page.waitForFunction(() => clarifyHist.entries.length === clarifyHist.total, null, { timeout: 20000 });
 
     const s0 = await searchState();
     ok(
