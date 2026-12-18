@@ -178,7 +178,7 @@ test("a replay that restarts at line 0 is the frame the page resets on", () => {
   assert.equal(consoleStreamRestart(null), false);
   assert.match(
     read("public/board/job-line.js"),
-    /if \(consoleStreamRestart\(evt\)\) resetJobStream\(evt\.id\);/,
+    /if \(consoleStreamRestart\(evt\)\) \{\s*resetJobStream\(evt\.id\);/,
     "the page resets the turn before it draws a replayed line",
   );
 });
@@ -329,6 +329,25 @@ test("salvage of an answer the record never had is written once, with the label 
   // And a second settle of the same run cannot write it again.
   assert.equal(Jobs.prototype.recordRunAnswer.call(stub, j, ANSWER, { why: "a second observer" }), false);
   assert.equal(j.lines.filter((l) => l.kind === "text").length, 1);
+});
+
+test("a salvage over a paragraph that streamed OTHER prose says so, instead of claiming no delta ever arrived", () => {
+  const j = {
+    id: "other-prose",
+    status: "done",
+    lines: [
+      { kind: "text", lid: 7, text: "here is what I found so far", src: "run" },
+      { kind: "result", lid: 8, text: "run completed" },
+    ],
+  };
+  const stub = { push: Jobs.prototype.push, emitLine() {}, flushText() {}, closeReasoning() {}, queueText() {}, scanUrls() {} };
+  const wrote = Jobs.prototype.recordRunAnswer.call(stub, j, ANSWER, { why: "the run handed its answer over whole when it ended" });
+  assert.equal(wrote, true, "the answer is written: the paragraph above it does not hold these words");
+  const label = j.lines.find((l) => l.kind === "dim");
+  assert.ok(label, "the answer is labelled, so it cannot read as prose that streamed");
+  assert.match(label.text, /the stream carried different text/, "the sentence is true of THIS record");
+  assert.doesNotMatch(label.text, /never streamed as a delta/, "it never claims the console above it is empty of streamed text");
+  assert.equal(j.lines.filter((l) => l.kind === "text").length, 2, "the streamed paragraph is kept and the answer sits under it");
 });
 
 test("both paths that used to append the run's output go through the one salvage method", () => {

@@ -114,7 +114,10 @@ test("a dropped stream resumes at the last seq, one line per paragraph, and the 
   t.after(async () => {
     for (const j of jobs.jobs.values()) jobs.settle(j, "cancelled", {});
     await stub.close();
-    await rm(dir, { recursive: true, force: true });
+    // Windows: settle() schedules the store's own write, so the temp dir can still be non-empty when rm runs. The
+    // retry is the teardown's, not the case's - under a loaded suite (test:changed, 8 files at a time) this read
+    // ENOTEMPTY and failed a file whose every assertion had passed (queue row 1228).
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   const job = await jobs.create({ prompt: "canary", cwd: dir, existing: true, thread: "wtgui-canary-1" });
@@ -174,6 +177,8 @@ test("a dropped stream resumes at the last seq, one line per paragraph, and the 
   // ---- 5. the socket drops; the subscriber resumes at the last seq -----------------------------
   const beforeDrop = live().lastSeq;
   assert.equal(beforeDrop, 42, "43 events numbered from 0: the last seq is 42");
+  // The paragraph the reader is looking at when the socket dies. Step 6 proves the resumed fragment lands in THIS row.
+  const paragraphLid = textLines()[0].lid;
   stub.drop();
   await waitFor(() => stub.state.connections.length === 2, { timeoutMs: 8000, what: "the subscriber to reconnect" });
   assert.equal(
@@ -183,16 +188,22 @@ test("a dropped stream resumes at the last seq, one line per paragraph, and the 
   );
 
   // ---- 6. the rest of the run, and the turn settles -------------------------------------------
+  // The terminal event's `output` IS the answer the deltas above built: a gateway hands over the reply it streamed, not
+  // different words. A stub whose output disagrees with its own deltas describes a run that never existed, and
+  // settle()'s terminal-answer salvage (lib/jobs.js recordRunAnswer) writes that output as a second text line - which
+  // is what this case read until the fixture was made faithful to the gateway (queue row 1228).
+  const answer = `${words.join(" ")} omega`;
   stub.state.status = "completed";
-  stub.state.output = "the answer";
-  stub.send([{ event: "message.delta", delta: "omega" }, { event: "run.completed", output: "the answer", usage: { total_tokens: 12, input_tokens: 7, output_tokens: 5 } }]);
+  stub.state.output = answer;
+  stub.send([{ event: "message.delta", delta: "omega" }, { event: "run.completed", output: answer, usage: { total_tokens: 12, input_tokens: 7, output_tokens: 5 } }]);
   await waitFor(() => !["running", "starting", "waiting"].includes(live().status), { what: "the run to settle" });
 
   const settled = jobs.summary(live());
   assert.equal(settled.status, "done");
   assert.equal(settled.live, null, "a settled card has no pulse: there is nothing left to heartbeat");
   assert.equal(textLines().length, 1, "the resumed fragment joins the SAME line - nothing was replayed");
-  assert.equal(textLines()[0].text, `${words.join(" ")} omega`, "no fragment was printed twice across the reconnect");
+  assert.equal(textLines()[0].text, answer, "no fragment was printed twice across the reconnect");
+  assert.equal(textLines()[0].lid, paragraphLid, "the paragraph open when the socket dropped is the paragraph the fragment joined");
   assert.equal(stub.state.connections.length, 2, "one reconnect, not a loop");
 });
 
@@ -209,7 +220,7 @@ test("a gateway without run_events_sse is polled, and the card says which path i
   t.after(async () => {
     for (const j of jobs.jobs.values()) jobs.settle(j, "cancelled", {});
     await stub.close();
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   const job = await jobs.create({ prompt: "canary", cwd: dir, existing: true, thread: "wtgui-canary-2" });
