@@ -42,8 +42,15 @@
 // the panel's own sentence is drawn under the question and the card STAYS answerable, because a refusal is not an
 // answer.
 //
-// THE CAP IS HONEST. 50 rows are drawn, and the footer says "showing 50 of 137" with the store's own total; Show all
-// draws the rest. Nothing is ever truncated without the number beside it.
+// THE CAP IS HONEST, AND THE READ IS BOUNDED. 50 rows are drawn, and the footer says "showing 50 of 137" with the
+// route's own total; Show all loads the rest. Nothing is ever truncated without the number beside it. The read that
+// fills this list asks the route for that same page (`?limit=50`), never for the kept store: the unbounded read was
+// 3.5 MB in 2.73 s against 462 KB in 0.44 s for the page, and every open and every 5 s tick paid it before drawing a
+// row. Older rows arrive only when the reader presses Show all, the one deliberate load in this popup.
+//
+// A READ IN FLIGHT IS NOT AN EMPTY STORE. Until a read has COMPLETED and said the store is empty, the popup says it
+// is reading and keeps the list it last drew; the empty sentence is never printed over a read that has not landed,
+// and a failed read says it failed, keeping the rows it already had, instead of borrowing the empty store's words.
 //
 // THE SEARCH IS THE BOARD'S ONE RULE, NOT A SECOND MATCHER. A box under the head narrows the list through
 // public/core/link-search.js (`wtLinkSearch.parseQuery`, the parser the Links and Initiatives popups use): every term
@@ -65,7 +72,8 @@ const clarifyHist = {
   entries: [],       // the store's rows, newest first, untouched by this file
   total: 0,
   kept: 0,
-  limit: 0,          // 0 means the render cap; Show all sets it to the total
+  loaded: false,     // a read has COMPLETED: only this state may print the empty store's sentence
+  limit: 0,          // 0 means one page (the render cap); Show all sets it to the store's total and reads the rest
   // THE SEARCH BOX'S WORD. Kept here rather than only in the input so a repaint (a poll, an answer landing, a resize)
   // draws the box back exactly as the reader left it, and so `paintClarifyHistory` can restore the CARET when the node
   // is replaced. The rule itself is public/core/link-search.js: this only holds the text.
@@ -226,7 +234,9 @@ function clarifyHistoryPopEl() {
     const box = e.target?.closest?.("[data-ch-search]");
     if (!box) return;
     clarifyHist.search = String(box.value ?? "");
-    clarifyHist.limit = 0; // a new query starts at the render cap, never at a previous Show all
+    // A new query DRAWS one page again, never the whole list a previous Show all left standing; the rows already read
+    // are still held, so pressing the cap again redraws them without a second request.
+    clarifyHist.limit = 0;
     paintClarifyHistory();
   });
 
@@ -465,6 +475,11 @@ function paintClarifyHistory() {
   // stays on the head's count, so a query can never pass off the narrowed list as all that exists.
   const rows = clarifyHist.entries;
   const store = clarifyHist.total || rows.length;
+  // A READ THAT HAS NOT LANDED IS NOT AN EMPTY STORE. `reading` is true until a read COMPLETES, and only a completed
+  // read with nothing in it may print the empty store's sentence: the panel's badge can say one question is waiting
+  // while this popup is still reading, and "no question was ever asked" under that badge is a lie.
+  const failed = Boolean(clarifyHist.error);
+  const reading = !store && (clarifyHist.loading || !clarifyHist.loaded);
   const query = String(clarifyHist.search ?? "");
   const narrowed = Boolean(query.trim());
   const matching = C.filterEntries(rows, query);
@@ -473,29 +488,44 @@ function paintClarifyHistory() {
   if (clarifyHist.active >= cap.rows.length) clarifyHist.active = Math.max(0, cap.rows.length - 1);
   const focused = document.activeElement?.closest?.(".ch-row");
   const keep = focused ? Number(focused.dataset.seq) : Number(cap.rows[clarifyHist.active]?.seq || 0);
-  if (clarifyHist.error && !store) {
-    list.innerHTML = `<div class="ch-none is-error">${chEsc(clarifyHist.error)} <button type="button" class="ch-retry" id="ch-retry">try again</button></div>`;
+  const retry = `<button type="button" class="ch-retry" id="ch-retry">try again</button>`;
+  // A FAILED READ SAYS SO. When rows were already drawn they stay under the sentence: a read that did not answer is
+  // no reason to take the reader's list away, and it is certainly no reason to print the empty store's sentence.
+  const failedLine = failed ? `<div class="ch-none is-error">${chEsc(clarifyHist.error)} ${retry}</div>` : "";
+  // THE STORE HOLDS ROWS THIS POPUP HAS NOT READ. Said in the footer and in the no-match sentence, so a search that
+  // finds nothing in the page cannot pass itself off as a search of everything.
+  const unread = store > rows.length;
+  if (!store && failed) {
+    list.innerHTML = `<div class="ch-none is-error">${chEsc(clarifyHist.error)} ${retry}</div>`;
+  } else if (reading) {
+    // The head's count says "reading…" too; this is the line where the empty sentence would have been printed.
+    list.innerHTML = `<div class="ch-none is-reading">reading the clarify history…</div>`;
   } else if (!store) {
     list.innerHTML = `<div class="ch-none">No clarify question has been asked on this panel yet.</div>`;
   } else if (!matching.length) {
     // A NARROWED EMPTY LIST IS NOT AN EMPTY STORE. The questions exist and one query is hiding them, so the sentence
-    // names the query and the way back is a press on the block rather than a hint somewhere else.
-    list.innerHTML = `<div class="ch-none">no clarify question matches "${chEsc(query.trim())}" <button type="button" class="ch-retry" data-ch-searchclear>Clear the search</button></div>`;
+    // names the query and the way back is a press on the block rather than a hint somewhere else. A page that has not
+    // read the whole store says which rows it searched, so the press it offers is the one that would search the rest.
+    const where = unread ? ` in the newest ${rows.length} of ${store} (Show all reads the rest)` : "";
+    list.innerHTML = `${failedLine}<div class="ch-none">no clarify question matches "${chEsc(query.trim())}"${chEsc(where)} <button type="button" class="ch-retry" data-ch-searchclear>Clear the search</button></div>`;
   } else {
-    list.innerHTML = cap.rows.map((e, i) => clarifyHistoryRowHtml(e, i)).join("");
+    list.innerHTML = `${failedLine}${cap.rows.map((e, i) => clarifyHistoryRowHtml(e, i)).join("")}`;
   }
   // The total is the STORE's (or the narrowed match count), so a page cap can never make the count smaller than what
   // exists.
-  const shown = clarifyHist.error && !store ? 0 : cap.shown;
+  const shown = failed && !store ? 0 : cap.shown;
   // "no questions yet" over a store that holds sixty is the lie a narrowed-empty list must not print, so the footer
   // says what actually happened instead of borrowing the empty store's sentence.
-  foot.textContent =
-    clarifyHist.error && !store
+  foot.textContent = reading
+    ? "reading…"
+    : failed && !store
       ? ""
       : narrowed && !held
-        ? `no match for "${clipText(query, 40)}"`
+        ? unread
+          ? `no match in the newest ${rows.length} of ${store}`
+          : `no match for "${clipText(query, 40)}"`
         : C.footText(shown, held);
-  more.hidden = !(held > shown && !(clarifyHist.error && !store));
+  more.hidden = !(held > shown && !(failed && !store));
   if (!more.hidden) more.textContent = `show all ${held}`;
   count.textContent = clarifyHist.loading ? "reading…" : store ? `${store} question${store === 1 ? "" : "s"}` : "";
   chPaintSearch(pop, matching.length, store);
@@ -518,12 +548,16 @@ function paintClarifyHistory() {
 }
 
 // THE COUNT BESIDE THE BOX: the records that MATCHED, never the rows the cap drew. "12 of 137 questions" while the
-// query is on, the store's plain total when it is not - the same sentence shape the Initiatives tab's box uses.
-function chSearchCountText(matched, total, query) {
+// query is on, the store's plain total when it is not - the same sentence shape the Initiatives tab's box uses. A page
+// that has read only part of the store says so rather than counting against questions it never looked at: the store's
+// total is still the head's count, and the footer names the page.
+function chSearchCountText(matched, total, query, loaded = null) {
   const n = Math.max(0, Number(matched) || 0);
   const all = Math.max(0, Number(total) || 0);
+  const read = Math.max(0, Number(loaded) || 0);
   const noun = `question${all === 1 ? "" : "s"}`;
   if (!String(query || "").trim()) return all ? `${all} ${noun}` : "";
+  if (read && read < all) return `${n} of ${read} read`;
   return `${n} of ${all} ${noun}`;
 }
 
@@ -547,7 +581,7 @@ function chPaintSearch(pop, matched, total) {
     }
   }
   if (clear) clear.disabled = !query.trim();
-  if (count) count.textContent = chSearchCountText(matched, total, query);
+  if (count) count.textContent = chSearchCountText(matched, total, query, Array.isArray(clarifyHist.entries) ? clarifyHist.entries.length : 0);
 }
 
 // Clearing is one move from two presses - the x, and Escape in the box - so both go through here. The caret stays in
@@ -560,14 +594,41 @@ function clarifyHistorySearchClear({ focus = true } = {}) {
 }
 
 // ---- the read ---------------------------------------------------------------------------------------------------
-async function clarifyHistoryFetch() {
+// THE PAGE ONE READ ASKS FOR: the render cap, never the kept store. `Show all` raises `clarifyHist.limit` to the store's
+// total, and that is the only read here that asks for more than a page.
+function chPageSize() {
+  const C = chCore();
+  const n = Number(C && C.RENDER_CAP);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 50;
+}
+
+// THE OLDER ROWS A POLL MUST NOT DROP. The popup draws the newest page plus whatever the reader deliberately loaded
+// beyond it. A row OLDER than this page's oldest seq could not have been in this read, so keeping it is not stale data;
+// a row INSIDE the page's range that the read did not carry is gone from the store (pruned, or collapsed into another
+// item), so it goes. This is what lets the 5 s tick stay a 50-row read after Show all loaded the whole history.
+function chMergeOlder(page, held) {
+  const kept = Array.isArray(held) ? held : [];
+  if (!page.length || !kept.length) return page;
+  const oldest = Number(page[page.length - 1]?.seq);
+  if (!Number.isFinite(oldest)) return page;
+  const have = new Set(page.map((r) => Number(r.seq)));
+  const older = kept.filter((r) => Number(r.seq) < oldest && !have.has(Number(r.seq)));
+  return older.length ? [...page, ...older] : page;
+}
+
+// `recent` is the poll's read: the newest page, merged into the rows the reader already has. Everything else asks for
+// the page the popup is drawing (`clarifyHist.limit`, or one page).
+async function clarifyHistoryFetch({ recent = false } = {}) {
   const pop = clarifyHistoryPopEl();
+  const want = recent ? chPageSize() : clarifyHist.limit || chPageSize();
   clarifyHist.loading = true;
   clarifyHist.error = "";
   const mine = ++clarifyHist.seq;
   paintClarifyHistory();
   try {
-    const res = await apiFetch("/api/clarify/history", { headers: { accept: "application/json" } });
+    // THE BOUNDED READ. The route's `limit` is a render cap and its `total` counts the whole store, so a page can
+    // never become a silent truncation: the footer says "showing 50 of 137" and Show all reads the rest on a press.
+    const res = await apiFetch(`/api/clarify/history?limit=${encodeURIComponent(want)}`, { headers: { accept: "application/json" } });
     const body = await res.json().catch(() => ({}));
     if (mine !== clarifyHist.seq) return; // a newer read already landed
     if (!res.ok) throw new Error(body?.error || `the panel answered HTTP ${res.status}`);
@@ -575,7 +636,8 @@ async function clarifyHistoryFetch() {
     // card never saw. The route still sends `entries` (one per ask) for anything that wants the raw store, but the
     // popup draws items - drawing entries is what put an ANSWERED row and a "closed unanswered" row for the same
     // question side by side.
-    const rows = Array.isArray(body.items) ? body.items : Array.isArray(body.entries) ? body.entries : [];
+    const page = Array.isArray(body.items) ? body.items : Array.isArray(body.entries) ? body.entries : [];
+    const rows = recent ? chMergeOlder(page, clarifyHist.entries) : page;
     // An answer this popup just landed stays a RECEIPT until the store's own record says the card is settled: a read
     // that reaches the panel between the route's ok and the store's write must not put a live box back in front of
     // the reader (public/core/clarify-answer-card.js `withReceipts`).
@@ -583,6 +645,8 @@ async function clarifyHistoryFetch() {
     clarifyHist.entries = A && typeof A.withReceipts === "function" ? A.withReceipts(rows, clarifyHist.localAnswered) : rows;
     clarifyHist.total = Number(body.total) || rows.length;
     clarifyHist.kept = Number(body.kept) || rows.length;
+    clarifyHist.loaded = true;
+    clarifyHist.asked = want;
     clarifyHist.fourDirections = body.fourDirections && typeof body.fourDirections === "object" ? body.fourDirections : null;
     // The same read feeds the console's card lists: a row this popup draws and a card that console draws come from
     // one answer, so the two cannot disagree about which cards exist and which are still waiting.
@@ -591,8 +655,8 @@ async function clarifyHistoryFetch() {
   } catch (e) {
     if (mine !== clarifyHist.seq) return;
     clarifyHist.error = `the panel could not answer: ${String((e && e.message) || e)}`;
-    clarifyHist.entries = [];
-    clarifyHist.total = 0;
+    // A FAILED READ KEEPS WHAT WAS DRAWN. The list the reader was reading stays under the failure's sentence, and the
+    // empty store's line is not printed for a read that never landed.
   } finally {
     if (mine === clarifyHist.seq) {
       clarifyHist.loading = false;
@@ -661,7 +725,10 @@ function clarifyCardsApply(body) {
   const before = clarifyCardSig();
   clarifyHist.cards = {
     open: clarifyCardList(body.open),
-    unplaced: clarifyCardList(body.unplaced),
+    // A PAGED READ OMITS THE LEFTOVERS ON PURPOSE (routes/clarify-history.js): they are one object per old row, and a
+    // page that shipped every one of them would be the whole store by the back door. Their feed is the console's own
+    // `?cards=1` read, so an absent list keeps the one already held instead of clearing the console's cards for a tick.
+    unplaced: Array.isArray(body.unplaced) ? clarifyCardList(body.unplaced) : clarifyHist.cards.unplaced,
     // The store's re-ask records. A row with no id is dropped by clarifyCardList, so a record that names neither
     // the prompt id nor the key cannot fold a card it cannot identify.
     reasked: clarifyCardList(body.reasked),
@@ -807,6 +874,10 @@ function clarifyHistoryOpen({ focus = true } = {}) {
   // A refusal is about the press that met it; a fresh look starts from the store, not from a sentence about a press
   // the reader has already moved past.
   clarifyHist.refusals.clear();
+  // A FRESH LOOK STARTS AT THE BOUNDED PAGE. The popup may still hold the whole store from an earlier Show all, and the
+  // property this read exists for is that OPENING it is cheap: the first request asks for one page, and the rows beyond
+  // it are the press they were before.
+  clarifyHist.limit = 0;
   pop.hidden = false;
   btn?.setAttribute("aria-expanded", "true");
   btn?.classList.add("is-open");
@@ -817,7 +888,9 @@ function clarifyHistoryOpen({ focus = true } = {}) {
   clarifyHist.tick = setInterval(() => {
     if (!clarifyHist.open) return;
     if (document.hidden) return; // a hidden page has nobody reading it, and the poll resumes on the next open
-    void clarifyHistoryFetch();
+    // THE TICK IS ALWAYS ONE PAGE, even after Show all loaded the whole history: it refreshes the newest rows and keeps
+    // the older ones the reader loaded, so a popup left open never pays the store's bytes every five seconds.
+    void clarifyHistoryFetch({ recent: true });
   }, CH_POLL_MS);
   if (focus) {
     // The POPUP takes the caret, not the first row: ArrowDown inside it lands on row one, so opening by keyboard and
@@ -871,8 +944,13 @@ function clarifyHistoryOpenSearch() {
 }
 
 function clarifyHistoryShowAll() {
+  // SHOW ALL IS THE ONE DELIBERATE LOAD. The list holds one page, so the cap's press asks the route for the store's
+  // own total (the number the footer already prints) and reads the rest: the older rows are a press the reader made,
+  // never a silent truncation and never a page nobody asked for. A list that already holds them redraws without a
+  // request.
   clarifyHist.limit = clarifyHist.total || clarifyHist.kept || 0;
   paintClarifyHistory();
+  if (clarifyHist.total > clarifyHist.entries.length) void clarifyHistoryFetch();
 }
 
 // THE ATTENTION CHIP'S LANDING. The project header's "N waiting on you" chip counts the clarify questions still

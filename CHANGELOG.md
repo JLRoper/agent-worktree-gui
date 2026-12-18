@@ -4,16 +4,44 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.14.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.15.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1167 releases from v0.1.0 (2026-10-20) to v3.14.0 (2026-12-18), 4025 commits between the tags. Every release is anchored by an
+1169 releases from v0.1.0 (2026-10-20) to v3.15.1 (2026-12-18), 4030 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.15.1 — 2026-12-18 · 2 commits
+
+[`db27377`](https://github.com/JLRoper/agent-worktree-gui/commit/db2737744278127095d66d248cd588fb63c86b93) · [compare v3.15.0...v3.15.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.15.0...v3.15.1)
+
+### Fixed
+
+- fix(clarify): the popup reads one page and says it is reading (row 1248) (#1346) ([`db27377`](https://github.com/JLRoper/agent-worktree-gui/commit/db2737744278127095d66d248cd588fb63c86b93))
+
+### Docs & tests
+
+- docs: render the changelog - 1168 releases ([`7da1de0`](https://github.com/JLRoper/agent-worktree-gui/commit/7da1de01a70b808928d58019eca76203a042891d))
+
+## v3.15.0 — 2026-12-18 · 3 commits
+
+[`4ce3c35`](https://github.com/JLRoper/agent-worktree-gui/commit/4ce3c3501f9dd45decd4b41fe3d7f438098c85e8) · [compare v3.14.0...v3.15.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.14.0...v3.15.0)
+
+### Added
+
+- feat(queue): suggest a wave at file time, chip the rows that carry none, count them every digest (row 1243) ([`5c36337`](https://github.com/JLRoper/agent-worktree-gui/commit/5c36337d94f217e148618a51266cb01f78c47bdc))
+
+### Docs & tests
+
+- docs: render the changelog - 1167 releases ([`76335ae`](https://github.com/JLRoper/agent-worktree-gui/commit/76335aef909b9ecde2221918f4202eeba2b5d20c))
+
+### Other
+
+- chore: 3.15.0 - the version this landing carries ([`4ce3c35`](https://github.com/JLRoper/agent-worktree-gui/commit/4ce3c3501f9dd45decd4b41fe3d7f438098c85e8))
 
 ## v3.14.0 — 2026-12-18 · 7 commits
 
