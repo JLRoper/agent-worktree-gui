@@ -25,6 +25,16 @@
 // without the flag crashed 0 in 8 and still ended on its own in about five seconds. The handle is the sandbox
 // panel's three pipes, closed asynchronously, and the forced exit arrives mid-close. It is the same shape as the
 // four above and it was simply missed when the list was written.
+//
+// `test/turnover-base.test.js` was REPORTED in this shape (row 1255: one crash at teardown, all 13 tests green,
+// under 8-way load) and was NOT measured into it, because it did not reproduce here: 12 runs of the file under
+// under 8-way load with the flag (8 of them with the runner's output captured through a file, 4 through a pipe),
+// each run 81 to 128 s with 87 passing and 0 failing, and 0 crashes. One run of the file alone with the flag was
+// also clean (13 of 13). Its report is docs/reports/turnover-base-teardown-2026-12-18.html and the counts are in it.
+// The one live handle the file did leave at teardown was the store's 700 ms debounced write (lib/jobs/persist.js:87),
+// which neither test stopped; the file stops it now, in both tests that build a store. That is not the same as naming
+// the cause of a libuv assertion nobody has reproduced, so the file stays OUT of this set until a crash is
+// measured, and a run of it that crashes is evidence to reopen row 1255 rather than to edit this list.
 export const NO_FORCE_EXIT = new Set([
   "test/prompt-budget.test.js",
   "test/skills.test.js",

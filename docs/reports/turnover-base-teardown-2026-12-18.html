@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1255 - turnover-base.test.js under load - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-keep{ color:var(--warn); border-color:#6a5520; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1255 - turnover-base.test.js: measured under 8-way load, not reproduced, and the handle it did still hold</h1>
+<p class="sub">agent-worktree-gui 3.17.0, measured from the turnover branch <code>20261218_0411_ASSISTANT-3_turnoverBaseTestJsStillCrashesTeardown</code> cut at <code>origin/main</code> = <code>f27a26e8daaecc34770866ea0cbfd3bba862d3f8</code> (<code>f27a26e8</code>, "docs: render the changelog - 1171 releases") on 2026-12-18, on Node v26.3.0 on Windows 11, on the machine this panel runs on. Every count below is a real run on this host; no number is estimated. The page is frozen at that version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">0</b><span>crashes in 12 runs of the unchanged file under 8-way load with <code>--test-force-exit</code></span></div>
+  <div class="card"><b>1</b><span>crash reported by row 1250's worker, at <code>src/win/async.c:94</code>, after 13 of 13 green</span></div>
+  <div class="card"><b>1</b><span>run of the file alone with the flag, 13 of 13, exit 0 in 81 s</span></div>
+  <div class="card"><b>5</b><span>entries in <code>NO_FORCE_EXIT</code> before and after: the list was not touched</span></div>
+  <div class="card"><b>1</b><span>handle the file did leave armed at teardown, now stopped in both tests that build a store</span></div>
+</div>
+
+<h2>What this row was asked for</h2>
+<p>Row 1249 landed one retrying temp-dir teardown and a <code>NO_FORCE_EXIT</code> list for the libuv teardown crash, built from the files measured that night. Row 1255 says <code>test/turnover-base.test.js</code> shows the same shape and is not on the list, and asks for the same measurement of one more file: run it under the same load with the forced exit, read the crash the way row 1249 did, and then either add it to the list with the counts beside it or fix the handle it leaves open. It says the opposite case as plainly: a different shape is reported with its trace and the list is left alone, and a file is never added to an allowlist to silence an unproven cause.</p>
+
+<h2>The sighting this row rests on</h2>
+<p>Row 1250's worker, at 09:10Z on 2026-12-18: <code>npm run test:changed</code> read 278 files with one red. <code>test/turnover-base.test.js</code> crashed at teardown with a libuv assertion after all 13 of its tests printed green under 8-way batch load; alone, the same file was 13 of 13 in 70 s. The trace it named is the one row 1249 met on <code>test/maintenance.test.js</code>:</p>
+<pre>Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), file src\win\async.c, line 94</pre>
+<p>The file has not changed since that sighting: <code>test/turnover-base.test.js</code> was last touched on 2026-12-01 (<code>17de71e6</code>), so the code measured below is the code that crashed for that worker.</p>
+
+<h2>The instrument, and the counts</h2>
+<p>A harness outside the repo spawned <code>node --test --test-concurrency=8 --test-timeout=600000 --test-force-exit</code> over a fixed set of eight real test files, with <code>test/turnover-base.test.js</code> first in the list so it starts with the wave and shares the machine for the whole of its life. Each run recorded the exit code, the wall time, the pass and fail counts, and whether the log carried <code>UV_HANDLE_CLOSING</code> or <code>Assertion failed</code>. The set: <code>turnover-base</code>, <code>worktree-remove-retry</code>, <code>turnover-ask-holds-row</code>, <code>task-pipeline-sweep</code>, <code>task-pipeline</code>, <code>task-pipeline-walk</code>, <code>waves-drive</code>, <code>tree-caps</code>.</p>
+
+<table>
+  <tr><th>What ran</th><th>Flag</th><th>Runs</th><th>Crashes</th><th>Reading</th></tr>
+  <tr><td>The file alone</td><td><code>--test-force-exit</code></td><td>1</td><td class="ok">0</td><td>13 of 13, exit 0 in 81 s. The file ends on its own terms with the flag in place.</td></tr>
+  <tr><td>The 8-file load set, runner output captured through a file</td><td><code>--test-force-exit</code></td><td>8</td><td class="ok">0</td><td>87 pass, 0 fail, 89 to 128 s per run.</td></tr>
+  <tr><td>The same set, runner output captured through a pipe, as a real gate reads it</td><td><code>--test-force-exit</code></td><td>4</td><td class="ok">0</td><td>87 pass, 0 fail, 81 to 90 s per run.</td></tr>
+  <tr><td>The whole of batch 4 (106 files)</td><td><code>--test-force-exit</code></td><td>1</td><td class="ok">0</td><td>989 tests, 988 pass, 440.6 s. The one red was <code>test/theme-hue.test.js:88</code>, which is on the untouched tree and not this file.</td></tr>
+</table>
+
+<p class="note"><b class="verdict v-keep">NOT REPRODUCED</b> Twelve runs of the unchanged file under 8-way load with the flag, plus one alone, did not produce the assertion once. Twenty minutes of a busy 16-core host is not the 278-file gate the worker ran, so this is a statement about what was measured, not a claim that the crash cannot happen. What follows from it is the one thing the brief allows: the list stays as it is.</p>
+
+<h2>Why the list was not edited</h2>
+<p><code>tools/test-force-exit.mjs:38</code> still holds the same five paths, and <code>test/turnover-base.test.js</code> is not one of them. Adding it would have been the cheap answer and the wrong one: a file joins that set when a crash is measured and the handle behind it is named, the way row 1249 named the sandbox panel's three pipes on <code>test/maintenance.test.js</code>. Here there is no crash to name a cause for, so the entry would silence a failure nobody has seen on this code with this instrument. The measurement is written beside the list instead, at <code>tools/test-force-exit.mjs:29-37</code>, so the next worker who meets this red finds the counts rather than re-running them.</p>
+
+<h2>The handle the file did still hold</h2>
+<p>One live handle was found by reading the file's teardown rather than by waiting for the crash. <code>lib/jobs/persist.js:87</code> arms a debounced write on the first <code>schedulePersist()</code> and fires it 700 ms later (<code>lib/jobs/persist.js:225</code>, through <code>writeFileQueued</code> at <code>:73</code>). The timer is never unref'd. Both tests in <code>test/turnover-base.test.js</code> that build a <code>Jobs</code> store end with it armed: the cut test at <code>:172</code> and the gateway test at <code>:239</code>. So the file ends its process holding a timer and a write that is queued behind it, which is precisely the situation a forced exit cuts through, and it is the same class row 1249 fixed on the assistant side when it ordered a removal after the writers were stopped.</p>
+<p>The fix is to stop it rather than wait it out. The cut test stops the timer at <code>test/turnover-base.test.js:208</code>; the gateway test stops it in its own teardown at <code>:275</code>, before the stub gateway is closed at <code>:258</code>, so nothing is armed when the last test returns. Nothing in either test needs that write: the store path is a temp folder the test throws away.</p>
+<p>What this fix is not: a proven cause of the libuv assertion. A pending timer is not an async handle, and the assertion was not reproduced, so it is reported as one live handle removed from the end of the file, not as the crash cured. If a future run of this file does crash, the trace is the evidence that reopens row 1255, and the note beside the list says so.</p>
+
+<h2>Gates, and what was skipped</h2>
+<ul>
+  <li><code>npm run test:changed</code>: 2 changed files, 1 test file by import (<code>test/test-batches.test.js</code>), exit 0 in 10 s. The changed test file is not in that set by construction: <code>test:changed</code> selects tests that name or import the diff, and the diff's own test file is not its own dependent.</li>
+  <li><code>test/turnover-base.test.js</code> run directly, the file this row touches: 13 of 13, exit 0 in 110 s, with the flag on.</li>
+  <li><code>npm run verify:row-chips</code>: 163 checks, 0 failed, 76 s.</li>
+  <li>Skipped, and named: <code>npm run test:full</code>. The row does not ask for it and this change is one test file's teardown plus a comment.</li>
+  <li>Also seen and not touched: <code>test/theme-hue.test.js:88</code> ("both surfaces use this one rule, each with its own key") fails on the untouched tree at <code>f27a26e8</code>. It is a main red that this row did not cause and does not fix.</li>
+</ul>
+
+<footer>
+  Row 1255, agent-worktree-gui 3.17.0, frozen 2026-12-18. Counts from the runs above; the harness lived in the run's scratch directory and is not part of the tree. The one claim this page does not make is that the reported crash cannot happen: it was not reproduced here.
+</footer>
+
+</main>
+</body>
+</html>
