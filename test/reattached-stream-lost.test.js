@@ -95,8 +95,9 @@ function makeGateway({ events = "gone", status = "running" } = {}) {
 }
 
 // A store written by a panel that died mid-run: the card is live, with the run id and the seq it last printed.
-// `load()` brings it back live and pending, exactly as it did at 19:24:54.
-async function restoredPanel(t, gateway, port) {
+// `load()` brings it back live and pending, exactly as it did at 19:24:54. `extra` is the fields a card that was
+// WRITTEN OFF carries as well (a status, a completion, an ended clock), which is the other half of the same store.
+async function restoredPanel(t, gateway, port, extra = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-reattach-"));
   const jobsFile = path.join(dir, "jobs.json");
   const card = {
@@ -119,6 +120,7 @@ async function restoredPanel(t, gateway, port) {
     lines: [{ kind: "init", text: `run ${RUN}`, at: Date.now() - 68 * MIN }],
     budget: 3000,
     artifacts: [],
+    ...extra,
   };
   await writeFile(jobsFile, JSON.stringify({ savedAt: new Date().toISOString(), jobs: [card] }), "utf8");
   const logs = [];
@@ -163,6 +165,57 @@ test("a re-attached card DOES subscribe again: the lost stream is the gateway's 
   await waitFor(() => gateway.state.streams >= 1, { what: "the re-attached card to subscribe to the run's events" });
   assert.equal(gateway.state.streams, 1, "the subscription was attempted, once");
   assert.equal(jobs.summary(job).live?.stream, "open", "and the pulse reads the stream it actually holds");
+});
+
+test("an ending the card already reported is withdrawn when the gateway answers that the run is still going", async (t) => {
+  const gateway = makeGateway({ events: "hold" });
+  const port = await gateway.listen();
+  t.after(() => gateway.close());
+  const endedAt = new Date(Date.now() - 2 * MIN).toISOString();
+  const reason = `the gateway restarted while this was running (run ${RUN})`;
+  // The card as the 06:20 bounce left it: written off `interrupted`, its result line on the transcript and a watch
+  // already woken with "ended failed". The gateway then says the run is alive, so the boot reconcile re-attaches it.
+  const { jobs, job } = await restoredPanel(t, gateway, port, {
+    status: "interrupted",
+    endedAt,
+    error: reason,
+    outcome: { word: "failed", exitCode: null, source: "the panel's own stop", reason },
+    completion: {
+      thread: THREAD,
+      id: "58753b23",
+      turn: 1,
+      name: "read the row",
+      at: endedAt,
+      word: "failed",
+      exitCode: null,
+      exitSource: "the panel's own stop",
+      reason,
+      durationMs: 1000,
+      duration: "1.0s",
+      final: { source: "the worker's final message", text: "" },
+      report: null,
+    },
+    lines: [
+      { kind: "init", text: `run ${RUN}`, at: Date.now() - 68 * MIN },
+      { kind: "result", text: `${reason} - this panel has no stream for it any more`, at: Date.parse(endedAt) },
+    ],
+  });
+
+  const withdrawals = () => (job.lines || []).map((l) => String(l.text || "")).filter((x) => /is withdrawn/.test(x));
+  assert.equal(withdrawals().length, 0, "the card has said nothing about withdrawing yet");
+
+  const done = await jobs.reconcileRestored();
+  assert.deepEqual(done, ["58753b23"], "the boot reconcile took one decision on the card");
+  assert.equal(job.status, "running", "the gateway holds the run, so the card is live again");
+  assert.equal(job.completion, null, "the ending the card carried is gone from the record");
+  assert.equal(withdrawals().length, 1, "and one line says it was withdrawn");
+  assert.match(withdrawals()[0], /read failed/, "the line quotes the ending the card had reported");
+  assert.match(withdrawals()[0], /the run is still going/, "and says what replaced it");
+  assert.match(withdrawals()[0], /this turn's outcome will be the run's own/, "so the reader knows the outcome is not settled");
+
+  // ONCE. A second re-attach arrives with no ending on the card, so it has nothing to withdraw and says nothing.
+  jobs.reattachRestored(job, { run_id: RUN, status: "running" });
+  assert.equal(withdrawals().length, 1, "the withdrawal is written once, not once per pass");
 });
 
 test("a run whose transport the gateway has freed is a lost stream, said once and polled, never a quiet agent", async (t) => {
