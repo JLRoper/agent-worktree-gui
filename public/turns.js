@@ -192,6 +192,19 @@ function messagePromptText(text, turn) {
   const m = /^message from [^:\n]+: /.exec(s);
   return m ? s.slice(m[0].length) : s;
 }
+// THE PREAMBLE IS RETIRED IN THE RENDERER (queue row 1204). The head already names the sending seat with its chip,
+// so a body that opens "From Assistant #3, ..." says who twice. One leading preamble is removed for a turn whose
+// origin is an assistant seat, and ONLY one: the regex is anchored, so a mid-body mention or a quoted copy keeps
+// every word, and a turn the reader typed is never touched (no seat origin, no strip). The stored prompt and the
+// transcript keep the full words; this is what the page DRAWS.
+const ASSISTANT_SEAT_KINDS = new Set(["assistant-message", "assistant-to"]);
+const ASSISTANT_SEAT_PREAMBLE = /^\s*From Assistant #?\d+\s*[,:]\s*/i;
+function assistantSeatPromptText(text, turn = null) {
+  const s = String(text || "");
+  const o = turn && turn.origin;
+  if (!o || !ASSISTANT_SEAT_KINDS.has(String(o.kind || ""))) return s;
+  return s.replace(ASSISTANT_SEAT_PREAMBLE, "");
+}
 // WHAT THE HEAD SHOULD SAY about where this turn came from, or null when it should say nothing. This is the only
 // reader of `turn.origin` that draws a chip; the record's kinds and the word each draws are listed at the top of
 // this section, and an unrecognised kind is treated as no record at all rather than guessed at.
@@ -357,7 +370,7 @@ function inlinePrompt(turn, inline) {
 // that paragraph is stripped before the prompt is drawn.
 const ATTACH_BLOCK_RE = /(?:\r?\n){1,2}Attachment: [^\n]*? — (?:read_file it|use vision_analyze on it) before answering\./g;
 function displayPrompt(text, turn = null) {
-  return messagePromptText(watchdogPromptText(String(text || "").replace(ATTACH_BLOCK_RE, ""), turn).trim(), turn).trim();
+  return assistantSeatPromptText(messagePromptText(watchdogPromptText(String(text || "").replace(ATTACH_BLOCK_RE, ""), turn).trim(), turn).trim(), turn).trim();
 }
 
 // What the reader attached to this turn, under its prompt: a link to the file, no x (the file is

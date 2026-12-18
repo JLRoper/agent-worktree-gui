@@ -10,6 +10,8 @@
 //   the seat that sent it, "assistant #2"       an assistant-to origin (a TO line's delivery, row 1171)
 //   assistant                                    a turn the assistant wrote or started itself
 //   (nothing)                                    a turn the reader typed, and any turn with no origin
+//   one "From Assistant #N,"                     the body's leading preamble, retired when the origin is an
+//                                                assistant seat (row 1204) - the chip already names the seat
 // Read out of the page and run with no browser, like test/watchdog-turn-chip.test.js.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -153,42 +155,58 @@ test("nothing from the origin record is trusted as markup", () => {
   assert.doesNotMatch(wake, /<b>/);
   assert.match(title(wake), /&quot;quoted&quot;/);
 });
-
-// THE THREE ORIGINS THE ROW NAMES (queue row 1171): a turn the reader typed, a turn a worker thread carries, and a turn
-// another assistant delivered. The first two keep the header they had; the third draws the seat, in the sweep chip's
-// own box, and its body is left exactly as it was sent.
-test("a turn delivered by another assistant draws the seat, and reader and worker turns keep their header", () => {
-  const typed = originHtml({ id: "t", prompt: "the request I typed myself", origin: TYPED });
-  const worker = originHtml({ id: "t", prompt: "carry on with the tests", origin: { kind: "assistant-reply", by: "reader" } });
-  assert.equal(typed, "", "a reader turn stays bare");
-  assert.equal(worker, "", "a worker turn the reader started stays bare");
-  // …and the delivered turn: ONE chip, the seat's word, in the base purple box - the class a sweep chip wears.
-  const html = originHtml({ id: "t", prompt: "From Assistant #2, on the reader's ask: the waveId rule", origin: SEAT });
-  assert.equal(chipCount(html), 1, "one chip");
-  assert.equal(words(html), "assistant #2");
-  assert.match(html, /class="turn-origin mono"/, "the base chip box, which is the purple one");
-  assert.doesNotMatch(html, /is-watchdog|gateway-chip/, "not the watchdog grey and not the profile blue");
-  assert.match(html, /data-origin-kind="assistant-to"/, "the markup names what it is, not only the words it draws");
-  // The tooltip can be traced back: the name it writes under and the thread it sent from.
-  const t = title(html);
-  assert.match(t, /assistant #2/);
-  assert.match(t, /Assistant #2/, "the sender's own name is in the tooltip");
-  assert.match(t, /panel-assistant-2-r3/, "and the thread it was written on");
-});
-
-test("the seat chip never rewrites the body it delivered", () => {
-  // Measured on the live turn (c5ec000a): the opener is the SENDER's prose, not a panel prefix, so the display keeps
-  // every word. The chip names the seat; the message says what it says.
-  const body = "From Assistant #2, on the reader's ask: the waveId rule for new queue items.";
-  assert.equal(displayPrompt(body, { origin: SEAT }), body, "nothing is stripped for an assistant-to origin");
-  assert.equal(displayPrompt("message from Director: hello", { origin: SEAT }), "message from Director: hello");
-  // And a turn with the same words but no assistant-to record is untouched too, so the strip can never be inferred
-  // from the prose.
-  assert.equal(displayPrompt(body, { origin: null }), body);
-});
-
-test("a seat id in another shape falls back to the name, never to a guessed number", () => {
-  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to", from: "director", name: "Director" } })), "Director");
-  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to", id: "assistant-7" } })), "assistant #7");
-  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to" } })), "assistant");
-});
+
+// THE THREE ORIGINS THE ROW NAMES (queue row 1171): a turn the reader typed, a turn a worker thread carries, and a
+// turn another assistant delivered. The first two keep the header they had; the third draws the seat, in the sweep
+// chip's own box.
+test("a turn delivered by another assistant draws the seat, and reader and worker turns keep their header", () => {
+  const typed = originHtml({ id: "t", prompt: "the request I typed myself", origin: TYPED });
+  const worker = originHtml({ id: "t", prompt: "carry on with the tests", origin: { kind: "assistant-reply", by: "reader" } });
+  assert.equal(typed, "", "a reader turn stays bare");
+  assert.equal(worker, "", "a worker turn the reader started stays bare");
+  // ...and the delivered turn: ONE chip, the seat's word, in the base purple box - the class a sweep chip wears.
+  const html = originHtml({ id: "t", prompt: "From Assistant #2, on the reader's ask: the waveId rule", origin: SEAT });
+  assert.equal(chipCount(html), 1, "one chip");
+  assert.equal(words(html), "assistant #2");
+  assert.match(html, /class="turn-origin mono"/, "the base chip box, which is the purple one");
+  assert.doesNotMatch(html, /is-watchdog|gateway-chip/, "not the watchdog grey and not the profile blue");
+  assert.match(html, /data-origin-kind="assistant-to"/, "the markup names what it is, not only the words it draws");
+  // The tooltip can be traced back: the name it writes under and the thread it sent from.
+  const t = title(html);
+  assert.match(t, /assistant #2/);
+  assert.match(t, /Assistant #2/, "the sender's own name is in the tooltip");
+  assert.match(t, /panel-assistant-2-r3/, "and the thread it was written on");
+});
+
+// THE BODY'S PREAMBLE IS RETIRED (queue row 1204). Both seat shapes - a TO line's delivery and a message through
+// the say door - lose ONE leading "From Assistant #N," from what the HEAD DRAWS, because the chip already names the
+// sender. Nothing else moves: not a mid-body mention, not a quoted copy, and not one word of a turn the reader typed.
+test("one leading 'From Assistant #N,' is retired when an assistant seat sent the turn", () => {
+  const body = "From Assistant #2, on the reader's ask: the waveId rule for new queue items.";
+  assert.equal(displayPrompt(body, { origin: SEAT }), "on the reader's ask: the waveId rule for new queue items.", "a TO line's seat strips the opener");
+  // The say door's origin is the other assistant-seat shape, and it strips the same one opener.
+  assert.equal(displayPrompt("From Assistant #5, check the queue", { origin: DIRECTOR }), "check the queue", "an assistant-message seat strips it too");
+  // ONE only: a second copy is body text, and it stays.
+  assert.equal(displayPrompt("From Assistant #2, From Assistant #2, x", { origin: SEAT }), "From Assistant #2, x", "only the leading preamble goes");
+  // The reader's own words keep every word, and so does a turn with no record at all.
+  assert.equal(displayPrompt(body, { origin: null }), body, "no origin, no strip");
+  assert.equal(displayPrompt(body, { origin: TYPED }), body, "the reader's turn keeps its words");
+  assert.equal(displayPrompt(body, { origin: REPLY }), body, "the assistant's own turn delivered nothing, so nothing is stripped");
+  // Never mid-body, and never a quoted copy: only the first characters can be a preamble.
+  const later = "the note says From Assistant #2, and the waveId rule follows";
+  assert.equal(displayPrompt(later, { origin: SEAT }), later, "a mid-body mention keeps every word");
+  const quoted = "> From Assistant #2, quoted";
+  assert.equal(displayPrompt(quoted, { origin: SEAT }), quoted, "a quoted copy is not a preamble");
+  // A prompt that is ONLY the preamble draws the chip alone: the head's line is empty, and still one chip.
+  assert.equal(displayPrompt("From Assistant #3, ", { origin: SEAT }), "", "a bare preamble leaves no request line");
+  assert.equal(displayPrompt("  From Assistant 3:  ", { origin: SEAT }), "", "the # is optional and leading space is allowed");
+  const only = originHtml({ id: "t", prompt: "From Assistant #3, ", origin: SEAT });
+  assert.equal(chipCount(only), 1, "the chip is still drawn");
+  assert.equal(words(only), "assistant #2");
+});
+
+test("a seat id in another shape falls back to the name, never to a guessed number", () => {
+  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to", from: "director", name: "Director" } })), "Director");
+  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to", id: "assistant-7" } })), "assistant #7");
+  assert.equal(words(originHtml({ id: "t", prompt: "x", origin: { kind: "assistant-to" } })), "assistant");
+});
