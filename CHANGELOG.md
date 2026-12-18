@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.9.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.11.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1161 releases from v0.1.0 (2026-10-20) to v3.9.3 (2026-12-18), 3999 commits between the tags. Every release is anchored by an
+1162 releases from v0.1.0 (2026-10-20) to v3.11.0 (2026-12-18), 4002 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.11.0 — 2026-12-18 · 3 commits
+
+[`2c8328f`](https://github.com/JLRoper/agent-worktree-gui/commit/2c8328fccbabb94f9600aaa6f29a947a4684e492) · [compare v3.9.3...v3.11.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.9.3...v3.11.0)
+
+### Docs & tests
+
+- docs: render the changelog - 1161 releases ([`066701d`](https://github.com/JLRoper/agent-worktree-gui/commit/066701d6c6552a6aaeff4bd43fa12a970255b7c9))
+
+### Other
+
+- Give an assistant turn one sanctioned way to hand a file over (row 1231) ([`a7048f3`](https://github.com/JLRoper/agent-worktree-gui/commit/a7048f333fb883ffdbd7946f1c76dbe8f0ac12c1))
+- chore: 3.11.0 - the version this landing carries ([`2c8328f`](https://github.com/JLRoper/agent-worktree-gui/commit/2c8328fccbabb94f9600aaa6f29a947a4684e492))
 
 ## v3.9.3 — 2026-12-18 · 4 commits
 
