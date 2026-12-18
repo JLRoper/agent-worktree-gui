@@ -89,7 +89,7 @@ write is a decision that has to be made somewhere visible).
        │            Pool (threads=5) ──► scan-worker.js ──► git (read-only)
        │            keyed · deduped · worker_threads
        │
-       └── dataDir (~/.wag): jobs.json · todos.json · locks.json · tree-names.json ·
+       └── dataDir (~/.wag): jobs.json · run-ledger.json · todos.json · locks.json · tree-names.json ·
            parents.json · descriptions.json · releases.json · hosts.json · assistant.json …
 ```
 

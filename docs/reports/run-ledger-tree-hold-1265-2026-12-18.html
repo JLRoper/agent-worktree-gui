@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1265 - a run the job store lost no longer frees its tree</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:20px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:5px 7px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1265 - a run the job store lost no longer frees its tree</h1>
+<p class="sub">agent-worktree-gui, version <code>3.19.13</code> on branch <code>20261218_0946_ASSISTANT-3_liveRunVanishesJobStoreWhileGatewayStill</code>, cut from <code>4caa034d</code> and rebased onto <code>origin/main</code> <code>14ea620a</code>, 2026-12-18. The defect was measured from the outside; the fix, its five tests and the gates below were run on this branch.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">2</b><span>live runs the job store had no record of at 13:47Z</span></div>
+  <div class="card"><b class="bad">2</b><span>trees that read free while a gateway was executing a run in each</span></div>
+  <div class="card"><b>1</b><span>new store: the run ledger, written at accept</span></div>
+  <div class="card"><b class="ok">2</b><span>sources the tree check now asks, and names in its answer</span></div>
+  <div class="card"><b class="ok">2</b><span>card clears that keep a card whose run is still held</span></div>
+  <div class="card"><b class="ok">5 / 5</b><span>tests in the new file passing</span></div>
+</div>
+
+<h2>What was measured, and why the store could answer empty</h2>
+<p>Row 1265's own measurement, from the worker that dropped a duplicate report and a duplicate version bump: at 13:47Z <code>/api/jobs</code> answered with two cancelled records from 12:42 and nothing else, while the gateway was executing two runs that panel had posted. Both worktrees therefore read free, and a second worker was SPAWNed into each. Nobody bypassed a check: the store said free and it was not.</p>
+<p>The panel's <code>/api/state</code> on this host says the process that answered that read booted at <code>2026-12-18T13:44:14.504Z</code>, three minutes before it. So the read was a boot's read: the new process restored whatever <code>jobs.json</code> carried, and the two live runs were not in it. The job store is a snapshot, capped at <code>KEEP_JOBS = 80</code> and written on a 700 ms debounce (<code>lib/jobs/persist.js:119</code>, <code>lib/jobs/persist.js:166</code>); row 1259 has since made a write survive the process ending inside that window, but no repair of the writer can make a store that was never written the place a live run is remembered.</p>
+<p>Every tree check read that store and nothing else. <code>liveJobsInTree</code> (<code>lib/jobs.js:696</code>) filters the in-memory cards; the cut refuses a second worker on what that lookup finds (<code>lib/jobs.js:4626</code> before this change, no second source), and the SPAWN pre-flight asks the same lookup (<code>lib/assistant.js:2555</code>). Absence from the store was indistinguishable from an idle tree.</p>
+
+<div class="note">
+<p><b>The rule this change makes true:</b> without a <i>job record</i> is not without a <i>run</i>. A tree is free only when the job store has no live card in it AND the runs API, asked about every run this panel posted into it, cannot say one is still executing. When the two disagree the panel refuses by name, says which source answered, and says what it found.</p>
+</div>
+
+<h2>How it is built</h2>
+<table>
+<tr><th>file</th><th>what it owns</th><th>citation</th></tr>
+<tr><td><code>lib/jobs/run-ledger.js</code></td><td>A durable record of the runs this panel POSTED: one entry per run, written <b>synchronously</b> at accept through the same temp file + fsync + rename the job store uses, and released only on an answer about the run. It carries the run id, the job id, the thread, the tree, the branch, the door that accepted it and when. It is deliberately not a card: it has no status, because the only authority on whether a run is alive is the runs API.</td><td><code>lib/jobs/run-ledger.js:52</code>, <code>:74</code>, <code>:128</code>, <code>:140</code></td></tr>
+<tr><td><code>lib/jobs.js</code> (the ledger block)</td><td><code>noteRunHold</code> at accept, <code>releaseRunHold</code> at every ending the panel sees, <code>heldRunState</code> (read-only, for the pre-flight), <code>heldRunInTree</code> (the cut's read, which releases an entry the gateway calls ended), <code>sweepRunHolds</code> (the boot's read), and <code>runLedgerState</code> for <code>GET /api/stats</code>.</td><td><code>lib/jobs.js:4485</code> to <code>:4588</code>, served at <code>server.js:8004</code></td></tr>
+<tr><td><code>lib/jobs.js</code> (the cut)</td><td>A SPAWN IN whose tree has no live card now asks the ledger before it trusts the store. A run the runs API still reports executing refuses the cut with <code>tree_busy</code> / <code>tree_held_by_run</code>, naming the run, the thread, the branch, and saying the job store has no record of it. This is the sentence the 2026-12-18 cut should have thrown.</td><td><code>lib/jobs.js:4626</code></td></tr>
+<tr><td><code>lib/reuse-policy.js</code></td><td><code>runEndedForHold</code> is the one reading of "is anything still executing this run": an explicit terminal status, or a 404 from the door that accepted it (a run lives in one gateway process, so a gateway that has no record of it is not running it). Silence, a 5xx or an unserved profile keeps the hold. <code>heldRunTreeRefusal</code> is the one sentence the cut and the pre-flight both use, carrying <code>source</code> and <code>found</code>.</td><td><code>lib/reuse-policy.js:95</code>, <code>:116</code></td></tr>
+<tr><td><code>lib/assistant.js</code> (the pre-flight)</td><td><code>spawnCheck</code> asks the ledger only when the job store says free, and serves a new <code>liveness</code> block beside <code>treeState</code>: <code>{tree, source, found}</code>. <code>source</code> is the job store or the runs API; <code>found</code> is the card, or the ledger entry and the status the runs API returned, with <code>jobStore: "no live record"</code>. A ledger entry the gateway has ended is reported as a stale note, not a refusal. The line form (<code>spawnLineCheck</code>) carries the same block. The pre-flight still writes nothing.</td><td><code>lib/assistant.js:2566</code>, <code>:2623</code>, <code>:2768</code>, <code>:2823</code></td></tr>
+<tr><td><code>lib/jobs/restore.js</code></td><td>A boot whose store lost a card rebuilds it from the ledger as the third state (<code>unknown</code>, queue row 1207), with <code>restoredFromLedger</code> recording the rebuild. The existing boot reconcile then asks the runs API and either re-attaches the card (alive) or records its ending (gone). So a live run stops being dropped from the panel's list as well as from its checks.</td><td><code>lib/jobs/restore.js:131</code>, called from <code>:42</code></td></tr>
+<tr><td><code>lib/jobs.js</code> (the clears)</td><td><code>clearFinished</code> and <code>clearThread</code> keep a card whose run the ledger still holds. A rebuilt card is <code>unknown</code>, not <code>running</code>, so the old bulk clear deleted the only record naming a live run, in a process that has no boot to put it back. The threaded clear reports <code>held</code> instead of claiming a turn is running, and <code>routes/jobs.js</code> says which of the two it is.</td><td><code>lib/jobs.js:9502</code>, <code>:9518</code>, <code>routes/jobs.js:363</code></td></tr>
+<tr><td><code>lib/spawn-check.js</code></td><td>The two source words, exported once so the refusal, the pre-flight's <code>liveness</code> and the tests cannot spell the answer three ways.</td><td><code>lib/spawn-check.js:105</code></td></tr>
+</table>
+
+<h3>Where an entry is released</h3>
+<table>
+<tr><th>path</th><th>why it releases</th><th>citation</th></tr>
+<tr><td>the run's terminal event</td><td>the run's own ending IS the answer the runs API would give</td><td><code>lib/jobs.js:6182</code></td></tr>
+<tr><td>the reader's Stop</td><td>that path ends the card without a settle</td><td><code>lib/jobs.js:7840</code></td></tr>
+<tr><td>a 404 from the gateway</td><td>nothing is executing a run the gateway has no record of</td><td><code>lib/jobs.js:6916</code>, <code>:7391</code></td></tr>
+<tr><td>a replaced session</td><td>the fenced run is left behind by the re-post</td><td><code>lib/jobs.js:7237</code></td></tr>
+<tr><td>the boot sweep</td><td>an entry whose run ended before the panel could note it</td><td><code>lib/jobs.js:6638</code></td></tr>
+</table>
+<p class="muted">A read that cannot be made releases nothing. That is the deliberate direction: the cost of a stale hold is a refusal somebody can see and clear, and the cost of a wrong release is two agents in one tree.</p>
+
+<h2>The churn path the first half left open</h2>
+<p>The ledger and the boot rebuild close the route that lost the two runs on 2026-12-18: a store snapshot that never carried them. They did not close the other way a card leaves the panel's list while the panel is still up. <code>clearFinished</code> deleted every card whose status was not <code>running</code>, and a card rebuilt from the ledger is <code>unknown</code> until the gateway answers (row 1207), so one press of the bulk clear took the only record naming a run that was still executing. <code>clearThread</code> had the same hole for a thread whose card was in that state.</p>
+<p>Both clears now read the ledger. A card whose run the ledger still holds is kept, whatever its status says; a card whose run it no longer carries is cleared exactly as before, so the guard is the run's hold and not the card's existence. The threaded clear returns <code>{running, held}</code>, and the route answers 409 with a sentence that says which of the two refused it, because <code>unknown</code> is precisely "nobody has asked the gateway yet".</p>
+
+<h2>The three tests the row asked for, and two more</h2>
+<p>All five live in <code>test/run-ledger-tree-hold.test.js</code> and drive the shipped <code>Jobs</code> and the shipped <code>Assistant#spawnCheck</code> over a temp store and a stub Runs API on an ephemeral port. The live panel and the live gateway are never touched.</p>
+<table>
+<tr><th>#</th><th>test</th><th>what it drives</th><th>what it asserts</th><th>answer</th></tr>
+<tr><td>1</td><td><code>a job whose record is removed while its gateway run is alive still refuses a second spawn in its tree</code></td><td>create a run in a tree; delete its record from the store exactly as a trim or a lost snapshot does; ask the cut for the same tree</td><td>the ledger holds the tree; the cut throws <code>tree_busy</code> with <code>reasonCode: tree_held_by_run</code>, a 409, a reason that says the job store has no record and quotes the runs API, <code>holder.runId</code>, <code>holder.source: "runs API"</code>, and a remedy naming the run's own stop route; the refusal was built on a real <code>GET /v1/runs/&lt;id&gt;</code>; the ledger's write reported no error; nothing was created</td><td class="ok">PASS</td></tr>
+<tr><td>2</td><td><code>the spawn pre-flight says which source answered about the tree and what it found</code></td><td>the same tree twice: once with the card present, once after the record is removed</td><td>from the store: <code>liveness.source: "job store"</code>, <code>found.job</code>, <code>found.runId</code>, <code>found.status: "running"</code>; from the runs API: <code>source: "runs API"</code>, <code>found.runId</code>, <code>found.thread</code>, <code>found.status</code>, <code>found.jobStore: "no live record"</code>, a check carrying <code>source</code> and <code>found</code>, and <code>treeState.holder</code> naming the second source; the read-only pre-flight released nothing</td><td class="ok">PASS</td></tr>
+<tr><td>3</td><td><code>a run trimmed after it ended does not hold its tree for ever</code></td><td>the gateway answers <code>completed</code> for the run, and the record is trimmed before anything settles it</td><td>the read-only read reports the entry with <code>ended: true</code> and <code>status: "completed"</code>; the cut's read returns null and removes the entry; the ledger file carries zero runs; the tree takes the next worker on a NEW run; and the new run holds the tree</td><td class="ok">PASS</td></tr>
+<tr><td>4</td><td><code>a boot whose store lost the card rebuilds it from the ledger and re-attaches it when the gateway still has the run</code></td><td>the store file is written empty and a second panel boots over the same directory</td><td>the card is back, <code>unknown</code>, carrying <code>restoredFromLedger.runId</code>, the tree and the thread; the boot log says it rebuilt the card; <code>reconcileRestored</code> answers for it; the card is <code>running</code> again on the same run, and the ledger still holds the tree</td><td class="ok">PASS</td></tr>
+<tr><td>5</td><td><code>a clear cannot drop the card a live run is held by, and refuses the threaded clear by name</code></td><td>a card in the third state (<code>unknown</code>, held by the ledger); the bulk clear, the threaded clear, then the run ends and the same clear runs again</td><td>the bulk clear keeps the card and the ledger still holds the tree; the threaded clear answers <code>ok: false</code> with <code>running: 0</code> and <code>held: 1</code> and the card is still there; after the runs API says <code>completed</code> the cut's read releases the entry and the same bulk clear drops the card</td><td class="ok">PASS</td></tr>
+</table>
+<pre>node --test --test-timeout=120000 test/run-ledger-tree-hold.test.js
+tests 5 / pass 5 / fail 0 / duration_ms 9899.9</pre>
+
+<h2>The gates actually run</h2>
+<table>
+<tr><th>command</th><th>answer</th></tr>
+<tr><td><code>node --test --test-timeout=120000 test/run-ledger-tree-hold.test.js</code></td><td class="ok">5 of 5 pass (6.6 s)</td></tr>
+<tr><td><code>node --test test/paths.test.js test/restart-stop.test.js test/spawn-busy.test.js test/spawn-reuse.test.js</code></td><td class="ok">68 of 68 pass (22.1 s)</td></tr>
+<tr><td><code>npm run test:changed</code></td><td class="warn">run three times on this branch (410, 410 and 411 files; 398.1 to 428.2 s). ONE failure reproduces: <code>test/queue-initiative-chip.test.js</code>, which is red identically on a clean export of <code>origin/main</code>. The rest were transient under load and pass alone; all are named below</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed (55 s)</td></tr>
+<tr><td><code>npm run docs:shapes:check</code></td><td class="ok">710 files scanned, 56 hits, all justified, 0 new</td></tr>
+<tr><td><code>node --test lib/jobs.test.js</code></td><td class="warn">56 of 59 pass, 3 fail - and the same 3 fail on a clean <code>git archive</code> of <code>origin/main</code> <code>14ea620a</code>, so they are red before this change and are not its work (see below)</td></tr>
+</table>
+
+<h3>The changed-set runs: what reproduces, and what was load</h3>
+<p><b><code>test/queue-initiative-chip.test.js</code>, "the press is the pipeline chip's own shape"</b> fails with <code>2 !== 1</code> on a text match in <code>public/assistant.js</code>, a file this branch never touches. The same file was exported from <code>git archive origin/main</code> <code>14ea620a</code> into a scratch directory and run there: it fails identically, so it is a pre-existing red on main. It is the only failure that reproduced in every changed-set run.</p>
+<p>The other failures were transient under load, and each was proved so by running its file alone: <code>test/assistant-message-attachments.test.js</code> took an <code>EPERM</code> in its own <code>after</code> hook while another suite ran, and answers 5 of 5 alone; <code>test/assistant-delete.test.js</code> and <code>test/backfill-branch-kinds.test.js</code> each reported a whole-file failure with no assertion, and the four files together answer 40 of 41 with only the queue chip red.</p>
+<p class="muted">No clean <code>test:changed</code> run is possible on this base while the queue-initiative-chip test is red, so the runs above are the honest answer rather than a green line.</p>
+
+<h3>The three red assertions in <code>lib/jobs.test.js</code>, reproduced on the base</h3>
+<p>Run from a clean export of the base (<code>git archive origin/main</code> <code>14ea620a</code> into a scratch directory, no working-tree edits) the same file answers <code>RESULT: 3 FAILED of 59</code> with the same three names: the run-gone console pointer line, <code>a thread of its own with nothing running is still answered</code> (400 where it wants 202), and <code>and that one DID reach the gateway</code> (0 where it wants 1). The branch's copy answers identically. They are a pre-existing red on <code>origin/main</code>, not a regression from this change, and they are named here rather than left for the next reader to re-derive.</p>
+
+<h3>What the first changed-set run caught, and what it changed</h3>
+<p>The first gate run on this branch was red on three things the salvaged half had not done, and each is now fixed and green in the lists above. <code>lib/paths.js</code> did not derive <code>runLedgerFile</code>, so a config path was born outside <code>statePaths()</code>; it is derived there now, beside <code>jobsFile</code>, and listed in <code>STATE_FILE_NAMES</code> so it migrates with the store. Three test harnesses ended a run by writing a card's status by hand, which leaves the ledger holding the tree; <code>test/spawn-busy.test.js</code> now settles through <code>Jobs#settle</code>, <code>test/spawn-reuse.test.js</code> releases the hold its harness used to fake, and <code>test/restart-stop.test.js</code> gives each temp store its own ledger file instead of sharing one across the file's tests.</p>
+
+<h2>What this change does not do</h2>
+<ul>
+<li><b>The tree RELEASE request path still reads cards only.</b> <code>lib/worktrees.js:845</code> refuses a release when a card holds the tree, and a ledger-only run has no card until the boot rebuilds one. A release request made in the seconds between a boot and the reconcile could therefore remove a tree a lost run is in. It is not the row's question, and closing it is a second reader of the same ledger.</li>
+<li><b>A <code>starting</code> or <code>waiting</code> card is still cleared by the bulk clear.</b> Neither has a run id yet (the POST is being made, or the gateway answered 429 and the panel is holding the turn to re-send), so there is no ledger entry to key the guard on. That is the same shape of loss at a smaller scale, and closing it means the clear reading the live-status predicate rather than the run id; it is a separate change.</li>
+<li><b>An unreachable gateway keeps the hold.</b> If the runs API cannot be read for a ledger entry, its tree stays held and the cut refuses, with a reason that says the read failed. That is deliberate; the remedy names the gateway, not a way past it.</li>
+<li><b>This report is frozen at <code>3.19.13</code> on this branch, rebased onto <code>14ea620a</code>.</b> A later main is a new report, never an edit to this one.</li>
+</ul>
+
+<h2>The sentence a reader meets</h2>
+<pre>the worktree &lt;tree&gt; already has a live run (run &lt;id&gt; on thread &lt;thread&gt; (job &lt;id&gt;)) and the JOB STORE HAS
+NO RECORD OF IT; the runs API says run &lt;id&gt; ... is running - a second worker in that tree would edit the same
+files, and its branch &lt;branch&gt; is where the first one is working.
+
+remedy: wait for run &lt;id&gt; on thread &lt;thread&gt; to end, stop it at its gateway
+(POST /v1/runs/&lt;id&gt;/stop), or name a free tree</pre>
+
+<footer>Row 1265. Built on branch <code>20261218_0946_ASSISTANT-3_liveRunVanishesJobStoreWhileGatewayStill</code>, rebased onto <code>origin/main</code> <code>14ea620a</code>. Every number above was printed by the command beside it; the file:line citations are into this branch.</footer>
+
+</main>
+</body>
+</html>
