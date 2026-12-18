@@ -58,6 +58,7 @@ import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { loadPlaywright, withBrowser, openPage } from "./browser.mjs";
 import { startPanel } from "./panel-testkit.mjs";
+import { headerInPage, settleRows, verdictCounts, verdictsInPage } from "./row-chips-read.mjs";
 import { Jobs } from "../lib/jobs.js";
 import { ReviewInbox } from "../lib/review-inbox.js";
 import { CollisionBook, COLLISION_PASS_MS } from "../lib/collisions.js";
@@ -862,100 +863,61 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   // ---- 11. THE PROJECT HEADER: one proportional bar, and ONE attention chip ------------------------------------
   section("11. the project header: one proportional bar with the numbers in its hover, and ONE attention chip");
   const headerSel = (project) => `section.project[data-project="${project}"] [data-chips]`;
-  const header = (project) =>
-    page.evaluate((name) => {
-      const sec = document.querySelector(`section.project[data-project="${name}"]`);
-      const strip = sec?.querySelector("[data-chips]");
-      const bar = strip?.querySelector(".chip.tally");
-      const att = strip?.querySelector(".chip-attention");
-      const text = (el) => (el?.textContent || "").replace(/\s+/g, " ").trim();
-      const box = (el) => {
-        const r = el?.getBoundingClientRect();
-        return r ? { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, t: Math.round(r.top), l: Math.round(r.left) } : null;
-      };
-      return {
-        cells: strip ? [...strip.children].map((c) => ({ cls: c.className, text: text(c), box: box(c) })) : [],
-        // THE GROUP'S ORDER (row 1148): what each child IS, in the order it is emitted, and whether the coloured bar
-        // closes the strip. A chip to the bar's right is the defect the reader reported, so it is read as order.
-        order: strip
-          ? [...strip.children].map((c) =>
-              c.classList.contains("tally")
-                ? "bar"
-                : c.dataset && c.dataset.jumpPanel
-                  ? "panels"
-                  : c.classList.contains("chip-attention")
-                    ? "attention"
-                    : text(c),
-            )
-          : [],
-        barLast: Boolean(strip && bar && strip.lastElementChild === bar),
-        // Nothing draws to the bar's RIGHT: the furthest right edge among the chips that are not the bar, so the
-        // geometry is compared against the bar's own right edge and not against a claim about the DOM.
-        beforeBarRight: strip
-          ? Math.round(Math.max(0, ...[...strip.children].filter((c) => c !== bar).map((c) => c.getBoundingClientRect().right)))
-          : 0,
-        bar: bar
-          ? {
-              role: bar.getAttribute("role"),
-              aria: bar.getAttribute("aria-label") || "",
-              title: bar.getAttribute("title") || "",
-              box: box(bar),
-              right: Math.round(bar.getBoundingClientRect().right),
-              segs: [...bar.querySelectorAll(".tally-seg")].map((s) => ({ cls: s.className, grow: s.style.flexGrow, w: Math.round(s.getBoundingClientRect().width * 10) / 10 })),
-              // The capsule outline is drawn by the track's own ::after, over whatever ink is inside it.
-              ring: (() => { const t = bar.querySelector(".tally-track"); return t ? getComputedStyle(t, "::after").boxShadow : ""; })(),
-            }
-          : null,
-        att: att
-          ? {
-              tag: att.tagName,
-              text: text(att),
-              aria: att.getAttribute("aria-label") || "",
-              title: att.getAttribute("title") || "",
-              surface: att.dataset.attentionSurface || "",
-              approval: att.dataset.attentionApproval || "",
-              jump: att.dataset.jumpAttention || "",
-              box: box(att),
-            }
-          : null,
-        // The capsules this row used to wear, read by their words: any of them still drawn fails the section.
-        old: strip ? [...strip.children].filter((c) => /^(\d+ (merged|no commits|unmerged|dirty)|.*safe to remove)$/.test(text(c))).map((c) => text(c)) : [],
-        // THE NUMBERS THE SENTENCE WAS DRAWN FROM, read in this SAME synchronous turn. The page resyncs its rows on its
-        // own clock (public/core/liveness.js RESYNC_MS, 120 s) and a jobs event can rebuild them too, so a bar read in one
-        // page.evaluate and a store read in a second one are two different pages: the sentence is then compared against
-        // data it was not drawn from, and the check fails with a mismatch nobody can see on the page. Row 1186 met that
-        // as one failed "pending-share" sentence on merged main while two clean runs read 163/0.
-        counts: (() => {
-          const rows = [...state.rows.values()].filter((r) => r.project === name);
-          const v = (r) => String(r.verdict || "");
-          const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
-          const live = rows.filter((r) => !r.verdictStale);
-          return {
-            rows: rows.length,
-            merged: live.filter((r) => v(r).startsWith("MERGED")).length,
-            noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
-            unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
-            dirty: rows.filter((r) => r.dirty || r.untracked).length,
-            pending: rows.filter((r) => r.verdictStale).length,
-            removable: rows.filter((r) => r.mergeable).length,
-          };
-        })(),
-      };
-    }, project);
+  // ONE PAGE TURN (row 1186): the strip as it is drawn and the rows it was drawn from come back together, and the
+  // counts are computed in THIS process from those rows (tools/row-chips-read.mjs verdictCounts). A bar read in one turn
+  // and a store read in the next are two different pages, and a check judging one against the other failed on a board
+  // that had done nothing wrong.
+  const header = async (project) => {
+    const h = await page.evaluate(headerInPage, project);
+    return { ...h, counts: verdictCounts(h.rows) };
+  };
 
-  const verdictsOf = () =>
-    page.evaluate(() => {
-      const rows = [...state.rows.values()];
-      const of = (p) => rows.filter((r) => r.project === p).map((r) => String(r.verdict || ""));
-      return { proj: of("chip-proj"), clean: of("chip-clean"), projects: [...state.projects.keys()].filter((n) => /^chip-/.test(n)) };
-    });
-  let seen = await verdictsOf();
-  const answered = (list, n) => list.length >= n && list.every((v) => Boolean(v) && v !== "\u2026");
-  for (let i = 0; i < 45 && !(answered(seen.proj, 4) && answered(seen.clean, 2)); i += 1) {
-    await page.waitForTimeout(1000);
-    seen = await verdictsOf();
-  }
+  // THE WAIT IS ON THE CLASSIFICATION, NOT ON A CLOCK (row 1264). A tree's verdict arrives in two steps: a fast read
+  // that has not classified it (no verdict word, with `verdictStale` set) and the full read that does, and the full read
+  // runs on the panel's own scan cadence, which a loaded machine stretches. This gate used to poll for a verdict STRING
+  // for forty five seconds and then read the counts, so a tree still being classified was read as a settled one and
+  // the count checks below were judged against a board that was still moving. The wait now asks the page for the state
+  // those counts depend on - every row on the board, every row carrying a verdict, no row flagged stale - on the
+  // browser's own animation frames; the timeout is only the bound at which the missing tree is named.
+  //
+  // AND THE FIXTURE ASKS FOR THE READ IT IS WAITING FOR (settleRows' nudge): a stale row's full read is due on the
+  // scheduler's mid cadence, which on a loaded host can be minutes away. A measured run here had three of the four
+  // fixture trees still reading "..." at this section while their reads landed at 14:04:08 and 14:04:21, about three
+  // minutes after boot, so the fixture presses the panel's own per-row read (POST /api/refresh/row, what the reader's
+  // Refresh does) for each tree still classifying and then keeps waiting on the page's state. The press starts the
+  // read; it is not the answer, and a press that changes nothing still leaves the wait to run out and name the tree.
+  const classifyPresses = [];
+  const classified = await settleRows(page, {
+    specs: [
+      { name: "chip-proj", rows: 4 },
+      { name: "chip-clean", rows: 2 },
+    ],
+    timeout: 180_000,
+    nudge: async (rows) => {
+      const said = [];
+      for (const r of rows) {
+        let status = "no answer";
+        try {
+          const res = await fetch(`${panel.base}/api/refresh/row`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ project: r.project, path: r.path }),
+          });
+          status = String(res.status);
+        } catch (e) {
+          status = `error ${String((e && e.message) || e).slice(0, 60)}`;
+        }
+        const line = `${r.project} ${path.basename(r.path)}: ${status}`;
+        classifyPresses.push(line);
+        said.push(line);
+      }
+      return said;
+    },
+  });
+  const seen = await page.evaluate(verdictsInPage);
   console.log(`      verdicts: chip-proj ${JSON.stringify(seen.proj)} | chip-clean ${JSON.stringify(seen.clean)} | projects ${JSON.stringify(seen.projects)}`);
+  if (classifyPresses.length) console.log(`      read presses: ${classifyPresses.join(", ")}`);
+  ok("every fixture tree finished classifying before a count was read", classified.ok, `${classified.detail}${classifyPresses.length ? ` | read presses: ${classifyPresses.join(", ")}` : ""}`);
   const mixed = await header("chip-proj");
   ok("the header draws ONE tally bar, a role=img capsule, where four count capsules used to be", mixed.bar?.role === "img", JSON.stringify(mixed.bar?.box));
   ok("…and no 'N merged' / 'N no commits' / 'N unmerged' / 'N dirty' capsule is left on it", mixed.old.length === 0, JSON.stringify(mixed.old));
@@ -1154,25 +1116,38 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
 
   // ---- 16. A ROW STILL BEING CLASSIFIED IS THE BAR'S CLEAR SHARE, NOT A CHIP ------------------------------------
   section("16. a verdict still being computed is the bar's clear pending share, never an 'N reclassifying' chip");
+  // THE PAGE'S OWN RESYNC IS HELD FOR THIS SECTION (row 1264, met on a loaded run). The page replaces `state.rows`
+  // from the server whenever it decides its snapshot is stale (public/core/liveness.js shouldResync, asked from
+  // public/app.js:9404), and a quiet stream makes that answer true on every tick. This section mutates the page's rows
+  // to draw a pending share and then reads the bar its repaint drew; a resync landing between the flip and a read puts
+  // the tree back to MERGED, and the hover below then describes a board this section did not build. That is the same
+  // shape as the race this row removes, a check judging a board that moved, so the resync is held for the section and
+  // handed back after it, and this check says the hold was really installed.
+  const resyncHeld = await page.evaluate(() => {
+    const live = globalThis.wtLive;
+    if (!live || typeof live.shouldResync !== "function") return false;
+    globalThis.__gateResync = live.shouldResync;
+    live.shouldResync = () => false;
+    return live.shouldResync() === false;
+  });
+  ok("the page's background resync is held while this section draws its own pending share", resyncHeld);
   // THE DEFECT THIS ROW REMOVES, measured: a never-classified row used to fall through the unmerged predicate and paint
   // AMBER, and its count was a separate capsule beside the bar. The rows here are the page's OWN, given the two fields
   // lib/store.js writes together (`verdict: "\u2026"` and `verdictStale: true`) and repainted by the page's own
   // `repaintProjectChips`, so what is measured is the chip group the page really builds.
-  // The flip and the counts it is judged against are ONE page turn: a resync between a "before" read and the mutation
-  // would judge the arithmetic against a page that had already changed underneath it.
+  // The flip and the rows its counts are drawn from are ONE page turn: a resync between a "before" read and the mutation
+  // would judge the arithmetic against a page that had already changed underneath it. The rows come back as facts and
+  // verdictCounts computes the counts, so the gate's own arithmetic is the one checked against the page.
   const flip = await page.evaluate(() => {
     const rows = [...state.rows.values()].filter((r) => r.project === "chip-proj");
-    const v = (r) => String(r.verdict || "");
-    const skip = new Set(["ON MAIN", "ON BASE", "RELEASED", "STALE"]);
-    const count = () => {
-      const live = rows.filter((r) => !r.verdictStale);
-      return {
-        merged: live.filter((r) => v(r).startsWith("MERGED")).length,
-        noCommits: live.filter((r) => v(r).startsWith("NO COMMITS") || v(r).startsWith("EMPTY REPO")).length,
-        unmerged: live.filter((r) => !v(r).startsWith("MERGED") && !v(r).startsWith("NO COMMITS") && !skip.has(v(r))).length,
-      };
-    };
-    const before = count();
+    const before = rows.map((r) => ({
+      path: r.path,
+      verdict: String(r.verdict || ""),
+      verdictStale: r.verdictStale === true,
+      dirty: Boolean(r.dirty),
+      untracked: Boolean(r.untracked),
+      mergeable: Boolean(r.mergeable),
+    }));
     const picked = rows.filter((r) => /chip-(one-aaaa|two-bbbb)$/i.test(String(r.path || "")));
     for (const r of picked) {
       r.verdict = "\u2026";
@@ -1181,9 +1156,13 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
     repaintProjectChips();
     return { flipped: picked.length, before };
   });
-  const verdictCountsBefore = flip.before;
+  const verdictCountsBefore = verdictCounts(flip.before);
   const flipped = flip.flipped;
   eq("two of the project's trees were made pending, the way the store makes one", flipped, 2);
+  // THE PRECONDITION THE ARITHMETIC RESTS ON, named (row 1264): a third tree still classifying at this instant moves the
+  // counts by itself, so the two checks below would be judging a board that changed under them. The fixture waited for
+  // every tree to be classified before this section, so this reads 0; if it does not, the failure says so here.
+  ok("no tree of the project was still classifying when the two rows were flipped", verdictCountsBefore.pending === 0, JSON.stringify(verdictCountsBefore));
   const pendingHeader = await header("chip-proj");
   // The count comes from the SAME turn as the bar it is compared against (header()'s `counts`), so a page resync cannot
   // move the store out from under a sentence that is already drawn.
@@ -1264,6 +1243,16 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   await page.screenshot({ path: path.join(shots, "chips-15-hollow-pill-hover-1440x900.png") });
   await page.locator(`${headerSel("chip-clean")}`).screenshot({ path: path.join(shots, "chips-16-hollow-pill-1440.png") });
   await page.mouse.move(4, 4);
+
+  // The hold is handed back, so the rest of the page's life (and a later section) keeps the page's own resync.
+  const resyncBack = await page.evaluate(() => {
+    const live = globalThis.wtLive;
+    if (!live || typeof globalThis.__gateResync !== "function") return false;
+    live.shouldResync = globalThis.__gateResync;
+    delete globalThis.__gateResync;
+    return typeof live.shouldResync === "function";
+  });
+  ok("…and the page's resync is back after the section", resyncBack);
 
   eq("no page error was raised while driving the board", pageErrors.length, 0, pageErrors.slice(0, 3).join(" | "));
   return { checks, failures, shots };

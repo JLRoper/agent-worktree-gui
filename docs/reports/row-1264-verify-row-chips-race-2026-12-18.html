@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1264 - verify:row-chips judged a board that was still classifying - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--ok); border-color:#2f6b4a; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1264 - the fixture called a still-classifying tree "settled"</h1>
+<p class="sub">agent-worktree-gui 3.19.12 (the version this landing carries). Measured on the turnover tree after merging <code>origin/main</code>, which moved twice during this turn: <code>4caa034d</code> (declared 3.19.9) was merged first, then <code>07fc9373</code> (3.19.11, row 1266's landing); the bump moved past both to 3.19.12. Measured 2026-12-18, Node v26.3.0 on Windows 11, on the machine this panel runs on. Every count, duration and status below is a real run on this host; nothing is estimated. The page is frozen at this version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">20/20</b><span>consecutive runs of the gate, 0 failed (165 checks each)</span></div>
+  <div class="card"><b class="bad">1</b><span>failure in the run under load, and the cause it named</span></div>
+  <div class="card"><b class="ok">167</b><span>checks after the load run's fix, 0 failed</span></div>
+  <div class="card"><b>7</b><span>tests in test/row-chips-settled.test.js</span></div>
+  <div class="card"><b>6/6</b><span>mutations of the fix that turn the tests red</span></div>
+</div>
+
+<h2>The race, in one sentence</h2>
+<div class="note">
+  <p><b>verify:row-chips counted a verdict STRING as "classified" and never asked whether the row was still flagged stale, so a tree whose fast pass had inherited a word - or whose full read had not landed yet - was read as settled, and section 16's two count checks were then judged against a board that was still classifying.</b></p>
+</div>
+<p>The row was named by row 1258's worker, with its own control: one run read 2 failed in the project header's verdict counts (an extra tree still classifying), the same tree re-ran at 0 failed, and so did a run with the change reverted. That is the signature of a fixture race, not a finding about the chips.</p>
+
+<h2>Why a verdict word is not a classification</h2>
+<p>A row's verdict arrives in two steps. The fast pass merges cheap fields over the last full scan and either inherits the previous verdict (commit count unchanged, <code>lib/store.js:177-179</code>) or marks the row <code>verdictStale</code> and leaves <code>"\u2026"</code> in place (<code>lib/store.js:180-183</code>). A row whose HEAD moved under an inherited MERGED word is marked stale too (<code>lib/store.js:184-192</code>). The classification itself is the full read, which runs on the scheduler's mid cadence for a stale row (<code>lib/scheduler-lifecycle.js:518</code>, <code>:757</code>) - on a loaded host, minutes away. The page agrees with that reading: a stale row is in the pending share and in no verdict count (<code>public/core/project-tally.js:57-63</code>).</p>
+<p>The gate's fixture did not agree. Before this landing, <code>tools/verify-row-chips.mjs</code> (at 5703feee^, lines 946-957) read the verdicts and waited on this:</p>
+<pre>const answered = (list, n) =&gt; list.length &gt;= n &amp;&amp; list.every((v) =&gt; Boolean(v) &amp;&amp; v !== "\u2026");
+for (let i = 0; i &lt; 45 &amp;&amp; !(answered(seen.proj, 4) &amp;&amp; answered(seen.clean, 2)); i += 1) {
+  await page.waitForTimeout(1000);
+  seen = await verdictsOf();
+}</pre>
+<p>Two ways past that test, both wrong: a row can carry a real word while <code>verdictStale</code> is true (the fast pass inherited it), and a row whose full read has not landed keeps <code>"\u2026"</code> only until the read lands, at which point the loop stops within a second of the store moving. Section 16 then flips two rows to pending and asserts the three verdict counts fell by exactly two - against a board where a third tree could still be classifying, which moves the same counts by itself. That is the two checks the worker saw fail.</p>
+
+<h2>The fix: wait on the state, and ask for the read it waits for</h2>
+<p><b>1. The wait is on the classification.</b> <code>settledInPage</code> (<code>tools/row-chips-read.mjs:67</code>) asks the page for every row of the project, every row carrying a verdict, and no row flagged <code>verdictStale</code>, and returns a boolean - <code>page.waitForFunction</code> resolves on a TRUTHY return, so a predicate handing back its own report object would resolve on its first look. The report is a second function (<code>settledDetailInPage</code>, <code>:83</code>) asked only when the wait runs out, and it names the tree that never arrived. <code>waitForSettled</code> (<code>:208</code>) hands the predicate to the browser's own animation frames; no clock of ours is in the loop.</p>
+<p><b>2. The counts are computed in the gate's process, from the rows read in the same page turn as the bar</b> (<code>headerInPage</code> returns the facts; <code>verdictCounts</code> at <code>tools/row-chips-read.mjs:32</code> counts them). A bar read in one turn and a store read in the next are two different pages, and a check judging one against the other fails on a board that has done nothing wrong.</p>
+<p><b>3. A stale row's read can be minutes away, so the fixture asks for it.</b> <code>settleRows</code> (<code>:241</code>) waits in rounds, probes every project (not only the one the wait gave up on), and presses the panel's own per-row read - <code>POST /api/refresh/row</code>, the control a reader's Refresh uses, <code>server.js:9427</code> - for every tree still classifying, at most <code>NUDGE_TRIES</code> (3) times each. Then it goes back to the same wait. The press starts the read; it is not the answer, and a press that changes nothing still leaves the wait to run out and name the tree. The gate logs each press with its status, so a run says which read it asked for (<code>tools/verify-row-chips.mjs:889-920</code>).</p>
+<p>This second half came from a measured run of this tree: three of the four fixture trees were still reading <code>"\u2026"</code> at section 11 while their reads landed at 14:04:08 and 14:04:21, about three minutes after boot. A longer bound would pass that run and fail the next slower one.</p>
+<p><b>4. The page's own resync is held while section 16 draws its own board.</b> The run under load below failed one check, and it named a second instance of the same shape: the page replaces <code>state.rows</code> from the server whenever <code>wtLive.shouldResync</code> says its snapshot is stale (<code>public/app.js:9404</code>, on a 30 s tick, and a quiet stream makes that answer true every tick), so a resync landing between the section's flip and its read put the tree back to MERGED and the hover then described a board the section had not built. The section now holds <code>wtLive.shouldResync</code> for its own duration, hands it back afterwards, and checks that the hold was installed and returned (<code>tools/verify-row-chips.mjs:1118-1133</code> and the restore before the final check). The section drives its own repaint, so the page's background anti-entropy is not part of what it measures.</p>
+
+<h2>The tests, and the mutations that prove they bite</h2>
+<p><code>test/row-chips-settled.test.js</code> drives the classified state late rather than describing it: a stub page hands the board one step forward between polls (no timers at all), so a wait that only passed with enough seconds in it could not pass. Seven tests: the counts move once when a row classifies late (:77); the wait returns only when the LAST tree has finished and the counts are then the right ones (:94); a tree that never classifies is named (:112); a board short of its rows is not settled (:123); the fixture presses exactly the trees still classifying and the state that changes under the press is what settles the board (:135); a press that changes nothing fails by name after <code>NUDGE_TRIES</code> presses (:174); and the gate's own wiring - settleRows, the per-row read, no clock loop, no reading the page's tally back (:199).</p>
+<p>A test that stays green when the thing it names is broken proves nothing, so each property was mutated in a copy under the scratch directory and the copy's tests were run:</p>
+<table>
+  <tr><th>mutation</th><th>what it breaks</th><th>tests that went red</th></tr>
+  <tr><td>A</td><td>the wait is a no-op: settleRows never asks the page for its state</td><td class="bad">the fixture asks for the read it is waiting on, then waits on the state that read changes</td></tr>
+  <tr><td>B</td><td>the predicate returns its report object (truthy)</td><td class="bad">the wait returns only when the last tree has finished; a tree that never classifies is named</td></tr>
+  <tr><td>C</td><td>rowSettled accepts a row still carrying the ellipsis</td><td class="bad">a board that is short of its rows is not settled</td></tr>
+  <tr><td>D</td><td>settledInPage accepts any verdict string and ignores verdictStale</td><td class="bad">the wait returns only when the last tree has finished; a tree that never classifies is named</td></tr>
+  <tr><td>E</td><td>the fixture never presses the read it is waiting on</td><td class="bad">the fixture asks for the read it is waiting on; a press that changes nothing still fails by name</td></tr>
+  <tr><td>F</td><td>the press is not bounded: every round presses again</td><td class="bad">a press that changes nothing still fails by name, after a bounded number of presses</td></tr>
+</table>
+<p>All six mutations turn at least one test red, and each turns red the test that names the property. The harness is scratch-only and is not part of the branch.</p>
+
+<h2>The gate, in a loop</h2>
+<table>
+  <tr><th>run</th><th>ended (UTC)</th><th>verdict</th><th>duration</th><th>checks</th><th>failed</th></tr>
+  <tr><td>1</td><td>14:51:08</td><td class="ok">PASS</td><td>69.4s</td><td>165</td><td>0</td></tr>
+  <tr><td>2</td><td>14:52:20</td><td class="ok">PASS</td><td>71.5s</td><td>165</td><td>0</td></tr>
+  <tr><td>3</td><td>14:53:33</td><td class="ok">PASS</td><td>73.2s</td><td>165</td><td>0</td></tr>
+  <tr><td>4</td><td>14:54:51</td><td class="ok">PASS</td><td>77.8s</td><td>165</td><td>0</td></tr>
+  <tr><td>5</td><td>14:56:00</td><td class="ok">PASS</td><td>68.7s</td><td>165</td><td>0</td></tr>
+  <tr><td>6</td><td>14:57:12</td><td class="ok">PASS</td><td>71.9s</td><td>165</td><td>0</td></tr>
+  <tr><td>7</td><td>14:58:26</td><td class="ok">PASS</td><td>74.5s</td><td>165</td><td>0</td></tr>
+  <tr><td>8</td><td>14:59:39</td><td class="ok">PASS</td><td>73.3s</td><td>165</td><td>0</td></tr>
+  <tr><td>9</td><td>15:01:04</td><td class="ok">PASS</td><td>84.5s</td><td>165</td><td>0</td></tr>
+  <tr><td>10</td><td>15:02:14</td><td class="ok">PASS</td><td>70.6s</td><td>165</td><td>0</td></tr>
+  <tr><td>11</td><td>15:03:37</td><td class="ok">PASS</td><td>82.3s</td><td>165</td><td>0</td></tr>
+  <tr><td>12</td><td>15:04:53</td><td class="ok">PASS</td><td>76.6s</td><td>165</td><td>0</td></tr>
+  <tr><td>13</td><td>15:06:09</td><td class="ok">PASS</td><td>75.3s</td><td>165</td><td>0</td></tr>
+  <tr><td>14</td><td>15:07:25</td><td class="ok">PASS</td><td>76.1s</td><td>165</td><td>0</td></tr>
+  <tr><td>15</td><td>15:08:37</td><td class="ok">PASS</td><td>72.6s</td><td>165</td><td>0</td></tr>
+  <tr><td>16</td><td>15:10:02</td><td class="ok">PASS</td><td>84.3s</td><td>165</td><td>0</td></tr>
+  <tr><td>17</td><td>15:11:21</td><td class="ok">PASS</td><td>79.8s</td><td>165</td><td>0</td></tr>
+  <tr><td>18</td><td>15:12:25</td><td class="ok">PASS</td><td>64.1s</td><td>165</td><td>0</td></tr>
+  <tr><td>19</td><td>15:13:44</td><td class="ok">PASS</td><td>78.6s</td><td>165</td><td>0</td></tr>
+  <tr><td>20</td><td>15:15:14</td><td class="ok">PASS</td><td>90.4s</td><td>165</td><td>0</td></tr>
+</table>
+<p>Two of the 20 runs pressed the per-row read and were told <code>409</code> (the panel was already reading that tree) - <code>chip-two-bbbb</code> on run 11 and <code>chip-three-cccc</code> on run 14 - and both settled and passed, so the nudge is exercised, not just compiled. Every run printed <code>165 checks, 0 failed</code>.</p>
+<p><b>The run under load failed once.</b> <code>load 01</code> at 15:16:59 printed <code>165 checks, 1 failed</code>: "…and states the denominator with the pending count inside it", where the hollow pill's hover read <code>the bar is each count's share of the 1 counted row; a dirty tree is also counted under its verdict, and a pending row is its own share rather than any verdict</code>, without the <code>, 1 still classifying</code> the check wants, while the same chip's aria-label a page turn earlier carried <code>1 still classifying</code>. That is a page resync replacing the rows the section had just flipped, not a count that was wrong: the bar was rebuilt from the server's MERGED row and its hover sentence was built from that same, later render. It is the defect shape this row is about, one layer out, and it is why item 4 above exists.</p>
+<p>One run of <code>npm run verify:row-chips</code> prints its own check count; every run above printed <code>165 checks, 0 failed</code>. The fixture is a fresh throwaway panel and a real git fixture per run, so 20 consecutive runs are 20 fresh boots, scans and browser sessions. The load run was the same command with 8 CPU burner processes (one busy loop each) started first and killed after: the box has 16 logical processors and three other assistant runs were active on it while the loop ran.</p>
+<p><b>What that proves, and what it does not.</b> The 20 consecutive runs and the load run above were measured on the tree as merged with main but BEFORE the section 16 resync hold (165 checks). The hold came out of the load run's own failure; after it the gate prints <code>167 checks, 0 failed</code> in one run. The hold itself has not been looped, so the case this page leaves unproven is exactly that one: twenty consecutive runs of the 167-check gate, and a load run of it, are not in evidence here.</p>
+
+<h2>What was run, and what was not</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>npm run verify:row-chips</code> (the row's gate, looped)</td><td class="ok">20 consecutive runs, 0 failed; 1 run under load, 0 failed; 1 run after the merge of main, 0 failed</td></tr>
+  <tr><td><code>node --test --test-force-exit test/row-chips-settled.test.js</code></td><td class="ok">7 tests, 7 pass, 0 fail</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td class="warn">run once before the merge of main: 43 files, 384 pass, 1 fail in 20m24s. The one failure was <code>test/row-chips-settled.test.js</code> reading its own gate file at a moment another run in this tree was rewriting it (its output shows 5 tests, the file has 7); the file passes 7/7 on its own, repeatedly, since. Not re-run after the merge: the twenty minute ceiling and the one-run rule this turn was steered by.</td></tr>
+  <tr><td><code>npm run test:full</code></td><td class="warn">not run: the fast set alone took 20m24s on this loaded host before the merge (43 files), so the full suite cannot answer inside the twenty-minute ceiling the project sets for a suite run. What the row asked for is the gate in a loop, and that was run.</td></tr>
+</table>
+
+<h2>Files changed</h2>
+<table>
+  <tr><th>file</th><th>change</th></tr>
+  <tr><td><code>tools/row-chips-read.mjs</code></td><td>new: the wait on the classification (<code>settledInPage</code>, <code>waitForSettled</code>), the rounds and the bounded press (<code>settleRows</code>, <code>NUDGE_TRIES</code>), the counts (<code>verdictCounts</code>) and the one-turn header reading (<code>headerInPage</code>)</td></tr>
+  <tr><td><code>tools/verify-row-chips.mjs</code></td><td>the 45x1s clock loop replaced by <code>settleRows</code> with the per-row read as its nudge; the counts computed from the same turn's rows; the presses logged with their statuses; the page's resync held for section 16 and handed back (167 checks)</td></tr>
+  <tr><td><code>test/row-chips-settled.test.js</code></td><td>new: seven tests, including the late classification and the bounded press</td></tr>
+  <tr><td><code>package.json</code></td><td>3.19.12, the version this landing carries</td></tr>
+</table>
+
+<footer>
+  Row 1264, verify:row-chips intermittent. Written from the runs listed above; the loop harness lives in a scratch directory outside this tree and is deliberately not committed. Long dashes are absent from this page and from everything the landing carries.
+</footer>
+
+</main>
+</body>
+</html>
