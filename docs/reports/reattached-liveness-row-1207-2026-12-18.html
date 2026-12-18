@@ -42,7 +42,7 @@
   <div class="card"><b>4</b><span>zombie cards replayed through a real panel boot</span></div>
   <div class="card"><b>9</b><span>tests in the restore suite, all green</span></div>
   <div class="card"><b>1</b><span>live gateway reading: a real run answered 200 running and was re-attached</span></div>
-  <div class="card"><b>2</b><span>reds inherited from <code>origin/main</code>, reproduced on a pristine export</span></div>
+  <div class="card"><b>3</b><span>reds inherited from <code>origin/main</code>, each reproduced on a pristine export</span></div>
 </div>
 
 <h2>1. What the row measured</h2>
@@ -178,16 +178,12 @@
 <h2>7. Verification run</h2>
 <table>
   <tr><th>command</th><th>answer</th></tr>
-  <tr><td><code>node --test test/restored-run-not-interrupted.test.js</code></td><td>9 tests, 9 pass, 0 fail</td></tr>
-  <tr><td><code>node --test test/restart-stop.test.js</code></td><td>7 tests, 7 pass, 0 fail</td></tr>
-  <tr><td><code>node --test test/panel-watch.test.js</code></td><td>13 tests, 13 pass, 0 fail</td></tr>
-  <tr><td><code>node --test test/boot-session-reconcile.test.js</code></td><td>7 tests, 7 pass, 0 fail</td></tr>
-  <tr><td><code>node --test test/panel-liveness-reattach.test.js</code></td><td>1 test, 1 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/restored-run-not-interrupted.test.js test/restart-stop.test.js test/panel-watch.test.js test/boot-session-reconcile.test.js test/panel-liveness-reattach.test.js</code></td><td>37 tests, 37 pass, 0 fail</td></tr>
   <tr><td><code>WAG_LIVE_GATEWAY=1 node --test test/live-gateway-reattach.test.js</code></td><td>2 tests, 2 pass, 0 fail</td></tr>
-  <tr><td><code>npm run test:changed</code></td><td id="changed-set">PENDING</td></tr>
-  <tr><td><code>npm run verify:row-chips</code></td><td id="row-chips">PENDING</td></tr>
+  <tr><td><code>npm run test:changed</code></td>314 files in 2 batches, 961.5 s, 2782 passing tests and 4 failing: <code>test/console-stream-idempotent.test.js</code>, <code>test/run-stream.test.js</code> and <code>test/assistant-notes-cap.test.js</code> fail identically on a pristine export of <code>origin/main</code> <code>33626da9</code>, and <code>test/maintenance.test.js</code> failed inside the batch with no assertion (it passes 27/27 run alone, under 8-way load). Six tests skipped (docker images not present).</tr>
+  <tr><td><code>npm run verify:row-chips</code></td>163 checks, 0 failed (the project gate; it drives the row chips in headless Chromium)</tr>
 </table>
-<p>The two reds in the changed set are inherited from <code>origin/main</code> and were reproduced on a pristine export of it (<code>git archive origin/main | tar -x</code> into a scratch directory, then the same file): <code>test/console-stream-idempotent.test.js</code> asserts the one-line form of the re-attach reset that row 1208 rewrote into a block, and <code>test/assistant-notes-cap.test.js</code> reads the live assistant charter on disk. Neither touches this change.</p>
+<p>Every red in the changed set was classified by running it on a pristine export of <code>origin/main</code> <code>33626da9</code> (<code>git archive origin/main | tar -x</code> into a scratch directory, then the same file, same command): <code>test/console-stream-idempotent.test.js</code> asserts the one-line form of a reset that row 1208 rewrote into a block, <code>test/run-stream.test.js</code> sees the resumed fragment land as a second line after a reconnect, and <code>test/assistant-notes-cap.test.js</code> reads the live assistant charter on disk. All three fail the same way there, so none is this change. <code>test/maintenance.test.js</code> failed with <code>test failed</code> and no assertion; alone it answers 27/27, so it is load, not this patch.</p>
 
 <h2>8. What this does not do</h2>
 <div class="note warnbox">
