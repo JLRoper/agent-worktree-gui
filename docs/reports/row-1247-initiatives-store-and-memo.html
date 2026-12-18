@@ -91,7 +91,7 @@ filing does not know.</p>
 
 <h2>The measurement, per store, on the live state</h2>
 <p>Run at 2026-12-18 08:53Z with <code>node tools/stale-store-scrub.mjs --apply</code> against
-<code>C:\Users\roper\.wag\state</code>. The table is the read-back from disk, not the plan's promise. Every written file
+the panel's own state directory. The table is the read-back from disk, not the plan's promise. Every written file
 was backed up under <code>backups/&lt;file&gt;.20261218-0853</code>, and the audit is
 <code>backups/stale-store-scrub.20261218-0853.json</code>.</p>
 <table>
@@ -120,7 +120,7 @@ is not a tree that went away.</li>
 work or work kept by hand, and the record is the only thing that still points at it.</li>
 <li><b>The 9 unreadable records</b> name a repository git or the disk could not answer for. A failed read is never a
 deleted branch (<code>lib/stale-store-scrub.js:175</code>). Five are in the 312: they were backfilled from a source, but
-their repository (<code>C:/ProjectDevelopment/n8n-jlr</code> and two paths outside a repository) is not on disk.</li>
+their repository (the n8n-jlr checkout and two paths outside a repository) is not on disk.</li>
 <li><b>The permissions record, whole.</b> No entry in <code>permissions-history.json</code> carries a branch, and the
 record is an approval, not an index. The store cannot answer the rule, so it is kept and named
 (<code>lib/stale-store-scrub.js:336</code>).</li>
@@ -163,7 +163,7 @@ guessed away.</li>
 <code>lib/initiatives-branch-sources.js</code>, <code>tools/stale-store-scrub.mjs</code>,
 <code>routes/initiatives.js</code>, <code>routes/initiatives-write.js</code>, <code>lib/initiatives.js</code>,
 <code>test/stale-store-scrub.test.js</code>, <code>test/initiatives-route.test.js</code>. State evidence:
-<code>C:\Users\roper\.wag\state\backups\initiatives.json.20261218-0853</code> and
-<code>C:\Users\roper\.wag\state\backups\stale-store-scrub.20261218-0853.json</code>.</p>
+<code>backups/initiatives.json.20261218-0853</code> and
+<code>backups/stale-store-scrub.20261218-0853.json</code>, both inside the panel's state directory.</p>
 
 </div></body></html>
