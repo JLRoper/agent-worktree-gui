@@ -160,6 +160,9 @@ test("answering once applies the move, and leaves no push grant behind", async (
   assert.equal(answered.json.resumed.ok, true);
   assert.equal(answered.json.resumed.changed, true);
   assert.deepEqual(readStore().trees[Object.keys(readStore().trees)[0]].initiatives.length, 1);
+  // THE BRANCH A NEW ATTACH WRITES (queue row 1247): the page sends none, and the record must still name the branch
+  // the board's row carries, so the next scrub can answer it without a backfill.
+  assert.equal(readStore().trees[Object.keys(readStore().trees)[0]].branch, "sso-one", "the attach wrote the row's branch");
   // THE PUSH-GRANT TRAP: a "once" on this question must not appear in the remote-write grants.
   assert.equal(answered.json.state.once.some((p) => p.replace(/\\/g, "/").toLowerCase().endsWith("/sso-one")), false);
 });
@@ -282,6 +285,22 @@ test("the read is memoised for a moment, and a write drops it", async () => {
   const after = (await get("/api/initiatives")).json;
   assert.notEqual(after.at, before.at, "a write drops the memoised read");
   assert.equal(after.initiatives.length, before.initiatives.length + 1);
+});
+
+test("the memo key covers the initiatives store, so another writer's edit is a rebuild", async () => {
+  // Queue row 1247: the memo's key carried the wave store and the member rows, and NOTHING about the store it is a
+  // memo OF. A scrub, a hand edit or the other panel's save then left the old document answerable until a wave moved
+  // or the panel restarted. The key now carries the initiatives store's own file, found, readable and stamp.
+  const before = (await get("/api/initiatives")).json;
+  const target = before.initiatives[0];
+  assert.ok(target?.id, "the tab has a card to edit");
+  const other = new Initiatives({ file: initiativesFile, log: () => {} });
+  const edited = other.update({ id: target.id, title: "Edited by another writer" });
+  assert.equal(edited.ok, true, JSON.stringify(edited));
+  // The same read a poll takes, with no `?profile=1`: it must not answer the document folded before the write.
+  const after = (await get("/api/initiatives")).json;
+  assert.notEqual(after.at, before.at, "a changed store is a rebuild, not the memo built before it");
+  assert.equal(after.initiatives.find((i) => i.id === target.id).title, "Edited by another writer");
 });
 
 test("the read is kept beside the store, so a restart answers before the join finishes", async () => {

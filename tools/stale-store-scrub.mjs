@@ -10,6 +10,14 @@
 //   node tools/stale-store-scrub.mjs --why            every kept entry with the reason it was kept
 //   node tools/stale-store-scrub.mjs --state-dir <dir>      default: the panel's own state directory
 //   node tools/stale-store-scrub.mjs --json           the whole plan as JSON, for a report
+//   node tools/stale-store-scrub.mjs --no-backfill    judge only: do not fill a branch from the cut book and rows
+//
+// THE BRANCH A RECORD DID NOT WRITE (queue row 1247). Before the initiatives store is judged, every tree record
+// that names no branch is offered the two sources the panel owns: the cut book (`branch-parents.json`, keyed
+// `tree:<path>`) and the board's own rows (a queue task's cut, trees, threadTrees or runAttempts). A record the
+// sources answer is written with that branch and then judged by the same rule as every other record; a record no
+// source answers stays as it was and is counted as unsourced. When the sources disagree, nothing is filled: that is
+// the same refusal to guess that keeps a directory name out of the branch field. `--no-backfill` skips this step.
 //
 // THE RULE, in one sentence: an entry is dropped only when its TREE PATH IS GONE **AND** ITS BRANCH IS GONE. The tree
 // half is a directory that is not on disk; the branch half is a branch that is in neither `refs/heads/<branch>` nor
@@ -34,13 +42,14 @@
 // re-reads on a stamp and keeps the drop. The tool says which is which in its closing note, because a scrub that
 // looks permanent and is not is the thing this row exists to stop being quiet about.
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { resolveLayout } from "../lib/paths.js";
 import { backupFile, stampFor } from "../lib/state-backup.js";
+import { branchSources, CUT_BOOK_FILE, planBranchBackfill } from "../lib/initiatives-branch-sources.js";
 import {
   SCRUB_STORES,
   STORE_VERDICT,
@@ -61,7 +70,7 @@ const norm = (value) => String(value ?? "").replace(/\\/g, "/").replace(/\/+$/, 
 export const IN_MEMORY_STORES = new Set(["collisions", "releases", "permissions-history"]);
 
 export function parseArgs(argv = []) {
-  const out = { apply: false, json: false, why: false, list: false, help: false, store: null, stateDir: null };
+  const out = { apply: false, json: false, why: false, list: false, help: false, store: null, stateDir: null, backfill: true };
   const args = [...argv];
   while (args.length) {
     const arg = args.shift();
@@ -69,6 +78,7 @@ export function parseArgs(argv = []) {
     else if (arg === "--json") out.json = true;
     else if (arg === "--why") out.why = true;
     else if (arg === "--list") out.list = true;
+    else if (arg === "--no-backfill") out.backfill = false;
     else if (arg === "--help" || arg === "-h") out.help = true;
     else if (arg === "--store") out.store = args.shift() || null;
     else if (arg.startsWith("--store=")) out.store = arg.slice("--store=".length);
@@ -103,6 +113,31 @@ export function readJson(file) {
   } catch (err) {
     return { found: true, ok: false, error: clean(err && err.message), doc: null, text };
   }
+}
+
+/**
+ * The panel's own branch sources, read once from a state directory: the cut book and every assistant's queue.
+ *
+ * A missing file is no source, not an error. The rule then says no source names a branch for the record, the
+ * caller counts it as unsourced, and the record is kept when the question cannot be answered. The cut book is the
+ * panel's own `branch-parents.json`; the queues are the directories the panel keeps under `assistants/`.
+ */
+export function readBranchSources(stateDir) {
+  const cut = readJson(path.join(stateDir, CUT_BOOK_FILE));
+  const queues = [];
+  const dir = path.join(stateDir, "assistants");
+  let entries = [];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    entries = [];
+  }
+  for (const entry of entries.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)))) {
+    if (!entry.isDirectory()) continue;
+    const read = readJson(path.join(dir, entry.name, "queue.json"));
+    if (read.ok) queues.push({ assistantId: entry.name, doc: read.doc });
+  }
+  return { cutBook: cut.ok ? cut.doc : null, cutFound: cut.found, cutError: cut.ok ? null : cut.error, queues };
 }
 
 /** One git call, with its exit code kept and no shell. */
@@ -202,7 +237,7 @@ function writeJsonLike(file, doc, before) {
  * @returns `{ stateDir, stores, repos, unreadable, totals }` where each store row is the module's plan plus `found`,
  *          `ok`, `error` and the `file` path. A file that cannot be read is reported, never rewritten.
  */
-export async function planScrub({ stateDir, only = null, run = git, onDisk = treeOnDisk } = {}) {
+export async function planScrub({ stateDir, only = null, run = git, onDisk = treeOnDisk, backfill = true } = {}) {
   const dir = path.resolve(String(stateDir));
   const wanted = only ? SCRUB_STORES.filter((store) => store.id === String(only).toLowerCase()) : SCRUB_STORES;
   if (only && !wanted.length) throw new Error(`stale-store-scrub: no store has the id ${only}`);
@@ -215,6 +250,10 @@ export async function planScrub({ stateDir, only = null, run = git, onDisk = tre
     if (read.ok) refs.push(...refsOf(store.id, read.doc));
   }
   const { facts, repos, unreadable } = await makeFacts(refs, { run, onDisk });
+  // THE BRANCHES THE RECORDS DID NOT WRITE (queue row 1247): the cut book and the board's rows, read once for the
+  // initiatives store. When the caller says `backfill: false` there is no source, the store keeps every record whose
+  // branch nobody can answer, and the plan says so by counting them as unsourced.
+  const sources = backfill && wanted.some((store) => store.id === "initiatives") ? branchSources(readBranchSources(dir)) : null;
   const stores = [];
   for (const store of wanted) {
     const { file, read } = docs.get(store.id);
@@ -235,11 +274,31 @@ export async function planScrub({ stateDir, only = null, run = git, onDisk = tre
         next: null,
         sentence: store.sentence || null,
         text: "",
+        backfill: null,
       });
       continue;
     }
-    const plan = planStore(store.id, read.doc, facts);
-    stores.push({ ...plan, file, found: true, ok: true, error: null, text: read.text });
+    let doc = read.doc;
+    let filled = null;
+    let storeFacts = facts;
+    if (store.id === "initiatives" && sources) {
+      filled = planBranchBackfill(read.doc, sources);
+      doc = filled.next;
+      const unsourced = new Set(filled.unsourced.map((row) => String(row.path ?? "").trim().toLowerCase()));
+      // The explicit false is the fact that lets the initiatives store drop a no-branch record whose tree is gone.
+      // A path the sources answered has a branch now, so the rule asks the ordinary branch half of it.
+      storeFacts = { ...facts, branchSourced: (treePath) => !unsourced.has(String(treePath ?? "").trim().toLowerCase()) };
+    }
+    const plan = planStore(store.id, doc, storeFacts);
+    const backfillCounts = filled
+      ? {
+          filled: filled.filled,
+          unsourced: filled.unsourced,
+          filledGone: filled.filled.filter((row) => facts.treeOnDisk(row.path) === false).length,
+          unsourcedGone: filled.unsourced.filter((row) => facts.treeOnDisk(row.path) === false).length,
+        }
+      : null;
+    stores.push({ ...plan, file, found: true, ok: true, error: null, text: read.text, backfill: backfillCounts });
   }
   const totals = stores.reduce(
     (out, row) => {
@@ -255,7 +314,7 @@ export async function planScrub({ stateDir, only = null, run = git, onDisk = tre
     },
     { stores: 0, before: 0, after: 0, dropped: 0, invalidated: 0, kept: 0 },
   );
-  return { stateDir: dir, stores, repos, unreadable, totals };
+  return { stateDir: dir, stores, repos, unreadable, totals, backfill };
 }
 
 /**
@@ -274,6 +333,9 @@ export async function applyScrub(plan, { apply = false, now = new Date(), run = 
       after: row.after,
       dropped: row.dropped,
       keptByWhy: row.byWhy,
+      backfill: row.backfill
+        ? { filled: row.backfill.filled.length, unsourced: row.backfill.unsourced.length, filledGone: row.backfill.filledGone, unsourcedGone: row.backfill.unsourcedGone }
+        : null,
       wrote: null,
       backup: null,
       error: null,
@@ -303,7 +365,7 @@ export async function applyScrub(plan, { apply = false, now = new Date(), run = 
   }
   if (!apply) return { apply: false, audit, auditFile: null, readBack: null };
   // THE READ-BACK: every store planned again from what the disk holds now. This is the number the report may print.
-  const after = await planScrub({ stateDir: plan.stateDir, run, onDisk });
+  const after = await planScrub({ stateDir: plan.stateDir, run, onDisk, backfill: plan.backfill !== false });
   const readBack = new Map(after.stores.map((row) => [row.id, row]));
   for (const record of audit.stores) {
     const row = readBack.get(record.id);
@@ -348,6 +410,12 @@ export function formatPlan(plan, { why = false } = {}) {
       .map(([kind, count]) => `${count} ${kind}`)
       .join(", ");
     lines.push(`${row.id}.json: ${row.before} ${row.unit} before, ${row.after} after, ${row.dropped.length} dropped, ${row.kept.length} kept${kept ? ` (${kept})` : ""}`);
+    if (row.backfill) {
+      lines.push(
+        `  branch backfill: ${row.backfill.filled.length} filled from the cut book or a board row (${row.backfill.filledGone} on a path that is gone), ` +
+          `${row.backfill.unsourced.length} unsourced (${row.backfill.unsourcedGone} on a path that is gone)`,
+      );
+    }
     if (row.sentence) lines.push(`  ${row.sentence}`);
     if (why) for (const keep of row.kept) lines.push(`  kept ${keep.key}: ${keep.why}`);
   }
@@ -376,6 +444,9 @@ export function formatApply(result) {
     if (row && row.ok) now = ` | disk now: ${row.after}${row.found ? "" : " (file removed)"}`;
     else if (row) now = ` | disk now: ${row.error}`;
     lines.push(`  ${record.id}.json: ${state}${now}`);
+    if (record.backfill) {
+      lines.push(`    branch backfill: ${record.backfill.filled} filled (${record.backfill.filledGone} on a gone path), ${record.backfill.unsourced} unsourced (${record.backfill.unsourcedGone} on a gone path)`);
+    }
     if (record.backup) lines.push(`    backup: ${record.backup}`);
   }
   if (result.auditFile) lines.push(`audit: ${result.auditFile}`);
@@ -404,7 +475,7 @@ async function main(argv = process.argv.slice(2)) {
   }
   const stateDir = args.stateDir || defaultStateDir();
   if (args.store && !storeById(args.store)) throw new Error(`stale-store-scrub: no store has the id ${args.store}`);
-  const plan = await planScrub({ stateDir, only: args.store });
+  const plan = await planScrub({ stateDir, only: args.store, backfill: args.backfill });
   if (args.json) {
     const out = await applyScrub(plan, { apply: args.apply });
     console.log(JSON.stringify({ plan: { ...plan, stores: plan.stores.map(({ text, ...row }) => row) }, applied: out }, null, 2));

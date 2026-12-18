@@ -43,6 +43,10 @@ export function createInitiativeWrites({
   nameOf,
   archiveBlockers,
   ownersForTree = () => [],
+  // The board's own row for (project, tree), or null. An attach writes the branch the row carries when the payload
+  // does not name one (queue row 1247); the page sends no branch, and the record must not be written without the
+  // identity the backfill would otherwise have to find later.
+  rowFor = null,
 } = {}) {
   return async function initiativeWrites(req, res, route, url, config, params) {
     // ---- the board's tag registry (lib/initiative-tags.js) ---------------------------------------------------------
@@ -637,6 +641,13 @@ export function createInitiativeWrites({
       }
       const project = String(projectForPath(tree)?.name || "");
       const by = actorOf(payload);
+      // THE BRANCH A NEW ATTACH WRITES (queue row 1247). The page sends no branch, so the move route would write
+      // `branch: null` for every attach made from the tab, and the record would be exactly the shape the backfill
+      // exists to repair. The board's row for this tree already carries the branch; the payload wins when it names
+      // one (an assistant filing its own cut), and an absent row leaves the field empty rather than guessing from a
+      // directory name.
+      const boardRow = action === "add" && typeof rowFor === "function" ? rowFor(project, tree) : null;
+      const attachBranch = String(payload.branch || "").trim() || String(boardRow?.branch || "").trim();
       // THE DECISION IS ONE FUNCTION (queue row 1198). `moveTreeWithTier` is what the panel's own cut calls to file the
       // tree a SPAWN made, so the route and the cut cannot disagree about whether this tier asks - the defect was a cut
       // that attached silently at `all`, where this route would have put a card in the dock. The store's own `move` is
@@ -650,7 +661,7 @@ export function createInitiativeWrites({
         action,
         by,
         assistants: owners,
-        branch: String(payload.branch || "").trim(),
+        branch: attachBranch,
         project,
         nameOf,
         onChange: () => onChange("moved"),
