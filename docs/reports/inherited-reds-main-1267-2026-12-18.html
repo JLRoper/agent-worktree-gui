@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1267 - the four reds main carried, and the commits that left them behind</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:20px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:5px 7px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1267 - the four reds main carried, and the commits that left them behind</h1>
+<p class="sub">agent-worktree-gui, version <code>3.19.13</code> on branch <code>20261218_1148_ASSISTANT-3_inheritedRedMainTestQueueInitiativeChip</code>, cut from <code>origin/main</code> <code>f7decd8f</code>, 2026-12-18. Four failing cases reproduced on a clean <code>git archive</code> of that base. Every one is a stale expectation or fixture, and every one names the commit that made it stale. No production file changed.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>test files carrying the four reds</span></div>
+  <div class="card"><b class="bad">4</b><span>failing cases on the base</span></div>
+  <div class="card"><b>4</b><span>landings named as the cause</span></div>
+  <div class="card"><b class="ok">0</b><span>production files changed</span></div>
+  <div class="card"><b class="ok">13 / 13</b><span>queue chip file after the fix, three runs</span></div>
+  <div class="card"><b class="ok">59 / 59</b><span>jobs store checks after the fix, three runs</span></div>
+</div>
+
+<div class="note">
+<p><b>The verdict:</b> all four reds are TEST, not code and not concurrency. In each case a later landing changed the thing the assertion reads (a capture listener, a path spelling, a reply's own-tree guard, a reply's session id) and left the test behind. The shipped behaviour is right in all four places, so the repair is in the two test files, and the assertions stay strict: a count is scoped rather than deleted, a path expectation uses the panel's own spelling, a fixture grows a real repository, and a stub is selected by text the test controls.</p>
+</div>
+
+<h2>The four reds</h2>
+<table>
+<tr><th>file</th><th>case</th><th>what the base run said</th><th>class</th><th>commit that made it stale</th></tr>
+<tr><td><code>test/queue-initiative-chip.test.js</code></td><td><code>the press is the pipeline chip's own shape: capture, one press, one window</code></td><td><code>AssertionError 2 !== 1</code> at line 133, counting <code>true, );</code> in a slice that now holds a second chip's listener</td><td class="bad">test</td><td><code>5c36337d</code>, "suggest a wave at file time, chip the rows that carry none" (row 1243), 2026-12-18</td></tr>
+<tr><td><code>lib/jobs.test.js</code></td><td><code>its console names the tree the turn worked in</code></td><td>the console names the tree in forward slashes; the assertion compared the host's backslash spelling</td><td class="bad">test</td><td><code>eb65ff3d</code>, "the run's own tree decides its row", 2026-11-09</td></tr>
+<tr><td><code>lib/jobs.test.js</code></td><td><code>a thread of its own with nothing running is still answered</code></td><td><code>got [400,false] want [202,true]</code>: the fixture's tree was a bare folder, which the reply guard refuses as a leftover husk</td><td class="bad">test</td><td><code>69d10e3c</code>, "a reply never starts a run in a tree that is not its own", 2026-11-02</td></tr>
+<tr><td><code>lib/jobs.test.js</code></td><td><code>and that one DID reach the gateway</code></td><td><code>got 0 want 1</code>: the stub filtered by <code>session_id === "wtgui-free"</code>, while a reply continues the card's session, <code>wtgui-j-free</code></td><td class="bad">test</td><td><code>d5706928</code>, "a repair turn opens a new session instead of continuing a lost one", 2026-11-05</td></tr>
+</table>
+
+<h2>The reproduction commands, exactly as run</h2>
+<p>Both files were run against a clean export of the base, not against a branch that already carried a fix. The export is two steps on purpose: a one-line <code>git archive | tar</code> pipe fails on this tree, and GNU tar reads a leading drive letter as a remote host, so its path argument is a relative archive name from the scratch directory.</p>
+<pre>cd &lt;the checkout&gt;
+mkdir -p /tmp/wag-1267
+git archive --output=/tmp/wag-1267/main.tar origin/main
+mkdir -p /tmp/wag-1267/base
+cd /tmp/wag-1267
+tar -x -f main.tar -C base
+cd /tmp/wag-1267/base
+node --test --test-reporter=spec test/queue-initiative-chip.test.js
+node lib/jobs.test.js</pre>
+<p>The base is proved to be the base: <code>git log -1 --format=%H origin/main</code> answered <code>f7decd8fb346b814d0d05dd9fc098e12ce9d6df7</code>, and <code>git diff --stat origin/main -- test/queue-initiative-chip.test.js lib/jobs.test.js</code> printed nothing before the first edit.</p>
+<pre>test/queue-initiative-chip.test.js
+test 13 / pass 12 / fail 1
+✖ the press is the pipeline chip's own shape: capture, one press, one window
+
+lib/jobs.test.js
+RESULT: 3 FAILED of 59
+FAIL  …its console names the tree the turn worked in
+FAIL  a thread of its own with nothing running is still answered   got [400,false] want [202,true]
+FAIL  …and that one DID reach the gateway                           got 0 want 1</pre>
+<p class="muted">The row's count is exact: <code>lib/jobs.test.js</code> reads 56 PASS of 59 checks, and the three checks above are the other three.</p>
+
+<h2>Red 1: a neighbour's listener counted as a duplicate</h2>
+<p>The case cuts a slice out of <code>public/assistant.js</code> from the initiative chip's closest call to the first <code>const host = document.getElementById(PIPE_WINDOW_ID);</code> (<code>test/queue-initiative-chip.test.js:122</code>), then asserted that the slice holds exactly one <code>true, );</code>. That was true while the slice held one capture registration. Queue row 1243 added the no-wave chip beside it, with the same capture shape, at <code>public/assistant.js:10073</code>. The count went to two, and the failing case is the count, not the chip: the initiative press is still registered exactly once, at <code>public/assistant.js:10056</code>.</p>
+<p>The repair counts THIS chip's registrations over the whole source rather than every capture registration in a slice: <code>test/queue-initiative-chip.test.js:131</code> to <code>:133</code>. The assertion is not deleted and not widened; it still says one, and it still fails if the registration is duplicated.</p>
+<pre>bite proof, on the shipped public/assistant.js
+shipped file: 1
+with the registration duplicated: 2</pre>
+<p class="muted">The proof reads the test's own regex, so it cannot drift from the assertion it is proving.</p>
+
+<h2>Red 2: the console writes the panel's path spelling, not the host's</h2>
+<p>The console line is built from <code>pointers.worktree</code> (<code>lib/jobs.js:713</code> to <code>:717</code>), which <code>server.js:1816</code> <code>gonePointers</code> fills with <code>jobTreePath</code> (<code>lib/job-trees.js:54</code>). <code>jobTreePath</code> normalizes backslashes to forward slashes, which is the spelling every tree path on this board uses. Commit <code>eb65ff3d</code> moved that pointer from the raw record fields onto <code>jobTreePath</code>, so on Windows the console has printed forward slashes since that landing while the fixture's <code>cwdDir</code> still carried the separator <code>path.join</code> produced.</p>
+<p>The repair compares the panel's spelling at <code>lib/jobs.test.js:381</code> to <code>:385</code>: the same tree, written the way the console writes it. The base run failed this check with the console text naming both the tree and its branch; the branch run passes it.</p>
+
+<h2>Red 3: a fixture tree the reply guard correctly refuses</h2>
+<p>The free-thread press answers through <code>Assistant#answerThread</code>, which asks <code>replyTree</code> whether the card's tree is a tree of its own (<code>lib/assistant.js:8732</code>, <code>lib/own-tree.js:162</code>). The fixture made <code>treeA</code> and <code>treeB</code> with <code>mkdir</code> only. Commit <code>69d10e3c</code> added that guard, so a bare folder is now refused as a leftover husk and the route answers 400 before a card exists: the press never reaches the gateway.</p>
+<p>The repair gives both fixture trees a repository of their own (<code>lib/jobs.test.js:176</code> to <code>:179</code>), which is the state the case's own title claims. After it, the press answers 202 and the POST goes out.</p>
+
+<h2>Red 4: a stub selected by the wrong identity</h2>
+<p>With the tree fixed, the same scenario exposed the fourth red: the stub filtered recorded posts by <code>session_id === "wtgui-free"</code>, but a reply continues the card's own gateway session. <code>lib/jobs.js:4734</code> (<code>sessionFor</code>) is that decision, added by <code>d5706928</code>, and the fixture's card helper stamps <code>wtgui-j-free</code>. The panel posted with that id, so the filter found zero of one.</p>
+<p>The repair selects the recorded post by the text the test controls, the reply body's <code>nobody is working in this tree</code>, and keeps the length assertion at one (<code>lib/jobs.test.js:406</code> to <code>:408</code>). It does not accept "some call": exactly one body carrying that sentence must have reached the gateway.</p>
+
+<h2>The gates actually run</h2>
+<table>
+<tr><th>command</th><th>answer</th></tr>
+<tr><td><code>node --test --test-reporter=spec test/queue-initiative-chip.test.js</code></td><td class="ok">13 of 13 pass, run three times, fail 0 each time</td></tr>
+<tr><td><code>node lib/jobs.test.js</code></td><td class="ok">ALL PASS (59 checks), run three times</td></tr>
+<tr><td><code>npm run test:changed -- --list</code></td><td class="warn">2 changed files, both test files: "no test names or imports any of them. That is a sentence, not a pass". The two named files' own runs are the gate for this diff</td></tr>
+<tr><td><code>npm run test:changed</code></td><td class="warn">the same sentence, by the runner's own design: a diff that is itself test files selects nothing</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
+<tr><td><code>npm run test:full</code></td><td class="muted">not run: the row limits this to the suites touched, so the touched suites and the project verify are what answered</td></tr>
+</table>
+
+<h2>What this change does not do</h2>
+<ul>
+<li>No production file is touched: <code>git diff --stat origin/main -- lib public routes tools server.js</code> is empty on this branch.</li>
+<li>The three <code>lib/jobs.test.js</code> checks are repaired, not removed: the same scenario still refuses the busy thread by name, still adopts the three gateway answers, and still requires the free thread to reach the gateway.</li>
+<li>The count of <code>test:changed</code> is unchanged and honest: a test-only diff selects no test, so nobody should read its exit as coverage.</li>
+<li>This report is frozen at <code>3.19.13</code> on this branch, cut from <code>origin/main</code> <code>f7decd8f</code>. A later main is a new report, never an edit to this one.</li>
+</ul>
+
+<footer>Row 1267. Every number above was printed by the command beside it; file:line citations are into this branch. The four commits named are the ones whose diff changed the value each assertion reads.</footer>
+
+</main>
+</body>
+</html>

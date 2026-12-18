@@ -125,12 +125,12 @@ test("the press is the pipeline chip's own shape: capture, one press, one window
   assert.match(pressCode, /e\.preventDefault\(\);/);
   assert.match(pressCode, /e\.stopPropagation\(\);/);
   // It sits in pipeWindowWire's capture block, beside the pipeline chip's own listener: the same registration shape,
-  // with `true` as the third argument so the row body's console opener never sees the press.
-  const capture = /as\$\("assistant"\)\?\.addEventListener\(\s*"click",\s*\(e\) => \{\s*const btn = e\.target\?\.closest\?\.\("\[data-as-qinit\]"\);[\s\S]*?\},\s*true,\s*\);/.exec(
-    assistant,
-  );
-  assert.ok(capture, "the listener is registered in the capture phase");
-  assert.equal((pressCode.match(/\btrue,\s*\);/g) || []).length, 1);
+  // with `true` as the third argument so the row body's console opener never sees the press. The count is scoped to
+  // THIS chip's registration: since queue row 1243 the no-wave chip registers its own capture listener in the same
+  // block, so counting every `true, );` in the slice counted a neighbour's registration as a duplicate of this one.
+  const capture =
+    /as\$\("assistant"\)\?\.addEventListener\(\s*"click",\s*\(e\) => \{\s*const btn = e\.target\?\.closest\?\.\("\[data-as-qinit\]"\);[\s\S]*?\},\s*true,\s*\);/g;
+  assert.equal((assistant.match(capture) || []).length, 1, "the listener is registered exactly once, in the capture phase");
 });
 
 test("a named id opens that card, the empty id opens the tab unfiltered", () => {
