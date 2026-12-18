@@ -1,43 +1,50 @@
 // THE PACED LS-REMOTE RUN (queue row 1080, proof for the dial gate on the branch read).
 //
-// Runs the SHIPPED readers against the live fleet: `remoteHeads` from lib/project.js in this worktree, handed the
-// SHIPPED `dialGate` from lib/scheduler.js, at the interval in gateMs. Twenty dials over the eleven git.sefl.com
-// repositories the ssh-fetch-burst report used, cycling, one `git ls-remote --heads origin` per dial.
+// Runs the SHIPPED readers against a live fleet: `remoteHeads` from <tree>/lib/project.js, handed the SHIPPED
+// `dialGate` from <tree>/lib/scheduler.js, at the interval given. One `git ls-remote --heads origin` per dial, over
+// the repositories under <reposRoot>, cycling.
 //
-// Writes a TSV: slot ts, tag, seq, repo, result, gate gap ms, dial ms, head count, first line of anything unusual.
+//   node lsremote-paced.mjs <tree> <reposRoot> [tag] [gateMs] [dials] [out.tsv]
+//
+// <tree> is the checkout to import from and <reposRoot> is the folder holding the repositories, both passed in rather
+// than written here: a drive-letter path in a committed file names one machine, and the panel's own absolute-paths
+// gate refuses it.
+//
+// Writes a TSV: slot ts, tag, seq, repo, result, slot gap ms, gate wait ms, dial ms, head count, gate key, note.
 import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-const TREE = "file:///C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261218_1407_ASSISTANT-1_fetchDialGateLsRemote";
+const [treeArg, reposRoot, tag = "paced", gateArg = "4000", dialArg = "20", out = "", namesArg = ""] = process.argv.slice(2);
+if (!treeArg || !reposRoot) {
+  console.error("usage: node lsremote-paced.mjs <tree> <reposRoot> [tag] [gateMs] [dials] [out.tsv] [names,comma,separated]");
+  process.exit(2);
+}
+const TREE = pathToFileURL(path.resolve(treeArg)).href;
+const gateMs = Number(gateArg);
+const dials = Number(dialArg);
+const R = path.resolve(reposRoot);
+
 const { remoteHeads } = await import(`${TREE}/lib/project.js`);
 const { Scheduler } = await import(`${TREE}/lib/scheduler.js`);
-const { Hosts, DEFAULT_SEED_FILE, hostIdFor } = await import(`${TREE}/lib/hosts.js`);
+const { Hosts, hostIdFor } = await import(`${TREE}/lib/hosts.js`);
 const { Store } = await import(`${TREE}/lib/store.js`);
 const backoff = await import(`${TREE}/lib/remote-backoff.js`);
 
-const tag = process.argv[2] || "paced-4s";
-const gateMs = Number(process.argv[3] || 4000);
-const dials = Number(process.argv[4] || 20);
-const out = process.argv[5];
-const repos = [
-  "n8n-kubernetes",
-  "poc-guidelines",
-  "Menu",
-  "python-ruleset",
-  "java-ruleset",
-  "fleet-kafka",
-  "n8n-pipelines",
-  "oauth2-multi",
-  "sales-territory-poc",
-  "pictureviewer",
-  "web-service-multi",
-];
+// Every directory under <reposRoot> that carries a git config with an origin, taken in name order: the same eleven
+// git.sefl.com checkouts the ssh-fetch-burst report used are what that folder holds.
+const repos = fs
+  .readdirSync(R, { withFileTypes: true })
+  .filter((e) => e.isDirectory())
+  .map((e) => e.name)
+  .filter((name) => fs.existsSync(path.join(R, name, ".git", "config")))
+  .filter((name) => (namesArg ? namesArg.split(",").includes(name) : true))
+  .sort();
 
 const hosts = new Hosts({
   file: null,
-  // Absolute: DEFAULT_SEED_FILE is "hosts.seed.json", which only resolves when the process runs from the panel's
-  // root. A relative seed here silently resolved every project to NO host, and the run paced on the path key instead
-  // of the host key - the unpaced shape this row exists to remove (see evidence/lsremote-unpaced-seedbug.tsv).
-  seedFile: "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261218_1407_ASSISTANT-1_fetchDialGateLsRemote/hosts.seed.json",
+  // From <tree>: the seed document has to resolve wherever this script is started from.
+  seedFile: path.join(path.resolve(treeArg), "hosts.seed.json"),
 });
 const scheduler = new Scheduler({
   config: { projects: [], fetchHostIntervalMs: gateMs, remoteCacheSeconds: 60, threads: 1, scanMode: "all" },
@@ -47,15 +54,19 @@ const scheduler = new Scheduler({
 });
 
 const projects = repos.map((name) => {
-  const path = `C:/ProjectDevelopment/${name}`;
+  const p = path.join(R, name);
   const remoteUrl = fs
-    .readFileSync(`${path}/.git/config`, "utf8")
+    .readFileSync(path.join(p, ".git", "config"), "utf8")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find((line) => line.startsWith("url = "))
     ?.slice("url = ".length);
-  return { name, path, remote: "origin", remoteUrl, mainBranch: "main" };
+  return { name, path: p.replace(/\\/g, "/"), remote: "origin", remoteUrl, mainBranch: "main" };
 });
+if (!projects.length) {
+  console.error(`no repositories with an origin under ${reposRoot}`);
+  process.exit(2);
+}
 
 const hostId = hostIdFor(hosts, projects[0]);
 const slots = [];

@@ -68,7 +68,7 @@ not.</p>
 <code>c7a9c5e5</code> (panel 3.22.0) plus one change to <code>lib/project.js</code> and <code>lib/scheduler-lifecycle.js</code>.
 The run itself dialled the branch at <code>649be487</code>; the branch was rebased onto that main afterwards, and the two
 files the run imported are byte-identical at both commits (blobs <code>02a66098</code> and <code>adf5cb80</code>).
-No repository remote was changed, <code>C:/Users/roper/.ssh/config</code> was not touched, <code>fetchSeconds</code> was not
+No repository remote was changed, <code>~/.ssh/config</code> was not touched, <code>fetchSeconds</code> was not
 changed, and the panel and the gateway were not stopped or restarted.</p>
 
 <nav class="toc">
@@ -164,7 +164,9 @@ nine minutes of slots, inside the 1800 s cache window; a row whose project is st
 
 <h2 id="proof">4. The paced run</h2>
 
-<p>The harness is <code>evidence/lsremote-paced.mjs</code>. It imports <code>remoteHeads</code>, <code>Scheduler</code>,
+<p>The harness is <code>evidence/lsremote-paced.mjs</code>, run as
+<code>node lsremote-paced.mjs &lt;tree&gt; &lt;reposRoot&gt; paced-4s 4000 20 out.tsv &lt;the eleven names&gt;</code>. It imports
+<code>remoteHeads</code>, <code>Scheduler</code>,
 <code>Hosts</code> and <code>remote-backoff</code> from <b>this worktree</b>, builds a scheduler with
 <code>fetchHostIntervalMs: 4000</code>, wraps its real <code>dialGate</code> only to timestamp the slot, and calls
 <code>remoteHeads(project, 0.001, hosts, gate)</code> twenty times over eleven live git.sefl.com checkouts, cycling, the
@@ -228,7 +230,8 @@ evidence for what the gate is for.</p>
   <td class="n">18/20</td>
   <td class="n">13.8 / min</td>
   <td class="bad">Dials 1 and 2 cut. The gate was right (slots 4004 and 4002 ms apart); the host was not idle. The panel
-  restarted at 19:14:30 and its boot pass, on the pre-gate 3.19.15 build, opened fifteen fetches between 19:14:33 and
+  restarted at 19:14:30 and its boot pass, on the pre-gate 3.19.15 build (<code>/api/build</code> answered <code>62afd77633e5</code> at all three
+  reads), opened fifteen fetches between 19:14:33 and
   19:14:45 and four were reset. See <code>evidence/panel-log-window.txt</code>.</td>
 </tr>
 <tr>
@@ -306,20 +309,24 @@ empty, 18 of 20 OK.</td></tr>
 <tr><td><code>evidence/lsremote-paced-4s-attempt2.tsv</code></td><td>The clean run at 19:16:53Z, columns merged.</td></tr>
 <tr><td><code>evidence/lsremote-unpaced-seedbug.txt</code></td><td>The unpaced counter-example: 40.7 dials a minute, #20
 cut, and why the key was wrong.</td></tr>
-<tr><td><code>evidence/lsremote-paced.mjs</code></td><td>The harness, as run. Re-runnable as it stands, one argument for
-the tag, the interval, the dial count and the output path.</td></tr>
+<tr><td><code>evidence/lsremote-paced.mjs</code></td><td>The harness. The run used a first copy with the tree and the repos
+folder written in; the committed copy takes them as arguments instead, because a drive-letter path in a committed file is
+what the panel's absolute-paths gate refuses. It was re-run as committed for two dials
+(<code>evidence/lsremote-paced-recheck.tsv</code>): 2 of 2 OK, slots 4015 ms apart, key <code>sefl-bitbucket</code>.</td></tr>
 <tr><td><code>evidence/panel-log-window.txt</code></td><td>The panel's own fetch lines from
-<code>C:/Users/roper/.wag/logs/server.out.log</code>: its boot burst at 19:14:33 to 19:14:45, then no fetch line at all
+<code>~/.wag/logs/server.out.log</code>: its boot burst at 19:14:33 to 19:14:45, then no fetch line at all
 through the proof window.</td></tr>
-<tr><td><code>evidence/api-build-before.json</code>, <code>api-build-after.json</code>, <code>api-build-final.json</code></td>
-<td><code>/api/build</code> at three points: the four remotes the panel's own burst held at 19:14:42 to 19:14:45, and the
-same four unchanged at the end, so nothing else was dialling during the proof.</td></tr>
+<tr><td><code>evidence/api-build-remotes.txt</code></td>
+<td><code>/api/build</code> at three points, reduced to the build string and the held-remote rows (folder names and
+timestamps): the panel's own burst held four remotes at 19:14:42 to 19:14:45, and those four are unchanged at the end,
+so nothing else was dialling during the proof. The full bodies carry every project's absolute path, so they are not
+committed.</td></tr>
 </table>
 
 <h2 id="undone">8. What was not done</h2>
 
 <ul>
-  <li><code>C:/Users/roper/.ssh/config</code> is untouched (it was restored and hashed in the earlier report, and this run
+  <li><code>~/.ssh/config</code> is untouched (it was restored and hashed in the earlier report, and this run
   never opened it).</li>
   <li><code>fetchSeconds</code> is unchanged, and no new setting was added: the gate reuses
   <code>fetchHostIntervalMs</code>.</li>

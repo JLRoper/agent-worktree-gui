@@ -1,4 +1,4 @@
-# THE PANEL'S OWN DIALS, from C:/Users/roper/.wag/logs/server.out.log (the file open at 19:14Z on 2026-12-18).
+# THE PANEL'S OWN DIALS, from ~/.wag/logs/server.out.log (the file open at 19:14Z on 2026-12-18).
 # Read for one purpose: was a fetch pass running while the gated ls-remote proof was dialling?
 #
 # The panel was restarted at 19:14:30Z and its boot pass - the OLD 3.19.15 build, no dial gate - opened 13 fetches
