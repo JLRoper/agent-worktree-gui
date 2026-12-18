@@ -13,12 +13,21 @@
 // Plus the pad's other half: an assistant's own NOTE line still lands when the pad is full (the OLDEST lines go),
 // and a note whose assistant the roster does not hold is refused rather than written into #1's memory.
 //
-// And the per-note half: a single NOTE is CLIPPED to `NOTE_LINE_CAP` at a word boundary with `NOTE_CLIP_MARK`, so
-// three 500-character notes are three capped lines with NONE evicted (before this, the third pushed the first out);
-// the full text of each goes to the journal instead of the pad; the Pad tab draws every note's own length beside
-// it; and the reader's save over `NOTES_CAP` is still refused with the same sentence and the route's 413.
+// And the per-note half: a single NOTE an ASSISTANT writes is CLIPPED to `NOTE_LINE_CAP` at a word boundary with
+// `NOTE_CLIP_MARK`, so three 500-character notes are three capped lines with NONE evicted (before this, the third
+// pushed the first out); the full text of each goes to the journal instead of the pad; and the Pad tab draws every
+// note's own length beside it.
+//
+// AND THE READER'S SAVE IS REFUSED, BY NAME. `notesRuleFor` is the ONE length rule, applied before anything is
+// stored: over `NOTES_CAP` or one line over `NOTE_LINE_CAP` is a 413 naming the cap and the size it saw, and the
+// store is left byte-identical. The Pad tab shows that sentence verbatim (public/assistant.js `savePad`), and a line
+// stored over the cap before the rule existed reads as clipped (`noteLines().over`) instead of passing for what the
+// reader wrote.
+//
+// The condensation record is read from the RECORD, never the machine's ~/.wag/state: a test that read the live pads
+// passed on the machine that held them and failed on a pristine export (row 1203 measured it).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -32,9 +41,11 @@ import {
   fitNotesText,
   noteLines,
   noteLocatorOf,
+  notesRuleFor,
   readNotesFile,
   writeNotesFile,
   NOTE_CLIP_MARK,
+  NOTE_TOO_LONG,
 } from "../lib/assistant/notes-file.js";
 import { PRIMARY_ASSISTANT } from "../lib/assistants.js";
 import { post, sliceRegion, startPanel } from "../tools/panel-testkit.mjs";
@@ -42,17 +53,33 @@ import { post, sliceRegion, startPanel } from "../tools/panel-testkit.mjs";
 const here = (rel) => new URL(rel, import.meta.url);
 const manifest = JSON.parse(readFileSync(here("./fixtures/notes-condensation.json"), "utf8"));
 
-// The live panel's state directory. A checkout that has never run a panel has none, and the two live-state tests
-// SKIP there rather than pretending: the claim is about the pads on the machine, and a machine without them has
-// nothing to prove.
-const stateDir = process.env.WTGUI_STATE_DIR || path.join(os.homedir(), ".wag", "state");
-const hasState = existsSync(path.join(stateDir, "assistant.json"));
-const skipNoState = hasState ? false : `no panel state at ${stateDir}`;
-
 /** One assistant's pad as the panel reads it: #1's is a field in assistant.json, every other is its own file. */
-function padOf(entry) {
-  if (entry.pad.endsWith("#notes")) return JSON.parse(readFileSync(path.join(stateDir, "assistant.json"), "utf8")).notes || "";
-  return readFileSync(path.join(stateDir, entry.pad), "utf8");
+function padPath(stateDir, entry) {
+  return entry.pad.endsWith("#notes") ? path.join(stateDir, "assistant.json") : path.join(stateDir, entry.pad);
+}
+
+/**
+ * The state the condensation record describes, BUILT IN A TEMP DIRECTORY instead of read off the machine. Each pad
+ * carries the item markers the record says moved, and each charter carries the section and the same markers, so the
+ * two halves of the claim are proved against the record the repo carries - never against `~/.wag/state`, whose pads
+ * take NOTEs and whose absence used to fail a pristine export.
+ */
+function condensationState() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-notes-record-"));
+  const store = { version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] };
+  for (const entry of manifest.assistants) {
+    const pad = entry.items.map((item) => `- ${item.marker}`).join("\n");
+    const charter = ["# the assistant's own charter", "", manifest.section, "", ...entry.items.map((item) => `- ${item.marker}`), ""].join("\n");
+    if (entry.pad.endsWith("#notes")) store.notes = pad;
+    else {
+      mkdirSync(path.dirname(path.join(dir, entry.pad)), { recursive: true });
+      writeFileSync(path.join(dir, entry.pad), pad, "utf8");
+    }
+    mkdirSync(path.dirname(path.join(dir, entry.charter)), { recursive: true });
+    writeFileSync(path.join(dir, entry.charter), charter, "utf8");
+  }
+  writeFileSync(path.join(dir, "assistant.json"), JSON.stringify(store, null, 2), "utf8");
+  return dir;
 }
 
 test("the pad cap is the number a turn actually reads, and the ask text has its own", () => {
@@ -70,17 +97,30 @@ test("the pad cap is the number a turn actually reads, and the ask text has its 
   assert.ok(source.includes("ASK_TEXT_CAP"), "and the ask still reads it");
 });
 
+/**
+ * A pad exactly at the whole-file cap, made of lines that each fit the per-note cap: the shape a legal save has
+ * since the write rule bounds a LINE as well as the file. Its length is asserted by the tests that use it.
+ */
+function padAtCap() {
+  const lines = Array.from({ length: Math.floor((NOTES_CAP - 4) / (NOTE_LINE_CAP + 1)) }, () => "k".repeat(NOTE_LINE_CAP));
+  const used = lines.join("\n").length + 1;
+  lines.push("k".repeat(NOTES_CAP - used));
+  return lines.join("\n");
+}
+
 test("a save over the cap is refused, and the file keeps exactly what it held", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-notes-cap-"));
   const file = path.join(dir, "assistants", "assistant-3", "notes.md");
   try {
-    const kept = writeNotesFile(file, "k".repeat(NOTES_CAP));
+    const capPad = padAtCap();
+    assert.equal(capPad.length, NOTES_CAP, "the fixture pad is exactly at the cap");
+    const kept = writeNotesFile(file, capPad);
     assert.equal(kept.chars, NOTES_CAP, "a pad at the cap is written whole");
-    const refused = writeNotesFile(file, "x".repeat(NOTES_CAP + 1));
+    const refused = writeNotesFile(file, `${capPad}x`);
     assert.equal(refused.refused, true, "one character over is refused");
     assert.equal(refused.code, "notes-too-long");
     assert.equal(refused.chars, NOTES_CAP, "the answer reports the bytes still on disk");
-    assert.equal(readNotesFile(file).text, "k".repeat(NOTES_CAP), "and the file was not touched");
+    assert.equal(readNotesFile(file).text, capPad, "and the file was not touched");
     assert.equal(readNotesFile(file).over, false, "the file on disk is never over the cap");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -123,24 +163,40 @@ test("a note for an assistant the roster does not hold is refused, never written
   }
 });
 
-test("every condensed pad fits the cap a turn reads", { skip: skipNoState }, () => {
-  for (const entry of manifest.assistants) {
-    const text = padOf(entry);
-    // The pad on disk may have taken a NOTE since the condensation (that is the pad working). What must hold is the
-    // cap, and that it never grows back near the store size the condensation removed.
-    assert.ok(text.length <= manifest.cap, `${entry.id}: ${text.length} chars is over the ${manifest.cap}-char cap`);
-    assert.ok(text.length < entry.beforeBytes, `${entry.id}: the pad really shrank (${entry.beforeBytes} bytes before)`);
-    assert.ok(entry.afterChars <= manifest.cap, `${entry.id}: the condensed size the report records fits the cap too`);
+test("every condensed pad fits the cap a turn reads (fixture state, never the machine's)", () => {
+  const dir = condensationState();
+  try {
+    for (const entry of manifest.assistants) {
+      const file = padPath(dir, entry);
+      const text = entry.pad.endsWith("#notes") ? JSON.parse(readFileSync(file, "utf8")).notes || "" : readFileSync(file, "utf8");
+      // The pad the record describes may take NOTEs since the condensation (that is the pad working). What must hold
+      // is the cap, and that it never grows back near the store size the condensation removed.
+      assert.ok(text.length <= manifest.cap, `${entry.id}: ${text.length} chars is over the ${manifest.cap}-char cap`);
+      assert.ok(text.length < entry.beforeBytes, `${entry.id}: the pad really shrank (${entry.beforeBytes} bytes before)`);
+      assert.ok(entry.afterChars <= manifest.cap, `${entry.id}: the condensed size the report records fits the cap too`);
+      // And the fitted pad passes the SAME rule a reader's save must pass, so the record is not a shape the store
+      // would now refuse.
+      assert.equal(notesRuleFor(text).refused, false, `${entry.id}: the recorded pad is a legal save`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("every durable item moved is readable in the charter it moved to", { skip: skipNoState }, () => {
-  for (const entry of manifest.assistants) {
-    const charter = readFileSync(path.join(stateDir, entry.charter), "utf8");
-    assert.ok(charter.includes(manifest.section), `${entry.id}: the charter carries the moved-facts section`);
-    for (const item of entry.items) {
-      assert.ok(charter.includes(item.marker), `${entry.id}/${item.id}: "${item.marker}" is readable in ${entry.charter}`);
+test("every durable item the record names is readable in the charter it moved to (fixture state)", () => {
+  const dir = condensationState();
+  try {
+    for (const entry of manifest.assistants) {
+      const charter = readFileSync(path.join(dir, entry.charter), "utf8");
+      assert.ok(charter.includes(manifest.section), `${entry.id}: the charter carries the moved-facts section`);
+      for (const item of entry.items) {
+        assert.ok(charter.includes(item.marker), `${entry.id}/${item.id}: "${item.marker}" is readable in ${entry.charter}`);
+        // A marker is one note the pad could still hold: the per-note cap bounds the line the record describes.
+        assert.ok(item.marker.length <= NOTE_LINE_CAP, `${entry.id}/${item.id}: ${item.marker.length} chars fits one note`);
+      }
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -193,7 +249,11 @@ test("a role adoption carries the assistant's moved-facts section across, once",
 
 // ---- the per-note cap: one long NOTE is clipped at a word boundary, and the full text is journalled --------------
 
-const sentence = (n) => `the notes are ${n} characters and the cap is ${NOTES_CAP} — a turn reads only ${NOTES_CAP}; prune the oldest lines and save again`;
+const sentence = (n) => `the notes are ${n} characters and the cap is ${NOTES_CAP} - a turn reads only ${NOTES_CAP}; prune the oldest lines and save again`;
+
+/** The refusal ONE line over its own cap gets: the cap and the size, in the sentence the route answers 413 with. */
+const lineSentence = (line, n) =>
+  `line ${line} of the notes is ${n} characters and one note's cap is ${NOTE_LINE_CAP} - a turn reads a note only to ${NOTE_LINE_CAP}; shorten that line, or move the fact to a queue row, the charter, or an initiative note, and save again`;
 
 /** A 500-character note, distinct per index, built from whole words so the clip has a boundary to find. */
 function longNote(n) {
@@ -358,10 +418,11 @@ test("the Pad tab draws each note's own length beside it, not only the total cou
 
 test("the reader's save over the pad's cap is still refused with the same sentence, and the route answers 413", async (t) => {
   const { assistant } = panel(t);
-  const kept = assistant.setNotesFor(PRIMARY_ASSISTANT, "k".repeat(NOTES_CAP));
+  const capPad = padAtCap();
+  const kept = assistant.setNotesFor(PRIMARY_ASSISTANT, capPad);
   assert.equal(kept.chars, NOTES_CAP, "a save at the cap lands whole");
   assert.throws(
-    () => assistant.setNotesFor(PRIMARY_ASSISTANT, "x".repeat(NOTES_CAP + 1)),
+    () => assistant.setNotesFor(PRIMARY_ASSISTANT, `${capPad}x`),
     (err) => err.code === "notes-too-long" && err.message === sentence(NOTES_CAP + 1),
     "one character over is refused with the sentence the pad has always used",
   );
@@ -371,14 +432,178 @@ test("the reader's save over the pad's cap is still refused with the same senten
   t.after(() => panelProcess.stop());
   const over = await post(panelProcess.base, "/api/assistant/notes", {
     token: "[masked]",
-    body: { assistantId: PRIMARY_ASSISTANT, text: "x".repeat(NOTES_CAP + 1) },
+    body: { assistantId: PRIMARY_ASSISTANT, text: `${capPad}x` },
   });
   assert.equal(over.status, 413, "the route's own status for too big");
   assert.equal(over.json.error, sentence(NOTES_CAP + 1), "with the same sentence");
   const at = await post(panelProcess.base, "/api/assistant/notes", {
     token: "[masked]",
-    body: { assistantId: PRIMARY_ASSISTANT, text: "k".repeat(NOTES_CAP) },
+    body: { assistantId: PRIMARY_ASSISTANT, text: capPad },
   });
   assert.equal(at.status, 200, "a save at the cap still lands");
   assert.equal(at.json.chars, NOTES_CAP);
 });
+
+// ---- the one length rule: a save that would clip is REFUSED BY NAME, and an old clip reads as clipped -----------
+
+// The page's own request layer (`asPost` throws the route's `error`), taken from the source between its region
+// marker and the next one, so `savePad` is driven against the real code that turns a 413 body into a sentence.
+const serverTalk = page.slice(page.indexOf("// ---- talking to the server"), page.indexOf("// ---- wiring"));
+
+/** The Pad tab's save, driven out of public/assistant.js with a stand-in for the request. */
+function padSaver({ who = "assistant-2", text, status = 413, error = "" }) {
+  const suffix = who === "assistant-1" ? "" : `-${String(who).replace(/^assistant-/, "")}`;
+  const nodes = new Map([
+    [`as-notes${suffix}`, { value: text, dataset: { asCap: String(NOTES_CAP) } }],
+    [`as-pad-err${suffix}`, { textContent: "" }],
+  ]);
+  const apiFetch = () => Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => ({ error }) });
+  const state = { assistant: null, assistantView: { assistant: who, subTab: "pad" } };
+  const api = new Function(
+    "state",
+    "as$",
+    "esc",
+    "typingInside",
+    "hostFor",
+    "paneIdFor",
+    "selectedSessionId",
+    "activeSessionId",
+    "sessionById",
+    "FIRST_ASSISTANT",
+    "apiFetch",
+    `${serverTalk}\n${sliceRegion(page, "scratchpad")}\nreturn { savePad };`,
+  )(state, (id) => nodes.get(id) || null, escHtml, () => false, () => null, () => "", () => who, () => who, () => null, "assistant-1", apiFetch);
+  return { api, err: nodes.get(`as-pad-err${suffix}`), box: nodes.get(`as-notes${suffix}`) };
+}
+
+test("a save over the per-note cap is refused by name, the store is untouched, and the sentence reaches the reader", async (t) => {
+  const overLine = "w".repeat(NOTE_LINE_CAP + 1);
+  const legal = `- ${"k".repeat(NOTE_LINE_CAP - 2)}`;
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-notes-refuse-"));
+  const file = path.join(dir, "assistants", "assistant-2", "notes.md");
+  try {
+    assert.equal(writeNotesFile(file, legal).refused, false, "the legal pad lands first");
+    const before = readFileSync(file);
+    const refused = writeNotesFile(file, `${overLine}\n- a short second line`);
+    assert.equal(refused.refused, true, "one character over the per-note cap is refused");
+    assert.equal(refused.code, NOTE_TOO_LONG, "by its own code, not the pad's");
+    assert.equal(refused.limit, NOTE_LINE_CAP, "the answer names the cap it broke");
+    assert.equal(refused.size, NOTE_LINE_CAP + 1, "and the size it saw");
+    assert.equal(refused.line, 1, "and which line");
+    assert.equal(refused.error, lineSentence(1, NOTE_LINE_CAP + 1), "the sentence carries both numbers");
+    assert.equal(Buffer.compare(before, readFileSync(file)), 0, "the file is byte-identical: nothing was stored");
+    assert.equal(readNotesFile(file).text, legal, "the pad still holds exactly what it held");
+    assert.equal(noteLines(readNotesFile(file).text).some((l) => l.over), false, "and no fragment was left over the cap");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  // The same rule on the assistant object, whose save is the route's own path.
+  const { assistant, notesFile } = panel(t);
+  const two = assistant.createAssistant({ roleId: "assistant-agent-manager", name: "Reviewer" }).created.id;
+  assistant.setNotesFor(two, legal);
+  const theirsBefore = readFileSync(notesFile(two));
+  assert.throws(
+    () => assistant.setNotesFor(two, overLine),
+    (err) => err.code === NOTE_TOO_LONG && err.message === lineSentence(1, NOTE_LINE_CAP + 1) && err.cap === NOTE_LINE_CAP && err.size === NOTE_LINE_CAP + 1,
+    "an extra assistant's save is refused with the same code and sentence",
+  );
+  assert.equal(Buffer.compare(theirsBefore, readFileSync(notesFile(two))), 0, "and its notes.md is byte-identical");
+  assert.throws(
+    () => assistant.setNotesFor(PRIMARY_ASSISTANT, overLine),
+    (err) => err.code === NOTE_TOO_LONG && err.message === lineSentence(1, NOTE_LINE_CAP + 1),
+    "#1's pad is held to the line rule too",
+  );
+  assert.equal(assistant.notes, "", "and #1's store is untouched");
+
+  // The route: 413, the same sentence, and a GET that proves nothing was written.
+  const panelProcess = await startPanel({ token: "[masked]" });
+  t.after(() => panelProcess.stop());
+  const at = await post(panelProcess.base, "/api/assistant/notes", {
+    token: "[masked]",
+    body: { assistantId: PRIMARY_ASSISTANT, text: legal },
+  });
+  assert.equal(at.status, 200, "the legal pad lands");
+  const over = await post(panelProcess.base, "/api/assistant/notes", {
+    token: "[masked]",
+    body: { assistantId: PRIMARY_ASSISTANT, text: "x".repeat(NOTE_LINE_CAP + 1) },
+  });
+  assert.equal(over.status, 413, "the route answers 413 for a line over the cap");
+  assert.equal(over.json.error, lineSentence(1, NOTE_LINE_CAP + 1), "with the cap and the size in the message");
+  const read = await fetch(`${panelProcess.base}/api/assistant/notes?assistantId=${PRIMARY_ASSISTANT}`);
+  const readBack = await read.json();
+  assert.equal(readBack.notes, legal, "and the pad is exactly the text the legal save stored");
+
+  // The reader's own save: the page shows the server's sentence, never a generic failure.
+  const saver = padSaver({ who: "assistant-1", text: overLine, status: 413, error: lineSentence(1, NOTE_LINE_CAP + 1) });
+  assert.equal(await saver.api.savePad("assistant-1"), false, "the save reports failure");
+  assert.equal(saver.err.textContent, lineSentence(1, NOTE_LINE_CAP + 1), "and the reader reads the cap and the size");
+  assert.match(saver.err.textContent, new RegExp(String(NOTE_LINE_CAP)), "the cap is in the sentence");
+  assert.match(saver.err.textContent, new RegExp(String(NOTE_LINE_CAP + 1)), "and so is the size it saw");
+});
+
+test("a note exactly at the per-note cap is accepted whole", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-notes-exact-"));
+  const file = path.join(dir, "assistants", "assistant-2", "notes.md");
+  try {
+    const exact = "w".repeat(NOTE_LINE_CAP);
+    const out = writeNotesFile(file, exact);
+    assert.equal(out.refused, false, "a line exactly at the cap is a legal save");
+    assert.equal(out.chars, NOTE_LINE_CAP, "and the answer reports the whole length");
+    assert.equal(readFileSync(file, "utf8"), exact, "the file is byte-for-byte the text that was saved");
+    assert.doesNotMatch(readFileSync(file, "utf8"), /\[clipped\]|\[cut - full note/, "nothing was clipped and nothing was marked");
+    const line = noteLines(exact)[0];
+    assert.equal(line.chars, NOTE_LINE_CAP, "the note's own length is the cap");
+    assert.equal(line.clipped, false, "it does not read as clipped");
+    assert.equal(line.over, false, "and it is not over the cap");
+
+    // A pad is more than one line: a line at the cap beside a short one is stored whole as well.
+    const pad = `- a short first note\n${exact}`;
+    assert.equal(writeNotesFile(file, pad).refused, false, "the multi-line pad lands");
+    assert.equal(readFileSync(file, "utf8"), pad, "with both lines whole");
+    assert.deepEqual(noteLines(pad).map((l) => l.chars), ["- a short first note".length, NOTE_LINE_CAP], "each line keeps its own length");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a record clipped before this fix is marked as clipped when read", (t) => {
+  const legacyLine = `- ${"f".repeat(500)}`;
+  const marked = `- a note that says where its full text is${NOTE_CLIP_MARK}`;
+  const legal = "- a short note";
+  const legacy = [legacyLine, marked, legal].join("\n");
+  const { assistant, notesFile } = panel(t);
+  const two = assistant.createAssistant({ roleId: "assistant-agent-manager", name: "Reviewer" }).created.id;
+  mkdirSync(path.dirname(notesFile(two)), { recursive: true });
+  writeFileSync(notesFile(two), legacy, "utf8");
+
+  const lines = noteLines(legacy);
+  assert.equal(lines.length, 3, "three notes are read");
+  assert.equal(lines[0].chars, legacyLine.length, "the pre-fix line keeps its stored length");
+  assert.equal(lines[0].clipped, true, "and READS AS CLIPPED rather than as what the reader wrote");
+  assert.equal(lines[0].over, true, "with the over-cap flag that says why");
+  assert.equal(lines[1].clipped, true, "a line carrying the marker reads as clipped");
+  assert.equal(lines[1].over, false, "and not as over the cap");
+  assert.equal(lines[2].clipped, false, "a legal line is not marked");
+  assert.equal(lines[2].over, false);
+
+  const payload = assistant.notesPayloadFor(two);
+  assert.deepEqual(payload.lines, lines, "the payload the Pad tab draws carries the same marking");
+  assert.equal(payload.lines[0].over, true, "so the pane can say the record predates the write rule");
+  assert.equal(payload.lines[0].locator, "", "and names no journal entry, because there is none to name");
+
+  // The pane draws it: the count, and the sentence that says the line was stored before the rule.
+  const html = padPane({ who: "assistant-1", notes: legacy, lines, noteCap: NOTE_LINE_CAP });
+  assert.match(html, /data-as-noteover="1"/, "the mark is on the row");
+  assert.match(html, /stored before the write rule/, "and the pane says it in words");
+  assert.match(html, new RegExp(`>${lines[0].chars}/${NOTE_LINE_CAP}`), "the count reads over the cap");
+
+  // And the next write FITS it, so the stored record carries the marker from then on instead of a bare fragment.
+  const out = appendNoteLine(notesFile(two), "the line this turn wrote");
+  assert.equal(out.appended, true, "a pre-fix pad still takes the assistant's next NOTE");
+  const stored = readFileSync(notesFile(two), "utf8").split("\n");
+  assert.ok(stored[0].length <= NOTE_LINE_CAP, "the pre-fix line was fitted to the cap");
+  assert.ok(stored[0].endsWith(NOTE_CLIP_MARK), "and now carries the marker that identifies the clip");
+  assert.ok(stored.some((line) => line.includes("the line this turn wrote")), "the new note landed beside it");
+});
+

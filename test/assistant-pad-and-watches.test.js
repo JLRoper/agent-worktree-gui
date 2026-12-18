@@ -33,7 +33,7 @@ import path from "node:path";
 import test from "node:test";
 import { ASSISTANT_THREAD, Assistant } from "../lib/assistant.js";
 import { parseActions } from "../lib/assistant/actions.js";
-import { NOTES_CAP } from "../lib/assistant/config.js";
+import { NOTE_LINE_CAP, NOTES_CAP } from "../lib/assistant/config.js";
 import { notesRelFor, readNotesFile, seedNotesFile, writeNotesFile } from "../lib/assistant/notes-file.js";
 import { PRIMARY_ASSISTANT, threadFor } from "../lib/assistants.js";
 import { sliceRegion } from "../tools/panel-testkit.mjs";
@@ -282,12 +282,18 @@ test("the notes file's own shape: one path per assistant, beside its charter, ca
     { text: "", exists: false, chars: 0, cap: NOTES_CAP, over: false, error: null },
     "an absent pad is empty, not an error",
   );
-  const out = writeNotesFile(file, "a".repeat(NOTES_CAP));
+  // A pad at the cap is kept whole, made of lines that each fit the per-note cap: the write rule bounds a LINE as
+  // well as the file (lib/assistant/notes-file.js `notesRuleFor`), so a 1,200-character single line is no longer a
+  // legal pad.
+  const long = Array.from({ length: 5 }, () => "a".repeat(NOTE_LINE_CAP)).join("\n");
+  const capPad = `${long}\n${"a".repeat(NOTES_CAP - long.length - 1)}`;
+  assert.equal(capPad.length, NOTES_CAP, "the fixture pad is exactly at the cap");
+  const out = writeNotesFile(file, capPad);
   assert.equal(out.chars, NOTES_CAP, "a pad exactly at the cap is kept whole");
   assert.equal(readNotesFile(file).text.length, NOTES_CAP, "the bytes read back are the bytes written");
   // One character more is REFUSED, not trimmed: the cap is what a turn reads, so the extra text would be bytes
   // nobody sees, and a save that kept the tail would lose the part of the paste the reader was looking at.
-  const refused = writeNotesFile(file, `${"a".repeat(NOTES_CAP)}TAIL`);
+  const refused = writeNotesFile(file, `${capPad}TAIL`);
   assert.equal(refused.refused, true, "over the cap the save is refused");
   assert.equal(refused.code, "notes-too-long");
   assert.equal(readNotesFile(file).text.length, NOTES_CAP, "and the file on disk is exactly as it was");

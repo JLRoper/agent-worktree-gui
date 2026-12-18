@@ -7121,10 +7121,13 @@ const server = createServer(async (req, res) => {
         const notes = assistant.setNotesFor(body.assistantId, body.text);
         return sendJson(res, 200, { ...notes, assistant: assistant.state() });
       } catch (e) {
-        // 413 over the cap, the same refusal the charter raises: too big is not the same as broken, and the Pad
-        // tab says which. An id the roster does not hold is a 404 naming it, and an id-less save with more than one
-        // assistant is a 400 naming the assistants: the same two answers the charter route gives (row 1209).
-        const code = (e && e.code) === "notes-too-long" ? 413 : (e && e.code) === "assistant-unknown" ? 404 : 400;
+        // 413 over either cap, the same refusal the charter raises: too big is not the same as broken, and the Pad
+        // tab says which. The pad's whole-file cap is `notes-too-long` and one note's own cap is `note-too-long`
+        // (lib/assistant/notes-file.js `notesRuleFor`, the ONE length rule), and both carry the cap and the size it
+        // saw. An id the roster does not hold is a 404 naming it, and an id-less save with more than one assistant is
+        // a 400 naming the assistants: the same two answers the charter route gives (row 1209).
+        const code =
+          (e && e.code) === "notes-too-long" || (e && e.code) === "note-too-long" ? 413 : (e && e.code) === "assistant-unknown" ? 404 : 400;
         return sendJson(res, code, { error: String((e && e.message) || e) });
       }
     }
