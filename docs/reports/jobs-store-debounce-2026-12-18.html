@@ -35,7 +35,7 @@
 <main>
 
 <h1>Row 1259 - the job store's debounce: a write accepted, armed, and lost by a clean stop</h1>
-<p class="sub">agent-worktree-gui 3.19.7, measured from the turnover branch <code>20261218_0656_ASSISTANT-3_debouncedWriteArmedNeverUnrefDFlushed</code> cut at <code>origin/main</code> = <code>ba470def</code> ("docs: render the changelog - 1181 releases") on 2026-12-18, on Node v26.3.0 on Windows 11, on the machine this panel runs on. Every count below is a real run on this host. The page is frozen at that version: a later main is a new measurement.</p>
+<p class="sub">agent-worktree-gui 3.19.9, measured from the turnover branch <code>20261218_0656_ASSISTANT-3_debouncedWriteArmedNeverUnrefDFlushed</code>, which landed on <code>origin/main</code> = <code>8730956e</code> ("docs: render the changelog - 1182 releases") on 2026-12-18. Every run below was taken on this tree; the suite counts were re-run after the branch was rebased onto that main and are the ones printed, on Node v26.3.0 on Windows 11, on the machine this panel runs on. Every count below is a real run on this host. The page is frozen at that version: a later main is a new measurement.</p>
 
 <div class="cards">
   <div class="card"><b class="bad">1</b><span>write LOST by a clean shutdown on the unpatched store, reproduced on purpose (the panel exited 0)</span></div>
@@ -120,7 +120,7 @@ log has flush line: false</pre>
 </ul>
 
 <footer>
-  Row 1259, agent-worktree-gui 3.19.7, frozen 2026-12-18. Counts from the runs above; the measurement harness and the failing-first child probes lived in the run's scratch directory and are not part of the tree. The one claim this page does not make is that a SIGTERM is delivered to a handler on Windows: it is not, which is why the exit hook exists beside the shutdown flush.
+  Row 1259, agent-worktree-gui 3.19.9, frozen 2026-12-18. Counts from the runs above; the measurement harness and the failing-first child probes lived in the run's scratch directory and are not part of the tree. The one claim this page does not make is that a SIGTERM is delivered to a handler on Windows: it is not, which is why the exit hook exists beside the shutdown flush.
 </footer>
 
 </main>
