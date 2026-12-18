@@ -34,7 +34,7 @@
 <main>
 
 <h1>Row 1264 - the fixture called a still-classifying tree "settled"</h1>
-<p class="sub">agent-worktree-gui 3.19.10 (the version this landing carries). Measured on the turnover tree after merging <code>origin/main</code> = <code>4caa034d</code> (<code>4caa034d</code> declared 3.19.9; the landing's bump moved past it to 3.19.10), 2026-12-18, Node v26.3.0 on Windows 11, on the machine this panel runs on. Every count, duration and status below is a real run on this host; nothing is estimated. The page is frozen at this version: a later main is a new measurement.</p>
+<p class="sub">agent-worktree-gui 3.19.12 (the version this landing carries). Measured on the turnover tree after merging <code>origin/main</code>, which moved twice during this turn: <code>4caa034d</code> (declared 3.19.9) was merged first, then <code>07fc9373</code> (3.19.11, row 1266's landing); the bump moved past both to 3.19.12. Measured 2026-12-18, Node v26.3.0 on Windows 11, on the machine this panel runs on. Every count, duration and status below is a real run on this host; nothing is estimated. The page is frozen at this version: a later main is a new measurement.</p>
 
 <div class="cards">
   <div class="card"><b class="ok">20/20</b><span>consecutive runs of the gate, 0 failed (165 checks each)</span></div>
@@ -125,7 +125,7 @@ for (let i = 0; i &lt; 45 &amp;&amp; !(answered(seen.proj, 4) &amp;&amp; answere
   <tr><td><code>tools/row-chips-read.mjs</code></td><td>new: the wait on the classification (<code>settledInPage</code>, <code>waitForSettled</code>), the rounds and the bounded press (<code>settleRows</code>, <code>NUDGE_TRIES</code>), the counts (<code>verdictCounts</code>) and the one-turn header reading (<code>headerInPage</code>)</td></tr>
   <tr><td><code>tools/verify-row-chips.mjs</code></td><td>the 45x1s clock loop replaced by <code>settleRows</code> with the per-row read as its nudge; the counts computed from the same turn's rows; the presses logged with their statuses; the page's resync held for section 16 and handed back (167 checks)</td></tr>
   <tr><td><code>test/row-chips-settled.test.js</code></td><td>new: seven tests, including the late classification and the bounded press</td></tr>
-  <tr><td><code>package.json</code></td><td>3.19.10, the version this landing carries</td></tr>
+  <tr><td><code>package.json</code></td><td>3.19.12, the version this landing carries</td></tr>
 </table>
 
 <footer>
