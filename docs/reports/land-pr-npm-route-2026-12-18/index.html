@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Row 1082: the npm route to a landing lands or refuses out loud</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e9e7e2; --paper:#121417; --panel:#171a1f; --rule:#2b3038; --muted:#9aa3ad; --accent:#c8a6ff; --good:#7ee2a8; --warn:#e5534b; --sunk:#1b1e24; --code:#f0c987; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.58 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:38px 28px 84px; }
+  h1{ font-size:27px; line-height:1.22; margin:0 0 8px; letter-spacing:-.015em; }
+  h2{ font-size:20px; margin:40px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:16px; margin:24px 0 8px; }
+  p{ margin:9px 0; }
+  .kicker{ color:var(--accent); font:12px ui-monospace,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; margin:0 0 8px; }
+  .sub{ color:var(--muted); margin:0 0 18px; max-width:104ch; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:18px 0 4px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:11px 13px; background:var(--panel); }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+  tr:last-child td{ border-bottom:0; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.13); padding:1px 5px; border-radius:4px; color:var(--code); overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:11px 13px; overflow-x:auto; font:12.3px/1.55 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  pre code{ background:none; padding:0; color:inherit; }
+  .note{ border-left:3px solid var(--accent); padding:7px 0 7px 13px; color:var(--muted); margin:16px 0; }
+  .bad{ color:var(--warn); font-weight:600; }
+  .ok{ color:var(--good); font-weight:600; }
+  .tag{ font:11px ui-monospace,Consolas,monospace; color:var(--muted); border:1px solid var(--rule); border-radius:999px; padding:1px 8px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Row 1082 &middot; agent-worktree-gui 3.24.1 &middot; 2026-12-18</p>
+  <h1>The npm route to a landing now either lands the pull request or refuses out loud</h1>
+  <p class="sub">
+    Frozen at this version: the branch <code>20261218_1546_ASSISTANT-1_landPrSilentNoOp</code>, cut from main at
+    <code>51992c30</code> (3.24.0, 1194 releases). Everything below was measured on this host with this tree.
+  </p>
+
+  <div class="cards">
+    <div class="card"><b>2</b><span>routes measured on one throwaway repository: the tool by hand, and <code>npm run land:pr</code></span></div>
+    <div class="card"><b>2 of 2</b><span>lost runs that read as success before this change: exit 0, no output, nothing merged</span></div>
+    <div class="card"><b>0 of 2</b><span>lost runs that can read as success now: the npm route exits 1 and names the pull request</span></div>
+  </div>
+
+  <h2>What was reported</h2>
+  <p>
+    Row 1080's worker ran <code>npm run land:pr -- 1374</code>. It printed nothing and merged nothing. The same
+    pull request landed at once when <code>node tools/land-pr.mjs 1374</code> was run by hand (PR 1374 MERGED at
+    <code>e16355e</code>), and an earlier <code>npm run land:pr</code> with no argument had merged PR 1372 normally.
+    The question was where the argument or the run is lost between the npm script and the tool.
+  </p>
+
+  <h2>The argument is not lost: the handoff was measured, not assumed</h2>
+  <p>
+    A scratch package with one script (<code>"a": "node print.mjs"</code>) and a printer that dumps
+    <code>process.argv.slice(2)</code> was run through npm on this host. Every spelling the row named arrives intact:
+  </p>
+  <table>
+    <tr><th>command</th><th>argv the script received</th><th>verdict</th></tr>
+    <tr><td><code>npm run a -- 1374</code></td><td><code>["1374"]</code></td><td class="ok">intact</td></tr>
+    <tr><td><code>npm run a -- 1374 --squash --admin</code></td><td><code>["1374","--squash","--admin"]</code></td><td class="ok">intact</td></tr>
+    <tr><td><code>npm run a 1374</code> (no <code>--</code>)</td><td><code>["1374"]</code></td><td class="ok">intact</td></tr>
+    <tr><td><code>npm run land:pr -- 1374 --check</code> in this tree, npm 11.16.0 and npm 12.2.2</td><td>the tool read PR 1374 and answered for it</td><td class="ok">intact</td></tr>
+  </table>
+  <p class="note">
+    So the npm script quoting and the <code>--</code> handoff are not the defect, and no fix here rests on them
+    being one. What the npm route did not have was any answer of its own.
+  </p>
+
+  <h2>The defect: the npm route had no verdict</h2>
+  <p>
+    <code>"land:pr"</code> was <code>"node tools/land-pr.mjs"</code>. The npm route's answer was therefore the
+    tool's exit code and nothing else, and the tool's own exit 0 paths include a run that never reached its
+    <code>main()</code> at all: an entry guard that matched no path, a module that exited without a word. That run
+    prints nothing, merges nothing, exits 0. On this host both routes produce it, and the npm route cannot tell it
+    from a finished landing.
+  </p>
+
+  <h3>Captured before the change: two routes, one lost run, two silent successes</h3>
+  <p>Both routes were run against a throwaway repository whose <code>tools/land-pr.mjs</code> exits 0 without a word (the lost run), with a stand-in host that answers the pull request as OPEN.</p>
+  <pre><code>== node tools/land-pr.mjs 7 ==
+exit=0  main 2c468af -&gt; 2c468af (NOT MERGED)
+stdout=""
+stderr=""
+
+== npm run land:pr -- 7 ==
+exit=0  main 84cf30a -&gt; 84cf30a (NOT MERGED)
+stdout="\n&gt; sandbox@1.0.0 land:pr\n&gt; node tools/land-pr.mjs 7\n\n"
+stderr=""</code></pre>
+  <p>
+    Both routes landed the same repository correctly when the tool was healthy, so the difference the row saw was
+    never in the argument: it was that a lost run and a landed run both read as exit 0.
+  </p>
+
+  <h3>Captured after the change: the npm route lands or refuses</h3>
+  <pre><code>=========== HEALTHY TOOL :: npm run land:pr -- 7 ===========
+exit=0  origin/main 1622701 -&gt; 3e2cce2  MERGED
+  | land-pr: merged - PR #7 is MERGED at a09d448 (merge commit a09d448d...)
+  | land-pr: step the changelog render: done - it committed 3e2cce2 (docs: render the changelog - 2 releases) and pushed it to the base
+  | land-pr: step the release tag move: done - v1.1.0 is an annotated tag at a09d448 on origin
+  | land-pr: step the changelog check: done - CHANGELOG.md is current - 2 releases
+  | land-pr: done - PR #7 landed at a09d448, changelog --check reads current - 2 releases
+  | land-pr: the npm route landed - PR #7 is MERGED at a09d448
+
+=========== LOST RUN :: node tools/land-pr.mjs 7 ===========
+exit=0  origin/main b387fa4 -&gt; b387fa4  NOT MERGED
+lines=0
+
+=========== LOST RUN :: npm run land:pr -- 7 ===========
+exit=1  origin/main c717816 -&gt; c717816  NOT MERGED
+  | land-pr: the landing exited 0, but PR #7 reads OPEN, not MERGED - nothing was landed,
+    so this route refuses to report success; run node tools/land-pr.mjs 7 to see what it refused</code></pre>
+
+  <h2>What changed</h2>
+  <table>
+    <tr><th>file</th><th>change</th><th>what it closes</th></tr>
+    <tr>
+      <td><code>tools/land-pr-command.mjs</code> (new)</td>
+      <td>the npm route: runs the tool with its output forwarded line by line, then reads the pull request back with <code>gh</code> and decides on the STATE</td>
+      <td>a landing route can no longer exit 0 on a pull request that does not read MERGED. A tool that exits non-zero keeps its code; a tool that says nothing gets a line saying so; <code>--check</code> and <code>--help</code> say in words that nothing was merged</td>
+    </tr>
+    <tr>
+      <td><code>package.json</code></td>
+      <td><code>"land:pr": "node tools/land-pr-command.mjs"</code></td>
+      <td>the route a worker types is the route with the verdict. Pinned by a test, so it cannot drift back to the bare tool</td>
+    </tr>
+    <tr>
+      <td><code>.npmrc</code> (new)</td>
+      <td><code>foreground-scripts=true</code></td>
+      <td>npm hands a script's stdio straight to the child instead of piping it through its own logger, so a script's lines cannot be buffered into nothing</td>
+    </tr>
+    <tr>
+      <td><code>tools/land-pr.mjs</code></td>
+      <td><code>process.exitCode</code> instead of <code>process.exit</code>; the entry guard compares REAL paths, case-insensitively on Windows</td>
+      <td>a piped run flushes its last line instead of dropping it; a run started by a differently spelled path is still this file's run, not a silent no-op</td>
+    </tr>
+  </table>
+
+  <h2>The gate</h2>
+  <table>
+    <tr><th>what</th><th>answered</th></tr>
+    <tr><td><code>node --test test/land-pr-command.test.js</code></td><td>9 cases pass: the verdict's five shapes, the entry guard's identity, and the route end to end against a stand-in tool that exits 0 silently (must refuse) and one that lands (must answer with the merge)</td></tr>
+    <tr><td><code>node --test --test-name-pattern="npm route" test/land-pr-repo.test.js</code></td><td>3 cases pass in a real repository with a linked worktree and a stand-in host: <code>npm run land:pr</code> lands (32.1 s, origin/main moved), a lost run is refused by name, an exit-1-said-nothing run is refused by name</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td>43 files, 1 batch, 394 tests, 0 failures, exit 0 in 285.1 s. The set includes <code>test/land-pr-command.test.js</code> and <code>test/land-pr-repo.test.js</code>, and <code>test/land-pr.test.js</code> (package.json is named by many files)</td></tr>
+  </table>
+
+  <h2>What is not claimed</h2>
+  <p>
+    The original silence was not reproduced as an npm-only failure, because it is not one: the same lost run is
+    silent on both routes, and the argument handoff is intact on two npm versions. What is claimed, and captured
+    above, is the shape the row describes - a landing command that exits 0 having landed nothing and said nothing -
+    and that the npm route can no longer produce it.
+  </p>
+</main>
+</body>
+</html>
