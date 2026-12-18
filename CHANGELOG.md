@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.19.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.19.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1181 releases from v0.1.0 (2026-10-20) to v3.19.6 (2026-12-18), 4068 commits between the tags. Every release is anchored by an
+1182 releases from v0.1.0 (2026-10-20) to v3.19.8 (2026-12-18), 4073 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.19.8 — 2026-12-18 · 5 commits
+
+[`4d8fd07`](https://github.com/JLRoper/agent-worktree-gui/commit/4d8fd07206efed237f820ee1820ec40107a2521e) · [compare v3.19.6...v3.19.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.6...v3.19.8)
+
+### Fixed
+
+- fix(tools): the paste-chips order check reads the script tags, so a comment is not an order (row 1262) ([`6a32739`](https://github.com/JLRoper/agent-worktree-gui/commit/6a32739670e44cfdf357191186b456ced2a8e39f))
+- fix(tools): the paste-chips browser half runs on a card a keystroke can reach (row 1262) ([`06ca593`](https://github.com/JLRoper/agent-worktree-gui/commit/06ca5931c1a1667b3ff37ab20af454337f575f34))
+
+### Docs & tests
+
+- docs: render the changelog - 1181 releases ([`ba470de`](https://github.com/JLRoper/agent-worktree-gui/commit/ba470def67d1dfaf9c47479b6c0e28fa070bb944))
+- docs(report): row 1262, the offsets, the four mutations and the browser half's two causes ([`ef37e47`](https://github.com/JLRoper/agent-worktree-gui/commit/ef37e4798e51f88b13fdc67b51973b498f2f0c62))
+
+### Other
+
+- chore: 3.19.8 - the version this landing carries ([`4d8fd07`](https://github.com/JLRoper/agent-worktree-gui/commit/4d8fd07206efed237f820ee1820ec40107a2521e))
 
 ## v3.19.6 — 2026-12-18 · 4 commits
 
