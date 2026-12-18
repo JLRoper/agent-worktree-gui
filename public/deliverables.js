@@ -164,6 +164,13 @@ function deliverPopEl() {
     }
     const openAgent = t.closest?.("[data-dl-agent]");
     if (openAgent) return void deliverOpenAgent(Number(openAgent.dataset.dlAgent));
+    // The purple clarify marker: the row was presented on a question, so this press opens the CARD, not the file - and
+    // it never falls through to the row's agent either.
+    const openClarify = t.closest?.("[data-dl-clarify]");
+    if (openClarify) {
+      e.stopPropagation();
+      return void deliverOpenClarify(Number(openClarify.dataset.dlClarify));
+    }
     const row = t.closest?.(".dl-row");
     if (row) return void deliverOpenAgent(Number(row.dataset.seq));
   });
