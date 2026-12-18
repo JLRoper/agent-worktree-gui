@@ -20,6 +20,7 @@ import { CollisionBook } from "../lib/collision-book.js";
 import { Initiatives } from "../lib/initiatives.js";
 import { ReleaseRequests } from "../lib/worktrees.js";
 import {
+  NO_BRANCH_POLICY,
   SCRUB_STORES,
   STORE_VERDICT,
   TREE_VERDICT,
@@ -31,7 +32,8 @@ import {
   storeById,
   tallyKept,
 } from "../lib/stale-store-scrub.js";
-import { applyScrub, formatPlan, makeFacts, planScrub, readJson } from "../tools/stale-store-scrub.mjs";
+import { applyScrub, formatPlan, makeFacts, planScrub, readJson, readBranchSources } from "../tools/stale-store-scrub.mjs";
+import { branchSources, CUT_BOOK_FILE, cutBookBranches, planBranchBackfill } from "../lib/initiatives-branch-sources.js";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
 const roots = [];
@@ -73,6 +75,8 @@ function fixtureRepo() {
     goneWithLiveBranch: `${repo}/.worktrees/gone-elsewhere`,
     // A path that is gone under a branch that IS in the repo: kept.
     goneKeepBranch: `${repo}/.worktrees/gone-under-keep-branch`,
+    // A path the disk cannot answer for: the "facts cannot decide" case, kept and counted.
+    unknown: `${repo}/.worktrees/unknown`,
   };
 }
 
@@ -82,7 +86,7 @@ function writeStore(dir, file, doc) {
 }
 
 /** A state directory holding all five files, each with the three subjects the acceptance names. */
-function fixtureState(f, { cacheDoc = true } = {}) {
+function fixtureState(f, { cacheDoc = true, unknown = false } = {}) {
   const dir = scratch("state");
   writeStore(dir, "collisions.json", {
     version: 1,
@@ -129,6 +133,10 @@ function fixtureState(f, { cacheDoc = true } = {}) {
       [f.goneKeepBranch.toLowerCase()]: { path: f.goneKeepBranch, branch: "keep-branch", initiatives: ["init_fixture"], at: "2026-12-01T00:00:00.000Z", by: "assistant-3" },
       // no branch recorded: the tree half answers and the branch half cannot, so it is kept with that reason
       [f.goneWithLiveBranch.toLowerCase()]: { path: f.goneWithLiveBranch, branch: null, initiatives: ["init_fixture"], at: "2026-12-01T00:00:00.000Z", by: "assistant-3" },
+      // the disk cannot answer for this path: the one case the facts do not decide, kept and counted
+      ...(unknown
+        ? { [f.unknown.toLowerCase()]: { path: f.unknown, branch: null, initiatives: ["init_fixture"], at: "2026-12-01T00:00:00.000Z", by: "assistant-3" } }
+        : {}),
     },
   });
   writeStore(dir, "releases.json", {
@@ -216,6 +224,60 @@ test("judgeTree: dead is the only verdict that drops, and every other verdict ca
   assert.equal(blind.kind, TREE_VERDICT.UNREADABLE);
 });
 
+test("the initiatives no-branch policy: only an explicit false drops a gone-path record", () => {
+  const facts = {
+    treeOnDisk: (p) => (p === "/repo/.worktrees/live" ? true : p === "/repo/.worktrees/unknown" ? null : false),
+  };
+  const gone = { path: "/repo/.worktrees/gone", branch: null };
+  // No source was asked: the branch half cannot be answered, so the record is kept.
+  const kept = judgeTree(gone, facts, { noBranch: NO_BRANCH_POLICY.SOURCE_OR_DEAD });
+  assert.equal(kept.dead, false);
+  assert.equal(kept.kind, TREE_VERDICT.NO_BRANCH);
+  // Every source was asked and none named one: the gone path is the fact that decides the record.
+  const dropped = judgeTree(gone, { ...facts, branchSourced: () => false }, { noBranch: NO_BRANCH_POLICY.SOURCE_OR_DEAD });
+  assert.equal(dropped.dead, true);
+  assert.match(dropped.why, /no cut-book entry or board row names a branch/);
+  // Every other store keeps its old answer even when the fact is present: the policy is the initiatives store's.
+  assert.equal(judgeTree(gone, { ...facts, branchSourced: () => false }).dead, false);
+});
+
+test("the backfill takes the branch from the cut book and a board row, and refuses a conflict", () => {
+  const one = "/repo/.worktrees/one";
+  const two = "/repo/.worktrees/two";
+  const conflict = "/repo/.worktrees/conflict";
+  const known = "/repo/.worktrees/known";
+  const doc = {
+    trees: {
+      [one.toLowerCase()]: { path: one, branch: null, initiatives: ["init_fixture"] },
+      [two.toLowerCase()]: { path: two, branch: null, initiatives: ["init_fixture"] },
+      [conflict.toLowerCase()]: { path: conflict, branch: null, initiatives: ["init_fixture"] },
+      [known.toLowerCase()]: { path: known, branch: "already-named", initiatives: ["init_fixture"] },
+    },
+  };
+  const cutBook = { [`tree:${one.toLowerCase()}`]: { branch: "cut-branch" }, "branch:something": { parent: "main" } };
+  const queues = [
+    {
+      assistantId: "assistant-1",
+      doc: {
+        tasks: [
+          { id: 7, trees: [{ path: two, branch: "row-branch" }] },
+          { id: 8, cut: { tree: conflict, branch: "first-branch" }, runAttempts: [{ tree: conflict, branch: "second-branch" }] },
+        ],
+      },
+    },
+  ];
+  assert.equal(cutBookBranches(cutBook).get(one.toLowerCase()), "cut-branch", "only tree: keys are cut-book entries");
+  const plan = planBranchBackfill(doc, branchSources({ cutBook, queues }));
+  assert.equal(plan.filled.length, 2);
+  assert.deepEqual(plan.filled.map((row) => row.branch).sort(), ["cut-branch", "row-branch"]);
+  assert.equal(plan.filled.find((row) => row.path === one).source, "the cut book");
+  assert.equal(plan.filled.find((row) => row.path === two).source, "board row 7 (assistant-1)");
+  assert.equal(plan.unsourced.length, 1);
+  assert.match(plan.unsourced[0].why, /2 different branches/);
+  assert.equal(plan.next.trees[known.toLowerCase()].branch, "already-named", "a record that names a branch is not touched");
+  assert.equal(doc.trees[one.toLowerCase()].branch, null, "the plan does not mutate the document");
+});
+
 test("repoDirOf: the repository is everything before the worktrees segment", () => {
   assert.equal(repoDirOf("/Projects/x/.worktrees/t"), "/Projects/x");
   assert.equal(repoDirOf("/projects/x/.worktrees/t/"), "/projects/x");
@@ -245,8 +307,10 @@ test("tallyKept counts the reasons, so a report can print the facts behind a kee
 
 test("the acceptance: one dead tree, one live tree, one live branch - exactly the dead entry is dropped, per store", async () => {
   const f = fixtureRepo();
-  const dir = fixtureState(f);
-  const plan = await planScrub({ stateDir: dir });
+  const dir = fixtureState(f, { unknown: true });
+  // The disk answers null for the third subject: the facts cannot decide it, so it is left alone and counted.
+  const onDisk = (p) => (p === f.unknown ? null : existsSync(p));
+  const plan = await planScrub({ stateDir: dir, onDisk });
 
   const byId = Object.fromEntries(plan.stores.map((row) => [row.id, row]));
   assert.equal(byId.collisions.ok, true, byId.collisions.error || "");
@@ -257,11 +321,20 @@ test("the acceptance: one dead tree, one live tree, one live branch - exactly th
   const half = byId.collisions.kept.find((row) => row.key === "half-dead");
   assert.match(half.why, /still on disk/);
 
-  assert.deepEqual(byId.initiatives.dropped.map((row) => row.key), [f.dead.toLowerCase()]);
-  assert.equal(byId.initiatives.before, 4);
+  assert.deepEqual(byId.initiatives.dropped.map((row) => row.key).sort(), [f.dead.toLowerCase(), f.goneWithLiveBranch.toLowerCase()].sort());
+  assert.equal(byId.initiatives.before, 5);
   assert.equal(byId.initiatives.after, 3);
-  const noBranch = byId.initiatives.kept.find((row) => row.key === f.goneWithLiveBranch.toLowerCase());
-  assert.match(noBranch.why, /names no branch/);
+  // the no-branch record whose path is gone is dropped with the fact that decided it, and the record the disk
+  // cannot answer for is kept and counted as unreadable rather than guessed.
+  const noBranch = byId.initiatives.dropped.find((row) => row.key === f.goneWithLiveBranch.toLowerCase());
+  assert.match(noBranch.why, /no cut-book entry or board row names a branch/);
+  const unknown = byId.initiatives.kept.find((row) => row.key === f.unknown.toLowerCase());
+  assert.equal(unknown.kind, TREE_VERDICT.UNREADABLE);
+  assert.match(unknown.why, /disk could not be read/);
+  assert.equal(byId.initiatives.byWhy.unreadable, 1);
+  // the live path is kept with its reason, and its branch was backfilled from no source (the fixture has none).
+  const live = byId.initiatives.kept.find((row) => row.key === f.live.toLowerCase());
+  assert.match(live.why, /still on disk/);
 
   assert.deepEqual(byId.releases.dropped.map((row) => row.key), [`fixture::${f.dead}`]);
   assert.equal(byId.releases.before, 4);
@@ -279,6 +352,31 @@ test("the acceptance: one dead tree, one live tree, one live branch - exactly th
   assert.equal(byId["initiatives-cache"].next, null, "a memo is removed, never edited");
 });
 
+test("the tool writes a branch from the cut book, then answers the same rule with it", async () => {
+  const f = fixtureRepo();
+  const dir = fixtureState(f);
+  // The no-branch record's path is gone, and the cut book names the branch that still exists. The backfill writes
+  // that branch into the record, so the normal branch half keeps it; without the source it would be dropped.
+  writeStore(dir, CUT_BOOK_FILE, {
+    [`tree:${f.goneWithLiveBranch.toLowerCase()}`]: { parent: "main", branch: "keep-branch", tree: f.goneWithLiveBranch },
+  });
+  const plan = await planScrub({ stateDir: dir });
+  const row = plan.stores.find((store) => store.id === "initiatives");
+  assert.equal(row.backfill.filled.length, 1);
+  assert.equal(row.backfill.filled[0].branch, "keep-branch");
+  assert.equal(row.backfill.filled[0].source, "the cut book");
+  assert.deepEqual(row.dropped.map((drop) => drop.key), [f.dead.toLowerCase()]);
+  assert.equal(row.after, 3, "the backfilled live branch keeps its record, the dead one still goes");
+  assert.match(row.kept.find((keep) => keep.key === f.goneWithLiveBranch.toLowerCase()).why, /still exists/);
+
+  // `--no-backfill` is the old answer: the no-branch record is kept and counted, and the plan says it is unsourced.
+  const blind = await planScrub({ stateDir: dir, backfill: false });
+  const plain = blind.stores.find((store) => store.id === "initiatives");
+  assert.equal(plain.backfill, null);
+  assert.equal(plain.dropped.length, 1);
+  assert.match(plain.kept.find((keep) => keep.key === f.goneWithLiveBranch.toLowerCase()).why, /names no branch/);
+});
+
 test("the counts are per store: a record count is never compared with a tree-row count", async () => {
   const f = fixtureRepo();
   const dir = fixtureState(f);
@@ -290,7 +388,7 @@ test("the counts are per store: a record count is never compared with a tree-row
   assert.equal(units.get("permissions-history"), "entries");
   assert.equal(units.get("initiatives-cache"), "tree rows");
   // totals add the three scrub stores plus the kept store; a memo is not a count of records
-  assert.equal(plan.totals.dropped, 3);
+  assert.equal(plan.totals.dropped, 4);
 });
 
 // ---- the write, the backup, the read-back --------------------------------------------------------------------------
@@ -306,7 +404,7 @@ test("apply writes the drop, backs the file up, and the read-back is the proof",
   const collisions = readJson(path.join(dir, "collisions.json"));
   assert.deepEqual(collisions.doc.records.map((rec) => rec.key), ["live", "branch-live", "half-dead"]);
   const initiatives = readJson(path.join(dir, "initiatives.json"));
-  assert.equal(Object.keys(initiatives.doc.trees).length, 3);
+  assert.equal(Object.keys(initiatives.doc.trees).length, 2);
   assert.equal(initiatives.doc.trees[f.dead.toLowerCase()], undefined);
   assert.equal(initiatives.doc.initiatives.length, 1, "the initiative itself is not touched");
   const releases = readJson(path.join(dir, "releases.json"));
@@ -361,7 +459,7 @@ test("a repository git cannot read drops nothing: a failed read is not a deleted
   assert.equal(failed.unreadable.length > 0, true);
   assert.equal(failed.facts.branchLive(f.dead, "dead-branch"), null);
 
-  const plan = await planScrub({ stateDir: dir, run: async () => ({ ok: false, out: "", error: "fatal: not a git repository" }) });
+  const plan = await planScrub({ stateDir: dir, run: async () => ({ ok: false, out: "", error: "fatal: not a git repository" }), backfill: false });
   const byId = Object.fromEntries(plan.stores.map((row) => [row.id, row]));
   assert.equal(byId.collisions.dropped.length, 0);
   assert.equal(byId.initiatives.dropped.length, 0);
@@ -470,4 +568,13 @@ test("Initiatives.forgetDeadTrees drops the dead attachment and leaves the tree 
   const onDisk = readJson(file).doc;
   assert.deepEqual(Object.keys(onDisk.trees).sort(), [f.goneKeepBranch.toLowerCase(), f.goneWithLiveBranch.toLowerCase(), f.live.toLowerCase()].sort());
   assert.equal(onDisk.initiatives.length, 1);
+
+  // THE TOOL'S FACT, THE SAME PLAN. When the caller has asked every source and none names a branch for the gone
+  // path, the no-branch record is dead: `branchSourced` is the one extra fact that decides it, and no directory name
+  // is read to get there.
+  const second = new Initiatives({ file });
+  const sourced = { ...factsFromGit(f.repo), branchSourced: (p) => p !== f.goneWithLiveBranch };
+  const dead = second.forgetDeadTrees({ facts: sourced, save: false });
+  assert.deepEqual(dead.dropped.map((row) => row.key), [f.goneWithLiveBranch.toLowerCase()]);
+  assert.match(dead.dropped[0].why, /no cut-book entry or board row names a branch/);
 });

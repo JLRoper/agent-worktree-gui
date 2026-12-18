@@ -234,16 +234,23 @@ export function createInitiativesRoutes({
     );
   };
 
-  // THE WAVE STORE'S KEY: the wave facts a memoised document was built against. The tab's read is a memo (cachedView)
-  // and the waves route's read is live, and the two must never answer differently about a wave. The store's identity -
-  // its file, whether it can be read, and its `mtimeMs:size` stamp - is the authority, so a document folded against
-  // another store state is not an answer to this read. The member rows are in the key for the same reason: a wave's
-  // open or closed state is folded from the tasks that name it, and a queue write is not a wave write, so nothing else
-  // would notice one. Only rows that NAME a wave are in it: an unrelated task's churn costs no rebuild.
-  const waveStoreKey = () => {
-    if (!waves || typeof waves.statusOf !== "function") return "no-wave-store";
-    const status = waves.statusOf();
-    const stamp = typeof waves.stampOf === "function" ? waves.stampOf() : null;
+  // THE MEMO'S KEY: the store facts a memoised document was built against. The tab's read is a memo (cachedView) and
+  // the writes are live, so a document folded before a store change is not an answer to this read.
+  //
+  // TWO STORES DECIDE IT. The wave store's identity - its file, whether it can be read, and its `mtimeMs:size` stamp -
+  // is one half: the waves route reads the store on every request, and a memo built against another state would
+  // contradict it. The initiatives store it MEMOISES is the other half (queue row 1247): its own file, found,
+  // readable and stamp are in the key, so a scrub, a hand edit or the other panel's save invalidates the document
+  // built before it. Before that half the memo could outlive the data behind it for as long as no wave moved.
+  //
+  // The member rows are in the key for the wave store's reason: a wave's open or closed state is folded from the
+  // tasks that name it, and a queue write is not a wave write, so nothing else would notice one. Only rows that NAME
+  // a wave are in it: an unrelated task's churn costs no rebuild.
+  const viewKey = () => {
+    const store = initiatives.statusOf();
+    const storeStamp = typeof initiatives.stampOf === "function" ? initiatives.stampOf() : null;
+    const waveStatus = waves && typeof waves.statusOf === "function" ? waves.statusOf() : null;
+    const waveStamp = waves && typeof waves.stampOf === "function" ? waves.stampOf() : null;
     const members = [];
     for (const rec of Array.isArray(assistant?.assistants) ? assistant.assistants : []) {
       let queue = null;
@@ -266,7 +273,17 @@ export function createInitiativesRoutes({
       }
     }
     members.sort();
-    return JSON.stringify([status.file, status.found, status.readable, stamp, members]);
+    return JSON.stringify([
+      store.file,
+      store.found,
+      store.readable,
+      storeStamp,
+      waveStatus ? waveStatus.file : "no-wave-store",
+      waveStatus ? waveStatus.found : null,
+      waveStatus ? waveStatus.readable : null,
+      waveStatus ? waveStamp : null,
+      members,
+    ]);
   };
 
   // THE READ ANSWERS AT ONCE AND REBUILDS BEHIND THE READER. The join is the tab's whole document but the expensive
@@ -277,11 +294,12 @@ export function createInitiativesRoutes({
   // rebuild for the next read. A write still drops it and answers with a fresh build, so a change is never read back
   // from a cache built before it.
   //
-  // THE MEMO CARRIES THE WAVE KEY IT WAS BUILT AGAINST (waveStoreKey). A read whose key does not match is answered by
-  // a build, not by the memo: the waves route answers the store on every request, and a memo built against a different
-  // store - a wave created, edited, removed, or a file that became unreadable - is exactly the pair of answers this
-  // row exists to make impossible. The cost is one blocking fold after a wave change, which is the read that would
-  // otherwise have shown a wave the other route says is there.
+  // THE MEMO CARRIES THE KEY IT WAS BUILT AGAINST (viewKey). A read whose key does not match is answered by a build,
+  // not by the memo: the waves route answers its store on every request, the initiatives store is the document this
+  // memo IS, and a memo built against a different state - a wave created, edited or removed, an initiative or tree
+  // record written by a scrub or another panel, a file that became unreadable - is exactly the pair of answers this
+  // rule exists to make impossible. The cost is one blocking fold after such a change, which is the read that would
+  // otherwise have shown a wave or a tree the store says is there.
   let viewCache = loadViewCache(); // { at, doc, key, tier }
   let building = null;
   const VIEW_STALE_MS = 2000;
@@ -338,14 +356,14 @@ export function createInitiativesRoutes({
   // draws the level from this document (`tier.id`): a memo folded at `all` served after the reader moved the select
   // to `own` is a Settings row that says one thing and a card that asks another. The tier is read on every request
   // (the route's own rule), so it is part of the key the memo is answered against, not a field captured at boot.
-  function rebuildView(key = waveStoreKey()) {
+  function rebuildView(key = viewKey()) {
     const tier = tierOf();
     const mode = orderModeOf();
     if (building) return building;
     building = (async () => {
       try {
         const doc = await view();
-        viewCache = waveStoreKey() === key && tierOf() === tier && orderModeOf() === mode ? { at: Date.now(), doc, key, tier, mode } : null;
+        viewCache = viewKey() === key && tierOf() === tier && orderModeOf() === mode ? { at: Date.now(), doc, key, tier, mode } : null;
         if (viewCache) saveViewCache(viewCache);
         return doc;
       } finally {
@@ -362,12 +380,12 @@ export function createInitiativesRoutes({
       viewCache = null;
       return view();
     }
-    // THE WAVE STORE DECIDES WHETHER THIS MEMO IS AN ANSWER. GET /api/waves reads the store on every request; this
-    // document is a memo, so it is served only while it was built against the store's current file, status and stamp.
-    // When the store has moved the read waits for a fresh build rather than answering a lane the waves route would
-    // contradict - the difference is a wave that exists and a tab that says it does not, or a store that is unreadable
-    // and a tab that says it is fine.
-    const key = waveStoreKey();
+    // THE TWO STORES DECIDE WHETHER THIS MEMO IS AN ANSWER. GET /api/waves reads its store on every request, and this
+    // document is a memo OF the initiatives store; it is served only while it was built against each store's current
+    // file, status and stamp. When either store has moved, the read waits for a fresh build rather than answering a
+    // lane the waves route would contradict, or a tree list a scrub or another panel has already changed - the
+    // difference is a wave that exists and a tab that says it does not, or an attachment to a tree nobody has.
+    const key = viewKey();
     const tier = tierOf();
     const mode = orderModeOf();
     if (viewCache && (viewCache.key !== key || viewCache.tier !== tier || viewCache.mode !== mode)) viewCache = null;
@@ -448,6 +466,9 @@ export function createInitiativesRoutes({
     nameOf,
     archiveBlockers,
     ownersForTree,
+    // The board's own row for a tree, so a new attach can write the branch the row already carries (queue row 1247):
+    // the page sends no branch, and the route must not record an attach with the one identity the record is missing.
+    rowFor,
   });
 
   const initiativesRoutes = async function initiativesRoutes(req, res, route, url) {
