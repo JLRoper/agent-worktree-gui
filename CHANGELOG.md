@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.18.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.18.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1173 releases from v0.1.0 (2026-10-20) to v3.18.1 (2026-12-18), 4042 commits between the tags. Every release is anchored by an
+1174 releases from v0.1.0 (2026-10-20) to v3.18.2 (2026-12-18), 4045 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.18.2 — 2026-12-18 · 3 commits
+
+[`0aec65a`](https://github.com/JLRoper/agent-worktree-gui/commit/0aec65a7f19193f32848f00a242790396802dfb8) · [compare v3.18.1...v3.18.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.1...v3.18.2)
+
+### Fixed
+
+- fix(notes): the pad refuses a save that would clip, and marks a clip it stored before (row 1254) ([`7f6f787`](https://github.com/JLRoper/agent-worktree-gui/commit/7f6f787a407dc836697719044f21ef58b76ce35c))
+
+### Docs & tests
+
+- docs: render the changelog - 1173 releases ([`2eef6a7`](https://github.com/JLRoper/agent-worktree-gui/commit/2eef6a734a995450fd20cc9a63e2b49c2753e85a))
+
+### Other
+
+- chore: 3.18.2 - the version this landing carries ([`0aec65a`](https://github.com/JLRoper/agent-worktree-gui/commit/0aec65a7f19193f32848f00a242790396802dfb8))
 
 ## v3.18.1 — 2026-12-18 · 3 commits
 
