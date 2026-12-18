@@ -21,7 +21,10 @@ import {
 
 const noSleep = async () => {};
 
-function coded(code, dir = "C:/tmp/whatever") {
+// A coded error is what the helper's retry decision reads, so the message carries the folder's name the way the
+// fs error does; it is a made-up name, never a path on this machine, because a drive-letter literal in this repo is
+// refused by the absolute-paths gate.
+function coded(code, dir = "tmp/whatever") {
   return Object.assign(new Error(`${code}: a shape the teardown met, ${dir}`), { code });
 }
 
