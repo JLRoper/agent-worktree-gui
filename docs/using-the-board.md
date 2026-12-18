@@ -1330,8 +1330,10 @@ seconds, so a row that already matches stays as it is, and a row whose verdict i
 **Fetch remotes** runs `git fetch <remote> --prune` in every project and then re-reads the rows — the only routine
 gesture that touches git refs. Each says in the banner what it started, with the number of rows or projects it
 covers, and the rows repaint as the reads land. New dials to one host are spaced by `fetchHostIntervalMs` (400 ms by
-default), the transient retry included, so a 112-project fleet on one host goes out as a paced trickle instead of a
-burst; a host with no recent dial waits for nothing, and one host never holds another.
+default), the transient retry included, and the same gate spaces the `ls-remote` each project's branch cell asks for
+on a PR-list refresh (it is the same connection budget, so a refresh across 131 projects queues behind the fetches
+rather than beside them), so a 112-project fleet on one host goes out as a paced trickle instead of a burst; a host
+with no recent dial waits for nothing, and one host never holds another.
 
 **Live updates** sits under **Read now**: a press freezes the page by closing the live stream, so nothing updates —
 no card, countdown, badge or console moves — and what was last read stays on screen. The button then reads
