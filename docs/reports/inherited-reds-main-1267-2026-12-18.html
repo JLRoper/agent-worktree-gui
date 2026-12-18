@@ -105,10 +105,10 @@ with the registration duplicated: 2</pre>
 <tr><td><code>node --test --test-reporter=spec test/queue-initiative-chip.test.js</code></td><td class="ok">13 of 13 pass, run three times, fail 0 each time</td></tr>
 <tr><td><code>node lib/jobs.test.js</code></td><td class="ok">ALL PASS (59 checks), run three times</td></tr>
 <tr><td><code>npm run test:changed -- --list</code></td><td class="warn">2 changed files, both test files: "no test names or imports any of them. That is a sentence, not a pass". The two named files' own runs are the gate for this diff</td></tr>
-<tr><td><code>npm run test:changed</code></td><td class="warn">the same sentence, by the runner's own design: a diff that is itself test files selects nothing</td></tr>
 <tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
 <tr><td><code>npm run test:full</code></td><td class="muted">not run: the row limits this to the suites touched, so the touched suites and the project verify are what answered</td></tr>
 </table>
+<p class="muted">The runner without <code>--list</code> was not invoked: with only test files in the diff it selects nothing, which the <code>--list</code> form above states in the runner's own words. Reading its exit as coverage is the mistake that sentence exists to prevent.</p>
 
 <h2>What this change does not do</h2>
 <ul>
