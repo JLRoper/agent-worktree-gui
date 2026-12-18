@@ -153,7 +153,10 @@ async function restartAndWait(controller) {
 async function makeJobs(t, { jobsFile = path.join(dir, `jobs-${++seq}.json`) } = {}) {
   const gw = makeGateway();
   const url = await gw.listen();
-  const jobs = new Jobs({ config: { jobsFile, defaultCwd: work, assistantCwd: path.join(dir, "assistant"), apiServer: { url, key: "test-key" } }, onLog: () => {} });
+  // ONE LEDGER PER STORE (queue row 1265). The run ledger sits beside the job store, so two stores in one directory
+  // would share it, and a later test would boot on an earlier test's runs. Each store here gets its own.
+  const runLedgerFile = jobsFile.replace(/\.json$/, "-run-ledger.json");
+  const jobs = new Jobs({ config: { jobsFile, runLedgerFile, defaultCwd: work, assistantCwd: path.join(dir, "assistant"), apiServer: { url, key: "test-key" } }, onLog: () => {} });
   t.after(async () => {
     for (const j of jobs.jobs.values()) {
       clearTimeout(j.timer);

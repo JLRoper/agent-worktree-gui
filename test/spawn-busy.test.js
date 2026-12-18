@@ -251,9 +251,11 @@ test("the refusal card is settled when the same tree is finally carried out", as
   assert.ok(card, "the refusal raised a card");
 
   // The holder ends, the same tree is fit again, and the line now runs: the card must not read as still true.
-  // The record stays in the store (its `t.after` is what stops a live card's clocks); `done` is what makes it not
-  // a holder.
-  p.jobs.jobs.get(first.id).status = "done";
+  // The record stays in the store (its `t.after` is what stops a live card's clocks); `settle` is the run's own
+  // terminal event, so it closes the card AND releases the run ledger's hold on the tree (queue row 1265). A card
+  // written `done` by hand would leave that entry behind, and the next cut would be refused by a gateway that is
+  // still running the run.
+  p.jobs.settle(p.jobs.jobs.get(first.id), "completed");
   const second = await p.assistant.startSpawn({ existing: true, target: p.tree, prompt: "the tree is free now" }, { source: "assistant" });
   assert.ok(second?.id, "the same tree was carried out once it was free");
   assert.equal(card.status, "done", "the refusal card is closed by the successful cut");
