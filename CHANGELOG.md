@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.15.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.15.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1169 releases from v0.1.0 (2026-10-20) to v3.15.1 (2026-12-18), 4030 commits between the tags. Every release is anchored by an
+1170 releases from v0.1.0 (2026-10-20) to v3.15.3 (2026-12-18), 4034 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.15.3 — 2026-12-18 · 4 commits
+
+[`5c6fd46`](https://github.com/JLRoper/agent-worktree-gui/commit/5c6fd46fabd8c450ea203407989cfe285c729c33) · [compare v3.15.1...v3.15.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.15.1...v3.15.3)
+
+### Docs & tests
+
+- docs: render the changelog - 1169 releases ([`78409d7`](https://github.com/JLRoper/agent-worktree-gui/commit/78409d7a6e92f9e687dde73afd12cddbe87c016a))
+
+### Other
+
+- Read the reply brief's run bodies by their session, not by index (row 1250) ([`24cbff2`](https://github.com/JLRoper/agent-worktree-gui/commit/24cbff208f5d181bc84d2d06a9c328be605ca3cf))
+- A card says when the ending it already reported is withdrawn (row 1250) ([`bb39d6f`](https://github.com/JLRoper/agent-worktree-gui/commit/bb39d6f8c909da30a2b9d248598f6f81b312871e))
+- chore: 3.15.3 - the version this landing carries ([`5c6fd46`](https://github.com/JLRoper/agent-worktree-gui/commit/5c6fd46fabd8c450ea203407989cfe285c729c33))
 
 ## v3.15.1 — 2026-12-18 · 2 commits
 
