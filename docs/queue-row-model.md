@@ -94,6 +94,45 @@ never "no tree". A path the row visited earlier is appended again when it return
 The reuse decision (`lib/spawn-reuse.js` `rowTreeCandidates`) asks `worktree` first, then this history newest first,
 then `threadTrees`.
 
+### Every attempt a cut made on the row
+
+`threads` says which agents carried the row and `threadTrees` where each of them worked, but neither is written by a
+cut that resolved no row in its grammar. A keyless SPAWN started a run, stamped the row's `cut` receipt and left
+`threads` empty, so the card drew the row as queued (or drew its dead attempt) under a live worker. The list that
+every cut writes is `runAttempts` - newest LAST:
+
+```json
+"runAttempts": [
+  { "thread": "wtgui-read-queue-row-1202-in-full-44867c", "tree": "<repo>/.worktrees/20261217_1606_KEY-741984_mainReds3",
+    "branch": "20261217_1606_KEY-741984_mainReds3", "runId": "run_11b4280a8afe4607b218f4d147d07960",
+    "at": "2026-12-17T21:06:35.139Z", "via": "row" },
+  { "thread": "wtgui-read-queue-row-1202-in-full-22f012", "tree": "<repo>/.worktrees/20261217_1807_KEY-741984_mainReds7",
+    "branch": "20261217_1807_KEY-741984_mainReds7", "runId": "run_0d90a49d2b59432d89ac4c2310db9a32",
+    "at": "2026-12-17T23:07:41.327Z", "via": "prose" }
+]
+```
+
+`thread` is the worker the run is on; `tree` is the directory it runs in; `branch` is the branch the cut made (the
+receipt's, or the job's when the receipt could not be made); `runId` is the gateway's run id, or the panel's job id
+when the gateway gave none; `at` is the instant the attempt started; and `via` says how the line NAMED the row -
+`task` (a leading id), `row` (a `ROW <id>` token), `prose` (the brief named exactly one row) or `in` (a SPAWN IN).
+
+One writer (`lib/assistant/queue.js` `linkTaskRun`, in the same queue write that links the thread and the run) and one
+reader (`lib/row-attempts.js` `attemptsFor`, reached as `taskAttempts`). The reader merges the stored list with what
+the older fields still prove - `threads`/`threadTrees`/`threadRuns`, and a `cut` receipt whose thread the list never
+carried - so a row written before the field existed reads exactly as it did plus that receipt, and no file has to be
+migrated. `noteAttempt` updates a re-link of the same thread on the same run in place (a resume is not a second
+attempt) and appends a second run on a carried thread (a retry is), and the newest `20` are kept.
+
+The card reads `runAttempts` through `presentAttempts`: the LIVE attempt first, every earlier one after it marked
+`folded`. A running row whose `runId` names a live run also presents that run's thread first in `threads`, so the
+agent line the card draws first is the live worker and never its dead predecessor (`agentRows[i]` is `threads[i]`).
+A row with nothing live keeps the record's order and presents its newest attempt first.
+
+A cut that resolves no row does not refuse and does not vanish: the journal gets one `spawn-orphan` line naming the
+run, its tree and thread, every `#<id>` the brief named and why none of them was linked (`lib/row-attempts.js`
+`orphanCut` / `orphanCutLine`), so the row it may have served can be reconciled without a hand edit.
+
 ## The row's run budget
 
 A row may state `budget`: the run's wall-clock budget in whole seconds, filed and edited through the same doors as the

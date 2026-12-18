@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Assistant, ASSISTANT_THREAD, parseActions } from "../lib/assistant.js";
-import { readQueueFile } from "../lib/assistant/queue.js";
+import { readQueueFile, taskAttempts } from "../lib/assistant/queue.js";
 
 const T0 = Date.parse("2026-11-02T20:00:00.000Z");
 const iso = (ms) => new Date(ms).toISOString();
@@ -134,6 +134,10 @@ test("a task already carried takes the new run as its current agent and keeps th
   assert.equal(row.thread, THREAD, "`thread` names the current attempt, which is the new run");
   assert.deepEqual(row.threads, ["wtgui-first-attempt-111111", THREAD], "the history keeps the first run and appends the current one");
   assert.equal(row.state, "running");
+  // …and the CUT's attempt is on the row's own list (queue row 1201). The hand-linked thread is not a cut: it is in
+  // `threads`, and the read model merges it back for the card - the stored list is the cuts, newest last.
+  assert.deepEqual((row.runAttempts || []).map((one) => one.thread), [THREAD], "the cut that started the run is recorded as an attempt");
+  assert.deepEqual(taskAttempts(row).map((one) => one.thread), ["wtgui-first-attempt-111111", THREAD], "and the read model carries both agents");
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -214,6 +218,85 @@ test("a SPAWN with no task id still cuts, and links nothing", async (t) => {
   assert.equal(row.startedAt, null);
   assert.equal(assistant.journal.slice(journalledBefore).filter((j) => j.kind === "queue").length, 0, "no queue write at all");
   assert.equal(assistant.spawnIntents[0].taskId, null);
+  // A RUN WITH NO ROW IS RECORDED AS AN ORPHAN (queue row 1201): it is not refused, and it does not vanish - the
+  // journal names the run so the row it may have served can be reconciled later.
+  const orphan = assistant.journal.find((j) => j.kind === "spawn-orphan");
+  assert.ok(orphan, "the keyless cut leaves an orphan record");
+  assert.match(String(orphan.text), /carries no queue row/);
+  assert.match(String(orphan.text), /the line named no row/);
+  assert.match(String(orphan.text), new RegExp(THREAD));
+});
+
+// ---------------------------------------------------------------------------------------------
+// a row named in the BRIEF, and no row named at all (queue row 1201)
+// ---------------------------------------------------------------------------------------------
+
+test("a keyless SPAWN whose brief names ONE row links that row at the cut, with no hand edit", async (t) => {
+  const { assistant, started, task, rowOf, turn } = harness(t);
+  const added = task({ title: "the row the brief names" });
+  await assistant.harvest(turn("turn-prose", `SPAWN KIND research agent-worktree-gui | land the work for row #${added.id} and nothing else`));
+
+  assert.equal(started.length, 1, "the cut happened");
+  assert.equal(started[0].taskId, null, "the id in the brief is NOT the campaign key");
+  assert.equal(Number(started[0].rowId), added.id, "but the cut carries the row it links");
+  const row = rowOf(added.id);
+  assert.equal(row.state, "running", "the row is running, with no hand edit");
+  assert.equal(row.thread, THREAD, "it names the worker's thread");
+  assert.deepEqual(row.threads, [THREAD]);
+  assert.equal(row.worktree, TREE);
+  // THE ATTEMPT: thread, tree, branch, gateway run, at, and how the row was named.
+  assert.equal(row.runAttempts.length, 1, "the cut appended one attempt");
+  const [attempt] = row.runAttempts;
+  assert.deepEqual(
+    { thread: attempt.thread, tree: attempt.tree, branch: attempt.branch, runId: attempt.runId, via: attempt.via },
+    { thread: THREAD, tree: TREE, branch: "wtgui/task-one-40a1b2", runId: "job-1", via: "prose" },
+  );
+  assert.ok(attempt.at, "the attempt carries its own instant");
+  assert.equal(attempt.branch, "wtgui/task-one-40a1b2", "the branch the cut made, not the row's old one");
+  assert.equal(assistant.journal.filter((j) => j.kind === "spawn-orphan").length, 0, "nothing was left unlinked");
+});
+
+test("a keyless SPAWN whose brief names a FINISHED row still cuts, and records the orphan instead of linking", async (t) => {
+  const { assistant, started, task, rowOf, turn } = harness(t);
+  const added = task({ title: "finished before the brief" });
+  assistant.queueMutate("assistant-1", "state", { id: added.id, state: "done" });
+  await assistant.harvest(turn("turn-prose-done", `SPAWN KIND research agent-worktree-gui | the follow-up work for row #${added.id}`));
+
+  assert.equal(started.length, 1, "a mention is not a gate: the cut goes ahead");
+  const row = rowOf(added.id);
+  assert.equal(row.state, "done", "the finished row is untouched");
+  assert.equal(row.thread, null);
+  const orphan = assistant.journal.find((j) => j.kind === "spawn-orphan");
+  assert.ok(orphan, "the run that serves nothing is recorded");
+  assert.match(String(orphan.text), new RegExp(`the line named #${added.id}`), "and it names the row the brief mentioned");
+  assert.match(String(orphan.text), /is done/, "with the row check's own reason");
+});
+
+test("a brief that names TWO rows links neither, and says so by name", async (t) => {
+  const { assistant, started, task, rowOf, turn } = harness(t);
+  const first = task({ title: "first row" });
+  const second = task({ title: "second row" });
+  await assistant.harvest(turn("turn-prose-two", `SPAWN KIND research agent-worktree-gui | compare #${first.id} with #${second.id}`));
+
+  assert.equal(started.length, 1, "the cut still happens");
+  assert.ok(!started[0].rowId, "and links neither row");
+  assert.equal(rowOf(first.id).state, "queued");
+  assert.equal(rowOf(second.id).state, "queued");
+  const orphan = assistant.journal.find((j) => j.kind === "spawn-orphan");
+  assert.match(String(orphan.text), new RegExp(`#${first.id}.*#${second.id}`));
+  assert.match(String(orphan.text), /a cut links ONE row/);
+});
+
+test("a brief that names a row only as one it must keep out of links nothing", async (t) => {
+  const { assistant, started, task, rowOf, turn } = harness(t);
+  const added = task({ title: "somebody else's row" });
+  await assistant.harvest(turn("turn-prose-not", `SPAWN KIND research agent-worktree-gui | row #${added.id} owns lib/, do not touch it`));
+
+  assert.equal(started.length, 1, "the cut is unaffected");
+  assert.ok(!started[0].rowId);
+  assert.equal(rowOf(added.id).state, "queued", "a row the brief keeps out of is not linked");
+  const orphan = assistant.journal.find((j) => j.kind === "spawn-orphan");
+  assert.match(String(orphan.text), /not about/, "the orphan says why the mention was not a claim");
 });
 
 // ---------------------------------------------------------------------------------------------
