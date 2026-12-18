@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1246: the boot pass shares the loop</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #161b22; --line: #26303b; --ink: #d7dee6; --dim: #8b98a6;
+    --accent: #6ea8fe; --good: #4ec9a5; --warn: #e5b567; --bad: #e06c75;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 38px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: var(--accent); }
+  p { margin: 8px 0; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .tag { display: inline-block; font: 12px/1 ui-monospace, Consolas, monospace; color: var(--dim); border: 1px solid var(--line);
+         border-radius: 999px; padding: 4px 10px; margin-right: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h4 { margin: 0 0 6px; font-size: 13px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .big { font: 600 28px/1.1 ui-monospace, Consolas, monospace; }
+  .big.good { color: var(--good); }
+  .big.bad { color: var(--bad); }
+  code, pre { font: 12.5px/1.5 ui-monospace, Consolas, monospace; }
+  code { background: #0b0e12; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0b0e12; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+  td.num { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .win { color: var(--good); }
+  .was { color: var(--warn); }
+  ul { margin: 8px 0; padding-left: 20px; }
+  li { margin: 5px 0; }
+  .cite { color: var(--dim); font-size: 12.5px; }
+  .note { border-left: 3px solid var(--warn); background: #1a1a14; padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  footer { margin-top: 46px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The boot pass shares the loop</h1>
+  <p class="sub">Queue row 1246. The bounce was 23 s and the boot was 52.7 s. This page is the measurement, the two repairs,
+  and what is left. Frozen at the version it measured.</p>
+  <p>
+    <span class="tag">panel v3.14.0</span>
+    <span class="tag">base 02f699a</span>
+    <span class="tag">measured 2026-12-18 on the panel host</span>
+  </p>
+
+  <h2>1. What the host said</h2>
+  <p>The panel's own log carried this line after the 06:20 bounce, and the loop-lag sampler carried the rest:</p>
+  <pre>boot timing: mapped 41 project(s), read 24 recent, 0 row scan(s) (400 deferred), 400 tree(s),
+24 remote-answer set(s) in 52.7s - meta 2283ms / reconcile 103578ms / board 0ms /
+remote 167960ms / rows 2ms</pre>
+  <p class="cite">The pass's own summary, as lib/scheduler-lifecycle.js printed it before this change.</p>
+  <div class="grid">
+    <div class="card"><h4>event-loop stalls in that minute</h4><div class="big bad">33.6 s</div>
+      <p class="cite">18 holds, the worst 3274 ms, activity <code>full pass (boot)</code>.</p></div>
+    <div class="card"><h4>requests that waited on it</h4><div class="big bad">34</div>
+      <p class="cite">Slow-request lines, the worst 19996 ms (twenty seconds).</p></div>
+  </div>
+  <p>The panel was <em>up</em> at 12 s and finished its boot pass at 66 s, and for that minute it was fighting itself.
+  A reader pressing anything in that window reads a dead panel, which is where "the restart took ten minutes" comes from
+  even though the handshake was 23 s.</p>
+
+  <h2>2. What the pass was doing with the loop</h2>
+  <p>Two shapes, measured rather than guessed:</p>
+  <ul>
+    <li><strong>Two main-thread git spawns per project, cold on every restart.</strong> Each project's pass read the turnover
+      registry twice (a prune and a check), and both are main-thread spawns. On this host a spawn holds the loop for
+      0.6 to 4.7 s under the endpoint filter <span class="cite">(lib/project.js:89)</span>, and on a restart the age
+      guards are cold, so all 41 projects were due at once.</li>
+    <li><strong>Nothing chunked the rest.</strong> A project's phases (fetch, meta, reconcile, turnover, rows) ran as one
+      unit, and the tree boarding loop had a 100 ms budget of its own but the pass had no shared notion of a slice, so a
+      phase boundary could follow a spent slice with no turn between.</li>
+  </ul>
+  <p>A spawn cannot be chunked by a yield: it is one synchronous span. So the repair is in two halves, and the second half
+  is what keeps the first from being a lie.</p>
+
+  <h2>3. The repairs</h2>
+  <h3>3.1 One slice budget for the whole pass</h3>
+  <p><code>lib/boot-budget.js</code> is a 100 ms slice with a 150 ms ceiling
+  <span class="cite">(lib/boot-budget.js:22, lib/boot-budget.js:23)</span>. A pass takes a turn from one budget at every
+  chunk boundary: before each phase, before the reconcile, before the rows, per row, and between projects
+  <span class="cite">(lib/scheduler-passes.js:167, :268, :335, :535, :669)</span>. The same budget yields immediately when
+  a request is waiting, which is the "no request waits seconds on a boot" half.</p>
+  <p>The pass now reports how many times it did that, as <code>boot.slices</code>
+  <span class="cite">(lib/scheduler-lifecycle.js:154)</span>. A boot with a long <code>bootMs</code> and three slices held
+  the loop; the same <code>bootMs</code> with hundreds of slices shared it. That is the number a reader can check.</p>
+  <h3>3.2 The turnover reads are off the boot</h3>
+  <p>The prune and the check are registry hygiene: the board does not paint their answer. They now run on the project's
+  ordinary pass, which the tick starts on its own cadence, instead of twice per project inside the minute after a restart
+  <span class="cite">(lib/scheduler-passes.js:285, :293, :304)</span>. The chip can read stale until that project's next
+  pass; in exchange the minute after a restart belongs to the board.</p>
+  <h3>3.3 A remote that resets the handshake stops being dialed</h3>
+  <p>Ten projects on this host answer every fetch with <code>kex_exchange_identification: read: Connection reset by peer</code>:
+  fleet-kafka, java-ruleset, oauth2-multi, python-ruleset, n8n-pipelines, ai-pipeline-factory, pictureviewer,
+  sales-territory-poc and two more. <code>lib/remote-status.js</code> is a per-remote book counted in fetch passes: the first
+  reset holds it for 6 passes, the next doubles it to 12, capped at 24, and one answer clears it
+  <span class="cite">(lib/remote-status.js:95, :72)</span>. The pass after the window is the probe, with no retry behind it;
+  a remote the reader forces is always dialed. The older per-project cooldown could not do this job: 10 minutes against a
+  pass every 30 minutes is not a hold.</p>
+  <h3>3.4 Both are on /api/build</h3>
+  <p><code>GET /api/build</code> now carries <code>boot</code> (<code>bootMs</code>, <code>at</code>, projects, trees, rows,
+  the five phase timings, <code>slices</code>, and the five heaviest projects) and <code>remotes</code> (the book)
+  <span class="cite">(server.js:6363, lib/boot-timing.js:18, lib/remote-status.js:130)</span>. The route reads the boot that
+  actually ran; it never re-measures.</p>
+
+  <h2>4. Before and after, on this host</h2>
+  <p><code>tools/bench-boot.mjs</code> runs one boot pass over this machine's fleet with the real pool and a lag sampler
+  beside it. Both columns are the same harness, the same fleet, the same cached-row shape the panel's own boot takes
+  (18 projects mapped, 419 trees, 0 row scans, 419 rows deferred). The "before" column is the same bench run against a
+  <code>git archive</code> of 02f699a with only the bench added.</p>
+  <table>
+    <tr><th>measure</th><th>before (02f699a)</th><th>after (v3.14.0)</th><th></th></tr>
+    <tr><td>bootMs</td><td class="num was">14,349 ms</td><td class="num win">3,116 ms</td><td class="cite">4.6x shorter</td></tr>
+    <tr><td>holds at or over 150 ms</td><td class="num was">13</td><td class="num win">0</td><td></td></tr>
+    <tr><td>time spent in those holds</td><td class="num was">5,334 ms</td><td class="num win">0 ms</td><td></td></tr>
+    <tr><td>worst single hold</td><td class="num was">697 ms</td><td class="num win">85 ms</td><td class="cite">the 150 ms ceiling holds</td></tr>
+    <tr><td>p95 loop delay</td><td class="num">14.8 ms</td><td class="num">13.7 ms</td><td class="cite">unchanged, as it should be</td></tr>
+    <tr><td>slices taken</td><td class="num">not counted</td><td class="num win">166</td><td class="cite">now on /api/build</td></tr>
+    <tr><td>meta phase (summed over lanes)</td><td class="num">33,677 ms</td><td class="num">20,537 ms</td><td></td></tr>
+    <tr><td>reconcile phase</td><td class="num">7 ms</td><td class="num">91 ms</td><td class="cite">the same work, now chunked</td></tr>
+  </table>
+  <p>The pass that took 52.7 s in the log also read 24 recent projects' remote answers and started a fetch pass; this bench
+  walks the mapping and boarding a cached boot does, which is the part every restart pays. On the panel's own restart
+  after this lands, its <code>boot timing:</code> line and <code>/api/build</code> carry the real number for the full shape.</p>
+
+  <h2>5. What gates it</h2>
+  <table>
+    <tr><th>case</th><th>what it drives</th><th>what it asserts</th></tr>
+    <tr><td><code>test/boot-chunking.test.js</code></td>
+      <td>the real <code>bootPass()</code> over 24 fixture projects and 384 trees, with a turnover hook wired that holds the
+      loop for 300 ms if the boot still calls it</td>
+      <td>the longest hold stays under 150 ms <span class="cite">(:142)</span>; the hook is never called on a boot; the pass
+      reports <code>bootMs</code>, the five phases and its slices; a background pass still does both turnover reads and
+      gives the loop a turn between them</td></tr>
+    <tr><td><code>test/remote-status.test.js</code></td>
+      <td>the real <code>fetchPass()</code> and <code>maybeFetch()</code> with a stub git answering a kex reset</td>
+      <td>the remote is named with its failure count and reason; the next N passes do not dial it and the skips are counted;
+      the pass after the window probes once and a second failure widens the window <span class="cite">(:112)</span></td></tr>
+    <tr><td><code>test/build-http.test.js</code></td>
+      <td>the real server on a throwaway config</td>
+      <td><code>GET /api/build</code> carries <code>boot.bootMs</code>, the five phases, <code>slices</code>, the budget it
+      walked by, and the fetch book</td></tr>
+  </table>
+  <p>The boot case is a real gate, not a description: with the turnover reads put back on the boot path (both guards opened),
+  the same fixture reports a worst hold of 1211 ms and the case is red by name.</p>
+
+  <h2>6. What is still true</h2>
+  <ul>
+    <li><strong>Main-thread spawns still hold the loop when the periodic passes run.</strong> The boot no longer pays them,
+      but a project's ordinary pass still reads its refs on the main thread, and the fetch of a remote is a spawn too. Moving
+      those into a worker is the next repair; this row's ceiling is the boot.</li>
+    <li><strong>The bench's fleet is not the live registry's.</strong> It maps the 18 projects the copied tier book reads as
+      recent; the panel's live boot mapped 41 at 06:21. The two columns are comparable to each other, not to the 52.7 s line,
+      which included remote answers and a fetch pass.</li>
+    <li><strong>No remote is forgotten.</strong> A held remote is probed once per window and one answer clears it, so a host
+      that comes back is dialed again without a restart.</li>
+  </ul>
+
+  <footer>
+    Queue row 1246. Measured and written on the panel host, 2026-12-18. Panel v3.14.0, base commit 02f699a.
+    The before column is a <code>git archive</code> of the base with the bench added; the after column is the landed tree.
+    Nothing on this page was re-measured by the route it describes: <code>/api/build</code> reads the boot that ran.
+  </footer>
+</main>
+</body>
+</html>
