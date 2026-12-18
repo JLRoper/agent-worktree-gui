@@ -45,6 +45,8 @@ import { profileReport, timeSync, withProfile } from "../lib/read-profile.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const QUEUE_PATH = "/api/assistant/queue";
+/** The no wave chip's read: the candidate waves and initiatives for ONE row (lib/wave-suggest.js). */
+export const SUGGEST_PATH = "/api/assistant/queue/suggest";
 
 export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, authorised } = {}) {
   if (!assistant) throw new Error("createQueueRoutes needs the Assistant instance");
@@ -54,9 +56,32 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
     throw new Error("createQueueRoutes needs sendJson, readBody and authorised from the server's transport");
   }
   return async function queueRoutes(req, res, route, url) {
-    if (route !== QUEUE_PATH) return false;
+    if (route !== QUEUE_PATH && route !== SUGGEST_PATH) return false;
     const params = url?.searchParams || new URL(req.url || "/", "http://127.0.0.1").searchParams;
     const id = params.get("assistantId") || undefined;
+
+    // THE NO WAVE CHIP'S READ (queue row 1243). It answers the candidates for one row and writes nothing: the chip is
+    // a link to attach, and the only attach is the queue's own edit door. A row that is not in the named queue is a
+    // 404 with the sentence that says which queue was read.
+    if (route === SUGGEST_PATH) {
+      if (req.method !== "GET") {
+        sendJson(res, 405, { error: `${req.method} is not allowed on ${SUGGEST_PATH}` });
+        return true;
+      }
+      const taskId = params.get("task") || params.get("taskId") || "";
+      try {
+        const out = assistant.queueSuggestFor(id, taskId);
+        if (!out || out.ok === false) {
+          sendJson(res, 404, { error: (out && out.error) || `no task #${taskId}` });
+          return true;
+        }
+        sendJson(res, 200, out);
+      } catch (err) {
+        const code = err && err.code === "assistant-unknown" ? 404 : 500;
+        sendJson(res, code, { error: String((err && err.message) || err) });
+      }
+      return true;
+    }
 
     if (req.method === "GET") {
       // `?profile=1` asks this read for its own phases and operation counts (lib/read-profile.js); the tab never sends

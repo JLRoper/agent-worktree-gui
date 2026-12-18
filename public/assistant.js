@@ -9233,6 +9233,7 @@
     queueCardDown, queueCardMove, queueCardUp, queueCardClickGuard, queueDragReset,
     taskOwnerOf, taskIndexRev, ensureTaskIndex, queueOpenTask, taskCardHtml,
     loadQueueCatalogue, fillQueueStages,
+    openQueueWaveSuggest, showQueueWaveSuggest, closeQueueWaveSuggest,
   } = window.WMApp.queueCards({
     asPost,
     setErr,
@@ -10017,6 +10018,21 @@
         const id = String(btn.dataset.asQinit || "").trim();
         if (id) openInitiativeCard(id);
         else openInitiativesTab();
+      },
+      true,
+    );
+    // THE NO WAVE CHIP (queue row 1243), routed the same way and for the same reason: it sits inside the card body,
+    // which is the console opener, and a chip that also opened a console would be two actions on one press. The read
+    // is the route's, and the picker it fills is drawn by the pane on the answer (public/board/queue-detail.js
+    // openQueueWaveSuggest). Nothing is written here: the attach is the pick.
+    as$("assistant")?.addEventListener(
+      "click",
+      (e) => {
+        const btn = e.target?.closest?.("[data-as-qwave-open]");
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void openQueueWaveSuggest(btn.dataset.asQown, btn.dataset.asQid);
       },
       true,
     );
@@ -11383,7 +11399,7 @@
       }
       t.disabled = true;
       try {
-        await queueAct(own, "add", {
+        const filed = await queueAct(own, "add", {
           title,
           detail: String(detailEl?.value || "").trim(),
           files: String(filesEl?.value || "").trim(),
@@ -11393,6 +11409,10 @@
           ...(String(budgetEl?.value || "").trim() ? { budget: String(budgetEl.value).trim() } : {}),
           ...(pipeline ? { pipeline, stage } : {}),
         });
+        // THE OFFER THE FILING CAME WITH (queue row 1243). The add answer carries the ranked candidates for the row
+        // it just filed, and the pane draws them above the list. The row is already written with the waveId the form
+        // sent - none - so this is the offer, not a decision: the first press on a candidate is what attaches it.
+        if (filed?.suggest && filed?.task) showQueueWaveSuggest(own, filed.task, filed.suggest);
       } finally {
         t.disabled = false;
       }
@@ -11434,6 +11454,26 @@
       } finally {
         t.disabled = false;
       }
+      return;
+    }
+    if (action === "wave") {
+      // THE ONE ATTACH THE OFFER MAKES (queue row 1243). The candidate button carries the wave id; this is the queue's
+      // own edit door, the only write that moves a row's membership, and it is a PRESS: nothing about the offer
+      // applied itself, and a row filed with no wave still has none until this line runs.
+      const wave = String(t.dataset.asQwaveId || "").trim();
+      if (!wave) return setErr(`as-qerr-${n}`, "that candidate carries no wave id - the store may have changed since the list was read; press the chip again");
+      t.disabled = true;
+      try {
+        await queueAct(own, "edit", { id: Number(t.dataset.asQid), wave });
+      } finally {
+        t.disabled = false;
+      }
+      closeQueueWaveSuggest(own);
+      return;
+    }
+    if (action === "wave-close") {
+      // Closing the offer writes nothing: the row keeps its place, its state and its lack of a wave.
+      closeQueueWaveSuggest(own);
       return;
     }
     if (["queued", "running", "parked", "done"].includes(action)) {

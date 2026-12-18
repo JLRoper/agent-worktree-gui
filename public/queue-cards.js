@@ -58,6 +58,8 @@ window.WMApp.queueCards = function queueCards(deps) {
     renderAssistantQueue, loadQueue, queueAct, queueReattach,
     qmoveOpen, closeQueueMove, toggleQueueMove, taskCardHtml,
     loadQueueCatalogue, fillQueueStages,
+    openQueueWaveSuggest, showQueueWaveSuggest, closeQueueWaveSuggest,
+    queueWaveSuggestHtml, queueNoWaveChip,
   } = detail;
   const { queueCardDown, queueCardMove, queueCardUp, queueCardClickGuard, queueDragReset } = drag;
 
@@ -68,5 +70,7 @@ window.WMApp.queueCards = function queueCards(deps) {
     queueCardDown, queueCardMove, queueCardUp, queueCardClickGuard,
     taskOwnerOf, taskIndexRev, ensureTaskIndex, queueOpenTask, taskCardHtml,
     queueDragReset, loadQueueCatalogue, fillQueueStages,
+    openQueueWaveSuggest, showQueueWaveSuggest, closeQueueWaveSuggest,
+    queueWaveSuggestHtml, queueNoWaveChip,
   };
 };
