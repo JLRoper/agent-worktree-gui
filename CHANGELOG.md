@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.9.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.9.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1160 releases from v0.1.0 (2026-10-20) to v3.9.2 (2026-12-18), 3995 commits between the tags. Every release is anchored by an
+1161 releases from v0.1.0 (2026-10-20) to v3.9.3 (2026-12-18), 3999 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.9.3 — 2026-12-18 · 4 commits
+
+[`5b80920`](https://github.com/JLRoper/agent-worktree-gui/commit/5b809200f1b67f67206d80818e7ce5418fc0f637) · [compare v3.9.2...v3.9.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.9.2...v3.9.3)
+
+### Fixed
+
+- fix(jobs): a poll that finds the run ended marks the card resolved without a stream (row 1234) ([`f68d4ee`](https://github.com/JLRoper/agent-worktree-gui/commit/f68d4ee948345cb279a1b6859b685f255d00bd15))
+- fix(caps): a rejected stored cap names its file and value, and a cut waits out the re-attach (row 1230) ([`28ea276`](https://github.com/JLRoper/agent-worktree-gui/commit/28ea27698c7e7c340ae14b43714c7361e7df46f6))
+
+### Docs & tests
+
+- docs: render the changelog - 1160 releases ([`9860433`](https://github.com/JLRoper/agent-worktree-gui/commit/986043320fa23f0bd5d1efc4ad6093392f926697))
+
+### Other
+
+- chore: 3.9.3 - the version this landing carries ([`5b80920`](https://github.com/JLRoper/agent-worktree-gui/commit/5b809200f1b67f67206d80818e7ce5418fc0f637))
 
 ## v3.9.2 — 2026-12-18 · 3 commits
 
