@@ -4,16 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.13.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.13.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1165 releases from v0.1.0 (2026-10-20) to v3.13.2 (2026-12-18), 4013 commits between the tags. Every release is anchored by an
+1166 releases from v0.1.0 (2026-10-20) to v3.13.4 (2026-12-18), 4018 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.13.4 — 2026-12-18 · 5 commits
+
+[`d8d8b83`](https://github.com/JLRoper/agent-worktree-gui/commit/d8d8b833a0c2d86126f6ff6175990ed299a18621) · [compare v3.13.2...v3.13.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.13.2...v3.13.4)
+
+### Docs & tests
+
+- docs: render the changelog - 1165 releases ([`dafe39d`](https://github.com/JLRoper/agent-worktree-gui/commit/dafe39db2afabcae05ca258009e0913670f9a852))
+- docs(report): row 1249's teardown flake, the handle behind it and the counts before and after ([`bf716e6`](https://github.com/JLRoper/agent-worktree-gui/commit/bf716e649d87e93488741c3767381c715cc8295a))
+
+### Other
+
+- Give the suite one retrying temp-dir teardown that records the shape it met ([`d79fd01`](https://github.com/JLRoper/agent-worktree-gui/commit/d79fd018079f3c1b0a8bee9c1dba81b9dcb8a109))
+- Stop the teardown flake: order the removal after its writers, and never force-exit a file that closes a panel ([`f183921`](https://github.com/JLRoper/agent-worktree-gui/commit/f18392148dddfca315707175f98ee0146465db17))
+- chore: 3.13.4 - the version this landing carries ([`d8d8b83`](https://github.com/JLRoper/agent-worktree-gui/commit/d8d8b833a0c2d86126f6ff6175990ed299a18621))
 
 ## v3.13.2 — 2026-12-18 · 3 commits
 
