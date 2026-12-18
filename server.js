@@ -8001,7 +8001,7 @@ const server = createServer(async (req, res) => {
         // armed, the snapshot it is holding and for how long, any queued write still in flight, and the last write
         // and last flush with the reason each names itself. A pending write is a fact this panel publishes, so a
         // reader who sees the board go quiet can tell a write that is waiting from a write that never happened.
-        jobs: { total: jobs.jobs.size, running: jobs.list().filter((j) => j.status === "running").length, persist: jobs.persistState() },
+        jobs: { total: jobs.jobs.size, running: jobs.list().filter((j) => j.status === "running").length, persist: jobs.persistState(), ledger: jobs.runLedgerState() },
         clients: clients.size,
         // THE MAP'S SIX COUNTERS (row 975, R6): trees on the board, how many an active initiative holds, the rest,
         // and the queue's own rows, rows naming a tree, rows whose tree is filed, and rows naming a wave. `board` also

@@ -363,7 +363,12 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
         // separate action, and a "clear" that silently killed a turn would be a trap.
         const r = jobs.clearThread(thread);
         if (!r.ok) {
-          sendJson(res, 409, { error: `a turn is still running in this agent - cancel it first`, running: r.running });
+          // A card the run ledger still holds is a run the gateway may be executing (queue row 1265): the panel has
+          // not asked yet, so the refusal says that rather than claiming a turn is running.
+          const error = r.running > 0
+            ? `a turn is still running in this agent - cancel it first`
+            : `this agent's run is still held by the gateway (no answer yet) - stop it at its gateway first`;
+          sendJson(res, 409, { error, running: r.running, held: r.held || 0 });
           return true;
         }
         jobsChanged();
