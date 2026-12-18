@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1249 - the teardown flake class - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--accent); border-color:#4b3a75; }
+  .v-keep{ color:var(--warn); border-color:#6a5520; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1249 - the teardown flake class: one retrying teardown, and the handle a forced exit races</h1>
+<p class="sub">agent-worktree-gui 3.13.1, measured from the turnover branch <code>20261218_0212_ASSISTANT-3_teardownFlakeClassEnotemptyRmdirLibuv</code> cut at <code>origin/main</code> = <code>02f699a90285349ef6e297531b70ef3a404aa658</code> (<code>02f699a9</code>, "docs: render the changelog - 1164 releases") on 2026-12-18, on Node v26.3.0 on Windows 11, on the machine this panel runs on. Every count below is a real run on this host; no number is estimated. The page is frozen at that version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">5</b><span>crashed runs in 16, on the untouched origin/main pair, four at a time</span></div>
+  <div class="card"><b class="ok">0</b><span>crashed runs in 32 after the fix, run the way the runner runs them now</span></div>
+  <div class="card"><b>3</b><span>directory shapes tolerated: EBUSY, EPERM, ENOTEMPTY</span></div>
+  <div class="card"><b>8</b><span>unit tests over the one teardown, one of them on a real undeletable folder</span></div>
+  <div class="card"><b>29</b><span>test files in <code>npm run test:changed</code>, exit 0 in 245 s</span></div>
+</div>
+
+<h2>What this row was asked for</h2>
+<p>Four separate workers named the same class of failure tonight and each of them had to write a paragraph excusing a red it did not cause. Two shapes were measured:</p>
+<ul>
+  <li><b>A directory that will not go.</b> The teardown of a temp folder answers <code>ENOTEMPTY</code> (or <code>EBUSY</code>, or <code>EPERM</code>) after every assertion in the file has passed, because the folder still holds a handle the OS has not released, or a file another part of the same process is still writing.</li>
+  <li><b>A libuv exit assertion.</b> <code>test/maintenance.test.js</code> crashed with <code>Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), file src\win\async.c, line 94</code> while every one of its tests passed, under parallel load only.</li>
+</ul>
+<p>The brief is explicit about the second one: do not paper it over with a retry, find what still holds a handle, and if it cannot be fixed deterministically, prove it with a repetition count and file the finding. Both halves are below, with the counts.</p>
+
+<h2>The directory shape, and the defect under it</h2>
+<p>On <code>origin/main</code>, <code>test/assistant-system-briefing.test.js:57</code> made the folder and registered its removal on the very next line, before the objects that write into it existed:</p>
+<pre>const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-system-briefing-"));
+t.after(() => rm(dir, { recursive: true, force: true }));</pre>
+<p>That order is the bug, and it is a property of the runner rather than a guess: <code>t.after</code> hooks run in REGISTRATION order, not newest first. Probed on this host with three hooks that push their own name (<code>order: ["first","second","third"]</code>), and the same rule is what the new code comments rely on.</p>
+<p>What writes into that folder after the last assertion: <code>lib/assistant.js:839</code> arms a 400 ms debounced write on every <code>persist()</code>, and <code>lib/assistant.js:846</code> unrefs the timer. Unref'd means it never holds the process open, and it also means nothing stops it from firing while the removal is walking the folder. The wire test at <code>test/assistant-system-briefing.test.js:229</code> on main had the same shape with a real <code>Jobs</code> store: the hook that closed the gateway and removed the folder was registered <b>before</b> the hook that cleared the <code>Jobs</code> timers at <code>:246</code>, so the writers were stopped after their folder was gone.</p>
+<div class="note">
+  <p><b>What the fix is, and what it is not.</b> The removal is now registered AFTER the writers are stopped (<code>test/assistant-system-briefing.test.js:94-100</code> and <code>:273-279</code>): the assistant's pending debounce is cleared, the <code>Jobs</code> timers are cleared, and only then does the folder go. The retrying helper is the belt under that, not the fix: it covers the OS handle that can outlive the last write by a few milliseconds, which no test can wait for deterministically.</p>
+</div>
+
+<h2>The libuv shape: which handle, measured rather than argued</h2>
+<p>The assertion is not a test failure, it is a process crash, so it was isolated by running the file under different selections and counting crashes. Every row below is a real run of <code>node --test --test-concurrency=4</code> over the file named, four processes at a time, on this host, against the untouched <code>origin/main</code> tree unless the row says otherwise.</p>
+<table>
+  <tr><th>What ran</th><th>Flag</th><th>Runs</th><th>Crashes</th><th>Reading</th></tr>
+  <tr><td>The whole file</td><td><code>--test-force-exit</code></td><td>8</td><td class="bad">3</td><td>the reported shape, reproduced</td></tr>
+  <tr><td>Only the panel test, everything else skipped by name pattern</td><td><code>--test-force-exit</code></td><td>8</td><td class="bad">1</td><td>the panel test carries the handle</td></tr>
+  <tr><td>The other 26 tests, panel test skipped by name pattern</td><td><code>--test-force-exit</code></td><td>8</td><td class="ok">0</td><td>the directory work is not the cause</td></tr>
+  <tr><td>The whole file</td><td>none</td><td>8</td><td class="ok">0</td><td>and it still exits on its own in about 4.7 s</td></tr>
+  <tr><td>The whole file, after the panel test was switched to the kit's <code>boot()</code></td><td><code>--test-force-exit</code></td><td>16</td><td class="bad">1</td><td>unref'ing the child does not cure it</td></tr>
+  <tr><td>The pair, on the untouched main tree, both files forced</td><td><code>--test-force-exit</code></td><td>16</td><td class="bad">5</td><td>every crash named <code>test/maintenance.test.js</code></td></tr>
+</table>
+<p>Two sentences follow from that table and both matter. First, the handle is the sandbox panel's three pipes, closed asynchronously when the child is reaped; the forced exit calls <code>process.exit()</code> while that close is in flight, and libuv asserts on the loop's async handle. Second, the file holds nothing at the end: without the flag it finishes in the same time as with it, so the flag is not cutting short a leak, it is arriving early on a clean teardown. That is the same shape the four files already in <code>tools/test-force-exit.mjs</code> were put there for, and <code>test/maintenance.test.js</code> was simply missed.</p>
+<p><span class="verdict v-fix">FIX</span> The file joins <code>NO_FORCE_EXIT</code> in <code>tools/test-force-exit.mjs:28</code>, with the counts above written beside it at <code>:22-27</code>. The file's own teardown is not weakened: it now boots through <code>boot()</code> (<code>test/maintenance.test.js:744</code>), which unrefs the child and registers it for the kit's file-level sweep, so a panel a failing assertion left behind is still stopped.</p>
+
+<h2>The one teardown the suite now has</h2>
+<p><code>test/helpers/temp-dir.mjs</code> is a single policy for a temp folder's removal:</p>
+<ul>
+  <li><b>It retries exactly three codes</b>, <code>RETRY_CODES</code> at <code>:28</code>: <code>EBUSY</code> and <code>EPERM</code> (a handle the OS has not released) and <code>ENOTEMPTY</code> (a child that arrived between the listing and the rmdir). Twelve retries over roughly 1.2 s of backoff at worst.</li>
+  <li><b>It records the reason.</b> <code>removeTempDir()</code> at <code>:82</code> answers <code>{ dir, attempts, codes, reason }</code> with a sentence like <code>EBUSY 2 over 3 attempts</code>, and a contended removal is kept in a bounded record (<code>tempDirRecords()</code> at <code>:45</code>) so a green file that needed six retries reads as the signal it is.</li>
+  <li><b>It refuses everything else at once.</b> A code outside the three is rethrown on the first attempt, and a tolerated code that is still failing when the budget runs out is rethrown with every code seen and the attempt count. A teardown that silently leaves a folder behind makes the next run's failure the one somebody debugs.</li>
+  <li><b>It is one call for the common case</b>: <code>tempDir(t, prefix)</code> at <code>:139</code> makes the folder and registers its removal; <code>makeTempDir()</code> plus <code>teardownTempDir()</code> is the two-step form for a test whose writers must be stopped between the two.</li>
+</ul>
+<p>Node's own <code>rm(..., { maxRetries })</code> already retries these codes, and it does it silently: the call answers ok and nothing says the folder was contended. That is the gap this closes. Five call sites in this suite retried with five different numbers before it.</p>
+
+<h2>What the unit tests prove</h2>
+<p><code>test/temp-dir-teardown.test.js</code>, eight tests, all green, run under the forced exit as well as alone:</p>
+<table>
+  <tr><th>Test</th><th>Shape driven</th><th>Assertion that matters</th></tr>
+  <tr><td>first-attempt removal (<code>:45</code>)</td><td>real disk, nested file and folder</td><td>one attempt, empty record, folder gone</td></tr>
+  <tr><td>one test per tolerated code (<code>:58-75</code>)</td><td><code>EBUSY</code>, <code>EPERM</code>, <code>ENOTEMPTY</code>, each twice then success</td><td>three calls, <code>{ CODE: 2 }</code>, reason <code>CODE 2 over 3 attempts</code>, entry in the record</td></tr>
+  <tr><td>a code outside the three (<code>:78</code>)</td><td><code>EACCES</code>, injected</td><td>one call, rethrown, never retried</td></tr>
+  <tr><td>never released (<code>:88</code>)</td><td><code>EBUSY</code> forever, budget of 3</td><td>rejects with code, attempts 4, <code>EBUSY 4 over 4 attempts</code>, stopped at the budget</td></tr>
+  <tr><td>a real undeletable folder (<code>:107</code>)</td><td>a live child process whose cwd is the folder, marker written only after it got there</td><td>Windows answers <code>EBUSY</code>, the helper retries three times, refuses out loud, and the folder is still there, not pretended away</td></tr>
+  <tr><td><code>tempDir</code> registers its removal (<code>:138</code>)</td><td>a later hook</td><td>the folder is gone by the time a hook registered after it runs</td></tr>
+</table>
+
+<h2>Before and after, under the same load</h2>
+<p>The same two files, the same four-way parallel load, the runner's own flags on each side. "Before" is a <code>git archive</code> of <code>origin/main</code> extracted into a scratch folder, so it is the untouched code, not a rewind of this branch.</p>
+<pre>before: node --test --test-concurrency=4 --test-timeout=600000 --test-force-exit \
+          test/assistant-system-briefing.test.js test/maintenance.test.js
+        16 iterations, 4 at a time             -&gt; 5 crashed, 0 failed assertions
+
+after:  forced half: node --test --test-concurrency=4 --test-timeout=600000 --test-force-exit \
+          test/assistant-system-briefing.test.js
+        safe half:   node --test --test-concurrency=4 --test-timeout=600000 \
+          test/maintenance.test.js
+        16 iterations of each, 4 of each at a time -&gt; 0 crashed, 0 failed, 32 runs</pre>
+<p>The after shape is not invented for the measurement: it is exactly what <code>tools/test-changed.mjs</code> does with the set, because it splits every batch into a forced half and a safe half and runs them as two invocations.</p>
+<p>One honest gap: the <code>ENOTEMPTY</code> sighting from row 1235 was <b>not</b> reproduced in the 16 loaded before-runs. It needs a debounced write to land inside a few milliseconds of rmdir, which is a narrow window; the row's sighting stands on its own evidence, and the cause is readable in the code rather than inferred from a lucky run: the removal was registered before the writers it removes were stopped.</p>
+
+<h2>What was run, what was not</h2>
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td><code>node --test test/temp-dir-teardown.test.js</code></td><td>8 pass, 0 fail</td></tr>
+  <tr><td><code>node --test --test-force-exit test/assistant-system-briefing.test.js</code></td><td>8 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/maintenance.test.js</code></td><td>27 pass, 0 fail</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>29 files, 1 batch, 245 s, exit 0</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td>163 checks, 0 failed</td></tr>
+  <tr><td><code>npm run absolute-paths</code></td><td>clean, 3559 tracked files, none new</td></tr>
+  <tr><td><code>npm run test:full</code></td><td class="muted">not run: this row is not a turnover landing, and the project gate for it is <code>test:changed</code> plus <code>verify:row-chips</code></td></tr>
+</table>
+
+<h2>What is left for a later row</h2>
+<p>About forty other test files remove their own temp folders with a bare <code>rm</code> or <code>rmSync</code>, several of them with their own <code>maxRetries</code> number and none of them recording the shape. They are not touched here: this row's brief names the two tests that showed the shape, and a sweep of every call site is a different change with a different blast radius. The helper is the one place to point such a sweep at, and its header says what it refuses so a sweep cannot turn a real refusal into a green run.</p>
+
+<footer>Row 1249, agent-worktree-gui 3.13.1 at <code>origin/main</code> <code>02f699a9</code>, measured 2026-12-18 on Node v26.3.0, Windows 11. Evidence: <code>test/helpers/temp-dir.mjs</code>, <code>test/temp-dir-teardown.test.js</code>, <code>test/assistant-system-briefing.test.js</code>, <code>test/maintenance.test.js</code>, <code>tools/test-force-exit.mjs</code>.</footer>
+
+</main>
+</body>
+</html>
