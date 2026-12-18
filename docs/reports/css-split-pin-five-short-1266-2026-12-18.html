@@ -34,10 +34,9 @@
 <p class="prov">Queue row 1266. Red measured on an archive of <code>origin/main</code> at <code>4caa034d</code> (version <code>3.19.9</code>) and fixed on the turnover branch <code>20261218_0946_ASSISTANT-3_inheritedRedMainTestCssSplitPinTestJsRed</code>, cut from that same commit. The page is frozen at the tree it measured.</p>
 
 <h2>The reproduction, on untouched main</h2>
-<p>No worktree, no branch, no install beyond the checkout: <code>git archive</code> of the current main into a scratch folder, then the one test file. This is the exact command that answered red.</p>
-<pre>mkdir -p /c/Users/roper/AppData/Local/Temp/wag/fc137691/main-archive
-git -C C:/ProjectDevelopment/agent-worktree-gui archive origin/main | tar -x -C /c/Users/roper/AppData/Local/Temp/wag/fc137691/main-archive
-cd /c/Users/roper/AppData/Local/Temp/wag/fc137691/main-archive &amp;&amp; node --test test/css-split-pin.test.js</pre>
+<p>No worktree, no branch, no install beyond the checkout: <code>git archive</code> of the current main into a scratch folder, then the one test file. This is the exact command that answered red. It is written relative on purpose: run it from the clone root, with <code>SCRATCH</code> naming any scratch folder (this run's was a Temp folder under the agent's own cache, which is gone by the next run).</p>
+<pre>git archive origin/main | tar -x -C "$SCRATCH/main-archive"
+cd "$SCRATCH/main-archive" &amp;&amp; node --test test/css-split-pin.test.js</pre>
 <p>At <code>4caa034d</code>: <span class="bad">tests 5, pass 3, fail 2</span>. The two failures, verbatim from the runner:</p>
 <div class="rule">the committed pin is the rule multiset the sheets hold today<br>AssertionError: tools/css-split-pin.txt and the sheets disagree (0 lost, 5 added, 0 sheet(s) gone, 0 unpinned)</div>
 <div class="rule">the pin header's split subtotal is the page's own, with blocks.css counted once<br>AssertionError: the pin header and the page count the same split rules<br>3551 !== 3556</div>
@@ -65,7 +64,7 @@ cd /c/Users/roper/AppData/Local/Temp/wag/fc137691/main-archive &amp;&amp; node -
 
 <h3>Why nothing re-pinned them</h3>
 <p>The pin's history is a short list. <code>git log --oneline -5 -- tools/css-split-pin.txt</code> names <code>f3274f28</code> (row 1227) as the last re-pin, and that commit's own body says what it did: the pin was re-measured there, and the body already names the gate's remaining red as the pre-existing unexplained <code>.deliver-pop</code> edit. Between that commit and <code>4caa034d</code> exactly one commit touched <code>public/console.css</code>:</p>
-<pre>git -C C:/ProjectDevelopment/agent-worktree-gui log --oneline f3274f28..origin/main -- public/console.css
+<pre>git log --oneline f3274f28..origin/main -- public/console.css
 0f7a1924 fix(board): a turn's own cadence is drawn on the card (row 1258)</pre>
 <p>One commit, five rules, no re-pin. That is the whole drift: the pin was correct when row 1227 wrote it, row 1258 added a stylesheet block without re-measuring it, and the file has been red on main ever since. Row 1258's own focused run could not catch it by construction: <code>npm run test:changed</code> selects the tests that name or import the files in the diff, and the pin file was not in that diff.</p>
 
@@ -95,12 +94,13 @@ cd /c/Users/roper/AppData/Local/Temp/wag/fc137691/main-archive &amp;&amp; node -
 <tr><th>Command</th><th>Where</th><th>Answer</th></tr>
 <tr><td><code>node --test test/css-split-pin.test.js</code></td><td>archive of <code>origin/main</code> at <code>4caa034d</code></td><td class="bad">tests 5, pass 3, fail 2</td></tr>
 <tr><td><code>node --test test/css-split-pin.test.js</code></td><td>this branch</td><td class="ok">tests 5, pass 5, fail 0</td></tr>
-<tr><td><code>node tools/verify-css-split.mjs</code></td><td>archive of <code>origin/main</code> at <code>4caa034d</code></td><td class="bad">FAIL, 3 check(s) failed</td></tr>
-<tr><td><code>node tools/verify-css-split.mjs</code></td><td>this branch</td><td class="warn">FAIL, 1 check(s) failed (the origin half, below), and all 9 other checks PASS, the six browser ones included</td></tr>
+<tr><td><code>node tools/verify-css-split.mjs</code></td><td>this worktree at <code>4caa034d</code>, clean, before any edit</td><td class="bad">FAIL, 3 check(s) failed</td></tr>
+<tr><td><code>node tools/verify-css-split.mjs</code></td><td>this branch</td><td class="warn">FAIL, 1 check(s) failed (the origin half, below), and the other 8 of its 9 checks PASS, the six browser ones included</td></tr>
 <tr><td><code>npm run test:changed</code></td><td>this branch</td><td class="ok">1 changed file, 1 test file selected, 5 pass, exit 0</td></tr>
 <tr><td><code>npm run verify:row-chips</code></td><td>this branch</td><td class="ok">163 checks, 0 failed</td></tr>
 </table>
 <p>The gate drops from three failures to one because the two that named the pin are the ones this commit closes: the counts check now reads <code>19 split sheets hold 3556 rules, blocks.css counted once, out of the 21 the page links</code>, and the pin check reads <code>3647 rules in 21 sheets</code>.</p>
+<p>Why the gate's base reading is not taken in the archive: its origin half reads the pre-split file out of git history, so the copy answers <code>fatal: not a git repository</code> before any check runs. The 3-failure reading above is therefore this worktree at <code>4caa034d</code> with a clean tree, which is the same commit the archive holds; the pin test, which needs no history, is the one proved in the archive.</p>
 <p><strong>Skipped by name:</strong> <code>npm run test:full</code>. The row's instruction is to run only the suite this change touches, and the diff is one generated text file whose single consumer is <code>test/css-split-pin.test.js</code>; <code>npm run test:changed</code> selected exactly that file and nothing else. The browser half of the CSS gate was not skipped: it ran, 44.7 s wall, and its six checks pass on this tree.</p>
 
 <h2>The one red left, and why it is not this row's</h2>
