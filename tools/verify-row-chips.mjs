@@ -1116,6 +1116,21 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
 
   // ---- 16. A ROW STILL BEING CLASSIFIED IS THE BAR'S CLEAR SHARE, NOT A CHIP ------------------------------------
   section("16. a verdict still being computed is the bar's clear pending share, never an 'N reclassifying' chip");
+  // THE PAGE'S OWN RESYNC IS HELD FOR THIS SECTION (row 1264, met on a loaded run). The page replaces `state.rows`
+  // from the server whenever it decides its snapshot is stale (public/core/liveness.js shouldResync, asked from
+  // public/app.js:9404), and a quiet stream makes that answer true on every tick. This section mutates the page's rows
+  // to draw a pending share and then reads the bar its repaint drew; a resync landing between the flip and a read puts
+  // the tree back to MERGED, and the hover below then describes a board this section did not build. That is the same
+  // shape as the race this row removes, a check judging a board that moved, so the resync is held for the section and
+  // handed back after it, and this check says the hold was really installed.
+  const resyncHeld = await page.evaluate(() => {
+    const live = globalThis.wtLive;
+    if (!live || typeof live.shouldResync !== "function") return false;
+    globalThis.__gateResync = live.shouldResync;
+    live.shouldResync = () => false;
+    return live.shouldResync() === false;
+  });
+  ok("the page's background resync is held while this section draws its own pending share", resyncHeld);
   // THE DEFECT THIS ROW REMOVES, measured: a never-classified row used to fall through the unmerged predicate and paint
   // AMBER, and its count was a separate capsule beside the bar. The rows here are the page's OWN, given the two fields
   // lib/store.js writes together (`verdict: "\u2026"` and `verdictStale: true`) and repainted by the page's own
@@ -1228,6 +1243,16 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   await page.screenshot({ path: path.join(shots, "chips-15-hollow-pill-hover-1440x900.png") });
   await page.locator(`${headerSel("chip-clean")}`).screenshot({ path: path.join(shots, "chips-16-hollow-pill-1440.png") });
   await page.mouse.move(4, 4);
+
+  // The hold is handed back, so the rest of the page's life (and a later section) keeps the page's own resync.
+  const resyncBack = await page.evaluate(() => {
+    const live = globalThis.wtLive;
+    if (!live || typeof globalThis.__gateResync !== "function") return false;
+    live.shouldResync = globalThis.__gateResync;
+    delete globalThis.__gateResync;
+    return typeof live.shouldResync === "function";
+  });
+  ok("…and the page's resync is back after the section", resyncBack);
 
   eq("no page error was raised while driving the board", pageErrors.length, 0, pageErrors.slice(0, 3).join(" | "));
   return { checks, failures, shots };
