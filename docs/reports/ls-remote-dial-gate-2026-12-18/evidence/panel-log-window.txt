@@ -1,0 +1,24 @@
+# THE PANEL'S OWN DIALS, from C:/Users/roper/.wag/logs/server.out.log (the file open at 19:14Z on 2026-12-18).
+# Read for one purpose: was a fetch pass running while the gated ls-remote proof was dialling?
+#
+# The panel was restarted at 19:14:30Z and its boot pass - the OLD 3.19.15 build, no dial gate - opened 13 fetches
+# at 19:14:33 to 19:14:45, four of them cut with kex_exchange_identification. That burst is what the first attempt
+# ran into (evidence/lsremote-paced-4s-attempt1.tsv, dials 1 and 2).
+# After 19:14:45 there is no fetch line at all: the proof window (19:21:20Z to 19:22:58Z) had the host to itself.
+
+19:14:30 scheduler started: active 30s / mid 90s / dormant 180s / full 600s / fetch 1800s / pool 8
+19:14:33 fetched origin for ai-pipeline-gui
+19:14:33 fetched origin for agent-worktree-gui
+19:14:34 fetched origin for ai-pipeline-factory
+19:14:35 fetched origin for n8n-kubernetes
+19:14:38 fetched origin for java-ruleset
+19:14:38 fetched origin for fleet-kafka
+19:14:38 fetched origin for Menu
+19:14:38 fetched origin for poc-guidelines
+19:14:40 fetched origin for python-ruleset
+19:14:42 fetch failed for oauth2-multi: kex_exchange_identification: read: Connection reset by peer
+19:14:43 fetched origin for pictureviewer
+19:14:43 fetched origin for sales-territory-poc
+19:14:43 fetch failed for n8n-pipelines: kex_exchange_identification: read: Connection reset by peer
+19:14:44 fetch failed for picture-manager-web: kex_exchange_identification: read: Connection reset by peer
+19:14:45 fetch failed for web-service-multi: kex_exchange_identification: read: Connection reset by peer

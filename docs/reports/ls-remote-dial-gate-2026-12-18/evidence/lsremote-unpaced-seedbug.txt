@@ -1,0 +1,35 @@
+# NOT THE PROOF - the first invocation, which paced on the wrong key
+#
+# The harness was started from the scratch directory, and its Hosts document was loaded with DEFAULT_SEED_FILE
+# ("hosts.seed.json", a path relative to the panel's root). From the scratch directory that file does not resolve, so
+# hostIdFor answered null for all eleven projects and remoteHeads fell back to its path key - one gate entry per
+# PROJECT, which spaces nothing. What follows is that run's console output verbatim (the invocation carried no output
+# path, so the script wrote no TSV). It is kept because it measures the shape this row removes: 20 ls-remote dials as
+# fast as git would answer, ~40 a minute, and the host cut the last one - the same #19/#20 failure the
+# ssh-fetch-burst report recorded for an unpaced run.
+#
+#  1 n8n-kubernetes         OK      gate-gap     0ms  dial  2187ms  heads 32
+#  2 poc-guidelines         OK      gate-gap  2188ms  dial  1210ms  heads 2
+#  3 Menu                   OK      gate-gap  1210ms  dial  1200ms  heads 4
+#  4 python-ruleset         OK      gate-gap  1201ms  dial  1409ms  heads 11
+#  5 java-ruleset           OK      gate-gap  1408ms  dial  1286ms  heads 1
+#  6 fleet-kafka            OK      gate-gap  1286ms  dial  1250ms  heads 8
+#  7 n8n-pipelines          OK      gate-gap  1250ms  dial  1141ms  heads 6
+#  8 oauth2-multi           OK      gate-gap  1142ms  dial  1387ms  heads 2
+#  9 sales-territory-poc    OK      gate-gap  1386ms  dial  1674ms  heads 11
+# 10 pictureviewer          OK      gate-gap  1675ms  dial  1190ms  heads 4
+# 11 web-service-multi      OK      gate-gap  1190ms  dial  1140ms  heads 2
+# 12 n8n-kubernetes         OK      gate-gap  1141ms  dial  1707ms  heads 32
+# 13 poc-guidelines         OK      gate-gap  1707ms  dial  1177ms  heads 2
+# 14 Menu                   OK      gate-gap  1177ms  dial  1256ms  heads 4
+# 15 python-ruleset         OK      gate-gap  1256ms  dial  2146ms  heads 11
+# 16 java-ruleset           OK      gate-gap  2146ms  dial  1497ms  heads 1
+# 17 fleet-kafka            OK      gate-gap  1497ms  dial  1288ms  heads 8
+# 18 n8n-pipelines          OK      gate-gap  1288ms  dial  1371ms  heads 6
+# 19 oauth2-multi           OK      gate-gap  1371ms  dial  1841ms  heads 2
+# 20 sales-territory-poc    FAILED  gate-gap  1841ms  dial   647ms  heads 0
+# --- paced-4s: 19/20 OK, elapsed 28.0s, achieved 40.7 dials/min, gate 4000ms, host null
+#
+# "gate-gap" here is the gap between two dials getting their slot, and it is the PREVIOUS dial's duration: every dial
+# took the immediate slot of its own key. The corrected harness (absolute seed file) charges all eleven projects to
+# sefl-bitbucket, and the proof run is evidence/lsremote-paced-4s.tsv.

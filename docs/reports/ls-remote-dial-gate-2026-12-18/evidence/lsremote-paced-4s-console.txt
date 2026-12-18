@@ -1,0 +1,26 @@
+--- paced-4s: the proof run, 20 dials, gate 4000ms, one key  (2026-12-18T19:21:20Z to 19:22:58Z)
+ 1 n8n-kubernetes         OK      slot-gap     0ms  gate-wait     0ms  dial  1851ms  heads 32  sefl-bitbucket
+ 2 poc-guidelines         OK      slot-gap  4012ms  gate-wait  2160ms  dial  1437ms  heads  2  sefl-bitbucket
+ 3 Menu                   OK      slot-gap  4000ms  gate-wait  2563ms  dial  2831ms  heads  4  sefl-bitbucket
+ 4 python-ruleset         OK      slot-gap  3988ms  gate-wait  1157ms  dial  1475ms  heads 11  sefl-bitbucket
+ 5 java-ruleset           OK      slot-gap  4010ms  gate-wait  2535ms  dial  2126ms  heads  1  sefl-bitbucket
+ 6 fleet-kafka            OK      slot-gap  3997ms  gate-wait  1871ms  dial  2134ms  heads  8  sefl-bitbucket
+ 7 n8n-pipelines          OK      slot-gap  3994ms  gate-wait  1860ms  dial  1305ms  heads  6  sefl-bitbucket
+ 8 oauth2-multi           OK      slot-gap  4001ms  gate-wait  2695ms  dial  1414ms  heads  2  sefl-bitbucket
+ 9 sales-territory-poc    OK      slot-gap  4006ms  gate-wait  2592ms  dial  1355ms  heads 11  sefl-bitbucket
+10 pictureviewer          OK      slot-gap  4005ms  gate-wait  2650ms  dial  1669ms  heads  4  sefl-bitbucket
+11 web-service-multi      OK      slot-gap  3998ms  gate-wait  2329ms  dial  2100ms  heads  2  sefl-bitbucket
+12 n8n-kubernetes         OK      slot-gap  3991ms  gate-wait  1890ms  dial  1503ms  heads 32  sefl-bitbucket
+13 poc-guidelines         OK      slot-gap  4008ms  gate-wait  2505ms  dial  1387ms  heads  2  sefl-bitbucket
+14 Menu                   OK      slot-gap  4003ms  gate-wait  2615ms  dial  1254ms  heads  4  sefl-bitbucket
+15 python-ruleset         OK      slot-gap  3989ms  gate-wait  2735ms  dial  2145ms  heads 11  sefl-bitbucket
+16 java-ruleset           OK      slot-gap  4007ms  gate-wait  1861ms  dial  1417ms  heads  1  sefl-bitbucket
+17 fleet-kafka            OK      slot-gap  3997ms  gate-wait  2580ms  dial  2193ms  heads  8  sefl-bitbucket
+18 n8n-pipelines          OK      slot-gap  3997ms  gate-wait  1804ms  dial  1334ms  heads  6  sefl-bitbucket
+19 oauth2-multi           OK      slot-gap  4009ms  gate-wait  2675ms  dial  1452ms  heads  2  sefl-bitbucket
+20 sales-territory-poc    OK      slot-gap  3994ms  gate-wait  2542ms  dial  1577ms  heads 11  sefl-bitbucket
+--- paced-4s: 20/20 OK, elapsed 77.6s, achieved 15.5 dials/min, gate 4000ms, host sefl-bitbucket
+
+Column meanings: slot-gap is the gap between two dials GETTING their host slot (the pace the host sees);
+gate-wait is how long this call sat in the gate; dial is the connection itself (ls-remote plus the ssh handshake).
+20/20 answered with their heads, 160 heads read in total, no empty answer, so no reset and no kex failure occurred.
