@@ -227,6 +227,25 @@ test("events 404 + a run the gateway has no record of: the card settles interrup
   assert.match(String(job.error || ""), /no longer has run/, "the card says what the gateway answered");
 });
 
+test("a card whose stream was gone settles with the same mark when a later poll finds the run ended", async (t) => {
+  const gateway = makeGateway({ run: "completed" });
+  const port = await gateway.listen();
+  t.after(() => gateway.close());
+  const { jobs, job } = await liveCard(t, { port });
+  // The state noteStreamGone leaves: the events route answered 404, the card is polled, and the run has now ended in
+  // the gateway. The poll is how a long run that outlived its transport is finally heard.
+  job.streamGone = true;
+  job.streamMode = "poll";
+  job.streamOpen = false;
+
+  await jobs.poll(job);
+  assert.equal(job.status, "done", "the poll settles the card on the run's own ending");
+  const mark = jobs.summary(job).resolvedWithoutStream;
+  assert.ok(mark, "and the card carries the mark a stream-gone ending gets");
+  assert.match(String(mark.why || ""), /status read found the run ended/);
+  assert.ok(!job.poller, "and it stops polling");
+});
+
 test("a poll-only card whose runs API cannot be reached stops polling and reads unknown", async (t) => {
   const gateway = makeGateway({ run: "503" });
   const port = await gateway.listen();
