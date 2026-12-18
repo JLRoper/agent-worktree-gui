@@ -50,7 +50,7 @@
 <p class="note"><b class="verdict v-fix">NEITHER, AND BOTH MEASURED</b> No hue moved and no expectation was stale. The assertion was reading the wrong bytes: it compared the byte offset of the string <code>/app.js</code> with the offset of <code>/core/theme-hue.js</code>, and commit <code>f3274f28</code> put the first <code>/app.js</code> of the page inside a code comment near the top of <code>public/index.html</code>. The script tag order the test means to pin never changed and is still correct. The colour rule at <code>public/core/theme-hue.js</code> is untouched, and this page shows no before and after hue because no hue was computed differently.</p>
 
 <h2>The reproduction, on a clean tree cut from current main</h2>
-<pre>cd "C:/ProjectDevelopment/agent-worktree-gui"
+<pre>cd "$REPO"          # any checkout of agent-worktree-gui, the folder this run works in
 mkdir -p "$TMP/main-clean" &amp;&amp; git archive origin/main | tar -x -C "$TMP/main-clean"
 cd "$TMP/main-clean" &amp;&amp; node --test test/theme-hue.test.js</pre>
 <p>The archive carries no <code>.git</code>, so nothing but the tracked files is in play and no branch state can be read into the result. On that untouched tree the file answers 5 pass, 1 fail, and the failure names the case the row names:</p>
