@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.6.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.6.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1148 releases from v0.1.0 (2026-10-20) to v3.6.7 (2026-12-17), 3957 commits between the tags. Every release is anchored by an
+1149 releases from v0.1.0 (2026-10-20) to v3.6.8 (2026-12-17), 3961 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.6.8 — 2026-12-17 · 4 commits
+
+[`9a4e815`](https://github.com/JLRoper/agent-worktree-gui/commit/9a4e8156fe0354aea975333f9a7171aa6a55f6b6) · [compare v3.6.7...v3.6.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.7...v3.6.8)
+
+### Docs & tests
+
+- docs(reports): the row-1207 page carries the changed set's answer and its inherited reds ([`96eeec1`](https://github.com/JLRoper/agent-worktree-gui/commit/96eeec1f0f1755f59edd9f1b28bf3bf34a6b7795))
+- docs: render the changelog - 1148 releases ([`3a1e044`](https://github.com/JLRoper/agent-worktree-gui/commit/3a1e044d66cf6440343996c80c42bdf3d6696457))
+- docs(reports): rescue the worktree reap stage 1 and stage 2 pages from their research trees ([`76febc6`](https://github.com/JLRoper/agent-worktree-gui/commit/76febc653882d086f0f0ee5299141c7097b47fc7))
+
+### Other
+
+- chore: 3.6.8 - the version this landing carries ([`9a4e815`](https://github.com/JLRoper/agent-worktree-gui/commit/9a4e8156fe0354aea975333f9a7171aa6a55f6b6))
 
 ## v3.6.7 — 2026-12-17 · 4 commits
 
