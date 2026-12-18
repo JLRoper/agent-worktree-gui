@@ -18,6 +18,7 @@ import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, w
 import os from "node:os";
 import path from "node:path";
 import test, { describe } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { primaryCheckout } from "../tools/land-pr.mjs";
 import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
@@ -68,7 +69,7 @@ test("primaryCheckout names the primary checkout, not the linked tree asking", {
 
 function copyTools(dest) {
   mkdirSync(path.join(dest, "tools"), { recursive: true });
-  for (const f of ["land.mjs", "land-pr.mjs", "changelog.mjs", "changelog-scope.mjs", "changelog-scope.json", "release-history.mjs", "release-tag.mjs", "verify-version-tags.mjs", "version-number.mjs"]) {
+  for (const f of ["land.mjs", "land-pr.mjs", "land-pr-command.mjs", "changelog.mjs", "changelog-scope.mjs", "changelog-scope.json", "release-history.mjs", "release-tag.mjs", "verify-version-tags.mjs", "version-number.mjs"]) {
     writeFileSync(
       path.join(dest, "tools", f),
       readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF),
@@ -262,7 +263,55 @@ function runTool(cwd, args) {
   });
 }
 
-// The handle a test works with. Same shape as before this row: dir, work, linked, stateFile, log, calls, run, done.
+// The npm route as a worker runs it: `npm run land:pr -- <args>` in the linked tree. The npm CLI that started this
+// suite is used through the same node, so no shell and no PATH guess is involved; a suite run by hand
+// (`node test/land-pr-repo.test.js`) falls back to the `npm` on PATH, which on Windows has to go through the shell.
+function runNpmRoute(box, args) {
+  return new Promise((resolve, reject) => {
+    const cli = String(process.env.npm_execpath || "").trim();
+    const shell = !cli && process.platform === "win32";
+    const quote = (s) => (shell && /[ "]/.test(String(s)) ? `"${String(s)}"` : String(s));
+    const argv = ["run", "land:pr", "--", ...args];
+    // A shell needs ONE command string (node warns about args with shell: true, and rightly: they are only
+    // concatenated), so the fallback path builds the line itself and quotes what has to be quoted.
+    const command = shell ? ["npm", ...argv.map(quote)].join(" ") : cli ? process.execPath : "npm";
+    const spawned = shell ? [] : cli ? [cli, ...argv] : argv;
+    const child = spawn(command, spawned, {
+      cwd: box.linked,
+      shell,
+      windowsHide: true,
+      // The stand-in host reads its state from LAND_PR_FAKE, and the route hands its own environment to the tool -
+      // so this is the one variable the whole route (npm, the tool, the read-back) has to carry.
+      env: { ...process.env, LAND_PR_FAKE: box.stateFile, GIT_TERMINAL_PROMPT: "0" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    const timer = setTimeout(() => child.kill(), RUN_TIMEOUT_MS);
+    child.stdout.setEncoding("utf8").on("data", (d) => (out += d));
+    child.stderr.setEncoding("utf8").on("data", (d) => (err += d));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout: out, stderr: err });
+    });
+  });
+}
+
+// A tool whose run is LOST exactly as row 1080 reported it: the module exits 0 without a plan, without a word and
+// without touching the pull request. It re-exports the real tool under an entry guard, so the route can still
+// import the argument grammar and the reader it shares with it - the lost run is the CHILD, not a broken import.
+function lostRunTool() {
+  return `export * from ${JSON.stringify(pathToFileURL(path.join(ROOT, "tools", "land-pr.mjs")).href)};
+import { fileURLToPath } from "node:url";
+import pathOf from "node:path";
+if (process.argv[1] && pathOf.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(0);
+`;
+}
+
 function boxAt(dir) {
   const work = path.join(dir, "work");
   const linked = path.join(dir, "linked");
@@ -307,7 +356,7 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   // A GitHub remote for the render's links: the base's file carries them and changelog.mjs refuses without one.
   await gitAsync(work, ["remote", "add", "github", "git@github.com:JTest/sandbox.git"]);
   copyTools(work);
-  writeFileSync(path.join(work, "package.json"), `{\n  "name": "sandbox",\n  "version": "1.0.0",\n  "private": true\n}\n`, "utf8");
+  writeFileSync(path.join(work, "package.json"), `{\n  "name": "sandbox",\n  "version": "1.0.0",\n  "private": true,\n  "scripts": {\n    "land:pr": "node tools/land-pr-command.mjs"\n  }\n}\n`, "utf8");
   writeFileSync(path.join(work, "CHANGELOG.md"), "# Changelog\n", "utf8");
   await gitAsync(work, ["add", "-A"]);
   await gitAsync(work, ["commit", "-q", "-m", "feat: the first capability, so a release has something to name"]);
@@ -530,6 +579,56 @@ test("--check judges only: it reads GitHub's mergeable answer, merges nothing an
     assert.equal(box.calls().filter((l) => l.startsWith("pr merge")).length, 0);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
     assert.equal(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), "# Changelog\n");
+  } finally {
+    box.done();
+  }
+});
+
+test("the npm route lands the PR, and its own line says so", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const r = await runNpmRoute(box, ["7", "--gh-script", path.join(box.dir, "fake-gh.mjs")]);
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    // The tool's own record reaches the reader through npm, and the route adds the state it read back.
+    assert.match(text, /land-pr: merged - PR #7 is MERGED at [0-9a-f]{7}/);
+    assert.match(text, /land-pr: done - PR #7 landed at [0-9a-f]{7}/);
+    assert.match(text, /land-pr: the npm route landed - PR #7 is MERGED at [0-9a-f]{7}/);
+    assert.notEqual(git(box.work, ["rev-parse", "origin/main"]), before, "the route merged and pushed");
+  } finally {
+    box.done();
+  }
+});
+
+test("the npm route refuses a lost run: exit 0 from the tool, nothing merged, and a refusal naming PR #7", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
+  try {
+    // Row 1080's shape, in the tree the route runs: the tool exits 0 and says nothing, and the PR is still OPEN.
+    writeFileSync(path.join(box.linked, "tools", "land-pr.mjs"), lostRunTool(), "utf8");
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const r = await runNpmRoute(box, ["7", "--gh-script", path.join(box.dir, "fake-gh.mjs")]);
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.notEqual(r.status, 0, text);
+    assert.match(text, /land-pr: the landing exited 0, but PR #7 reads OPEN, not MERGED/);
+    assert.match(text, /nothing was landed, so this route refuses to report success/);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before, "a lost run moves nothing");
+    assert.equal(box.calls().filter((l) => l.startsWith("pr merge")).length, 0, "a lost run merges nothing");
+  } finally {
+    box.done();
+  }
+});
+
+test("the npm route refuses a run that exited non-zero and said nothing at all", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
+  try {
+    // The other half of the silence: the tool fails without a word. The exit code survives, and the route names
+    // the fact that there is no reason in the output to act on.
+    writeFileSync(path.join(box.linked, "tools", "land-pr.mjs"), lostRunTool().replace("process.exit(0)", "process.exit(1)"), "utf8");
+    const r = await runNpmRoute(box, ["7", "--gh-script", path.join(box.dir, "fake-gh.mjs")]);
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.notEqual(r.status, 0, text);
+    assert.match(text, /land-pr: the landing exited 1 and printed nothing - nothing was landed/);
   } finally {
     box.done();
   }
