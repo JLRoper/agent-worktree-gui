@@ -4,16 +4,36 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.5.11 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.5.12 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1140 releases from v0.1.0 (2026-10-20) to v3.5.11 (2026-12-17), 3930 commits between the tags. Every release is anchored by an
+1141 releases from v0.1.0 (2026-10-20) to v3.5.12 (2026-12-17), 3937 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.5.12 — 2026-12-17 · 7 commits
+
+[`9c3e21d`](https://github.com/JLRoper/agent-worktree-gui/commit/9c3e21d9a536719cadcf8a545f1e70f46fa9c9c7) · [compare v3.5.11...v3.5.12](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.11...v3.5.12)
+
+### Fixed
+
+- fix: the ten reds row 1202 measured - stale expectations and one lock bypass (row 1202) ([`4e04579`](https://github.com/JLRoper/agent-worktree-gui/commit/4e04579d3ea123c18ba975159670a696aae91d08))
+
+### Docs & tests
+
+- docs(reports): the row-1200 page, the module gate's argv before and after ([`abb9e6c`](https://github.com/JLRoper/agent-worktree-gui/commit/abb9e6c25ebc36514091d3b62d4cd68934a0f7ee))
+- docs(reports): the row-1200 page and its test note name the tree's widest set, 265 files ([`9e848c0`](https://github.com/JLRoper/agent-worktree-gui/commit/9e848c0f6b71935b4b3ddd8f4811eb4ced09e30a))
+- docs(reports): the row-1200 page carries the full suite's answer and its inherited reds ([`1ce59a9`](https://github.com/JLRoper/agent-worktree-gui/commit/1ce59a99f87fc1b90aa9f3d8bb66ad7d30afcd70))
+- docs: render the changelog - 1140 releases ([`f4a27f6`](https://github.com/JLRoper/agent-worktree-gui/commit/f4a27f6835ac54f713ef55db78d859377a42ed31))
+- docs(reports): the row-1202 page carries the ten reds, their causes and the before/after counts (row 1202) ([`1f1b0be`](https://github.com/JLRoper/agent-worktree-gui/commit/1f1b0be4f814d70339320ab37487ad3a1b193d4f))
+
+### Other
+
+- chore: 3.5.12 - the version this landing carries ([`9c3e21d`](https://github.com/JLRoper/agent-worktree-gui/commit/9c3e21d9a536719cadcf8a545f1e70f46fa9c9c7))
 
 ## v3.5.11 — 2026-12-17 · 3 commits
 
