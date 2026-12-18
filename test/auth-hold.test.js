@@ -380,7 +380,9 @@ test("the panel loads a held project from its state directory at boot", async (t
   const dir = mkdtempSync(join(tmpdir(), "auth-hold-boot-held-"));
   mkdirSync(join(dir, "logs"), { recursive: true });
   const held = {
-    path: "C:/fixture/held-project",
+    // The book is keyed by a checkout path, and this one is the sandbox's own: a fixture that spells a drive-letter
+    // path would be a path that exists on one machine only.
+    path: join(dir, "held-project"),
     remote: "origin",
     failures: 3,
     until: Date.now() + 60 * 60_000,
