@@ -37,7 +37,7 @@
 <main>
 
 <h1>Row 1261 - the squash route proved, and which side was wrong</h1>
-<p class="sub">agent-worktree-gui, turnover tree <code>20261218_0516_ASSISTANT-3_squashPathLandPrUnprovenTwoSquashCases</code>. Measured content: <code>test/land-pr-repo.test.js</code> at <code>5c5d53d2</code> with <code>tools/land-pr.mjs</code> unchanged at <code>1679ea00</code> (identical at <code>5ecc16f4</code>; this row changed no line of the tool). <code>origin/main</code> is <code>5ecc16f4</code> and reads 3.19.2, row 1260's landing, which arrived while this row was measured: the branch's bump is 3.19.3, written last, and the landing names it. 2026-12-18.</p>
+<p class="sub">agent-worktree-gui, turnover tree <code>20261218_0516_ASSISTANT-3_squashPathLandPrUnprovenTwoSquashCases</code>. Measured content: the <code>test/land-pr-repo.test.js</code> this branch carries (its first commit, <code>fix(test): the squash cases pin the merge commit the tool prints, and a stranded tag is refused before a --squash merge (row 1261)</code>) with <code>tools/land-pr.mjs</code> unchanged at <code>1679ea00</code> (identical at <code>486958c9</code>; this row changed no line of the tool). <code>origin/main</code> was <code>5ecc16f4</code> and read 3.19.2 when the runs were made, row 1260's landing, which arrived while this row was measured: the branch's bump is 3.19.5, written last, because other lanes took 3.19.2, 3.19.3 and 3.19.4 while this row was landing. 2026-12-18.</p>
 
 <div class="verdict">
 <p><b>Verdict: the TEST was wrong, the TOOL was right.</b> Both red squash cases expected seven hex characters inside <code>(merge commit ...)</code>; the tool prints the full 40-character oid there, on purpose, and the rebase cases in the same file already pinned it that way and were green.</p>
@@ -131,10 +131,13 @@ actual:   land-pr: merged - PR #7 is MERGED at e55aa88 (merge commit e55aa880bb0
 <p id="landing"><b>Pull request #1359</b>, opened against <code>main</code> from <code>20261218_0516_ASSISTANT-3_squashPathLandPrUnprovenTwoSquashCases</code>. It carries three commits:</p>
 
 <ul>
-  <li><code>5c5d53d2</code> fix(test): the squash cases pin the merge commit the tool prints, and a stranded tag is refused before a --squash merge (row 1261)</li>
+  <li>fix(test): the squash cases pin the merge commit the tool prints, and a stranded tag is refused before a --squash merge (row 1261)</li>
   <li>docs(report): this page, force-added because this host's global gitignore excludes <code>reports/</code></li>
-  <li>chore: 3.19.3 - the version this landing carries, written by <code>node tools/version.mjs apply patch</code> on top, because <code>origin/main</code> had taken 3.19.2</li>
+  <li>chore: 3.19.5 - the version this landing carries, written by <code>node tools/version.mjs apply patch</code> on top, because <code>origin/main</code> had taken 3.19.2 and other lanes then took 3.19.3 and 3.19.4</li>
+  <li>docs(report): this page corrected to name that number, which is the commit this list rides on</li>
 </ul>
+
+<p class="muted">Commit shas are deliberately not quoted for these four: each rebase onto a moving <code>main</code> re-creates them, and a page that named one would be wrong one landing later. The two shas above are <code>main</code>'s own and do not move.</p>
 
 <p>It is landed by the repository's own command, the same one every landing here runs, and the merge is a rebase merge onto <code>main</code>: <code>npm run land:pr</code> then <code>npm run land:pr -- --check</code> for the read-back. The merge commit is whatever the rebase produces on top of <code>5ecc16f4</code>, and the read-back is what this row reports, not this page.</p>
 
