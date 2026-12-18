@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.19.8 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.19.9 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1182 releases from v0.1.0 (2026-10-20) to v3.19.8 (2026-12-18), 4073 commits between the tags. Every release is anchored by an
+1183 releases from v0.1.0 (2026-10-20) to v3.19.9 (2026-12-18), 4079 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.19.9 — 2026-12-18 · 6 commits
+
+[`8bc1717`](https://github.com/JLRoper/agent-worktree-gui/commit/8bc1717d4f593463a9168eeaba92862d63f359fa) · [compare v3.19.8...v3.19.9](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.8...v3.19.9)
+
+### Fixed
+
+- fix(store): a write accepted inside the debounce window survives the process that stops there (row 1259) ([`7bdba49`](https://github.com/JLRoper/agent-worktree-gui/commit/7bdba49f4b974d228da31d9c5ec2acaf10649ca8))
+- fix(jobs): a store write the debounce is holding lands on the way out (row 1259) ([`9597580`](https://github.com/JLRoper/agent-worktree-gui/commit/9597580dbad8ed9710c2a88347aad56714acf56f))
+
+### Docs & tests
+
+- docs(report): name the bump this landing carries, 3.19.8, and why it is not 3.19.6 ([`111dbd4`](https://github.com/JLRoper/agent-worktree-gui/commit/111dbd4158be4e6ae0e52bbaeda37d4821e7f209))
+- docs: render the changelog - 1182 releases ([`8730956`](https://github.com/JLRoper/agent-worktree-gui/commit/8730956e811a33e029dd99689a08bc9349977ce9))
+- docs(report): row 1259, the loss measured red, the probe that reproduces it, and the gates actually run (row 1259) ([`3c93726`](https://github.com/JLRoper/agent-worktree-gui/commit/3c93726dbe5d75236734df295f9d9ea2b13b5469))
+
+### Other
+
+- chore: 3.19.9 - the version this landing carries ([`8bc1717`](https://github.com/JLRoper/agent-worktree-gui/commit/8bc1717d4f593463a9168eeaba92862d63f359fa))
 
 ## v3.19.8 — 2026-12-18 · 5 commits
 
