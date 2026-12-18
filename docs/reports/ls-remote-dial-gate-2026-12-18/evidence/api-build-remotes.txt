@@ -1,0 +1,29 @@
+# /api/build, reduced: the panel's remote book at three points on 2026-12-18.
+# The full bodies are 14 KB of the panel's own state and carry every project's absolute path, which the panel's
+# absolute-paths gate refuses in a committed file. What the page cites is kept here: the panel's build string,
+# and the held-remote rows (project FOLDER NAME only) with the timestamps that show when each was cut.
+
+--- before the proof (19:13Z)
+version  62afd77633e5
+held     4
+  picture-manager-web      lastFailedAt 2026-12-18T19:07:02.228Z  failures 1  passesLeft 7
+  pictureviewer            lastFailedAt 2026-12-18T19:07:01.145Z  failures 1  passesLeft 7
+  sales-territory-poc      lastFailedAt 2026-12-18T19:07:01.301Z  failures 1  passesLeft 7
+  web-service-multi        lastFailedAt 2026-12-18T19:07:04.402Z  failures 1  passesLeft 7
+
+--- after attempt 1 (19:16Z)
+version  62afd77633e5
+held     4
+  n8n-pipelines            lastFailedAt 2026-12-18T19:14:43.756Z  failures 1  passesLeft 7
+  oauth2-multi             lastFailedAt 2026-12-18T19:14:42.645Z  failures 1  passesLeft 7
+  picture-manager-web      lastFailedAt 2026-12-18T19:14:44.431Z  failures 1  passesLeft 7
+  web-service-multi        lastFailedAt 2026-12-18T19:14:45.799Z  failures 1  passesLeft 7
+
+--- after the proof (19:23Z)
+version  62afd77633e5
+held     4
+  n8n-pipelines            lastFailedAt 2026-12-18T19:14:43.756Z  failures 1  passesLeft 7
+  oauth2-multi             lastFailedAt 2026-12-18T19:14:42.645Z  failures 1  passesLeft 7
+  picture-manager-web      lastFailedAt 2026-12-18T19:14:44.431Z  failures 1  passesLeft 7
+  web-service-multi        lastFailedAt 2026-12-18T19:14:45.799Z  failures 1  passesLeft 7
+
