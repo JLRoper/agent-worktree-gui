@@ -164,6 +164,8 @@ test("every state file lands under the data directory", () => {
   const stateDir = path.join(dataDir, "state");
   const expected = {
     jobsFile: "jobs.json",
+    // The auth-hold book: a refused SSH key's per-project hold, its end and its failure count (queue row 1270).
+    authHoldsFile: "auth-holds.json",
     assistantFile: "assistant.json",
     charterFile: "assistant-charter.md",
     todosFile: "todos.json",

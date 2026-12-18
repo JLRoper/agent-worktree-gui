@@ -38,6 +38,10 @@ import { treeFactsWorkers } from "./lib/tree-facts-workers.js";
 import { portHolder, refusalLine } from "./lib/port-guard.js";
 import { worktreeList, prIndex, prFor } from "./lib/project.js";
 import { heldBack, failed as hostFailed, answered as hostAnswered, looksLikeHostTrouble } from "./lib/remote-backoff.js";
+// THE PER-PROJECT AUTH-HOLD BOOK (lib/auth-hold.js, queue row 1270): a refused SSH key holds its project on a
+// doubling cooldown. server.js loads the cached book at boot, so a node restart resumes the holds and their failure
+// counts instead of dialling every held project once more.
+import { load as loadAuthHolds } from "./lib/auth-hold.js";
 import { Store } from "./lib/store.js";
 // The events-per-second series the header draws (lib/eps-ring.js, queue row 1227): one counter read a minute into a
 // bounded ring, served on /api/state under stats.eps so a rate can be compared with the rate an hour ago.
@@ -929,6 +933,10 @@ void measureSize(config.scratchDir).catch(() => {});
 // What the data directory's own journal says about where its board came from. Read once, here: the journal only
 // changes at boot, and /api/state is polled far too often to read a file for it.
 const lastMigration = readMigrationJournal(config.stateDir).slice(-1)[0] || null;
+// THE AUTH-HOLD BOOK, read before the scheduler can want it (queue row 1270). One line either way: the count it
+// loaded, or the one reason it could not be read. A missing, unreadable or corrupt file is an empty book and a boot
+// that continues, because a cache of a cooldown must never be what stops a panel starting.
+loadAuthHolds({ file: config.authHoldsFile });
 function poolOptions() {
   return {
     maxQueue: config.scanQueueMax,
