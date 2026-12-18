@@ -7997,7 +7997,11 @@ const server = createServer(async (req, res) => {
         snapshot: snapshotCache.stats(),
         board: boardCache.stats(),
         store: store.stats,
-        jobs: { total: jobs.jobs.size, running: jobs.list().filter((j) => j.status === "running").length },
+        // THE JOB STORE'S WRITER, ON THE SAME RECORD (queue row 1259): the window it waits out, whether a timer is
+        // armed, the snapshot it is holding and for how long, any queued write still in flight, and the last write
+        // and last flush with the reason each names itself. A pending write is a fact this panel publishes, so a
+        // reader who sees the board go quiet can tell a write that is waiting from a write that never happened.
+        jobs: { total: jobs.jobs.size, running: jobs.list().filter((j) => j.status === "running").length, persist: jobs.persistState() },
         clients: clients.size,
         // THE MAP'S SIX COUNTERS (row 975, R6): trees on the board, how many an active initiative holds, the rest,
         // and the queue's own rows, rows naming a tree, rows whose tree is filed, and rows naming a wave. `board` also
@@ -10466,6 +10470,15 @@ async function shutdown(code = 0) {
     treeCache.flush(store);
   } catch (e) {
     log(`tree cache: the last write failed (${String((e && e.message) || e)})`);
+  }
+  // A write the job store accepted and had not landed yet goes to disk in the same breath (queue row 1259). Its
+  // debounce is unref'd, so the timer is not what kept this process up, and nothing else would have flushed it: the
+  // close is synchronous and the store logs the line that says what it wrote. A panel that leaves inside the window
+  // therefore loses nothing, and the next boot reads the store it was last told about.
+  try {
+    jobs.close("shutdown");
+  } catch (e) {
+    log(`jobs store: the last write failed (${String((e && e.message) || e)})`);
   }
   stopPipelineWaitTicker();
   assistant.roundNameIndex.stop();
