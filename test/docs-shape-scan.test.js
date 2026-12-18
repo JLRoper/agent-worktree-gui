@@ -44,6 +44,15 @@ test("digits broken by a separator are not a run", () => {
   assert.equal(findShapes(longDigits("1234", "5678", "901").split("").join("-"), "t").length, 0);
 });
 
+test("a digit run inside a hex id is the id, not a naked number", () => {
+  const run = longDigits("1234", "5678", "901");
+  assert.equal(findShapes(hex([run, "f"]), "t").length, 0, "a twelve character commit id");
+  assert.equal(findShapes(hex(["a", run]), "t").length, 0, "hex letters before the run");
+  assert.equal(findShapes(run, "t").length, 1, "the same digits standing alone");
+  assert.equal(findShapes(`${run}z`, "t").length, 1, "a non hex letter does not shield the run");
+  assert.equal(findShapes(run, "t")[0].kind, "digits", "the standalone run keeps its kind");
+});
+
 test("an asset scale marker is not an address", () => {
   assert.equal(findShapes(`shot${AT}2x.png`, "t").length, 0);
 });

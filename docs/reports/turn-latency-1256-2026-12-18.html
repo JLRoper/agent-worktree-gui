@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="wtgui-generated" content="2026-12-18, queue row 1256">
+<title>A turn's own latency, and the six minutes a person held it - row 1256</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dce3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 30px 60px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 30px 0 8px; color: #e8edf4; border-bottom: 1px solid #2a2f38; padding-bottom: 5px; }
+  p { margin: 8px 0; }
+  .prov { color: #9aa4b2; font-size: 13px; margin-bottom: 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #1d222a; padding: 1px 5px; border-radius: 4px; font-size: 13px; color: #cfe3ff; }
+  pre { background: #1a1f26; border: 1px solid #2a2f38; border-radius: 6px; padding: 12px 14px; overflow: auto; font-size: 12.5px; color: #c9d4e2; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #262b34; padding: 6px 8px; }
+  th { color: #9aa4b2; font-weight: 600; }
+  .ok { color: #7fd18b; }
+  .warn { color: #e2b45c; }
+  .bad { color: #ef8f8f; }
+  .cap { color: #9aa4b2; font-size: 12.5px; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>A turn's own latency, and the six minutes a person held it</h1>
+<p class="prov">Queue row 1256, the item row 1227's own worker named as still owed. Measured on the turnover branch <code>20261218_0417_ASSISTANT-3_row1227Item2StillOwedTurnSOwnLatencyTool</code>, cut from origin/main at <code>b072c975</code>, on 2026-12-18. No package version is named here on purpose: the branch bumps at its landing and this page is frozen at the code it measured.</p>
+
+<h2>Why a fleet rate could not answer the reader</h2>
+<p>Row 1227 landed the panel's events-per-second history, and that number measures the PANEL: row writes over time, across every run. A single turn that goes quiet between two tool calls is invisible in it, because the other runs keep writing. The card already carried two numbers that look like they should answer the same question, and neither does:</p>
+<table>
+<tr><th>Field the job record already served</th><th>What it measures</th><th>Why it cannot say a turn is slow</th></tr>
+<tr><td><code>toolTimings</code></td><td>each call's own duration, <code>{tool, ms, call, at, error, id}</code></td><td>It times the tool, not the model, and it trusts the gateway's reported duration.</td></tr>
+<tr><td><code>toolCallCount</code></td><td>how many calls the turn made</td><td>A count of work, not a measure of pacing.</td></tr>
+<tr><td><code>stats</code> / <code>stats.eps</code></td><td>the run's usage and the panel's event rate</td><td>Fleet level, and the run's own share of it is not attributable.</td></tr>
+</table>
+
+<h2>The evidence this was written from: a ten-minute wait that nothing measured</h2>
+<p>Job <code>f0c28764</code> on this board's live store (<code>~/.wag/state/jobs.json</code>, saved 2026-12-18T09:20:42Z) parked on an approval at 08:15Z. Three reads of its own record, verbatim:</p>
+<pre>toolTimings      patch    at 2026-12-18T08:15:32.459Z   ms 0
+                 terminal at 2026-12-18T08:25:36.787Z   ms 0     (the flagged call, after the wait)
+approvalDone     { askedAt: 2026-12-18T08:15:36.650Z, at: 2026-12-18T08:25:38.241Z,
+                   waitedSeconds: 602, expired: true, reason: "expired" }
+console lines    17.0 s  tool      terminal (start)        17.0 s  approval requested
+                616.8 s  tool-out  terminal (result)       618.2 s  "no answer within the gateway's 600s window"</pre>
+<p>Both facts are needed and neither is obvious. The gateway publishes <code>tool.started</code> and <code>approval.request</code> at the same second, so the wait sits INSIDE the call: it is not a gap between calls. And the call's reported duration is <code>0 ms</code>, so it is not a call duration either. A reader watching that card had no field that could say "waiting ten minutes on an approval" rather than "slow".</p>
+<p>That is why this landing measures two things, not one. A gap between a result and the next call is the model; a park is a person; and a person's wait is excluded from the model's figures and reported under its own name.</p>
+
+<h2>What is measured now</h2>
+<p><b>A gap is the interval from a tool RESULT to the next tool CALL</b>, stamped in <code>lib/jobs.js</code> at the two event sites that already existed: <code>noteToolDone</code> (a result opens the gap) and <code>noteToolStart</code> (a call closes it). The arithmetic lives in <code>lib/turn-latency.js</code> and never touches a timer, a socket or a file, so a whole turn can be walked with a virtual clock.</p>
+<ul>
+<li><b>The window is bounded by count: 32 gaps.</b> A turn of 149 calls keeps the newest 32 and drops the oldest one at a time, so the payload a long turn serves is the same size as a short one's, and the percentiles describe the recent stretch, which is the question a reader is asking.</li>
+<li><b>Median and p95 are nearest rank over the gaps a MODEL made.</b> No interpolation: a p95 between two real gaps would be a duration no call ever took.</li>
+<li><b>Fewer than 3 samples is not a distribution.</b> <code>medianMs</code> and <code>p95Ms</code> are <code>null</code>, <code>enough</code> is false, and <code>note</code> carries <code>"2 of 3 samples - no median or p95 yet"</code>. A card prints that sentence instead of a figure nobody should read.</li>
+<li><b>A park is its own record.</b> <code>openPark</code> is called where the panel already learns of an <code>approval.request</code> or a <code>clarify.request</code>; the park closes when the panel's own <code>j.approval</code> / <code>j.question</code> goes away, whatever cleared it, watched in ONE place (<code>Jobs.emit</code>). A gap that OVERLAPS a park is kept out of the median and the p95 and counted under the park's name.</li>
+<li><b>The window is always named.</b> <code>window: {from, to, seconds, samples}</code> rides with every payload, and <code>pending</code> names the gap that is open right now (a result with no call after it), which is the live form of the same measurement.</li>
+</ul>
+
+<h2>The payload, as the job record serves it</h2>
+<pre>turnLatency = {
+  limit: 32, minSamples: 3,
+  window:  { from, to, seconds, samples },              // the span the retained gaps cover
+  cadence: { samples, medianMs, p95Ms, maxMs,           // null figures when samples &lt; minSamples
+             enough, note,                              // "2 of 3 samples - no median or p95 yet"
+             excluded: { approval: n, clarify: n } },   // gaps kept OUT, by the name that held them
+  waiting: { approval: { samples, totalMs, longestMs, lastMs, excludedGaps, openMs, open },
+             clarify:  { ... } },                       // a person's time, under its own name
+  pending: { from, seconds, waiting } | null             // the gap open right now
+}</pre>
+<p><code>cadence.excluded</code> and <code>waiting[kind].excludedGaps</code> are the same fact stated on both sides, so a reader who sees a thin median can also see what was kept out of it and why.</p>
+
+<h2>The two tests the row asked for</h2>
+<table>
+<tr><th>Test</th><th>What it asserts</th></tr>
+<tr><td><code>test/turn-latency.test.js</code> - "a known cadence with one approval gap: the median and p95 exclude it, and it is reported as waiting on an approval"</td><td>Four gaps of 10, 12, 14 and 16 s, then a result at 09:01:00, an approval request 2 s later, the window expiring 360 s after it, and the next call at 424 s. The payload reads <code>samples: 4</code>, <code>medianMs: 13000</code>, <code>p95Ms: 16000</code>, <code>excluded.approval: 1</code>; <code>waiting.approval</code> reads <code>samples: 1, longestMs: 360000, excludedGaps: 1</code>. The test also computes the p95 the approval gap WOULD produce if counted (364,000 ms) and asserts the served p95 is not it. The record itself is read back: <code>kind: "approval"</code>, <code>ms: 364000</code>, <code>waitMs: 360000</code>.</td></tr>
+<tr><td><code>test/turn-latency.test.js</code> - "the window is bounded, and a job with too few samples says so rather than printing a number"</td><td>Two gaps serve <code>medianMs: null</code>, <code>p95Ms: null</code>, <code>enough: false</code> and <code>note: "2 of 3 samples - no median or p95 yet"</code>, while the window still names its two samples. Forty gaps through the ring leave exactly 32 records, the newest, in order 9 s through 40 s; the served window starts at the first retained gap; the median is 24,500 ms and the p95 39,000 ms over the 32 it kept. Twenty parks leave 16 records.</td></tr>
+<tr><td><code>test/turn-latency.test.js</code> - "the job record the panel already serves carries the cadence, and a wait reads as waiting, not as slow"</td><td>Drives the SHIPPED <code>Jobs.consume</code> and <code>Jobs.summary</code> with the gateway's own ordering: a result, then <code>tool.started</code> plus <code>approval.request</code>, then the answer, then the call. The park reads <code>open: true</code> with an <code>openMs</code> while it waits; on the answer it becomes <code>waiting.approval.samples: 1</code>. A second park that lands between a result and the next call produces a gap of kind <code>approval</code>, and the summary reads <code>cadence.samples: 2</code>, <code>excluded.approval: 1</code>, <code>window.samples: 3</code>, <code>medianMs: null</code> with the too-few-samples note.</td></tr>
+</table>
+
+<h2>The served payload, from a real panel read</h2>
+<p>A sandbox panel (its own config, own port, an empty scan root) was booted with a store holding one saved card and asked <code>GET /api/jobs</code>. The card came back out of the store with its ring intact, which also proves the window survives a restart. Verbatim from that read:</p>
+<pre>STATUS 200
+"turnLatency": {
+  "limit": 32, "minSamples": 3,
+  "window":  { "from": "2026-12-18T08:00:00.000Z", "to": "2026-12-18T08:07:04.000Z",
+               "seconds": 424, "samples": 5 },
+  "cadence": { "samples": 4, "medianMs": 13000, "p95Ms": 16000, "maxMs": 16000,
+               "enough": true, "note": null, "excluded": { "approval": 1, "clarify": 0 } },
+  "waiting": { "approval": { "samples": 1, "totalMs": 360000, "longestMs": 360000, "lastMs": 360000,
+                             "excludedGaps": 1, "openMs": 0, "open": false },
+               "clarify":  { "samples": 0, "totalMs": 0, "longestMs": null, "lastMs": null,
+                             "excludedGaps": 0, "openMs": 0, "open": false } },
+  "pending": null
+}</pre>
+
+<h2>The gate, and what was not run</h2>
+<p class="ok">Focused suites: 45 files that name or import the changed modules (<code>lib/turn-latency.js</code>, <code>lib/jobs.js</code>, <code>lib/jobs/persist.js</code>, <code>lib/jobs/job-record.js</code>, plus the eps pair beside them) - <b>416 tests, 416 pass, 0 fail, 21.2 s</b>. Run as <code>node --test --test-concurrency=6 --test-timeout=300000 --test-force-exit test/job-*.test.js test/jobs-*.test.js test/approval*.test.js test/clarify-*.test.js test/eps-*.test.js test/turn-latency.test.js</code>.</p>
+<p class="ok">Project verify: <code>npm run verify:row-chips</code> - <b>163 checks, 0 failed</b>, in headless Chromium against a throwaway panel.</p>
+<p class="warn">Not run: the full suite. <code>npm run test:changed</code> selects 278 files (199 + 79, split for the Windows command line) because <code>lib/jobs.js</code> is a hub module that most of the suite imports or names; that is the whole suite by another route, and this row's brief asks for the suites this change touches.</p>
+
+<h2>Two pre-existing reds this gate found, and fixed</h2>
+<table>
+<tr><th>Test</th><th>What was wrong</th><th>Fix</th></tr>
+<tr><td><code>test/eps-spark.test.js</code></td><td>A FIXED <code>NOW</code> of 2026-12-18T09:00:00Z. Its "fresh" series is fresh only for the first minutes after that instant; by 09:33Z the painter correctly added <code>sampled 33m ago</code> and the test failed on a wall clock. It is row 1227's own fixture, and it had already gone red before this branch touched anything.</td><td>The stamps hang off one clock read per run (<code>START = Date.now()</code>), so a series is fresh and identical every time a test builds it; the stale case still names its own clock.</td></tr>
+<tr><td><code>test/approval-command-summary.test.js</code></td><td>It asserted <code>html.indexOf('/app.js')</code> came after <code>/core/command-summary.js</code>. The events-per-second landing added a comment above both script tags that mentions <code>public/app.js</code>, so the bare-name search found prose before it found the tag.</td><td>The two <code>&lt;script src="..."&gt;</code> tags are matched instead of the bare file names, which is the load order the test is about.</td></tr>
+</table>
+
+<h2>What this does not do</h2>
+<p>No card draws the figures yet. The row's own task is that the job record serves them, and this landing stops there: the board's console already draws the per-call timings and the approval box, and a chip for the median and the p95 is a separate change with its own measurements. The payload carries everything such a chip needs (<code>window</code>, <code>pending</code>, <code>openMs</code>, the excluded counts), so that change is a read, not a second measurement.</p>
+</main>
+</body>
+</html>

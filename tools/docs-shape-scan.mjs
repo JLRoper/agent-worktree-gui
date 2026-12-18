@@ -8,6 +8,9 @@
 //   1. address-shaped - a local part, an at-sign, then a dotted domain whose last
 //      label is two or more letters.
 //   2. naked-number  - eleven or more digits in a row with nothing between them.
+//      A run inside a hex token is that token's id, not a number standing alone:
+//      a twelve character commit id whose first eleven characters are digits
+//      reads as a run to the pattern and is filtered after the match.
 //   3. credential    - a credential word (token, secret, password, key and the
 //      rest of the family in CREDENTIAL_WORDS), then = or :, then a value. The
 //      word must stand alone, so HOST_TOKENS and templateTokens are identifiers
@@ -163,6 +166,11 @@ export const SHAPES = {
   },
   digits: {
     label: "digit-run",
+    // Eleven digits standing on their own. A run glued to a hex letter is part of
+    // a commit id or a hex literal and is filtered after the match
+    // (isHexTokenPart), so the pattern stays the plain statement of the rule and
+    // the filter carries the exception, the way the address shape filters an asset
+    // scale name. A token that is all digits is still a number and still a hit.
     source: "(?<![0-9])[0-9]{11,}(?![0-9])",
     flags: "g",
   },
@@ -204,6 +212,33 @@ function isAssetScale(match) {
 }
 
 /**
+ * True when a run of digits is part of a hex token rather than a number standing
+ * on its own.
+ *
+ * A short commit id is twelve hex characters, and one whose first eleven
+ * characters are digits reads as an eleven digit run to the naked-number
+ * pattern. That run is the id, not the phone number the rule exists for, and a
+ * report citing it is the record of what was measured: row 1225's reap page
+ * carries one such id three times, and the gate read all three as new hits on a
+ * page already on main. Four baseline entries retired by this change had already
+ * been hand justified with the same reason, that eleven digits inside a hex
+ * digest are not a number.
+ *
+ * The filter is after the match, the way the address shape filters an asset
+ * scale name. An all-digit token is still a hit, and so is a run that touches a
+ * letter outside the hex alphabet, because neither is a hex token.
+ */
+function isHexTokenPart(text, index, run) {
+  const isHex = (ch) => /[0-9a-fA-F]/.test(ch);
+  let start = index;
+  let end = index + run.length;
+  while (start > 0 && isHex(text[start - 1])) start -= 1;
+  while (end < text.length && isHex(text[end])) end += 1;
+  const token = text.slice(start, end);
+  return token.length > run.length && /[a-fA-F]/.test(token);
+}
+
+/**
  * Every hit in a text, with its line and column. A shape with a value group also
  * carries the value's column and length, so masking and a rewrite can address the
  * value alone; the value itself is never part of a hit.
@@ -219,6 +254,9 @@ export function findShapes(text, file = "") {
     let match;
     while ((match = re.exec(text)) !== null) {
       if (kind === "address" && isAssetScale(match[0])) continue;
+      // A digit run glued to a hex letter is a commit id or a hex literal, and
+      // the id is the thing the page measured; it is not a naked number.
+      if (kind === "digits" && isHexTokenPart(text, match.index, match[0])) continue;
       // A credential's value decides whether the match is a hit at all: a key
       // with a reference, a placeholder or a prose word after it is not one.
       if (shape.valueGroup && !isCredentialValue(match[shape.valueGroup])) continue;
@@ -253,6 +291,9 @@ export function maskLine(line) {
   for (const shape of Object.values(SHAPES)) {
     masked = masked.replace(new RegExp(shape.source, shape.flags), (match, ...rest) => {
       if (shape.label === "address" && isAssetScale(match)) return match;
+      // The offset is the entry before the whole string in a replace callback,
+      // whether or not the shape carries a value group.
+      if (shape.label === "digit-run" && isHexTokenPart(masked, rest[rest.length - 2], match)) return match;
       if (shape.valueGroup) {
         const value = rest[shape.valueGroup - 1];
         if (!isCredentialValue(value)) return match;
@@ -562,6 +603,7 @@ function selfTest() {
   const addressSample = ["someone", "example.com"].join(at);
   const digitSample = ["1234", "5678", "901"].join("");
   const separatedSample = ["1234", "5678", "901"].join(" ");
+  const hexIdSample = `${digitSample}f`;
   const scaleSample = `shot${at}2x.png`;
   const passwordKey = ["pass", "word"].join("");
   const tokenKey = ["to", "ken"].join("");
@@ -579,6 +621,8 @@ function selfTest() {
     ["digit run detected", findShapes(digitSample, "t").length >= 1],
     ["digit run kind", findShapes(digitSample, "t")[0]?.kind === "digits"],
     ["separated digits cleared", findShapes(separatedSample, "t").length === 0],
+    ["hex id is not a digit run", findShapes(`tip ${hexIdSample}`, "t").length === 0],
+    ["digit run beside a non hex letter is a hit", findShapes(`${digitSample}z`, "t").length === 1],
     ["asset scale not an address", findShapes(scaleSample, "t").length === 0],
     ["mask leaves no shape", findShapes(maskLine(addressSample), "t").length === 0],
     ["credential detected", findShapes(credentialSample, "t").length === 1],

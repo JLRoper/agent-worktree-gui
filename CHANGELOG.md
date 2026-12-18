@@ -4,16 +4,76 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.17.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.18.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1171 releases from v0.1.0 (2026-10-20) to v3.17.0 (2026-12-18), 4037 commits between the tags. Every release is anchored by an
+1175 releases from v0.1.0 (2026-10-20) to v3.18.3 (2026-12-18), 4048 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.18.3 — 2026-12-18 · 3 commits
+
+[`5a6abd3`](https://github.com/JLRoper/agent-worktree-gui/commit/5a6abd388bcd4ef8f63351ff3d49ed8bc88e1316) · [compare v3.18.2...v3.18.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.2...v3.18.3)
+
+### Added
+
+- feat(jobs): measure a turn's own cadence, with a person's wait as its own category (row 1256) ([`b8ad9d5`](https://github.com/JLRoper/agent-worktree-gui/commit/b8ad9d5f88376d1bfb228102873d14b77e643c2c))
+
+### Docs & tests
+
+- docs: render the changelog - 1174 releases ([`d8f2052`](https://github.com/JLRoper/agent-worktree-gui/commit/d8f2052f85bc987ff69eaca9bcf2ee2ea66377f6))
+
+### Other
+
+- chore: 3.18.3 - the version this landing carries ([`5a6abd3`](https://github.com/JLRoper/agent-worktree-gui/commit/5a6abd388bcd4ef8f63351ff3d49ed8bc88e1316))
+
+## v3.18.2 — 2026-12-18 · 3 commits
+
+[`0aec65a`](https://github.com/JLRoper/agent-worktree-gui/commit/0aec65a7f19193f32848f00a242790396802dfb8) · [compare v3.18.1...v3.18.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.1...v3.18.2)
+
+### Fixed
+
+- fix(notes): the pad refuses a save that would clip, and marks a clip it stored before (row 1254) ([`7f6f787`](https://github.com/JLRoper/agent-worktree-gui/commit/7f6f787a407dc836697719044f21ef58b76ce35c))
+
+### Docs & tests
+
+- docs: render the changelog - 1173 releases ([`2eef6a7`](https://github.com/JLRoper/agent-worktree-gui/commit/2eef6a734a995450fd20cc9a63e2b49c2753e85a))
+
+### Other
+
+- chore: 3.18.2 - the version this landing carries ([`0aec65a`](https://github.com/JLRoper/agent-worktree-gui/commit/0aec65a7f19193f32848f00a242790396802dfb8))
+
+## v3.18.1 — 2026-12-18 · 3 commits
+
+[`9449fc3`](https://github.com/JLRoper/agent-worktree-gui/commit/9449fc3554ad1504c6c9b34061c24690920893b7) · [compare v3.18.0...v3.18.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.0...v3.18.1)
+
+### Fixed
+
+- fix(tools): a digit run inside a hex id is that id, not a naked number (row 1252) ([`c811b25`](https://github.com/JLRoper/agent-worktree-gui/commit/c811b2516ba9f69294f99f7806d7cd08ad2412a4))
+
+### Docs & tests
+
+- docs: render the changelog - 1172 releases ([`b072c97`](https://github.com/JLRoper/agent-worktree-gui/commit/b072c97502c242471348e9ff1e2a7d3e7a685fb6))
+
+### Other
+
+- chore: 3.18.1 - the version this landing carries ([`9449fc3`](https://github.com/JLRoper/agent-worktree-gui/commit/9449fc3554ad1504c6c9b34061c24690920893b7))
+
+## v3.18.0 — 2026-12-18 · 2 commits
+
+[`619f9b9`](https://github.com/JLRoper/agent-worktree-gui/commit/619f9b954928ed546f9cc35e5be03ca30dd4d4e4) · [compare v3.17.0...v3.18.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.17.0...v3.18.0)
+
+### Added
+
+- feat(initiatives): judge a no-branch record by its dead path and key the memo to its store (row 1247) (#1352) ([`619f9b9`](https://github.com/JLRoper/agent-worktree-gui/commit/619f9b954928ed546f9cc35e5be03ca30dd4d4e4))
+
+### Docs & tests
+
+- docs: render the changelog - 1171 releases ([`f27a26e`](https://github.com/JLRoper/agent-worktree-gui/commit/f27a26e8daaecc34770866ea0cbfd3bba862d3f8))
 
 ## v3.17.0 — 2026-12-18 · 3 commits
 
