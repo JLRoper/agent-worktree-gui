@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1261 - the squash route proved, and which side was wrong</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .verdict{ border:1px solid var(--ok); border-radius:10px; padding:14px 16px; margin:18px 0; }
+  .verdict.badbox{ border-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1261 - the squash route proved, and which side was wrong</h1>
+<p class="sub">agent-worktree-gui, turnover tree <code>20261218_0516_ASSISTANT-3_squashPathLandPrUnprovenTwoSquashCases</code>. Measured content: the <code>test/land-pr-repo.test.js</code> this branch carries (its first commit, <code>fix(test): the squash cases pin the merge commit the tool prints, and a stranded tag is refused before a --squash merge (row 1261)</code>) with <code>tools/land-pr.mjs</code> unchanged at <code>1679ea00</code> (identical at <code>486958c9</code>; this row changed no line of the tool). <code>origin/main</code> was <code>5ecc16f4</code> and read 3.19.2 when the runs were made, row 1260's landing, which arrived while this row was measured: the branch's bump is 3.19.5, written last, because other lanes took 3.19.2, 3.19.3 and 3.19.4 while this row was landing. 2026-12-18.</p>
+
+<div class="verdict">
+<p><b>Verdict: the TEST was wrong, the TOOL was right.</b> Both red squash cases expected seven hex characters inside <code>(merge commit ...)</code>; the tool prints the full 40-character oid there, on purpose, and the rebase cases in the same file already pinned it that way and were green.</p>
+<p class="muted">One thing was missing rather than wrong: the stranded-tag refusal had no proof on the squash route at all, because every case that drove it ran the rebase route. A new case drives <code>--squash --admin</code> against the same stranded tag.</p>
+</div>
+
+<div class="cards">
+  <div class="card"><b class="bad">2 red</b><span>squash cases, first run on the landed tool (1679ea00)</span></div>
+  <div class="card"><b class="ok">4 / 4</b><span>squash set green, three consecutive runs</span></div>
+  <div class="card"><b class="ok">20 / 20</b><span>whole repository test file, 406.5 s</span></div>
+  <div class="card"><b class="ok">17 / 17</b><span>pure suite, test/land-pr.test.js</span></div>
+  <div class="card"><b>0</b><span>lines of tools/land-pr.mjs changed</span></div>
+</div>
+
+<h2>1. What was red, and on what</h2>
+
+<p>First command, on the tree as landed by row 1257 (<code>1679ea00</code>), before this row touched anything:</p>
+
+<pre>node --test --test-reporter=spec --test-name-pattern="squash" test/land-pr-repo.test.js
+
+  &#x2716; a rebase GitHub refuses falls back to squash and admin, and proves the squash carried the branch whole (70231 ms)
+  &#x2714; a squash that did not carry the branch is refused before the checkout moves or anything is rendered (43417 ms)
+  &#x2716; --squash lands the PR as one squash commit, with the admin bypass, and never tries the rebase first (72885 ms)
+  tests 3 / pass 1 / fail 2</pre>
+
+<p>Both failures are the same assertion, at <code>test/land-pr-repo.test.js:777</code> and <code>test/land-pr-repo.test.js:872</code> (those are the line numbers in the pre-fix file):</p>
+
+<pre>expected: /land-pr: merged - PR #7 is MERGED at [0-9a-f]{7} \(merge commit [0-9a-f]{7}\) via squash/
+actual:   land-pr: merged - PR #7 is MERGED at e55aa88 (merge commit e55aa880bb0e6cdfa70b3588770693920519cc37) via squash</pre>
+
+<p>The tool's line is exactly the shape row 1257 asked for: the short sha after <code>at</code> so a person can read it, and the full oid inside the parens so the merge is unambiguous. The assertion wanted <code>[0-9a-f]{7}</code> inside the parens, which the tool has never printed.</p>
+
+<h2>2. Why that is the assertion's fault and not the tool's</h2>
+
+<ul>
+  <li>The tool prints it from one place: <code>tools/land-pr.mjs:1300</code>, <code>` at ${short(mergeCommit)} (merge commit ${mergeCommit})`</code>. The short form is for the sentence, the full oid is the record.</li>
+  <li>The two REBASE cases already pin that exact shape to the oid the stand-in host recorded, and were green on the same commit: <code>test/land-pr-repo.test.js:469-470</code> (<code>one run from the worktree merges, ...</code>) and <code>:577-578</code> (<code>a render that fails after the merge ...</code>). Same regex, but built with <code>new RegExp(... ${merged} ...)</code> instead of a fixed width.</li>
+  <li>Row 1257's diff updated the words of these two assertions (<code>PR #7 is MERGED - merge commit ...</code> became <code>merged - PR #7 is MERGED at ... (merge commit ...)</code>) and left the old <code>[0-9a-f]{7}</code> width inside the parens. The two rebase cases were updated to the full oid; these two were not.</li>
+  <li>Nothing in the tool's behaviour differs between the two runs above: the merge was asked for once with the arguments the case expects, the tree proof ran, the render, the tag move and the check each reported the state they left, and the run exited 0. The only wrong thing in the output was the test's expectation of it.</li>
+</ul>
+
+<div class="note">
+<p>That is also why the row's premise was right to exist: a case that is red for its own assertion makes the tool look unproven on the one route every landing in this repository takes (linear history, so squash or rebase). The three squash cases and the new one now pass on the landed tool, three runs in a row.</p>
+</div>
+
+<h2>3. What changed</h2>
+
+<table>
+<tr><th>Where</th><th>Change</th><th>Why</th></tr>
+<tr>
+  <td><code>test/land-pr-repo.test.js:783</code><br>fallback case</td>
+  <td>The regex is built from the oid the stand-in host wrote: <code>at ${merged.slice(0,7)} \(merge commit ${merged}\) via squash</code>, and <code>merged</code> is read from the host's state file AFTER the landing, because the PR only merges during it.</td>
+  <td>Pins the real oid instead of a width the tool does not print. A shorter pin would still be a claim about formatting; this one is a claim about which commit landed.</td>
+</tr>
+<tr>
+  <td><code>test/land-pr-repo.test.js:881</code><br>explicit --squash case</td>
+  <td>Same pin, same read-after.</td>
+  <td>Same defect, same fix, so the two squash cases cannot drift apart again.</td>
+</tr>
+<tr>
+  <td><code>test/land-pr-repo.test.js:1031</code><br>new case</td>
+  <td><code>a stranded release tag is refused before a --squash merge too, and the squash is never asked for</code>: drives <code>--squash --admin</code> against the stranded-tag fixture, asserts exit 1, the tag, the commit and the branch in one sentence, <code>Nothing was merged.</code>, ZERO <code>pr merge</code> calls, and <code>origin/main</code> plus the branch tip unchanged.</td>
+  <td>The refusal is read before the merge whatever method would be used, but no case proved that on the squash route, and on this route it matters: a squash carries the branch's TREE, never the branch's commit, so the tag this landing may move and the tag it must refuse look alike from the base afterwards.</td>
+</tr>
+</table>
+
+<p>No case was deleted, skipped or widened: the three squash cases keep every assertion they had, with one regex made stricter in the sense that matters (it names the commit that landed, not just seven characters), and the new case adds the refusal the row asked for.</p>
+
+<h2>4. The runs</h2>
+
+<table>
+<tr><th>#</th><th>Command</th><th>Result</th></tr>
+<tr><td>1</td><td><code>node --test --test-reporter=spec --test-name-pattern="squash" test/land-pr-repo.test.js</code>, run 1 of 3</td><td class="ok">4 pass, 0 fail</td></tr>
+<tr><td>2</td><td>the same, run 2 of 3</td><td class="ok">4 pass, 0 fail</td></tr>
+<tr><td>3</td><td>the same, run 3 of 3</td><td class="ok">4 pass, 0 fail</td></tr>
+<tr><td>4</td><td><code>node --test --test-reporter=spec test/land-pr-repo.test.js</code> (the whole repository file, 20 cases)</td><td class="ok">20 pass, 0 fail, 406.5 s</td></tr>
+<tr><td>5</td><td><code>node --test --test-reporter=spec test/land-pr.test.js</code> (the pure suite)</td><td class="ok">17 pass, 0 fail</td></tr>
+<tr><td>6</td><td><code>npm run test:changed</code>, run 2 of 2</td><td class="ok">41 files, exit 0, 676.4 s</td></tr>
+<tr><td>7</td><td><code>npm run verify:row-chips</code></td><td class="ok">163 checks, 0 failed</td></tr>
+<tr><td>8</td><td><code>node tools/land-pr.mjs --check</code> before landing</td><td id="check">READ</td></tr>
+</table>
+
+<p><b>The first <code>test:changed</code> run was red, and not on this row's cases.</b> It read <code>41 file(s), 1 batch, 1 failed, 752.3 s, exit 1</code>; the one red was <code>--check refuses a CONFLICTING PR by the field it read</code>, whose child <code>land-pr</code> process aborted at teardown with <code>Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), file src\win\async.c, line 94</code> and status <code>3221226505</code>, after the child had printed the refusal that case expects. The same case passed in the whole-file run above (106 s) and alone afterwards (58 s, 1 of 1), and this row touches neither it nor any line of the tool. That is the libuv teardown shape rows 1249 and 1255 measured, in a spawned child under 41-file load. No path was added to the force-exit list: an allowlist entry with no measured cause behind it is what row 1255 refused to write.</p>
+
+<p>The name pattern <code>squash</code> matches four cases: the two the row names, the squash-that-dropped-package.json case, and the new stranded-tag-on-squash case. Their wall time on this host grew across the three runs (100 s, 129 s, 137 s for the same case) with nothing in the case changed, which is this host's load, not the route: each case has its own bound of 480 s and its landing has 300 s, and none came close.</p>
+
+<p class="muted">Skipped, deliberately: <code>npm run test:full</code>. This row is not a turnover landing of a child implementation tree, and the project gate for it is <code>test:changed</code> plus <code>verify:row-chips</code>. The repository file and the pure suite above are the two files this row touched.</p>
+
+<h2>5. What lands</h2>
+
+<p id="landing"><b>Pull request #1359</b>, opened against <code>main</code> from <code>20261218_0516_ASSISTANT-3_squashPathLandPrUnprovenTwoSquashCases</code>. It carries three commits:</p>
+
+<ul>
+  <li>fix(test): the squash cases pin the merge commit the tool prints, and a stranded tag is refused before a --squash merge (row 1261)</li>
+  <li>docs(report): this page, force-added because this host's global gitignore excludes <code>reports/</code></li>
+  <li>chore: 3.19.5 - the version this landing carries, written by <code>node tools/version.mjs apply patch</code> on top, because <code>origin/main</code> had taken 3.19.2 and other lanes then took 3.19.3 and 3.19.4</li>
+  <li>docs(report): this page corrected to name that number, which is the commit this list rides on</li>
+</ul>
+
+<p class="muted">Commit shas are deliberately not quoted for these four: each rebase onto a moving <code>main</code> re-creates them, and a page that named one would be wrong one landing later. The two shas above are <code>main</code>'s own and do not move.</p>
+
+<p>It is landed by the repository's own command, the same one every landing here runs, and the merge is a rebase merge onto <code>main</code>: <code>npm run land:pr</code> then <code>npm run land:pr -- --check</code> for the read-back. The merge commit is whatever the rebase produces on top of <code>5ecc16f4</code>, and the read-back is what this row reports, not this page.</p>
+
+<footer>
+Read this page on its own: no server, no build step, no dependency on the run that wrote it. Evidence lines are quoted from the commands above; the file and line citations are against the tree this page was written in.
+</footer>
+
+</main>
+</body>
+</html>

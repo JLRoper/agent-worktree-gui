@@ -121,14 +121,19 @@ function applyProjectCollapse(name) {
 function applyApprovalAnswered(turnId, requestId, choice) {
   const rid = String(requestId || "").trim();
   const threads = new Set();
+  let dockChanged = false;
   for (const j of state.jobs.values()) {
     const a = j.approval;
     const same = rid ? a && String(a.requestId || "") === rid : j.id === turnId;
     if (!same) continue;
     j.approvalDone = { choice: String(choice || ""), command: a.command || "", at: new Date().toISOString(), here: true };
     j.approval = null;
+    // The dock's copy of the same request retires with the card's, now rather than on the next snapshot
+    // (public/board/approvals.js applyRunApproval).
+    if (typeof applyRunApproval === "function" && applyRunApproval(j)) dockChanged = true;
     threads.add(j.thread || j.id);
   }
+  if (dockChanged) renderApprovals();
   if (!threads.size && turnId) threads.add(turnId);
   for (const thread of threads) {
     renderConversation(thread);
