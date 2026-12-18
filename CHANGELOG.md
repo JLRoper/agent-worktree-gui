@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.19.12 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.19.13 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1185 releases from v0.1.0 (2026-10-20) to v3.19.12 (2026-12-18), 4087 commits between the tags. Every release is anchored by an
+1186 releases from v0.1.0 (2026-10-20) to v3.19.13 (2026-12-18), 4093 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.19.13 — 2026-12-18 · 6 commits
+
+[`c988b8a`](https://github.com/JLRoper/agent-worktree-gui/commit/c988b8aba318398e2a98286b11477b6a430765f5) · [compare v3.19.12...v3.19.13](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.12...v3.19.13)
+
+### Fixed
+
+- fix(jobs): a run the job store lost still holds its tree (row 1265) ([`286fe33`](https://github.com/JLRoper/agent-worktree-gui/commit/286fe330fe334c7d3e92f5dd221e81b7ea33adf5))
+- fix(paths): the run ledger is a state path, derived beside the store and migrated (row 1265) ([`d28d00f`](https://github.com/JLRoper/agent-worktree-gui/commit/d28d00f1ee208bfa6af7ae0c2b1ddb2d61b58f04))
+
+### Docs & tests
+
+- docs: render the changelog - 1185 releases ([`14ea620`](https://github.com/JLRoper/agent-worktree-gui/commit/14ea620a2e1bd9efcd39abd7d2953f984ac151e9))
+- test: end a run the way the panel does, so the ledger releases its tree (row 1265) ([`a2c214f`](https://github.com/JLRoper/agent-worktree-gui/commit/a2c214f91c7cf61677c8e667ae5136112b1053f8))
+- docs(report): row 1265, the ledger that outlives the store, and the gates actually run ([`c932556`](https://github.com/JLRoper/agent-worktree-gui/commit/c932556185f66e341ab36c228a99e41cc7105c40))
+
+### Other
+
+- chore: 3.19.13 - the version this landing carries ([`c988b8a`](https://github.com/JLRoper/agent-worktree-gui/commit/c988b8aba318398e2a98286b11477b6a430765f5))
 
 ## v3.19.12 — 2026-12-18 · 3 commits
 
