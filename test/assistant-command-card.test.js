@@ -6,11 +6,12 @@
 // on top of that card: a malformed bracket is not a title, and it never changes what the line is or what the panel
 // does with it.
 //
-//   1. the emoji map: one emoji per kind, ten kinds, no kind without one;
+//   1. the emoji map: one emoji per kind, eleven kinds, no kind without one;
 //   2. the 80-character rule, named and exported: a title of 80 characters counts, 81 does not - and the line is a
 //      card either way, because the rule decides the TITLE and never whether a readable line is drawn;
 //   3. the header: the kind's emoji, then the recipient, then the title when one parses;
-//   4. a card for ANY readable line: untitled QUEUE, MESSAGE and SPAWN, and a titled one alongside them;
+//   4. a card for ANY readable line: untitled QUEUE, MESSAGE and SPAWN, and a titled one alongside them - and an
+//      INITIATIVE NOTE, with the initiative before its pipe on the head; a malformed one stays the prose it was;
 //   5. a TO is a card too - its thread on the head, its own colon grammar (the FIRST colon after the thread), an
 //      empty payload still a card, and its message NEVER clamped: the whole text is behind the frame's own head;
 //   6. the card is the SAME component a tool's result uses (core/console-format.js's frame), with a real button for
@@ -61,14 +62,26 @@ const EM = M.COMMAND_EMOJI;
 const head = (what) => `<span class="code-what">${what}</span>`;
 
 test("one emoji per kind, and a kind with no emoji is a bug", () => {
-  assert.equal(M.KINDS.length, 10);
+  assert.equal(M.KINDS.length, 11);
   const glyphs = M.KINDS.map((k) => M.COMMAND_EMOJI[k]);
   assert.deepEqual(Object.keys(M.COMMAND_EMOJI).sort(), [...M.KINDS].sort());
   assert.equal(new Set(glyphs).size, glyphs.length, "two kinds share an emoji");
   for (const glyph of glyphs) assert.ok(glyph && glyph.length >= 1, "a kind has no emoji");
-  // The ten the panel names, in the head's order, and TO leads them: it is the one line a worker receives, and the
+  // The eleven the panel names, in the head's order, and TO leads them: it is the one line a worker receives, and the
   // card is a second reading of the line - it changes nothing about the send path.
-  assert.deepEqual(M.KINDS, ["TO", "QUEUE", "MESSAGE", "SPAWN", "TODO", "RULE", "NOTE", "WATCH", "CHARTER", "RESTART"]);
+  assert.deepEqual(M.KINDS, [
+    "TO",
+    "QUEUE",
+    "MESSAGE",
+    "SPAWN",
+    "TODO",
+    "RULE",
+    "NOTE",
+    "INITIATIVE NOTE",
+    "WATCH",
+    "CHARTER",
+    "RESTART",
+  ]);
   assert.equal(M.parseCommandLine("TO panel-assistant: hello").kind, "TO");
   // …and a line that is not of the vocabulary is not a card at all.
   assert.equal(M.cardHtml("just a sentence about QUEUEing work", { key: "k" }), "");
@@ -249,6 +262,86 @@ test("a reply with a TO, a QUEUE, a SPAWN and a NOTE cards the four and swallows
   // The four card keys are the lines' own places in the message; the TO is line 2 of the reply and the NOTE line 7.
   assert.match(block, /data-code-key="cmd\|msg\|9\|1"/);
   assert.match(block, /data-code-key="cmd\|msg\|9\|6"/);
+});
+
+// ---- an INITIATIVE NOTE is a card, its head on the initiative the line writes to -----------------------------
+// `INITIATIVE NOTE <initiative id or title> | <what to remember>` is the shared memory of a piece of work. The
+// executing grammar reads it already; the display module did not, so the line fell through to grey prose. It now gets
+// the frame every other kind gets: the initiative before the pipe on the head, the remembered text as the body folded
+// to two rows exactly as a NOTE is, and the whole card opening on a press. A line with no pipe is not this kind and
+// draws exactly the prose it drew before; a note whose text is only a URL keeps that URL where the store's link rule
+// reads it.
+
+const INITIATIVE_LINE =
+  "INITIATIVE NOTE init xgqh5z10 zmqql | Playwright probe report suite-front-door-probe-2026-12-17.html is being landed with its two medium fixes; the DEV roll follows as its own row";
+const INITIATIVE_BAD = "INITIATIVE NOTE init xgqh5z10 zmqql no pipe on this line";
+const INITIATIVE_URL = "https://github.com/o/r/pull/1";
+
+test("an INITIATIVE NOTE line is a card: the initiative on its head, the remembered text folded to two rows", () => {
+  const parsed = M.parseCommandLine(INITIATIVE_LINE);
+  assert.ok(parsed, "the line is readable");
+  assert.equal(parsed.kind, "INITIATIVE NOTE");
+  assert.equal(parsed.recipient, "init xgqh5z10 zmqql", "the id before the pipe is the head's field");
+  assert.equal(parsed.title, null, "the remembered text is the body, not a title");
+  assert.match(parsed.body, /^Playwright probe report /);
+  assert.equal(M.headerOf(parsed), `${EM["INITIATIVE NOTE"]} init xgqh5z10 zmqql`, "the head is the glyph and the initiative");
+  // The executor reads the same fields, so the card is a second reading of the line and not a new grammar.
+  const executed = parseActions(INITIATIVE_LINE).initiativeNote;
+  assert.equal(executed.length, 1);
+  assert.equal(executed[0].initiative, parsed.recipient);
+  assert.equal(executed[0].text, parsed.body);
+  const card = M.cardHtml(INITIATIVE_LINE, { key: "k" });
+  assert.match(card, /class="code-box is-cmd is-clamped"/, "the line is drawn as a card");
+  assert.match(card, /data-code-clamp="2"/, "folded to two rows exactly as a NOTE is");
+  assert.ok(card.includes(head(`${EM["INITIATIVE NOTE"]} init xgqh5z10 zmqql`)), "the head carries the initiative id");
+  assert.ok(
+    card.includes('<div class="jl jl-text"><b class="code-prompt-label">Prompt:</b> Playwright probe report '),
+    "the remembered text starts the body, under the same label every card's body uses",
+  );
+  // The press is the frame's own: a real button head, keyed so a repaint keeps the reader's fold.
+  assert.match(card, /<button type="button" class="code-head" data-code-fold="1" data-code-key="k" aria-expanded="false"/);
+  assert.match(card, /data-ltext="INITIATIVE NOTE init xgqh5z10 zmqql \| Playwright /, "the whole line travels on the card");
+  // One card in a block, and the prose around it is still prose.
+  const block = M.cardsHtml(`here is the note.\n${INITIATIVE_LINE}\nthat is the whole reply.`, { scope: "msg|7", open: new Set() });
+  assert.equal((block.match(/class="code-box is-cmd/g) || []).length, 1, "one card");
+  assert.ok(block.includes('<div class="jl jl-text">here is the note.</div>'), "the prose above it is untouched");
+  assert.ok(block.includes('<div class="jl jl-text">that is the whole reply.</div>'), "and so is the prose below it");
+});
+
+test("a malformed INITIATIVE NOTE stays prose, and a URL-only note keeps the text the executor links", () => {
+  // No pipe: not this kind at all, so the card is empty and the caller keeps the line it always drew.
+  assert.equal(M.parseCommandLine(INITIATIVE_BAD), null);
+  assert.equal(M.cardHtml(INITIATIVE_BAD, { key: "k-bad" }), "");
+  const ctx = vm.createContext({ console });
+  vm.runInContext("globalThis.window = globalThis;", ctx);
+  for (const file of [
+    "../public/core/dom-format.js",
+    "../public/core/console-format.js",
+    "../public/core/assistant-command.js",
+    "../public/core/console-markdown.js",
+  ]) {
+    vm.runInContext(read(file), ctx, { filename: file });
+  }
+  const md = ctx.window.WMApp.core.consoleMarkdown;
+  const drawn = md.html(
+    [INITIATIVE_LINE, INITIATIVE_BAD].map((text, i) => ({ kind: "text", text, lid: 400 + i })),
+    { cards: { scope: "turn-8", open: new Set() } },
+  );
+  assert.equal((drawn.match(/class="code-box is-cmd/g) || []).length, 1, "one card: the well-formed line");
+  assert.ok(
+    drawn.includes(`<div class="jl jl-text md-l" data-ltext="${INITIATIVE_BAD}"`),
+    "the malformed line is still the prose row it was, with the line on it",
+  );
+  // A malformed line is not an initiative note to the executor either, and this change never made one.
+  assert.deepEqual(parseActions(INITIATIVE_BAD).initiativeNote, []);
+  // A note whose text is only a URL: the executor hands the store that exact text, so the store's own link rule still
+  // fires. The card shows the same URL and carries the whole line, byte for byte - it never rewrites what runs.
+  const urlLine = `INITIATIVE NOTE init_abc | ${INITIATIVE_URL}`;
+  assert.deepEqual(parseActions(urlLine).initiativeNote, [{ initiative: "init_abc", text: INITIATIVE_URL }]);
+  const urlCard = M.cardHtml(urlLine, { key: "k-url" });
+  assert.match(urlCard, /class="code-box is-cmd is-clamped"/);
+  assert.ok(urlCard.includes(`${INITIATIVE_URL}`), "the URL is the body, as written");
+  assert.ok(urlCard.includes(`data-ltext="INITIATIVE NOTE init_abc | ${INITIATIVE_URL}"`), "and the line is on the card, byte for byte");
 });
 
 test("the same TO line that cards is the same line that sends: the executing grammar is unchanged", () => {
@@ -609,4 +702,22 @@ test("the TO card's browser proof is wired the way the repo reads a harness", ()
   // The 1440 proof the reader asked for, and the evidence page that carries the shots inline (no machine path).
   assert.match(harness, /viewport: \{ width: 1440, height: 900 \}/);
   assert.match(harness, /data:image\/png;base64/);
+});
+
+// The INITIATIVE NOTE card's own browser proof is named here for the same reason: a verify script no test names is a
+// script nobody runs. Its second mode is what takes the BEFORE picture: the same harness against a `git archive` of the
+// base, where the line has no card and stays the prose row the change replaced.
+test("the INITIATIVE NOTE card's browser proof is wired the way the repo reads a harness", () => {
+  const harness = read("../tools/verify-initiative-note-card.mjs");
+  assert.match(harness.split("\n").slice(0, 40).join("\n"), /^\/\/\s*HARNESS:\s*LIVE GATE\b/m);
+  const pkg = JSON.parse(read("../package.json"));
+  assert.equal(pkg.scripts["verify:initiative-note-card"], "node tools/verify-initiative-note-card.mjs");
+  // Its own throwaway panel and its own browser profile under the OS temp folder, and it reaps the panel.
+  assert.match(harness, /mkdtempSync\(path\.join\(tmpdir\(\), "wtgui-initiative-note-"\)\)/);
+  assert.match(harness, /await panel\.stop\(\)/);
+  // The 1440 proof, and the before half: the same gate on a base archive, where the line must draw no card at all.
+  assert.match(harness, /viewport: \{ width: 1440, height: 900 \}/);
+  assert.match(harness, /--expect prose --root/);
+  assert.match(harness, /opt\("--root", TREE\)/);
+  assert.match(harness, /check\(!card, "the well-formed line draws NO card on the base/);
 });
