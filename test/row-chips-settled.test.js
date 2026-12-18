@@ -13,11 +13,15 @@
 //      named by path in the failure, and a board that is short of a row is not "settled" either.
 //   3. THE WIRING. The gate asks for the settled board before it reads a single count, and its fixture loop that
 //      slept on a clock is gone - a pure wait nothing calls is not a fixture.
+//   4. THE READ THE WAIT DEPENDS ON. A stale row's full read is due on the scheduler's mid cadence, which a loaded
+//      host can stretch to minutes, so the fixture presses the panel's own per-row read for each tree still
+//      classifying (settleRows' nudge) and keeps waiting on the page's state. The press is proved to be what moved
+//      the board, and a press that changes nothing still fails by tree name after a bounded number of presses.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { GATE_PATH, rowFactsInPage, rowsSettled, rowSettled, settledDetailInPage, settledInPage, verdictCounts, waitForSettled } from "../tools/row-chips-read.mjs";
+import { GATE_PATH, NUDGE_TRIES, rowFactsInPage, rowsSettled, rowSettled, settleRows, settledDetailInPage, settledInPage, verdictCounts, waitForSettled } from "../tools/row-chips-read.mjs";
 
 const ELLIPSIS = "\u2026";
 
@@ -128,9 +132,76 @@ test("a board that is short of its rows is not settled, however many verdicts it
   assert.equal(rowSettled({ verdict: ELLIPSIS, verdictStale: true }), false);
 });
 
+test("the fixture asks for the read it is waiting on, then waits on the state that read changes", async () => {
+  // Three trees still classifying, and a wait that never returns on its own: the ONLY way this board settles is the
+  // fixture pressing the panel for each tree's full read, and the ONLY way that press counts is the page's state
+  // changing under the same wait.
+  const rows = board();
+  for (const r of rows.slice(1)) {
+    r.verdict = ELLIPSIS;
+    r.verdictStale = true;
+  }
+  const page = pageWith({ rows, classifyAfter: 999, budget: 1 });
+  const pressed = [];
+  const waited = await settleRows(page, {
+    specs: [{ name: "chip-proj", rows: 4 }],
+    timeout: 500,
+    round: 50,
+    nudge: async (want) => {
+      pressed.push(...want.map((r) => r.path));
+      for (const r of want) {
+        const row = [...globalThis.state.rows.values()].find((x) => x.path === r.path);
+        row.verdict = "NO COMMITS";
+        row.verdictStale = false;
+      }
+      return want.map((r) => `${r.project} ${r.path.split("/").pop()}: 200`);
+    },
+  });
+  assert.equal(waited.ok, true, waited.detail);
+  // It pressed exactly the three trees that were still classifying, and no more: a settled board is not pressed.
+  assert.deepEqual(pressed, ["/repos/chip-proj/.worktrees/chip-one-aaaa", "/repos/chip-proj/.worktrees/chip-two-bbbb", "/repos/chip-proj/.worktrees/chip-three-cccc"]);
+  assert.ok(page.polls > 1, `the wait asked the page ${page.polls} time(s)`);
+  // The counts the gate reads after the wait are the settled ones, and the read it asked for is recorded, not assumed.
+  const counts = verdictCounts(rowFactsInPage("chip-proj"));
+  assert.deepEqual(counts, { rows: 4, merged: 0, noCommits: 3, unmerged: 0, dirty: 2, pending: 0, removable: 0 });
+  assert.deepEqual(waited.says, [
+    "chip-proj chip-one-aaaa: 200",
+    "chip-proj chip-two-bbbb: 200",
+    "chip-proj chip-three-cccc: 200",
+  ]);
+});
+
+test("a press that changes nothing still fails by name, after a bounded number of presses", async () => {
+  const rows = board();
+  for (const r of rows.slice(1)) {
+    r.verdict = ELLIPSIS;
+    r.verdictStale = true;
+  }
+  const page = pageWith({ rows, classifyAfter: 999, budget: 4 });
+  let presses = 0;
+  const waited = await settleRows(page, {
+    specs: [{ name: "chip-proj", rows: 4 }],
+    timeout: 120,
+    round: 10,
+    nudge: async (want) => {
+      presses += 1;
+      return want.map(() => "409");
+    },
+  });
+  assert.equal(waited.ok, false);
+  // The failure names the trees, not "the wait failed", and it arrives after the presses gave up rather than looping.
+  assert.match(waited.detail, /chip-one-aaaa/);
+  assert.match(waited.detail, /never finished classifying/);
+  assert.match(waited.detail, /within 120 ms/);
+  assert.equal(presses, NUDGE_TRIES);
+});
+
 test("the gate waits for the settled board before it reads a count, and its clock loop is gone", () => {
   const gate = readFileSync(GATE_PATH, "utf8");
-  assert.match(gate, /waitForSettled\(page, \[/);
+  assert.match(gate, /settleRows\(page, \{/);
+  // The read the wait depends on is the panel's own per-row control, pressed by name for each tree still classifying.
+  assert.match(gate, /\/api\/refresh\/row/);
+  assert.equal(gate.includes("waitForSettled(page,"), false, "the gate asks for the settled board through settleRows, not a bare wait");
   // The wait's own answer is a check of its own, so a tree that never classifies fails by name instead of quietly
   // leaving the counts to be judged on a moving board.
   assert.match(gate, /ok\("every fixture tree finished classifying before a count was read", classified\.ok/);

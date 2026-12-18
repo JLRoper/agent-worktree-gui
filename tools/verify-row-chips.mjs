@@ -58,7 +58,7 @@ import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { loadPlaywright, withBrowser, openPage } from "./browser.mjs";
 import { startPanel } from "./panel-testkit.mjs";
-import { headerInPage, verdictCounts, verdictsInPage, waitForSettled } from "./row-chips-read.mjs";
+import { headerInPage, settleRows, verdictCounts, verdictsInPage } from "./row-chips-read.mjs";
 import { Jobs } from "../lib/jobs.js";
 import { ReviewInbox } from "../lib/review-inbox.js";
 import { CollisionBook, COLLISION_PASS_MS } from "../lib/collisions.js";
@@ -879,13 +879,45 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   // the count checks below were judged against a board that was still moving. The wait now asks the page for the state
   // those counts depend on - every row on the board, every row carrying a verdict, no row flagged stale - on the
   // browser's own animation frames; the timeout is only the bound at which the missing tree is named.
-  const classified = await waitForSettled(page, [
-    { name: "chip-proj", rows: 4 },
-    { name: "chip-clean", rows: 2 },
-  ]);
+  //
+  // AND THE FIXTURE ASKS FOR THE READ IT IS WAITING FOR (settleRows' nudge): a stale row's full read is due on the
+  // scheduler's mid cadence, which on a loaded host can be minutes away. A measured run here had three of the four
+  // fixture trees still reading "..." at this section while their reads landed at 14:04:08 and 14:04:21, about three
+  // minutes after boot, so the fixture presses the panel's own per-row read (POST /api/refresh/row, what the reader's
+  // Refresh does) for each tree still classifying and then keeps waiting on the page's state. The press starts the
+  // read; it is not the answer, and a press that changes nothing still leaves the wait to run out and name the tree.
+  const classifyPresses = [];
+  const classified = await settleRows(page, {
+    specs: [
+      { name: "chip-proj", rows: 4 },
+      { name: "chip-clean", rows: 2 },
+    ],
+    timeout: 180_000,
+    nudge: async (rows) => {
+      const said = [];
+      for (const r of rows) {
+        let status = "no answer";
+        try {
+          const res = await fetch(`${panel.base}/api/refresh/row`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ project: r.project, path: r.path }),
+          });
+          status = String(res.status);
+        } catch (e) {
+          status = `error ${String((e && e.message) || e).slice(0, 60)}`;
+        }
+        const line = `${r.project} ${path.basename(r.path)}: ${status}`;
+        classifyPresses.push(line);
+        said.push(line);
+      }
+      return said;
+    },
+  });
   const seen = await page.evaluate(verdictsInPage);
   console.log(`      verdicts: chip-proj ${JSON.stringify(seen.proj)} | chip-clean ${JSON.stringify(seen.clean)} | projects ${JSON.stringify(seen.projects)}`);
-  ok("every fixture tree finished classifying before a count was read", classified.ok, classified.detail);
+  if (classifyPresses.length) console.log(`      read presses: ${classifyPresses.join(", ")}`);
+  ok("every fixture tree finished classifying before a count was read", classified.ok, `${classified.detail}${classifyPresses.length ? ` | read presses: ${classifyPresses.join(", ")}` : ""}`);
   const mixed = await header("chip-proj");
   ok("the header draws ONE tally bar, a role=img capsule, where four count capsules used to be", mixed.bar?.role === "img", JSON.stringify(mixed.bar?.box));
   ok("…and no 'N merged' / 'N no commits' / 'N unmerged' / 'N dirty' capsule is left on it", mixed.old.length === 0, JSON.stringify(mixed.old));

@@ -88,6 +88,7 @@ export function settledDetailInPage(spec) {
   const blank = all.filter((r) => !v(r) || v(r) === "\u2026").map((r) => ({ path: r.path, verdict: v(r) }));
   const stale = all.filter((r) => r.verdictStale === true).map((r) => ({ path: r.path, verdict: v(r) }));
   return {
+    name,
     settled: !(all.length < want) && !blank.length && !stale.length,
     rows: all.length,
     want,
@@ -218,6 +219,73 @@ export async function waitForSettled(page, specs, { timeout = 120_000 } = {}) {
     }
   }
   return { ok: true, detail: specs.map((s) => `${s.name}: ${s.rows} rows classified`).join("; ") };
+}
+
+/**
+ * THE WAIT, AND THE READ IT IS WAITING FOR (row 1264, second half). A row becomes due for its full read on the
+ * scheduler's mid cadence (lib/scheduler-lifecycle.js intervalFor, midSeconds), and that read can be minutes away on a
+ * loaded machine: a run here had three of the four fixture trees still carrying "..." at section 11 while their reads
+ * landed at 14:04:08 and 14:04:21, roughly three minutes after boot, and the 120 s wait gave up just before them. A
+ * longer bound would pass that run and fail the next slower one, so the fixture ASKS for the read it needs instead.
+ *
+ * `nudge(rows)` presses the panel's own per-row read (`POST /api/refresh/row`, the control a reader's Refresh uses)
+ * for every tree still classifying, then control returns to the SAME wait: the answer is still the page's state, not
+ * a sleep, and a press that changes nothing leaves the wait to run out and name the tree. Each row is pressed at most
+ * NUDGE_TRIES times, so a read that is genuinely stuck fails fast instead of being hammered.
+ *
+ * `round` is how long one stretch of waiting lasts before the fixture probes and presses; `timeout` is the whole
+ * budget. Both only bound failure.
+ */
+export const NUDGE_TRIES = 3;
+
+export async function settleRows(page, { specs, timeout = 180_000, round = 20_000, nudge = null } = {}) {
+  const deadline = Date.now() + timeout;
+  const presses = new Map();
+  const nudged = [];
+  const says = [];
+  const detailOf = (probes) =>
+    probes
+      .filter((p) => !p.settled)
+      .map((p) => {
+        const stuck = [...p.blank, ...p.stale].map((r) => `${path.basename(String(r.path || ""))} (${r.verdict || "no verdict"})`);
+        return `${p.name}: ${p.short ? `${p.rows} of ${p.want} rows on the board` : `${[...new Set(stuck)].join(", ") || `${p.rows} rows`} never finished classifying`}`;
+      })
+      .join("; ");
+  for (;;) {
+    const left = Math.max(1, deadline - Date.now());
+    const waited = await waitForSettled(page, specs, { timeout: Math.min(round, left) });
+    // EVERY spec is probed, not only the one the wait gave up on: the press has to reach each tree still classifying,
+    // and waitForSettled answers at the first project it cannot settle.
+    const probes = [];
+    for (const spec of specs) probes.push(await page.evaluate(settledDetailInPage, spec));
+    const unsettled = [];
+    const seen = new Set();
+    for (const probe of probes) {
+      for (const row of [...probe.blank, ...probe.stale]) {
+        const key = String(row.path || "");
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        unsettled.push({ project: probe.name, path: key });
+      }
+    }
+    const missed = detailOf(probes);
+    if (waited.ok && !missed) return { ok: true, detail: waited.detail, nudged, says };
+    if (!nudge || !unsettled.length) return { ok: false, detail: missed || waited.detail, nudged, says, probes };
+    if (Date.now() >= deadline) return { ok: false, detail: `${missed || waited.detail} within ${timeout} ms`, nudged, says, probes };
+    const press = unsettled.filter((r) => (presses.get(r.path) || 0) < NUDGE_TRIES);
+    if (!press.length) {
+      // Every tree has been pressed the limit; wait out the rest of the budget on the state so a slow read still wins.
+      await waitForSettled(page, specs, { timeout: Math.max(1, deadline - Date.now()) });
+      const after = [];
+      for (const spec of specs) after.push(await page.evaluate(settledDetailInPage, spec));
+      const late = detailOf(after);
+      return late ? { ok: false, detail: `${late} within ${timeout} ms`, nudged, says, probes: after } : { ok: true, detail: specs.map((s) => `${s.name}: ${s.rows} rows classified`).join("; "), nudged, says };
+    }
+    for (const r of press) presses.set(r.path, (presses.get(r.path) || 0) + 1);
+    nudged.push(...press);
+    const answered = await nudge(press);
+    if (Array.isArray(answered)) says.push(...answered);
+  }
 }
 
 // ---- the gate's header reading ---------------------------------------------------------------------------------
