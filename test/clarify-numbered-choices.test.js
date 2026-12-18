@@ -44,6 +44,44 @@ test("a parenthesised number is a marker, and the text in front keeps its own pu
   assert.deepEqual(out.options, ["keep it", "move it"]);
 });
 
+// Wait 1612's own words: four next steps, every marker bracketed. This is the screen that had no letters to
+// press, so the reader answered "option 1" in prose and the next message was nearly filed as an answer instead.
+const WAIT_1612 =
+  "The report at C:/ProjectDevelopment/sales-territory-poc/.worktrees/salesReplitMapsKey-9db7af/docs/reports/sales-territory-replit-routes-proof-2026-12-09.html shows Routes working on DEV - one computeRoutes for the day road line, 15 matrix elements and a 56m Google-drive-time day after Optimize - so what do you want next? (1) optimize the other planned days so the whole week shows Google times (one matrix and up to one route per day); (2) wait for your separate keys, then I replace both in Settings and re-probe the map and a day; (3) fix the two small defects - the build script's Postgres precheck and the Settings server-key sentence; (4) stop here and leave the planned week on DEV for you to click through.";
+
+test("the bracketed run wait 1612 asked becomes A B C D, so a phone can answer 1612A", () => {
+  const out = numberedChoices(WAIT_1612);
+  assert.ok(out, "the (1) ... (4) run is read");
+  assert.match(out.head, /so what do you want next\?$/, "the question is the sentence before the run");
+  assert.doesNotMatch(out.head, /\(1\)/, "no option text survives in the question");
+  assert.equal(out.options.length, 4);
+  assert.match(out.options[0], /^optimize the other planned days/);
+  assert.match(out.options[3], /^stop here and leave the planned week on DEV/);
+
+  const [wait] = waitsOf({ id: "job-1612", thread: "t-1612", question: { question: WAIT_1612, choices: [] } });
+  assert.equal(wait.prompt, out.head, "the card shows the question, not the wall");
+  assert.deepEqual(wait.choices.map((c) => c.letter), ["A", "B", "C", "D"]);
+  assert.equal(wait.choices[0].value, wait.choices[0].label, "a press posts the option the question wrote");
+});
+
+test("a four-digit year and a phrase whose digit does not close the bracket are not markers", () => {
+  assert.equal(
+    numberedChoices("Pick a plan: 2026. is the current year and 2027. is the next"),
+    null,
+    "four digits are never a marker, so there is no run to lift",
+  );
+  assert.deepEqual(
+    numberedChoices("Which one? 1. the 2026. plan 2. skip it")?.options,
+    ["the 2026. plan", "skip it"],
+    "a year inside an option is text, not a marker",
+  );
+  assert.equal(
+    numberedChoices("What next? Pick a (2 branches) path - one merge into main"),
+    null,
+    "a (2 branches) phrase does not close its bracket, so it is not a marker",
+  );
+});
+
 test("the room message letters the lifted options, and the list is not printed again as a paragraph", () => {
   const [wait] = waitsOf({ id: "job-1", thread: "t-1", worktree: "/tree", question: { question: THREE, choices: [] } });
   assert.equal(wait.prompt, "Which next step do you want?", "the prompt is the text in front of the list");
