@@ -25,6 +25,7 @@ import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
 import { parseActions } from "../lib/assistant/actions.js";
 import { ASK_TEXT_CAP, NOTE_LINE_CAP, NOTES_CAP } from "../lib/assistant/config.js";
+import { CHARTER_HEADING } from "../lib/charter.js";
 import {
   appendNoteLine,
   clipNoteLine,
@@ -141,6 +142,53 @@ test("every durable item moved is readable in the charter it moved to", { skip: 
       assert.ok(charter.includes(item.marker), `${entry.id}/${item.id}: "${item.marker}" is readable in ${entry.charter}`);
     }
   }
+});
+
+// The path that took the section away: a role adoption copies the role's charter into the assistant's own copy,
+// and on 2026-12-18 the shared Manager text went onto #1, #2 and #3 without their moved facts. The section is the
+// assistant's own memory, not the role's words, so the adopt path carries it across; a reader's save is still a
+// whole-file replacement, because that is what the Charter tab's box promises.
+test("a role adoption carries the assistant's moved-facts section across, once", async (t) => {
+  const { assistant } = panel(t);
+  const id = assistant.createAssistant({ roleId: "assistant-agent-manager" }).created.id;
+  const own = [
+    "# this assistant's own charter",
+    "",
+    manifest.section,
+    "",
+    "- a durable fact this assistant carries",
+    "",
+    CHARTER_HEADING,
+    "- 2026-12-18 · entry: one",
+    "",
+  ].join("\n");
+  assistant.setCharterFor(id, own);
+  assistant.createRole({
+    name: "Reviewer",
+    description: "reads a diff",
+    charter: `# the reviewer role\n\n${CHARTER_HEADING}\n- 2026-12-18 · entry: the role's\n`,
+  });
+
+  const picked = assistant.pickRole(id, "reviewer", { adopt: true });
+  const text = picked.charter.text;
+  assert.ok(text.includes("# the reviewer role"), "the role's own text landed");
+  assert.ok(text.includes(manifest.section), "and the moved-facts section came with it");
+  assert.ok(text.includes("a durable fact this assistant carries"), "with its text, not only its heading");
+  assert.equal((text.match(/## Durable facts moved from the scratchpad/g) || []).length, 1, "one copy, not two");
+  assert.ok(text.indexOf(manifest.section) < text.indexOf(CHARTER_HEADING), "the section sits above the changelog");
+
+  const again = assistant.pickRole(id, "reviewer", { adopt: true });
+  assert.equal((again.charter.text.match(/## Durable facts moved from the scratchpad/g) || []).length, 1, "a second adoption adds no second copy");
+
+  // The primary assistant takes the same path: its file is #1's, and the carry is not a side branch for #2 only.
+  assistant.setCharterFor(PRIMARY_ASSISTANT, own);
+  const primary = assistant.pickRole(PRIMARY_ASSISTANT, "reviewer", { adopt: true });
+  assert.ok(primary.charter.text.includes(manifest.section), "the primary's moved-facts section survives an adoption too");
+  assert.ok(primary.charter.text.includes("# the reviewer role"), "and its charter is the role's text");
+
+  // A reader's save is not an adoption: it replaces the file, section and all.
+  assistant.setCharterFor(id, "# mine\n");
+  assert.equal(assistant.charterPayloadFor(id).text, "# mine\n", "the reader's save is still a whole-file replacement");
 });
 
 // ---- the per-note cap: one long NOTE is clipped at a word boundary, and the full text is journalled --------------
