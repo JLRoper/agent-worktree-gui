@@ -34,7 +34,7 @@
 <main>
 
 <h1>Row 1262 - the paste-chips order check was reading a comment</h1>
-<p class="sub">agent-worktree-gui 3.19.6 (the version this landing carries), measured on a tree cut from <code>origin/main</code> = <code>16e523f9</code> (<code>16e523f937b3ec0c12648bd2544b4c798297cd80</code>, "docs: render the changelog - 1180 releases", which declared 3.19.5) on 2026-12-18, Node v26.12.1 on Windows 11, on the machine this panel runs on. Every offset and every count below is a real read or a real run on this host; nothing is estimated. The page is frozen at that version: a later main is a new measurement.</p>
+<p class="sub">agent-worktree-gui 3.19.8 (the version this landing carries; 3.19.7 was already anchored by another lane when the bump ran, so the number moved past it). Measured on a tree cut from <code>origin/main</code> = <code>16e523f9</code> (<code>16e523f937b3ec0c12648bd2544b4c798297cd80</code>, "docs: render the changelog - 1180 releases", which declared 3.19.5) on 2026-12-18, Node v26.12.1 on Windows 11, on the machine this panel runs on. Main has not touched <code>public/index.html</code> between <code>16e523f9</code> and the merge base this branch landed on, so every offset below still reads the same on current main. Every offset and every count is a real read or a real run on this host; nothing is estimated. The page is frozen at that version: a later main is a new measurement.</p>
 
 <div class="cards">
   <div class="card"><b class="bad">27</b><span>checks red on an untouched archive of main: 125 checks, exit 1</span></div>
@@ -158,7 +158,7 @@ ok(
   <li>Skipped: nothing else. The one thing missing is the full suite's own answer, because it never reached a summary line inside the ceiling; the row's own gate and the project's verify gate both answered green on their own.</li>
 </ul>
 
-<footer>Row 1262, agent-worktree-gui 3.19.6 at <code>origin/main</code> <code>16e523f9</code>. Evidence: <code>tools/verify-paste-chips.mjs</code>, <code>public/index.html:79-83</code>, <code>:1645</code>, <code>:1650</code>, <code>:1655</code>, <code>:1990</code> and <code>:1273</code>, <code>public/board-table.css:107</code>, <code>public/board/replies.js:655-671</code>, <code>public/board/conversation.js:318</code>, <code>git show</code> at <code>f3274f28^</code> and <code>f3274f28</code>, and the mutating runs above.</footer>
+<footer>Row 1262, agent-worktree-gui 3.19.8 at <code>origin/main</code> <code>16e523f9</code>. Evidence: <code>tools/verify-paste-chips.mjs</code>, <code>public/index.html:79-83</code>, <code>:1645</code>, <code>:1650</code>, <code>:1655</code>, <code>:1990</code> and <code>:1273</code>, <code>public/board-table.css:107</code>, <code>public/board/replies.js:655-671</code>, <code>public/board/conversation.js:318</code>, <code>git show</code> at <code>f3274f28^</code> and <code>f3274f28</code>, and the mutating runs above.</footer>
 
 </main>
 </body>
