@@ -102,8 +102,12 @@ test("the shipped draw path replaces a row it already drew, in every mode - not 
   assert.doesNotMatch(draw, /line\.mode === "set" && existing/, "the `set`-only rule is what let a `new` re-delivery append");
   assert.match(draw, /appendProseLine\(out, line, streaming, shownText, key\)/, "a key not drawn is appended WITH its key");
   assert.match(draw, /div\.dataset\.lkey = key;/, "a plain row carries its key too");
-  // A tool line already drawn joins no burst a second time.
-  assert.match(draw, /if \(isTool\) \{\n\s*\/\/[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if \(drawnRowForKey\(out, line, key\)\)/);
+  // A tool line already drawn joins no burst a second time. The key it is FOUND by is computed above the check -
+  // a `const` read before its own declaration throws (job-line-tool-key.test.js holds that order down).
+  assert.match(
+    draw,
+    /if \(isTool\) \{\n(?:\s*\/\/[^\n]*\n)*\s*const key = [^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if \(drawnRowForKey\(out, line, key\)\)/,
+  );
 });
 
 test("the page's own record replaces a line it already holds instead of pushing a second copy", () => {
