@@ -17,11 +17,11 @@
 // `preamble()` still returns the WHOLE briefing, standing plus turn, for the page and the tests that ask for it. It is
 // what a turn would append if it were still a single message; `say()` no longer builds a turn that way.
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { makeTempDir, teardownTempDir } from "./helpers/temp-dir.mjs";
 import { Assistant } from "../lib/assistant.js";
 import { writeQueueFile } from "../lib/assistant/queue.js";
 import { PRIMARY_ASSISTANT } from "../lib/assistants.js";
@@ -54,8 +54,7 @@ function makeRow() {
 }
 
 async function panel(t, { settings = {}, rows = [makeRow()] } = {}) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-system-briefing-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = await makeTempDir("wtgui-system-briefing-");
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(
     assistantFile,
@@ -89,6 +88,16 @@ async function panel(t, { settings = {}, rows = [makeRow()] } = {}) {
   // One queued row, so `queueBriefing` has a digest to build: an empty queue returns no lines, and an assertion
   // against an empty digest would pass without ever building one.
   writeQueueFile(assistant.queuePathOf(assistant.assistantRecord()), [{ id: 1, title: "cut the append tax", state: "queued" }], 2);
+  // THE TEARDOWN, in the order the folder needs it (queue row 1249). `say()` leaves the assistant's 400 ms debounced
+  // write armed, and node:test runs `t.after` hooks in REGISTRATION order, so a removal registered here first would
+  // run BEFORE the writer was stopped and the write would land in the middle of the rmdir: that is the ENOTEMPTY a
+  // green run answered on a system temp folder. Stop the writer, then remove the folder through the suite's one
+  // helper, which still retries briefly because Windows can hold a handle for a moment after the last write.
+  t.after(() => {
+    clearTimeout(assistant.persistTimer);
+    assistant.persistTimer = null;
+  });
+  teardownTempDir(t, dir);
   return { assistant, created, dir };
 }
 
@@ -226,12 +235,13 @@ async function stubGateway() {
 }
 
 test("the POST carries the standing briefing as `instructions`, and the moving blocks in the input", async (t) => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-system-wire-"));
+  const dir = await makeTempDir("wtgui-system-wire-");
   const gw = await stubGateway();
-  t.after(async () => {
-    await gw.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  // The gateway close is the only thing that must happen before the folder goes; the Jobs and Assistant writers are
+  // stopped by the hooks below, and the removal is registered LAST because node:test runs `t.after` hooks in
+  // registration order. Removing first is what answered ENOTEMPTY on a green run (queue row 1249): a debounced
+  // persist landed between the rmdir's listing and the rmdir itself.
+  t.after(() => gw.close());
   const config = { jobsFile: path.join(dir, "jobs.json"), apiServer: { url: gw.url }, defaultCwd: dir };
   const jobs = new Jobs({ config, onEvent: () => {}, onLog: () => {} });
   t.after(() => {
@@ -260,6 +270,13 @@ test("the POST carries the standing briefing as `instructions`, and the moving b
   );
   assistant.load();
   writeQueueFile(assistant.queuePathOf(assistant.assistantRecord()), [{ id: 1, title: "cut the append tax", state: "queued" }], 2);
+  // The assistant's own 400 ms debounced write is the second writer into this folder, after the Jobs timers stopped
+  // above. Both are stopped before the removal, which is registered last for that reason.
+  t.after(() => {
+    clearTimeout(assistant.persistTimer);
+    assistant.persistTimer = null;
+  });
+  teardownTempDir(t, dir);
 
   await assistant.say(QUESTION, { origin: SWEEP });
   const until = Date.now() + 8_000;

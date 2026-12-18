@@ -1,4 +1,4 @@
-// WHICH TEST FILES MAY RUN UNDER `--test-force-exit`, AND THE THREE THAT MAY NOT.
+// WHICH TEST FILES MAY RUN UNDER `--test-force-exit`, AND THE FIVE THAT MAY NOT.
 //
 // WHY IT IS A SEPARATE MODULE. Two runners ask this question - `tools/test-batches.mjs` (the landing gate) and
 // `tools/test-changed.mjs` (the focused gate a worker runs while it works) - and a second copy of the exception list
@@ -12,17 +12,25 @@
 // the same shape (docs/reports/npm-test-stall-2026-11-28.html). `--test-force-exit` makes the runner stop when the
 // tests are done rather than when the handles are.
 //
-// WHY THESE FOUR ARE REFUSED IT. On Node 26 on Windows the flag races the async close of a file that closes a raw
+// WHY THESE FIVE ARE REFUSED IT. On Node 26 on Windows the flag races the async close of a file that closes a raw
 // HTTP server or the panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests all passed is
 // reported failed (2026-11-30). Those files close their own handles and exit normally, so they run in the same gate
 // WITHOUT the flag; every other file takes it. The set is by path because that is what the flag is decided on, before
 // any file starts. `test/interactive-traffic.test.js` was measured into the list on row 1000: with the flag it fails
 // as a file-level `test failed` with all five of its tests green, three runs in a row, and without it 5 of 5 pass.
+//
+// `test/maintenance.test.js` was measured into the list on row 1249, and the measurement names the handle rather than
+// the file: its panel test alone (everything else skipped by name pattern) crashed 1 run in 8 under four-way parallel
+// load with the flag, the other 26 tests together crashed 0 in 8, the whole file crashed 3 in 8, and the whole file
+// without the flag crashed 0 in 8 and still ended on its own in about five seconds. The handle is the sandbox
+// panel's three pipes, closed asynchronously, and the forced exit arrives mid-close. It is the same shape as the
+// four above and it was simply missed when the list was written.
 export const NO_FORCE_EXIT = new Set([
   "test/prompt-budget.test.js",
   "test/skills.test.js",
   "test/todo-tail.test.js",
   "test/interactive-traffic.test.js",
+  "test/maintenance.test.js",
 ]);
 
 // The split, in the selector's order so a run's files stay where the plan put them. A path outside `test/` cannot be

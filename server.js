@@ -19,6 +19,8 @@ import { installExitDiagnostics } from "./lib/exit-diagnostics.js";
 import { PerformanceObserver } from "node:perf_hooks";
 import { Pool } from "./lib/pool.js";
 import { createBootSlice } from "./lib/boot-slice.js";
+import { bootTimingOf } from "./lib/boot-timing.js";
+import * as remoteStatus from "./lib/remote-status.js";
 import { hasLinkedWorktrees } from "./lib/linked-worktrees.js";
 import { createSnapshotCache } from "./lib/snapshot-cache.js";
 // What a stream PUSH has to say once the reader already has the board: the panes and rows that moved, nothing else
@@ -6353,6 +6355,13 @@ const server = createServer(async (req, res) => {
         since: notes.since,
         releases: notes.releases,
         changelog: { state: notes.state, mtime: notes.at },
+        // THE BOOT PASS, WHERE THE PANEL CAN SEE IT (queue row 1246). `boot timing:` used to be a stdout line only, so
+        // the next reader asking why a restart is slow had no answer in the page they were holding. `boot.bootMs` and
+        // its phase split are the boot that actually ran in this process, and `boot.slices` says whether it shared the
+        // loop; `remotes` is the fetch backoff's book (lib/remote-status.js), so a repo that is stale because its
+        // remote resets the handshake says so here, with its failure count, instead of in a log line.
+        boot: bootTimingOf(scheduler),
+        remotes: remoteStatus.snapshot(),
       });
     }
 

@@ -970,7 +970,9 @@ test("every digest line carries state, thread, worktree, PR state and its skip r
   // A parked task: the same facts, plus why it is parked. The park carries no hold, so it reads `parked (manual)` — the
   // release condition slot says out loud that there is nothing the panel can test (see test/queue-holds.test.js).
   assert.match(text, /- ⏸ #10 parked \(manual\) · parked · thread \(none\) · tree C:\/wt2 · PR none · PARKED, and a SPAWN carrying this id is refused until it is unparked: waiting on review/);
-  assert.ok(!text.includes("queued 5"), "only the top N queued are listed");
+  // ONLY THE TOP N QUEUED ARE PRINTED AS ROWS. The no wave line under the header names its own rows (its cap is six
+  // and it counts the rest), so this asks the LIST's lines, not every line the digest carries (queue row 1243).
+  assert.ok(!lines.some((l) => l.startsWith("- ○ #5 queued")), "only the top N queued are listed");
   assert.match(text, /and 5 more queued/);
 });
 

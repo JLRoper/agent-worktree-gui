@@ -280,7 +280,7 @@ test("the digest puts the hold FIRST, so a 200-character title and reason cannot
     at: at("2024-05-01T21:36:00Z"),
   }).tasks;
   const live = [job(T1, "running")];
-  const line = queueDigest(parked, { jobs: live, isLive: liveIn(live) }).at(-1);
+  const line = queueDigest(parked, { jobs: live, isLive: liveIn(live) }).find((l) => l.startsWith("- \u23f8 #1 parked"));
 
   assert.match(line, /^- ⏸ #1 parked on thread abc123 \(live\) · Tt{1,}/, "the hold is the first thing on the line");
   assert.ok(line.indexOf("parked on thread abc123") < line.indexOf("Ttt"), "…ahead of the title");
@@ -311,7 +311,7 @@ test("a hold whose verdict needs the job store reads honestly when the read has 
   // "ended 22:43" it cannot know: it says what it does know, and the sweep is what acts.
   const { tasks } = addTask([], { title: "held" });
   const parked = park(tasks, 1, { kind: "thread", value: T1 }).tasks;
-  const line = queueDigest(parked, { isLive: () => false }).at(-1);
+  const line = queueDigest(parked, { isLive: () => false }).find((l) => l.startsWith("- \u23f8 #1 parked"));
   assert.match(line, /parked on thread abc123 \(no live run\)/);
   const judged = holdState(parked[0].hold, { isLive: () => false, jobs: null });
   assert.equal(judged.held, null, "three-valued on purpose: this caller cannot tell");
