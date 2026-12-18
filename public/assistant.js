@@ -3030,7 +3030,13 @@
             const cap = Number(l.cap) || noteCap;
             const bad = l.clipped ? " is-bad" : "";
             const where = l.locator ? ` · ${l.locator}` : "";
-            return `<div class="as-line" data-as-notelen="${chars}" data-as-notecap="${cap}" data-as-notelocator="${esc(l.locator || "")}"><span class="as-hint${bad}" title="${esc(text)}">${esc(shown)}</span><span class="as-hint${bad}" title="This note's characters${l.clipped ? " (clipped to the per-note cap)" : ""}">${chars}/${cap}${esc(where)}</span></div>`;
+            // A line stored over the cap before the write rule existed is MARKED, not passed off as the reader's own
+            // text: the count already reads 500/200, and the sentence says why it cannot happen again.
+            const over = l.over ? " · over the cap, stored before the write rule" : "";
+            const why = l.over
+              ? `This note is ${chars} characters against a ${cap}-character cap: it was stored before the write rule and reads as clipped`
+              : `This note's characters${l.clipped ? " (clipped to the per-note cap)" : ""}`;
+            return `<div class="as-line" data-as-notelen="${chars}" data-as-notecap="${cap}" data-as-noteover="${l.over ? "1" : "0"}" data-as-notelocator="${esc(l.locator || "")}"><span class="as-hint${bad}" title="${esc(text)}">${esc(shown)}</span><span class="as-hint${bad}" title="${esc(why)}">${chars}/${cap}${esc(where)}${esc(over)}</span></div>`;
           })
           .join("")}${noteReadHint}`
       : "";
@@ -3040,7 +3046,7 @@
         <textarea class="as-note-box" id="${padId("as-notes", who)}" data-as-padbox="${esc(who)}" data-as-cap="${padCap}" rows="6" placeholder="What it should remember: how this project deploys, which agents are doing what, an answer you gave today…">${esc(pad.notes || "")}</textarea>
         <div class="as-actions">
           <button id="${padId("btn-as-notes", who)}" data-as-padsave="${esc(who)}" type="button" class="primary"${padOver ? " disabled" : ""}>Save notes</button>
-          <span class="as-hint${padOver ? " is-bad" : ""}" data-as-padcap="${esc(who)}" title="${esc(pad.path || "")}">${padCap ? `${padLen}/${padCap} chars — a turn reads exactly ${padCap}${padOver ? " · over the cap, Save is refused" : ""}` : ""}</span>
+          <span class="as-hint${padOver ? " is-bad" : ""}" data-as-padcap="${esc(who)}" title="${esc(pad.path || "")}">${padCap ? `${padLen}/${padCap} chars - a turn reads exactly ${padCap}${padOver ? " · over the cap, Save is refused" : ""}` : ""}</span>
           <span class="as-err" id="${padId("as-pad-err", who)}">${esc(pad.error || "")}</span>
           <span class="as-hint">${pad.file ? "kept in this assistant's own notes.md" : "kept on the server in assistant.json"}</span>
         </div>
@@ -3073,6 +3079,42 @@
             .join("") || `<div class="as-help">quiet</div>`
         }</div>
       </div>`;
+  }
+
+  /**
+   * The Pad tab's save, for the assistant the pane is showing. A REFUSAL IS THE SERVER'S SENTENCE, shown verbatim:
+   * the route answers 413 with the cap and the size it saw (lib/assistant/notes-file.js `notesRuleFor`), so the
+   * reader reads the limit and the number rather than a generic failure. The whole-file guard below is the press-time
+   * copy of that rule (Save is disabled in the same state); the per-note half is left to the route, which is the only
+   * side that sees the stored line it would have clipped.
+   * @returns {Promise<boolean>} true when the pad was saved, false when the reader has a sentence to read instead.
+   */
+  async function savePad(who, button = null) {
+    const box = as$(padId("as-notes", who));
+    const text = String(box?.value || "");
+    const cap = Number(box?.dataset?.asCap) || 0;
+    if (cap > 0 && text.length > cap) {
+      // The cap is what a turn reads, so an over-cap paste is refused HERE as well as on the route: a reader who
+      // pasted past it has to prune, not discover later that the panel kept a tail they never saw.
+      setErr(padId("as-pad-err", who), `the notes are ${text.length} characters and the cap is ${cap} - prune the oldest lines and save again`);
+      return false;
+    }
+    if (button) button.disabled = true;
+    try {
+      // The save goes to the assistant the pad is showing. #1 keeps its store's string; an extra assistant writes
+      // its own notes.md, and the answer carries the text it actually kept.
+      const d = await asPost("/api/assistant/notes", { text, assistantId: who });
+      // The answer carries the whole assistant state beside the pad; the cache keeps only the pad.
+      if (who !== FIRST_ASSISTANT) padNotes.set(who, { ...d, assistant: undefined, at: Date.now() });
+      renderAssistantPad(true, who);
+      return true;
+    } catch (err) {
+      // The refusal names the cap and the size; a generic failure would hide both numbers from the reader.
+      setErr(padId("as-pad-err", who), err.message);
+      return false;
+    } finally {
+      if (button) button.disabled = false;
+    }
   }
 
   // ---- end scratchpad ---------------------------------------------------------------------------
@@ -10771,28 +10813,7 @@
 
     if (t.id === "btn-as-notes" || t.dataset.asPadsave) {
       const who = isAssistant(t.dataset.asPadsave) ? t.dataset.asPadsave : selectedSessionId();
-      const box = as$(padId("as-notes", who));
-      const text = String(box?.value || "");
-      const cap = Number(box?.dataset?.asCap) || 0;
-      if (cap > 0 && text.length > cap) {
-        // The cap is what a turn reads, so an over-cap paste is refused HERE as well as on the route: a reader
-        // who pasted past it has to prune, not discover later that the panel kept a tail they never saw.
-        setErr(padId("as-pad-err", who), `the notes are ${text.length} characters and the cap is ${cap} — prune the oldest lines and save again`);
-        return;
-      }
-      t.disabled = true;
-      try {
-        // The save goes to the assistant the pad is showing. #1 keeps its store's string; an extra assistant writes
-        // its own notes.md, and the answer carries the text it actually kept.
-        const d = await asPost("/api/assistant/notes", { text, assistantId: who });
-        // The answer carries the whole assistant state beside the pad; the cache keeps only the pad.
-        if (who !== FIRST_ASSISTANT) padNotes.set(who, { ...d, assistant: undefined, at: Date.now() });
-        renderAssistantPad(true, who);
-      } catch (err) {
-        setErr(padId("as-pad-err", who), err.message);
-      } finally {
-        t.disabled = false;
-      }
+      await savePad(who, t);
       return;
     }
 
@@ -11203,7 +11224,7 @@
       const over = cap > 0 && len > cap;
       const hint = document.querySelector(`[data-as-padcap="${CSS.escape(who)}"]`);
       if (hint) {
-        hint.textContent = cap ? `${len}/${cap} chars — a turn reads exactly ${cap}${over ? " · over the cap, Save is refused" : ""}` : "";
+        hint.textContent = cap ? `${len}/${cap} chars - a turn reads exactly ${cap}${over ? " · over the cap, Save is refused" : ""}` : "";
         hint.classList.toggle("is-bad", over);
       }
       const btn = document.querySelector(`[data-as-padsave="${CSS.escape(who)}"]`);
